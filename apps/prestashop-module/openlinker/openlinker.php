@@ -151,6 +151,8 @@ class OpenLinker extends CarrierModule
             'actionUpdateQuantity',
             'actionCarrierUpdate',
             'actionEmailSendBefore',
+            'actionObjectOrderReturnAddAfter',
+            'actionObjectOrderReturnUpdateAfter',
         ];
 
         if (!parent::install()) {
@@ -210,6 +212,8 @@ class OpenLinker extends CarrierModule
             'actionUpdateQuantity',
             'actionCarrierUpdate',
             'actionEmailSendBefore',
+            'actionObjectOrderReturnAddAfter',
+            'actionObjectOrderReturnUpdateAfter',
         ];
 
         foreach ($hooks as $hook) {
@@ -1951,6 +1955,70 @@ class OpenLinker extends CarrierModule
      * @param array $params Hook parameters
      * @return void
      */
+    /**
+     * A merchandise return was created (by the buyer in My account, or in the
+     * back office). Reports it as `return.created` (#4624); OpenLinker then
+     * reads the return and its lines through the `returns` controller.
+     */
+    public function hookActionObjectOrderReturnAddAfter(array $params)
+    {
+        $this->enqueueReturnEvent($params, 'return.created');
+    }
+
+    /** A return's state changed (accepted, received, refused, completed). */
+    public function hookActionObjectOrderReturnUpdateAfter(array $params)
+    {
+        $this->enqueueReturnEvent($params, 'return.updated');
+    }
+
+    /**
+     * Shares the order-events switch: a return is an event about an order, and
+     * an operator turning order events off does not want half of them.
+     *
+     * @param array $params
+     * @param string $eventType
+     * @return void
+     */
+    private function enqueueReturnEvent(array $params, $eventType)
+    {
+        if (!Configuration::get('ENABLE_ORDER_EVENTS')) {
+            return;
+        }
+        $object = isset($params['object']) && is_object($params['object']) ? $params['object'] : null;
+        $returnId = $object !== null ? (int) $object->id : 0;
+        $connectionId = Configuration::get('OPENLINKER_CONNECTION_ID');
+        if ($returnId <= 0 || empty($connectionId)) {
+            return;
+        }
+
+        try {
+            $classesDir = dirname(__FILE__) . '/classes/';
+            if (!class_exists('EventIdGenerator')) {
+                require_once($classesDir . 'EventIdGenerator.php');
+            }
+            if (!class_exists('OutboxRepository')) {
+                require_once($classesDir . 'OutboxRepository.php');
+            }
+            $repository = new OutboxRepository();
+            $repository->enqueueEvent([
+                'connectionId' => $connectionId,
+                'eventType' => $eventType,
+                'objectType' => 'return',
+                'externalId' => (string) $returnId,
+                'occurredAt' => date('Y-m-d H:i:s'),
+                'payloadJson' => null,
+            ]);
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog(
+                'OpenLinker:Failed to enqueue ' . $eventType . ' event: ' . $e->getMessage(),
+                3,
+                null,
+                'OrderReturn',
+                $returnId
+            );
+        }
+    }
+
     public function hookActionOrderHistoryAddAfter(array $params)
     {
         // Check if order events are enabled

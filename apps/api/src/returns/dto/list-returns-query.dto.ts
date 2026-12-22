@@ -14,6 +14,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  MaxLength,
   IsUUID,
   Max,
   Min,
@@ -22,6 +23,8 @@ import {
   ReturnBucketValues,
   ReturnMoneyStateValues,
   ReturnSegmentValues,
+  ReturnListTabValues,
+  type ReturnListTab,
   ReturnStageValues,
   type ReturnBucket,
   type ReturnMoneyState,
@@ -108,6 +111,25 @@ export class ListReturnsQueryDto {
   @IsOptional()
   @IsIn(ReturnSegmentValues)
   segment?: ReturnSegment;
+
+  @ApiPropertyOptional({
+    enum: ReturnListTabValues,
+    description:
+      'One list tab (#4624). Tabs PARTITION the returns, so `tabCounts` sums to the total. Omitted returns every tab.',
+  })
+  @IsOptional()
+  @IsIn(ReturnListTabValues)
+  tab?: ReturnListTab;
+
+  @ApiPropertyOptional({
+    description:
+      "Free text (#4624): the return's or order's number, the channel's reference, or a line's SKU or name.",
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
 
   @ApiPropertyOptional({
     enum: ReturnMoneyStateValues,

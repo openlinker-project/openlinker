@@ -71,6 +71,8 @@ export const erliAdapterManifest: AdapterMetadata = {
     'OfferCreator',
     'ResponsibleProducerReader',
     'DeliveryPriceListReader',
+    // Advertised-without-dispatch (#4624): returns read from inside the order.
+    'ReturnSourceReader',
   ],
   // The inbox is a cursor queue with no date lookup, so a start date is not offered (#4228).
   orderSyncStartModes: ['now', 'all'],

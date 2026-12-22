@@ -6,9 +6,9 @@
  * @module apps/api/src/returns/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import { DeclineReturnOutcomeValues } from '@openlinker/core/returns';
-import { DeclineReturnOutcome } from '@openlinker/core/returns';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { DeclineReturnOutcomeValues, ReturnDeclineReasonValues } from '@openlinker/core/returns';
+import { DeclineReturnOutcome, ReturnDeclineReason } from '@openlinker/core/returns';
 
 export class DeclineReturnDto {
   /**
@@ -21,14 +21,23 @@ export class DeclineReturnDto {
    * spending a network round trip, and reports an unrecognised code as a
    * refusal naming the codes it does accept.
    */
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
       "The source's own rejection code. Opaque to OpenLinker; the connection's adapter validates it and reports the accepted values on a miss.",
     example: 'REFUND_REJECTED',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  reasonCode!: string;
+  reasonCode?: string;
+
+  /**
+   * OpenLinker's own reason (#4624 E4). The adapter turns it into its source's
+   * code when `reasonCode` is empty, so an operator never has to know one.
+   */
+  @ApiPropertyOptional({ enum: ReturnDeclineReasonValues })
+  @IsOptional()
+  @IsIn(ReturnDeclineReasonValues)
+  reason?: ReturnDeclineReason;
 
   /**
    * Operator free text. Some sources require it for some codes — that rule is

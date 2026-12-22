@@ -80,11 +80,17 @@ describe('ShopifyRefundExecutor', () => {
     const first = jest.fn().mockResolvedValue(target());
     const mutate = jest.fn().mockResolvedValue({ refund: refund('SUCCESS') });
     await build(first, mutate).executeRefund(COMMAND);
-    const marker = /\[ol:[0-9a-f]{16}\]/.exec(((mutate.mock.calls[0] as unknown[])[1] as { input: { note: string } }).input.note)?.[0];
+    const marker = /\[ol:[0-9a-f]{16}\]/.exec(
+      ((mutate.mock.calls[0] as unknown[])[1] as { input: { note: string } }).input.note
+    )?.[0];
 
-    const again = jest.fn().mockResolvedValue(target({ refunds: [refund('SUCCESS', `OpenLinker refund ${marker}`)] }));
+    const again = jest
+      .fn()
+      .mockResolvedValue(target({ refunds: [refund('SUCCESS', `OpenLinker refund ${marker}`)] }));
     const secondMutate = jest.fn();
-    await expect(build(again, secondMutate).executeRefund(COMMAND)).resolves.toMatchObject({ outcome: 'refunded' });
+    await expect(build(again, secondMutate).executeRefund(COMMAND)).resolves.toMatchObject({
+      outcome: 'refunded',
+    });
     expect(secondMutate).not.toHaveBeenCalled();
   });
 
@@ -97,7 +103,9 @@ describe('ShopifyRefundExecutor', () => {
     const mutate = jest.fn();
 
     await expect(
-      build(jest.fn().mockResolvedValue(answer), mutate).executeRefund(command as ExecuteRefundCommand),
+      build(jest.fn().mockResolvedValue(answer), mutate).executeRefund(
+        command as ExecuteRefundCommand
+      )
     ).resolves.toMatchObject({ outcome: 'denied', providerRefundId: null });
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -105,13 +113,19 @@ describe('ShopifyRefundExecutor', () => {
   it('should deny a refund Shopify refuses and report a pending one as accepted', async () => {
     const refused = jest
       .fn()
-      .mockRejectedValue(new ShopifyUserErrorsException('refundCreate', [{ message: 'Amount exceeds refundable' }]));
-    await expect(build(jest.fn().mockResolvedValue(target()), refused).executeRefund(COMMAND)).resolves.toMatchObject({
+      .mockRejectedValue(
+        new ShopifyUserErrorsException('refundCreate', [{ message: 'Amount exceeds refundable' }])
+      );
+    await expect(
+      build(jest.fn().mockResolvedValue(target()), refused).executeRefund(COMMAND)
+    ).resolves.toMatchObject({
       outcome: 'denied',
     });
 
     const pending = jest.fn().mockResolvedValue({ refund: refund('PENDING') });
-    await expect(build(jest.fn().mockResolvedValue(target()), pending).executeRefund(COMMAND)).resolves.toMatchObject({
+    await expect(
+      build(jest.fn().mockResolvedValue(target()), pending).executeRefund(COMMAND)
+    ).resolves.toMatchObject({
       outcome: 'accepted',
     });
   });
@@ -120,16 +134,54 @@ describe('ShopifyRefundExecutor', () => {
     const partly = jest.fn().mockResolvedValue({
       refund: {
         ...refund('SUCCESS'),
-        transactions: { nodes: [{ status: 'SUCCESS', processedAt: null }, { status: 'FAILURE', processedAt: null }] },
+        transactions: {
+          nodes: [
+            { status: 'SUCCESS', processedAt: null },
+            { status: 'FAILURE', processedAt: null },
+          ],
+        },
       },
     });
-    await expect(build(jest.fn().mockResolvedValue(target()), partly).executeRefund(COMMAND)).rejects.toBeInstanceOf(
-      ShopifyRefundInDoubtException,
-    );
+    await expect(
+      build(jest.fn().mockResolvedValue(target()), partly).executeRefund(COMMAND)
+    ).rejects.toBeInstanceOf(ShopifyRefundInDoubtException);
 
     const empty = jest.fn().mockResolvedValue({ refund: null });
-    await expect(build(jest.fn().mockResolvedValue(target()), empty).executeRefund(COMMAND)).rejects.toBeInstanceOf(
-      ShopifyRefundInDoubtException,
+    await expect(
+      build(jest.fn().mockResolvedValue(target()), empty).executeRefund(COMMAND)
+    ).rejects.toBeInstanceOf(ShopifyRefundInDoubtException);
+  });
+
+  it('should close the Shopify return the refund settled, and keep the refund when closing fails (#4624 E2)', async () => {
+    const query = jest.fn().mockResolvedValue(target());
+    const mutate = jest
+      .fn()
+      .mockResolvedValueOnce({ refund: refund('SUCCESS') })
+      .mockRejectedValueOnce(new Error('Return is not open'));
+
+    const result = await build(query, mutate).executeRefund({
+      ...COMMAND,
+      externalReturnId: '555',
+    });
+
+    expect(result.outcome).toBe('refunded');
+    expect(mutate).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('returnClose'),
+      { id: 'gid://shopify/Return/555' },
+      'returnClose'
     );
+  });
+
+  it('should not touch a return when the refund was refused', async () => {
+    const mutate = jest.fn();
+    await build(
+      jest.fn().mockResolvedValue(target({ currencyCode: 'EUR', presentmentCurrencyCode: 'EUR' })),
+      mutate
+    ).executeRefund({
+      ...COMMAND,
+      externalReturnId: '555',
+    });
+    expect(mutate).not.toHaveBeenCalled();
   });
 });

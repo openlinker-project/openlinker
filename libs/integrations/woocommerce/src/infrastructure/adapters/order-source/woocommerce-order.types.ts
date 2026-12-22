@@ -26,6 +26,13 @@ export interface WooCommerceOrder {
   /** Site-local twin of `date_paid_gmt`. Read only as a presence signal. */
   date_paid?: string | null;
   /**
+   * When the order reached `completed` (the goods left). Read only as a
+   * presence signal: a refund after it is a return, not a cancellation (#4624).
+   */
+  date_completed_gmt?: string | null;
+  /** Site-local twin of `date_completed_gmt`. */
+  date_completed?: string | null;
+  /**
    * The payment gateway id the buyer chose, e.g. `cod`, `bacs`, `paypal`.
    * WooCommerce core ships a handful of ids; every other value is a slug a
    * store's own plugin picked, so only the core ids are evidence of a method

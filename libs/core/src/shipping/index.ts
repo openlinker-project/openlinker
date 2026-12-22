@@ -180,6 +180,8 @@ export type { PickupPointQueryStatsPort } from './domain/ports/pickup-point-quer
 // engineering-standards §"Port sub-capabilities").
 export type { ShipmentCanceller } from './domain/ports/capabilities/shipment-canceller.capability';
 export { isShipmentCanceller } from './domain/ports/capabilities/shipment-canceller.capability';
+export { isReturnLabelIssuer } from './domain/ports/capabilities/return-label-issuer.capability';
+export type { ReturnLabelIssuer } from './domain/ports/capabilities/return-label-issuer.capability';
 export type {
   ParcelRequirements,
   ParcelRequirementsReader,
@@ -217,6 +219,7 @@ export { OrderNotDispatchableHeldException } from './domain/exceptions/order-not
 export { FulfillmentWorkDispatchConflictException } from './domain/exceptions/fulfillment-work-dispatch-conflict.exception';
 export { ShipmentNotCancellableException } from './domain/exceptions/shipment-not-cancellable.exception';
 export { ShipmentCancellationNotSupportedException } from './domain/exceptions/shipment-cancellation-not-supported.exception';
+export { ReturnLabelUnsupportedException } from './domain/exceptions/return-label-unsupported.exception';
 export { PickupPointFinderNotSupportedException } from './domain/exceptions/pickup-point-finder-not-supported.exception';
 export {
   REJECTED_PROVIDER_SHIPMENT_IDS,
@@ -310,6 +313,7 @@ export { ReplacementCancelFailedException } from './domain/exceptions/replacemen
 // class is injected via SHIPMENT_DISPATCH_SERVICE_TOKEN (exported above via
 // `export * from './shipping.tokens'`), never value-imported.
 export type { IShipmentDispatchService } from './application/interfaces/shipment-dispatch.service.interface';
+export type { IReturnLabelService, IssueReturnLabelInput } from './application/interfaces/return-label.service.interface';
 export type {
   ShipmentDispatchInput,
   AdditionalLabelRequest,

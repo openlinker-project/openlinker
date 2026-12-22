@@ -54,6 +54,13 @@
   "allegroSetupRoute": {
     "crumb": "Połącz Allegro"
   },
+  "allegroStructuredSection": {
+    "refunds": {
+      "description": "Zwrot potwierdzony w OpenLinkerze trafia do Allegro, które oddaje kupującemu pieniądze za zwrócone pozycje i dostawę.",
+      "label": "Zwracaj pieniądze przez Allegro",
+      "warning": "Nie potwierdzaj w OpenLinkerze zwrotu, który zrobiłeś już w panelu Allegro. Kupujący dostanie pieniądze drugi raz."
+    }
+  },
   "handoverProtocol": {
     "note": "Allegro wydaje protokół tylko dla paczek DPD i DHL wysłanych w Allegro Standard. Paczki z Twojej umowy z InPost, DPD, DHL albo z Furgonetki mają protokół w swoich połączeniach."
   },

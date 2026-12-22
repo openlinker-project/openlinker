@@ -34,6 +34,15 @@ import type {
   AuthorityAttentionEntry,
   AuthorityAttentionReason,
 } from '@openlinker/core/fulfillment-authority';
+import type { ReturnComplaintState, ReturnKind } from '../types/return-complaint.types';
+
+/** #4624 E5: where the replacement order was made; `externalOrderId` null while it is being created. */
+export interface ReturnExchangeState {
+  connectionId: string;
+  externalOrderId: string | null;
+  requestedAt: Date;
+  createdAt: Date | null;
+}
 
 export class ReturnRecord {
   constructor(
@@ -129,8 +138,29 @@ export class ReturnRecord {
      *
      * Appended last — positional constructor.
      */
-    public readonly omsAttention: readonly AuthorityAttentionEntry[] = []
+    public readonly omsAttention: readonly AuthorityAttentionEntry[] = [],
+    /**
+     * When OpenLinker first saw the channel report this return cancelled
+     * (#4624). OpenLinker's observation instant, never the channel's.
+     */
+    public readonly sourceCancelledSeenAt: Date | null = null,
+    /** `complaint` when the buyer claims a defect (#4624 E4). */
+    public readonly kind: ReturnKind = 'return',
+    /** Deadline, remedy asked and the decision; null on a plain return. */
+    public readonly complaint: ReturnComplaintState | null = null,
+    /** #4624 E5: the replacement order of an exchange, once one was asked for. */
+    public readonly exchange: ReturnExchangeState | null = null
   ) {}
+
+  /**
+   * The number the channel shows its users ("1233/2026"), or null. Core writes
+   * it into `rawPayload` from `IncomingReturn.referenceNumber`, so the key is
+   * core's, not the adapter's. Pure derivation per ADR-011.
+   */
+  get sourceReference(): string | null {
+    const value = this.rawPayload?.['referenceNumber'];
+    return typeof value === 'string' && value.trim() !== '' ? value : null;
+  }
 
   /**
    * Is this return unattributed — i.e. does OL not know which order it belongs to?

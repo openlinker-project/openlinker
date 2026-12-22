@@ -101,6 +101,12 @@ describe('parseReturnDetail', () => {
     expect(detail.lines[0]?.resolvedOrderLineId).toBeNull();
   });
 
+  it('should keep what was sent with a refusal when the server reports it', () => {
+    const decline = { reasonCode: 'REFUND_REJECTED', reason: null, comment: 'Towar nosi ślady użycia.' };
+    expect(parseReturnDetail(validEnvelope({ decline }), RETURN_ID).decline).toEqual(decline);
+    expect(parseReturnDetail(validEnvelope({}), RETURN_ID).decline).toBeNull();
+  });
+
   it('should report decline as unsupported with no reason when availability is unreadable', () => {
     const detail = parseReturnDetail(validEnvelope({ declineAvailability: null }), RETURN_ID);
 

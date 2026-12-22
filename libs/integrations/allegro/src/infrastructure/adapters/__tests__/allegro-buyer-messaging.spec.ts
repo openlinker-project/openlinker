@@ -97,6 +97,27 @@ describe('AllegroBuyerMessaging', () => {
     expect(out.nextCursor).toBeNull();
   });
 
+  it("should attribute Allegro's own claim notes to the channel, not to the seller (#4624)", async () => {
+    const http = client();
+    http.get.mockImplementation((path: string) => {
+      if (path.endsWith('/chat')) {
+        return ok({
+          chat: [
+            { id: 'c1', createdAt: '2026-12-13T09:00:00Z', text: 'Podsumowanie problemu', author: { role: 'SYSTEM' } },
+            { id: 'c2', createdAt: '2026-12-13T10:00:00Z', text: 'Pęknięte ucho', author: { role: 'BUYER' } },
+            { id: 'c3', createdAt: '2026-12-13T11:00:00Z', text: 'Prosimy o zdjęcie', author: { role: 'SELLER' } },
+          ],
+        }) as never;
+      }
+      return ok({ id: 'i1', type: 'CLAIM', currentState: { status: 'CLAIM_SUBMITTED', chatActive: true } }) as never;
+    });
+    const out = await new AllegroBuyerMessaging('c1', http, 'sandbox').getBuyerThread({
+      externalThreadId: 'issue:i1',
+      kind: 'claim',
+    });
+    expect(out.messages.map((m) => m.author)).toEqual(['system', 'buyer', 'seller']);
+  });
+
   it('should report a 403 as missing access, never as an expired sign-in', async () => {
     const http = client();
     http.get.mockRejectedValue(new AllegroApiException('Forbidden', 403));

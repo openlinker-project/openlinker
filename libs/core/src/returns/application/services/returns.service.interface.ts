@@ -13,6 +13,7 @@
  * @module libs/core/src/returns/application/services
  */
 import type { RefundReason } from '@openlinker/core/orders/types';
+import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type { ReturnDownstreamTrigger } from '../../domain/types/return-trigger.types';
@@ -24,7 +25,10 @@ import type {
   ReturnListFilter,
   ReturnStageCounts,
 } from '../../domain/types/return-query.types';
+import type { ComplaintRemedy } from '../../domain/types/return-complaint.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../../domain/types/return-query.types';
+import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
 import type {
   ResolvableOrderLine,
@@ -105,6 +109,20 @@ export interface RecordReturnInput {
    * Absent means "not checked", never "nothing removed".
    */
   orderLines?: RecordReturnOrderLines;
+  /**
+   * The order's commercial lines (#4624). With them each returned line is
+   * resolved to its order line at creation (the #3171 rule), takes the order
+   * line's name when it carries none, and is checked against the units sold.
+   * Absent means "not checked", as before.
+   */
+  resolvableOrderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  /** Record the return even when it returns more units than were sold. */
+  acknowledgeOverReturn?: boolean;
+  /**
+   * #4624 E4: record a complaint instead of a return. The answer is due in 14
+   * days, and no answer by then counts as accepted (the consumer-law default).
+   */
+  complaint?: { customerWants: ComplaintRemedy | null };
   /** The operator. Nullable so a future non-interactive writer is expressible. */
   actorUserId: string | null;
 }
@@ -204,6 +222,16 @@ export interface IReturnsService {
   getReturn(id: string): Promise<ReturnRecord | null>;
 
   /**
+   * #4624 E5: claim the one exchange a return may have, before its replacement
+   * order is created; `false` when one was already asked for.
+   */
+  claimExchange(returnId: string, connectionId: string): Promise<boolean>;
+  /** The replacement order exists at its destination under this number. */
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<boolean>;
+  /** The create failed: free the claim for a retry. */
+  releaseExchange(returnId: string): Promise<void>;
+
+  /**
    * The source-assigned return numbers of these returns, keyed by return id
    * (#4416) - one batched header read, never a per-row `getReturn`. A return
    * without an external id maps to `null`; an unknown id is absent.
@@ -301,6 +329,14 @@ export interface IReturnsService {
    */
   countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts>;
 
+  /** How many returns sit in each list tab (#4624 E7), over `filter` with `tab` removed. */
+  countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts>;
+
+  /** The lines of several returns at once, keyed by return id (#4624 E7). */
+  listLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
+  /** The reasons report over returns opened since `since` (#4624 E7). */
+  reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport>;
+
   /**
    * All internal order ids currently carrying an `all_open` return (#2998) —
    * backs the `/orders?openReturn=` server-side filter. See
@@ -392,6 +428,21 @@ export interface IReturnsService {
    * true` rather than disabling the action on a hiccup.
    */
   getDeclineAvailability(record: ReturnRecord): Promise<ReturnDeclineAvailability>;
+
+  /**
+   * Whether the authorize action may be offered for this return (#4624). An
+   * operator-authored return always may; a source-ingested one only when its
+   * source declares `ReturnAuthorizer`. An unknown reports supported, exactly
+   * as {@link getDeclineAvailability} does.
+   */
+  getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability>;
+
+  /**
+   * #4624 E2: whether the return's channel takes a commission claim
+   * (`CommissionRefundClaimer` in its manifest). Read from the manifest, so no
+   * adapter is built; an unreadable connection reports false.
+   */
+  isCommissionClaimSupported(record: ReturnRecord): Promise<boolean>;
 
   /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the

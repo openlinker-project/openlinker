@@ -44,6 +44,7 @@ export const ReturnRefundBlockReasonValues = [
   'no-lines',
   'already-attempted',
   'outstanding-in-doubt',
+  'exchange-pending',
 ] as const;
 export type ReturnRefundBlockReason = (typeof ReturnRefundBlockReasonValues)[number];
 

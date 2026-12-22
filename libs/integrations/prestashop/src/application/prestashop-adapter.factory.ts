@@ -218,9 +218,15 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       cache
     );
 
-    // #3608: buyer replies go through the OL module, signed with the same
-    // secret as the other module endpoints; without it threads are read-only.
-    const buyerReplies = this.webhookSecretProvider
+    // Per-connection HMAC client for the OL PS module's storefront
+    // endpoints. Same secret bytes as the inbound webhook receiver — the
+    // shared `WebhookSecretProviderPort` is used in both directions
+    // (outbound signing here, inbound verification in the webhook
+    // controller). Storefront base URL falls back to the webservice URL
+    // when unset, matching the mappers. The order source reads merchandise
+    // returns (#4624) and answers buyers (#3608) through it; the order
+    // processor writes orders. Without the secret both are off.
+    const openlinkerModuleClient = this.webhookSecretProvider
       ? new PrestashopOpenLinkerModuleClient(
           connection.id,
           config.storefrontBaseUrl ?? config.baseUrl,
@@ -228,13 +234,14 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
           fetchImpl
         )
       : null;
+
     const orderSource = new PrestashopOrderSourceAdapter(
       httpClient,
       orderMapper,
       connection,
       this.orderCurrencyResolver,
       this.orderFeedCapabilityCache,
-      buyerReplies
+      openlinkerModuleClient
     );
 
     // Create orderProcessorManager only if customer provisioning dependencies
@@ -243,7 +250,8 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
     if (
       this.customerProvisioner &&
       this.customerProjectionRepository &&
-      this.webhookSecretProvider
+      this.webhookSecretProvider &&
+      openlinkerModuleClient
     ) {
       // Create provisioners (if not provided, create new instances)
       const countryResolver = new PrestashopCountryResolver();
@@ -251,19 +259,6 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       const taxRateResolver = new PrestashopTaxRateResolver(countryResolver);
       const addressProvisioner =
         this.addressProvisioner || new PrestashopAddressProvisioner(null, countryResolver);
-
-      // Per-connection HMAC client for the OL PS module's storefront
-      // endpoints. Same secret bytes as the inbound webhook receiver — the
-      // shared `WebhookSecretProviderPort` is used in both directions
-      // (outbound signing here, inbound verification in the webhook
-      // controller). Storefront base URL falls back to the webservice URL
-      // when unset, matching the mappers.
-      const openlinkerModuleClient = new PrestashopOpenLinkerModuleClient(
-        connection.id,
-        config.storefrontBaseUrl ?? config.baseUrl,
-        this.webhookSecretProvider,
-        fetchImpl
-      );
 
       orderProcessorManager = new PrestashopOrderProcessorManagerAdapter(
         httpClient,

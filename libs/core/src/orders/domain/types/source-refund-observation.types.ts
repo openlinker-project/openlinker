@@ -17,4 +17,14 @@ export interface SourceRefundObservation {
   currency: string;
   /** The channel's own instant, or null when it reports none (never OL's clock). */
   occurredAt: Date | null;
+  /**
+   * The order lines the refund covers, by the source's own line id, when the
+   * channel says (#4624 E2). Lets a return be settled by order line, never by
+   * amount alone. Absent: the channel did not say, so no return is settled.
+   *
+   * `quantity` is the positive number of units refunded on that line, when the
+   * channel states one. Absent means the channel named the line without units,
+   * which settles at most one return line for it (see `settleChannelRefunds`).
+   */
+  lines?: ReadonlyArray<{ sourceOrderLineId: string; quantity?: number }>;
 }

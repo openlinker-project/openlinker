@@ -31,6 +31,7 @@ describe('createShopifyPlugin', () => {
         'CategoryProvisioner',
         'ReturnSourceReader',
         'ReturnDecliner',
+        'ReturnAuthorizer',
         'ShopCategoryBrowser',
         'ShopAttributeReader',
         'ShopProductVisibilityWriter',

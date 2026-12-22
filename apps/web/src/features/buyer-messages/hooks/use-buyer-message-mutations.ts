@@ -19,7 +19,7 @@ export function useReplyToBuyerMutation(
     mutationFn: (input) => api.buyerMessages.reply(threadId, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: buyerMessagesQueryKeys.thread(threadId) });
-      await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
+      await queryClient.invalidateQueries({ queryKey: buyerMessagesQueryKeys.inboxRoot() });
       if (internalOrderId) {
         await queryClient.invalidateQueries({
           queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
@@ -44,7 +44,7 @@ export function useMarkBuyerThreadReadMutation(
         buyerMessagesQueryKeys.thread(threadId),
         (opened) => opened && { ...opened, record: { ...opened.record, unread: false } }
       );
-      await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
+      await queryClient.invalidateQueries({ queryKey: buyerMessagesQueryKeys.inboxRoot() });
       if (internalOrderId) {
         await queryClient.invalidateQueries({
           queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
@@ -55,9 +55,7 @@ export function useMarkBuyerThreadReadMutation(
   });
 }
 
-export function useSendOrderMessageTypeMutation(
-  internalOrderId: string
-): UseMutationResult<
+export function useSendOrderMessageTypeMutation(internalOrderId: string): UseMutationResult<
   void,
   Error,
   {

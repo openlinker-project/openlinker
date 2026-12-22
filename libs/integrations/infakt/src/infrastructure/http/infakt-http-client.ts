@@ -35,6 +35,54 @@ export function infaktErrorMessage(path: string, status: number, detail: string)
   return label === undefined ? detail : missingPermissionErrorText({ label, code }, detail);
 }
 
+/**
+ * The field names inFakt refused in a 4xx validation body (#4624), e.g.
+ * `{"errors": {"services": [{"tax_symbol": ["..."]}]}}` gives
+ * `services.tax_symbol`. Only KEYS are read: messages can echo submitted
+ * values (a buyer's tax id or address), keys are inFakt's own schema.
+ * Array positions are dropped, duplicates removed, at most five names.
+ */
+export function infaktRejectedFields(body: unknown): string[] {
+  const errors = typeof body === 'object' && body !== null ? (body as { errors?: unknown }).errors : undefined;
+  const found = new Set<string>();
+  const walk = (node: unknown, path: string): void => {
+    if (found.size >= 5) return;
+    if (Array.isArray(node)) {
+      if (node.every((item) => typeof item === 'string')) {
+        if (path !== '') found.add(path);
+        return;
+      }
+      for (const item of node) walk(item, path);
+      return;
+    }
+    if (typeof node === 'object' && node !== null) {
+      for (const [key, value] of Object.entries(node)) {
+        if (/^[A-Za-z0-9_]+$/.test(key)) walk(value, path === '' ? key : `${path}.${key}`);
+      }
+      return;
+    }
+    if (path !== '') found.add(path);
+  };
+  walk(errors, '');
+  return [...found];
+}
+
+/** The InfaktApiError for a non-2xx JSON answer, naming refused fields when inFakt listed them. */
+function apiError(path: string, status: number, body: unknown, detail: string): InfaktApiError {
+  const fields = status >= 400 && status < 500 && status !== 403 && status !== 429 ? infaktRejectedFields(body) : [];
+  if (fields.length === 0) {
+    return new InfaktApiError(infaktErrorMessage(path, status, detail), status, body);
+  }
+  return new InfaktApiError(
+    infaktErrorMessage(path, status, detail),
+    status,
+    body,
+    `inFakt refused these fields: ${fields.join(', ')}.`,
+    undefined,
+    true,
+  );
+}
+
 export interface InfaktHttpClientConfig {
   apiKey: string;
   baseUrl?: string;
@@ -126,11 +174,7 @@ export class InfaktHttpClient implements IInfaktHttpClient {
     }
     // Don't log the response body — see the same note in `parse()`.
     this.logger.warn(`Infakt API POST ${path} → ${res.status}`);
-    throw new InfaktApiError(
-      infaktErrorMessage(path, res.status, `Infakt API POST ${path} failed with status ${res.status}`),
-      res.status,
-      parsedBody,
-    );
+    throw apiError(path, res.status, parsedBody, `Infakt API POST ${path} failed with status ${res.status}`);
   }
 
   async getBinary(path: string, query?: Record<string, string>): Promise<InfaktBinaryResponse> {
@@ -207,11 +251,7 @@ export class InfaktHttpClient implements IInfaktHttpClient {
       // buyer PII (name, NIP, address) submitted in the request. The full
       // body still reaches the caller via InfaktApiError.responseBody.
       this.logger.warn(`Infakt API ${method} ${path} → ${res.status}`);
-      throw new InfaktApiError(
-        infaktErrorMessage(path, res.status, `Infakt API ${method} ${path} failed with status ${res.status}`),
-        res.status,
-        json,
-      );
+      throw apiError(path, res.status, json, `Infakt API ${method} ${path} failed with status ${res.status}`);
     }
     return json as T;
   }

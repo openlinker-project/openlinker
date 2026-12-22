@@ -62,6 +62,14 @@ export interface ExecuteRefundCommand {
    * platform offers, and MUST NOT substitute a value of its own.
    */
   idempotencyKey: string;
+  /**
+   * #4624 E2: the returned lines this refund settles, for a source that refunds
+   * by order line (Allegro) rather than by amount. `sourceOrderLineId` is the
+   * source's own line id as the order snapshot holds it, `null` where the return
+   * line never resolved to one. Optional: an adapter refunding by amount ignores
+   * it, and a refund with no return (goodwill) has none.
+   */
+  lines?: ReadonlyArray<{ sourceOrderLineId: string | null; quantity: number }>;
 }
 
 /**

@@ -26,6 +26,7 @@
  *
  * @module apps/web/src/features/returns/components
  */
+import { formatAmount } from '../../../shared/format/format-amount';
 import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -36,6 +37,7 @@ import { RefundConfirmationForm, describeRefundReason, useRefundSendTarget } fro
 import { describeRefundError, readRefundCeilingExceeded } from '../lib/refund-error';
 import type { RefundCeilingExceededDetails } from '../lib/refund-error';
 import { BundleRefundHint } from './bundle-refund-hint';
+import { ReturnCommissionClaim } from './return-commission-claim';
 import { useConfirmReturnRefundMutation } from '../hooks/use-return-custody-mutations';
 import type { ReturnDetail } from '../api/returns.types';
 
@@ -57,6 +59,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
   const [acknowledged, setAcknowledged] = useState(false);
 
   const isOrphan = detail.bucket === 'orphan';
+  // The server refunds only a line in one of these states (REFUND_ATTEMPTABLE_MONEY_STATES);
+  // once every line is past them there is nothing left to offer, only a 409 to earn.
+  const anythingOwed = detail.lines.some((line) => ['pending', 'not_refundable', 'denied'].includes(line.moneyState));
 
   return (
     <section className="returns-money-panel" id="money">
@@ -68,7 +73,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
         <KeyValueList
           items={detail.refunds.map((refund) => ({
             id: refund.id,
-            label: interpolate(returnsCopy.timeline.refundAmount, { amount: refund.amount, currency: refund.currency }),
+            label: Number.isFinite(Number(refund.amount))
+              ? formatAmount(Number(refund.amount), refund.currency)
+              : interpolate(returnsCopy.timeline.refundAmount, { amount: refund.amount, currency: refund.currency }),
             value: (
               <span>
                 {/* The honesty device, rendered. */}
@@ -77,7 +84,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
                   executedBy:
                     refund.executedBy === 'operator_out_of_band'
                       ? moneyCopy.executedOutOfBand
-                      : moneyCopy.executedOther,
+                      : refund.executedBy === 'refund_executor'
+                        ? moneyCopy.executedByChannel
+                        : moneyCopy.executedOther,
                 })}
               </span>
             ),
@@ -85,11 +94,19 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
         />
       )}
 
+      <ReturnCommissionClaim
+        detail={detail}
+        canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
+      />
+
       {/* Stated up front rather than discovered by submitting into a 409. */}
       {isOrphan ? <Alert tone="warning">{moneyCopy.orphanBlocked}</Alert> : null}
 
-      {writeAccess.visible && !isOrphan ? (
-        <ReadOnlyLock active={writeAccess.demoReadOnly} message={returnsCopy.custody.receive.readOnly}>
+      {writeAccess.visible && !isOrphan && anythingOwed ? (
+        <ReadOnlyLock
+          active={writeAccess.demoReadOnly}
+          message={returnsCopy.custody.receive.readOnly}
+        >
           {open ? (
             <RefundConfirmationForm
               currency={detail.orderCurrency}
@@ -123,9 +140,32 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
                       setAcknowledged(false);
                       // Two different facts, reported as two.
                       showToast(
-                        result.refundRecordWritten
-                          ? { tone: 'success', description: moneyCopy.success }
-                          : { tone: 'warning', description: moneyCopy.recordNotWritten }
+                        // A refusal and an unknown outcome write no record by design;
+                        // they are not the "record failed" case below (#4624 E2).
+                        result.moneyState === 'denied'
+                          ? {
+                              tone: 'error',
+                              description: interpolate(moneyCopy.refusedByChannel, {
+                                message: result.providerMessage ?? moneyCopy.noReason,
+                              }),
+                            }
+                          : result.moneyState === 'in_doubt'
+                            ? { tone: 'warning', description: moneyCopy.inDoubt }
+                            : !result.refundRecordWritten
+                              ? { tone: 'warning', description: moneyCopy.recordNotWritten }
+                              : result.providerMessage
+                                ? {
+                                    tone: 'warning',
+                                    description: interpolate(moneyCopy.successWithMessage, {
+                                      message: result.providerMessage,
+                                    }),
+                                  }
+                                : {
+                                    tone: 'success',
+                                    description: result.moneyMoved
+                                      ? moneyCopy.successSent
+                                      : moneyCopy.success,
+                                  }
                       );
                     },
                     onError: (mutationError) => {

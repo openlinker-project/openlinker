@@ -56,6 +56,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  buildObservedRefundIdempotencyKey,
+  DuplicateRefundRecordException,
   ORDER_RECORD_SERVICE_TOKEN,
   ORDER_REFUND_SERVICE_TOKEN,
   RefundAmountPrecisionException,
@@ -63,6 +65,7 @@ import {
   RefundRecordContendedException,
   RefundLockUnavailableException,
   type IOrderRecordService,
+  type OrderItem,
   type IOrderRefundService,
   type RefundCeilingContext,
 } from '@openlinker/core/orders';
@@ -77,6 +80,7 @@ import {
   ReturnBundleRefusedError,
   ReturnLineNotFoundError,
   ReturnNotFoundError,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   type AttestStockResult,
   type BundleReturnInput,
@@ -99,7 +103,8 @@ import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
-import type { RestockBlockedResponseDto, ReturnLineCountersDto } from '../dto/return-custody.dto';
+import type { RestockBlockedResponseDto } from '../dto/return-custody.dto';
+import { ReturnLineCountersDto } from '../dto/return-custody.dto';
 import {
   BundleRefundHintResponseDto,
   BundleReturnPreviewQueryDto,
@@ -111,6 +116,9 @@ import {
   AttestReturnLineStockResponseDto,
   DisposeReturnLineDto,
   DisposeReturnLineResponseDto,
+  SetAsideReturnLineDto,
+  AdviseExtraReturnLineDto,
+  AddReturnLineDto,
   MarkReturnLineNotReturnedDto,
   MarkReturnLineNotReturnedResponseDto,
   ReceiveReturnLineDto,
@@ -118,6 +126,7 @@ import {
 } from '../dto/return-custody.dto';
 import {
   AuthorizeReturnResponseDto,
+  CommissionClaimResponseDto,
   ConfirmReturnRefundDto,
   ConfirmReturnRefundResponseDto,
   MatchReturnToOrderDto,
@@ -127,6 +136,7 @@ import {
 } from '../dto/return-write.dto';
 import { ReturnCorrectionProposalResponseDto } from '../dto/return-correction-proposal.dto';
 import { refundAmountPrecision } from '../../orders/http/orders-errors';
+import { returnableOrderLines } from './return-line-price';
 
 interface BundleReadContext {
   record: NonNullable<Awaited<ReturnType<IReturnsService['getReturn']>>>;
@@ -179,7 +189,8 @@ export class ReturnWritesController {
   @ApiResponse({
     status: 409,
     description:
-      'A line names an item an OpenLinker order edit removed (`reason: line-removed-by-edit`).',
+      'A line names an item an OpenLinker order edit removed (`reason: line-removed-by-edit`), or ' +
+      'returns more units of an order line than were sold (`reason: over-returned`).',
   })
   async record(
     @Body() dto: RecordReturnDto,
@@ -190,6 +201,12 @@ export class ReturnWritesController {
       internalOrderId: dto.internalOrderId,
       orderLines:
         order === null || order === undefined ? undefined : toRecordReturnOrderLines(order),
+      resolvableOrderLines:
+        order === null || order === undefined ? undefined : returnableOrderLines(order),
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
+      ...(dto.kind === 'complaint'
+        ? { complaint: { customerWants: dto.customerWants ?? null } }
+        : {}),
       sourceConnectionId: dto.sourceConnectionId,
       lines: dto.lines.map((line) => ({
         sku: line.sku ?? null,
@@ -276,7 +293,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/receive')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Record that more units of a return line arrived',
     description:
@@ -303,6 +320,109 @@ export class ReturnWritesController {
 
     const result: ReceiveLineResult = await this.custody.receiveLine(lineId, {
       quantity: dto.quantity,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+      condition: dto.condition ?? null,
+    });
+
+    return { line: this.toCountersDto(result.line), eventId: result.event.id };
+  }
+
+  @Post(':returnId/lines/:lineId/advise-extra')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Record more units of a line in the parcel than were announced (#4624)',
+    description:
+      'Grows the line announced count with an `advise_extra` act, so the extra units can be received ' +
+      'and then restocked, set aside to send back, or held for a decision. Moves no stock by itself.',
+  })
+  @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
+  @ApiResponse({ status: 404, description: 'Return line not found' })
+  @ApiResponse({
+    status: 409,
+    description:
+      '`illegal-transition`: the line is written off as never coming; `over-returned`: the order line ' +
+      'would be returned more times than sold (re-send with `acknowledgeOverReturn`); `contended`.',
+  })
+  async adviseExtra(
+    @Param('returnId') returnId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: AdviseExtraReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReceiveReturnLineResponseDto> {
+    await this.assertLineBelongsToReturn(returnId, lineId);
+    const result = await this.custody.adviseExtra(lineId, {
+      quantity: dto.quantity,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+      orderLines: await this.loadReturnableOrderLines(returnId),
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
+    });
+    return { line: this.toCountersDto(result.line), eventId: result.event.id };
+  }
+
+  @Post(':returnId/lines')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Add a product that came in the parcel to the return (#4624)',
+    description:
+      'Appends an operator line announced at `quantity`, recorded with a `line_added` act. ' +
+      'A later re-sync from the channel never overwrites it.',
+  })
+  @ApiResponse({ status: 201, type: ReturnLineCountersDto })
+  @ApiResponse({
+    status: 400,
+    description: "`unknown-order-line`: `orderLineId` is not a line of the return's order.",
+  })
+  @ApiResponse({ status: 404, description: 'Return not found' })
+  @ApiResponse({
+    status: 409,
+    description: '`over-returned` (re-send with `acknowledgeOverReturn`) or `contended`.',
+  })
+  async addLine(
+    @Param('returnId') returnId: string,
+    @Body() dto: AddReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReturnLineCountersDto> {
+    const line = await this.custody.addLine(returnId, {
+      quantity: dto.quantity,
+      sku: dto.sku ?? null,
+      name: dto.name ?? null,
+      orderLineId: dto.orderLineId ?? null,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+      orderLines: await this.loadReturnableOrderLines(returnId),
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
+    });
+    return this.toCountersDto(line);
+  }
+
+  @Post(':returnId/lines/:lineId/set-aside')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Park received units without disposing of them (#4624)',
+    description:
+      'For units going to repair, waiting for a decision, or (surplus) going back to the buyer. ' +
+      'Stock does not move and the counters stay as they are, so the return keeps showing work left.',
+  })
+  @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
+  @ApiResponse({ status: 404, description: 'Return line not found' })
+  @ApiResponse({
+    status: 409,
+    description: '`over-set-aside`: more than the received, undisposed units.',
+  })
+  async setAsideLine(
+    @Param('returnId') returnId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetAsideReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReceiveReturnLineResponseDto> {
+    await this.assertLineBelongsToReturn(returnId, lineId);
+
+    const result = await this.custody.setAsideLine(lineId, {
+      quantity: dto.quantity,
+      reason: dto.reason,
+      relabel: dto.relabel,
       note: dto.note ?? null,
       actorUserId: user.id,
     });
@@ -350,7 +470,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/dispose')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Record what became of received units',
     description:
@@ -393,6 +513,7 @@ export class ReturnWritesController {
       disposition: dto.disposition,
       note: dto.note ?? null,
       actorUserId: user.id,
+      ...(dto.retryBlocked === true ? { retryBlocked: true } : {}),
       ...(bundle === undefined ? {} : { bundle }),
     });
 
@@ -767,7 +888,16 @@ export class ReturnWritesController {
           // inflate `RefundSummary.totalAmount`. A second attempt claims different
           // lines (the first attempt's are no longer attemptable), so a legitimate
           // partial refund still gets its own key.
-          idempotencyKey: `return:${intent.returnId}:${[...result.claimedLineIds].sort().join('+')}`,
+          // A refund the channel made carries its own id: keyed exactly as
+          // the channel's refund list would key it, so observing it later
+          // finds this record instead of adding a second one (#4624 E2).
+          idempotencyKey:
+            intent.executedBy === 'refund_executor' && intent.providerRefundId !== null
+              ? buildObservedRefundIdempotencyKey(
+                  intent.sourceConnectionId,
+                  intent.providerRefundId
+                )
+              : `return:${intent.returnId}:${[...result.claimedLineIds].sort().join('+')}`,
         },
         { orderLockHeld }
       );
@@ -780,6 +910,17 @@ export class ReturnWritesController {
         refundRecordError: null,
       };
     } catch (error) {
+      // The channel's refund list was read first and already recorded this
+      // refund under the same key: the record exists, which is what was asked.
+      if (error instanceof DuplicateRefundRecordException) {
+        return {
+          ...base,
+          moneyMoved,
+          refundRecordWritten: true,
+          refundRecordId: null,
+          refundRecordError: null,
+        };
+      }
       // The money state has already settled durably. Reporting a 5xx here would
       // claim the refund failed when it did not — see the route description.
       const message = error instanceof Error ? error.message : String(error);
@@ -826,6 +967,25 @@ export class ReturnWritesController {
     return this.toProposalDto(await this.proposals.previewProposal(returnId));
   }
 
+  @Post(':returnId/commission-claim')
+  @Roles('admin', 'operator')
+  @ApiOperation({
+    summary: 'File the marketplace commission claim for a return',
+    description:
+      'Allegro: files a refund claim (`POST /order/refund-claims`) for every line tied to an order line and ' +
+      'not claimed before. The seller gets the sales commission back; the buyer refund is a separate act. ' +
+      'Per line: one refused line does not stop the others. An already-claimed line is a success.',
+  })
+  @ApiResponse({ status: 201, type: CommissionClaimResponseDto })
+  @ApiResponse({ status: 404, description: 'Return not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'The return is an orphan, or a refund attempt holds it (retryable).',
+  })
+  async claimCommission(@Param('returnId') returnId: string): Promise<CommissionClaimResponseDto> {
+    return this.refunds.claimCommissionRefunds(returnId);
+  }
+
   @Post(':returnId/correction-proposal')
   @Roles('admin', 'operator')
   @ApiOperation({
@@ -870,6 +1030,18 @@ export class ReturnWritesController {
     if (!record.lines.some((line) => line.id === lineId)) {
       throw new ReturnLineNotFoundError(lineId);
     }
+  }
+
+  /**
+   * The lines of the return's order, the set the over-return cap counts units
+   * sold from (#4624). The same read `record` uses; `undefined` when the return
+   * names no order or the order cannot be read.
+   */
+  private async loadReturnableOrderLines(returnId: string): Promise<OrderItem[] | undefined> {
+    const record = await this.returns.getReturn(returnId);
+    if (record === null || record.internalOrderId === null) return undefined;
+    const order = await this.orderRecords.getOrderRecord(record.internalOrderId);
+    return order === null || order === undefined ? undefined : returnableOrderLines(order);
   }
 
   /** The order's commercial lines, for the resolution routes. */
@@ -971,6 +1143,9 @@ export class ReturnWritesController {
       disposition: line.disposition,
       receivedAt: line.receivedAt ? line.receivedAt.toISOString() : null,
       disposedAt: line.disposedAt ? line.disposedAt.toISOString() : null,
+      condition: line.condition ?? null,
+      setAsideReason: line.setAsideReason ?? null,
+      quantitySetAside: line.quantitySetAside ?? 0,
     };
   }
 
@@ -1029,6 +1204,13 @@ export class ReturnWritesController {
                 candidatesPriceOrRateDiffer: line.candidatesPriceOrRateDiffer,
                 componentCredit: line.componentCredit ?? null,
               })),
+              delivery: {
+                status: result.proposal.delivery.status,
+                explanation: describeCorrectionDeliveryStatus(result.proposal.delivery.status),
+                candidates: result.proposal.delivery.candidates.map((candidate) => ({
+                  ...candidate,
+                })),
+              },
             },
     };
   }
@@ -1082,8 +1264,10 @@ export class ReturnWritesController {
           order === null
             ? null
             : {
-                totalAmount: order.totalAmount,
-                currency: order.currency,
+                // The channel's totals stand in while the order awaits mapping,
+                // so its ceiling is checked rather than skipped (#4624 E2).
+                totalAmount: order.totalAmount ?? order.nativeTotals?.amount ?? null,
+                currency: order.currency ?? order.nativeTotals?.currency ?? null,
                 taxTreatment: order.taxTreatment,
                 totalTaxTreatment: order.totalTaxTreatment,
               },

@@ -148,6 +148,42 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'text', nullable: true })
   note!: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  sourceReasonCode!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  sourceReasonLabel!: string | null;
+
+  /** #4624 E3: the latest condition grade recorded on a receipt. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  condition!: string | null;
+
+  /** #4624 E3: why units were parked without a disposition (repair / hold / send_back). */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  setAsideReason!: string | null;
+
+  /** #4624 E3: how many received units are parked. Never more than the undisposed units. */
+  @Column({ type: 'integer', default: 0 })
+  quantitySetAside!: number;
+
+  /**
+   * #4624 E3: units the operator found in the parcel beyond what the source
+   * announced (`advise_extra`). Kept apart so a source re-sync, which rewrites
+   * the announced count, adds them back instead of dropping them.
+   */
+  @Column({ type: 'integer', default: 0 })
+  quantityAdvisedExtra!: number;
+
+  /** #4624 E2: the marketplace's commission claim for this line, verbatim. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimId!: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimStatus!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  commissionClaimedAt!: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

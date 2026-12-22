@@ -130,10 +130,30 @@ export type { OrderReferenceResolver } from './domain/ports/capabilities/order-r
 export { isOrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
+export type { EmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
+export { isEmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
 // method on the read-only `ReturnSourceReader`. See the capability's docblock.
 export type { ReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
 export { isReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
+export type {
+  CommissionRefundClaimCommand,
+  CommissionRefundClaimOutcome,
+  CommissionRefundClaimResult,
+  CommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
+export {
+  CommissionRefundClaimOutcomeValues,
+  isCommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
+export type {
+  ComplaintDecisionCommand,
+  ComplaintItemReturnCommand,
+  ComplaintResponder,
+} from './domain/ports/capabilities/complaint-responder.capability';
+export { isComplaintResponder } from './domain/ports/capabilities/complaint-responder.capability';
+export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
+export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 // Buyer messaging (#3608, epic #3521) - advertised-without-dispatch; narrow the
 // dispatched OrderSource adapter with these guards.
 export type {
@@ -940,6 +960,9 @@ export type {
   OrderAmendmentDiffOptions,
 } from './domain/order-amendment-diff';
 export { redactAddress, REDACTED_PLACEHOLDER } from './domain/order-address-redaction';
+// #4624 E3: the receive screen names the buyer the same way the export does.
+export { readOrderLabel } from './domain/order-label';
+export type { OrderLabel } from './domain/order-label';
 export type { RedactableAddress, RedactedAddress } from './domain/order-address-redaction';
 
 export { buildOrderSummary } from './domain/order-summary-projection';

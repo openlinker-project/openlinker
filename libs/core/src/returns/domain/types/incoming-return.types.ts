@@ -15,6 +15,7 @@
  * @see docs/plans/analysis/SPIKE-2289-allegro-returns-feed.md
  * @see docs/architecture/adrs/060-returns-aggregate-above-source-projection.md
  */
+import type { ComplaintDeadlineEffect, ComplaintRemedy } from './return-complaint.types';
 
 /**
  * One returned line as the source reports it.
@@ -57,6 +58,25 @@ export interface IncomingReturnLine {
    * where the aggregate is written.
    */
   reasonRaw?: string;
+
+  /**
+   * The source's own reason code, when the adapter already narrowed
+   * `reasonRaw` onto OpenLinker's vocabulary (Shopify maps its handle itself).
+   * Absent means `reasonRaw` IS the source's code (#4624).
+   */
+  reasonCode?: string;
+
+  /**
+   * The source's own human label for the reason, when it sends one (Shopify's
+   * reason definition name). Never derived adapter-side from the code.
+   */
+  reasonLabel?: string;
+
+  /**
+   * What the buyer wrote about this line, verbatim (#4624). Stored as the line
+   * note, never folded into `reasonRaw`, where prose would defeat the mapping.
+   */
+  buyerComment?: string;
 
   serialNumbers?: string[];
 
@@ -111,6 +131,42 @@ export interface IncomingReturn {
    * which a sweep must treat as still-open.
    */
   isTerminalAtSource?: boolean;
+
+  /**
+   * #4624: the channel reports the return cancelled (Shopify `CANCELED`): the
+   * buyer withdrew it or the channel closed it unshipped. Unlike
+   * `isTerminalAtSource` core does act on it - it is what the `cancelled`
+   * stage reads. Absent means the channel did not say so.
+   */
+  isCancelledAtSource?: boolean;
+
+  /**
+   * #4624: the channel reports the return declined in its own admin (Shopify
+   * `DECLINED`). Core reads it like a decline OpenLinker sent: no parcel is
+   * expected, so the return leaves the receiving worklist. Absent means the
+   * channel did not say so.
+   */
+  isDeclinedAtSource?: boolean;
+
+  /**
+   * #4624 E7 (#3449): the channel reports the return's money settled - refunded
+   * by the channel, or the refund refused there. Applies to the whole return,
+   * because the channel reports it per return. `at` is the channel's own ISO
+   * instant; a `refunded` settlement without one settles nothing (#2336).
+   * Absent means the channel did not say.
+   */
+  settledAtSource?: { state: 'refunded' | 'denied'; at: string | null };
+
+  /**
+   * #4624 E4: present when the source reports a defect claim rather than a
+   * withdrawal. The adapter maps its channel's words onto the neutral
+   * vocabulary; `deadlineAt` is the channel's own ISO instant.
+   */
+  complaint?: {
+    deadlineAt?: string | null;
+    deadlineEffect?: ComplaintDeadlineEffect | null;
+    customerWants?: ComplaintRemedy | null;
+  };
 
   buyerEmail?: string;
 

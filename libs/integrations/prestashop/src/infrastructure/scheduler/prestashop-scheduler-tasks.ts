@@ -120,5 +120,45 @@ export function buildPrestashopSchedulerTasks(
     });
   }
 
+  // #4624: merchandise returns, read through module 1.12.0. The module's
+  // return hooks are the low-latency path; the poll is the backstop. Off by
+  // default because a shop on an older module has no `returns` endpoint and
+  // every tick would fail until the module is updated.
+  tasks.push(
+    {
+      taskId: 'prestashop-returns-poll',
+      platformType: 'prestashop',
+      requiredCapability: 'OrderSource',
+      jobType: 'marketplace.returns.poll',
+      cronExpression: '*/15 * * * *',
+      enabledEnvVar: 'OL_PRESTASHOP_RETURNS_POLL_SCHEDULER_ENABLED',
+      enabledDefault: false,
+      generatePayload: () => ({
+        schemaVersion: 1 as const,
+        cursorKey: 'prestashop.returns.cursor',
+        limit: 50,
+      }),
+      generateIdempotencyKey: (connection, timestamp) =>
+        `marketplace:${connection.id}:prestashop:returns:poll:${timestamp}`,
+    },
+    {
+      taskId: 'prestashop-returns-status-sync',
+      platformType: 'prestashop',
+      requiredCapability: 'OrderSource',
+      jobType: 'marketplace.returns.statusSync',
+      cronExpression: '0 * * * *',
+      enabledEnvVar: 'OL_PRESTASHOP_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED',
+      enabledDefault: false,
+      generatePayload: () => ({
+        schemaVersion: 1 as const,
+        limit: 50,
+        cursorKey: 'prestashop.returns.scanOffset',
+        lookbackDays: 90,
+      }),
+      generateIdempotencyKey: (connection, timestamp) =>
+        `marketplace:${connection.id}:prestashop:returns:status:sync:${timestamp}`,
+    }
+  );
+
   return tasks;
 }

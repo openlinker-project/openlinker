@@ -191,6 +191,12 @@ export class InvoiceRecord {
     public readonly attempt: number = 0,
     /** The refused attempt this one follows, or `null` (#3960). */
     public readonly previousAttemptId: string | null = null,
+    /**
+     * The provider's task reference for an attempt left `in-doubt` while the
+     * provider was still creating the document asynchronously (#4624), so
+     * core can ask what became of it instead of sending it again.
+     */
+    public readonly providerTaskRef: string | null = null,
   ) {}
 
   /**

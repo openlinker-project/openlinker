@@ -1,0 +1,91 @@
+{
+ "id": "ol_return_ac054f9ee24d4494940c87f3ea0883d9",
+ "sourceConnectionId": "72094eb5-351c-4ddd-bb19-3a85bc92972b",
+ "externalReturnId": "0bda4716-cb4d-4f2f-91b7-a4da79d7ae12",
+ "internalOrderId": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+ "externalOrderId": "158803d0-fd5c-11f1-8434-f7033d6db35b",
+ "origin": "source_ingested",
+ "bucket": "attributed",
+ "rawStatus": "COMMISSION_REFUNDED",
+ "openedAt": "2026-12-21T16:34:28.070Z",
+ "authorizedAt": null,
+ "declinedAt": null,
+ "closedAt": null,
+ "sourceCancelledAt": null,
+ "kind": "return",
+ "complaint": null,
+ "exchange": null,
+ "createdAt": "2026-12-21T16:35:01.418Z",
+ "updatedAt": "2026-12-22T03:51:20.485Z",
+ "counters": {
+  "lineCount": 1,
+  "notReturnedLineCount": 0,
+  "quantityAdvised": 2,
+  "notReturnedQuantityAdvised": 0,
+  "quantityReceived": 2,
+  "quantityRestocked": 2,
+  "quantityScrapped": 0
+ },
+ "restockBlocked": null,
+ "lines": [
+  {
+   "id": "113a27a8-16f6-41a2-a522-78ac277709e5",
+   "lineIndex": 0,
+   "externalLineId": null,
+   "resolvedOrderLineId": "157d0750-fd5c-11f1-8434-f7033d6db35b",
+   "offerId": "7782641298",
+   "sku": null,
+   "name": "x",
+   "reason": "other",
+   "quantityAdvised": 2,
+   "quantityReceived": 2,
+   "quantityRestocked": 2,
+   "quantityScrapped": 0,
+   "custodyState": "disposed",
+   "moneyState": "refunded",
+   "disposition": "restock",
+   "receivedAt": "2026-12-21T16:37:44.422Z",
+   "disposedAt": "2026-12-21T16:37:50.681Z",
+   "note": "A to komentarz dodatkowy, gdize pisze ze przedmiot mi nie siadł i zwracam",
+   "sourceReasonCode": "DONT_LIKE_IT",
+   "sourceReasonLabel": null,
+   "condition": null,
+   "setAsideReason": null,
+   "quantitySetAside": 0,
+   "commissionClaimId": null,
+   "commissionClaimStatus": null,
+   "commissionClaimedAt": null
+  }
+ ],
+ "declineAvailability": {
+  "supported": true,
+  "reason": null
+ },
+ "authorizeAvailability": {
+  "supported": false,
+  "reason": "source-declares-no-authorize"
+ },
+ "commissionClaimSupported": true,
+ "restockTargets": {
+  "113a27a8-16f6-41a2-a522-78ac277709e5": {
+   "status": "resolved",
+   "connectionId": "e98195a3-147d-4943-be5d-3cbc2257d42b",
+   "connectionName": "x",
+   "candidateCount": null,
+   "sourceRestocksOnReturn": false
+  }
+ },
+ "restockBlocks": [],
+ "refunds": [],
+ "orderCurrency": "PLN",
+ "restockAttestations": [
+  {
+   "eventId": "4d3bbe85-1b6c-4781-93f8-237d1a829e1d",
+   "returnLineId": "113a27a8-16f6-41a2-a522-78ac277709e5",
+   "quantity": 2,
+   "actorUserId": "44069714-9087-44a0-95df-fca7ea628bb9",
+   "occurredAt": "2026-12-21T16:37:50.681Z",
+   "note": "rma-e2e: dodane recznie"
+  }
+ ]
+}

@@ -102,11 +102,41 @@ export function toIncomingReturn(wire: AllegroCustomerReturnWire): IncomingRetur
     rawStatus,
     createdAt: typeof wire.createdAt === 'string' ? wire.createdAt : '',
     isTerminalAtSource: isAllegroReturnTerminal(wire.status),
+    ...settlementOf(wire),
     buyerEmail: optionalString(wire.buyer?.email),
     marketplaceId: optionalString(wire.marketplaceId),
     lines: (wire.items ?? []).map((item) => toIncomingReturnLine(item)),
     raw: wire,
   };
+}
+
+/**
+ * #3449: `FINISHED` and `FINISHED_APT` mean Allegro refunded the buyer (the
+ * second through Allegro Protect); `REJECTED` means the refund was refused.
+ * The two commission statuses come only after the buyer was refunded (a
+ * commission claim needs a finished refund), so they say the same about the
+ * buyer's money. The instant is Allegro's own last status change.
+ */
+const REFUNDED_STATUSES: ReadonlySet<string> = new Set([
+  'FINISHED',
+  'FINISHED_APT',
+  'COMMISSION_REFUND_CLAIMED',
+  'COMMISSION_REFUNDED',
+]);
+
+function settlementOf(wire: AllegroCustomerReturnWire): Pick<IncomingReturn, 'settledAtSource'> {
+  if (wire.status !== undefined && REFUNDED_STATUSES.has(wire.status)) {
+    return { settledAtSource: { state: 'refunded', at: optionalString(wire.updatedAt) ?? null } };
+  }
+  if (wire.status === 'REJECTED') {
+    return {
+      settledAtSource: {
+        state: 'denied',
+        at: optionalString(wire.rejection?.createdAt) ?? optionalString(wire.updatedAt) ?? null,
+      },
+    };
+  }
+  return {};
 }
 
 /**
@@ -125,16 +155,17 @@ export function toIncomingReturnLine(item: AllegroCustomerReturnItemWire): Incom
     // A line without a quantity is still a returned line; 0 is the honest
     // reading of "the source did not say how many" and keeps the arithmetic
     // total truthful rather than inflating it with a guessed 1.
-    quantity: typeof item.quantity === 'number' && Number.isFinite(item.quantity)
-      ? item.quantity
-      : 0,
+    quantity:
+      typeof item.quantity === 'number' && Number.isFinite(item.quantity) ? item.quantity : 0,
     unitPrice: parseAmount(item.price?.amount),
     // `reason.type` only — `userComment` is buyer free text and is deliberately
     // NOT concatenated in. Core maps `reasonRaw` onto a `RefundReason`
     // vocabulary, and prepending prose would defeat every one of those matches
-    // for exactly the returns whose buyer bothered to explain themselves. The
-    // comment survives in `raw`.
+    // for exactly the returns whose buyer bothered to explain themselves.
     reasonRaw: optionalString(item.reason?.type),
+    // #4624: the buyer's own words travel as their own field, never merged into
+    // `reasonRaw`. The live run lost them entirely (line note was always null).
+    buyerComment: optionalString(item.reason?.userComment?.trim()),
     serialNumbers: item.serialNumbers,
     raw: item,
   };

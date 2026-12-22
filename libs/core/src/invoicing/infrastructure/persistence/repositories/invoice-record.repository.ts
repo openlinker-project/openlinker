@@ -561,6 +561,20 @@ export class InvoiceRecordRepository implements InvoiceRecordRepositoryPort {
     return { items: entities.map((e) => this.toDomain(e)), total };
   }
 
+  async findResolvableInDoubt(connectionId: string, limit: number): Promise<InvoiceRecord[]> {
+    const entities = await this.repository
+      .createQueryBuilder('record')
+      .where('record.connectionId = :connectionId', { connectionId })
+      .andWhere(`record.status = 'failed'`)
+      .andWhere(`record.failureMode = 'in-doubt'`)
+      .andWhere('record.providerTaskRef IS NOT NULL')
+      .orderBy('record.updatedAt', 'ASC')
+      .addOrderBy('record.id', 'ASC')
+      .take(limit)
+      .getMany();
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
   async findStuckPending(
     connectionId: string,
     opts: { olderThan: Date; limit: number; cursor?: { updatedAt: Date; id: string } },
@@ -685,6 +699,7 @@ export class InvoiceRecordRepository implements InvoiceRecordRepositoryPort {
       entity.sourceDocumentHash,
       entity.attempt ?? 0,
       entity.previousAttemptId ?? null,
+      entity.providerTaskRef ?? null,
     );
   }
 }

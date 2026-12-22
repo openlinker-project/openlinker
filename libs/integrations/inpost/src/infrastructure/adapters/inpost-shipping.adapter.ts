@@ -33,6 +33,7 @@ import {
   type ShippingMethod,
   type PickupPoint,
   type FindPickupPointsQuery,
+  type ReturnLabelIssuer,
   type PickupScheduler,
   type PickupCanceller,
   type BookPickupInput,
@@ -82,11 +83,15 @@ export class InpostShippingAdapter
     LabelDocumentReader,
     DispatchProtocolReader,
     ShipmentReferenceReconciler,
+    ReturnLabelIssuer,
     PickupScheduler,
     PickupCanceller,
     DropOffMethodsReader
 {
   private readonly logger = new Logger(InpostShippingAdapter.name);
+
+  /** #4624 E5: locker-to-locker return labels, built by the ShipX mapper. */
+  readonly issuesReturnLabels = true as const;
 
   constructor(
     private readonly http: IInpostHttpClient,

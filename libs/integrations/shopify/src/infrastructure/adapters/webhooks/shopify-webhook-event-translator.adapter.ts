@@ -38,6 +38,7 @@ import {
   SHOPIFY_WEBHOOK_INVENTORY_RESOURCE,
   SHOPIFY_WEBHOOK_ORDER_RESOURCE,
   SHOPIFY_WEBHOOK_PRODUCT_RESOURCE,
+  SHOPIFY_WEBHOOK_RETURN_RESOURCE,
 } from '../../../domain/types/shopify-webhook.types';
 
 export class ShopifyWebhookEventTranslatorAdapter implements WebhookEventTranslatorPort {
@@ -61,6 +62,15 @@ export class ShopifyWebhookEventTranslatorAdapter implements WebhookEventTransla
         // resolves it to a product (`InventoryEventTargetResolver`).
         return {
           domain: 'inventory',
+          externalId: event.externalId,
+          eventType: event.eventType,
+          occurredAt: event.occurredAt,
+          payload: event.payload,
+        };
+      case SHOPIFY_WEBHOOK_RETURN_RESOURCE:
+        // #4624: a trigger only; `marketplace.return.sync` re-reads the return.
+        return {
+          domain: 'return',
           externalId: event.externalId,
           eventType: event.eventType,
           occurredAt: event.occurredAt,

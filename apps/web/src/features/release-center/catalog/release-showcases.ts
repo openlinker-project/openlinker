@@ -88,6 +88,15 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
       { routePattern: '', target: 'start-page' },
     ],
   },
+  {
+    id: 'returns-page',
+    introducedIn: '0.25.0',
+    appliesWhen: (ctx) => ctx.can('orders:read'),
+    stops: [
+      { routePattern: 'returns', target: 'returns-views' },
+      { routePattern: 'returns', target: 'returns-actions' },
+    ],
+  },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {
     id: 'first-steps',

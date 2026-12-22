@@ -77,6 +77,7 @@
  */
 import type {
   DispatchCarrierHint,
+  EmbeddedReturnsReader,
   IncomingOrder,
   MappingOption,
   OrderDispatchWindow,
@@ -91,9 +92,12 @@ import type {
   OrderWritebackResult,
   PaymentMethod,
   PlatformPaymentMethodClassifier,
+  ReturnSourceReader,
   SourceOptionsReader,
   BuyerReturnCommentReader,
 } from '@openlinker/core/orders';
+import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
+import { erliReturnKeysOf, mapErliReturn, parseErliReturnKey } from './erli-return.mapper';
 import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type {
@@ -169,6 +173,8 @@ export class ErliOrderSourceAdapter
     OrderStatusWriteback,
     SourceOptionsReader,
     OrderFeedBootstrap,
+    ReturnSourceReader,
+    EmbeddedReturnsReader,
     PlatformPaymentMethodClassifier,
     BuyerReturnCommentReader
 {
@@ -338,6 +344,36 @@ export class ErliOrderSourceAdapter
    * the sync job fails terminally without a retry-storm (no special handling
    * needed — same propagate-and-classify shape as Allegro).
    */
+  /**
+   * Erli has no returns feed (#4624): a return exists only inside its order, and
+   * the inbox that announces orders is consumed by the order poll. Returns are
+   * found by `listReturnIdsForOrder` after each order sync, so this feed is
+   * empty and keeps its cursor.
+   */
+  listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    return Promise.resolve({ items: [], nextCursor: input.fromCursor });
+  }
+
+  /** The keys of the returns Erli reports inside this order (#4624). */
+  async listReturnIdsForOrder(input: { externalOrderId: string }): Promise<string[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    return erliReturnKeysOf(assertErliOrder(response.data));
+  }
+
+  /** One return by its `erli:{orderId}:{index}` key, read from its order (#4624). */
+  async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    const key = parseErliReturnKey(input.externalReturnId);
+    if (key === null) {
+      throw new ErliApiException(`Not an Erli return key: ${input.externalReturnId}`, 404);
+    }
+    const response = await this.httpClient.get<unknown>(erliOrderPath(key.orderId));
+    const mapped = mapErliReturn(assertErliOrder(response.data), key.index);
+    if (mapped === null) {
+      throw new ErliApiException(`Erli order ${key.orderId} has no return at ${key.index}`, 404);
+    }
+    return mapped;
+  }
+
   /**
    * What the buyer wrote when filing a return (#3608). Erli passes no buyer
    * messages; a return's comment and reason code are the only buyer words

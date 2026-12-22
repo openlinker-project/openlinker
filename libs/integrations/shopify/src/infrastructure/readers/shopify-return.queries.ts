@@ -75,6 +75,11 @@ export const RETURN_DECLINE_MUTATION = `mutation OlDeclineReturn($input: ReturnD
   returnDeclineRequest(input: $input) { return { status } userErrors { code message } }
 }`;
 
+/** Approves a return still `REQUESTED` (#4624); the buyer is not notified from here. */
+export const RETURN_APPROVE_MUTATION = `mutation OlApproveReturn($input: ReturnApproveRequestInput!) {
+  returnApproveRequest(input: $input) { return { status } userErrors { code message } }
+}`;
+
 /** A return's current status, to tell an already-declined return from a refusal. */
 export const RETURN_STATUS_QUERY = `query OlReturnStatus($id: ID!) {
   node(id: $id) { ... on Return { status } }

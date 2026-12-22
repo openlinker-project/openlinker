@@ -29,17 +29,16 @@ import { ApiClientProvider } from './api/api-client-provider';
 import type { ApiClient } from './api/api-client';
 import { ThemeProvider } from '../shared/theme/theme-provider';
 import { LocaleProvider } from '../shared/i18n';
-import {
-  createAuthenticatedSessionAdapter,
-  createMockApiClient,
-} from '../test/test-utils';
+import { createAuthenticatedSessionAdapter, createMockApiClient } from '../test/test-utils';
 
 const captureDemoEvent = vi.fn();
 vi.mock('../features/demo', async (): Promise<object> => {
   const actual = await vi.importActual<object>('../features/demo');
-  return { ...actual, captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args) };
+  return {
+    ...actual,
+    captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+  };
 });
-
 
 interface RenderShellOptions {
   apiClient?: ApiClient;
@@ -110,7 +109,7 @@ function renderShell({
           </ToastProvider>
         </SessionProvider>
       </LocaleProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
 }
 
@@ -124,7 +123,12 @@ function getDrawer(): HTMLDialogElement {
 
 describe('activeNavTarget', () => {
   it('should light the longest parent, and an end entry only on its own path', () => {
-    const targets = [{ to: '/' }, { to: '/orders' }, { to: '/orders/failed' }, { to: '/plugin', end: true }];
+    const targets = [
+      { to: '/' },
+      { to: '/orders' },
+      { to: '/orders/failed' },
+      { to: '/plugin', end: true },
+    ];
     expect(activeNavTarget('/orders/123', targets)).toBe('/orders');
     expect(activeNavTarget('/orders/failed', targets)).toBe('/orders/failed');
     expect(activeNavTarget('/plugin', targets)).toBe('/plugin');
@@ -159,7 +163,10 @@ describe('AppShell', () => {
     // and an empty group heading is worse than no group.
     expect(within(primary).queryByText('Planned')).toBeNull();
 
-    expect(within(primary).getByText('Sync progress').closest('a')).toHaveAttribute('href', '/cursors');
+    expect(within(primary).getByText('Sync progress').closest('a')).toHaveAttribute(
+      'href',
+      '/cursors'
+    );
 
     expect(within(primary).queryByText('Add connection')).toBeNull();
   });
@@ -264,7 +271,7 @@ describe('AppShell', () => {
     expect(promptTemplates.closest('a')).toBeNull();
     expect(promptTemplates.closest('.shell-nav__link')).toHaveAttribute(
       'title',
-      navDemoRestrictedMessage(),
+      navDemoRestrictedMessage()
     );
   });
 
@@ -361,8 +368,12 @@ describe('AppShell', () => {
   it('should keep Products active on a product page (#4559)', () => {
     renderShell({ pathname: '/products/p-1' });
     const primary = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(primary).getByText('Products').closest('a')).toHaveClass('shell-nav__link--active');
-    expect(within(primary).getByText('Bundles').closest('a')).not.toHaveClass('shell-nav__link--active');
+    expect(within(primary).getByText('Products').closest('a')).toHaveClass(
+      'shell-nav__link--active'
+    );
+    expect(within(primary).getByText('Bundles').closest('a')).not.toHaveClass(
+      'shell-nav__link--active'
+    );
   });
 
   it('does not render any "Live" pill on live nav items', () => {
@@ -497,7 +508,10 @@ describe('AppShell', () => {
     await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
 
     const language = await screen.findByRole('listbox', { name: 'Language' });
-    expect(within(language).getByRole('option', { name: /English/ })).toHaveAttribute('aria-selected', 'true');
+    expect(within(language).getByRole('option', { name: /English/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     // First section of the menu, above the appearance panel's row.
     const appearance = screen.getByRole('menuitem', { name: /^Appearance/ });
     expect(
@@ -646,7 +660,7 @@ describe('AppShell', () => {
           ],
         },
       ],
-      { initialEntries: ['/'] },
+      { initialEntries: ['/'] }
     );
 
     render(
@@ -662,7 +676,7 @@ describe('AppShell', () => {
             </ToastProvider>
           </SessionProvider>
         </LocaleProvider>
-      </ThemeProvider>,
+      </ThemeProvider>
     );
 
     const drawer = getDrawer();
@@ -717,10 +731,9 @@ describe('AppShell', () => {
       expect(name).toHaveAttribute('href', '/orders');
       await user.click(name);
 
-      expect(within(primaryNav()).getByRole('button', { name: 'Collapse: Orders' })).toHaveAttribute(
-        'aria-expanded',
-        'true'
-      );
+      expect(
+        within(primaryNav()).getByRole('button', { name: 'Collapse: Orders' })
+      ).toHaveAttribute('aria-expanded', 'true');
       expect(name).toHaveAttribute('aria-current', 'page');
       expect(name).toHaveClass('shell-nav__link--active');
     });
@@ -785,29 +798,40 @@ describe('AppShell', () => {
         analyticsConsent: true,
       });
       renderShell({ pathname: '/connections', sessionAdapter: viewerAdapter });
-      await waitFor(() => expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument());
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument()
+      );
       expect(within(pinnedSection()).queryByText('Pack bench')).toBeNull();
     });
 
     it('should pin an entry and keep it across a reload', async () => {
       const user = userEvent.setup();
       renderShell({ pathname: '/connections' });
-      await user.click(await within(primaryNav()).findByRole('button', { name: 'Pin: Returns' }));
+      // Customers: a top-level leaf, so its pin shows without opening a submenu.
+      await user.click(await within(primaryNav()).findByRole('button', { name: 'Pin: Customers' }));
 
       const stored = JSON.parse(window.localStorage.getItem('ol.nav.pins.v1') ?? '[]') as string[];
-      expect(stored).toContain('/returns');
+      expect(stored).toContain('/customers');
 
       cleanup();
       renderShell({ pathname: '/connections' });
-      await waitFor(() => expect(within(pinnedSection()).getByText('Returns')).toBeInTheDocument());
-      expect(within(primaryNav()).getAllByRole('button', { name: 'Unpin: Returns' })).toHaveLength(2);
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Customers')).toBeInTheDocument()
+      );
+      expect(
+        within(primaryNav()).getAllByRole('button', { name: 'Unpin: Customers' })
+      ).toHaveLength(2);
     });
 
     it('should remember an opened submenu across a reload', async () => {
       const user = userEvent.setup();
       renderShell({ pathname: '/connections' });
-      await user.click(await within(primaryNav()).findByRole('button', { name: 'Expand: Products' }));
-      expect(JSON.parse(window.localStorage.getItem('ol.nav.open.v1') ?? '[]')).toContain('products');
+      await user.click(
+        await within(primaryNav()).findByRole('button', { name: 'Expand: Products' })
+      );
+      expect(JSON.parse(window.localStorage.getItem('ol.nav.open.v1') ?? '[]')).toContain(
+        'products'
+      );
 
       cleanup();
       renderShell({ pathname: '/connections' });
@@ -829,7 +853,9 @@ describe('AppShell', () => {
 
     it('should mark only the row in its own place as current when that page is pinned', async () => {
       renderShell({ pathname: '/orders/failed' });
-      await waitFor(() => expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument());
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument()
+      );
 
       const current = primaryNav().querySelectorAll('[aria-current="page"]');
       expect(current).toHaveLength(1);
@@ -866,6 +892,5 @@ describe('AppShell', () => {
       await within(primary).findByText('Prompt templates');
       expect(screen.queryByRole('link', { name: /View on GitHub/ })).toBeNull();
     });
-
   });
 });

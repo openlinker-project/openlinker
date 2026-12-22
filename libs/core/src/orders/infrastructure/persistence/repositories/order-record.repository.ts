@@ -1226,6 +1226,15 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   ): SelectQueryBuilder<OrderRecordOrmEntity> {
     const qb = this.buildFilteredQuery(filters);
     this.applySort(qb, filters.sort, filters.dir);
+    // #4624: "18" also matches #1180-#1189, which are newer; the order whose
+    // number IS the term must not fall off the first page behind them.
+    const exact = filters.search?.trim() ?? '';
+    if (exact.length > 0) {
+      qb.orderBy({
+        [`CASE WHEN rec."orderSnapshot"->>'orderNumber' = :searchExactNumber THEN 0 ELSE 1 END`]: 'ASC',
+        ...qb.expressionMap.orderBys,
+      }).setParameter('searchExactNumber', exact);
+    }
     return qb.take(pagination.limit).skip(pagination.offset);
   }
 

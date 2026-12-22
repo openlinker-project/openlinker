@@ -104,6 +104,17 @@ describe('order search text — trigram search (integration, #3527/#3528)', () =
     expect(await repository.countMany({ search: '4229abc' })).toBe(1);
   });
 
+  it('puts the order whose number is the search term first (#4624)', async () => {
+    for (let n = 0; n < 5; n++) {
+      await repository.upsert(makeOrder(`ol_order_a118${n}`, { orderNumber: `118${n}` }));
+    }
+    await repository.upsert(makeOrder('ol_order_z18', { orderNumber: '18' }));
+
+    const page = await repository.findMany({ search: '18' }, { limit: 3, offset: 0 });
+    expect(page.items[0]?.internalOrderId).toBe('ol_order_z18');
+    expect(page.total).toBe(6);
+  });
+
   it('matches an order id pasted as a dashed UUID (#4229)', async () => {
     await repository.upsert(
       makeOrder('ol_order_0123456789abcdef0123456789abcdef', { orderNumber: 'DASHED-ID' }),

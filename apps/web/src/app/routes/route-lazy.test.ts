@@ -181,6 +181,12 @@ const lazyRoutes = collectLazyRoutes([
  * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
  * the lazy analytics route, from 104 to 105.
  *
+ * #4624 adds the returns receive screen (`returns/receive`) and its bench twin
+ * (`/bench/returns`), from 105 to 107.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), one more, to 108 with #4624.
+ * #4624 E7 adds the returns reasons report (`returns/report`), one more, to 109.
+ *
  * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
  *
  * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
@@ -188,11 +194,10 @@ const lazyRoutes = collectLazyRoutes([
  * Automations: the two `settings/buyer-emails` routes become redirects and the
  * email editor (`automations/emails/:template`) is added, from 107 to 106.
  *
- * #3775 adds the payment kinds page (`orders/payments`), from 106 to 107.
- *
- * #3609 adds the buyer messages inbox (`orders/messages`), from 107 to 108.
+ * Merged with main: 109 (this branch) + 1 (#831 courier handover, net of #4472) = 110.
+ * Merged with main again: + 1 (#3775 payment kinds, `orders/payments`) = 111.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 108;
+const EXPECTED_LAZY_ROUTE_COUNT = 111;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

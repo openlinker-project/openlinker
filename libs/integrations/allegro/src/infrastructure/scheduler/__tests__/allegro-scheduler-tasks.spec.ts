@@ -46,7 +46,7 @@ describe('buildAllegroSchedulerTasks', () => {
   });
 
   describe('enable gates', () => {
-    it('should return the five default-ON tasks by default (env-vars unset) — the two returns tasks are opt-in (#2330)', () => {
+    it('should return the seven default-ON tasks by default (env-vars unset), returns tasks included since #4624', () => {
       const tasks = buildAllegroSchedulerTasks(makeConfig());
       expect(tasks.map((t) => t.taskId)).toEqual([
         'allegro-orders-poll',
@@ -54,6 +54,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -66,6 +68,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -78,6 +82,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -90,6 +96,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -102,6 +110,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-offer-status-sync',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -114,6 +124,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -125,6 +137,8 @@ describe('buildAllegroSchedulerTasks', () => {
           OL_ALLEGRO_OFFER_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
           OL_ALLEGRO_QUANTITY_ACK_RECONCILE_SCHEDULER_ENABLED: 'false',
           OL_ALLEGRO_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
         })
       );
       expect(tasks).toEqual([]);
@@ -373,21 +387,23 @@ describe('buildAllegroSchedulerTasks', () => {
       OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'true',
     };
 
-    it('should register NEITHER returns task by default', () => {
-      // Deliberate deviation from every other Allegro task. The endpoint is
-      // `[BETA]`, its cursor guarantees are undocumented, and nobody has
-      // exercised it against real buyer-initiated returns (SPIKE-2289 risks
-      // 1/3/6/7). Shipping it ON would add recurring marketplace load to every
-      // existing connection at deploy on fixture-deep evidence.
+    it('should register both returns tasks by default (#4624)', () => {
+      // Opt-in until the live run of 2026-12-21 ingested real buyer returns end
+      // to end; the mockup and the receiving flow assume returns arrive.
       const taskIds = buildAllegroSchedulerTasks(makeConfig()).map((t) => t.taskId);
-      expect(taskIds).not.toContain('allegro-returns-poll');
-      expect(taskIds).not.toContain('allegro-returns-status-sync');
-    });
-
-    it('should register both once the operator opts in', () => {
-      const taskIds = buildAllegroSchedulerTasks(makeConfig(enabled)).map((t) => t.taskId);
       expect(taskIds).toContain('allegro-returns-poll');
       expect(taskIds).toContain('allegro-returns-status-sync');
+    });
+
+    it('should register neither once the operator opts out', () => {
+      const taskIds = buildAllegroSchedulerTasks(
+        makeConfig({
+          OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+        })
+      ).map((t) => t.taskId);
+      expect(taskIds).not.toContain('allegro-returns-poll');
+      expect(taskIds).not.toContain('allegro-returns-status-sync');
     });
 
     it('should keep the per-tick env gate on both, so a re-disable works without a restart', () => {

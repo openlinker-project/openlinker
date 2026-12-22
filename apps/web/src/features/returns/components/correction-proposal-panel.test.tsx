@@ -51,8 +51,12 @@ function line(
   };
 }
 
-function proposal(lines: ReturnCorrectionProposalLine[]): ReturnCorrectionProposal {
+function proposal(
+  lines: ReturnCorrectionProposalLine[],
+  delivery: ReturnCorrectionProposal['delivery'] = { status: 'no-delivery', candidates: [] },
+): ReturnCorrectionProposal {
   return {
+    delivery,
     returnId: RETURN_ID,
     internalOrderId: 'ol_order_1',
     invoiceRecordId: 'inv-1',
@@ -422,5 +426,32 @@ describe('CorrectionProposalPanel — orphan shell (#3094, PR #3379 review)', ()
 
     expect(screen.queryByText(RETURN_PROPOSAL_COPY.headlineLabel)).not.toBeInTheDocument();
     expect(screen.getByText(RETURN_PROPOSAL_COPY.orphanAbsent)).toBeInTheDocument();
+  });
+});
+
+describe('CorrectionProposalPanel - delivery charge (#3290)', () => {
+  const deliveryCopy = RETURN_PROPOSAL_COPY.delivery;
+
+  it('should offer the delivery charge as an unticked choice with the invoiced amount', async () => {
+    renderPanel(
+      proposal([line()], {
+        status: 'creditable',
+        candidates: [
+          { originalLineNumber: 2, name: 'Dostawa', quantity: 1, unitPriceGross: 9.2, taxRate: '23' },
+          { originalLineNumber: 3, name: 'Dostawa', quantity: 1, unitPriceGross: 3.1, taxRate: '8' },
+        ],
+      }),
+    );
+    const box = screen.getByRole('checkbox');
+    expect(box).not.toBeChecked();
+    expect(screen.getByTestId('correction-delivery')).toHaveTextContent(/12[.,]30/);
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+  });
+
+  it('should say why there is nothing to credit, with no choice offered', () => {
+    renderPanel(proposal([line()], { status: 'unidentifiable', candidates: [] }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByText(deliveryCopy.unidentifiable)).toBeInTheDocument();
   });
 });

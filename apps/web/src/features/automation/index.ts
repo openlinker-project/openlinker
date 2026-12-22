@@ -194,6 +194,8 @@ export { hasLabelClash, LABEL_CLASH_TRIGGERS } from './lib/label-clash';
 export type { LabelClashRule } from './lib/label-clash';
 
 export { useRuleDisplayName } from './hooks/use-rule-display-name';
+// #4624 E7: the returns rules dialog describes return rules in the same words.
+export { useConditionText } from './hooks/use-condition-text';
 export {
   EMAIL_FORMAT,
   appendMergeField,

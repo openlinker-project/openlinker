@@ -283,6 +283,13 @@ export interface InvoiceRecordRepositoryPort {
    * `IDX_invoice_records_status` on `(status)` serves the seek without a
    * dedicated partial index (#1703).
    */
+  /**
+   * `failed` / `in-doubt` records of one connection that carry a provider task
+   * reference (#4624), oldest first - what the recovery sweep asks the provider
+   * about. Few rows by nature, so no dedicated index.
+   */
+  findResolvableInDoubt(connectionId: string, limit: number): Promise<InvoiceRecord[]>;
+
   findStuckPending(
     connectionId: string,
     opts: {

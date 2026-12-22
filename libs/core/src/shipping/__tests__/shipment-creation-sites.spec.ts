@@ -47,6 +47,10 @@ const AUTHORIZED_CREATION_SITES = [
   // order's SOURCE reports was made outside OpenLinker. Same branch-1 shape on
   // the source connection, so it never writes a `providerShipmentId` either.
   'application/services/source-fulfillment-status-sync.service.ts',
+  // The buyer's return label (#4624 E5): direction `return`, so it is a
+  // separate cohort under the branch-1 index and never touches an outbound row.
+  // Only adapters declaring `ReturnLabelIssuer` reach the carrier.
+  'application/services/return-label.service.ts',
 ] as const;
 
 function collectSourceFiles(dir: string, acc: string[] = []): string[] {

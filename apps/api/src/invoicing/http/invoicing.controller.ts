@@ -2015,6 +2015,18 @@ export class InvoicingController {
         },
       );
     }
+    // In doubt (#4624): the provider may have created the document after we
+    // stopped waiting. Saying "rejected" here sent operators to retry into a
+    // duplicate; the same request again is safe, it asks the provider first.
+    // Only an adapter that DECLARED in-doubt; an unclassified throw keeps the
+    // generic answer below.
+    if ((error as { failureMode?: unknown } | null)?.failureMode === 'in-doubt') {
+      return codedHttpError(
+        HttpStatus.GATEWAY_TIMEOUT,
+        'INVOICE_ISSUE_IN_DOUBT',
+        'The provider has not confirmed the document yet; it may already exist. Repeat the same request to check with the provider - it will not be created twice.',
+      );
+    }
     // Any other throw from the issuance path is an adapter failure the service
     // could not classify. Do NOT return it verbatim - it may carry
     // provider-echoed buyer PII. Log internally with a correlation id; return a

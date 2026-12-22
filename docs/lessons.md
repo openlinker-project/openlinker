@@ -23,6 +23,42 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Check a new adapter call against the HTTP client's own path contract, not against a mock
+
+**Context**: #4624 E2. The WooCommerce refund reader and executor called `orders/{id}/refunds`.
+
+**Problem**: `WooCommerceHttpClient` prefixes only the site URL, so its callers pass the full REST path (`/wp-json/wc/v3/...`). The new code built a host-less URL (`https://wc-tlsorders/...`) and every refund ended in doubt with a network error. The unit tests mocked the client and asserted the same wrong path, so they passed; only the live e2e run found it.
+
+**Rule**: before writing the first call to an adapter's HTTP client, copy the path shape from an existing call in the same package. A unit test that mocks the client proves nothing about the path, so a new endpoint needs one live or contract-level call before it is trusted.
+
+**Applies to**: `libs/integrations/*/src/infrastructure/adapters/**` (new endpoints on an existing client).
+
+**Source**: #4624
+
+## Store the provider's task reference before giving up on an async document
+
+**Context**: #4624 live run (2026-12-21). inFakt creates a correction through an `async/*` task and OpenLinker polls its status for a bounded time.
+
+**Problem**: when the poll timed out, the record was marked failed `in-doubt` with nothing that pointed at the task. inFakt then finished the correction anyway. The operator saw a rejected-looking state, and the next return proposal diffed against the ORIGINAL invoice, so the obvious next click issued a second correction of the same goods.
+
+**Rule**: when a provider call can finish after OpenLinker stops waiting, persist the provider's own task reference (and the lines the request carried) on the record BEFORE treating the call as failed, and resolve an in-doubt record by reading that task, never by sending the request again. Anything that builds on the document (a correction proposal) must treat an in-doubt one as present, not absent.
+
+**Applies to**: `libs/core/src/invoicing` (`providerTaskRef`, `PendingDocumentResolver`), any adapter that polls an async provider task.
+
+**Source**: #4624
+
+## Do not let one alarm sentence assert a single cause for a reason that covers many
+
+**Context**: #4624 live run. A Shopify restock was refused because the location held no stock record for the variant.
+
+**Problem**: the restock-blocked notice said the connection "does not accept stock corrections from OpenLinker". That was true of one adapter once and false here: the operator was told the setup could never work while the fix was one click in Shopify, and the only way forward offered was attesting the stock by hand.
+
+**Rule**: copy for a closed failure reason states only what is certain (the write failed) and shows the master's own refusal text, or a per-reason sentence when there is none. Offer a retry when the refusal was definite and the cause is something the operator can fix.
+
+**Applies to**: `apps/web/src/features/returns/components/return-restock-blocked-notice.tsx` and any notice keyed on a reason union with a free-text detail.
+
+**Source**: #4624
+
 ## Keep the old server override working when an image stops carrying what it ran
 
 **Context**: #4587 slimmed the `openlinker-migrate` image to compiled output only (no bash, ts-node or source tree).

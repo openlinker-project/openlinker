@@ -75,6 +75,6 @@ describe('ReturnRailsNote (#2378)', () => {
   it('should state that the two rails move independently', () => {
     render(<ReturnRailsNote />);
 
-    expect(screen.getByText(/move independently/i)).toBeInTheDocument();
+    expect(screen.getByText(/separate states/i)).toBeInTheDocument();
   });
 });

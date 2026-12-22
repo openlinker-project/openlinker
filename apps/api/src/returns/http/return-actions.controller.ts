@@ -16,7 +16,7 @@
  *
  * @module apps/api/src/returns/http
  */
-import { Body, Controller, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   RETURN_DECLINE_SERVICE_TOKEN,
@@ -26,10 +26,8 @@ import {
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
-import {
-  DeclineReturnDto,
-  DeclineReturnResponseDto,
-} from '../dto/decline-return.dto';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
+import { DeclineReturnDto, DeclineReturnResponseDto } from '../dto/decline-return.dto';
 
 @ApiBearerAuth()
 @ApiTags('returns')
@@ -47,7 +45,7 @@ export class ReturnActionsController {
     description:
       'OpenLinker proposes, the source disposes, OpenLinker confirms from observation (ADR-044). ' +
       'The proposal is persisted before the request is sent, so a double-call reuses it rather ' +
-      'than sending twice. `declinedAt` is stamped only from the source\'s own reported instant — ' +
+      "than sending twice. `declinedAt` is stamped only from the source's own reported instant — " +
       'a 2xx alone never means "declined by the source". ' +
       'Refused for an orphan return (409) and for a source that declares no decline support (400).',
   })
@@ -60,9 +58,20 @@ export class ReturnActionsController {
     @Body() dto: DeclineReturnDto,
     @CurrentUser() user: AuthenticatedUser
   ): Promise<DeclineReturnResponseDto> {
+    const reasonCode = dto.reasonCode?.trim() ?? '';
+    if (reasonCode === '' && dto.reason === undefined) {
+      // Same code the core refusal uses, so the web's decline copy covers both.
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'RETURN_DECLINE_INVALID',
+        "Give a reason or the source's own reasonCode",
+        { field: 'reasonCode' }
+      );
+    }
     const result = await this.declineService.decline({
       returnId,
-      reasonCode: dto.reasonCode,
+      reasonCode,
+      ...(dto.reason !== undefined ? { reason: dto.reason } : {}),
       comment: dto.comment ?? null,
       // The actor is taken from the verified token, never from the body — a
       // body-supplied `requestedBy` would let a caller attribute their own

@@ -29,9 +29,15 @@ import {
 } from 'class-validator';
 import {
   AuthorizeReturnOutcomeValues,
+  ComplaintDecisionValues,
+  ComplaintItemReturnValues,
+  ComplaintRemedyValues,
   ReturnMoneyStateValues,
   ReturnOriginValues,
   type AuthorizeReturnOutcome,
+  type ComplaintDecision,
+  type ComplaintItemReturn,
+  type ComplaintRemedy,
   type ReturnMoneyState,
   type ReturnOrigin,
 } from '@openlinker/core/returns';
@@ -139,6 +145,28 @@ export class RecordReturnDto {
   @ValidateNested({ each: true })
   @Type(() => RecordReturnLineDto)
   lines!: RecordReturnLineDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Record the return even when it would return more units of an order line than were sold ' +
+      '(otherwise 409 `over-returned`).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeOverReturn?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['return', 'complaint'],
+    description: '#4624 E4: `complaint` records a defect claim, answer due in 14 days. Default `return`.',
+  })
+  @IsOptional()
+  @IsIn(['return', 'complaint'])
+  kind?: 'return' | 'complaint';
+
+  @ApiPropertyOptional({ enum: ComplaintRemedyValues, description: 'For a complaint: what the customer asks for.' })
+  @IsOptional()
+  @IsIn([...ComplaintRemedyValues])
+  customerWants?: ComplaintRemedy;
 }
 
 export class RecordReturnResponseDto {
@@ -240,4 +268,83 @@ export class ConfirmReturnRefundResponseDto {
       'ceiling could not be checked and the refund proceeded UNCHECKED; `reason` says why.',
   })
   refundCeiling!: RefundCeilingVerdictDto;
+}
+
+/** One return line's commission claim (#4624 E2). */
+export class CommissionClaimLineDto {
+  @ApiProperty()
+  lineId!: string;
+
+  @ApiProperty({
+    enum: ['filed', 'already-claimed', 'refused', 'unknown', 'no-order-line', 'claimed-before'],
+    description:
+      '`filed` / `already-claimed` / `refused`: the marketplace answer. `unknown`: no answer, the claim may ' +
+      'exist, asking again is safe. `no-order-line`: the line is not tied to an order line. `claimed-before`: ' +
+      'filed earlier, not sent again.',
+  })
+  outcome!: string;
+
+  @ApiProperty({ nullable: true })
+  claimId!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The claim's status verbatim." })
+  status!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The marketplace's own words, verbatim." })
+  message!: string | null;
+}
+
+export class CommissionClaimResponseDto {
+  @ApiProperty({ description: "False when the return's channel takes no commission claims; nothing was sent." })
+  supported!: boolean;
+
+  @ApiProperty({ type: [CommissionClaimLineDto] })
+  lines!: CommissionClaimLineDto[];
+}
+
+/** #4624 E4: whether a complaint's item must come back. */
+export class AnswerComplaintItemReturnDto {
+  @ApiProperty({ enum: ComplaintItemReturnValues })
+  @IsIn([...ComplaintItemReturnValues])
+  itemReturn!: ComplaintItemReturn;
+
+  @ApiProperty({ description: 'Sent to the buyer with the answer.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  message!: string;
+}
+
+/** #4624 E4: the decision on a complaint. */
+export class DecideComplaintDto {
+  @ApiProperty({ enum: ComplaintDecisionValues })
+  @IsIn([...ComplaintDecisionValues])
+  decision!: ComplaintDecision;
+
+  @ApiProperty({ description: 'Sent to the buyer with the decision; the channel requires one.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  message!: string;
+
+  @ApiPropertyOptional({ description: 'For partial_refund: decimal amount, e.g. "20.00".' })
+  @IsOptional()
+  @Matches(DECIMAL_AMOUNT)
+  partialRefundAmount?: string;
+
+  @ApiPropertyOptional({ description: 'For partial_refund: ISO 4217.' })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  partialRefundCurrency?: string;
+
+  @ApiPropertyOptional({ description: 'For reject: one of the channel reasons from GET .../complaint/reject-reasons.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  rejectReason?: string;
+}
+
+export class ComplaintRejectReasonsDto {
+  @ApiProperty({ type: [String], description: "The channel's own reject reasons, opaque; empty when it takes none." })
+  reasons!: string[];
 }

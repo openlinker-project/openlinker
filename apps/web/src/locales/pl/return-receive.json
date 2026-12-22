@@ -1,0 +1,213 @@
+{
+  "box": {
+    "add": "Dodaj produkt spoza zwrotu",
+    "addContended": "Nie dodano produktu: ktoś właśnie zapisuje zwrot do tego zamówienia. Spróbuj za chwilę.",
+    "addHint": "Nazwa albo SKU produktu, który był w paczce",
+    "addOverReturned": "Nie dodano produktu: zwrot wszystkich sprzedanych sztuk jest już zapisany. Dodaj mimo to tylko wtedy, gdy w paczce naprawdę jest więcej.",
+    "addSubmit": "Dodaj",
+    "addUnknownOrderLine": "Nie dodano produktu: wskazuje pozycję, której nie ma w tym zamówieniu.",
+    "checked": "z {total} sprawdzone",
+    "close": "Zamknij paczkę",
+    "collapse": "Zwiń",
+    "expand": "Pokaż",
+    "stockNote": "Sztuki „na stan” wracają do sprzedaży po zamknięciu paczki.",
+    "title": "Paczka"
+  },
+  "closed": {
+    "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
+    "blockedPacker": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Przekaż to osobie, która obsługuje zwroty.",
+    "contended": "Paczka #{id} nie zapisała się w całości: ktoś właśnie zapisuje zwrot do tego zamówienia. Spróbuj za chwilę.",
+    "error": "Nie udało się zapisać paczki #{id}: {message}",
+    "factAside": "{count} szt. poza stanem",
+    "factStock": "+{count} szt. na stanie",
+    "next": "Następna z listy:",
+    "openReturn": "Otwórz zwrot",
+    "overReturned": "Paczka #{id} nie zapisała się w całości: zwrot wszystkich sprzedanych sztuk jednej z pozycji jest już zapisany. Zapisz mimo to tylko wtedy, gdy w paczce naprawdę jest więcej.",
+    "overReturnedConfirm": "Zapisz mimo to",
+    "retry": "Spróbuj ponownie",
+    "title": "Paczka #{id} zamknięta",
+    "undo": "Cofnij",
+    "unknownOrderLine": "Paczka #{id} nie zapisała się w całości: produkt wskazuje pozycję, której nie ma w tym zamówieniu."
+  },
+  "conditions": {
+    "damaged": "Uszkodzony",
+    "new": "Nowy, z metką",
+    "opened": "Otwarty, bez śladów użycia",
+    "used": "Ślady użycia"
+  },
+  "defect": {
+    "no": "Nie widać wady",
+    "service": "Trzeba sprawdzić w serwisie",
+    "yes": "Tak, wada jest"
+  },
+  "fates": {
+    "dispose": {
+      "hint": "Odpis ze stanu",
+      "label": "Utylizacja"
+    },
+    "hold": {
+      "hint": "Poza sprzedażą. Potem outlet, dostawca albo utylizacja",
+      "label": "Do decyzji"
+    },
+    "repair": {
+      "hint": "Wraca po naprawie",
+      "label": "Do naprawy"
+    },
+    "stock": {
+      "hint": "Wraca do sprzedaży",
+      "label": "Na stan"
+    }
+  },
+  "inspect": {
+    "addNote": "Dodaj notatkę",
+    "allSame": "Wszystkie w tym samym stanie",
+    "checked": "Sprawdzone",
+    "checking": "Sprawdzasz",
+    "close": "Zamknij paczkę",
+    "dock": "Zeskanuj kolejny produkt",
+    "dockConfirm": "Potwierdź ręcznie",
+    "dockPlaceholder": "Zeskanuj albo wpisz EAN",
+    "finish": "Zakończ sprawdzanie",
+    "inBox": "w paczce, zgłoszono {advised}, zamówiono {ordered}",
+    "inBoxOne": "z 1 w paczce",
+    "kind": "Zwrot",
+    "kinds": {
+      "complaint": "Reklamacja",
+      "exchange": "Wymiana"
+    },
+    "less": "Mniej",
+    "lessSign": "−",
+    "missing": "Brak w paczce",
+    "missingHint": "Oznaczone jako brak w paczce.",
+    "missingToggle": "Tego nie ma w paczce",
+    "missingUndo": "Jednak jest",
+    "more": "Więcej",
+    "moreSign": "+",
+    "nextPiece": "Następna sztuka",
+    "nextProduct": "Następny produkt",
+    "noReason": "Bez podania przyczyny",
+    "notePlaceholder": "Notatka do tej sztuki",
+    "piece": "Sztuka {n}",
+    "pieces": "Sztuki",
+    "qtyLabel": "Sztuk w paczce",
+    "quote": "„{text}”",
+    "serial": "Numer seryjny",
+    "waiting": "Czeka"
+  },
+  "page": {
+    "loadError": "Nie udało się wczytać paczek: {message}",
+    "loading": "Wczytuję paczkę.",
+    "title": "Przyjęcie zwrotów"
+  },
+  "photo": {
+    "add": "Dodaj zdjęcie",
+    "added": "Zdjęć: {count}",
+    "failed": "Nie udało się dodać zdjęcia: {message}"
+  },
+  "scan": {
+    "error": "Nie udało się wyszukać: {message}",
+    "hint": "Numer przesyłki, kod zwrotu albo EAN produktu.",
+    "label": "Kod z etykiety",
+    "noMatch": "Nic nie pasuje do „{code}”. Wybierz paczkę z listy.",
+    "open": "Otwórz",
+    "placeholder": "Zeskanuj albo wpisz",
+    "title": "Zeskanuj etykietę paczki"
+  },
+  "steps": {
+    "condition": "W jakim jest stanie?",
+    "defect": "Czy widać wadę?",
+    "defectPhoto": "Zdjęcie wady",
+    "defectPlaceholder": "Opisz wadę, którą widać",
+    "defectSeen": "Co widzisz",
+    "fate": "Co z nim zrobić?",
+    "fateNote": "Podpowiedź na podstawie stanu.",
+    "optional": "nieobowiązkowe",
+    "photo": "Zdjęcie"
+  },
+  "summary": {
+    "back": "Wróć do sprawdzania",
+    "close": "Zamknij paczkę",
+    "effectSetAside": "Poza stanem <b>{count} szt.</b>",
+    "effectStock": "Stan magazynowy <b>+{count} szt.</b>",
+    "effectStockTarget": "W {connection}",
+    "effectWaits": "Zwrot #{id} czeka na rozliczenie na stronie zwrotu",
+    "effects": "Po zamknięciu paczki",
+    "missingWhere": "bez zwrotu pieniędzy",
+    "nameCount": "{name} × {count}",
+    "shelfBack": "Do odesłania",
+    "shelfBackWhere": "poza stanem, do klienta",
+    "shelfDispose": "Utylizacja",
+    "shelfDisposeWhere": "odpis ze stanu",
+    "shelfHold": "Do decyzji",
+    "shelfHoldWhere": "poza stanem",
+    "shelfMissing": "Brak w paczce",
+    "shelfRepair": "Do naprawy",
+    "shelfRepairWhere": "poza stanem, do naprawy",
+    "shelfStock": "Na stan",
+    "shelfStockWhere": "wracają do sprzedaży",
+    "surplus": "{count} szt. ponad zgłoszenie",
+    "title": "Paczka #{id} sprawdzona",
+    "units": "Sztuki"
+  },
+  "surplus": {
+    "add": {
+      "hint": "Sztuka na stan, zwrot pieniędzy za {count} szt.",
+      "label": "Dopisz do zwrotu"
+    },
+    "addCapped": "Zwrot pieniędzy najwyżej za {ordered} szt., tyle zamówiono",
+    "back": {
+      "hint": "Sztuka poza stanem, etykieta na stronie zwrotu",
+      "label": "Odeślij klientowi"
+    },
+    "hold": {
+      "hint": "Sztuka poza stanem, decyzja na stronie zwrotu",
+      "label": "Do wyjaśnienia"
+    },
+    "label": "Co z nadwyżką",
+    "moreThanOrdered": "Więcej niż w zamówieniu ({ordered} szt.)",
+    "title": "{count} szt. ponad zgłoszenie"
+  },
+  "switcher": {
+    "delivered": "Doręczona {when}",
+    "empty": "Nic nie pasuje.",
+    "listLabel": "Paczki do przyjęcia",
+    "next": "Następna paczka",
+    "noWaybill": "Bez numeru przesyłki",
+    "pick": "Wybierz paczkę",
+    "position": "{n} z {total}",
+    "prev": "Poprzednia paczka",
+    "search": "Szukaj po numerze, nazwisku albo produkcie",
+    "title": {
+      "few": "{name} i {count} inne",
+      "many": "{name} i {count} innych",
+      "one": "{name} i {count} inny",
+      "other": "{name} i {count} innego"
+    },
+    "titleQty": "{name}, {count} szt.",
+    "unknown": "Przyszła paczka, której nie ma na liście",
+    "waiting": {
+      "few": "{count} czekają",
+      "many": "{count} czeka",
+      "one": "{count} czeka",
+      "other": "{count} czeka"
+    },
+    "waybill": "Przesyłka {waybill}"
+  },
+  "unknown": {
+    "empty": "Nie znaleziono zamówienia.",
+    "error": "Nie udało się wyszukać zamówień: {message}",
+    "hint": "Szukaj po nazwisku, e-mailu albo numerze zamówienia.",
+    "label": "Nazwisko, e-mail albo numer zamówienia",
+    "noOrder": "Wróć do skanowania",
+    "none": "Brak zamówienia?",
+    "pick": "Wybierz",
+    "products": {
+      "few": "{n} produkty",
+      "many": "{n} produktów",
+      "one": "{n} produkt",
+      "other": "{n} produktu"
+    },
+    "recordError": "Nie udało się zapisać zwrotu: {message}",
+    "title": "Do którego zamówienia należy paczka?"
+  }
+}

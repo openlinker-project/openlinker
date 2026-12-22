@@ -47,6 +47,9 @@ export interface AllegroConnectionConfig {
    */
   environment: AllegroEnvironment;
 
+  /** #4624 E2: refund the buyer through Allegro from OpenLinker. Opt-in. */
+  refundsEnabled?: boolean;
+
   /**
    * Allegro REST API base URL (optional). When omitted, the per-environment
    * default is resolved by `getAllegroRestApiBaseUrl` (the `api.` host) in

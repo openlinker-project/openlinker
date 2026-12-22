@@ -12,6 +12,7 @@ import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getWoocommerceMessages, woocommerceMessages } from './messages';
 import { WoocommerceCredentialsPanel } from './components/woocommerce-credentials-panel';
+import { woocommerceConnectionConfig } from './woocommerce-connection-config';
 import { WoocommerceStructuredSection } from './components/woocommerce-structured-section';
 import { woocommerceSetupRoute } from './woocommerce-setup.route';
 
@@ -48,6 +49,7 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     StructuredConfigSection: WoocommerceStructuredSection,
+    connectionConfig: woocommerceConnectionConfig,
     CredentialsPanel: WoocommerceCredentialsPanel,
   },
 });

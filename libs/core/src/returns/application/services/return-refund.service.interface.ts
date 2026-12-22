@@ -69,6 +69,12 @@ export interface ReturnRefundRecordIntent {
    */
   recordedAt: Date;
   providerRefundId: string | null;
+  /**
+   * The return's source connection (#4624 E2). With `providerRefundId` it names
+   * the refund the way the channel's own refund list will, so a refund OL made
+   * and later observed on the channel is one record, not two.
+   */
+  sourceConnectionId: string;
 }
 
 export interface TriggerRefundResult {
@@ -116,6 +122,39 @@ export interface RecordRefundObservationInput {
   actorUserId?: string | null;
 }
 
+/** What happened to one return line's commission claim (#4624 E2). */
+export interface CommissionClaimLineResult {
+  lineId: string;
+  /**
+   * `filed` / `already-claimed` / `refused`: the marketplace's answer.
+   * `unknown`: the call failed without an answer; the claim may exist.
+   * `no-order-line`: the line is not tied to an order line, so nothing to claim.
+   * `claimed-before`: OpenLinker filed it earlier; not sent again.
+   */
+  outcome: 'filed' | 'already-claimed' | 'refused' | 'unknown' | 'no-order-line' | 'claimed-before';
+  claimId: string | null;
+  status: string | null;
+  message: string | null;
+}
+
+export interface CommissionClaimResult {
+  /** False when the return's channel takes no commission claims; nothing was sent. */
+  supported: boolean;
+  lines: CommissionClaimLineResult[];
+}
+
+/** A refund the channel made on its own, as the order source reported it (#4624 E2). */
+export interface ChannelRefundSettlement {
+  externalRefundId: string;
+  /** The channel's own instant; a refund without one settles nothing. */
+  occurredAt: Date | null;
+  /**
+   * The source's order-line ids the refund covers, with the units refunded on
+   * each when the channel states them. Without lines nothing is settled.
+   */
+  lines?: ReadonlyArray<{ sourceOrderLineId: string; quantity?: number }>;
+}
+
 export interface IReturnRefundService {
   /**
    * Trigger a refund for a return.
@@ -149,4 +188,55 @@ export interface IReturnRefundService {
     returnId: string,
     input: RecordRefundObservationInput
   ): Promise<ReturnRecord>;
+
+  /**
+   * The channel refunded on its own (#4624 E2: Allegro after the deadline, a
+   * refund in the shop admin). Matched by order line only, never by amount, and
+   * only with the channel's own instant.
+   *
+   * `refunds` is every refund on record for the order, earlier ones included,
+   * so the units they cover are a pool per order line consumed by return lines
+   * oldest return first. A line already `refunded` consumes its share too, which
+   * is what stops a replayed refund from settling a later return of the same
+   * order line. A line moves to `refunded` only when the pool covers all of its
+   * units; a refund line with no stated quantity covers one return line whole.
+   * Known limit: a line OpenLinker refunded by a route the channel reports
+   * without lines still consumes, so a later channel refund of that order line
+   * can stay unsettled, and the line stays offered for a refund; the order's
+   * refund ceiling is then the guard against paying twice.
+   * Best effort per return: a contended return is read to keep the pool right
+   * but not written, and caught by the next order sync.
+   *
+   * @returns how many return lines moved.
+   */
+  settleChannelRefunds(
+    internalOrderId: string,
+    refunds: readonly ChannelRefundSettlement[]
+  ): Promise<number>;
+
+  /**
+   * The channel settled the whole return on its own (#3449: Allegro `FINISHED`
+   * refunded it, `REJECTED` refused it). `refunded` moves every line that is
+   * still attemptable, `triggered` or `in_doubt` and needs the channel's own
+   * instant; `denied` moves only lines OpenLinker never attempted, so a refund
+   * OpenLinker sent is never overwritten. Best effort: a contended return is
+   * skipped and caught by the next sync.
+   * @returns how many return lines moved.
+   */
+  settleFromSource(
+    returnId: string,
+    settlement: { state: 'refunded' | 'denied'; at: string | null }
+  ): Promise<number>;
+
+  /**
+   * File the marketplace commission claim (Allegro refund claims) for every
+   * line of the return tied to an order line and not claimed before. A seller
+   * money flow, separate from the buyer refund. Per line, never all-or-nothing:
+   * one refused line does not stop the others.
+   *
+   * @throws {ReturnNotFoundError}
+   * @throws {ReturnNotAttributedError} an orphan has no order to claim against.
+   * @throws {ReturnRefundContendedError} a refund attempt holds the return.
+   */
+  claimCommissionRefunds(returnId: string): Promise<CommissionClaimResult>;
 }

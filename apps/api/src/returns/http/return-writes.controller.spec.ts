@@ -17,11 +17,13 @@ import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import {
+  DuplicateRefundRecordException,
   RefundAmountPrecisionException,
   RefundCeilingExceededException,
   RefundRecordContendedException,
 } from '@openlinker/core/orders';
 import {
+  describeCorrectionDeliveryStatus,
   RETURN_REFUND_LOCK_TTL_MS,
   ReturnLineNotFoundError,
   ReturnNotFoundError,
@@ -96,8 +98,6 @@ describe('ReturnWritesController', () => {
       'record',
       'authorize',
       'matchOrder',
-      'receiveLine',
-      'disposeLine',
       'markStockHandled',
       'confirmRefund',
       'recordCorrectionProposal',
@@ -113,6 +113,18 @@ describe('ReturnWritesController', () => {
       // value is introduced — this is the existing model the decline route uses.
       expect(roles).toEqual(['admin', 'operator']);
     });
+
+    it.each(['receiveLine', 'adviseExtra', 'addLine', 'setAsideLine', 'disposeLine'] as const)(
+      'should let the bench receive a parcel through %s, and a viewer still not (#4624 E3)',
+      (route) => {
+        const roles = Reflect.getMetadata(
+          ROLES_KEY,
+          (ReturnWritesController.prototype as unknown as Record<string, object>)[route]
+        );
+
+        expect(roles).toEqual(['admin', 'operator', 'packer']);
+      }
+    );
 
     it('should exclude a packer from the correction-proposal preview', () => {
       // A read, but a FISCAL one, and reachable: the DTO carries an invoice id,
@@ -457,6 +469,36 @@ describe('ReturnWritesController', () => {
       );
     });
 
+    it('should key a channel-made refund the way the channel refund list does, and accept that record', async () => {
+      refunds.triggerRefund.mockResolvedValue({
+        moneyState: 'refunded',
+        claimedLineIds: ['a'],
+        providerMessage: null,
+        refundCeiling: { status: 'unknown', reason: 'order-total-unknown' } as const,
+        refundRecordIntent: {
+          returnId: RETURN_ID,
+          internalOrderId: 'ol_order_1',
+          amount: '19.99',
+          currency: 'PLN',
+          reason: 'other',
+          note: null,
+          executedBy: 'refund_executor',
+          recordedAt: new Date('2026-08-02T00:00:00.000Z'),
+          providerRefundId: 'rf-9',
+          sourceConnectionId: 'conn-1',
+        },
+      });
+      orderRefunds.recordRefund.mockRejectedValue(new DuplicateRefundRecordException('ol_order_1', 'observed:conn-1:rf-9'));
+
+      const result = await controller.confirmRefund(RETURN_ID, body, USER);
+
+      expect(orderRefunds.recordRefund).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: 'observed:conn-1:rf-9' }),
+        expect.anything()
+      );
+      expect(result).toMatchObject({ moneyMoved: true, refundRecordWritten: true, refundRecordError: null });
+    });
+
     it('should answer 409 refund_ceiling_exceeded when the service refuses the excess', async () => {
       returns.getReturn.mockResolvedValue({
         id: RETURN_ID,
@@ -757,8 +799,22 @@ describe('ReturnWritesController', () => {
             candidatesPriceOrRateDiffer: false,
           },
         ],
+        delivery: {
+          status: 'creditable' as const,
+          candidates: [{ originalLineNumber: 3, name: 'Dostawa', quantity: 1, unitPriceGross: 12.3, taxRate: '23' }],
+        },
       },
     };
+
+    it('should carry the delivery charge with its explanation from the core helper (#3290)', async () => {
+      proposals.previewProposal.mockResolvedValue({ ...proposalResult, changeId: null, opened: false });
+      const result = await controller.previewCorrectionProposal(RETURN_ID);
+      expect(result.proposal?.delivery).toEqual({
+        status: 'creditable',
+        explanation: describeCorrectionDeliveryStatus('creditable'),
+        candidates: [{ originalLineNumber: 3, name: 'Dostawa', quantity: 1, unitPriceGross: 12.3, taxRate: '23' }],
+      });
+    });
 
     it('should preview without recording', async () => {
       proposals.previewProposal.mockResolvedValue({
@@ -847,6 +903,7 @@ describe('ReturnWritesController', () => {
 
     it('should hand the service the lines an order edit removed (E-14)', async () => {
       orderRecords.getOrderRecord.mockResolvedValue({
+        orderItems: [],
         orderSnapshot: { items: [{ id: 'l2', sku: 'B', name: 'Gadget' }] },
         channelSnapshot: {
           items: [

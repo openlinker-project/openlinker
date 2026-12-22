@@ -34,6 +34,8 @@ import type {
   WriteCartShippingInput,
   ImportOrderInput,
   ImportOrderResult,
+  PrestashopModuleReturn,
+  PrestashopModuleReturnsQuery,
 } from './prestashop-openlinker-module.client.interface';
 import { PrestashopOlModuleException } from '../../domain/exceptions/prestashop-ol-module.exception';
 
@@ -53,6 +55,7 @@ const CARTSHIPPING_PATH = '/index.php?fc=module&module=openlinker&controller=car
 
 /** Order-import endpoint (validateOrder path, ADR-016 / #905). Same wire-contract shape as cartshipping. */
 const IMPORTORDER_PATH = '/index.php?fc=module&module=openlinker&controller=importorder';
+const RETURNS_PATH = '/index.php?fc=module&module=openlinker&controller=returns';
 
 /** Buyer reply endpoint (#3608, module 1.12.0). Same wire-contract shape as cartshipping. */
 const BUYERMESSAGE_PATH = '/index.php?fc=module&module=openlinker&controller=buyermessage';
@@ -411,6 +414,20 @@ export class PrestashopOpenLinkerModuleClient
    *
    * @throws PrestashopOlModuleException on a network-level failure (status 0).
    */
+  async readReturns(query: PrestashopModuleReturnsQuery): Promise<PrestashopModuleReturn[]> {
+    const response = await this.signedPost(RETURNS_PATH, JSON.stringify(query), 0);
+    const { envelope, snippet } = await this.readEnvelope(response);
+    const failure = this.failureReason(response, envelope);
+    if (failure !== null) {
+      throw new PrestashopOlModuleException(this.connectionId, 0, response.status, `returns: ${failure}: ${snippet}`);
+    }
+    const returns = envelope?.returns;
+    if (!Array.isArray(returns)) {
+      throw new PrestashopOlModuleException(this.connectionId, 0, response.status, `returns: no returns array: ${snippet}`);
+    }
+    return returns as PrestashopModuleReturn[];
+  }
+
   private async signedPost(
     path: string,
     body: string,

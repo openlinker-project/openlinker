@@ -48,6 +48,7 @@ import { RedisPickupPointCacheAdapter } from './infrastructure/adapters/redis-pi
 import { RedisPickupPointSearchCacheAdapter } from './infrastructure/adapters/redis-pickup-point-search-cache.adapter';
 import { RedisPickupPointQueryStatsAdapter } from './infrastructure/adapters/redis-pickup-point-query-stats.adapter';
 import { ShipmentDispatchService } from './application/services/shipment-dispatch.service';
+import { ReturnLabelService } from './application/services/return-label.service';
 import { BulkShipmentDispatchService } from './application/services/bulk-shipment-dispatch.service';
 import { ShipmentQueryService } from './application/services/shipment-query.service';
 import { OrderLabelVoiderService } from './application/services/order-label-voider.service';
@@ -83,6 +84,7 @@ import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
+  RETURN_LABEL_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
   SHIPMENT_LINE_REPOSITORY_TOKEN,
   SHIPMENT_LINE_SERVICE_TOKEN,
@@ -149,6 +151,12 @@ import {
     {
       provide: SHIPMENT_DISPATCH_SERVICE_TOKEN,
       useExisting: ShipmentDispatchService,
+    },
+    // #4624 E5: the buyer's label back to the merchant, outside outbound routing.
+    ReturnLabelService,
+    {
+      provide: RETURN_LABEL_SERVICE_TOKEN,
+      useExisting: ReturnLabelService,
     },
     // #964 bulk surface: loops the per-order dispatch seam (synchronous,
     // ADR-019) + resolves the DispatchProtocolReader sub-capability.
@@ -303,6 +311,7 @@ import {
   exports: [
     SHIPMENT_REPOSITORY_TOKEN,
     SHIPMENT_DISPATCH_SERVICE_TOKEN,
+    RETURN_LABEL_SERVICE_TOKEN,
     BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
     COURIER_HANDOVER_REPOSITORY_TOKEN,
     COURIER_HANDOVER_SERVICE_TOKEN,

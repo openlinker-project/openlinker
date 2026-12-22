@@ -22,7 +22,7 @@ describe('ReturnOrderLineResolverService', () => {
     const orderRecords = {
       getOrderRecord: jest.fn().mockResolvedValue({
         orderItems: [{ id: 'l2' }],
-        orderSnapshot: { items: [{ id: 'l2', sku: 'B' }] },
+        orderSnapshot: { items: [{ id: 'l2', sku: 'B', quantity: 1, price: 10 }] },
         channelSnapshot: {
           items: [
             { id: 'l1', sku: 'A' },

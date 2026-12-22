@@ -86,10 +86,13 @@ import type { ApiErrorParams, KnownApiErrorCode } from '@openlinker/shared/error
 import { codedErrorBody } from '../errors/coded-http.exception';
 import {
   ReturnAuthorizeRefusedError,
+  ReturnPhotoRefusedError,
   ReturnCustodyContendedError,
   ReturnCustodyTransitionError,
   ReturnDeclineInvalidRequestError,
   ReturnBundleRefusedError,
+  ComplaintRefusedError,
+  ReturnExchangeRefusedError,
   ReturnDeclineUnsupportedError,
   ReturnLineNotFoundError,
   ReturnMatchRefusedError,
@@ -114,12 +117,15 @@ type ReturnRefusal =
   | ReturnRestockAlreadyBlockedError
   | ReturnRestockAttestationInvalidError
   | ReturnAuthorizeRefusedError
+  | ReturnPhotoRefusedError
   | ReturnMatchRefusedError
   | ReturnRecordRefusedError
   | ReturnRefundBlockedError
   | ReturnRefundContendedError
   | ReturnRefundObservationInvalidError
-  | ReturnBundleRefusedError;
+  | ReturnBundleRefusedError
+  | ComplaintRefusedError
+  | ReturnExchangeRefusedError;
 
 @Catch(
   ReturnNotFoundError,
@@ -132,12 +138,15 @@ type ReturnRefusal =
   ReturnRestockAlreadyBlockedError,
   ReturnRestockAttestationInvalidError,
   ReturnAuthorizeRefusedError,
+  ReturnPhotoRefusedError,
   ReturnMatchRefusedError,
   ReturnRecordRefusedError,
   ReturnRefundBlockedError,
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
-  ReturnBundleRefusedError
+  ReturnBundleRefusedError,
+  ComplaintRefusedError,
+  ReturnExchangeRefusedError
 )
 export class ReturnsExceptionFilter implements ExceptionFilter {
   catch(exception: ReturnRefusal, host: ArgumentsHost): void {
@@ -146,6 +155,15 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
 
     const reason = this.resolveReason(exception);
     const trigger = exception instanceof ReturnNotAttributedError ? exception.trigger : null;
+    // #4624: the source's own words when it refused an approval, verbatim.
+    const providerMessage =
+      exception instanceof ReturnAuthorizeRefusedError
+        ? exception.detail
+        : exception instanceof ComplaintRefusedError
+          ? exception.channelMessage
+          : exception instanceof ReturnExchangeRefusedError
+            ? exception.providerMessage
+            : null;
 
     response.status(statusCode).json(
       codedErrorBody(
@@ -164,6 +182,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
           ...(trigger === null ? {} : { trigger }),
           // The actionable reason (#2376), kept top-level for the same clients.
           ...(reason === null ? {} : { reason }),
+          ...(providerMessage === null ? {} : { providerMessage }),
         }
       )
     );
@@ -180,7 +199,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (exception instanceof ReturnDeclineUnsupportedError) return 'RETURN_DECLINE_UNSUPPORTED';
     if (exception instanceof ReturnDeclineInvalidRequestError) return 'RETURN_DECLINE_INVALID';
     if (exception instanceof ReturnLineNotFoundError) return 'RETURN_LINE_NOT_FOUND';
-    if (exception instanceof ReturnCustodyTransitionError) return 'RETURN_CUSTODY_TRANSITION_REFUSED';
+    if (exception instanceof ReturnCustodyTransitionError)
+      return 'RETURN_CUSTODY_TRANSITION_REFUSED';
     if (exception instanceof ReturnCustodyContendedError) return 'RETURN_CUSTODY_CONTENDED';
     if (exception instanceof ReturnRestockAlreadyBlockedError) {
       return 'RETURN_RESTOCK_ALREADY_BLOCKED';
@@ -189,6 +209,15 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return 'RETURN_RESTOCK_ATTESTATION_INVALID';
     }
     if (exception instanceof ReturnAuthorizeRefusedError) return 'RETURN_AUTHORIZE_REFUSED';
+    if (exception instanceof ComplaintRefusedError) {
+      return exception.reason === 'channel-in-doubt'
+        ? 'RETURN_COMPLAINT_IN_DOUBT'
+        : 'RETURN_COMPLAINT_REFUSED';
+    }
+    if (exception instanceof ReturnExchangeRefusedError) {
+      return exception.inDoubt ? 'RETURN_EXCHANGE_IN_DOUBT' : 'RETURN_EXCHANGE_REFUSED';
+    }
+    if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
     if (exception instanceof ReturnRecordRefusedError) return 'RETURN_RECORD_REFUSED';
     if (exception instanceof ReturnRefundBlockedError) return 'RETURN_REFUND_BLOCKED';
@@ -207,6 +236,10 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     }
     if (exception instanceof ReturnDeclineUnsupportedError) {
       return { returnId: exception.returnId, sourceConnectionId: exception.sourceConnectionId };
+    }
+    // #4624 E5: an order created but not recorded is named, so the operator can record it.
+    if (exception instanceof ReturnExchangeRefusedError && exception.externalOrderId !== null) {
+      return { externalOrderId: exception.externalOrderId };
     }
     if (exception instanceof ReturnDeclineInvalidRequestError) {
       return { field: exception.field };
@@ -239,12 +272,39 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return exception.reason === 'bad-selection' ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
     }
 
+    // #4624 E4: a missing amount is the payload; the channel saying no is 422
+    // with its words; everything else is the complaint's state.
+    if (exception instanceof ComplaintRefusedError) {
+      if (exception.reason === 'partial-refund-amount-required') return HttpStatus.BAD_REQUEST;
+      if (exception.reason === 'channel-refused') return HttpStatus.UNPROCESSABLE_ENTITY;
+      // The channel's answer never came back: an upstream fault, not the complaint's state.
+      if (exception.reason === 'channel-in-doubt') return HttpStatus.BAD_GATEWAY;
+      return HttpStatus.CONFLICT;
+    }
+
+    // #4624 E5: a missing price or a malformed resolve is the payload; the shop
+    // refusing or not answering is upstream; everything else is the return's state.
+    if (exception instanceof ReturnExchangeRefusedError) {
+      if (exception.reason === 'product-without-price' || exception.reason === 'resolve-invalid') {
+        return HttpStatus.BAD_REQUEST;
+      }
+      if (exception.reason === 'shop-refused' || exception.inDoubt) return HttpStatus.BAD_GATEWAY;
+      return HttpStatus.CONFLICT;
+    }
+
+    // #4624: a sixth photo is the line's state; a wrong file is the payload.
+    if (exception instanceof ReturnPhotoRefusedError) {
+      return exception.reason === 'too-many' ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+    }
+
     // E-14: the payload is well formed, but the ORDER's state (an OpenLinker edit
-    // removed the line) refuses it - the one record-refusal reason that is a
-    // state conflict rather than a payload fault.
+    // removed the line, or its units are all returned) refuses it. `contended`
+    // is a concurrent record of the same order: nothing written, retry (#4624).
     if (
       exception instanceof ReturnRecordRefusedError &&
-      exception.reason === 'line-removed-by-edit'
+      (exception.reason === 'line-removed-by-edit' ||
+        exception.reason === 'over-returned' ||
+        exception.reason === 'contended')
     ) {
       return HttpStatus.CONFLICT;
     }
@@ -272,11 +332,14 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (
       exception instanceof ReturnCustodyTransitionError ||
       exception instanceof ReturnAuthorizeRefusedError ||
+      exception instanceof ReturnPhotoRefusedError ||
       exception instanceof ReturnMatchRefusedError ||
       exception instanceof ReturnRecordRefusedError ||
       exception instanceof ReturnRefundBlockedError ||
       exception instanceof ReturnBundleRefusedError ||
-      exception instanceof ReturnRestockAlreadyBlockedError
+      exception instanceof ReturnRestockAlreadyBlockedError ||
+      exception instanceof ComplaintRefusedError ||
+      exception instanceof ReturnExchangeRefusedError
     ) {
       return exception.reason;
     }

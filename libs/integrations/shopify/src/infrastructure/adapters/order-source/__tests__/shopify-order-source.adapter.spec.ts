@@ -1,5 +1,5 @@
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import { ReturnDeclineRejectedBySourceError } from '@openlinker/core/returns';
+import { ReturnAuthorizeRejectedBySourceError, ReturnDeclineRejectedBySourceError } from '@openlinker/core/returns';
 import {
   isOrderFeedBootstrap,
   isOrderFeedDateBootstrap,
@@ -580,6 +580,20 @@ describe('ShopifyOrderSourceAdapter', () => {
 
       await expect(build(alreadyDeclined).declineReturn(command)).resolves.toMatchObject({ rawStatus: 'DECLINED' });
       await expect(build(open).declineReturn(command)).rejects.toBeInstanceOf(ReturnDeclineRejectedBySourceError);
+    });
+
+    it('should approve a requested return and answer one already approved as a success (#4624)', async () => {
+      const approve = jest.fn().mockResolvedValue({ returnApproveRequest: { return: { status: 'OPEN' }, userErrors: [] } });
+      await expect(build(approve).authorizeReturn({ externalReturnId: '77' })).resolves.toMatchObject({ rawStatus: 'OPEN' });
+      expect((approve.mock.calls[0] as unknown[])[1]).toEqual({ input: { id: 'gid://shopify/Return/77', notifyCustomer: true } });
+
+      const refused = { returnApproveRequest: { return: null, userErrors: [{ code: 'INVALID_STATE', message: 'not requested' }] } };
+      const alreadyOpen = jest.fn().mockResolvedValueOnce(refused).mockResolvedValueOnce({ node: { status: 'OPEN' } });
+      const declined = jest.fn().mockResolvedValueOnce(refused).mockResolvedValueOnce({ node: { status: 'DECLINED' } });
+      await expect(build(alreadyOpen).authorizeReturn({ externalReturnId: '77' })).resolves.toMatchObject({ rawStatus: 'OPEN' });
+      await expect(build(declined).authorizeReturn({ externalReturnId: '77' })).rejects.toBeInstanceOf(
+        ReturnAuthorizeRejectedBySourceError,
+      );
     });
 
     it('should leave a throttle platform-native so it stays in doubt', async () => {

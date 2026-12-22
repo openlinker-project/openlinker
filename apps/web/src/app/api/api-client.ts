@@ -37,6 +37,7 @@ import {
 import { createGiftReportApi, type GiftReportApi } from '../../features/gift-report/api/gift-report.api';
 import { createReleaseStateApi, type ReleaseStateApi } from '../../features/release-center/api/release-state.api';
 import { createReturnGiftsApi, type ReturnGiftsApi } from '../../features/returns/api/return-gifts.api';
+import { createReturnReceiveApi, type ReturnReceiveApi } from '../../features/returns/api/return-receive.api';
 import { createAnalyticsApi, type AnalyticsApi } from '../../features/analytics/api/sales-analytics.api';
 import {
   createAnalyticsCoverageApi,
@@ -312,6 +313,7 @@ export interface CoreApiClient {
   requestStream: ApiStreamRequest;
   returns: ReturnsApi;
   returnGifts: ReturnGiftsApi;
+  returnReceive: ReturnReceiveApi;
   salesDocumentList: SalesDocumentListApi;
   salesDocumentBatch: SalesDocumentBatchApi;
   salesDocumentRules: SalesDocumentRulesApi;
@@ -595,6 +597,7 @@ export function createApiClient({
     bench: createBenchApi(request, requestBlob),
     returns: createReturnsApi(request),
     returnGifts: createReturnGiftsApi(request),
+    returnReceive: createReturnReceiveApi(request),
     shipments: createShipmentsApi(request, requestBlob),
     syncJobs: createSyncJobsApi(request),
     streamDeadLetters: createStreamDeadLettersApi(request),

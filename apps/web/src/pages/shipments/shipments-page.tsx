@@ -281,6 +281,11 @@ export function ShipmentsPage(): ReactElement {
         status: (s): ReactNode => <ShipmentStatusCell shipment={s} canWrite={canWrite} />,
         // Status + Order are the frozen pane (#1905): the row's identity.
         order: renderOrderCell,
+        kind: (s): ReactNode => (
+          <span className="shipments-kind" data-direction={s.direction ?? 'outbound'}>
+            {copy.direction[s.direction ?? 'outbound']}
+          </span>
+        ),
         action: (s): ReactNode => <ShipmentSeverityLabel shipment={s} canWrite={canWrite} />,
         // The Connection column is `hideBelow: 1024`, so below that width the
         // carrier connection folds here instead (#2094); `display: none` above

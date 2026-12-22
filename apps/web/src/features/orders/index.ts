@@ -26,12 +26,13 @@ export { ordersQueryKeys } from './api/orders.query-keys';
 // "last 30 days" list. The hook and its filter type are the whole surface it
 // consumes; `features/automation` imports them from this barrel like any other
 // cross-feature consumer.
-export { useOrdersQuery } from './hooks/use-orders-query';
+export { useOrdersQuery, useOrderRowsQuery } from './hooks/use-orders-query';
 export { useOrderPipelineSummaryQuery } from './hooks/use-order-pipeline-summary-query';
 // #3293 — the fulfilment work detail page's "Payment" panel resolves the
 // task's own order (`task.orderId`) through this SAME hook rather than a
 // second one, so there is exactly one read of "one order by id" in the app.
 export { useOrderQuery } from './hooks/use-order-query';
+export { useOrderRefundsQuery } from './hooks/use-order-refunds-query';
 export { ShippingNoticeList } from './components/shipping-notice-list';
 export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
 export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
@@ -44,7 +45,11 @@ export {
   SalesDocumentGateBlockReasonValues,
   SalesDocumentUnresolvedReasonValues,
 } from './api/orders.types';
-export type { ParsedOrderItem, ParsedOrderTotals, PaymentMethod } from './api/order-snapshot.schema';
+export type {
+  ParsedOrderItem,
+  ParsedOrderTotals,
+  PaymentMethod,
+} from './api/order-snapshot.schema';
 // #4463 - read by the fulfilment feature's tasks panel ("send to packing").
 export type { SendOrderToPackingResult } from './api/order-bulk-actions.types';
 export type {
@@ -125,7 +130,12 @@ export { OrderTotalsPanel } from './components/order-totals-panel';
 // stay domain-agnostic (frontend-architecture.md § Dependency Rules).
 export { RefundConfirmationForm } from './components/refund-confirmation-form';
 export type { RefundConfirmationSubmission } from './components/refund-confirmation-form';
-export { useRefundSendTarget, type RefundSendTarget } from './lib/refund-send-target';
+export {
+  refundSendTargetOf,
+  useRefundSendTarget,
+  type RefundSendTarget,
+} from './lib/refund-send-target';
+export { useOrderDocumentEmailsQuery } from './hooks/use-order-document-emails-query';
 export { REFUND_REASON_VALUES, describeRefundReason, isRefundReason } from './lib/refund-reason';
 export type { RefundReason } from './lib/refund-reason';
 

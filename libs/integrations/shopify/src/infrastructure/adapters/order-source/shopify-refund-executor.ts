@@ -37,8 +37,14 @@
  *   - THROW for anything indeterminate: transport errors, a throttle, or a mix
  *     of succeeded and failed transactions (money partly moved).
  *
- * Not done: linking the refund to a Shopify return (`returnProcess`), refunding
- * shipping or lines as such, or currencies with other than two decimals (such
+ * A refund that settles a Shopify return (`externalReturnId`) then closes that
+ * return (`returnClose`, #4624 E2), so the return does not stay open in the
+ * Shopify admin after the buyer was paid. Closing is best effort: the money has
+ * moved by then, so a refusal (a return still REQUESTED, already CLOSED) is
+ * logged and never changes the refund's outcome.
+ *
+ * Not done: linking the refund to the return in Shopify's data model
+ * (`returnProcess`), refunding shipping or lines as such, or currencies with other than two decimals (such
  * a currency is refused before anything is sent).
  *
  * @module libs/integrations/shopify/src/infrastructure/adapters/order-source
@@ -105,6 +111,10 @@ const REFUND_TARGET_QUERY = `query OlRefundTarget($id: ID!) {
       }
     }
   }
+}`;
+
+const RETURN_CLOSE_MUTATION = `mutation OlReturnClose($id: ID!) {
+  returnClose(id: $id) { return { status } userErrors { field message } }
 }`;
 
 const REFUND_CREATE_MUTATION = `mutation OlRefundCreate($input: RefundInput!, $key: String!) {
@@ -231,7 +241,25 @@ export class ShopifyRefundExecutor {
         'Shopify answered without a refund; check the order before refunding again',
       );
     }
-    return this.resultOf(payload.refund, command.externalOrderId);
+    const result = this.resultOf(payload.refund, command.externalOrderId);
+    await this.closeReturn(command.externalReturnId, result);
+    return result;
+  }
+
+  /** Close the Shopify return the refund settled; never throws (see header). */
+  private async closeReturn(externalReturnId: string | null, result: RefundExecutionResult): Promise<void> {
+    if (!externalReturnId || result.outcome === 'denied' || !/^\d+$/.test(externalReturnId)) {
+      return;
+    }
+    try {
+      await this.client.mutate(RETURN_CLOSE_MUTATION, { id: toShopifyGid('Return', externalReturnId) }, 'returnClose');
+    } catch (error) {
+      this.logger.warn(
+        `Refund sent, but Shopify return ${externalReturnId} was not closed: ${
+          error instanceof Error ? error.message : String(error)
+        } (connection: ${this.connectionId})`,
+      );
+    }
   }
 
   private allFailed(refund: RefundNode): boolean {

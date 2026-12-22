@@ -20,6 +20,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsNotEmpty,
@@ -186,6 +187,13 @@ export class AllegroSellerDefaultsDto {
 export class AllegroConnectionConfigDto {
   @IsIn(AllegroEnvironmentValues as readonly string[])
   environment!: (typeof AllegroEnvironmentValues)[number];
+
+  // #4624 E2: opt in to refunding the buyer from OpenLinker through Allegro.
+  // Off by default: an operator who refunds in the Allegro panel and confirms
+  // in OpenLinker would otherwise refund twice.
+  @IsOptional()
+  @IsBoolean()
+  refundsEnabled?: boolean;
   @IsUrl({ require_tld: false })
   @IsOptional()
   @IsString()

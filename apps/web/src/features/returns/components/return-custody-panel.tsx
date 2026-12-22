@@ -44,7 +44,12 @@ import {
   useMarkStockHandledMutation,
   useReceiveReturnLineMutation,
 } from '../hooks/use-return-custody-mutations';
-import type { ReturnDetail, ReturnLine, ReturnRestockTarget } from '../api/returns.types';
+import type {
+  ReturnDetail,
+  ReturnLine,
+  ReturnRestockBlock,
+  ReturnRestockTarget,
+} from '../api/returns.types';
 
 /**
  * Defensive only (#3498 review): `parseReturnDetail` guarantees a
@@ -162,6 +167,7 @@ export function ReturnCustodyPanel({
       disposition: 'restock' | 'scrap';
       note?: string;
       returnedVariantIds?: string[];
+      retryBlocked?: boolean;
     }
   ): void => {
     setError(line.id, null);
@@ -199,6 +205,11 @@ export function ReturnCustodyPanel({
         onSettled: () => setPendingLineId(null),
       }
     );
+  };
+
+  /** #4624: the same restock again, after the operator fixed what the master refused. */
+  const runRetry = (line: ReturnLine, quantity: number): void => {
+    runDispose(line, { quantity, disposition: 'restock', retryBlocked: true });
   };
 
   const runAttest = (line: ReturnLine): void => {
@@ -371,6 +382,11 @@ export function ReturnCustodyPanel({
             blocks={blocks}
             lineSku={line.sku}
             onAttest={() => runAttest(line)}
+            onRetry={
+              retryableQuantity(blocks, line.sku) === null
+                ? undefined
+                : () => runRetry(line, retryableQuantity(blocks, line.sku) ?? 0)
+            }
             pending={attest.isPending && pendingLineId === line.id}
             sessionUserId={sessionUserId}
           />
@@ -409,4 +425,17 @@ export function ReturnCustodyPanel({
       </Dialog>
     </section>
   );
+}
+
+/**
+ * The units a retry re-sends, or `null` when no retry is offered (#4624): an
+ * attempt still in doubt may already be booked, and a block carrying another
+ * SKU than its line is a bundle component, which the server refuses to retry.
+ */
+function retryableQuantity(blocks: ReturnRestockBlock[], lineSku: string | null): number | null {
+  if (blocks.length === 0) return null;
+  const retryable = blocks.every(
+    (block) => block.state === 'blocked' && (block.sku === null || block.sku === lineSku)
+  );
+  return retryable ? blocks.reduce((sum, block) => sum + block.quantity, 0) : null;
 }

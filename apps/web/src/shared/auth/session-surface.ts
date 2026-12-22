@@ -44,3 +44,6 @@ export function useSessionSurface(): SessionSurface {
 
 /** Where a bench-only session always lands. */
 export const BENCH_PATH = '/bench';
+
+/** Receiving returned parcels at the bench (#4624 E3); a bench-only session reaches it from the bench. */
+export const BENCH_RETURNS_PATH = '/bench/returns';

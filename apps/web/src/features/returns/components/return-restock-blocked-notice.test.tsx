@@ -205,4 +205,36 @@ describe('ReturnRestockBlockedNotice (#2381)', () => {
       screen.getByRole('button', { name: restockBlockedCopy.attest }),
     ).toBeDisabled();
   });
+
+  it("should name the master's own refusal as the cause (#4624)", () => {
+    renderNotice({
+      blocks: [block({ detail: 'Variant 41 is not stocked at location Magazyn Kraków.' })],
+    });
+
+    expect(
+      screen.getByText(/Variant 41 is not stocked at location Magazyn Kraków\./),
+    ).toBeInTheDocument();
+  });
+
+  it('should fall back to the copy for the closed reason when the master said nothing', () => {
+    renderNotice({ blocks: [block({ reason: 'adapter-unresolved', detail: null })] });
+
+    expect(
+      screen.getByText(new RegExp(restockBlockedCopy.reasons['adapter-unresolved'])),
+    ).toBeInTheDocument();
+  });
+
+  it('should offer a retry only when the panel passes one, and call it (#4624)', () => {
+    const onRetry = vi.fn();
+    renderNotice({ onRetry });
+
+    fireEvent.click(screen.getByRole('button', { name: restockBlockedCopy.retry }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not offer a retry without one', () => {
+    renderNotice();
+
+    expect(screen.queryByRole('button', { name: restockBlockedCopy.retry })).toBeNull();
+  });
 });

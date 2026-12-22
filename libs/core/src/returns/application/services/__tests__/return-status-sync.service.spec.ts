@@ -29,6 +29,7 @@ function observation(id: string): IncomingReturn {
 }
 
 describe('ReturnStatusSyncService', () => {
+  let returnRefunds: { settleFromSource: jest.Mock };
   let service: ReturnStatusSyncService;
   let integrations: { getCapabilityAdapter: jest.Mock };
   let repository: { findForSourceSweep: jest.Mock; countForSourceSweep: jest.Mock };
@@ -56,10 +57,12 @@ describe('ReturnStatusSyncService', () => {
         .mockResolvedValue({ record: { id: 'ol_return_x' }, attributed: true }),
     };
 
+    returnRefunds = { settleFromSource: jest.fn().mockResolvedValue(0) };
     service = new ReturnStatusSyncService(
       integrations as never,
       repository as never,
-      returnsService as never
+      returnsService as never,
+      returnRefunds as never
     );
   });
 
@@ -77,6 +80,22 @@ describe('ReturnStatusSyncService', () => {
       await service.sync(connectionId, { limit: 10 });
 
       expect(lastFilter().terminalRawStatuses).toEqual(['FINISHED', 'REJECTED']);
+    });
+
+    it('should apply a settlement the channel reports on the re-read return (#3449)', async () => {
+      repository.countForSourceSweep.mockResolvedValue(1);
+      repository.findForSourceSweep.mockResolvedValue([candidate('r-1')]);
+      reader.getReturn.mockResolvedValue({
+        ...observation('r-1'),
+        settledAtSource: { state: 'refunded', at: '2026-12-21T16:38:30.622Z' },
+      });
+
+      await service.sync(connectionId, { limit: 10 });
+
+      expect(returnRefunds.settleFromSource).toHaveBeenCalledWith(expect.any(String), {
+        state: 'refunded',
+        at: '2026-12-21T16:38:30.622Z',
+      });
     });
 
     it('should scope to this connection and to source_ingested rows only', async () => {

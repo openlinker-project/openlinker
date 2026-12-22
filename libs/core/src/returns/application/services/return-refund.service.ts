@@ -67,6 +67,7 @@ import {
   decideRefundCeiling,
   describeRefundCeilingVerdict,
   evaluateRefundCeiling,
+  isCommissionRefundClaimer,
   isRefundExecutor,
   REFUND_CEILING_ACKNOWLEDGED_LOG_TOKEN,
   REFUND_CEILING_UNKNOWN_LOG_TOKEN,
@@ -83,6 +84,7 @@ import {
   refundConfirmedOutOfBand,
   type RefundOutcome,
 } from '../../domain/domain-services/refund-outcome.domain-service';
+import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import { ReturnNotFoundError } from '../../domain/exceptions/return-not-found.error';
 import {
@@ -92,12 +94,13 @@ import {
 import { ReturnRefundContendedError } from '../../domain/exceptions/return-refund-contended.error';
 import { ReturnRefundObservationInvalidError } from '../../domain/exceptions/return-refund-observation-invalid.error';
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
+import { REFUND_ATTEMPTABLE_MONEY_STATES } from '../../domain/types/return-line.types';
 import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
-import {
-  RETURN_REFUND_LOCK_TTL_MS,
-  returnRefundLockKey,
-} from './return-refund-lock';
+import { RETURN_REFUND_LOCK_TTL_MS, returnRefundLockKey } from './return-refund-lock';
 import type {
+  ChannelRefundSettlement,
+  CommissionClaimLineResult,
+  CommissionClaimResult,
   IReturnRefundService,
   RecordRefundObservationInput,
   TriggerRefundInput,
@@ -134,6 +137,13 @@ export class ReturnRefundService implements IReturnRefundService {
     if (internalOrderId === null) {
       // Unreachable past the guard; narrows the type without a non-null assertion.
       throw new ReturnNotFoundError(returnId);
+    }
+
+    // #4624 E5: once the replacement order is on record the refund is the
+    // exchange's price difference, which the settle card sends on purpose; while
+    // it is not, the replacement may still cover the same goods.
+    if (record.exchange !== null && record.exchange.externalOrderId === null) {
+      throw new ReturnRefundBlockedError(returnId, 'exchange-pending');
     }
 
     // R-18: more fraction digits than the currency allows is refused, not rounded.
@@ -219,6 +229,7 @@ export class ReturnRefundService implements IReturnRefundService {
               executedBy: outcome.executedBy,
               recordedAt: outcome.settledAt ?? at,
               providerRefundId: outcome.providerRefundId,
+              sourceConnectionId: record.sourceConnectionId,
             }
           : null,
         providerMessage: outcome.providerMessage,
@@ -294,6 +305,172 @@ export class ReturnRefundService implements IReturnRefundService {
     }
   }
 
+  async settleChannelRefunds(
+    internalOrderId: string,
+    refunds: readonly ChannelRefundSettlement[]
+  ): Promise<number> {
+    const pools = poolChannelRefunds(refunds);
+    if (pools.size === 0) {
+      return 0;
+    }
+    // Oldest return first, so units a replayed refund already paid for are
+    // consumed by the return they paid for, never handed to a newer one.
+    const returns = (await this.repository.listReturns({ internalOrderId }, 50, 0))
+      .filter((summary) => summary.declinedAt === null)
+      .sort((a, b) => returnOpenedAt(a) - returnOpenedAt(b) || a.id.localeCompare(b.id));
+    let moved = 0;
+    for (const summary of returns) {
+      const token = await this.lock.acquire(
+        returnRefundLockKey(summary.id),
+        RETURN_REFUND_LOCK_TTL_MS
+      );
+      try {
+        // A contended return is still read: skipping it would leave its
+        // refunded units in the pool for the next return to take.
+        const record =
+          token === null
+            ? await this.repository.findById(summary.id)
+            : await this.requireReturn(summary.id);
+        if (record === null) continue;
+        const lineIds = allocateChannelRefunds(record.lines, returnOpenedAt(record), pools);
+        if (token === null) {
+          this.logger.warn(
+            `Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`
+          );
+          continue;
+        }
+        if (lineIds.length === 0) continue;
+        // From every state but `refunded`: an attempt standing (triggered, in
+        // doubt) is answered by the channel's own settlement, and an attemptable
+        // line must stop being offered for a refund the buyer already has.
+        const settled = await this.repository.settleRefundState(summary.id, lineIds, 'refunded', [
+          ...REFUND_ATTEMPTABLE_MONEY_STATES,
+          'triggered',
+          'in_doubt',
+        ]);
+        if (settled > 0) {
+          this.logger.log(`Return ${summary.id}: ${settled} line(s) refunded by the channel`);
+        }
+        moved += settled;
+      } finally {
+        if (token !== null) {
+          await this.lock.release(returnRefundLockKey(summary.id), token);
+        }
+      }
+    }
+    return moved;
+  }
+
+  async settleFromSource(
+    returnId: string,
+    settlement: { state: 'refunded' | 'denied'; at: string | null }
+  ): Promise<number> {
+    const at = settlement.at === null ? null : new Date(settlement.at);
+    if (settlement.state === 'refunded' && (at === null || isNaN(at.getTime()))) {
+      return 0;
+    }
+    const token = await this.lock.acquire(returnRefundLockKey(returnId), RETURN_REFUND_LOCK_TTL_MS);
+    if (token === null) {
+      this.logger.warn(
+        `Return ${returnId}: a refund attempt is running, channel settlement read on the next sync`
+      );
+      return 0;
+    }
+    try {
+      const record = await this.requireReturn(returnId);
+      if (record.declinedAt !== null && settlement.state === 'refunded') return 0;
+      const fromStates =
+        settlement.state === 'refunded'
+          ? [...REFUND_ATTEMPTABLE_MONEY_STATES, 'triggered' as const, 'in_doubt' as const]
+          : [...REFUND_ATTEMPTABLE_MONEY_STATES];
+      const moved = await this.repository.settleRefundState(
+        returnId,
+        record.lines.map((line) => line.id),
+        settlement.state,
+        fromStates
+      );
+      if (moved > 0) {
+        this.logger.log(`Return ${returnId}: ${moved} line(s) ${settlement.state} by the channel`);
+      }
+      return moved;
+    } finally {
+      await this.lock.release(returnRefundLockKey(returnId), token);
+    }
+  }
+
+  async claimCommissionRefunds(returnId: string): Promise<CommissionClaimResult> {
+    const record = await this.returns.assertAttributedForTrigger(returnId, REFUND_TRIGGER);
+    const adapter = await this.integrations.getCapabilityAdapter<OrderSourcePort>(
+      record.sourceConnectionId,
+      'OrderSource'
+    );
+    if (!isCommissionRefundClaimer(adapter) || record.externalOrderId === null) {
+      return { supported: false, lines: [] };
+    }
+    const externalOrderId = record.externalOrderId;
+    const token = await this.lock.acquire(returnRefundLockKey(returnId), RETURN_REFUND_LOCK_TTL_MS);
+    if (token === null) {
+      throw new ReturnRefundContendedError(returnId);
+    }
+    try {
+      const current = await this.requireReturn(returnId);
+      const lines: CommissionClaimLineResult[] = [];
+      for (const line of current.lines) {
+        const skip = (outcome: 'no-order-line' | 'claimed-before'): CommissionClaimLineResult => ({
+          lineId: line.id,
+          outcome,
+          claimId: line.commissionClaimId,
+          status: line.commissionClaimStatus,
+          message: null,
+        });
+        if (line.resolvedOrderLineId === null) {
+          lines.push(skip('no-order-line'));
+          continue;
+        }
+        if (line.commissionClaimedAt !== null) {
+          lines.push(skip('claimed-before'));
+          continue;
+        }
+        const quantity = line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised;
+        try {
+          const answer = await adapter.claimCommissionRefund({
+            externalOrderId,
+            sourceOrderLineId: line.resolvedOrderLineId,
+            quantity: Math.max(1, quantity),
+          });
+          if (answer.outcome !== 'refused') {
+            await this.repository.recordCommissionClaim(line.id, {
+              claimId: answer.claimId,
+              status: answer.status,
+              at: new Date(),
+            });
+          }
+          lines.push({ lineId: line.id, ...answer });
+        } catch (error) {
+          // Nothing is recorded, so the next click files again. That is safe by
+          // the claimer contract: a line that already holds a claim answers
+          // `already-claimed`, so a claim that did get through is found, not doubled.
+          const detail = error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `Return ${returnId}: commission claim for line ${line.id} has no answer: ${detail}`
+          );
+          lines.push({
+            lineId: line.id,
+            outcome: 'unknown',
+            claimId: null,
+            status: null,
+            // The transport's own text stays in the log; it can carry internal URLs.
+            message:
+              'The marketplace did not answer. Try again to check whether the claim was filed.',
+          });
+        }
+      }
+      return { supported: true, lines };
+    } finally {
+      await this.lock.release(returnRefundLockKey(returnId), token);
+    }
+  }
+
   /**
    * Cross the boundary, and classify whatever comes back through the ONE seam.
    *
@@ -321,6 +498,13 @@ export class ReturnRefundService implements IReturnRefundService {
       reason: input.reason,
       note: input.note ?? null,
       idempotencyKey: `refund:${record.id}:${[...claimedLineIds].sort().join(',')}`,
+      lines: record.lines
+        .filter((line) => claimedLineIds.includes(line.id))
+        .map((line) => ({
+          sourceOrderLineId: line.resolvedOrderLineId,
+          // What came back when it was received, else what the buyer announced.
+          quantity: line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised,
+        })),
     };
 
     try {
@@ -418,4 +602,95 @@ export class ReturnRefundService implements IReturnRefundService {
     }
     return found;
   }
+}
+
+/** One channel refund's share of one order line; `units` null when it stated none. */
+interface ChannelRefundGrant {
+  at: number;
+  units: number | null;
+}
+
+/**
+ * When the return came into being, by the source's own instant where there is
+ * one: a refund made before that (an earlier partial cancellation) cannot be
+ * the refund for this return.
+ *
+ * OL's ingestion time is only a fallback, and it errs late: a return OpenLinker
+ * synced after the channel refunded it has a `createdAt` after that refund, so
+ * the refund is left out and the line stays offered for a refund. A return
+ * recorded in OpenLinker has `openedAt` = the moment of recording, so a refund
+ * the operator made in the shop before recording it settles nothing either;
+ * the return page warns about such refunds and the operator decides.
+ */
+function returnOpenedAt(record: Pick<ReturnRecord, 'openedAt' | 'createdAt'>): number {
+  return (record.openedAt ?? record.createdAt).getTime();
+}
+
+/** Every dated refund, per order line, oldest first. An undated one settles nothing. */
+function poolChannelRefunds(
+  refunds: readonly ChannelRefundSettlement[]
+): Map<string, ChannelRefundGrant[]> {
+  const pools = new Map<string, ChannelRefundGrant[]>();
+  for (const refund of refunds) {
+    if (!(refund.occurredAt instanceof Date) || isNaN(refund.occurredAt.getTime())) continue;
+    for (const line of refund.lines ?? []) {
+      const quantity = line.quantity;
+      const grants = pools.get(line.sourceOrderLineId) ?? [];
+      grants.push({
+        at: refund.occurredAt.getTime(),
+        units:
+          quantity !== undefined && Number.isInteger(quantity) && quantity > 0 ? quantity : null,
+      });
+      pools.set(line.sourceOrderLineId, grants);
+    }
+  }
+  for (const grants of pools.values()) grants.sort((a, b) => a.at - b.at);
+  return pools;
+}
+
+/**
+ * Consume the pools with one return's lines and name the lines newly covered.
+ * Only refunds made at or after the return opened count. A line already
+ * `refunded` consumes but is not returned. A line is covered whole or not at
+ * all: settling 3 units for a refund of 1 would hide the 2 the buyer is still
+ * owed. The oldest eligible refunds go first, leaving later ones for returns
+ * opened later.
+ */
+function allocateChannelRefunds(
+  lines: readonly ReturnLine[],
+  openedAt: number,
+  pools: Map<string, ChannelRefundGrant[]>
+): string[] {
+  const covered: string[] = [];
+  for (const line of [...lines].sort((a, b) => a.lineIndex - b.lineIndex)) {
+    const grants =
+      line.resolvedOrderLineId === null ? undefined : pools.get(line.resolvedOrderLineId);
+    if (grants === undefined) continue;
+    // The same units the refund trigger sends to the channel.
+    const units = line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised;
+    if (units <= 0) continue;
+    const eligible = grants.filter((g) => g.at >= openedAt);
+    const unitGrants = eligible.filter((g) => g.units !== null && g.units > 0);
+    let isCovered = false;
+    if (unitGrants.reduce((n, g) => n + (g.units ?? 0), 0) >= units) {
+      let left = units;
+      for (const grant of unitGrants) {
+        const take = Math.min(left, grant.units ?? 0);
+        grant.units = (grant.units ?? 0) - take;
+        left -= take;
+        if (left === 0) break;
+      }
+      isCovered = true;
+    } else {
+      const whole = eligible.find((g) => g.units === null);
+      if (whole !== undefined) {
+        grants.splice(grants.indexOf(whole), 1);
+        isCovered = true;
+      }
+    }
+    if (isCovered && line.moneyState !== 'refunded') {
+      covered.push(line.id);
+    }
+  }
+  return covered;
 }

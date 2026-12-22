@@ -420,6 +420,19 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Returns and complaints end to end (#4624): the RMA v2 mockup baselines,
+      // the pixel-parity spec (live screens against the repo-committed mockup,
+      // 1% budget) and the per-platform specs that prove each cell of the
+      // evidence matrix on real sandboxes. MUTATING - the platform specs create
+      // orders, returns, refunds and invoice corrections - so `retries: 0`: a
+      // retry would refund or correct twice.
+      name: 'rma',
+      testMatch: /tests\/rma\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE, viewport: { width: 1440, height: 900 } },
+    },
+    {
       // Order-ingestion behaviour asserted against a real source (#2277 — the
       // per-order currency). MUTATING: each spec synthesizes PrestaShop orders
       // through the webservice (customer, address, cart, order), so `retries: 0`

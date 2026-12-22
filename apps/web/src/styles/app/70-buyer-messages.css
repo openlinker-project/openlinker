@@ -103,6 +103,11 @@
   justify-self: end;
   background: var(--bg-muted);
 }
+.bm-msg--system {
+  justify-self: center;
+  background: transparent;
+  color: var(--text-muted);
+}
 .bm-msg.is-pending {
   opacity: 0.6;
 }

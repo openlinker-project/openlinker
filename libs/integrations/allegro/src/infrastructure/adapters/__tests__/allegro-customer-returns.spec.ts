@@ -112,6 +112,33 @@ describe('Allegro customer-return mapper (#2330)', () => {
   });
 
   describe('toIncomingReturn', () => {
+    it('should report a finished return as refunded by Allegro at its own instant, and a rejected one as refused (#3449)', () => {
+      expect(
+        toIncomingReturn(wireReturn({ status: 'FINISHED', updatedAt: '2026-12-21T16:38:30.622Z' }))
+          .settledAtSource
+      ).toEqual({
+        state: 'refunded',
+        at: '2026-12-21T16:38:30.622Z',
+      });
+      expect(toIncomingReturn(wireReturn({ status: 'FINISHED_APT' })).settledAtSource).toEqual({
+        state: 'refunded',
+        at: null,
+      });
+      expect(
+        toIncomingReturn(
+          wireReturn({
+            status: 'REJECTED',
+            updatedAt: '2026-12-21T16:44:01Z',
+            rejection: { createdAt: '2026-12-21T16:43:40Z' },
+          })
+        ).settledAtSource
+      ).toEqual({ state: 'denied', at: '2026-12-21T16:43:40Z' });
+      expect(
+        toIncomingReturn(wireReturn({ status: 'COMMISSION_REFUNDED' })).settledAtSource?.state
+      ).toBe('refunded');
+      expect(toIncomingReturn(wireReturn({ status: 'DELIVERED' })).settledAtSource).toBeUndefined();
+    });
+
     it('should pass rawStatus through verbatim', () => {
       expect(toIncomingReturn(wireReturn({ status: 'WAREHOUSE_VERIFICATION' })).rawStatus).toBe(
         'WAREHOUSE_VERIFICATION'
@@ -156,8 +183,9 @@ describe('Allegro customer-return mapper (#2330)', () => {
     });
 
     it('should report an unparseable amount as undefined rather than NaN', () => {
-      expect(toIncomingReturnLine({ price: { amount: 'n/a', currency: 'PLN' } }).unitPrice)
-        .toBeUndefined();
+      expect(
+        toIncomingReturnLine({ price: { amount: 'n/a', currency: 'PLN' } }).unitPrice
+      ).toBeUndefined();
       expect(toIncomingReturnLine({}).unitPrice).toBeUndefined();
     });
 
@@ -167,8 +195,15 @@ describe('Allegro customer-return mapper (#2330)', () => {
       });
       expect(line.reasonRaw).toBe('MISTAKE');
       expect(line.reasonRaw).not.toContain('Purchased');
-      // The comment is not lost — it rides in raw.
+      // The comment is not lost — it rides in raw, and as its own field (#4624).
       expect(line.raw).toMatchObject({ reason: { userComment: 'Purchased by mistake' } });
+      expect(line.buyerComment).toBe('Purchased by mistake');
+    });
+
+    it('should report no buyer comment when the buyer wrote nothing', () => {
+      expect(
+        toIncomingReturnLine({ reason: { type: 'MISTAKE', userComment: '  ' } }).buyerComment
+      ).toBeUndefined();
     });
 
     it('should emit no externalLineId — Allegro assigns none and core must not invent one', () => {
@@ -392,7 +427,11 @@ describe('AllegroOrderSourceAdapter — ReturnSourceReader (#2330)', () => {
     it('should drop an id-less item, keep the rest, and still consume the page', async () => {
       httpClient.get.mockResolvedValue({
         data: {
-          customerReturns: [wireReturn({ id: 'r-1' }), wireReturn({ id: undefined }), wireReturn({ id: 'r-3' })],
+          customerReturns: [
+            wireReturn({ id: 'r-1' }),
+            wireReturn({ id: undefined }),
+            wireReturn({ id: 'r-3' }),
+          ],
         },
         status: 200,
         headers: {},
@@ -515,6 +554,26 @@ describe('AllegroOrderSourceAdapter — ReturnDecliner (#2333)', () => {
     // The success body IS the confirmation — Allegro's own instant, not ours.
     expect(result.declinedAt).toEqual(new Date('2026-01-11T09:36:57.663+01:00'));
     expect(result.rawStatus).toBe('REJECTED');
+  });
+
+  it.each([
+    ['late', 'NO_RETURN_RIGHT'],
+    ['wrong_item', 'ITEM_MISMATCH'],
+    ['replacement_sent', 'NEW_ITEM_SENT'],
+  ] as const)('should send %s as the Allegro code %s when no code was typed (#4624)', async (reason, code) => {
+    httpClient.post.mockResolvedValue({
+      data: wireReturn({ rejection: { code, createdAt: '2026-01-11T09:36:57.00Z' } }),
+      status: 200,
+      headers: {},
+    });
+
+    await adapter.declineReturn({ externalReturnId: 'r-1', reasonCode: '', reason, comment: null });
+
+    expect(httpClient.post).toHaveBeenCalledWith(
+      '/order/customer-returns/r-1/rejection',
+      { rejection: { code } },
+      expect.anything()
+    );
   });
 
   it('should omit reason for a code that does not require one', async () => {

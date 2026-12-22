@@ -506,6 +506,60 @@ describe('PrestashopOrderSourceAdapter', () => {
     });
   });
 
+  describe('merchandise returns (#4624)', () => {
+    const moduleReturn = {
+      id: 12,
+      idOrder: 7,
+      state: 1,
+      question: '',
+      dateAdd: '2026-12-21 10:00:00',
+      dateUpd: '2026-12-21 10:00:00',
+      lines: [],
+    };
+
+    function withModule(readReturns: jest.Mock): PrestashopOrderSourceAdapter {
+      return new PrestashopOrderSourceAdapter(
+        mockHttpClient,
+        orderMapper,
+        connection,
+        currencyResolver as unknown as PrestashopOrderCurrencyResolver,
+        undefined,
+        { readReturns } as never
+      );
+    }
+
+    it('should page returns after the cursor id and advance it to the last one read', async () => {
+      const readReturns = jest.fn().mockResolvedValue([moduleReturn, { ...moduleReturn, id: 13 }]);
+
+      const page = await withModule(readReturns).listReturnFeed({ fromCursor: '11', limit: 50 });
+
+      expect(readReturns).toHaveBeenCalledWith({ sinceId: 11, limit: 50 });
+      expect(page.items.map((i) => [i.externalReturnId, i.externalOrderId])).toEqual([
+        ['12', '7'],
+        ['13', '7'],
+      ]);
+      expect(page.nextCursor).toBe('13');
+    });
+
+    it('should keep the cursor on an empty page and answer a missing return as a 404', async () => {
+      const readReturns = jest.fn().mockResolvedValue([]);
+      const reader = withModule(readReturns);
+
+      await expect(reader.listReturnFeed({ fromCursor: '13', limit: 50 })).resolves.toEqual({
+        items: [],
+        nextCursor: '13',
+      });
+      await expect(reader.getReturn({ externalReturnId: '99' })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    it('should read no returns when the host cannot sign module requests', async () => {
+      await expect(adapter.listReturnFeed({ fromCursor: null, limit: 50 })).resolves.toEqual({
+        items: [],
+        nextCursor: null,
+      });
+    });
+  });
+
   describe('headCursor (#4228)', () => {
     it('should return the newest order itself as the cursor, with no lookback', async () => {
       mockHttpClient.listResources = jest

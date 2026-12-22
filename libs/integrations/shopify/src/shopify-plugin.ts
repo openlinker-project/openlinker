@@ -64,6 +64,8 @@ import { buildShopifySchedulerTasks } from './infrastructure/scheduler/shopify-s
  */
 export const shopifyAdapterManifest: AdapterMetadata = {
   adapterKey: SHOPIFY_ADAPTER_KEY,
+  // The shop can restock a return handled in its own admin (#4624).
+  restocksOnSourceReturn: true,
   platformType: SHOPIFY_PLATFORM_TYPE,
   // A capability name enters this list together with the adapter that delivers it.
   supportedCapabilities: [
@@ -82,6 +84,7 @@ export const shopifyAdapterManifest: AdapterMetadata = {
     // through `getCapabilityAdapter`.
     'ReturnSourceReader',
     'ReturnDecliner',
+    'ReturnAuthorizer',
     'ShopCategoryBrowser',
     'ShopAttributeReader',
     // Hide / show a published product (#3962), narrowed off the ProductPublisher.

@@ -802,7 +802,7 @@ describe('OrderDetailPage — the returns panel (#2640)', () => {
 
     renderDetail(api);
 
-    expect(await screen.findByRole('link', { name: 'RET-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '#RET-1' })).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith(
       { internalOrderId: 'ol_order_abc123' },
       expect.objectContaining({ offset: 0 }),

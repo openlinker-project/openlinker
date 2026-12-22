@@ -146,9 +146,16 @@ export interface ErliOrder {
   payment?: { id?: number; status?: string };
 }
 
-/** A buyer's return on an Erli order, as `GET /orders/{id}` carries it (#3608). */
+/**
+ * One return inside `GET /orders/{id}` (#4624, read live 2026-12-21). Erli
+ * gives it no id and no status, and carries the buyer's bank account, which
+ * OpenLinker never stores. Lines point at the order's `items[]` by position.
+ */
 export interface ErliOrderReturn {
   reason?: string;
+  /** What the buyer wrote when filing it (#3608). */
   comment?: string;
   created?: string;
+  items?: Array<{ index: number; quantity?: number; quentity?: number }>;
+  bankAccount?: unknown;
 }

@@ -8,7 +8,7 @@
  * @module apps/web/src/features/buyer-messages/api
  */
 export type BuyerThreadKind = 'conversation' | 'claim';
-export type BuyerMessageAuthor = 'buyer' | 'seller';
+export type BuyerMessageAuthor = 'buyer' | 'seller' | 'system';
 export type BuyerInboxFilter = 'all' | 'unread' | 'awaiting' | 'claim';
 
 export interface BuyerReplyLimits {

@@ -249,6 +249,20 @@
       "title": "Nowości i powiadomienia",
       "why": "Zobacz, gdzie znajdziesz zmiany w każdym wydaniu i rzeczy do ustawienia."
     },
+    "returns-page": {
+      "stops": {
+        "0": {
+          "body": "Zwroty są podzielone na widoki: Do zrobienia, W drodze, W sporze i Zamknięte. Kolumny, sortowanie i zapisane widoki działają jak na liście zamówień.",
+          "title": "Widoki zwrotów"
+        },
+        "1": {
+          "body": "„Przyjmij paczki” otwiera ekran, na którym sprawdzasz każdą sztukę i decydujesz, co wraca na stan. Obok dodasz zwrot ręcznie, ustawisz reguły i otworzysz raport powodów.",
+          "title": "Przyjmowanie paczek"
+        }
+      },
+      "title": "Nowa strona zwrotów",
+      "why": "Zwroty i reklamacje ze wszystkich kanałów są na jednej liście. Z niej przyjmiesz paczkę, przywrócisz towar na stan, oddasz pieniądze i wystawisz korektę."
+    },
     "sales-documents-per-channel": {
       "details": {
         "0": "Połączenie oznaczone jako główne przed tą wersją wystawia teraz dokument dla Pozostałych krajów, więc te zamówienia dostają ten sam dokument co wcześniej."

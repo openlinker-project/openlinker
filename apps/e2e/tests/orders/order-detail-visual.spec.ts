@@ -18,7 +18,6 @@
  */
 import { test, expect } from '../../src/fixtures/test';
 import type { Locator } from '@playwright/test';
-import { PNG } from 'pngjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +30,7 @@ import {
   situationData,
   type OrderDetailSituation,
 } from '../../src/support/order-detail-fixtures';
+import { diffPng, distinctColours } from '../../src/support/pixel-diff';
 
 const MOCKUP = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -76,50 +76,6 @@ const BUDGET: Record<OrderDetailSituation, Record<string, number>> = {
   cancelled: { header: 0.51, overview: 0.55, shipping: 0.26, packing: 0.58, documents: 0.5, returns: 0.52, notes: 0.3, history: 0.54, technical: 0.43 },
 };
 const DEFAULT_PANEL_BUDGET = 1;
-
-/** Channel difference that counts as a differing pixel (sum of RGB deltas). */
-const PIXEL_THRESHOLD = 48;
-
-/** A screenshot with almost no distinct colours is a blank frame, not a rendered header. */
-function distinctColours(png: Buffer): number {
-  const p = PNG.sync.read(png);
-  const seen = new Set<number>();
-  for (let i = 0; i < p.data.length; i += 4) {
-    seen.add(((p.data[i] ?? 0) << 16) | ((p.data[i + 1] ?? 0) << 8) | (p.data[i + 2] ?? 0));
-    if (seen.size > 64) break;
-  }
-  return seen.size;
-}
-
-function diffPng(live: Buffer, mockup: Buffer): { ratio: number; image: Buffer } {
-  const a = PNG.sync.read(live);
-  const b = PNG.sync.read(mockup);
-  const width = Math.min(a.width, b.width);
-  const height = Math.min(a.height, b.height);
-  // Pixels outside the overlap exist in only one image, so they count as differing: a taller page is a difference.
-  const unmatched = Math.max(a.width * a.height, b.width * b.height) - width * height;
-  const out = new PNG({ width, height });
-  let differing = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const i = (y * a.width + x) * 4;
-      const j = (y * b.width + x) * 4;
-      const k = (y * width + x) * 4;
-      const delta =
-        Math.abs((a.data[i] ?? 0) - (b.data[j] ?? 0)) +
-        Math.abs((a.data[i + 1] ?? 0) - (b.data[j + 1] ?? 0)) +
-        Math.abs((a.data[i + 2] ?? 0) - (b.data[j + 2] ?? 0));
-      const bad = delta > PIXEL_THRESHOLD;
-      if (bad) differing += 1;
-      out.data[k] = bad ? 255 : (a.data[i] ?? 0);
-      out.data[k + 1] = bad ? 0 : (a.data[i + 1] ?? 0);
-      out.data[k + 2] = bad ? 0 : (a.data[i + 2] ?? 0);
-      out.data[k + 3] = 255;
-    }
-  }
-  const total = width * height + unmatched;
-  return { ratio: (differing + unmatched) / total, image: PNG.sync.write(out) };
-}
 
 test.describe('orders: detail page against the mockup (#4286)', () => {
   // UTC so the times in the sample data read the same as in the mockup on any machine.

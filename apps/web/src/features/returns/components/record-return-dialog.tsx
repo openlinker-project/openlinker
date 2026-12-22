@@ -1,83 +1,56 @@
 /**
- * Record Return Dialog (#3078/#3084)
+ * Record Return Dialog (#3084, rebuilt for #4624 E5)
  *
- * Opens an operator-authored return for a channel with no returns feed at
- * all (`POST /returns/record`) — the one write that addresses no EXISTING
- * return, so every field is the entire request rather than a correction to
- * one.
+ * A return or complaint the channel never reported, recorded by hand: find the
+ * order, tick what comes back, say how it comes back.
  *
- * **Single line, matching the reviewed mockup and every #3084 acceptance
- * criterion.** `RecordReturnDto.lines` is an array; this dialog wraps its one
- * set of fields into a one-element array at submit time
- * (`record-return-dialog.schema.ts`'s own docblock states why).
- *
- * **The order field is the same bounded free-text + `<datalist>` shape
- * `match-return-dialog.tsx` already ships**, for the identical reason: no
- * order-search endpoint exists, and an order carries no buyer name on the FE
- * contract at all.
- *
- * **The connection-mismatch warning is a step STRONGER than the reviewed
- * mockup's**, not a copy of it. The mockup compared a coarse `channel` string
- * because its fixtures had nothing else; this dialog compares the picked
- * order's own `sourceConnectionId` — the actual mapping ground truth — against
- * the picked connection, so the warning is authoritative rather than a
- * heuristic. It is still only a WARNING, never a block: a return legitimately
- * arriving via a different connection than the one that placed the order is
- * one of the documented orphan causes (#2332), so the operator may know
- * something this proactive check cannot.
- *
- * **Two refusals become field errors** (#3084's acceptance criterion):
- * 400 `unknown-order` on the order field, 400 `order-not-on-connection` on
- * the connection field. `no-lines` / `invalid-quantity` are handled
- * defensively (the form's own Zod validation should already have caught
- * them) and fall through to the generic message. Mapped through RHF's own
- * `form.setError`, not a parallel `useState` — the mechanism the framework
- * already offers for exactly this (tech-lead review on #3284, SUGGESTION).
- *
- * **`sku` is a required field here** (see `record-return-dialog.schema.ts`
- * for why), and the reason `<select>` renders `describeRefundReason` labels
- * rather than the raw wire vocabulary — the same labeller
- * `return-money-panel.tsx` already imports from the `orders` barrel for the
- * identical vocabulary (tech-lead review on #3284, IMPORTANT).
- *
- * **`note` is deliberately still not collected**, unlike `sku` above — issue
- * #3084's Proposed Solution names both, but `note` has no downstream
- * consequence the way an unrestockable line does, so it stays a follow-up
- * rather than blocking this PR (tech-lead review on #3284, SUGGESTION —
- * stated explicitly so the omission is a decision on the record).
+ * - The order is FOUND, not typed: the search reads the order list, so the
+ *   channel is the order's own and can no longer disagree with it.
+ * - "How it comes back" has a real effect, never only a label: an InPost code
+ *   buys a return label to the shop's locker right after the return is saved;
+ *   "does not need to come back" marks every line not returned, so the return
+ *   leaves the receiving queue.
+ * - The label and the not-returned writes follow the record and cannot undo
+ *   it. When one fails the return still exists, and the dialog says so rather
+ *   than reporting the whole action failed.
  *
  * @module apps/web/src/features/returns/components
  */
-import { useMemo, type FormEvent, type ReactElement } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
-import { SearchableSelect } from '../../../shared/ui/searchable-select';
-// Cross-feature imports go through each feature's own barrel — the
-// `match-return-dialog.tsx` / `return-money-panel.tsx` precedent.
-import { useConnectionsQuery } from '../../connections';
-import { describeRefundReason, useOrdersQuery } from '../../orders';
-import { useRecordReturnMutation } from '../hooks/use-record-return-mutation';
-import { RETURN_LINE_REASON_VALUES } from '../api/returns.types';
-import { readRecordRefusalReason } from '../lib/record-error';
+import { useState, type ReactElement } from 'react';
 import {
-  createRecordReturnDialogSchema,
-  RECORD_RETURN_DIALOG_DEFAULT_VALUES,
-  type RecordReturnDialogFormSubmission,
-  type RecordReturnDialogFormValues,
-} from './record-return-dialog.schema';
+  Alert,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  Input,
+  SegmentedControl,
+} from '@openlinker/ui';
+import { useApiClient } from '../../../app/api/api-client-provider';
+import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
+import { describeApiError } from '../../../shared/api/describe-api-error';
+import { formatDayMonth } from '../../../shared/format/format-date';
+import { formatAmount } from '../../../shared/format/format-amount';
+import { useConnectionsQuery } from '../../connections';
+import { parseOrderSnapshot, useOrderRowsQuery, type OrderRecord } from '../../orders';
+import { useRecordReturnMutation } from '../hooks/use-record-return-mutation';
+import { readRecordRefusalReason } from '../lib/record-error';
+import { Choice } from './receive/receive-shared';
 
-/** Recent orders offered as suggestions — the same bound `match-return-dialog.tsx` uses. */
-const RECENT_ORDERS_LIMIT = 20;
+const MIN_QUERY = 2;
+const MAX_HITS = 6;
+/** The shop's locker is the same for every return, so the last one is offered again. */
+const LOCKER_KEY = 'openlinker.returnLocker';
 
-const DATALIST_ID = 'record-return-order-suggestions';
+type How = 'inpost' | 'self' | 'none';
 
 interface RecordReturnDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called once the return is recorded — the caller's cue to refresh its own view. */
-  onRecorded?: () => void;
+  /** Called once the return is recorded - the caller's cue to refresh its own view. */
+  onRecorded?: (returnId: string) => void;
 }
 
 export function RecordReturnDialog({
@@ -85,228 +58,290 @@ export function RecordReturnDialog({
   onOpenChange,
   onRecorded,
 }: RecordReturnDialogProps): ReactElement {
-  const COPY = useMessages('returns').recordReturnDialog;
-  const schema = useMemo(() => createRecordReturnDialogSchema(COPY.validation), [COPY.validation]);
-  const ordersQuery = useOrdersQuery(undefined, { limit: RECENT_ORDERS_LIMIT });
-  const orders = ordersQuery.data?.items ?? [];
-  const connectionsQuery = useConnectionsQuery();
-  const connections = connectionsQuery.data ?? [];
-  // The connection SELECT is required and the ONLY way to satisfy it is to
-  // pick a fetched option, so a failed read leaves the field unsatisfiable
-  // with nothing on screen to explain why (tech-lead review on #3284,
-  // IMPORTANT) — distinct from the orders `<datalist>`, where free text is
-  // still honoured and a failed read degrades acceptably on its own.
-  const connectionsUnavailable = connectionsQuery.isError;
-
+  const copy = useMessages('returns').recordReturnDialog;
+  const plural = usePlural();
+  const api = useApiClient();
+  const connections = useConnectionsQuery();
   const mutation = useRecordReturnMutation();
 
-  const form = useForm<RecordReturnDialogFormValues, undefined, RecordReturnDialogFormSubmission>({
-    defaultValues: RECORD_RETURN_DIALOG_DEFAULT_VALUES,
-    resolver: zodResolver(schema),
-  });
+  const [q, setQ] = useState('');
+  const [order, setOrder] = useState<OrderRecord | null>(null);
+  const [kind, setKind] = useState<'return' | 'complaint'>('return');
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [how, setHow] = useState<How>('inpost');
+  const [locker, setLocker] = useState(() => window.localStorage.getItem(LOCKER_KEY) ?? '');
+  const [overReturned, setOverReturned] = useState(false);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const watchedOrderId = form.watch('internalOrderId');
-  const watchedConnectionId = form.watch('sourceConnectionId');
-  const pickedOrder = orders.find((order) => order.internalOrderId === watchedOrderId) ?? null;
-  const pickedConnection = connections.find((connection) => connection.id === watchedConnectionId) ?? null;
-  const orderConnection =
-    pickedOrder !== null
-      ? connections.find((connection) => connection.id === pickedOrder.sourceConnectionId) ?? null
-      : null;
-  const showConnectionMismatch =
-    pickedOrder !== null &&
-    pickedConnection !== null &&
-    pickedOrder.sourceConnectionId !== pickedConnection.id;
+  const term = q.trim();
+  const search = useOrderRowsQuery(
+    { search: term },
+    { limit: MAX_HITS },
+    { enabled: order === null && term.length >= MIN_QUERY }
+  );
+  const inpost = (connections.data ?? []).find(
+    (c) => c.platformType === 'inpost' && c.enabledCapabilities.includes('ShippingProviderManager')
+  );
+  // Without an InPost connection the first option is not offered at all.
+  const howValue: How = how === 'inpost' && !inpost ? 'self' : how;
+  const parsed = order ? parseOrderSnapshot(order.orderSnapshot) : null;
+  const items = parsed?.items ?? [];
+  const chosen = items.filter((i) => picked[i.id]);
+  const channelOf = (connectionId: string): string | undefined =>
+    connections.data?.find((c) => c.id === connectionId)?.name;
+  const buyerOf = (p: ReturnType<typeof parseOrderSnapshot>): string =>
+    [p.shippingAddress?.firstName, p.shippingAddress?.lastName].filter(Boolean).join(' ');
 
-  function resetAndClose(): void {
-    form.reset(RECORD_RETURN_DIALOG_DEFAULT_VALUES);
+  function reset(): void {
+    setQ('');
+    setOrder(null);
+    setKind('return');
+    setPicked({});
+    setHow('inpost');
+    setOverReturned(false);
+    setFollowUpError(null);
+    mutation.reset();
+  }
+
+  function close(): void {
+    reset();
     onOpenChange(false);
   }
 
-  const onSubmit = form.handleSubmit((values) => {
-    if (mutation.isPending) return;
-
-    mutation.mutate(
-      {
-        internalOrderId: values.internalOrderId,
-        sourceConnectionId: values.sourceConnectionId,
-        lines: [
-          {
-            sku: values.sku,
-            name: values.itemName,
-            reason: values.reason,
-            quantityAdvised: values.quantityAdvised,
-          },
-        ],
-      },
-      {
-        onSuccess: () => {
-          resetAndClose();
-          onRecorded?.();
-        },
-        onError: (error) => {
-          const reason = readRecordRefusalReason(error);
-          if (reason === 'unknown-order') {
-            form.setError('internalOrderId', { message: interpolate(COPY.unknownOrder, { typed: values.internalOrderId }) });
-            return;
-          }
-          if (reason === 'order-not-on-connection') {
-            form.setError('sourceConnectionId', { message: COPY.orderNotOnConnection });
-            return;
-          }
-          if (reason === 'line-removed-by-edit') {
-            form.setError('itemName', { message: COPY.lineRemovedByEdit });
-            return;
-          }
-          // `no-lines` / `invalid-quantity` should already be unreachable past
-          // this form's own Zod validation, and anything else (404, 5xx,
-          // network) falls through to `mutation.error` below.
-        },
-      },
-    );
-  });
-
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>): void {
-    void onSubmit(event);
+  function choose(next: OrderRecord): void {
+    const lines = parseOrderSnapshot(next.orderSnapshot).items;
+    setOrder(next);
+    // One line is the obvious answer; with several the operator says which.
+    setPicked(lines.length === 1 ? { [lines[0].id]: true } : {});
   }
 
+  const submit = (acknowledgeOverReturn: boolean): void => {
+    if (order === null || chosen.length === 0 || busy) return;
+    setFollowUpError(null);
+    mutation.mutate(
+      {
+        internalOrderId: order.internalOrderId,
+        sourceConnectionId: order.sourceConnectionId,
+        ...(acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
+        ...(kind === 'complaint' ? { kind: 'complaint' as const } : {}),
+        lines: chosen.map((i) => ({
+          sku: i.sku ?? null,
+          name: i.name ?? null,
+          reason: kind === 'complaint' ? 'defective' : 'withdrawal',
+          quantityAdvised: i.quantity,
+        })),
+      },
+      {
+        onSuccess: (result) => void followUp(result.returnId),
+        onError: (error) => {
+          if (readRecordRefusalReason(error) === 'over-returned') setOverReturned(true);
+        },
+      }
+    );
+  };
+
+  async function followUp(returnId: string): Promise<void> {
+    setBusy(true);
+    try {
+      if (howValue === 'inpost' && inpost) {
+        window.localStorage.setItem(LOCKER_KEY, locker.trim());
+        await api.returns.issueReturnLabel(returnId, {
+          connectionId: inpost.id,
+          receivingPointId: locker.trim(),
+          template: 'small',
+        });
+      }
+      if (howValue === 'none') {
+        const detail = await api.returns.get(returnId);
+        for (const line of detail.lines)
+          await api.returns.markLineNotReturned(returnId, line.id, {});
+      }
+    } catch (error) {
+      setBusy(false);
+      onRecorded?.(returnId);
+      setFollowUpError(
+        interpolate(copy.followUpFailed, { message: describeApiError(error, 'returns') })
+      );
+      return;
+    }
+    setBusy(false);
+    onRecorded?.(returnId);
+    close();
+  }
+
+  const pending = mutation.isPending || busy;
+  const hits = order === null && term.length >= MIN_QUERY ? search.data?.items ?? [] : [];
+  const canSubmit =
+    order !== null &&
+    chosen.length > 0 &&
+    !(howValue === 'inpost' && locker.trim() === '') &&
+    followUpError === null;
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!mutation.isPending) {
-          if (!next) resetAndClose();
-          else onOpenChange(next);
-        }
-      }}
-    >
-      <DialogContent>
-        <DialogTitle>{COPY.title}</DialogTitle>
-        <DialogDescription>{COPY.description}</DialogDescription>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : !pending && close())}>
+      <DialogContent
+        className="rv-dialog"
+        onOpenAutoFocus={(e) => order !== null && e.preventDefault()}
+      >
+        <DialogTitle>{kind === 'complaint' ? copy.titleComplaint : copy.title}</DialogTitle>
+        {order !== null && parsed !== null ? (
+          <DialogDescription>
+            {copy.orderPrefix}{' '}
+            <span className="rv-mono">#{parsed.orderNumber ?? order.internalOrderId}</span>
+            {[buyerOf(parsed), channelOf(order.sourceConnectionId)]
+              .filter(Boolean)
+              .map((part) => `, ${part}`)
+              .join('')}{' '}
+            <button
+              type="button"
+              className="rv-link rv-link--quiet"
+              disabled={pending}
+              onClick={() => setOrder(null)}
+            >
+              {copy.changeOrder}
+            </button>
+          </DialogDescription>
+        ) : (
+          <DialogDescription>{copy.findOrder}</DialogDescription>
+        )}
 
-        <form onSubmit={handleFormSubmit}>
-          <FormField
-            name="internalOrderId"
-            label={COPY.orderFieldLabel}
-            description={COPY.orderFieldDescription}
-            error={form.formState.errors.internalOrderId?.message}
-          >
+        {order === null ? (
+          <div className="rv-field">
             <Input
-              placeholder={COPY.orderFieldPlaceholder}
-              list={DATALIST_ID}
-              // Chrome's own history-based autocomplete competes with the
-              // intentional <datalist> suggestions and, inside a dialog, can
-              // force the page to scroll to keep its popup visible — the
-              // field appears to "run away" upward as the operator types.
-              // `off` leaves the datalist as the only suggestion source (the
-              // match-return-dialog.tsx precedent, #3082).
+              aria-label={copy.searchLabel}
+              placeholder={copy.searchLabel}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
               autoComplete="off"
-              {...form.register('internalOrderId')}
             />
-          </FormField>
-          <datalist id={DATALIST_ID}>
-            {orders.map((order) => {
-              const label = order.syncStatus[0]?.externalOrderNumber ?? order.internalOrderId;
-              return (
-                <option key={order.internalOrderId} value={order.internalOrderId}>
-                  {label}
-                </option>
-              );
-            })}
-          </datalist>
-
-          <FormField
-            name="sourceConnectionId"
-            label={COPY.connectionFieldLabel}
-            description={COPY.connectionFieldDescription}
-            error={form.formState.errors.sourceConnectionId?.message}
-          >
-            <SearchableSelect disabled={connectionsQuery.isPending || connectionsUnavailable} {...form.register('sourceConnectionId')}>
-              <option value="">
-                {connectionsQuery.isPending ? COPY.connectionLoadingPlaceholder : COPY.connectionPlaceholder}
-              </option>
-              {connections.map((connection) => (
-                <option key={connection.id} value={connection.id}>
-                  {connection.name}
-                </option>
-              ))}
-            </SearchableSelect>
-          </FormField>
-
-          {connectionsUnavailable ? <Alert tone="error">{COPY.connectionsLoadFailed}</Alert> : null}
-
-          {showConnectionMismatch && orderConnection !== null ? (
-            <Alert tone="warning">{interpolate(COPY.connectionMismatchWarning, { orderConnectionName: orderConnection.name })}</Alert>
-          ) : null}
-
-          <FormField
-            name="sku"
-            label={COPY.skuFieldLabel}
-            description={COPY.skuFieldDescription}
-            error={form.formState.errors.sku?.message}
-          >
-            <Input
-              placeholder={COPY.skuFieldPlaceholder}
-              autoComplete="off"
-              {...form.register('sku')}
+            {hits.length > 0 ? (
+              <ul className="rv-hits">
+                {hits.map((hit) => {
+                  const p = parseOrderSnapshot(hit.orderSnapshot);
+                  const units = p.items.reduce((n, i) => n + i.quantity, 0);
+                  const when = p.placedAt ?? hit.createdAt;
+                  const meta = [
+                    channelOf(hit.sourceConnectionId),
+                    plural(units, copy.products, { n: units }),
+                    when ? formatDayMonth(when) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ');
+                  return (
+                    <li key={hit.internalOrderId}>
+                      <span className="rv-mono">#{p.orderNumber ?? hit.internalOrderId}</span>
+                      <b>{buyerOf(p)}</b>
+                      <span className="rv-muted">{meta}</span>
+                      <Button tone="secondary" onClick={() => choose(hit)}>
+                        {copy.pickOrder}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {term.length >= MIN_QUERY && search.isSuccess && hits.length === 0 ? (
+              <p className="rv-hint">{copy.noOrder}</p>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className="rv-field">
+              <span>{copy.kindLabel}</span>
+              <SegmentedControl
+                aria-label={copy.kindLabel}
+                options={[
+                  { value: 'return', label: copy.kindReturn },
+                  { value: 'complaint', label: copy.kindComplaint },
+                ]}
+                value={kind}
+                onChange={setKind}
+              />
+            </div>
+            <fieldset className="rv-choice">
+              <legend>{copy.whatReturns}</legend>
+              <ul className="rv-pick">
+                {items.map((i) => (
+                  <li key={i.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!picked[i.id]}
+                        onChange={(e) => setPicked({ ...picked, [i.id]: e.target.checked })}
+                      />
+                      <span>
+                        {i.quantity > 1
+                          ? interpolate(copy.lineQty, {
+                              name: i.name ?? i.sku ?? i.id,
+                              n: i.quantity,
+                            })
+                          : i.name ?? i.sku ?? i.id}
+                      </span>
+                      <span className="rv-lines__amt">
+                        {formatAmount(i.price * i.quantity, parsed?.totals?.currency ?? 'PLN')}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+            <Choice<How>
+              name="how"
+              label={copy.howLabel}
+              value={howValue}
+              onChange={setHow}
+              cols={1}
+              options={[
+                ...(inpost
+                  ? [{ value: 'inpost' as const, label: copy.howInpost, hint: copy.howInpostHint }]
+                  : []),
+                { value: 'self' as const, label: copy.howSelf },
+                { value: 'none' as const, label: copy.howNone },
+              ]}
             />
-          </FormField>
+            {howValue === 'inpost' ? (
+              <div className="rv-field">
+                <Input
+                  aria-label={copy.lockerLabel}
+                  placeholder={copy.lockerLabel}
+                  value={locker}
+                  onChange={(e) => setLocker(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+            ) : null}
+            {kind === 'complaint' ? <p className="rv-hint">{copy.complaintDue}</p> : null}
+          </>
+        )}
 
-          <FormField
-            name="itemName"
-            label={COPY.itemFieldLabel}
-            error={form.formState.errors.itemName?.message}
-          >
-            {/* Same reasoning as the order field above: a plain text input
-                with no `autoComplete="off"` invites Chrome's own history
-                dropdown, which can shift the dialog's layout as the operator
-                types. This field has no <datalist> of its own, so the fix is
-                the same one line. */}
-            <Input
-              placeholder={COPY.itemFieldPlaceholder}
-              autoComplete="off"
-              {...form.register('itemName')}
-            />
-          </FormField>
-
-          <FormField
-            name="reason"
-            label={COPY.reasonFieldLabel}
-            error={form.formState.errors.reason?.message}
-          >
-            <Select {...form.register('reason')}>
-              <option value="">{COPY.reasonPlaceholder}</option>
-              {RETURN_LINE_REASON_VALUES.map((reason) => (
-                <option key={reason} value={reason}>
-                  {describeRefundReason(reason)}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-
-          <FormField
-            name="quantityAdvised"
-            label={COPY.quantityFieldLabel}
-            error={form.formState.errors.quantityAdvised?.message}
-          >
-            <Input type="number" min={1} {...form.register('quantityAdvised')} />
-          </FormField>
-
-          <Alert tone="info">{COPY.note}</Alert>
-
-          {mutation.isError && readRecordRefusalReason(mutation.error) === null ? (
-            <Alert tone="error">{COPY.genericError}</Alert>
-          ) : null}
-
-          <DialogFooter>
-            <Button type="button" tone="secondary" disabled={mutation.isPending} onClick={resetAndClose}>
-              {COPY.cancel}
+        {mutation.isError && readRecordRefusalReason(mutation.error) === 'contended' ? (
+          <Alert tone="warning">{copy.contended}</Alert>
+        ) : mutation.isError && readRecordRefusalReason(mutation.error) !== 'over-returned' ? (
+          <Alert tone="error">
+            {interpolate(copy.failed, { message: describeApiError(mutation.error, 'returns') })}
+          </Alert>
+        ) : null}
+        {overReturned ? (
+          <Alert tone="warning" title={copy.overReturnedTitle}>
+            <p>{copy.overReturnedBody}</p>
+            <Button type="button" tone="secondary" disabled={pending} onClick={() => submit(true)}>
+              {copy.overReturnedConfirm}
             </Button>
-            <Button type="submit" disabled={mutation.isPending || connectionsUnavailable}>
-              {mutation.isPending ? COPY.confirming : COPY.confirm}
+          </Alert>
+        ) : null}
+        {followUpError !== null ? <Alert tone="warning">{followUpError}</Alert> : null}
+
+        <DialogFooter>
+          <Button tone="ghost" disabled={pending} onClick={close}>
+            {followUpError !== null ? copy.close : copy.cancel}
+          </Button>
+          {followUpError === null ? (
+            <Button tone="primary" disabled={!canSubmit || pending} onClick={() => submit(false)}>
+              {kind === 'complaint' ? copy.confirmComplaint : copy.confirm}
             </Button>
-          </DialogFooter>
-        </form>
+          ) : null}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

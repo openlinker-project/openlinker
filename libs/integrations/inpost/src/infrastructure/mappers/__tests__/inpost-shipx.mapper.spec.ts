@@ -72,6 +72,18 @@ const courierCmd: GenerateLabelCommand = {
 
 describe('inpost-shipx.mapper', () => {
   describe('buildCreateShipmentRequest', () => {
+    it('should swap the parties for a return label: the buyer sends to the merchant locker (#4624 E5)', () => {
+      const request = buildCreateShipmentRequest(
+        { ...paczkomatCmd, direction: 'return', paczkomatId: 'WAW01M', recipient: { firstName: 'Jan', lastName: 'Kowalski', email: 'buyer@example.com', phone: '111222333' } },
+        config,
+      );
+
+      expect(request.service).toBe('inpost_locker_standard');
+      expect(request.sender).toMatchObject({ first_name: 'Jan', email: 'buyer@example.com', phone: '111222333' });
+      expect(request.receiver).toEqual({ company_name: 'Shop', email: 'shop@example.com', phone: '321321321' });
+      expect(request.custom_attributes).toEqual({ sending_method: 'parcel_locker', target_point: 'WAW01M' });
+    });
+
     it('should build a locker request with object parcel and target_point when method is paczkomat', () => {
       const request = buildCreateShipmentRequest(paczkomatCmd, config);
 

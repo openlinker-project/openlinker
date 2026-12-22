@@ -131,6 +131,8 @@ export function CorrectionProposalPanel({
   const bundleReturnCopy = useMessages('bundle-returns');
   const record = useRecordCorrectionProposalMutation(returnId);
   const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [creditDelivery, setCreditDelivery] = useState(false);
+  const deliveryCopy: Readonly<Record<string, string>> = copy.delivery;
 
   // Called unconditionally (React hook rules — the early `orphan` /
   // `proposal === null` returns below must not skip a hook call). Both
@@ -196,7 +198,22 @@ export function CorrectionProposalPanel({
       ? [{ originalLineNumber: line.selectedOriginalLineNumber, suggestedQuantity: line.newQuantity }]
       : [],
   );
+  const deliveryCreditable = proposal.delivery.status === 'creditable';
+  const deliveryAmount = proposal.delivery.candidates.reduce(
+    (sum, candidate) => sum + candidate.quantity * candidate.unitPriceGross,
+    0,
+  );
+  if (deliveryCreditable && creditDelivery) {
+    for (const candidate of proposal.delivery.candidates) {
+      suggestedLines.push({ originalLineNumber: candidate.originalLineNumber, suggestedQuantity: 0 });
+    }
+  }
   const isRecorded = changeId !== null;
+  // Nothing matched and no delivery ticked: there is no correction to record, so
+  // the panel says why per line instead of offering an irreversible action on zero.
+  const nothingToCredit =
+    !hasAmbiguity && breakdown.automaticCount === 0 && !(deliveryCreditable && creditDelivery);
+  const allMatched = proposal.lines.every((line) => line.status === 'matched');
   // The picker this AC was written against is retired (#3091) — nothing in
   // this build can resolve an unresolved line (`status: 'ambiguous'`, or its
   // #3312 successor `no-match` / `ambiguous-invoice-line`), so "unresolved"
@@ -207,6 +224,10 @@ export function CorrectionProposalPanel({
     <section className="returns-proposal-panel" id="correction">
       <h2 className="section-title">{copy.sectionTitle}</h2>
 
+      {nothingToCredit && !isRecorded ? (
+        <p>{copy.outcomes['nothing-correctable']}</p>
+      ) : (
+        <>
       {/* Leads the panel: what is at stake, before anything else — the
           headline amount and its breakdown, both above the fold on desktop. */}
       <div className="returns-proposal-panel__summary">
@@ -268,15 +289,18 @@ export function CorrectionProposalPanel({
         </div>
       ) : null}
 
+        </>
+      )}
+
       {/* The acceptance criterion: a clean and an ambiguous proposal must be
           distinguishable at a glance, before any confirm. Different tone AND
           different sentence — tone alone is not a difference a colour-blind
-          operator can read. */}
-      <Alert tone={hasAmbiguity ? 'conflict' : 'info'}>
-        {hasAmbiguity
-          ? copy.ambiguousBanner
-          : copy.cleanBanner}
-      </Alert>
+          operator can read. "Clean" is claimed only when every line matched. */}
+      {hasAmbiguity ? (
+        <Alert tone="conflict">{copy.ambiguousBanner}</Alert>
+      ) : allMatched ? (
+        <Alert tone="info">{copy.cleanBanner}</Alert>
+      ) : null}
 
       <ul className="returns-proposal-panel__lines">
         {proposal.lines.map((line) => (
@@ -344,16 +368,35 @@ export function CorrectionProposalPanel({
                 restock's units disappearing from the credit note. */}
             {line.status === 'no-match' ? (
               <p className="text-muted">
-                {line.noMatchExplanation ??
-                  (line.noMatchReason !== null
-                    ? noMatchReasons[line.noMatchReason] ??
-                      line.noMatchReason
-                    : null)}
+                {/* The operator's language first; the server's own sentence only for a reason this build has no words for. */}
+                {(line.noMatchReason !== null ? noMatchReasons[line.noMatchReason] : undefined) ??
+                  line.noMatchExplanation ??
+                  line.noMatchReason}
               </p>
             ) : null}
           </li>
         ))}
       </ul>
+
+      <div className="returns-proposal-panel__delivery" data-testid="correction-delivery">
+        {deliveryCreditable ? (
+          <label>
+            <input
+              type="checkbox"
+              checked={creditDelivery}
+              onChange={(e) => setCreditDelivery(e.target.checked)}
+            />{' '}
+            {interpolate(deliveryCopy.creditable, {
+              amount: formatAmount(deliveryAmount, proposal.currency),
+            })}
+          </label>
+        ) : (
+          <p className="text-muted">
+            {deliveryCopy[proposal.delivery.status] ?? deliveryCopy.unidentifiable}
+          </p>
+        )}
+        {deliveryCreditable ? <p className="text-muted">{deliveryCopy.creditableHint}</p> : null}
+      </div>
 
       <footer className="returns-proposal-panel__footer text-muted">
         <p>{copy.noAutoIssue}</p>

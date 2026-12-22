@@ -969,6 +969,12 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       if (obj[resource] && Array.isArray(obj[resource])) {
         return obj[resource] as T[];
       }
+      // A resource whose URL name is singular answers under the plural key:
+      // `order_slip` lists as `{ order_slips: [...] }` (#4624 E7).
+      const pluralKey = `${resource}s`;
+      if (Array.isArray(obj[pluralKey])) {
+        return obj[pluralKey] as T[];
+      }
     }
 
     // Fallback: return empty array

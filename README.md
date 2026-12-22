@@ -209,7 +209,7 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |
-| Returns pulled in from the channel | ⚠️ | Allegro, Amazon and Shopify, each off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
+| Returns pulled in from the channel | ⚠️ | Allegro on by default, Amazon and Shopify off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
 | Refunds | ⚠️ | Recorded by default: you refund on the channel, OpenLinker records it. Shopify and Amazon connections can opt in to have a return refund sent to the channel. Capped at what the order was worth unless you override. |
 | Payment provider integrations *(Stripe, P24, …)* | 🛣️ | `PaymentProcessorPort` planned |
 | **Operations** | | |

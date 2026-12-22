@@ -19,7 +19,9 @@
     "timelineUnreadable": "The return activity for this order could not be read."
   },
   "authorizeReturnDialog": {
+    "accept": "Accept",
     "cancel": "Not yet",
+    "channelFallback": "The sales channel",
     "confirm": "Approve",
     "confirming": "Approving…",
     "description": "You recorded this return yourself. Approving it is an audit stamp confirming it really happened - it does not hold up restock or refund, which already act on the return on their own.",
@@ -27,7 +29,93 @@
     "refusedAcknowledge": "Got it",
     "refusedBody": "This return came in from the source, which already decided it. OpenLinker only approves returns recorded here by an operator.",
     "refusedTitle": "Can't approve this one",
+    "sourceDescription": "{channel} gets the acceptance and e-mails the buyer the return instructions.",
+    "sourceRefusedBody": "{channel} did not take the acceptance. The channel's answer:",
+    "sourceRefusedTitle": "The channel refused the acceptance",
+    "sourceTitle": "Accept this request?",
     "title": "Give this the OK?"
+  },
+  "complaint": {
+    "deadlineDeemed": "No answer by {date} means the complaint is accepted.",
+    "deadlineFromChannel": "{channel} sets the decision deadline.",
+    "decided": {
+      "body": "Decision sent {date}.",
+      "title": "Complaint decided: {decision}"
+    },
+    "decisionLabel": "Decision",
+    "decisionSent": "Decision sent.",
+    "decisionTitle": "Make a decision",
+    "decisions": {
+      "exchange": {
+        "hint": "The customer gets a new item.",
+        "label": "Exchange"
+      },
+      "partial_refund": {
+        "hint": "Part of the price is refunded. The item stays with the customer. Applies e.g. when the seller refused or failed to repair or exchange, or the defect is significant.",
+        "label": "Price reduction"
+      },
+      "refund": {
+        "hint": "The item does not go back on sale. Applies e.g. when the seller refused or failed to repair or exchange, or the defect is significant.",
+        "label": "Refund"
+      },
+      "reject": {
+        "hint": "The customer can appeal.",
+        "label": "Reject"
+      },
+      "repair": {
+        "hint": "The repaired item goes back to the customer.",
+        "label": "Repair"
+      }
+    },
+    "due": {
+      "one": "by {date}, {days} day left",
+      "other": "by {date}, {days} days left"
+    },
+    "dueToday": "by {date}, deadline passed",
+    "itemReturn": {
+      "custom": {
+        "hint": "You describe it in a message",
+        "label": "Yes, another way",
+        "message": "Please send the item back. We will describe how in a separate message."
+      },
+      "free_label": {
+        "hint": "The buyer generates it",
+        "label": "Yes, free {channel} label",
+        "message": "Please send the item back. You can generate a free label in the complaint details."
+      },
+      "not_required": {
+        "hint": "Decision without the parcel",
+        "label": "No need to send it back",
+        "message": "The item does not need to come back. We will send our decision in a separate message."
+      },
+      "seller_label": {
+        "hint": "You send the label in a message",
+        "label": "Yes, our label",
+        "message": "Please send the item back. We will send the return label in a separate message."
+      }
+    },
+    "itemReturnAnswered": "Item: {answer}, sent {date}.",
+    "itemReturnSent": "Answer sent to the buyer.",
+    "itemReturnTitle": "Must the item come back?",
+    "messageLabel": "Message to the customer (required)",
+    "messagePlaceholder": "Write what the customer gets and when",
+    "messageRejectPlaceholder": "Write why you do not accept the complaint",
+    "partialAmount": "Refund amount ({currency})",
+    "quote": "“{text}”",
+    "sendDecision": "Send decision",
+    "sendToBuyer": "Send to the buyer",
+    "steps": {
+      "decision": "Decision",
+      "decisionDue": "By {date}",
+      "itemReturn": "Does the item come back"
+    },
+    "wants": {
+      "exchange": "an exchange",
+      "partial_refund": "a price reduction",
+      "refund": "a refund",
+      "repair": "a repair"
+    },
+    "wantsCite": "The customer asks for {wants}, {date}"
   },
   "custody": {
     "dispose": {
@@ -35,6 +123,10 @@
       "awaitingAttestation": "This line has a stock write waiting on you - see the notice above and mark it handled before restocking more. You can still scrap these units.",
       "cancel": "Cancel",
       "dispositionLabel": "What happened to them",
+      "doubleStockBody": "{connection} can put this item back on stock by itself if the return was handled in its admin. Restocking in OpenLinker adds the units again.",
+      "doubleStockConfirm": "I checked: these units are not on stock yet",
+      "doubleStockTitle": "Check the stock before restocking",
+      "doubleStockUnknownConnection": "The shop this return came from",
       "heading": "Record what happened to these units",
       "nonPositive": "Record at least one unit.",
       "notWholeUnits": "Record whole units.",
@@ -123,10 +215,10 @@
     "decline": {
       "action": "Decline return",
       "blockedAlreadyDeclined": "The channel has already reported this return as declined.",
-      "blockedNoSourceReturnId": "This return has no reference at the channel - there is nothing to ask them about. Returns you recorded yourself are always in this state.",
+      "blockedNoSourceReturnId": "This return was recorded in OpenLinker. The channel does not know about it, so there is nobody to send a refusal to.",
       "blockedOrphan": "This return is not matched to an order, so nothing can be sent to the channel about it yet.",
-      "blockedSourceDeclaresNoDecline": "This channel publishes no way to decline a return, so OpenLinker has nothing to send.",
-      "blockedUnknownReason": "OpenLinker could not establish whether this channel accepts a decline, so the action is held back rather than sent into the unknown.",
+      "blockedSourceDeclaresNoDecline": "This channel takes no refusal over its API. Refuse the return in the channel itself.",
+      "blockedUnknownReason": "It is unclear whether this channel accepts a refusal, so OpenLinker does not send one.",
       "cancel": "Cancel",
       "commentDescription": "Some channels require a comment for some codes, and shorten it to their own limit.",
       "commentLabel": "Comment (optional)",
@@ -134,12 +226,32 @@
       "confirmAction": "Send decline",
       "confirmBody": "Declining tells the channel you are refusing this return. The channel decides what happens next - OpenLinker records the outcome it reports.",
       "confirmTitle": "Decline this return?",
+      "justificationLabel": "Justification",
+      "justificationRequired": "Tell the buyer why you refuse.",
+      "messageLabel": "Message to the buyer",
       "readOnly": "You do not have permission to make changes.",
-      "reasonCodeDescription": "The channel’s own code for refusing a return. OpenLinker passes it through unchanged; if the channel does not accept it, the reply below lists the codes it does.",
-      "reasonCodeLabel": "Channel rejection code",
-      "reasonCodeRequired": "Enter the channel’s rejection code.",
+      "reasonLabel": "Reason",
+      "reasons": {
+        "business_buyer": "Bought by a business with no right to return",
+        "damaged": "Item damaged or used",
+        "late": "Return period has ended",
+        "other": "Other reason",
+        "part_sent": "I sent the missing part",
+        "repaired": "I repaired the item",
+        "replacement_sent": "I sent a new item",
+        "wrong_item": "A different item came back"
+      },
+      "refuseAction": "Refuse refund",
+      "refuseTitle": "Refuse the refund",
+      "resolveLabel": "What you did",
+      "resolveLead": ". No money will be refunded.",
+      "resolveTitle": "Other resolution",
+      "save": "Save",
       "sectionTitle": "Decline this return",
-      "submitting": "Sending…"
+      "submitting": "Sending…",
+      "waybillInComment": "Tracking number: {waybill}.",
+      "waybillLabel": "Tracking number",
+      "waybillPlaceholder": "E.g. 6325 0012 8812 5590"
     },
     "declineOutcome": {
       "already-declined": {
@@ -169,18 +281,18 @@
     },
     "header": {
       "authorized": "Authorized",
-      "channelReference": "Channel reference",
+      "channelReference": "Number in the channel",
       "closed": "Closed",
       "declined": "Declined",
       "lastUpdated": "Last updated",
-      "noChannelReference": "None - this return has no reference at the channel",
+      "noChannelReference": "None, recorded in OpenLinker",
       "openLinkerId": "OpenLinker ID",
       "opened": "Opened",
       "order": "Order",
-      "origin": "Origin",
-      "originOperator": "Recorded by you",
-      "originSource": "Reported by the channel",
-      "source": "Source"
+      "origin": "Reported by",
+      "originOperator": "You, in OpenLinker",
+      "originSource": "The buyer, in the channel",
+      "source": "Channel"
     },
     "lines": {
       "advisedOnly": "{advised} announced by the channel",
@@ -189,6 +301,8 @@
       "empty": "The channel reported no lines for this return.",
       "expandLine": "Record what happened to {name}",
       "itemLabel": "Item",
+      "lineNoteLabel": "Note",
+      "matchedLine": "Matched",
       "moneyLabel": "Refund",
       "notTrackedYet": "Not tracked yet",
       "notTrackedYetHint": "OpenLinker does not yet follow the goods or the refund for a return. It records what the channel reports, and this will start moving in a later release.",
@@ -196,13 +310,20 @@
       "orderLineLabel": "Order line",
       "quantityLabel": "Advised",
       "reasonLabel": "Reason",
+      "reasons": {
+        "defective": "Item was faulty",
+        "notAsDescribed": "Item did not match the listing",
+        "other": "Something else",
+        "withdrawal": "Buyer changed their mind",
+        "wrongItem": "Wrong item was sent"
+      },
       "receivedLabel": "Received",
       "receivedOfAdvised": "{received} of {advised} received",
-      "restockedLabel": "Restocked",
-      "scrappedLabel": "Scrapped",
+      "restockedLabel": "restocked",
+      "scrappedLabel": "scrapped",
       "sectionTitle": "What came back",
       "tableCaption": "Returned lines, in the order the channel reported them",
-      "unmatchedLine": "Could not be matched to a line",
+      "unmatchedLine": "Not matched to an order line",
       "unmatchedLineHint": "OpenLinker could not tell which line of the order this returned item belongs to. The return is still recorded in full.",
       "unnamedItem": "Unnamed item",
       "unreadableLines": {
@@ -233,7 +354,7 @@
     "rail": {
       "custodyLabel": "Parcel",
       "inDoubtNote": "OpenLinker asked for this refund but could not confirm what happened. Do not refund again - check with the source first.",
-      "independenceNote": "These two move independently. A marketplace can refund the buyer before the parcel arrives, and a parcel can arrive with no refund owed.",
+      "independenceNote": "Goods and money have separate states. The buyer can get the money back before the parcel arrives, and the parcel can arrive before you refund.",
       "moneyLabel": "Money",
       "refundedBy": "Confirmed by {sourceName}",
       "refundedByUnknownSource": "Confirmed by the source"
@@ -353,19 +474,58 @@
     "unknownOrder": "OpenLinker doesn't have an order matching \"{typed}\" - double-check it, or pick one from the list.",
     "warning": "This can't be undone - double-check the order before confirming."
   },
+  "messages": {
+    "buyer": "Buyer",
+    "dispute": {
+      "after": "After {date} {channel} decides.",
+      "due": {
+        "one": "by {date}, in {days} day",
+        "other": "by {date}, in {days} days"
+      },
+      "dueToday": "by {date}, today",
+      "missing": "The dispute thread has not reached OpenLinker yet. Answer the buyer in {channel}.",
+      "send": "Send reply",
+      "title": "Reply in the discussion"
+    },
+    "empty": "No messages.",
+    "loading": "Loading messages",
+    "older": "Show older ({count})",
+    "reply": "Reply",
+    "send": "Send",
+    "system": "{channel}",
+    "title": "Messages",
+    "you": "You"
+  },
   "money": {
+    "commission": {
+      "action": "Claim the commission back",
+      "claimed": "{name}: commission claim filed {date}.",
+      "claimedStatus": "{name}: commission claim filed {date}, channel status: {status}.",
+      "filed": "Commission claim filed.",
+      "noOrderLine": "The return lines are not tied to order lines, so no commission claim can be filed.",
+      "nothing": "There was nothing to claim.",
+      "pending": "Filing the claim…",
+      "refused": "The channel refused the commission claim: {message}",
+      "unknown": "It is not known whether the claim reached the channel. You can file it again; the channel will not accept it twice."
+    },
     "panel": {
-      "action": "Confirm refund",
+      "action": "Refund",
       "cancel": "Cancel",
+      "executedByChannel": "Sent to the channel by OpenLinker.",
       "executedOther": "Recorded by OpenLinker.",
       "executedOutOfBand": "You recorded this. OpenLinker did not move the money.",
-      "none": "No refund has been recorded against this return yet.",
+      "inDoubt": "It is not known whether the refund reached the channel. Check the channel before you confirm again.",
+      "noReason": "no reason given",
+      "none": "No money has been refunded yet.",
       "orphanBlocked": "This return is not matched to an order, so a refund cannot be recorded against it yet.",
       "recordNotWritten": "The refund was recorded against this return, but the linked order refund record could not be written. The money state is saved - do not confirm again.",
       "recordedTitle": "Refunds recorded against this return",
       "refundLine": "{reason} - {executedBy}",
+      "refusedByChannel": "The channel refused the refund: {message}",
       "sectionTitle": "Money",
-      "success": "Refund recorded."
+      "success": "Refund recorded.",
+      "successSent": "Refund sent to the channel.",
+      "successWithMessage": "Refund recorded. The channel answered: {message}"
     },
     "refundCeiling": {
       "acknowledge": "Record it anyway",
@@ -376,6 +536,7 @@
     "refundError": {
       "byReason": {
         "already-attempted": "A refund has already been recorded or triggered for every line on this return. Refunding again would pay the buyer twice.",
+        "exchange-pending": "An exchange was started for this return and its replacement order is not on record. Check in the shop whether it exists before refunding.",
         "no-lines": "This return has no lines to refund against.",
         "outstanding-in-doubt": "A previous refund attempt crossed into the source and OpenLinker never learned what happened. Confirm what the source actually did before attempting another - do not retry blindly."
       },
@@ -392,7 +553,8 @@
     "errorTitle": "Returns could not be loaded",
     "loading": "Loading returns…",
     "loadingMessage": "Reading the returns recorded against this order.",
-    "noChannelReference": "No channel reference",
+    "noChannelReference": "Recorded in OpenLinker",
+    "openedColumn": "Opened",
     "retry": "Try again",
     "sectionTitle": "Returns",
     "truncated": "Showing {shown} of {total} returns on this order.",
@@ -422,6 +584,168 @@
     "unreadableMessage": "The response did not match what this version of OpenLinker expects, so nothing is shown here. This is not evidence there is nothing.",
     "unreadableTitle": "Could not be read"
   },
+  "page2": {
+    "awaiting": {
+      "body": "Receive the parcel when it arrives.",
+      "receive": "Receive the parcel",
+      "title": "Waiting for the parcel"
+    },
+    "back": "Returns and complaints",
+    "buyerUnknown": "Unknown buyer",
+    "cancelled": {
+      "back": "Back to the list",
+      "body": "{date}. No money was refunded, stock is unchanged.",
+      "title": "{channel} cancelled the return"
+    },
+    "channelRefunded": {
+      "left": "Left: receive the parcel when it arrives and issue the invoice correction.",
+      "review": "Review the invoice correction",
+      "title": "{channel} refunded the money"
+    },
+    "channelUnknown": "the channel",
+    "declined": {
+      "body": "{date}.",
+      "message": "Message to the buyer",
+      "reason": "Reason: {reason}.",
+      "title": "Return refused"
+    },
+    "details": {
+      "description": "Lines, money, correction and history of this return.",
+      "factsLabel": "Return facts",
+      "title": "Details and history"
+    },
+    "done": {
+      "commission": "Commission refund claim filed {date}.",
+      "correction": "Correction {number} sent by e-mail {date}.",
+      "correctionIssued": "Correction {number} issued {date}.",
+      "refunded": "Refunded {amount}, {date}.",
+      "title": "Return closed"
+    },
+    "exchangeDoubt": {
+      "body": "The shop gave no clear answer. Check in its panel whether the exchange order was created.",
+      "notCreated": "It was not created",
+      "orderLabel": "Order number in the shop",
+      "record": "Save order",
+      "recorded": "Exchange order {number} saved.",
+      "releaseBody": "Check in the shop's panel first. If you then try the exchange again, OpenLinker creates a new order.",
+      "releaseConfirm": "Yes, it was not created",
+      "releaseTitle": "The exchange order was not created?",
+      "released": "Exchange released. You can settle the return again.",
+      "settling": "The shop may still be creating this order. You can choose \"Not created\" from {time}.",
+      "title": "Unknown whether the exchange order was created"
+    },
+    "lineState": {
+      "inTransit": "The parcel has not arrived yet",
+      "mixed": "{restocked} in stock, {scrapped} written off",
+      "notReturned": "Not returned",
+      "received": "Waiting for a stock decision",
+      "restocked": "Back in stock",
+      "scrapped": "Written off"
+    },
+    "order": {
+      "items": "Products",
+      "title": "Order",
+      "value": "Value",
+      "waybill": "Return shipment"
+    },
+    "photos": {
+      "alt": "Photo taken when the parcel was received",
+      "title": "Photos from receiving"
+    },
+    "reason": {
+      "quote": "“{text}”",
+      "title": "Reason"
+    },
+    "request": {
+      "accept": "Approve",
+      "body": "The parcel has not been sent yet.",
+      "reject": "Reject",
+      "reported": "Reported {date}",
+      "title": "Approve or reject the request"
+    },
+    "settle": {
+      "amountFor": "Amount for {name}",
+      "channelHint": "Clicking sends a {amount} refund to {channel}, and {channel} pays the buyer back.",
+      "channelHintCorrection": "Clicking sends a {amount} refund to {channel}, and {channel} pays the buyer back. OpenLinker then issues the invoice correction.",
+      "commission": "{channel} commission refund claim",
+      "commissionFailed": "Money refunded, but the commission claim could not be filed: {message}",
+      "company": "Invoice to a company: {name}, tax ID {nip}. A company has no right to return without a reason.",
+      "correctionFailed": "Money refunded, but the correction could not be issued: {message}",
+      "correctionIssued": "Invoice correction issued.",
+      "correctionSent": "Invoice correction issued and sent by e-mail.",
+      "done": "Refund recorded.",
+      "due": "by {date}, {left}",
+      "exchangeDone": "Exchange created: order {number}.",
+      "exchangeHint": "The exchange creates an order for {items}, paid with {value} from the return.",
+      "exchangeNoShop": "No shop creates orders",
+      "exchangePricier": "The exchange costs {amount} more than the returned goods. The customer pays the difference.",
+      "exchangeShop": "Shop that creates the exchange order",
+      "exchangeShopPick": "Choose a shop",
+      "exchangeSubmit": "Create exchange and refund {amount}",
+      "exchangeTopUpBody": "The exchange costs {value}, the returned goods {goods}. The exchange order is created in {shop} as unpaid, and the customer pays {amount}. OpenLinker does not collect the top-up.",
+      "exchangeTopUpConfirm": "Yes, create the exchange",
+      "exchangeTopUpDone": "Exchange created: order {number}, awaiting a {amount} top-up.",
+      "exchangeTopUpSubmit": "Create exchange with a {amount} top-up",
+      "exchangeTopUpTitle": "Exchange with a customer top-up",
+      "exchangeValueUnknown": "The value of the returned goods is unknown: not every return line is linked to the order. No exchange was created.",
+      "modeLabel": "How to settle",
+      "money": "Refund",
+      "noPrice": "No price",
+      "other": "Other resolution",
+      "overCeiling": "The order was worth {total} and refunds of {refunded} are already recorded. {left} is left, and this refund is {amount}.",
+      "recordHint": "{channel} does not take refunds from OpenLinker. Send the buyer {amount} yourself, then click. OpenLinker only records that the money went back.",
+      "recordHintCorrection": "{channel} does not take refunds from OpenLinker. Send the buyer {amount} yourself, then click. OpenLinker records the refund and issues the invoice correction.",
+      "refundChannel": "Refund {amount} in {channel}",
+      "refundRecord": "Mark {amount} as refunded",
+      "refundedBeforeRecord": "Before this return was recorded, a refund of {amount} was already recorded for this order (last on {date}). OpenLinker does not know which products it covered. Check in the shop whether the buyer was already paid for these products.",
+      "refuse": "Refuse",
+      "sending": "Refunding…",
+      "shipping": "Delivery cost",
+      "surplusApart": "The surplus is not in this amount. Adding it raises the refund by {amount}.",
+      "swap": "Exchange",
+      "title": "Settle the return",
+      "total": "To refund",
+      "voucher": "Voucher",
+      "voucherOff": "Voucher: not available on {channel}"
+    },
+    "steps": {
+      "acceptance": "Approval",
+      "afterAcceptance": "After approval",
+      "afterParcel": "After the parcel is received",
+      "afterSurplus": "After the surplus decision",
+      "cancelled": "Cancelled by {channel}",
+      "commission": "Commission refund",
+      "commissionDone": "Claim {date}",
+      "commissionNext": "Together with the refund",
+      "correction": "Invoice correction",
+      "correctionDone": "{date}",
+      "correctionNext": "After the refund",
+      "correctionSent": "{date}, sent by e-mail",
+      "declined": "Refund refused",
+      "details": "Details and history",
+      "dispute": "Discussion",
+      "money": "Refund",
+      "moneyDone": "{date}, {amount}",
+      "now": "Now",
+      "opened": "Reported",
+      "openedChannel": "{date}, from {channel}",
+      "openedOperator": "{date}, created in OpenLinker",
+      "parcel": "Parcel received",
+      "parcelPending": "Waiting for delivery",
+      "parcelWaiting": "Parcel",
+      "surplusBack": "Surplus sent back",
+      "surplusBackNow": "Now: label",
+      "surplusDecision": "Surplus decision",
+      "surplusDecisionNow": "Now, {count} pcs off stock",
+      "title": "Progress"
+    },
+    "subFrom": "from {channel}",
+    "subNoOrder": "no order",
+    "subOrder": "order",
+    "title": "Return #{number}",
+    "titleComplaint": "Complaint #{number}",
+    "titleRequest": "Return request #{number}"
+  },
   "proposal": {
     "ambiguousBanner": "OpenLinker could not tell which invoice line some of these returned items came from. Pick one for each before confirming - it decides which line the credit note corrects.",
     "breakdownAutomatic": "Credited automatically",
@@ -430,6 +754,13 @@
     "candidate": "{name} - {quantity} × {unitPrice} ({taxRate})",
     "candidatesDiffer": "These candidates differ in price or tax rate, so the choice changes the amount credited.",
     "cleanBanner": "Every returned line matched exactly one invoice line.",
+    "delivery": {
+      "already-credited": "An earlier correction already credited the delivery.",
+      "creditable": "Credit the delivery too ({amount})",
+      "creditableHint": "The amount on the invoice. Tick it when the buyer is owed the delivery cost back.",
+      "no-delivery": "The invoice has no separate delivery charge.",
+      "unidentifiable": "The invoice predates marked delivery lines. Correct the delivery by hand if needed."
+    },
     "handoff": "Review and issue correction",
     "handoffConnectionStale": "The connection that issued this invoice is disabled or no longer set up for invoicing - a correction cannot be issued from here right now.",
     "handoffDialogTitle": "Issue correction",
@@ -449,13 +780,15 @@
     },
     "orphanAbsent": "No credit note is prepared for an unmatched return. Match it to an order first.",
     "outcomeBadges": {
-      "no-disposed-lines": "Nothing to credit yet",
+      "awaiting-provider": "Correction pending",
+      "no-disposed-lines": "Waiting on the goods",
       "no-invoice": "No invoice",
       "no-line-snapshot": "Lines not stored",
       "nothing-correctable": "Nothing to credit"
     },
     "outcomes": {
-      "no-disposed-lines": "No returned units have been disposed of yet.",
+      "awaiting-provider": "The previous correction for this order is waiting for the provider to confirm it. Repeat it to check with the provider before preparing another.",
+      "no-disposed-lines": "The correction is ready once you decide what happens to each returned item.",
       "no-invoice": "No invoice has been issued for this order, so there is nothing to correct.",
       "no-line-snapshot": "The invoice was issued before OpenLinker recorded its lines, so they cannot be matched automatically.",
       "nothing-correctable": "Nothing on this return can be credited yet."
@@ -466,10 +799,10 @@
     "recordError": "Could not record the proposal. Try again.",
     "recordPending": "Recording…",
     "recordSuccess": "Recorded for review.",
-    "recordWhatCameBack": "Record what came back",
+    "recordWhatCameBack": "Receive the goods",
     "recordedBadge": "Recorded for review",
     "reviewCta": "Confirm these matches",
-    "sectionTitle": "Credit note proposal",
+    "sectionTitle": "Corrective invoice",
     "statusAmbiguous": "Needs your choice",
     "statusMatched": "Matched",
     "statusNoMatch": "Not included",
@@ -477,44 +810,40 @@
   },
   "recordReturnDialog": {
     "cancel": "Cancel",
-    "confirm": "Record it",
-    "confirming": "Recording…",
-    "connectionFieldDescription": "OpenLinker uses this to work out where the item is actually mapped.",
-    "connectionFieldLabel": "From which connection?",
-    "connectionLoadingPlaceholder": "Loading connections…",
-    "connectionMismatchWarning": "This order came in via {orderConnectionName}, but you picked a different connection - double-check that is intentional.",
-    "connectionPlaceholder": "Select the channel this return came in on",
-    "connectionsLoadFailed": "The list of connections could not be loaded, so this return cannot be recorded right now.",
-    "description": "For a channel with no returns feed at all. Every field is required - OpenLinker can't open a return without knowing which order, which channel and how many units.",
-    "genericError": "The return could not be recorded. Try again.",
-    "itemFieldLabel": "What came back?",
-    "itemFieldPlaceholder": "Item name",
-    "lineRemovedByEdit": "That item was removed from this order by an edit in OpenLinker (quantity 0), so it cannot be returned.",
-    "note": "Each submit opens a new return. If you're not sure this one's already recorded, check the list first.",
-    "orderFieldDescription": "Pick a recent order below, or type its internal order id directly.",
-    "orderFieldLabel": "Order",
-    "orderFieldPlaceholder": "ol_order_… or pick from recent orders",
-    "orderNotOnConnection": "OpenLinker holds no mapping for that order on this connection - pick the connection the order actually came in on.",
-    "quantityFieldLabel": "Quantity",
-    "reasonFieldLabel": "Why?",
-    "reasonPlaceholder": "Select a reason",
-    "skuFieldDescription": "OpenLinker restocks by SKU. Without one, this return's units can never be added back to stock.",
-    "skuFieldLabel": "SKU",
-    "skuFieldPlaceholder": "SKU",
-    "title": "Record a return by hand",
+    "changeOrder": "Change",
+    "close": "Close",
+    "complaintDue": "Answer due in 14 days.",
+    "confirm": "Create return",
+    "confirmComplaint": "Create complaint",
+    "contended": "Someone else is recording a return for this order. Nothing was saved. Try again in a moment.",
+    "failed": "Could not save: {message}",
+    "findOrder": "Find the order this return is for.",
+    "followUpFailed": "The return is saved, but the next step failed: {message}. Finish it on the return page.",
+    "howInpost": "InPost code for the buyer",
+    "howInpostHint": "No printing, paid by the shop.",
+    "howLabel": "How the goods come back",
+    "howNone": "Does not need to come back",
+    "howSelf": "The buyer sends it",
+    "kindComplaint": "Complaint",
+    "kindLabel": "Type",
+    "kindReturn": "Return",
+    "lineQty": "{name}, {n} pcs",
+    "lockerLabel": "Shop locker, e.g. WAW01M",
+    "noOrder": "No order found.",
+    "orderPrefix": "Order",
+    "overReturnedBody": "Returns for every unit of this item sold on the order are already recorded. Record it anyway only if the parcel really holds more.",
+    "overReturnedConfirm": "Record it anyway",
+    "overReturnedTitle": "This item is already returned",
+    "pickOrder": "Pick",
+    "products": {
+      "one": "{n} product",
+      "other": "{n} products"
+    },
+    "searchLabel": "Name, e-mail or order number",
+    "title": "New return",
+    "titleComplaint": "New complaint",
     "triggerLabel": "+ Record a return",
-    "unknownOrder": "OpenLinker doesn't have an order matching \"{typed}\" - double-check it, or pick one from the list.",
-    "validation": {
-      "connectionRequired": "Select the channel this return came in on.",
-      "itemNameRequired": "Enter what came back.",
-      "itemNameTooLong": "Item name must be at most {max} characters.",
-      "orderRequired": "Enter an order id, or pick one from the list.",
-      "quantityMin": "Quantity must be at least {min}.",
-      "quantityWhole": "Quantity must be a whole number.",
-      "reasonRequired": "Select a reason.",
-      "skuRequired": "Enter the item's SKU - OpenLinker needs it to restock later.",
-      "skuTooLong": "SKU must be at most {max} characters."
-    }
+    "whatReturns": "What comes back"
   },
   "restockAttested": {
     "byOther": "Stock added manually by another operator on {date}.",
@@ -525,23 +854,62 @@
   "restockBlocked": {
     "attest": "Mark stock handled manually",
     "badge": "Restock blocked",
-    "body": "OpenLinker recorded the disposition, but <b>{connection}</b> does not accept stock adjustments from OpenLinker, so your stock has not changed.",
-    "bodyUnknownConnection": "OpenLinker recorded the disposition, but <b>the system that owns your stock</b> does not accept stock adjustments from OpenLinker, so your stock has not changed.",
+    "body": "OpenLinker recorded the disposition, but <b>{connection}</b> did not save the stock change, so your stock did not change.",
+    "bodyUnknownConnection": "OpenLinker recorded the disposition, but <b>the system that manages your stock</b> did not save the stock change, so your stock did not change.",
+    "cause": "Reason: {cause}",
     "openConnection": "Open {connection}",
     "openUnknownConnection": "Open the system that owns your stock",
+    "reasons": {
+      "adapter-unresolved": "the connection is disabled or its credentials are invalid.",
+      "ambiguous-inventory-master": "several connections manage stock.",
+      "ambiguous-owner": "this product’s stock is held in several systems.",
+      "ambiguous-product": "the SKU matches several variants.",
+      "master-product-not-found": "this product no longer exists in the system that manages stock.",
+      "master-refused": "the system refused the stock change.",
+      "no-inventory-master": "no connection manages your stock.",
+      "no-position": "OpenLinker holds no stock position for this product.",
+      "unattributed-owner": "it is unknown which system manages this product’s stock.",
+      "unknown": "an unknown stock write error.",
+      "unresolved-product": "the return line SKU matches no product in OpenLinker."
+    },
     "remedy": "Add {quantity} × {sku} in {connection} yourself, then mark this handled.",
     "remedyUnknownConnection": "Add {quantity} × {sku} in the system that owns your stock yourself, then mark this handled.",
     "remedyUnknownSku": "Add {quantity} × the returned units in {connection} yourself, then mark this handled.",
     "remedyUnknownSkuAndConnection": "Add {quantity} × the returned units in the system that owns your stock yourself, then mark this handled.",
+    "retry": "Try again",
     "title": "Stock was not added.",
     "why": "Why did this happen?",
     "whyCollapse": "Hide"
   },
   "restockBlockedExplainer": {
-    "body": "Adding stock back needs a write into the system that owns your stock. <b>{connection}</b> accepts stock readings from OpenLinker but not stock adjustments, so OpenLinker recorded what you decided and stopped there rather than telling you it had done something it hadn’t.",
-    "bodyUnknownConnection": "Adding stock back needs a write into the system that owns your stock. <b>The system that owns your stock</b> accepts stock readings from OpenLinker but not stock adjustments, so OpenLinker recorded what you decided and stopped there rather than telling you it had done something it hadn’t.",
+    "body": "Putting the goods back on stock needs a write in <b>{connection}</b>. That write failed, so OpenLinker recorded only your decision.",
+    "bodyUnknownConnection": "Putting the goods back on stock needs a write in <b>the system that manages your stock</b>. That write failed, so OpenLinker recorded only your decision.",
     "heading": "OpenLinker can publish your stock, but it can't always change it.",
     "reassurance": "Nothing is lost: the units are still counted as received on this return, and this message stays until you say you’ve handled it."
+  },
+  "returnLabel": {
+    "cancel": "Cancel",
+    "carrier": "Carrier",
+    "carrierPick": "Choose a carrier",
+    "create": "Create a return label",
+    "download": "Download label (PDF)",
+    "point": "Shop locker",
+    "pointHint": "e.g. WAW01M",
+    "ready": "Number {number}, to locker {point}. The buyer drops the parcel at any locker.",
+    "readyTitle": "Return label ready.",
+    "refused": {
+      "buyer-contact-missing": "The order lacks the buyer's e-mail or phone.",
+      "carrier-unsupported": "This carrier does not issue return labels.",
+      "not-attributed": "The return has no order, so no buyer contact.",
+      "order-unavailable": "The order cannot be read."
+    },
+    "size": "Size",
+    "sizes": {
+      "large": "C",
+      "medium": "B",
+      "small": "A"
+    },
+    "submit": "Create label"
   },
   "returnLineStateChips": {
     "custody": {
@@ -564,6 +932,7 @@
     "counterLine": "{received} of {expected} received",
     "stage": {
       "awaiting_parcel": "Awaiting parcel",
+      "cancelled": "Cancelled at the channel",
       "declined": "Declined",
       "disposed": "Disposed",
       "not_returned": "Not returned",
@@ -580,6 +949,203 @@
       "orphans": "Orphans"
     }
   },
+  "rmaList": {
+    "allChannels": "All channels",
+    "bulk": {
+      "clear": "Clear",
+      "confirm": {
+        "channelSends": "{channel} sends the money to the buyer.",
+        "lead": "The buyers of the returns below get their money back.",
+        "noCorrections": "No invoice corrections or commission claims are made here. Do those on each return page.",
+        "recordOnly": "{channel} does not take refunds from OpenLinker. Send the money yourself; OpenLinker only records it.",
+        "sending": "Refunding...",
+        "submit": "Refund",
+        "title": "Refund these returns?",
+        "total": "Total: {amounts}"
+      },
+      "csv": "Export CSV",
+      "failed": "#{number} not refunded: {message}",
+      "label": "Selected returns",
+      "refund": "Refund ({n})",
+      "result": "Refunded: {done} of {total}.",
+      "selected": "{n} selected",
+      "selectedPlural": {
+        "one": "{n} return selected",
+        "other": "{n} returns selected"
+      }
+    },
+    "caption": "Returns",
+    "channelLabel": "Channel",
+    "clearFilters": "Clear filters",
+    "col": {
+      "amount": "Amount",
+      "channel": "Channel",
+      "due": "Due",
+      "kind": "Type",
+      "next": "Next step",
+      "opened": "Opened",
+      "return": "Return"
+    },
+    "complaintMark": "complaint",
+    "csv": {
+      "amount": "Amount",
+      "buyer": "Buyer",
+      "channel": "Channel",
+      "currency": "Currency",
+      "due": "Due",
+      "filename": "returns.csv",
+      "next": "Next step",
+      "number": "Number",
+      "product": "Product"
+    },
+    "due": {
+      "afterAccepted": "then accepted",
+      "inDays": {
+        "one": "in {n} day",
+        "other": "in {n} days"
+      },
+      "none": "no deadline",
+      "today": "today"
+    },
+    "emptyByTab": {
+      "closed": "No closed returns yet.",
+      "dispute": "No return is in dispute.",
+      "todo": "Nothing to do on returns.",
+      "transit": "No parcel is on its way."
+    },
+    "emptyFiltered": "No return matches the search and filters.",
+    "emptyHeading": "Nothing here",
+    "emptyTitle": "Nothing to do",
+    "errorTitle": "Could not load returns",
+    "eyebrow": "Sales",
+    "kind": {
+      "complaint": "Complaint",
+      "return": "Return"
+    },
+    "loading": "Loading returns",
+    "moreLabel": "Return settings",
+    "newReturn": "New return",
+    "next": {
+      "accept-request": "Accept the request",
+      "await-parcel": "Waiting for the parcel",
+      "cancelled": "Cancelled in the channel",
+      "decide": "Decide",
+      "declined": "Declined",
+      "done": "Closed",
+      "finish-receiving": "Finish receiving, {n} pcs",
+      "item-return": "Does the item come back?",
+      "match-order": "Match to an order",
+      "refund": "Refund",
+      "restock-blocked": "Stock was not added"
+    },
+    "next2": "Next",
+    "noProduct": "No lines",
+    "noResult": "No results.",
+    "noResultTitle": "No results",
+    "prev": "Previous",
+    "range": "{from}-{to} of {total}",
+    "receive": "Receive parcels",
+    "report": "Reasons report",
+    "retry": "Try again",
+    "returnFields": "Product, number, buyer and channel",
+    "rules": "Rules",
+    "searchLabel": "Search returns",
+    "searchPlaceholder": "Number, buyer or product",
+    "selectAll": "Select all",
+    "selectRow": "Select {id}",
+    "sorts": {
+      "amountDesc": "Highest amount",
+      "dueAsc": "Nearest deadline",
+      "openedAsc": "Oldest first",
+      "openedDesc": "Newest first"
+    },
+    "tabs": {
+      "closed": "Closed",
+      "dispute": "In dispute",
+      "todo": "To do",
+      "transit": "On the way"
+    },
+    "tabsLabel": "Returns by state",
+    "title": "Returns and complaints"
+  },
+  "rmaReport": {
+    "back": "Returns and complaints",
+    "days30": "30 days",
+    "days90": "90 days",
+    "daysValue": "{n} days",
+    "empty": "No returns in this period.",
+    "error": "Could not load the report",
+    "noData": "no data",
+    "openToReceive": "From request to parcel received",
+    "range": "Period",
+    "reasons": "Reasons",
+    "receiveToRefund": "From receiving to refund",
+    "retry": "Try again",
+    "returns": {
+      "one": "{n} return or complaint",
+      "other": "{n} returns and complaints"
+    },
+    "soldShare": "{pct} of units sold",
+    "time": "Time",
+    "title": "Reasons report",
+    "top": "Most returned"
+  },
+  "rmaRules": {
+    "add": "Add rule",
+    "description": "Rules run when a return arrives or the returned goods are handled. A return no rule matches waits in “To do”.",
+    "empty": "No rules for returns.",
+    "lastRun": "Last ran {time}",
+    "loading": "Loading rules",
+    "neverRan": "Has not run yet",
+    "off": "Off",
+    "save": "Save",
+    "switchLabel": "Rule: {name}",
+    "then": "Then",
+    "title": "Rules",
+    "when": "When"
+  },
+  "surplus": {
+    "add": "Add to the return",
+    "addAction": "Add to the return",
+    "addHint": "+{amount} to the refund, the unit goes on stock",
+    "addHintNoPrice": "The unit goes on stock, the refund grows",
+    "address": "Address",
+    "back": "Send back to the buyer",
+    "backAction": "Go to the label",
+    "backHint": "A label to the order address, the unit stays off stock",
+    "backLine": "{count} pcs, off stock",
+    "backSince": "Since {date}",
+    "backTitle": "Send the surplus back",
+    "change": "Change decision",
+    "counts": "Reported {advised}, in the parcel {received}.",
+    "download": "Download label (PDF)",
+    "messageDefault": "Hello, the return parcel for order #{order} held {received} pcs but {advised} were reported. Should we refund all of them or send the extra back?",
+    "messageLabel": "Message to the buyer on {channel}",
+    "messageSent": "Message sent.",
+    "phone": "Phone",
+    "pick": "Choose what to do with the surplus",
+    "question": "What to do with the surplus",
+    "sendMessage": "Send message",
+    "sent": "{number}, {date}.",
+    "sentTitle": "Label ready",
+    "since": "Off stock since {date}",
+    "title": "Surplus: {count} pcs",
+    "toLabel": "Prepare the shipment on the order",
+    "units": "{count} pcs"
+  },
+  "swap": {
+    "failed": "Could not load the products: {message}",
+    "label": "Exchange for",
+    "less": "Fewer",
+    "more": "More",
+    "products": "Products",
+    "qty": "Quantity: {name}",
+    "remove": "Remove",
+    "search": "Add a product: name, SKU or EAN",
+    "searchLabel": "Add a product to the exchange",
+    "variants": "Variants",
+    "whichVariant": "{name}: which variant?"
+  },
   "timeline": {
     "authorized": "Return authorized",
     "byAnotherOperator": "another operator",
@@ -589,8 +1155,12 @@
     "byYou": "you",
     "closed": "Return closed",
     "declined": "Return declined",
-    "dispose": "Returned goods disposed",
+    "dispose": "Decided what happens to the goods",
     "disposedAs": "Disposition: {disposition}",
+    "dispositions": {
+      "restock": "back on stock",
+      "scrap": "scrapped"
+    },
     "matched": "Matched to an order",
     "not_returned": "Marked as not returned",
     "opened": "Return opened",
@@ -600,10 +1170,10 @@
     },
     "receive": "Return received",
     "refundAmount": "{amount} {currency}",
-    "refundExecuted": "Executed by OpenLinker against the source.",
-    "refundRecordedOnly": "Recorded by an operator - OpenLinker did not move the money and does not claim to have.",
-    "refund_confirmed": "Refund confirmed",
-    "restockBlocked": "The stock write was refused - the units are not back in the book yet.",
+    "refundExecuted": "Sent to the channel by OpenLinker.",
+    "refundRecordedOnly": "Recorded by hand. OpenLinker moved no money.",
+    "refund_confirmed": "Money refunded",
+    "restockBlocked": "The shop refused the stock change, so the items are not back on stock.",
     "returnReference": "Return {externalReturnId}",
     "stock_attestation": "Stock handled manually",
     "unknownKind": "Return activity: {kind}"

@@ -39,6 +39,18 @@ export class InfaktApiError extends Error {
      * `provider-rejected`.
      */
     public readonly reason?: string,
+    /**
+     * The async task reference of a creation OpenLinker stopped waiting for
+     * (#4624), read structurally by core as `providerTaskRef` so it can ask
+     * inFakt what became of the task instead of creating the document again.
+     */
+    public readonly providerTaskRef?: string,
+    /**
+     * Core's `reasonIsOperatorSafe` (#4624): `true` only when `reason` was
+     * composed from constants and inFakt's own field NAMES, never from a
+     * message text or a submitted value, so core may show it to the operator.
+     */
+    public readonly reasonIsOperatorSafe?: boolean,
   ) {
     super(message);
     this.name = 'InfaktApiError';

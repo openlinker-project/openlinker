@@ -786,10 +786,15 @@
       "connection": "Connection",
       "created": "Created",
       "customer": "Customer",
+      "kind": "Type",
       "method": "Method",
       "order": "Order",
       "processor": "Processor",
       "status": "Status"
+    },
+    "direction": {
+      "outbound": "Sale",
+      "return": "Return"
     },
     "empty": {
       "clearFilters": "Clear filters",

@@ -87,7 +87,12 @@ describe('buildNavGroups', () => {
       );
       expect(shape).toEqual([
         ['Start', 'Analytics > Analytics, Gift cost'],
-        ['Orders > Orders, Failed, At risk, Messages', 'Returns', 'Customers', 'Sales documents'],
+        [
+          'Orders > Orders, Failed, At risk, Messages',
+          'Returns > Returns, Receive returns',
+          'Customers',
+          'Sales documents',
+        ],
         ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments > Shipments, Courier pickup', 'Stock movements'],
         [
@@ -334,6 +339,8 @@ describe('buildNavGroups', () => {
     it('sees exactly the unblocked entries', () => {
       expect(openTitles(PACKER)).toEqual([
         'Returns',
+        // The packer is granted the receive routes (#4624), so the receiving screen is open to it.
+        'Receive returns',
         'Products',
         'Bundles',
         'Listings',

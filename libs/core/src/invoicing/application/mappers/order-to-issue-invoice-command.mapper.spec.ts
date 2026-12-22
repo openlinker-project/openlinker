@@ -115,6 +115,27 @@ describe('toIssueInvoiceCommand', () => {
       expect(command.lines[command.lines.length - 1]).toMatchObject({ quantity: 1, unitPriceGross: 12.3 });
     });
 
+    it('should mark the delivery line and every product line so a correction can find delivery without its name (#3290)', () => {
+      const command = toIssueInvoiceCommand({
+        order: makeOrder({
+          items: [makeItem({ quantity: 3, price: 55.34 })],
+          totals: {
+            subtotal: 166.01,
+            tax: 0,
+            shipping: 12.3,
+            total: 178.31,
+            discountTotal: 5,
+            currency: 'PLN',
+            taxTreatment: 'inclusive',
+          },
+        }),
+        connectionId: 'conn-1',
+      });
+      const kinds = command.lines.map((line) => line.lineKind);
+      expect(kinds[kinds.length - 1]).toBe('delivery');
+      expect(kinds.slice(0, -1).every((kind) => kind === 'product')).toBe(true);
+    });
+
     it('should absorb the gap on a single-unit goods line without adding a document line when one exists (E-45)', () => {
       const command = toIssueInvoiceCommand({
         order: makeOrder({
@@ -462,6 +483,7 @@ describe('toIssueInvoiceCommand', () => {
       unitPriceGross: 10,
       taxRate: '',
       orderLineId: 'a',
+      lineKind: 'product',
     });
     expect(cmd.lines[1].name).toBe('SKU-9');
     expect(cmd.lines[2].name).toBe('PID-5');
@@ -718,10 +740,11 @@ describe('toIssueInvoiceCommand', () => {
       quantity: 1,
       unitPriceGross: 10.49,
       taxRate: '',
+      lineKind: 'delivery',
     });
     // Deliberately no `orderLineId` (#3312) - no single `OrderItem` backs a
-    // shipping line, so there is no id to carry. Crediting it is #3290's
-    // concern, not this mapper's.
+    // shipping line, so there is no id to carry. `lineKind` is what lets a
+    // return credit it (#3290).
     expect(cmd.lines[1]).not.toHaveProperty('orderLineId');
     // Invoice gross (summed by InvoiceService.buildContent over cmd.lines) now
     // equals the order total.
@@ -899,7 +922,7 @@ describe('toIssueInvoiceCommand delivery line (#3905, ADR-082)', () => {
       deliveryLine: delivery({ rate: 'fixed', fixedRate: '8' }),
     });
     expect(cmd.lines.slice(2)).toEqual([
-      { name: 'Dostawa', quantity: 1, unitPriceGross: 15, taxRate: '8' },
+      { name: 'Dostawa', quantity: 1, unitPriceGross: 15, taxRate: '8', lineKind: 'delivery' },
     ]);
   });
 
@@ -948,7 +971,7 @@ describe('toIssueInvoiceCommand delivery line (#3905, ADR-082)', () => {
       connectionId: 'c',
       deliveryLine: delivery({ freeDelivery: 'show' }),
     });
-    expect(cmd.lines[2]).toEqual({ name: 'Dostawa', quantity: 1, unitPriceGross: 0, taxRate: '23' });
+    expect(cmd.lines[2]).toEqual({ name: 'Dostawa', quantity: 1, unitPriceGross: 0, taxRate: '23', lineKind: 'delivery' });
   });
 
   it('should break a dominant-rate tie towards the numerically lower rate', () => {

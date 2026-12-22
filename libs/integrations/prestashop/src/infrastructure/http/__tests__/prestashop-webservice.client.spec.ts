@@ -295,9 +295,7 @@ describe('PrestashopWebserviceClient', () => {
       await client.getResource('products', '1', { priceFields: [] });
 
       const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-      expect(fetchMock.mock.calls[0][0]).toBe(
-        'https://shop.example.com/api/products/1'
-      );
+      expect(fetchMock.mock.calls[0][0]).toBe('https://shop.example.com/api/products/1');
     });
 
     it('should refuse to send a request when a price field name is not a bare identifier', async () => {
@@ -338,6 +336,22 @@ describe('PrestashopWebserviceClient', () => {
       );
 
       expect(Array.isArray(result)).toBe(true);
+    });
+
+    it('should read order_slip rows from the plural key the shop answers under (#4624 E7)', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({ order_slips: [{ id: 2, id_order: 8, amount: '49.000000' }] })
+          ),
+      });
+
+      const result = await client.listResources<{ id: number }>('order_slip');
+
+      expect(result).toEqual([{ id: 2, id_order: 8, amount: '49.000000' }]);
     });
 
     it('should include pagination parameters', async () => {
@@ -584,7 +598,8 @@ describe('PrestashopWebserviceClient', () => {
         ok: true,
         status: 200,
         headers: new Headers({ 'content-type': 'application/json' }),
-        text: () => Promise.resolve(JSON.stringify({ prestashop: { order_history: { id: '77' } } })),
+        text: () =>
+          Promise.resolve(JSON.stringify({ prestashop: { order_history: { id: '77' } } })),
       });
     };
     const lastUrl = (): string =>
@@ -952,7 +967,7 @@ describe('PrestashopWebserviceClient', () => {
           await clientWithFastRetry.createResource(
             'customers',
             { email: 'a@b.com' },
-            { idempotent: true },
+            { idempotent: true }
           );
           expect(global.fetch).toHaveBeenCalledTimes(2);
         } finally {
@@ -1226,7 +1241,7 @@ describe('PrestashopWebserviceClient', () => {
       });
 
       await expect(client.uploadImage(resourcePath, imageBytes, mimeType)).rejects.toThrow(
-        PrestashopAuthenticationException,
+        PrestashopAuthenticationException
       );
     });
 
@@ -1239,7 +1254,7 @@ describe('PrestashopWebserviceClient', () => {
       });
 
       await expect(client.uploadImage(resourcePath, imageBytes, mimeType)).rejects.toThrow(
-        PrestashopApiException,
+        PrestashopApiException
       );
       // uploadImage uses its own fetch, not requestWithRetry — one attempt only.
       expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -1270,7 +1285,7 @@ describe('PrestashopWebserviceClient', () => {
       mockUploadOk({ prestashop: { product: { id: '1' } } });
 
       await expect(client.uploadImage(resourcePath, imageBytes, mimeType)).rejects.toThrow(
-        PrestashopApiException,
+        PrestashopApiException
       );
     });
   });
@@ -1297,7 +1312,9 @@ describe('PrestashopWebserviceClient', () => {
       expect(error).not.toBeInstanceOf(PrestashopAuthenticationException);
       expect((error as PrestashopPermissionDeniedException).resource).toBe('customer_threads');
       expect((error as PrestashopPermissionDeniedException).method).toBe('GET');
-      expect((error as Error).message).toContain('Missing permission: customer_threads (customer_threads:GET)');
+      expect((error as Error).message).toContain(
+        'Missing permission: customer_threads (customer_threads:GET)'
+      );
       expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 

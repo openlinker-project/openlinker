@@ -30,7 +30,13 @@ import { z } from 'zod/v4';
 
 import { Alert, Button, FormErrorSummary, FormField, Input, SegmentedControl, Textarea } from '@openlinker/ui';
 import { BundleReturnPicker } from './bundle-return-picker';
-import { usePlural, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import {
+  interpolate,
+  usePlural,
+  useMessages,
+  type Messages,
+  type ResolvedCopy,
+} from '../../../shared/i18n';
 import { outstandingToDispose } from '../lib/return-line-quantities';
 import { describeRestockTarget, isRestockAvailable } from '../lib/restock-target';
 import type { ReturnDisposition, ReturnLine, ReturnRestockTarget } from '../api/returns.types';
@@ -131,6 +137,11 @@ export function ReturnDisposeForm({
     []
   );
   const onBlockedChange = useCallback((blocked: boolean) => setBundleBlocked(blocked), []);
+  // #4624: the master is this return's own shop and can restock a return
+  // handled there, so the operator confirms the units are not on stock yet.
+  const doubleStockRisk =
+    disposition === 'restock' && restockPossible && restockTarget.sourceRestocksOnReturn === true;
+  const [doubleStockChecked, setDoubleStockChecked] = useState(false);
 
   useEffect(() => {
     reset({
@@ -142,6 +153,9 @@ export function ReturnDisposeForm({
 
   const submit: SubmitHandler<DisposeFormValues> = (values) => {
     if (values.disposition === 'restock' && bundleBlocked) {
+      return;
+    }
+    if (doubleStockRisk && !doubleStockChecked) {
       return;
     }
     onSubmit({
@@ -249,6 +263,24 @@ export function ReturnDisposeForm({
             />
           ) : null}
 
+          {doubleStockRisk ? (
+            <Alert tone="warning" title={copy.doubleStockTitle}>
+              <p>
+                {interpolate(copy.doubleStockBody, {
+                  connection: restockTarget.connectionName ?? copy.doubleStockUnknownConnection,
+                })}
+              </p>
+              <label>
+                <input
+                  checked={doubleStockChecked}
+                  onChange={(event) => setDoubleStockChecked(event.target.checked)}
+                  type="checkbox"
+                />{' '}
+                {copy.doubleStockConfirm}
+              </label>
+            </Alert>
+          ) : null}
+
           {/* Stated up front, not discovered by submitting into a 409. */}
           {isOrphan ? <Alert tone="warning">{copy.orphanBlocked}</Alert> : null}
           {restockBlocked && !isOrphan ? (
@@ -265,7 +297,12 @@ export function ReturnDisposeForm({
         </FormField>
 
         <div className="return-custody-form__actions">
-          <Button disabled={disposition === 'restock' && bundleBlocked} type="submit">
+          <Button
+            disabled={
+              (disposition === 'restock' && bundleBlocked) || (doubleStockRisk && !doubleStockChecked)
+            }
+            type="submit"
+          >
             {pending ? copy.pending : copy.submit}
           </Button>
           <Button onClick={onCancel} tone="secondary" type="button">

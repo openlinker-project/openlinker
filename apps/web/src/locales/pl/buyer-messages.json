@@ -101,6 +101,7 @@
     "sendFailed": "Wiadomość nie została wysłana. Tekst został w polu. Spróbuj ponownie.",
     "sendVia": "Wyślij przez {channel}",
     "sending": "Wysyłanie…",
+    "system": "Komunikat kanału",
     "title": "Kontakt z kupującym",
     "tooManyFiles": "Limit plików: {count}. Usuń jeden, żeby wysłać.",
     "viewer": "Masz dostęp tylko do podglądu. Odpowiadać może operator lub administrator."
