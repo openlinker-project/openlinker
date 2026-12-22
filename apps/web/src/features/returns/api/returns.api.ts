@@ -35,6 +35,8 @@ import {
 import { RETURNS_MAX_LIMIT } from './returns.types';
 import type {
   CommissionClaimResult,
+  ComplaintItemReturn,
+  DecideComplaintInput,
   BundleRefundHint,
   BundleReturnPreview,
   ReturnOrderLineSuggestion,
@@ -261,6 +263,10 @@ export interface ReturnsApi {
    * `commissionClaimSupported` on the detail before offering it.
    */
   claimCommission: (returnId: string) => Promise<CommissionClaimResult>;
+  /** #4624 E4: whether the complaint item must come back. */
+  answerComplaintItemReturn: (returnId: string, input: { itemReturn: ComplaintItemReturn; message: string }) => Promise<void>;
+  decideComplaint: (returnId: string, input: DecideComplaintInput) => Promise<void>;
+  complaintRejectReasons: (returnId: string) => Promise<string[]>;
 
   /**
    * `POST /returns/:returnId/match-order` — attribute an orphan return to an
@@ -534,6 +540,27 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         { method: 'POST' }
       );
       return parseCommissionClaimResult(raw);
+    },
+
+    async answerComplaintItemReturn(returnId, input): Promise<void> {
+      await request<unknown>(`/returns/${encodeURIComponent(returnId)}/complaint/item-return`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    async decideComplaint(returnId, input): Promise<void> {
+      await request<unknown>(`/returns/${encodeURIComponent(returnId)}/complaint/decision`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    async complaintRejectReasons(returnId): Promise<string[]> {
+      const raw = await request<{ reasons?: unknown }>(
+        `/returns/${encodeURIComponent(returnId)}/complaint/reject-reasons`,
+      );
+      return Array.isArray(raw.reasons) ? raw.reasons.filter((r): r is string => typeof r === 'string') : [];
     },
 
     async authorize(returnId): Promise<AuthorizeReturnResult> {

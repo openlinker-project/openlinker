@@ -25,6 +25,7 @@ import {
   RETURN_BUCKET_VALUES,
   RETURN_ORIGIN_VALUES,
   type ReturnBucketCounts,
+  type ReturnComplaint,
   type ReturnListItem,
   type ReturnStageCounts,
 } from './returns.types';
@@ -43,6 +44,33 @@ import {
  * projection. Zeroes derive `awaiting_parcel`, which is the honest reading of
  * "this build was told nothing about its counters".
  */
+const complaintSchema = z
+  .object({
+    deadlineAt: z.string().nullish(),
+    deadlineEffect: z.string().nullish(),
+    customerWants: z.string().nullish(),
+    itemReturn: z.string().nullish(),
+    itemReturnAt: z.string().nullish(),
+    decision: z.string().nullish(),
+    decisionAt: z.string().nullish(),
+    decisionMessage: z.string().nullish(),
+  })
+  .nullish();
+
+function toComplaint(raw: z.infer<typeof complaintSchema>): ReturnComplaint | null {
+  if (raw === undefined || raw === null) return null;
+  return {
+    deadlineAt: raw.deadlineAt ?? null,
+    deadlineEffect: raw.deadlineEffect ?? null,
+    customerWants: raw.customerWants ?? null,
+    itemReturn: raw.itemReturn ?? null,
+    itemReturnAt: raw.itemReturnAt ?? null,
+    decision: raw.decision ?? null,
+    decisionAt: raw.decisionAt ?? null,
+    decisionMessage: raw.decisionMessage ?? null,
+  };
+}
+
 const returnCountersSchema = z.object({
   lineCount: z.number().nullish(),
   notReturnedLineCount: z.number().nullish(),
@@ -83,6 +111,8 @@ const returnListItemSchema = z.object({
   declinedAt: z.string().nullish(),
   closedAt: z.string().nullish(),
   sourceCancelledAt: z.string().nullish(),
+  kind: z.string().nullish(),
+  complaint: complaintSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
   counters: returnCountersSchema.nullish(),
@@ -251,6 +281,8 @@ export function parseReturnList(raw: unknown): ParsedReturnList {
       declinedAt: orNull(parsed.data.declinedAt),
       closedAt: orNull(parsed.data.closedAt),
       sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
+      kind: parsed.data.kind === 'complaint' ? 'complaint' : 'return',
+      complaint: toComplaint(parsed.data.complaint),
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,
       counters: {

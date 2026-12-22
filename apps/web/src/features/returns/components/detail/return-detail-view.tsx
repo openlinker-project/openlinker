@@ -23,6 +23,7 @@ import type { ReturnCorrectionProposalResult, ReturnDetail, ReturnLine } from '.
 import { useSettleReturn } from '../../hooks/use-settle-return';
 import { deriveReturnNowCard } from '../../lib/return-now-card';
 import { Thumb } from '../receive/receive-shared';
+import { ReturnComplaintCard } from './return-complaint-card';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -61,10 +62,12 @@ type Step = { label: string; meta: string; state: 'done' | 'now' | 'next' };
 export function ReturnDetailView(props: Props): ReactElement {
   const { detail, view, order } = props;
   const copy = useMessages('returns').page2;
+  const complaintCopy = useMessages('returns').complaint;
   const card = deriveReturnNowCard(detail);
   const channel = view?.channelName ?? copy.channelUnknown;
   const number = view?.displayNumber ?? detail.externalReturnId ?? detail.id;
-  const title = interpolate(card === 'request' ? copy.titleRequest : copy.title, { number });
+  const isComplaint = detail.kind === 'complaint';
+  const title = interpolate(isComplaint ? copy.titleComplaint : card === 'request' ? copy.titleRequest : copy.title, { number });
 
   return (
     <div className="rv">
@@ -92,7 +95,11 @@ export function ReturnDetailView(props: Props): ReactElement {
       </header>
       <div className="rv-page">
         <div className="rv-page__main">
-          <NowCard {...props} card={card} channel={channel} />
+          {isComplaint ? (
+            <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? null} canWrite={props.canWrite} />
+          ) : (
+            <NowCard {...props} card={card} channel={channel} />
+          )}
           {view?.reasonLabel || view?.buyerComment ? (
             <section className="rv-card rv-sec">
               <h2>{copy.reason.title}</h2>
@@ -109,7 +116,7 @@ export function ReturnDetailView(props: Props): ReactElement {
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
             <h2>{copy.steps.title}</h2>
-            <Steps items={buildSteps(props, card, channel, copy)} />
+            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps(props, card, channel, copy)} />
             <button type="button" className="rv-link rv-link--quiet" onClick={props.onOpenDetails}>
               {copy.steps.details}
             </button>
@@ -478,6 +485,51 @@ function buildSteps(
       }
     : { label: s.correction, meta: card === 'channel-refunded' ? s.now : s.correctionNext, state: card === 'channel-refunded' ? 'now' : 'next' };
   return [...steps, ...ordered, ...commission, correctionStep];
+}
+
+function buildComplaintSteps(
+  props: Props,
+  channel: string,
+  copy: ReturnType<typeof useMessages<'returns'>>['page2'],
+  ccopy: ReturnType<typeof useMessages<'returns'>>['complaint'],
+): Step[] {
+  const { detail } = props;
+  const c = detail.complaint ?? null;
+  const opened = detail.openedAt ?? detail.createdAt;
+  const steps: Step[] = [
+    {
+      label: copy.steps.opened,
+      meta: interpolate(detail.origin === 'operator_authored' ? copy.steps.openedOperator : copy.steps.openedChannel, { date: formatDayMonth(opened), channel }),
+      state: 'done',
+    },
+  ];
+  const decided = !!c?.decision;
+  if (detail.origin === 'source_ingested') {
+    steps.push(
+      c?.itemReturn
+        ? { label: ccopy.steps.itemReturn, meta: formatDayMonth(c.itemReturnAt ?? opened), state: 'done' }
+        : { label: ccopy.steps.itemReturn, meta: copy.steps.now, state: decided ? 'done' : 'now' },
+    );
+  }
+  if (c?.itemReturn && c.itemReturn !== 'not_required') {
+    const receivedAt = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+    steps.push(
+      receivedAt
+        ? { label: copy.steps.parcel, meta: formatDayMonth(receivedAt), state: 'done' }
+        : { label: copy.steps.parcelWaiting, meta: copy.steps.parcelPending, state: 'next' },
+    );
+  }
+  const due = c?.deadlineAt ? interpolate(ccopy.steps.decisionDue, { date: formatDayMonth(c.deadlineAt) }) : '';
+  steps.push(
+    decided
+      ? { label: ccopy.steps.decision, meta: formatDayMonth(c?.decisionAt ?? opened), state: 'done' }
+      : {
+          label: ccopy.steps.decision,
+          meta: due || copy.steps.now,
+          state: detail.origin === 'source_ingested' && !c?.itemReturn ? 'next' : 'now',
+        },
+  );
+  return steps;
 }
 
 function Steps({ items }: { items: Step[] }): ReactElement {

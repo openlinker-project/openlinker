@@ -36,6 +36,7 @@ import {
   RETURN_BUCKET_VALUES,
   RETURN_ORIGIN_VALUES,
   RETURN_RESTOCK_TARGET_STATUS_VALUES,
+  type ReturnComplaint,
   type ReturnDeclineAvailability,
   type ReturnDetail,
   type ReturnLine,
@@ -58,6 +59,33 @@ export class ReturnDetailUnreadableError extends Error {
     this.name = 'ReturnDetailUnreadableError';
     this.returnId = returnId;
   }
+}
+
+const complaintSchema = z
+  .object({
+    deadlineAt: z.string().nullish(),
+    deadlineEffect: z.string().nullish(),
+    customerWants: z.string().nullish(),
+    itemReturn: z.string().nullish(),
+    itemReturnAt: z.string().nullish(),
+    decision: z.string().nullish(),
+    decisionAt: z.string().nullish(),
+    decisionMessage: z.string().nullish(),
+  })
+  .nullish();
+
+function toComplaint(raw: z.infer<typeof complaintSchema>): ReturnComplaint | null {
+  if (raw === undefined || raw === null) return null;
+  return {
+    deadlineAt: raw.deadlineAt ?? null,
+    deadlineEffect: raw.deadlineEffect ?? null,
+    customerWants: raw.customerWants ?? null,
+    itemReturn: raw.itemReturn ?? null,
+    itemReturnAt: raw.itemReturnAt ?? null,
+    decision: raw.decision ?? null,
+    decisionAt: raw.decisionAt ?? null,
+    decisionMessage: raw.decisionMessage ?? null,
+  };
 }
 
 const returnLineSchema = z.object({
@@ -156,6 +184,8 @@ const returnDetailSchema = z.object({
   declinedAt: z.string().nullish(),
   closedAt: z.string().nullish(),
   sourceCancelledAt: z.string().nullish(),
+  kind: z.string().nullish(),
+  complaint: complaintSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
   lines: z.array(z.unknown()).nullish(),
@@ -332,6 +362,8 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     declinedAt: orNull(parsed.data.declinedAt),
     closedAt: orNull(parsed.data.closedAt),
     sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
+    kind: parsed.data.kind === 'complaint' ? 'complaint' : 'return',
+    complaint: toComplaint(parsed.data.complaint),
     createdAt: parsed.data.createdAt,
     updatedAt: parsed.data.updatedAt,
     // The server orders by `lineIndex`; this preserves that order rather than

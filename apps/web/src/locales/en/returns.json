@@ -35,6 +35,85 @@
     "sourceTitle": "Accept this request?",
     "title": "Give this the OK?"
   },
+  "complaint": {
+    "deadlineDeemed": "No answer by {date} means the complaint is accepted.",
+    "deadlineFromChannel": "{channel} sets the decision deadline.",
+    "decided": {
+      "body": "Decision sent {date}.",
+      "title": "Complaint decided: {decision}"
+    },
+    "decisionLabel": "Decision",
+    "decisionSent": "Decision sent.",
+    "decisionTitle": "Make a decision",
+    "decisions": {
+      "exchange": {
+        "hint": "The customer gets a new item.",
+        "label": "Exchange"
+      },
+      "partial_refund": {
+        "hint": "Part of the price is refunded. The item stays with the customer. Applies e.g. when the seller refused or failed to repair or exchange, or the defect is significant.",
+        "label": "Price reduction"
+      },
+      "refund": {
+        "hint": "The item does not go back on sale. Applies e.g. when the seller refused or failed to repair or exchange, or the defect is significant.",
+        "label": "Refund"
+      },
+      "reject": {
+        "hint": "The customer can appeal.",
+        "label": "Reject"
+      },
+      "repair": {
+        "hint": "The repaired item goes back to the customer.",
+        "label": "Repair"
+      }
+    },
+    "due": "by {date}, {days} days left",
+    "dueToday": "by {date}, deadline passed",
+    "itemReturn": {
+      "custom": {
+        "hint": "You describe it in a message",
+        "label": "Yes, another way",
+        "message": "Please send the item back. We will describe how in a separate message."
+      },
+      "free_label": {
+        "hint": "The buyer generates it",
+        "label": "Yes, free {channel} label",
+        "message": "Please send the item back. You can generate a free label in the complaint details."
+      },
+      "not_required": {
+        "hint": "Decision without the parcel",
+        "label": "No need to send it back",
+        "message": "The item does not need to come back. We will send our decision in a separate message."
+      },
+      "seller_label": {
+        "hint": "You send the label in a message",
+        "label": "Yes, our label",
+        "message": "Please send the item back. We will send the return label in a separate message."
+      }
+    },
+    "itemReturnAnswered": "Item: {answer}, sent {date}.",
+    "itemReturnSent": "Answer sent to the buyer.",
+    "itemReturnTitle": "Must the item come back?",
+    "messageLabel": "Message to the customer (required)",
+    "messagePlaceholder": "Write what the customer gets and when",
+    "messageRejectPlaceholder": "Write why you do not accept the complaint",
+    "partialAmount": "Refund amount ({currency})",
+    "quote": "“{text}”",
+    "sendDecision": "Send decision",
+    "sendToBuyer": "Send to the buyer",
+    "steps": {
+      "decision": "Decision",
+      "decisionDue": "By {date}",
+      "itemReturn": "Does the item come back"
+    },
+    "wants": {
+      "exchange": "an exchange",
+      "partial_refund": "a price reduction",
+      "refund": "a refund",
+      "repair": "a repair"
+    },
+    "wantsCite": "The customer asks for {wants}, {date}"
+  },
   "custody": {
     "dispose": {
       "action": "Dispose",
@@ -567,6 +646,7 @@
     "subNoOrder": "no order",
     "subOrder": "order",
     "title": "Return #{number}",
+    "titleComplaint": "Complaint #{number}",
     "titleRequest": "Return request #{number}"
   },
   "proposal": {

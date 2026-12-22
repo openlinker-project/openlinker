@@ -35,6 +35,85 @@
     "sourceTitle": "Zaakceptować zgłoszenie?",
     "title": "Zatwierdzić ten zwrot?"
   },
+  "complaint": {
+    "deadlineDeemed": "Brak odpowiedzi do {date} oznacza uznanie reklamacji.",
+    "deadlineFromChannel": "Termin decyzji podaje {channel}.",
+    "decided": {
+      "body": "Decyzja wysłana {date}.",
+      "title": "Reklamacja rozpatrzona: {decision}"
+    },
+    "decisionLabel": "Decyzja",
+    "decisionSent": "Decyzja wysłana.",
+    "decisionTitle": "Podejmij decyzję",
+    "decisions": {
+      "exchange": {
+        "hint": "Klient dostaje nowy egzemplarz.",
+        "label": "Wymiana"
+      },
+      "partial_refund": {
+        "hint": "Zwrot części ceny. Towar zostaje u klienta. Przysługuje m.in., gdy sprzedawca odmówił naprawy i wymiany, nie wykonał ich albo wada jest istotna.",
+        "label": "Obniżenie ceny"
+      },
+      "refund": {
+        "hint": "Towar nie wraca do sprzedaży. Przysługuje m.in., gdy sprzedawca odmówił naprawy i wymiany, nie wykonał ich albo wada jest istotna.",
+        "label": "Zwrot pieniędzy"
+      },
+      "reject": {
+        "hint": "Klient może się odwołać.",
+        "label": "Odrzucenie"
+      },
+      "repair": {
+        "hint": "Naprawiony towar wraca do klienta.",
+        "label": "Naprawa"
+      }
+    },
+    "due": "do {date}, za {days} dni",
+    "dueToday": "do {date}, termin minął",
+    "itemReturn": {
+      "custom": {
+        "hint": "Opiszesz w wiadomości",
+        "label": "Tak, inny sposób",
+        "message": "Prosimy o odesłanie towaru. Sposób wysyłki opiszemy w osobnej wiadomości."
+      },
+      "free_label": {
+        "hint": "Kupujący generuje ją sam",
+        "label": "Tak, darmowa etykieta {channel}",
+        "message": "Prosimy o odesłanie towaru. Darmową etykietę wygenerujesz w szczegółach reklamacji."
+      },
+      "not_required": {
+        "hint": "Decyzja bez paczki",
+        "label": "Nie musi wracać",
+        "message": "Towar nie musi wracać. Decyzję przekażemy w osobnej wiadomości."
+      },
+      "seller_label": {
+        "hint": "Wyślesz etykietę w wiadomości",
+        "label": "Tak, nasza etykieta",
+        "message": "Prosimy o odesłanie towaru. Etykietę zwrotną wyślemy w osobnej wiadomości."
+      }
+    },
+    "itemReturnAnswered": "Towar: {answer}, wysłane {date}.",
+    "itemReturnSent": "Odpowiedź wysłana do kupującego.",
+    "itemReturnTitle": "Czy towar ma wrócić?",
+    "messageLabel": "Wiadomość do klienta (wymagana)",
+    "messagePlaceholder": "Napisz, co klient dostanie i kiedy",
+    "messageRejectPlaceholder": "Napisz, dlaczego nie uznajesz reklamacji",
+    "partialAmount": "Kwota zwrotu ({currency})",
+    "quote": "„{text}”",
+    "sendDecision": "Wyślij decyzję",
+    "sendToBuyer": "Wyślij do kupującego",
+    "steps": {
+      "decision": "Decyzja",
+      "decisionDue": "Do {date}",
+      "itemReturn": "Czy towar wraca"
+    },
+    "wants": {
+      "exchange": "wymiany",
+      "partial_refund": "obniżenia ceny",
+      "refund": "zwrotu pieniędzy",
+      "repair": "naprawy"
+    },
+    "wantsCite": "Klient chce {wants}, {date}"
+  },
   "custody": {
     "dispose": {
       "action": "Rozdysponuj",
@@ -573,6 +652,7 @@
     "subNoOrder": "bez zamówienia",
     "subOrder": "zamówienie",
     "title": "Zwrot #{number}",
+    "titleComplaint": "Reklamacja #{number}",
     "titleRequest": "Zgłoszenie zwrotu #{number}"
   },
   "proposal": {

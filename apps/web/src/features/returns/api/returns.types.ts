@@ -96,6 +96,9 @@ export interface ReturnListItem {
   closedAt: string | null;
   /** #4624: when OpenLinker first saw the channel report the return cancelled. */
   sourceCancelledAt: string | null;
+  /** `complaint` for a defect claim (#4624 E4). Absent from an older API reads as `return`. */
+  kind?: 'return' | 'complaint';
+  complaint?: ReturnComplaint | null;
   createdAt: string;
   updatedAt: string;
   /** The rollup `deriveReturnStage` reads. See {@link ReturnCounters}. */
@@ -853,4 +856,28 @@ export interface CommissionClaimLineResult {
 export interface CommissionClaimResult {
   supported: boolean;
   lines: CommissionClaimLineResult[];
+}
+
+/** A complaint's state (#4624 E4). Vocabulary mirrors core's return-complaint.types. */
+export interface ReturnComplaint {
+  deadlineAt: string | null;
+  deadlineEffect: 'deemed-accepted' | 'channel-decides' | string | null;
+  customerWants: ComplaintRemedy | string | null;
+  itemReturn: ComplaintItemReturn | string | null;
+  itemReturnAt: string | null;
+  decision: ComplaintDecision | string | null;
+  decisionAt: string | null;
+  decisionMessage: string | null;
+}
+
+export type ComplaintRemedy = 'repair' | 'exchange' | 'refund' | 'partial_refund';
+export type ComplaintDecision = ComplaintRemedy | 'reject';
+export type ComplaintItemReturn = 'free_label' | 'seller_label' | 'custom' | 'not_required';
+
+export interface DecideComplaintInput {
+  decision: ComplaintDecision;
+  message: string;
+  partialRefundAmount?: string;
+  partialRefundCurrency?: string;
+  rejectReason?: string;
 }
