@@ -68,8 +68,9 @@
  * core-populated `cmd.variantGroup` (`OfferBuilderService` stamps it for a
  * sibling of a multi-variant product — #1065). Single/simple products omit it
  * and list ungrouped. The adapter MAPS the neutral `variantGroup` to Erli's wire
- * shape (`groupId` → `externalVariantGroup.id`; `attributes` field-for-field) —
- * no erli-named key lives in core. `externalVariantGroup.id` is BODY-ONLY: it is
+ * shape (`groupId` → `externalVariantGroup.id`; each axis → an
+ * `externalAttributes` entry the group references by index, after a leading
+ * `"thumbnail"`, #4626) — no erli-named key lives in core. `externalVariantGroup.id` is BODY-ONLY: it is
  * the parent product id (`ol_product_*`), a different shape from the variant id
  * the path pattern enforces, so it MUST never be routed through `productPath()`
  * or any path-building helper (#992 must not promote it to a path component).
@@ -1318,8 +1319,8 @@ export class ErliOfferManagerAdapter
     // axes become shop-source `externalAttributes` entries, and the group
     // references them by **index** — Erli's verified wire shape. There is NO
     // top-level `attributes` field (the API rejects one) and the group's own
-    // `attributes` (required, minItems 1) must be index integers, not name/value
-    // pairs. `groupId` is BODY-ONLY (it is the parent product id, never
+    // `attributes` (required, minItems 1) must be index integers, led by
+    // `"thumbnail"`, not name/value pairs. `groupId` is BODY-ONLY (it is the parent product id, never
     // path-validated). A sibling with no distinguishing axes lists ungrouped.
     const g = cmd.variantGroup;
     const grouped = g !== undefined && g.groupId.length > 0 && g.attributes.length > 0;

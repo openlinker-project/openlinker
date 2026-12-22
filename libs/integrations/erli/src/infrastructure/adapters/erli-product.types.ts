@@ -100,8 +100,8 @@ export interface ErliExternalAttribute {
 
 /**
  * Multi-variant grouping reference (#986). Erli's verified wire shape is
- * `{ id, source, attributes }` where `attributes` are **integer indexes** into
- * the product's `externalAttributes` array (for `source:"integration"`) — the
+ * `{ id, source, attributes }` where `attributes` are `"thumbnail"` followed by
+ * **integer indexes** into the product's `externalAttributes` array (for `source:"integration"`) — the
  * distinguishing axes that vary across siblings. `id` is the parent/base OL
  * product id shared by every sibling; Erli renders the siblings as ONE
  * buyer-facing listing. Single/simple products (or siblings with no
@@ -113,8 +113,8 @@ export interface ErliExternalAttribute {
 export interface ErliVariantGroupRef {
   id: string;
   source: 'integration' | 'marketplace';
-  /** `"thumbnail"` (vary by image) is allowed only as the first item (#4626). */
-  attributes: ['thumbnail', ...number[]] | number[];
+  /** The spec allows an index-only list too, but the seller panel cannot save one (#4626). */
+  attributes: ['thumbnail', ...number[]];
 }
 
 /**
