@@ -222,6 +222,19 @@ export class ReturnOrmEntity {
   @Column({ type: 'text', nullable: true })
   complaintDecisionMessage!: string | null;
 
+  /** #4624 E5: the replacement order of an exchange. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  exchangeConnectionId!: string | null;
+
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  exchangeExternalOrderId!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  exchangeRequestedAt!: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  exchangeCreatedAt!: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

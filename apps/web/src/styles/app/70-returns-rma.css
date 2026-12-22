@@ -619,3 +619,7 @@
 .rv-label-ready p { margin: 0; font-size: 0.875rem; }
 .rv-label-form { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
 .rv-label-form .rv-actions { justify-content: flex-end; }
+/* The hits sit inside a `.rv-lines li`; they must not inherit its row grid. */
+.rv-lines .rv-swap__hits li { display: block; padding: 0; background: none; border-radius: 0; }
+.rv-swap__hits--inline { position: static; box-shadow: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rv-swap__hits--inline button { width: auto; background: var(--bg-surface); }

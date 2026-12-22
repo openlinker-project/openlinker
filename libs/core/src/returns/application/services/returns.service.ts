@@ -159,6 +159,18 @@ export class ReturnsService implements IReturnsService {
     return { record, attributed: internalOrderId !== null };
   }
 
+  claimExchange(returnId: string, connectionId: string): Promise<boolean> {
+    return this.repository.claimExchange(returnId, connectionId);
+  }
+
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<void> {
+    return this.repository.recordExchangeCreated(returnId, externalOrderId);
+  }
+
+  releaseExchange(returnId: string): Promise<void> {
+    return this.repository.releaseExchange(returnId);
+  }
+
   async getReturn(id: string): Promise<ReturnRecord | null> {
     return this.repository.findById(id);
   }

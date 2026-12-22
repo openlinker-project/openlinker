@@ -36,6 +36,14 @@ import type {
 } from '@openlinker/core/fulfillment-authority';
 import type { ReturnComplaintState, ReturnKind } from '../types/return-complaint.types';
 
+/** #4624 E5: where the replacement order was made; `externalOrderId` null while it is being created. */
+export interface ReturnExchangeState {
+  connectionId: string;
+  externalOrderId: string | null;
+  requestedAt: Date;
+  createdAt: Date | null;
+}
+
 export class ReturnRecord {
   constructor(
     /** `ol_return_*` — see `ReturnRepository.create`. */
@@ -139,7 +147,9 @@ export class ReturnRecord {
     /** `complaint` when the buyer claims a defect (#4624 E4). */
     public readonly kind: ReturnKind = 'return',
     /** Deadline, remedy asked and the decision; null on a plain return. */
-    public readonly complaint: ReturnComplaintState | null = null
+    public readonly complaint: ReturnComplaintState | null = null,
+    /** #4624 E5: the replacement order of an exchange, once one was asked for. */
+    public readonly exchange: ReturnExchangeState | null = null
   ) {}
 
   /**

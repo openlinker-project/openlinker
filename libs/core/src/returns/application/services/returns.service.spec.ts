@@ -641,7 +641,7 @@ describe('ReturnsService', () => {
     it('should record a complaint with a 14-day deemed-accepted deadline (#4624 E4)', async () => {
       const before = Date.now();
       await service.recordReturn({ ...recordInput, complaint: { customerWants: 'exchange' } });
-      const arg = repository.create.mock.calls[0][0] as { complaint: { deadlineAt: Date; deadlineEffect: string; customerWants: string } };
+      const arg = (repository.create.mock.calls as unknown[][])[0][0] as { complaint: { deadlineAt: Date; deadlineEffect: string; customerWants: string } };
       expect(arg.complaint).toMatchObject({ deadlineEffect: 'deemed-accepted', customerWants: 'exchange' });
       const days = (arg.complaint.deadlineAt.getTime() - before) / 86_400_000;
       expect(days).toBeGreaterThanOrEqual(14);

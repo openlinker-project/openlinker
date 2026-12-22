@@ -26,6 +26,7 @@
 export * from './domain/types/return.types';
 export * from './domain/types/return-line.types';
 export { ReturnRecord } from './domain/entities/return-record.entity';
+export type { ReturnExchangeState } from './domain/entities/return-record.entity';
 export { ReturnLine } from './domain/entities/return-line.entity';
 export type {
   ReturnRepositoryPort,

@@ -325,6 +325,12 @@ export class ReturnListItemResponseDto {
   @ApiProperty({ type: ReturnComplaintDto, nullable: true, description: 'Null on a plain return.' })
   complaint!: ReturnComplaintDto | null;
 
+  @ApiProperty({
+    nullable: true,
+    description: '#4624 E5: the replacement order of an exchange; externalOrderId null while it is being created.',
+  })
+  exchange!: { connectionId: string; externalOrderId: string | null; requestedAt: string; createdAt: string | null } | null;
+
   @ApiProperty({ description: 'ISO 8601.' })
   createdAt!: string;
 

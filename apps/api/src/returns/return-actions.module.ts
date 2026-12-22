@@ -21,12 +21,14 @@ import { Module } from '@nestjs/common';
 import { OrdersModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
 import { ShippingModule } from '@openlinker/core/shipping';
+import { IntegrationsModule } from '../integrations/integrations.module';
 import { ReturnsModule } from '@openlinker/core/returns';
 import { ReturnActionsController } from './http/return-actions.controller';
 import { ReturnGiftsController } from './http/return-gifts.controller';
 import { ReturnWritesController } from './http/return-writes.controller';
 import { ReturnComplaintsController } from './http/return-complaints.controller';
 import { ReturnLabelController } from './http/return-label.controller';
+import { ReturnExchangeController } from './http/return-exchange.controller';
 import { ReturnPhotosController } from './http/return-photos.controller';
 
 @Module({
@@ -46,12 +48,15 @@ import { ReturnPhotosController } from './http/return-photos.controller';
     ProductsModule,
     // #4624 E5: the buyer's return label (core `ShippingModule`, acyclic here).
     ShippingModule,
+    // #4624 E5: the exchange creates its replacement order through the shop adapter.
+    IntegrationsModule,
   ],
   controllers: [
     ReturnActionsController,
     ReturnWritesController,
     ReturnComplaintsController,
     ReturnLabelController,
+    ReturnExchangeController,
     ReturnGiftsController,
     ReturnPhotosController,
   ],

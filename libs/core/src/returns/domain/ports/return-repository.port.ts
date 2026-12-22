@@ -372,6 +372,12 @@ export interface ReturnRepositoryPort {
 
   /** Undo a claim whose channel write failed, only while it is still ours. */
   releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void>;
+  /** #4624 E5: claim the one exchange a return may have; `false` when one was already asked for. */
+  claimExchange(id: string, connectionId: string): Promise<boolean>;
+  /** Record the replacement order's number at its destination. */
+  recordExchangeCreated(id: string, externalOrderId: string): Promise<void>;
+  /** Give the claim back after a create that failed (never after one that succeeded). */
+  releaseExchange(id: string): Promise<void>;
 
   /**
    * One page of returns worth re-reading at the source (#2330, pass 2).

@@ -99,6 +99,8 @@ export interface ReturnListItem {
   /** `complaint` for a defect claim (#4624 E4). Absent from an older API reads as `return`. */
   kind?: 'return' | 'complaint';
   complaint?: ReturnComplaint | null;
+  /** #4624 E5: the replacement order of an exchange. */
+  exchange?: { connectionId: string; externalOrderId: string | null; requestedAt: string; createdAt: string | null } | null;
   createdAt: string;
   updatedAt: string;
   /** The rollup `deriveReturnStage` reads. See {@link ReturnCounters}. */

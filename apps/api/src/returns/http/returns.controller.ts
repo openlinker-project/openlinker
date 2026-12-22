@@ -535,6 +535,14 @@ export class ReturnsController {
       sourceCancelledAt: this.toIso(record.sourceCancelledSeenAt ?? null),
       kind: record.kind ?? 'return',
       complaint: toComplaintDto(record),
+      exchange: record.exchange
+        ? {
+            connectionId: record.exchange.connectionId,
+            externalOrderId: record.exchange.externalOrderId,
+            requestedAt: record.exchange.requestedAt.toISOString(),
+            createdAt: record.exchange.createdAt?.toISOString() ?? null,
+          }
+        : null,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
       counters: this.toCountersDto(record),

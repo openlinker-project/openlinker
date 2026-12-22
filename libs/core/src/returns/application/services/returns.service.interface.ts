@@ -220,6 +220,16 @@ export interface IReturnsService {
   getReturn(id: string): Promise<ReturnRecord | null>;
 
   /**
+   * #4624 E5: claim the one exchange a return may have, before its replacement
+   * order is created; `false` when one was already asked for.
+   */
+  claimExchange(returnId: string, connectionId: string): Promise<boolean>;
+  /** The replacement order exists at its destination under this number. */
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<void>;
+  /** The create failed: free the claim for a retry. */
+  releaseExchange(returnId: string): Promise<void>;
+
+  /**
    * The source-assigned return numbers of these returns, keyed by return id
    * (#4416) - one batched header read, never a per-row `getReturn`. A return
    * without an external id maps to `null`; an unknown id is absent.

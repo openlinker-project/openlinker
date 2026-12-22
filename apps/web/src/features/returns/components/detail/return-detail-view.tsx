@@ -26,6 +26,11 @@ import { Thumb } from '../receive/receive-shared';
 import { ReturnComplaintCard } from './return-complaint-card';
 import { ReturnMessagesCard } from './return-messages-card';
 import { ReturnLabelBlock } from './return-label-block';
+import { ReturnSwapPicker, type SwapItem } from './return-swap-picker';
+import { useMutation } from '@tanstack/react-query';
+import { useApiClient } from '../../../../app/api/api-client-provider';
+import { useConnectionsQuery } from '../../../connections';
+import { Select } from '@openlinker/ui';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -263,6 +268,23 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   const [shipping, setShipping] = useState(true);
   const [commission, setCommission] = useState(detail.commissionClaimSupported === true);
   const currency = detail.orderCurrency ?? order?.currency ?? null;
+  const api = useApiClient();
+  const [mode, setMode] = useState<'money' | 'swap'>('money');
+  const [swapItems, setSwapItems] = useState<SwapItem[]>([]);
+  const [shop, setShop] = useState('');
+  const shops = (useConnectionsQuery(undefined, { enabled: props.canWrite }).data ?? []).filter((c) =>
+    c.enabledCapabilities.includes('OrderProcessorManager'),
+  );
+  const chosenShop = shop !== '' ? shop : shops.length === 1 ? shops[0].id : '';
+  const exchange = useMutation({
+    mutationFn: () =>
+      api.returns.createExchange(detail.id, {
+        connectionId: chosenShop,
+        items: swapItems.map((i) => ({ variantId: i.variantId, quantity: i.qty })),
+      }),
+  });
+  const swap = mode === 'swap';
+  const swapValue = swapItems.reduce((n, i) => n + i.price * i.qty, 0);
 
   const delivery = proposal?.proposal?.delivery;
   const shippingAmount =
@@ -274,10 +296,12 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     return { line, amount: unit === null ? null : unit * line.quantityReceived };
   });
   const goods = priced.every((p) => p.amount !== null) ? priced.reduce((n, p) => n + (p.amount ?? 0), 0) : null;
-  const total = goods === null ? null : goods + (shipping ? shippingAmount : 0);
+  const pricier = swap && goods !== null && swapValue > goods + 0.005;
+  const goodsBack = goods === null ? null : swap ? Math.max(0, goods - swapValue) : goods;
+  const total = goodsBack === null ? null : goodsBack + (shipping ? shippingAmount : 0);
   const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
 
-  const submit = (): void => {
+  const refund = (): void => {
     if (total === null || currency === null) return;
     settle.mutate(
       {
@@ -303,6 +327,16 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       },
     );
   };
+  const submit = (): void => {
+    if (!swap) return refund();
+    exchange.mutate(undefined, {
+      onSuccess: (made) => {
+        showToast({ tone: 'success', description: interpolate(copy.settle.exchangeDone, { number: made.externalOrderId }) });
+        if (total !== null && total > 0) refund();
+      },
+      onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+    });
+  };
 
   return (
     <section className="rv-card rv-now" aria-labelledby="rv-now-title">
@@ -315,11 +349,11 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       <div className="rv-settle">
         <SegmentedControl
           aria-label={copy.settle.modeLabel}
-          value="money"
-          onChange={() => undefined}
+          value={mode}
+          onChange={(v) => v !== 'voucher' && setMode(v)}
           options={[
             { value: 'money', label: copy.settle.money },
-            { value: 'swap', label: copy.settle.swap, disabled: true },
+            { value: 'swap', label: copy.settle.swap, disabled: detail.exchange != null },
             { value: 'voucher', label: copy.settle.voucher, disabled: true },
           ]}
         />
@@ -332,6 +366,11 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
             <span className="rv-lines__text">
               <b>{line.name ?? line.sku ?? ''}</b>
               <small>{lineState(line, copy)}</small>
+              {swap && currency !== null && line.id === priced[0]?.line.id ? (
+                chosenShop !== '' ? (
+                  <ReturnSwapPicker items={swapItems} setItems={setSwapItems} currency={currency} shopId={chosenShop} />
+                ) : null
+              ) : null}
             </span>
             <span className="rv-lines__amt">
               {amount === null || currency === null ? copy.settle.noPrice : formatAmount(amount, currency)}
@@ -354,6 +393,30 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
           </li>
         ) : null}
       </ul>
+      {swap && shops.length !== 1 ? (
+        <label className="rv-field">
+          <span>{copy.settle.exchangeShop}</span>
+          <Select value={shop} onChange={(e) => setShop(e.target.value)} aria-label={copy.settle.exchangeShop}>
+            <option value="">{shops.length === 0 ? copy.settle.exchangeNoShop : copy.settle.exchangeShopPick}</option>
+            {shops.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ) : null}
+      {swap && swapItems.length > 0 && !pricier && currency !== null ? (
+        <p className="rv-hint">
+          {interpolate(copy.settle.exchangeHint, {
+            items: swapItems.map((i) => `${i.name} × ${i.qty}`).join(', '),
+            value: formatAmount(swapValue, currency),
+          })}
+        </p>
+      ) : null}
+      {pricier && currency !== null && goods !== null ? (
+        <p className="rv-flag">{interpolate(copy.settle.exchangePricier, { amount: formatAmount(swapValue - goods, currency) })}</p>
+      ) : null}
       <footer className="rv-now__foot">
         <span className="rv-total">
           {copy.settle.total} <b>{total === null || currency === null ? copy.settle.noPrice : formatAmount(total, currency)}</b>
@@ -368,9 +431,21 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 {copy.settle.refuse}
               </Button>
             ) : null}
-            <Button tone="primary" disabled={total === null || currency === null || settle.isPending} onClick={submit}>
-              {settle.isPending
+            <Button
+              tone="primary"
+              disabled={
+                total === null ||
+                currency === null ||
+                settle.isPending ||
+                exchange.isPending ||
+                (swap && (swapItems.length === 0 || pricier || chosenShop === ''))
+              }
+              onClick={submit}
+            >
+              {settle.isPending || exchange.isPending
                 ? copy.settle.sending
+                : swap && total !== null && currency !== null
+                  ? interpolate(copy.settle.exchangeSubmit, { amount: formatAmount(total, currency) })
                 : props.refundsThroughChannel
                   ? interpolate(copy.settle.refundChannel, { channel })
                   : copy.settle.refundRecord}

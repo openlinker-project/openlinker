@@ -328,6 +328,7 @@
     "RETURN_CUSTODY_TRANSITION_REFUSED": "This return line is not in a state that allows this action.",
     "RETURN_DECLINE_INVALID": "The decline is missing information the marketplace needs. Check the reason and try again.",
     "RETURN_DECLINE_UNSUPPORTED": "The sales channel of this return does not allow declining it.",
+    "RETURN_EXCHANGE_REFUSED": "The exchange cannot be created.",
     "RETURN_LABEL_REFUSED": "The return label cannot be bought.",
     "RETURN_LINE_NOT_FOUND": "This return line no longer exists.",
     "RETURN_MATCH_REFUSED": "This return cannot be matched to this order.",

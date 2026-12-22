@@ -1370,25 +1370,50 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * truthful one.
    */
   async recordComplaintItemReturn(id: string, itemReturn: string, at: Date): Promise<boolean> {
-    const rows = (await this.dataSource.query(
+    const rows: unknown = (await this.dataSource.query(
       `UPDATE "returns" SET "itemReturn" = $2, "itemReturnAt" = $3, "updatedAt" = now()
        WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
       [id, itemReturn, at]
-    )) as unknown[][];
-    return Array.isArray(rows[0]) ? rows[0].length > 0 : rows.length > 0;
+    ));
+    return updatedSomething(rows);
   }
 
   async claimComplaintDecision(
     id: string,
     decision: { decision: string; message: string; at: Date }
   ): Promise<boolean> {
-    const rows = (await this.dataSource.query(
+    const rows: unknown = (await this.dataSource.query(
       `UPDATE "returns" SET "complaintDecision" = $2, "complaintDecisionMessage" = $3,
          "complaintDecisionAt" = $4, "updatedAt" = now()
        WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
       [id, decision.decision, decision.message, decision.at]
-    )) as unknown[][];
-    return Array.isArray(rows[0]) ? rows[0].length > 0 : rows.length > 0;
+    ));
+    return updatedSomething(rows);
+  }
+
+  async claimExchange(id: string, connectionId: string): Promise<boolean> {
+    const rows: unknown = (await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeConnectionId" = $2, "exchangeRequestedAt" = now(), "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeRequestedAt" IS NULL RETURNING "id"`,
+      [id, connectionId]
+    )) as unknown;
+    return updatedSomething(rows);
+  }
+
+  async recordExchangeCreated(id: string, externalOrderId: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeExternalOrderId" = $2, "exchangeCreatedAt" = now(), "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeCreatedAt" IS NULL`,
+      [id, externalOrderId]
+    );
+  }
+
+  async releaseExchange(id: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeConnectionId" = NULL, "exchangeRequestedAt" = NULL, "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeCreatedAt" IS NULL`,
+      [id]
+    );
   }
 
   async releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void> {
@@ -1572,6 +1597,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
             decision: readComplaintDecision(header.complaintDecision),
             decisionAt: header.complaintDecisionAt ?? null,
             decisionMessage: header.complaintDecisionMessage ?? null,
+          }
+        : null,
+      header.exchangeRequestedAt && header.exchangeConnectionId
+        ? {
+            connectionId: header.exchangeConnectionId,
+            externalOrderId: header.exchangeExternalOrderId ?? null,
+            requestedAt: header.exchangeRequestedAt,
+            createdAt: header.exchangeCreatedAt ?? null,
           }
         : null
     );
@@ -2241,4 +2274,11 @@ export class ReturnRepository implements ReturnRepositoryPort {
     this.logger.warn(`Unrecognised return reason "${rawReason}" — falling back to "other"`);
     return 'other';
   }
+}
+
+/** A raw `UPDATE ... RETURNING` answers `[rows, count]` on Postgres; either shape says whether a row changed. */
+function updatedSomething(rows: unknown): boolean {
+  if (!Array.isArray(rows)) return false;
+  const first: unknown = rows[0];
+  return Array.isArray(first) ? first.length > 0 : rows.length > 0;
 }

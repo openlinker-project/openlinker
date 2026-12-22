@@ -619,6 +619,13 @@
       "correctionIssued": "Korekta faktury wystawiona.",
       "correctionSent": "Korekta faktury wystawiona i wysłana e-mailem.",
       "done": "Zwrot pieniędzy zapisany.",
+      "exchangeDone": "Wymiana utworzona: zamówienie {number}.",
+      "exchangeHint": "Wymiana tworzy zamówienie na {items}, opłacone kwotą {value} ze zwrotu.",
+      "exchangeNoShop": "Brak sklepu, który tworzy zamówienia",
+      "exchangePricier": "Wymiana droższa od zwracanego towaru o {amount}. Zmniejsz wymianę albo ustal dopłatę z klientem.",
+      "exchangeShop": "Sklep, w którym powstanie zamówienie wymiany",
+      "exchangeShopPick": "Wybierz sklep",
+      "exchangeSubmit": "Utwórz wymianę i zwróć {amount}",
       "modeLabel": "Sposób rozliczenia",
       "money": "Zwrot pieniędzy",
       "noPrice": "Brak ceny",
@@ -879,6 +886,18 @@
       "needs_receiving": "Do przyjęcia",
       "orphans": "Niepowiązane"
     }
+  },
+  "swap": {
+    "label": "Wymiana na",
+    "less": "Mniej",
+    "more": "Więcej",
+    "products": "Produkty",
+    "qty": "Ilość: {name}",
+    "remove": "Usuń",
+    "search": "Dodaj produkt: nazwa, SKU albo EAN",
+    "searchLabel": "Dodaj produkt do wymiany",
+    "variants": "Warianty",
+    "whichVariant": "{name}: który wariant?"
   },
   "timeline": {
     "authorized": "Zwrot zatwierdzony",

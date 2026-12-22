@@ -613,6 +613,13 @@
       "correctionIssued": "Invoice correction issued.",
       "correctionSent": "Invoice correction issued and sent by e-mail.",
       "done": "Refund recorded.",
+      "exchangeDone": "Exchange created: order {number}.",
+      "exchangeHint": "The exchange creates an order for {items}, paid with {value} from the return.",
+      "exchangeNoShop": "No shop creates orders",
+      "exchangePricier": "The exchange costs {amount} more than the returned goods. Reduce it or agree an extra payment with the customer.",
+      "exchangeShop": "Shop that creates the exchange order",
+      "exchangeShopPick": "Choose a shop",
+      "exchangeSubmit": "Create exchange and refund {amount}",
       "modeLabel": "How to settle",
       "money": "Refund",
       "noPrice": "No price",
@@ -873,6 +880,18 @@
       "needs_receiving": "Needs receiving",
       "orphans": "Orphans"
     }
+  },
+  "swap": {
+    "label": "Exchange for",
+    "less": "Fewer",
+    "more": "More",
+    "products": "Products",
+    "qty": "Quantity: {name}",
+    "remove": "Remove",
+    "search": "Add a product: name, SKU or EAN",
+    "searchLabel": "Add a product to the exchange",
+    "variants": "Variants",
+    "whichVariant": "{name}: which variant?"
   },
   "timeline": {
     "authorized": "Return authorized",

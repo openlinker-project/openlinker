@@ -825,6 +825,7 @@ export const ApiErrorCodeValues = [
   /** The return cannot be authorized. params: `reason`. */
   'RETURN_AUTHORIZE_REFUSED',
   'RETURN_COMPLAINT_REFUSED',
+  'RETURN_EXCHANGE_REFUSED',
   'RETURN_LABEL_REFUSED',
   'RETURN_PHOTO_NOT_FOUND',
   'RETURN_PHOTO_REFUSED',

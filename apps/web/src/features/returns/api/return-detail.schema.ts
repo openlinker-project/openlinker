@@ -186,6 +186,9 @@ const returnDetailSchema = z.object({
   sourceCancelledAt: z.string().nullish(),
   kind: z.string().nullish(),
   complaint: complaintSchema,
+  exchange: z
+    .object({ connectionId: z.string(), externalOrderId: z.string().nullable(), requestedAt: z.string(), createdAt: z.string().nullable() })
+    .nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lines: z.array(z.unknown()).nullish(),
@@ -364,6 +367,7 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
     kind: parsed.data.kind === 'complaint' ? 'complaint' : 'return',
     complaint: toComplaint(parsed.data.complaint),
+    exchange: parsed.data.exchange ?? null,
     createdAt: parsed.data.createdAt,
     updatedAt: parsed.data.updatedAt,
     // The server orders by `lineIndex`; this preserves that order rather than
