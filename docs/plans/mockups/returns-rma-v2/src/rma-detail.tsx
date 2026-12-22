@@ -98,7 +98,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
           </ul>
           {swap && !pricier && items.length > 0 ? <p className="rv-hint">{`Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} ze zwrotu.`}</p> : null}
           {pricier && <p className="rv-flag">Wymiana droższa od zwracanego towaru o {zl(-diff)}. Klient dopłaca różnicę.</p>}
-          {!swap && <p className="rv-hint">{`Kliknięcie wysyła zwrot ${total} do Allegro, a Allegro oddaje pieniądze kupującemu. Potem OpenLinker wystawia korektę faktury.`}</p>}
+          {!swap && <p className="rv-hint">{`Kliknięcie wysyła zwrot ${total} do Allegro, a Allegro oddaje pieniądze kupującemu.`}</p>}
           <footer className="rv-now__foot">
             <span className="rv-total">Do zwrotu <b>{total}</b></span>
             <div className="rv-actions">

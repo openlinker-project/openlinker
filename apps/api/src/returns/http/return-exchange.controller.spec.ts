@@ -79,6 +79,7 @@ describe('ReturnExchangeController (#4624 E5)', () => {
     expect(result.topUp).toBeGreaterThan(0);
     expect(adapter.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({
+        status: 'pending',
         paymentStatus: 'awaiting',
         metadata: expect.objectContaining({ buyerTopUp: result.topUp }),
       }),

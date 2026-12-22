@@ -153,7 +153,8 @@ export class ReturnExchangeController {
       // does) must not hand the second the first's order. Deterministic, so a
       // retry of the same exchange still finds its own order.
       orderNumber: `${order.orderNumber ?? order.id}-W${returnId.slice(-4).toUpperCase()}`,
-      status: 'processing',
+      // An order still owed money is pending: a shop picks its order state from the status, not the payment flag.
+      status: topUp > 0 ? 'pending' : 'processing',
       items,
       ...(order.customerId ? { customerId: order.customerId } : {}),
       totals: { subtotal: value, tax: 0, shipping: 0, total: value, currency, taxTreatment: 'inclusive' },
