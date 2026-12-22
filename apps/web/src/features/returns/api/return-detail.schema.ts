@@ -182,6 +182,10 @@ const returnDetailSchema = z.object({
   openedAt: z.string().nullish(),
   authorizedAt: z.string().nullish(),
   declinedAt: z.string().nullish(),
+  // What the operator sent with a refusal made in OpenLinker (#4624); absent for one made in the channel.
+  decline: z
+    .object({ reasonCode: z.string(), reason: z.string().nullable(), comment: z.string().nullable() })
+    .nullish(),
   closedAt: z.string().nullish(),
   sourceCancelledAt: z.string().nullish(),
   kind: z.string().nullish(),
@@ -363,6 +367,7 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     openedAt: orNull(parsed.data.openedAt),
     authorizedAt: orNull(parsed.data.authorizedAt),
     declinedAt: orNull(parsed.data.declinedAt),
+    decline: parsed.data.decline ?? null,
     closedAt: orNull(parsed.data.closedAt),
     sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
     kind: parsed.data.kind === 'complaint' ? 'complaint' : 'return',
