@@ -119,14 +119,13 @@
 .rv-state--error h2 { color: var(--status-error-fg); }
 
 /* ---------- receiving: switcher ---------- */
-.rv--receive { --rv-top: 51px; --rv-sw-h: 80px; }
+.rv--receive { --rv-top: 51px; }
 /* The parcel switcher and the parcel card stay in view however far the check list scrolls. The band carries the
    shell colour so content passing under it reads as going under the top bar. */
 .rv-sw {
-  position: sticky; top: var(--rv-top); z-index: 9;
+  /* Scrolls with the page and has no fill of its own: a band in the shell colour cut across the page background. */
+  position: relative; z-index: 9;
   display: flex; align-items: center; gap: var(--space-1);
-  margin-block: calc(var(--space-3) * -1 - var(--space-2)) calc(var(--space-3) * -1); padding-block: calc(var(--space-3) + var(--space-2)) var(--space-3);
-  background: var(--bg-shell);
 }
 .rv-sw__nav {
   display: grid; place-items: center; width: 40px; height: 40px; flex: none;
@@ -247,8 +246,8 @@
 .rv-unit__foot .button:disabled { opacity: 1; background: var(--bg-muted); border-color: transparent; color: var(--text-secondary); box-shadow: none; cursor: not-allowed; }
 
 .rv-box {
-  position: sticky; top: calc(var(--rv-top) + var(--rv-sw-h) + var(--space-3)); padding: var(--space-5);
-  max-height: calc(100dvh - var(--rv-top) - var(--rv-sw-h) - var(--space-3) * 2); overflow-y: auto; overscroll-behavior: contain;
+  position: sticky; top: calc(var(--rv-top) + var(--space-3)); padding: var(--space-5);
+  max-height: calc(100dvh - var(--rv-top) - var(--space-3) * 2); overflow-y: auto; overscroll-behavior: contain;
 }
 .rv-box__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .rv-box__head h2 { margin-right: auto; }
