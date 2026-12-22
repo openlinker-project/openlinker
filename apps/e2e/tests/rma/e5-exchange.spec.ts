@@ -15,7 +15,12 @@ import { expect, test } from '../../src/fixtures/test';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl } from '../../src/support/rma-ol';
 import { PrestashopWebserviceClient } from '../../src/api/prestashop-webservice';
-import { createPsReturn, waitForPsReturn } from '../../src/support/rma-ps-flow';
+import {
+  createPsOrder,
+  createPsReturn,
+  psOrderInOl,
+  waitForPsReturn,
+} from '../../src/support/rma-ps-flow';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 
 interface Detail {
@@ -40,25 +45,13 @@ test.describe('RMA E5 exchange', () => {
       pass: env.adminPass,
     });
     const psId = await ol.connectionId('prestashop');
-    // A fresh return on PrestaShop order 8 (the mug, 60,27 zł gross), received:
-    // the swap below is a cheaper soap, so the difference has room to refund.
-    const ps = await createPsReturn(Number(process.env.E2E_RMA_PS_EXCHANGE_ORDER ?? 8), 1);
+    // A fresh order each run (the mug, 60,27 zł gross), returned and received: the
+    // swap below is a cheaper soap, so the difference has room to refund.
+    const order = await createPsOrder(Number(process.env.E2E_RMA_PS_EXCHANGE_ORDER ?? 8));
+    await psOrderInOl(ol, jobs, psId, order.reference);
+    const ps = await createPsReturn(order.id, 1);
     const returnId = await waitForPsReturn(ol, jobs, psId, ps.id);
     const fresh = await ol.get<Detail>(`/returns/${returnId}`);
-    // Every run refunds part of the same sandbox order. Once earlier runs used up
-    // its total, OpenLinker rightly refuses the difference (refund_ceiling_exceeded).
-    const order = await ol.get<{ orderSnapshot: { totals: { total: number } } }>(
-      `/orders/${fresh.internalOrderId}`
-    );
-    const earlier = await ol.get<Array<{ amount: string }>>(
-      `/orders/${fresh.internalOrderId}/refunds`
-    );
-    const headroom =
-      order.orderSnapshot.totals.total - earlier.reduce((n, r) => n + Number(r.amount), 0);
-    test.skip(
-      headroom < 31.27,
-      `order ${fresh.internalOrderId} has ${headroom.toFixed(2)} PLN left to refund on this stack; the exchange needs a fresh order`
-    );
     const lineId = fresh.lines[0]?.id ?? '';
     const received = await ol.post(`/returns/${returnId}/lines/${lineId}/receive`, { quantity: 1 });
     expect(received.status, JSON.stringify(received.body)).toBeLessThan(300);

@@ -22,6 +22,7 @@ import {
   type CorrectionPreview,
 } from '../../src/support/rma-shoper-flow';
 import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
+import { createPsOrder, psOrderInOl } from '../../src/support/rma-ps-flow';
 
 const RMA = process.env.E2E_RMA === '1';
 const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
@@ -273,27 +274,27 @@ test.describe('RMA E0 regressions (#4624)', () => {
     });
   });
 
-  test('E0-7 inFakt: a 4xx names the fields inFakt refused', async ({ page, env }, testInfo) => {
+  test('E0-7 inFakt: a 4xx names the fields inFakt refused', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
       pass: env.adminPass,
     });
     const connectionId = await ol.connectionId('infakt');
-    // PrestaShop order #7: its product carries a 0% rate, which inFakt refuses without an exemption reason.
-    const orderId =
-      process.env.E2E_RMA_INFAKT_REJECTED_ORDER ?? 'ol_order_525dba40bb5148388417de92893ba8fb';
+    // A fresh PrestaShop order for a product with no tax rule (PrestaShop "No tax"):
+    // its 0% rate is what inFakt refuses without an exemption reason.
+    const psId = await ol.connectionId('prestashop');
+    const fresh = await createPsOrder(7, { productId: 20, attributeId: 0 });
+    const orderId = await psOrderInOl(ol, jobs, psId, fresh.reference);
 
     const issued = await ol.post<{ message?: string; failureCode?: string }>('/invoices', {
       connectionId,
       orderId,
       idempotencyKey: `rma-e2e-e0-7-${Date.now()}`,
     });
-    // The order is real sandbox data: once inFakt accepts it (a rate fixed, an
-    // invoice already there) the refusal cannot be reproduced on this stack.
-    test.skip(
-      issued.status === 201 || issued.status === 409,
-      `inFakt accepted order ${orderId} now (HTTP ${issued.status}: invoiced on this or an earlier run); the refusal path needs a fresh refused order`
-    );
     expect(issued.status).toBe(422);
     expect(issued.body.message).toMatch(/^inFakt refused these fields: /);
 
