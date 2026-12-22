@@ -173,6 +173,30 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
     });
   });
 
+  it('should name the bundle product on a component line, but not on a multipack of the same product', async () => {
+    const bundle = { id: 'bundle-1', productId: 'ol_product_bundle', quantity: 1, price: 30 };
+    const pack = { id: 'pack-1', productId: 'ol_product_1', quantity: 1, price: 30 };
+    orderRecords.getOrderRecord.mockResolvedValue({
+      ...record,
+      orderItems: [bundle, pack, orderItems[2]],
+      physicalItems: [
+        { ...orderItems[0], parentLineId: 'pack-1' },
+        { ...orderItems[1], parentLineId: 'bundle-1' },
+        orderItems[2],
+      ],
+    });
+
+    await handler.execute(job());
+
+    const call = (
+      saleDecrements.decrementForWork.mock.calls as [{ lines: { orderLineId: string; bundleProductId?: string }[] }][]
+    )[0][0];
+    expect(call.lines.find((l) => l.orderLineId === 'line-1')).not.toHaveProperty('bundleProductId');
+    expect(call.lines.find((l) => l.orderLineId === 'line-2')).toMatchObject({
+      bundleProductId: 'ol_product_bundle',
+    });
+  });
+
   it('should clear the order attention state when nothing needs attention', async () => {
     await handler.execute(job());
 

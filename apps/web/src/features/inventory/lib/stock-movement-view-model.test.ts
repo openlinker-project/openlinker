@@ -79,6 +79,7 @@ describe('describeMovement', () => {
     expect(describeMovement(row(), ctx)).toBe('Sold in order #11');
     expect(describeMovement(row({ reason: 'master_sync' }), ctx)).toBe('Changed in Shoper');
     expect(describeMovement(row({ reason: 'master_sync', quantityBefore: null }), ctx)).toBe('First count from Shoper');
+    expect(describeMovement(row({ reason: 'bundle_stock' }), ctx)).toBe('OpenLinker set the bundle stock in Shoper');
     expect(describeMovement(row({ kind: 'reservation', reason: null, status: 'held' }), ctx)).toBe('Held for order #11');
     expect(
       describeMovement(row({ reason: 'manual_correction', actorName: 'Ola', operatorReason: 'damaged' }), ctx),
