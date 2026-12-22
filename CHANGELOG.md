@@ -12,6 +12,24 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.25.0](https://github.com/openlinker-project/openlinker/compare/v0.24.0...v0.25.0) (2026-12-22)
+
+
+### Features
+
+* **buyer-messages:** buyer messages from every channel in one inbox, on the order and on the orders list ([#4584](https://github.com/openlinker-project/openlinker/issues/4584)) ([2656917](https://github.com/openlinker-project/openlinker/commit/265691763ce24fab5712433033d87b9783408d0a))
+* **mailer:** a mailbox per shop, picked per connection by automation rules ([#4596](https://github.com/openlinker-project/openlinker/issues/4596)) ([c833ce2](https://github.com/openlinker-project/openlinker/commit/c833ce2f172dd431af4515b73b92c7ca192b778e))
+* **orders:** payment kinds - say what each channel payment means, from Orders ([#4311](https://github.com/openlinker-project/openlinker/issues/4311)) ([5a5e872](https://github.com/openlinker-project/openlinker/commit/5a5e872b77443134ae256b79c82e71d83bd8d4f1))
+* **returns:** returns and complaints end to end across channels ([#4624](https://github.com/openlinker-project/openlinker/issues/4624)) ([#4625](https://github.com/openlinker-project/openlinker/issues/4625)) ([c3eda41](https://github.com/openlinker-project/openlinker/commit/c3eda41fd7658a765decda965a65d9260f9b594b))
+* **shipping:** courier pickup - book the courier, hand parcels over, keep the protocol ([#4603](https://github.com/openlinker-project/openlinker/issues/4603)) ([10b6811](https://github.com/openlinker-project/openlinker/commit/10b681119f95d09af177e664d5627de040fa8e93))
+
+
+### Bug Fixes
+
+* **erli:** lead variant groups with "thumbnail" so the seller panel can save them ([#4627](https://github.com/openlinker-project/openlinker/issues/4627)) ([1dd6e0d](https://github.com/openlinker-project/openlinker/commit/1dd6e0d6c7959b7d126d527ed528545bca3c9079))
+* **inventory:** keep component and bundle stock right for bundles sold under their own SKU ([#4573](https://github.com/openlinker-project/openlinker/issues/4573)) ([3cd866b](https://github.com/openlinker-project/openlinker/commit/3cd866bec523800c3f5d84d08a0821f36900292a))
+* **web:** sidebar scroll arrows and labels animate without shifting the menu ([#4606](https://github.com/openlinker-project/openlinker/issues/4606)) ([8ea9f86](https://github.com/openlinker-project/openlinker/commit/8ea9f8698dab748349a342183628eee4ae1db204))
+
 ## [0.24.0](https://github.com/openlinker-project/openlinker/compare/v0.23.0...v0.24.0) (2026-12-16)
 
 
