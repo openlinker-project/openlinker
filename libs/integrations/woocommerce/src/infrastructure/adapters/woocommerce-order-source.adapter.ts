@@ -290,7 +290,7 @@ export class WooCommerceOrderSourceAdapter
       );
     } catch (error) {
       if (error instanceof WooCommerceHttpResponseException && error.statusCode >= 400 && error.statusCode < 500) {
-        throw new BuyerMessageRefusedError('channel-refused', error.message);
+        throw new BuyerMessageRefusedError('channel-refused', error.shopMessage ?? null);
       }
       throw error;
     }

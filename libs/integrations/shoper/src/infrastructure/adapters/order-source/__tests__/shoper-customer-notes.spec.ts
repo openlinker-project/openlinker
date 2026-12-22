@@ -1,6 +1,7 @@
 import { BuyerMessageRefusedError } from '@openlinker/core/buyer-messages';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 
+import { ShoperApiError } from '../../../../domain/exceptions/shoper-api.error';
 import type { ShoperHttpClient } from '../../../http/shoper-http-client';
 import type { ShoperOrderReferenceProvider } from '../../../shop-context/shoper-order-reference.provider';
 import type { ShoperShopContextProvider } from '../../../shop-context/shoper-shop-context.provider';
@@ -44,6 +45,16 @@ describe('Shoper customer notes', () => {
     await adapter({ put }).writeOrderCustomerNote({ externalOrderId: '5', text: 'Nowa uwaga' });
     expect(put).toHaveBeenCalledWith('/orders/5', { notes_pub: 'Nowa uwaga' });
   });
+
+  it.each([['Notatka jest za długa'], [undefined]])(
+    "should pass on only the shop's own words when it refuses the note (%s)",
+    async (description) => {
+      const put = jest.fn().mockRejectedValue(new ShoperApiError(400, 'invalid_request', description));
+      await expect(
+        adapter({ put }).writeOrderCustomerNote({ externalOrderId: '5', text: 'a' })
+      ).rejects.toMatchObject({ reason: 'channel-refused', providerMessage: description ?? null });
+    }
+  );
 
   it('should refuse an id that is not a Shoper order id', async () => {
     await expect(

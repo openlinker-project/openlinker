@@ -118,6 +118,14 @@ describe('AllegroBuyerMessaging', () => {
     expect((err as BuyerMessageRefusedError).providerMessage).toBe('Przekroczono limit wiadomości.');
   });
 
+  it('should carry no text when Allegro gives none', async () => {
+    const http = client();
+    http.post.mockRejectedValue(new AllegroApiException('Allegro API returned HTTP 422', 422, '{}', '/x', []));
+    await expect(
+      new AllegroBuyerMessaging('c1', http, 'sandbox').replyToBuyer({ externalThreadId: 't1', kind: 'conversation', text: 'Tak', files: [] })
+    ).rejects.toMatchObject({ reason: 'channel-refused', providerMessage: null });
+  });
+
   it('should declare and upload each file before posting a reply that references them', async () => {
     const http = client();
     http.post.mockImplementation((path: string) =>

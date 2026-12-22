@@ -26,10 +26,10 @@ export interface BuyerMessageThreadRepositoryPort {
   countUnreadForOrder(internalOrderId: string): Promise<number>;
   /**
    * The channel order ids of a connection's threads stored before their order
-   * was imported (`internalOrderId` NULL), with a message since `since`, most
-   * recent first.
+   * was imported (`internalOrderId` NULL), with a message since `since`, in id
+   * order from after `after` (`''` starts from the first one).
    */
-  findOrphanOrderIds(connectionId: string, since: Date, limit: number): Promise<string[]>;
+  findOrphanOrderIds(connectionId: string, since: Date, limit: number, after: string): Promise<string[]>;
   /** Link every orphan thread of this channel order to the order; returns how many were linked. */
   linkOrder(connectionId: string, externalOrderId: string, internalOrderId: string): Promise<number>;
 }

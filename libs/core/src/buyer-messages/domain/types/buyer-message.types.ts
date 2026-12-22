@@ -26,6 +26,8 @@ export const BUYER_MESSAGES_WATERMARK_KEY = 'buyerMessages.watermark';
  * is open.
  */
 export const BUYER_MESSAGES_SWEEP_KEY = 'buyerMessages.sweep';
+/** The last channel order id the orphan lookup reached; empty when it starts from the first one. */
+export const BUYER_MESSAGES_ORPHAN_AFTER_KEY = 'buyerMessages.orphanAfter';
 export const BUYER_MESSAGES_POLL_JOB_TYPE = 'marketplace.buyerMessages.poll';
 
 /** A plain conversation, or a claim (Allegro `/sale/issues`, `POST_PURCHASE_ISSUE`). */

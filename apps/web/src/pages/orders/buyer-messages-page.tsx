@@ -32,6 +32,7 @@ import {
 import {
   BuyerThreadCard,
   useBuyerInboxQuery,
+  useOpenBuyerThreadQuery,
   type BuyerContactCapabilities,
   type BuyerInboxFilter,
 } from '../../features/buyer-messages';
@@ -81,6 +82,9 @@ export function BuyerMessagesPage(): ReactElement {
     offset,
   });
 
+  // Shared with the pane's own read, so it costs no second request.
+  const openedThread = useOpenBuyerThreadQuery(selected);
+
   const connections = query.data?.connections ?? [];
   const capsById = new Map(connections.map((c) => [c.connectionId, c]));
   const label = (c: BuyerContactCapabilities): string =>
@@ -101,7 +105,12 @@ export function BuyerMessagesPage(): ReactElement {
           : copy.capsNone;
 
   const items = query.data?.items ?? [];
-  const row = items.find((t) => t.id === selected) ?? items[0] ?? null;
+  // The opened thread stays in the pane when it leaves the list: marked read, it
+  // drops out of the Unread filter. The first row is only a preview.
+  const preview = selected === null || openedThread.isError ? (items[0] ?? null) : null;
+  const row =
+    items.find((t) => t.id === selected) ??
+    (openedThread.data ? { ...openedThread.data.record, orderNumber: null } : preview);
   const chosenCaps = connectionId ? capsById.get(connectionId) : undefined;
 
   let list: ReactElement;
@@ -299,6 +308,7 @@ export function BuyerMessagesPage(): ReactElement {
                   caps={rowCaps}
                   channel={label(rowCaps)}
                   orderLabel={row.orderNumber ?? row.externalOrderId}
+                  openedByOperator={row.id === selected}
                 />
               </div>
             ) : (

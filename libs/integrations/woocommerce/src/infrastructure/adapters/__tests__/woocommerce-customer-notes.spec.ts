@@ -34,12 +34,19 @@ describe('WooCommerce customer notes', () => {
     });
   });
 
-  it('should report a refusal from the shop', async () => {
-    const post = jest
-      .fn()
-      .mockRejectedValue(new WooCommerceHttpResponseException(400, 'Invalid note'));
-    await expect(
-      adapter({ post }).writeOrderCustomerNote({ externalOrderId: '15', text: 'x' })
-    ).rejects.toBeInstanceOf(BuyerMessageRefusedError);
-  });
+  it.each([['Nieprawidłowa notatka'], [undefined]])(
+    "should report a refusal with only the shop's own words (%s)",
+    async (shopMessage) => {
+      const post = jest
+        .fn()
+        .mockRejectedValue(
+          new WooCommerceHttpResponseException(400, 'WooCommerce returned HTTP 400: https://shop.example/x', 'code', shopMessage)
+        );
+      const err: unknown = await adapter({ post })
+        .writeOrderCustomerNote({ externalOrderId: '15', text: 'x' })
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(BuyerMessageRefusedError);
+      expect(err).toMatchObject({ reason: 'channel-refused', providerMessage: shopMessage ?? null });
+    }
+  );
 });
