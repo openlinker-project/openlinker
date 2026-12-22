@@ -341,8 +341,8 @@ export function CreateDialog({ go }: { go: Go }): ReactElement {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) go('list'); }}>
       <DialogContent className="rv-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <DialogTitle>Nowy zwrot</DialogTitle>
-        <DialogDescription>Zamówienie <span className="rv-mono">#1088</span>, Piotr Zieliński, Shoper</DialogDescription>
+        <DialogTitle>{kind === 'return' ? 'Nowy zwrot' : 'Nowa reklamacja'}</DialogTitle>
+        <DialogDescription>Zamówienie <span className="rv-mono">#1088</span>, Piotr Zieliński, Shoper <button type="button" className="rv-link rv-link--quiet">Zmień</button></DialogDescription>
         <div className="rv-field">
           <span>Rodzaj</span>
           <NewPin n={8} />
@@ -368,6 +368,7 @@ export function CreateDialog({ go }: { go: Go }): ReactElement {
           { value: 'self', label: 'Klient wyśle sam' },
           { value: 'none', label: 'Nie musi odsyłać' },
         ]} />
+        {how === 'inpost' && <div className="rv-field"><Input aria-label="Paczkomat sklepu, np. WAW01M" placeholder="Paczkomat sklepu, np. WAW01M" defaultValue="WAW01M" /></div>}
         {kind === 'complaint' && <p className="rv-hint">Termin odpowiedzi: 14 dni.</p>}
         <DialogFooter>
           <Button tone="ghost" onClick={() => go('list')}>Anuluj</Button>

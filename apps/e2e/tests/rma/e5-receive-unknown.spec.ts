@@ -31,13 +31,20 @@ test.describe('RMA E5 parcel on no list', () => {
   }, testInfo) => {
     test.setTimeout(180_000);
     await page.addInitScript(() => window.localStorage.setItem('openlinker.locale', 'pl'));
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
 
     await page.goto(`${env.webUrl}/returns/receive`);
     await page.locator('.rv-sw__pick').click();
     await page.getByRole('button', { name: 'Przyszła paczka, której nie ma na liście' }).click();
-    await expect(page.getByRole('heading', { name: 'Do którego zamówienia należy paczka?' })).toBeVisible();
-    await page.getByRole('textbox', { name: 'Nazwisko, e-mail albo numer zamówienia' }).fill(ORDER_NUMBER);
+    await expect(
+      page.getByRole('heading', { name: 'Do którego zamówienia należy paczka?' })
+    ).toBeVisible();
+    await page
+      .getByRole('textbox', { name: 'Nazwisko, e-mail albo numer zamówienia' })
+      .fill(ORDER_NUMBER);
     const hit = page.locator('.rv-hits li', { hasText: `#${ORDER_NUMBER}` });
     await expect(hit).toBeVisible({ timeout: 15_000 });
     await hit.getByRole('button', { name: 'Wybierz' }).click();

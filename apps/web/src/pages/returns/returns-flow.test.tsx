@@ -141,9 +141,19 @@ describe('returns flows (#3078/#3086)', () => {
     apiClient.returns.list = vi.fn(async (filters: { bucket?: string } = {}) =>
       listResult(filters.bucket === 'orphan' ? [] : items),
     ) as unknown as typeof apiClient.returns.list;
-    apiClient.orders.list = vi
-      .fn()
-      .mockResolvedValue({ items: [order()], total: 1, limit: 20, offset: 0 }) as unknown as typeof apiClient.orders.list;
+    apiClient.orders.listRows = vi.fn().mockResolvedValue({
+      items: [
+        order({
+          orderSnapshot: {
+            orderNumber: '1001',
+            shippingAddress: { firstName: 'Ola', lastName: 'Nowak', address1: 'Długa 1', city: 'Kraków', postalCode: '31-147', country: 'PL' },
+            items: [{ id: 'i1', sku: 'MUG-CER-01', name: 'Ceramic mug', quantity: 1, price: 30 }],
+          },
+        }),
+      ],
+      limit: 6,
+      offset: 0,
+    }) as unknown as typeof apiClient.orders.listRows;
     apiClient.connections.list = vi.fn().mockResolvedValue([connection()]) as unknown as typeof apiClient.connections.list;
     apiClient.returns.record = vi.fn(async (input) => {
       const recorded = listItem({
@@ -180,15 +190,11 @@ describe('returns flows (#3078/#3086)', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: RECORD_RETURN_DIALOG_COPY.triggerLabel }),
     );
-    await userEvent.type(await screen.findByLabelText(RECORD_RETURN_DIALOG_COPY.orderFieldLabel), 'ol_order_1');
-    await userEvent.selectOptions(
-      screen.getByLabelText(RECORD_RETURN_DIALOG_COPY.connectionFieldLabel),
-      'conn_1',
-    );
-    // Required (#3284): a line recorded without one can never be restocked.
-    await userEvent.type(screen.getByLabelText(RECORD_RETURN_DIALOG_COPY.skuFieldLabel), 'MUG-CER-01');
-    await userEvent.type(screen.getByLabelText(RECORD_RETURN_DIALOG_COPY.itemFieldLabel), 'Ceramic mug');
-    await userEvent.selectOptions(screen.getByLabelText(RECORD_RETURN_DIALOG_COPY.reasonFieldLabel), 'withdrawal');
+    await userEvent.type(await screen.findByRole('textbox', { name: RECORD_RETURN_DIALOG_COPY.searchLabel }), '1001');
+    await userEvent.click(await screen.findByRole('button', { name: RECORD_RETURN_DIALOG_COPY.pickOrder }));
+    // One line on the order: it is already ticked.
+    expect(screen.getByRole('checkbox', { name: /Ceramic mug/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: RECORD_RETURN_DIALOG_COPY.howSelf }));
     await userEvent.click(screen.getByRole('button', { name: RECORD_RETURN_DIALOG_COPY.confirm }));
 
     await waitFor(() => {
