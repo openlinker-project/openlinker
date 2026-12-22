@@ -1,0 +1,109 @@
+{
+ "internalOrderId": "ol_order_634cad2b16e54976b3efb407efd788d5",
+ "customerId": null,
+ "sourceConnectionId": "b9524d77-c0e6-4f0d-8d7e-606658bd3d94",
+ "sourceEventId": "19127860789529:2026-12-22T02:10:05Z",
+ "orderSnapshot": {
+  "id": "x",
+  "items": [],
+  "status": "processing",
+  "totals": {
+   "tax": 0,
+   "total": 0,
+   "currency": "PLN",
+   "shipping": 0,
+   "subtotal": 0
+  },
+  "placedAt": null,
+  "createdAt": null,
+  "updatedAt": null,
+  "orderNumber": null,
+  "paymentMethod": "unknown",
+  "paymentStatus": "paid",
+  "billingAddress": null,
+  "shippingAddress": null
+ },
+ "editedInOpenLinker": false,
+ "editsNeedAttention": false,
+ "syncStatus": [
+  {
+   "destinationConnectionId": "e98195a3-147d-4943-be5d-3cbc2257d42b",
+   "status": "skipped_unmapped",
+   "syncedAt": null,
+   "externalOrderId": null,
+   "externalOrderNumber": null,
+   "error": "No product of this order exists in this destination",
+   "deliveryUpdate": null
+  }
+ ],
+ "syncAttempts": [
+  {
+   "destinationConnectionId": "e98195a3-147d-4943-be5d-3cbc2257d42b",
+   "status": "skipped_unmapped",
+   "attemptedAt": "2026-12-22T02:15:14.832Z",
+   "error": "No product of this order exists in this destination",
+   "externalOrderId": null,
+   "externalOrderNumber": null
+  }
+ ],
+ "recordStatus": "ready",
+ "mappingFailureReason": null,
+ "salesDocumentBlockReason": "unresolved-routing",
+ "salesDocumentUnresolvedReason": "no-connection-declares-document-kind",
+ "salesDocumentBlockDetail": "1 capable connection, none declaring a document kind",
+ "salesDocumentBlockParams": {
+  "candidateCount": 1
+ },
+ "destinationRoutingBlockReason": null,
+ "destinationRoutingBlockDetail": null,
+ "salesDocumentBlockedAt": "2026-12-22T02:15:14.846Z",
+ "salesDocumentBlockReleasedAt": null,
+ "paymentWriteback": [],
+ "omsAttention": [],
+ "createdAt": "2026-12-22T02:15:14.759Z",
+ "updatedAt": "2026-12-22T02:15:14.846Z",
+ "dispatchByAt": null,
+ "cancelledAt": null,
+ "hiddenAt": null,
+ "personalDataErasedAt": null,
+ "packedAt": null,
+ "packedByUserId": null,
+ "hasBuyerNote": false,
+ "unreadBuyerMessages": 0,
+ "isGiftOrder": false,
+ "hasBundle": false,
+ "buyerNoteState": "absent",
+ "buyerNotePreview": null,
+ "buyerNoteReadAt": null,
+ "shippingCountry": "PL",
+ "billingCountry": "PL",
+ "buyerOrderCount": null,
+ "lastAmendedAt": null,
+ "lastAmendmentChanges": null,
+ "dispatchByEstimated": false,
+ "fulfillmentState": "not-shipped",
+ "slaState": "none",
+ "lifecyclePhase": "ready",
+ "sourceDeliveryMethodId": null,
+ "sourceDeliveryMethodName": null,
+ "activeHoldReason": null,
+ "fulfillmentRoutingSkipReason": null,
+ "fulfillmentBlockReason": null,
+ "fulfillmentBlockDetail": null,
+ "paymentMethod": "unknown",
+ "salesDocument": {
+  "orderId": "ol_order_634cad2b16e54976b3efb407efd788d5",
+  "documentKind": null,
+  "document": null,
+  "blockReason": "unresolved-routing",
+  "unresolvedReason": "no-connection-declares-document-kind",
+  "blockDetail": "1 capable connection, none declaring a document kind",
+  "blockParams": {
+   "candidateCount": 1
+  },
+  "otherRecords": [],
+  "matchedRule": null,
+  "afterIssueAttention": null
+ },
+ "tagIds": []
+}

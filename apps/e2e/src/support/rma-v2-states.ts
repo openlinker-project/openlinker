@@ -13,6 +13,13 @@
 import type { Page } from '@playwright/test';
 import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
 import { openList, openReport, openRules } from './rma-list-stubs';
+import {
+  openReceiveClosed,
+  openReceiveDone,
+  openReceiveOverClosed,
+  openReceiveOverDone,
+  openReceiveUnknown,
+} from './rma-receive-flow-stubs';
 
 export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
 
@@ -84,23 +91,64 @@ export const RMA_STATES: readonly RmaState[] = [
       await page.getByRole('button', { name: 'Więcej' }).click();
     },
   },
-  { id: 'receive-over-done-add', label: 'Nadwyżka: paczka sprawdzona, dopisz', phase: 'E7' },
-  { id: 'receive-over-done-back', label: 'Nadwyżka: paczka sprawdzona, odeślij', phase: 'E7' },
+  {
+    id: 'receive-over-done-add',
+    label: 'Nadwyżka: paczka sprawdzona, dopisz',
+    phase: 'E7',
+    open: (page) => openReceiveOverDone(page, 'add'),
+  },
+  {
+    id: 'receive-over-done-back',
+    label: 'Nadwyżka: paczka sprawdzona, odeślij',
+    phase: 'E7',
+    open: (page) => openReceiveOverDone(page, 'back'),
+  },
   {
     id: 'receive-over-done-hold',
     label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia',
     phase: 'E7',
+    open: (page) => openReceiveOverDone(page, 'hold'),
   },
   { id: 'detail-over-hold', label: 'Nadwyżka: decyzja na stronie zwrotu', phase: 'E2' },
   { id: 'detail-over-add', label: 'Nadwyżka: dopisana, zwrot 3 szt.', phase: 'E2' },
   { id: 'detail-over-back', label: 'Nadwyżka: etykieta do kupującego', phase: 'E5' },
   { id: 'detail-over-sent', label: 'Nadwyżka: etykieta gotowa', phase: 'E5' },
-  { id: 'receive-done', label: 'Przyjęcie: sprawdzona', phase: 'E7' },
-  { id: 'receive-closed', label: 'Przyjęcie: paczka zamknięta', phase: 'E7' },
-  { id: 'receive-closed-add', label: 'Nadwyżka: zamknięta, dopisz', phase: 'E7' },
-  { id: 'receive-closed-back', label: 'Nadwyżka: zamknięta, odeślij', phase: 'E7' },
-  { id: 'receive-closed-hold', label: 'Nadwyżka: zamknięta, do wyjaśnienia', phase: 'E7' },
-  { id: 'receive-unknown', label: 'Przyjęcie: paczka bez zwrotu', phase: 'E5' },
+  {
+    id: 'receive-done',
+    label: 'Przyjęcie: sprawdzona',
+    phase: 'E7',
+    open: (page) => openReceiveDone(page),
+  },
+  {
+    id: 'receive-closed',
+    label: 'Przyjęcie: paczka zamknięta',
+    phase: 'E7',
+    open: (page) => openReceiveClosed(page),
+  },
+  {
+    id: 'receive-closed-add',
+    label: 'Nadwyżka: zamknięta, dopisz',
+    phase: 'E7',
+    open: (page) => openReceiveOverClosed(page, 'add'),
+  },
+  {
+    id: 'receive-closed-back',
+    label: 'Nadwyżka: zamknięta, odeślij',
+    phase: 'E7',
+    open: (page) => openReceiveOverClosed(page, 'back'),
+  },
+  {
+    id: 'receive-closed-hold',
+    label: 'Nadwyżka: zamknięta, do wyjaśnienia',
+    phase: 'E7',
+    open: (page) => openReceiveOverClosed(page, 'hold'),
+  },
+  {
+    id: 'receive-unknown',
+    label: 'Przyjęcie: paczka bez zwrotu',
+    phase: 'E5',
+    open: (page) => openReceiveUnknown(page),
+  },
   { id: 'detail-refund', label: 'Zwrot: rozlicz', phase: 'E2' },
   { id: 'detail-company', label: 'Zwrot: kupiła firma', phase: 'E2' },
   { id: 'detail-exchange', label: 'Zwrot: wymiana na inny rozmiar', phase: 'E5' },

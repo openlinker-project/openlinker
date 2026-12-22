@@ -25,8 +25,8 @@ const CHANNELS = [
   'Amazon',
   'Shopify',
 ] as const;
-type Channel = (typeof CHANNELS)[number];
-const connectionId = (c: Channel): string =>
+export type Channel = (typeof CHANNELS)[number];
+export const connectionId = (c: Channel): string =>
   `00000000-0000-4000-8000-00000000000${CHANNELS.indexOf(c) + 1}`;
 
 interface Row {
@@ -233,6 +233,24 @@ function page_(rows: Row[], tabCounts: typeof TAB_COUNTS): Record<string, unknow
 
 export async function stubListReads(page: Page, mode: ListStub): Promise<void> {
   await stubProductImages(page);
+  await stubConnections(page);
+  await page.route(/\/v1\/returns(\?.*)?$/, (route) => {
+    if (mode === 'loading') return new Promise<void>(() => undefined);
+    if (mode === 'error')
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: '{"message":"stub"}',
+      });
+    if (mode === 'empty')
+      return json(route, page_([], { todo: 0, dispute: 1, transit: 6, closed: 214 }));
+    const tab = new URL(route.request().url()).searchParams.get('tab') ?? 'todo';
+    return json(route, page_(tab === 'dispute' ? DISPUTE : tab === 'todo' ? TODO : [], TAB_COUNTS));
+  });
+}
+
+/** The sales channels the mockup names, as connections. */
+export async function stubConnections(page: Page): Promise<void> {
   await page.route(/\/v1\/connections(\?.*)?$/, (route) =>
     json(
       route,
@@ -256,19 +274,6 @@ export async function stubListReads(page: Page, mode: ListStub): Promise<void> {
       }))
     )
   );
-  await page.route(/\/v1\/returns(\?.*)?$/, (route) => {
-    if (mode === 'loading') return new Promise<void>(() => undefined);
-    if (mode === 'error')
-      return route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: '{"message":"stub"}',
-      });
-    if (mode === 'empty')
-      return json(route, page_([], { todo: 0, dispute: 1, transit: 6, closed: 214 }));
-    const tab = new URL(route.request().url()).searchParams.get('tab') ?? 'todo';
-    return json(route, page_(tab === 'dispute' ? DISPUTE : tab === 'todo' ? TODO : [], TAB_COUNTS));
-  });
 }
 
 /** Opens the returns list in one of its states and waits for it to settle. */
