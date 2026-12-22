@@ -383,7 +383,8 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // backed off (another write-back of the bundle held the lock) or failed
       // would otherwise leave the shop on a wrong number until an unrelated
       // component write. The retry recomputes the number; the fan-out above is
-      // keyed, so it does not enqueue twice.
+      // keyed, so it does not enqueue twice. `rejected` is not retried: the master
+      // would refuse again, and the service has logged why.
       if (bundleWriteBack === 'contended' || bundleWriteBack === 'failed') {
         throw new Error(
           `bundle stock write-back ${bundleWriteBack} for variant ${payload.variantId}; retrying`

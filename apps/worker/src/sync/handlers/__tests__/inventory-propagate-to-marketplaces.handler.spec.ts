@@ -221,6 +221,14 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
         }
       );
 
+      it('should not retry the job when the master rejects the bundle stock for good', async () => {
+        bundleStockWriteBack.writeBack.mockResolvedValue('rejected');
+
+        await expect(
+          handler.execute(createJob({ productId: 'set-product', variantId: 'set-variant' }))
+        ).resolves.toEqual({ outcome: 'ok' });
+      });
+
       it('should enqueue nothing extra for a variant that feeds no bundle', async () => {
         await handler.execute(createJob({ productId: 'product-id', variantId: 'variant-id' }));
         expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();

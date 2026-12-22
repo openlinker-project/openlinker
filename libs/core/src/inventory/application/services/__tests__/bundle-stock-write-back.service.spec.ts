@@ -1,6 +1,14 @@
-import type { IIntegrationsService } from '@openlinker/core/integrations';
-import type { IBundleDefinitionService, IBundleMasterSyncService } from '@openlinker/core/products';
-import type { SyncJobQueuePort, SyncLockPort } from '@openlinker/core/sync';
+import { ConnectionDisabledException } from '@openlinker/core/identifier-mapping';
+import {
+  CapabilityNotSupportedException,
+  type IIntegrationsService,
+} from '@openlinker/core/integrations';
+import {
+  MasterProductNotFoundError,
+  type IBundleDefinitionService,
+  type IBundleMasterSyncService,
+} from '@openlinker/core/products';
+import type { IRetryClassifierRegistry, SyncJobQueuePort, SyncLockPort } from '@openlinker/core/sync';
 
 import type { InventoryItem } from '../../../domain/entities/inventory-item.entity';
 import type { InventoryRepositoryPort } from '../../../domain/ports/inventory-repository.port';
@@ -27,6 +35,8 @@ describe('BundleStockWriteBackService', () => {
   let bundleMasters: { isNativeBundleInMaster: jest.Mock };
   let syncLock: { acquire: jest.Mock; release: jest.Mock };
   let jobQueue: { enqueue: jest.Mock };
+  let integrations: { getCapabilityAdapter: jest.Mock };
+  let retryClassifiers: { isNonRetryable: jest.Mock };
   let service: BundleStockWriteBackService;
 
   const input = { productId: 'ol_product_set', variantId: 'ol_variant_set', quantity: 93 };
@@ -44,14 +54,17 @@ describe('BundleStockWriteBackService', () => {
     bundleMasters = { isNativeBundleInMaster: jest.fn().mockResolvedValue(false) };
     jobQueue = { enqueue: jest.fn().mockResolvedValue('job-1') };
     syncLock = { acquire: jest.fn().mockResolvedValue('t'), release: jest.fn().mockResolvedValue(true) };
+    integrations = { getCapabilityAdapter: jest.fn().mockResolvedValue(adapter) };
+    retryClassifiers = { isNonRetryable: jest.fn().mockReturnValue(false) };
     service = new BundleStockWriteBackService(
       { findLiveOwnerPositions: jest.fn(() => Promise.resolve(positions)) } as unknown as InventoryRepositoryPort,
       inventoryService as unknown as IInventoryService,
-      { getCapabilityAdapter: jest.fn().mockResolvedValue(adapter) } as unknown as IIntegrationsService,
+      integrations as unknown as IIntegrationsService,
       syncLock as unknown as SyncLockPort,
       bundles as unknown as IBundleDefinitionService,
       bundleMasters as unknown as IBundleMasterSyncService,
-      jobQueue as unknown as SyncJobQueuePort
+      jobQueue as unknown as SyncJobQueuePort,
+      retryClassifiers as unknown as IRetryClassifierRegistry
     );
   });
 
@@ -120,6 +133,46 @@ describe('BundleStockWriteBackService', () => {
 
     await expect(service.writeBack(input)).resolves.toBe('failed');
     expect(syncLock.release).toHaveBeenCalled();
+  });
+
+  it.each([
+    new CapabilityNotSupportedException('shoper', 'InventoryMaster'),
+    new ConnectionDisabledException('conn-shop'),
+    new MasterProductNotFoundError('ol_product_set', 'conn-shop'),
+  ])('should reject, not fail, when the owner cannot be written to: $name', async (error) => {
+    integrations.getCapabilityAdapter.mockRejectedValue(error);
+
+    await expect(service.writeBack(input)).resolves.toBe('rejected');
+    expect(syncLock.release).toHaveBeenCalled();
+  });
+
+  describe('when the write fails with an error its plugin calls non-retryable', () => {
+    beforeEach(() => {
+      adapter.adjustInventory.mockRejectedValue(new Error('refused or timed out'));
+      retryClassifiers.isNonRetryable.mockReturnValue(true);
+    });
+
+    it('should reject when the master still holds the old number', async () => {
+      await expect(service.writeBack(input)).resolves.toBe('rejected');
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+    });
+
+    it('should count the write as done when the master already holds the target', async () => {
+      const row = { id: 'x', productId: 'ol_product_set', variantId: 'ol_variant_set', quantity: 39, reserved: 0, available: 39 };
+      adapter.listInventory
+        .mockResolvedValueOnce([row])
+        .mockResolvedValueOnce([{ ...row, quantity: 93, available: 93 }]);
+
+      await expect(service.writeBack(input)).resolves.toBe('written');
+      expect((inventoryService.setInventory.mock.calls[0] as [InventoryItem])[0].availableQuantity).toBe(93);
+    });
+
+    it('should keep retrying when the master cannot be read to settle it', async () => {
+      const first: unknown = await adapter.listInventory();
+      adapter.listInventory.mockReset().mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('timeout'));
+
+      await expect(service.writeBack(input)).resolves.toBe('failed');
+    });
   });
 
   it('should back off while another write holds the position', async () => {

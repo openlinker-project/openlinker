@@ -35,7 +35,8 @@
  * Never throws. A `contended` or `failed` outcome is returned to the propagation
  * job, which retries itself: this path is event-driven with no cron backstop,
  * so a dropped write would leave the shop on a wrong number until an unrelated
- * component write.
+ * component write. `rejected` is not retried: the owner has no usable inventory
+ * adapter, the master says the product is gone, or it refused the write for good.
  *
  * @module libs/core/src/inventory/application/services
  * @implements {IBundleStockWriteBackService}
@@ -43,18 +44,26 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ConnectionDisabledException,
+  ConnectionNotFoundException,
+} from '@openlinker/core/identifier-mapping';
+import {
+  CapabilityNotSupportedException,
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
 import {
   BUNDLE_DEFINITION_SERVICE_TOKEN,
   BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
+  MasterProductNotFoundError,
   type IBundleDefinitionService,
   type IBundleMasterSyncService,
 } from '@openlinker/core/products';
 import {
+  RETRY_CLASSIFIER_REGISTRY_TOKEN,
   SYNC_JOB_QUEUE_TOKEN,
   SYNC_LOCK_TOKEN,
+  type IRetryClassifierRegistry,
   type SyncJobQueuePort,
   type SyncLockPort,
 } from '@openlinker/core/sync';
@@ -95,7 +104,9 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
     @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
     private readonly bundleMasters: IBundleMasterSyncService,
     @Inject(SYNC_JOB_QUEUE_TOKEN)
-    private readonly jobQueue: SyncJobQueuePort
+    private readonly jobQueue: SyncJobQueuePort,
+    @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
+    private readonly retryClassifiers: IRetryClassifierRegistry
   ) {}
 
   async requestRepublish(input: {
@@ -122,12 +133,26 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
     try {
       return await this.run(input);
     } catch (error) {
-      this.logger.warn(
-        `bundle_stock_write_back_failed variant=${input.variantId}: ` +
-          `${error instanceof Error ? error.message : String(error)}`
-      );
-      return 'failed';
+      const outcome = isStructuralRefusal(error) ? 'rejected' : 'failed';
+      this.logWriteBackError(outcome, input.variantId, error);
+      return outcome;
     }
+  }
+
+  private logWriteBackError(outcome: 'rejected' | 'failed', variantId: string, error: unknown): void {
+    this.logger.warn(
+      `bundle_stock_write_back_${outcome} variant=${variantId}: ` +
+        `${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+
+  /** What the master holds for the bundle now, or `undefined` when it has no such row. */
+  private async readAvailable(
+    adapter: InventoryMasterPort,
+    input: BundleStockWriteBackInput
+  ): Promise<number | undefined> {
+    const rows = await adapter.listInventory(input.productId);
+    return rows.find((row) => row.variantId === input.variantId)?.available;
   }
 
   private async run(input: BundleStockWriteBackInput): Promise<BundleStockWriteBackOutcome> {
@@ -160,24 +185,34 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
         owner,
         'InventoryMaster'
       );
-      const current = (await adapter.listInventory(input.productId)).find(
-        (row) => row.variantId === input.variantId
-      );
+      const current = await this.readAvailable(adapter, input);
       if (current === undefined) {
         return 'no-owner';
       }
-      const delta = target - current.available;
-      const available =
-        delta === 0
-          ? current.available
-          : (
-              await adapter.adjustInventory({
-                productId: input.productId,
-                variantId: input.variantId,
-                quantity: delta,
-                reason: 'bundle_stock',
-              })
-            ).available;
+      const delta = target - current;
+      let available = current;
+      if (delta !== 0) {
+        try {
+          const adjusted = await adapter.adjustInventory({
+            productId: input.productId,
+            variantId: input.variantId,
+            quantity: delta,
+            reason: 'bundle_stock',
+          });
+          available = adjusted.available;
+        } catch (error) {
+          if (!this.retryClassifiers.isNonRetryable(error)) throw error;
+          // Classifiers also call an UNKNOWN outcome (a write that timed out)
+          // non-retryable, so the master is asked again. If it cannot be read,
+          // that read's error keeps the job retrying.
+          const now = await this.readAvailable(adapter, input);
+          if (now !== target) {
+            this.logWriteBackError('rejected', input.variantId, error);
+            return 'rejected';
+          }
+          available = now;
+        }
+      }
       const position = resolved.position;
       await this.inventoryService.setInventory(
         new InventoryItem(
@@ -199,4 +234,14 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
       await this.syncLock.release(lockKey, token);
     }
   }
+}
+
+/** Nothing a retry can change: the owner cannot be written to, or the product is gone there. */
+function isStructuralRefusal(error: unknown): boolean {
+  return (
+    error instanceof CapabilityNotSupportedException ||
+    error instanceof ConnectionDisabledException ||
+    error instanceof ConnectionNotFoundException ||
+    error instanceof MasterProductNotFoundError
+  );
 }

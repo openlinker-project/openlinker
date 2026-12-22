@@ -21,6 +21,8 @@ export const BundleStockWriteBackOutcomeValues = [
   'native-bundle',
   /** Another write-back of this bundle is in flight; the propagation job retries. */
   'contended',
+  /** The master refuses this write and a retry would be refused again; logged, not retried. */
+  'rejected',
   /** The master could not be read or written; logged, the propagation job retries. */
   'failed',
 ] as const;
