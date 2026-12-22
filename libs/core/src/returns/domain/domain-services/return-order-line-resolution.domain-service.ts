@@ -196,8 +196,13 @@ function resolveByIdentity(
   axis: ReturnOrderLineMatchAxis,
   tieBreakAxis: ReturnOrderLineMatchAxis
 ): ReturnOrderLineResolution {
+  // On Erli the source's offer id IS OpenLinker's variant id (the product is published under it) and the
+  // order line carries no SKU, so the offerId axis also matches the line's resolved variant. An offer id
+  // from any other source never equals an `ol_variant_*` id, so this adds no false match there.
   const matches = orderLines.filter(
-    (candidate) => normalizeIdentifier(candidate.sku) === identity
+    (candidate) =>
+      normalizeIdentifier(candidate.sku) === identity ||
+      (axis === 'offerId' && normalizeIdentifier(candidate.variantId) === identity)
   );
 
   if (matches.length === 1) {

@@ -110,6 +110,21 @@ describe('resolveReturnLineOrderLine', () => {
       expect(result).toEqual({ status: 'resolved', orderLineId: 'oi_1', matchedOn: 'offerId' });
     });
 
+    it('should resolve on offerId against the line variant when the order line carries no sku (Erli)', () => {
+      const result = resolveReturnLineOrderLine(line({ sku: null, offerId: 'ol_variant_rose', unitPrice: null }), [
+        order({ id: '864825', sku: undefined, variantId: 'ol_variant_rose' }),
+        order({ id: '864824', sku: undefined, variantId: 'ol_variant_lavender' }),
+      ]);
+      expect(result).toMatchObject({ status: 'resolved', orderLineId: '864825', matchedOn: 'offerId' });
+    });
+
+    it('should not match a sku against the line variant', () => {
+      const result = resolveReturnLineOrderLine(line({ sku: 'ol_variant_rose', offerId: null, unitPrice: null }), [
+        order({ id: '864825', sku: undefined, variantId: 'ol_variant_rose' }),
+      ]);
+      expect(result).toEqual({ status: 'unresolved', reason: 'no-candidate' });
+    });
+
     it('should resolve a same-offerId tie on the reported unit price', () => {
       const result = resolveReturnLineOrderLine(
         line({ sku: null, offerId: 'offer-abc', unitPrice: 179 }),
