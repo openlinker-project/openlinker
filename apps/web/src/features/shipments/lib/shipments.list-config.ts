@@ -29,7 +29,7 @@ export const SHIPMENTS_PAGE_KEY = 'shipments';
 export const SHIPMENTS_NON_VIEW_PARAMS = ['processor'];
 
 export interface ShipmentsListCopy {
-  columns: { status: string; order: string; action: string; processor: string; method: string; customer: string; connection: string; created: string };
+  columns: { status: string; order: string; kind: string; action: string; processor: string; method: string; customer: string; connection: string; created: string };
   statusTabs: { all: string; labels: Record<ShipmentStatus, string> };
   views: {
     fields: { method: string; processor: string };
@@ -41,6 +41,7 @@ export interface ShipmentsListCopy {
 export interface ShipmentsListRenderers {
   status: (row: Shipment) => ReactNode;
   order: (row: Shipment) => ReactNode;
+  kind: (row: Shipment) => ReactNode;
   action: (row: Shipment) => ReactNode;
   processor: (row: Shipment) => ReactNode;
   customer: (row: Shipment) => ReactNode;
@@ -86,7 +87,9 @@ export function createShipmentsListRegistry(
       width: '17%',
     },
     columns: [
-      { id: 'orderId', label: copy.columns.order, defaultVisible: true, header: copy.columns.order, render: render.order, width: '20%', lines: 2 },
+      { id: 'orderId', label: copy.columns.order, defaultVisible: true, header: copy.columns.order, render: render.order, width: '17%', lines: 2 },
+      // Sale or return: the same carrier and waybill, a parcel going the other way.
+      { id: 'direction', label: copy.columns.kind, defaultVisible: true, header: copy.columns.kind, render: render.kind, width: '8%' },
       { id: 'action', label: copy.columns.action, defaultVisible: true, header: copy.columns.action, render: render.action, width: '8%' },
       {
         id: 'processor',
@@ -117,13 +120,14 @@ export function createShipmentsListRegistry(
         header: copy.columns.created,
         sortKey: 'createdAt',
         render: render.created,
-        width: '13%',
+        width: '8%',
       },
     ],
     filters: [
       { key: 'status', parse: (raw) => (SHIPMENT_STATUS_VALUES as readonly string[]).includes(raw) },
       { key: 'shippingMethod', parse: (raw) => (SHIPPING_METHOD_VALUES as readonly string[]).includes(raw) },
       { key: 'connectionId' },
+      { key: 'direction', parse: (raw) => raw === 'outbound' || raw === 'return' },
       { key: 'hasTracking', parse: (raw) => raw === 'true' || raw === 'false' },
       { key: 'waybillRelayStuck', parse: (raw) => raw === 'true' },
       { key: 'createdFrom' },

@@ -45,6 +45,8 @@ export type ShipmentSeverity = 'Fix' | 'Finish' | 'Send' | 'View';
 export function deriveSeverityLabel(shipment: Shipment, canWrite: boolean): ShipmentSeverity {
   if (!canWrite) return 'View';
   if (shipment.shippingMethod === 'omp') return 'View';
+  // A return label is the buyer's to send: the shop has nothing to hand over.
+  if (shipment.direction === 'return') return 'View';
   switch (shipment.status) {
     case 'failed':
       // A status-sync-derived failure (`returned_to_sender` and its six

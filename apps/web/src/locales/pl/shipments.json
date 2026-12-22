@@ -411,10 +411,15 @@
       "connection": "Połączenie",
       "created": "Utworzono",
       "customer": "Klient",
+      "kind": "Rodzaj",
       "method": "Metoda",
       "order": "Zamówienie",
       "processor": "Realizacja",
       "status": "Status"
+    },
+    "direction": {
+      "outbound": "Sprzedaż",
+      "return": "Zwrot"
     },
     "empty": {
       "clearFilters": "Wyczyść filtry",

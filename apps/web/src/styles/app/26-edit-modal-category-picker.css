@@ -425,6 +425,22 @@
   font-size: 0.8125rem;
 }
 
+/* Sale or return (#4624). A return reads as its own kind at a glance; a sale
+   stays plain, since it is most of the list. */
+.shipments-kind {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.shipments-kind[data-direction='return'] {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+  font-weight: 600;
+}
+
 .shipments-page__severity[data-severity='Fix'] {
   color: var(--status-error);
 }
