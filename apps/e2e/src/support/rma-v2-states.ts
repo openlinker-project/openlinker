@@ -13,6 +13,7 @@
 import type { Page } from '@playwright/test';
 import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
 import { openList, openReport, openRules } from './rma-list-stubs';
+import { openDetail } from './rma-detail-stubs';
 import {
   openReceiveClosed,
   openReceiveDone,
@@ -159,7 +160,7 @@ export const RMA_STATES: readonly RmaState[] = [
     phase: 'E5',
     open: (page) => openReceiveUnknown(page),
   },
-  { id: 'detail-refund', label: 'Zwrot: rozlicz', phase: 'E2' },
+  { id: 'detail-refund', label: 'Zwrot: rozlicz', phase: 'E2', open: (page) => openDetail(page) },
   { id: 'detail-company', label: 'Zwrot: kupiła firma', phase: 'E2' },
   { id: 'detail-exchange', label: 'Zwrot: wymiana na inny rozmiar', phase: 'E5' },
   { id: 'detail-exchange-other', label: 'Zwrot: wymiana na inny produkt', phase: 'E5' },

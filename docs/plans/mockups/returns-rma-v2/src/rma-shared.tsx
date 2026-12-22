@@ -65,6 +65,7 @@ export function Answer({ label, value, onChange }: { label: string; value: strin
 
 export function Steps({ items }: { items: { label: string; meta: string; state: 'done' | 'now' | 'next' }[] }): ReactElement {
   return (
+    <>
     <ol className="rv-steps" aria-label="Przebieg">
       {items.map((s) => (
         <li key={s.label} data-state={s.state} aria-current={s.state === 'now' ? 'step' : undefined}>
@@ -74,6 +75,9 @@ export function Steps({ items }: { items: { label: string; meta: string; state: 
         </li>
       ))}
     </ol>
+    {/* The older panels (money, custody, correction, history) open from here, as in the app. */}
+    <button type="button" className="rv-link rv-link--quiet">Szczegóły i historia</button>
+    </>
   );
 }
 

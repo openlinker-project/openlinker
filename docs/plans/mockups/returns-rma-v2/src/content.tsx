@@ -44,17 +44,17 @@ export const TODAY: Shot[] = [
 export interface ProposalPage { path: string; crumb: Crumb; pages?: { path: string; crumb: Crumb }[] }
 export const PROPOSAL_PAGE = (s: StateId, _variant?: string): ProposalPage => {
   if (s.startsWith('receive')) return { path: '/returns/receive', crumb: { group: 'sales', page: 'returnsReceive' } };
-  if (s === 'detail-channel-done') return { path: '/returns/A-4519-Z1', crumb: { group: 'Zwroty', title: '#A-4519-Z1' } };
-  if (s === 'detail-request') return { path: '/returns/SH-2240', crumb: { group: 'Zwroty', title: '#SH-2240' } };
-  if (s === 'detail-cancelled') return { path: '/returns/E-2318-Z1', crumb: { group: 'Zwroty', title: '#E-2318-Z1' } };
-  if (s === 'detail-ps') return { path: '/returns/PS-1042-Z1', crumb: { group: 'Zwroty', title: '#PS-1042-Z1' } };
-  if (s.startsWith('claim-allegro')) return { path: '/returns/A-4588-R1', crumb: { group: 'Zwroty', title: '#A-4588-R1' } };
-  if (s.startsWith('detail-over')) return { path: '/returns/E-2291-Z1', crumb: { group: 'Zwroty', title: '#E-2291-Z1' } };
-  if (s === 'detail-dispute') return { path: '/returns/A-4502-Z1', crumb: { group: 'Zwroty', title: '#A-4502-Z1' } };
-  if (s.startsWith('detail')) return { path: '/returns/A-4471-Z1', crumb: { group: 'Zwroty', title: '#A-4471-Z1' } };
-  if (s === 'complaint') return { path: '/returns/S-1088-R1', crumb: { group: 'Zwroty', title: '#S-1088-R1' } };
-  if (s === 'report') return { path: '/returns/report', crumb: { group: 'Zwroty', title: 'Raport powodów' } };
-  return { path: '/returns', crumb: { group: 'Sprzedaż', title: 'Zwroty i reklamacje' } };
+  if (s === 'detail-channel-done') return { path: '/returns/A-4519-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'detail-request') return { path: '/returns/SH-2240', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'detail-cancelled') return { path: '/returns/E-2318-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'detail-ps') return { path: '/returns/PS-1042-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s.startsWith('claim-allegro')) return { path: '/returns/A-4588-R1', crumb: { group: 'sales', page: 'return' } };
+  if (s.startsWith('detail-over')) return { path: '/returns/E-2291-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'detail-dispute') return { path: '/returns/A-4502-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s.startsWith('detail')) return { path: '/returns/A-4471-Z1', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'complaint') return { path: '/returns/S-1088-R1', crumb: { group: 'sales', page: 'return' } };
+  if (s === 'report') return { path: '/returns/report', crumb: { group: 'sales', page: 'returnsReport' } };
+  return { path: '/returns', crumb: { group: 'sales', page: 'returns' } };
 };
 
 export const STATES = [

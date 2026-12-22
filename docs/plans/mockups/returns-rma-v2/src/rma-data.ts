@@ -26,7 +26,7 @@ export interface ListRow {
 // the list derives it from the return's data, so the mockup shows only steps the
 // app can tell. Past 7 days a deadline reads as a date.
 export const LIST: ListRow[] = [
-  { id: 'A-4471-Z1', product: 'Koszulka Adidas Essentials, M', more: 1, img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Anna Kowalska', kind: 'Zwrot', channel: 'Allegro', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '178,32 zł', due: 'za 2 dni', dueTone: 'urgent', tab: 'todo' },
+  { id: 'A-4471-Z1', product: 'Koszulka Adidas Essentials, M', more: 1, img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Anna Kowalska', kind: 'Zwrot', channel: 'Allegro', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '197,99 zł', due: 'za 2 dni', dueTone: 'urgent', tab: 'todo' },
   { id: 'S-1088-R1', product: 'Kurtka zimowa Helly Hansen, L', buyer: 'Piotr Zieliński', kind: 'Reklamacja', channel: 'Shoper', next: 'Podejmij decyzję', nextTone: 'normal', amount: '459,00 zł', due: 'za 3 dni', dueTone: 'normal', after: 'potem uznana', tab: 'todo' },
   { id: 'E-2291-Z1', product: 'Kubek emaliowany 300 ml', more: 1, img: 'products/OL-MUG-LIN-300.jpg', buyer: 'Kamil Wrona', kind: 'Zwrot', channel: 'Erli', next: 'Dokończ przyjęcie, 1 szt.', nextTone: 'normal', amount: '29,98 zł', due: 'za 7 dni', dueTone: 'normal', tab: 'todo', to: 'detail-over-hold' },
   { id: 'W-5530-Z1', product: 'Wiertarko-wkrętarka Bosch GSR 12V-15', img: 'products/OL-BOSCH-GSR12V15.jpg', buyer: 'Ewa Dąbrowska', kind: 'Zwrot', channel: 'WooCommerce', next: 'Stan nie został dodany', nextTone: 'problem', amount: '499,00 zł', due: '30.12', dueTone: 'normal', tab: 'todo' },
@@ -108,11 +108,11 @@ export const RETURN = {
   channel: 'Allegro',
   quote: 'Koszulka jest za mała, zamówię rozmiar L. Mydła wracają, bo w zestawie było jedno różane, a mam uczulenie.',
   lines: [
-    { name: 'Koszulka Adidas Essentials, szara, M', img: 'products/OL-ADIDAS-IA4845.jpg', state: 'Nowa, z metką, na stan', amount: '129,00 zł' },
-    { name: 'Zestaw mydeł, 2 z 3', img: 'products/OL-SOAP-NATURAL.jpg', state: 'Różanego nie było w paczce', amount: '39,33 zł', note: 'Zestaw: 59,00 zł za 3 sztuki.' },
+    { name: 'Koszulka Adidas Essentials, szara, M', img: 'products/OL-ADIDAS-IA4845.jpg', state: 'Na stanie', amount: '129,00 zł' },
+    { name: 'Zestaw mydeł, 3 sztuki', img: 'products/OL-SOAP-NATURAL.jpg', state: 'Na stanie', amount: '59,00 zł', note: 'Zestaw: 59,00 zł za 3 sztuki.' },
   ],
   shipping: '9,99 zł',
-  total: '178,32 zł',
+  total: '197,99 zł',
   photos: [
     { src: 'products/photo-shirt-full.jpg', alt: 'Koszulka, cała' },
     { src: 'products/photo-shirt-collar.jpg', alt: 'Koszulka, kołnierzyk' },

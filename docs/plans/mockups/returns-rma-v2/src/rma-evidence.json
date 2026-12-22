@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T02:36:27.123Z",
+  "generatedAt": "2026-12-22T03:59:25.743Z",
   "cells": [
     {
       "rows": [
@@ -412,6 +412,98 @@
       "test": "rma/e5-create.spec.ts > RMA E5 new return > E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
       "at": "2026-12-22T02:34:57.500Z",
       "shot": "shots/evidence/E5-create-shoper.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Lista zwrotów",
+      "text": "Zakładki sumują się do wszystkich zwrotów; szukanie po kliencie znajduje zwroty przez zamówienie; CSV zaznaczonych.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "tabs {\"todo\":16,\"dispute\":0,\"transit\":48,\"closed\":32} sum to 96; \"Testowa\" found 5 return(s) through their orders; CSV of the ticked row downloaded",
+      "test": "rma/e7-list.spec.ts > RMA E7 returns list > E7 list: tabs partition the returns, search finds a buyer, CSV exports the ticked rows",
+      "at": "2026-12-22T02:59:59.140Z",
+      "shot": "shots/evidence/E7-list-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Raport powodów",
+      "text": "Raport z 90 dni: powody, najczęściej zwracane produkty i czasy, z żywych zwrotów.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "90 days: 95 returns, 3 reason(s), 3 top product(s), return rate 184.1%",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 report: reasons, most returned products and times from the live returns",
+      "at": "2026-12-22T03:59:25.399Z",
+      "shot": "shots/evidence/E7-report-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Reguły zwrotów",
+      "text": "Reguła na zdarzeniu zwrotu wyłączona i włączona z okna „Reguły” na liście zwrotów.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "rule \"Buyer email: return received\" switched on and back from the returns rules dialog",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 rules: a return rule is switched off and on from the returns list",
+      "at": "2026-12-22T03:59:23.402Z",
+      "shot": "shots/evidence/E7-rules-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Zwrot pieniędzy w panelu Shopify",
+      "text": "Zwrot pieniędzy zrobiony w panelu Shopify oznaczył pozycję zwrotu jako zwróconą.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "refund made in the Shopify admin, one line item named; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on shopify: refunded",
+      "at": "2026-12-22T03:52:18.964Z",
+      "shot": "shots/evidence/E7-channel-refund-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Korekta w PrestaShop",
+      "text": "Korekta (order slip) w PrestaShop oznaczyła pozycję zwrotu jako zwróconą.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "credit slip on the PrestaShop order; the OpenLinker attempt (triggered) is answered by it; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on prestashop: refunded",
+      "at": "2026-12-22T03:52:23.487Z",
+      "shot": "shots/evidence/E7-channel-refund-prestashop.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Zwrot zakończony w Allegro",
+      "text": "Allegro zakończyło zwrot; OL oznaczył go jako zwrócony bez ręcznego potwierdzania.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro reports the return finished (now COMMISSION_REFUNDED); read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: refunded",
+      "at": "2026-12-22T03:52:24.968Z",
+      "shot": "shots/evidence/E7-channel-refund-allegro.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Odmowa w Allegro",
+      "text": "Allegro odrzuciło zwrot pieniędzy; OL oznaczył pozycję jako odmowę.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro reports the refund REJECTED; read by the order/return sync, every line denied",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: denied",
+      "at": "2026-12-22T03:52:26.525Z",
+      "shot": "shots/evidence/E7-channel-refusal-allegro.png"
     }
   ],
   "parity": [

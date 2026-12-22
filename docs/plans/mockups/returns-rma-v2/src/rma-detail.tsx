@@ -24,8 +24,8 @@ const soapNum = (s: string): number => Number(s.replace(/\s/g, '').replace(',', 
 const back = (go: Go) => ({ label: 'Zwroty i reklamacje', onClick: () => go('list') });
 
 const MESSAGES = [
-  { who: 'Anna Kowalska', when: '12.12, 18:40', text: 'Czy paczka już dotarła?', mine: false },
-  { who: 'Ty', when: '13.12, 09:12', text: 'Jeszcze nie. Status przesyłki: w drodze.', mine: true },
+  { who: 'Kupujący', when: '12.12', text: 'Czy paczka już dotarła?', mine: false },
+  { who: 'Ty', when: '13.12', text: 'Jeszcze nie. Status przesyłki: w drodze.', mine: true },
 ];
 
 export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): ReactElement {
@@ -34,7 +34,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
   const [items, setItems] = useState<SwapItem[]>(state === 'detail-exchange-other' ? [{ ...CATALOG[2], qty: 2 }] : [{ ...CATALOG[0], qty: 1 }]);
   const [shipping, setShipping] = useState(true);
   const [commission, setCommission] = useState(true);
-  const [soap, setSoap] = useState('39,33');
+  const [soap, setSoap] = useState('59,00');
   const swap = mode === 'swap';
   const swapValue = items.reduce((n, i) => n + i.price * i.qty, 0);
   const diff = SHIRT_PRICE - swapValue;
@@ -53,13 +53,13 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
       {done ? (
         <section className="rv-card rv-now rv-now--done">
           <h2>Zwrot zamknięty</h2>
-          <p>Zwrócono 178,32 zł w Allegro, 16.12. Korekta <a className="rv-link" href="#po-zmianie">FV/412/12/2026/K</a> wysłana e-mailem 16.12. Wniosek o zwrot prowizji 14,27 zł złożony 16.12.</p>
+          <p>Zwrócono 197,99 zł w Allegro, 16.12. Korekta <a className="rv-link" href="#po-zmianie">FV/412/12/2026/K</a> wysłana e-mailem 16.12. Wniosek o zwrot prowizji 14,27 zł złożony 16.12.</p>
         </section>
       ) : (
         <section className="rv-card rv-now" aria-labelledby="rv-now-title">
           <header className="rv-now__head">
             <h2 id="rv-now-title">Rozlicz zwrot</h2>
-            <span className="rv-due rv-due--urgent">do 17.12, za 2 dni</span>
+            <span className="rv-due rv-due--normal">do 29.12, za 8 dni</span>
           </header>
           {state === 'detail-company' && (
             <p className="rv-flag">Faktura na firmę: Meblex sp. z o.o., NIP 525-224-84-81. Firmie nie przysługuje zwrot bez podania przyczyny.</p>
@@ -112,7 +112,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
 
       <section className="rv-card rv-sec">
         <h2>Powód</h2>
-        <p className="rv-reason"><span className="rv-kind">Rozmiar nie pasuje</span><span className="rv-muted">Bez podania przyczyny, 10.12</span></p>
+        <p className="rv-reason"><span className="rv-kind">Rozmiar nie pasuje</span><span className="rv-muted">10.12</span></p>
         <blockquote className="rv-quote">„{RETURN.quote}”</blockquote>
       </section>
       <section className="rv-card rv-sec">
@@ -126,8 +126,8 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
           <h2>Przebieg</h2>
           <Steps items={[
             { label: 'Zgłoszony', meta: '10.12, pobrany z Allegro', state: 'done' },
-            { label: 'Paczka przyjęta', meta: '15.12, koszulka i 2 mydła na stan, różanego brak', state: 'done' },
-            { label: 'Zwrot pieniędzy', meta: done ? '16.12, 178,32 zł' : 'Teraz', state: done ? 'done' : 'now' },
+            { label: 'Paczka przyjęta', meta: '15.12', state: 'done' },
+            { label: 'Zwrot pieniędzy', meta: done ? '16.12, 197,99 zł' : 'Teraz', state: done ? 'done' : 'now' },
             { label: 'Zwrot prowizji', meta: done ? 'Wniosek 16.12' : 'Razem ze zwrotem pieniędzy', state: done ? 'done' : 'next' },
             { label: 'Korekta faktury', meta: done ? '16.12, wysłana e-mailem' : 'Po zwrocie pieniędzy', state: done ? 'done' : 'next' },
           ]} />
@@ -136,9 +136,9 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
         <section className="rv-card rv-side">
           <h2>Zamówienie <a className="rv-link" href="#po-zmianie">#A-4471</a></h2>
           <dl className="rv-facts">
-            <div><dt>Wartość</dt><dd>217,98 zł, opłacone</dd></div>
+            <div><dt>Wartość</dt><dd>217,98 zł</dd></div>
             <div><dt>Produkty</dt><dd>3</dd></div>
-            <div><dt>Przesyłka zwrotna</dt><dd><span className="rv-mono">InPost 6325 0012 8812 4471</span></dd></div>
+            <div><dt>Przesyłka zwrotna</dt><dd><span className="rv-mono">6325 0012 8812 4471</span></dd></div>
           </dl>
         </section>
       </aside>
@@ -163,8 +163,8 @@ function Thread({ messages, channel }: { messages: { who: string; when: string; 
       </ol>
       <Textarea rows={2} aria-label="Odpowiedź" placeholder="Odpowiedź" />
       <div className="rv-thread__foot">
-        <button type="button" className="rv-link rv-link--quiet">Dołącz zdjęcia</button>
-        <Button tone="secondary">Wyślij</Button>
+        <span />
+        <Button tone="secondary" disabled>Wyślij</Button>
       </div>
     </section>
   );
@@ -195,7 +195,7 @@ function RefuseDialog({ open, onClose }: { open: boolean; onClose: () => void })
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="rv-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogTitle>Odmów zwrotu pieniędzy <NewPin n={19} /></DialogTitle>
-        <DialogDescription>Zwrot #A-4471-Z1, Allegro, 178,32 zł</DialogDescription>
+        <DialogDescription>Zwrot #A-4471-Z1, Allegro, 197,99 zł</DialogDescription>
         <Choice name="refuse" label="Powód" options={REFUSE_REASONS.map((r) => ({ value: r, label: r }))} value={reason} onChange={setReason} cols={1} />
         <label className="rv-field">
           <span>Uzasadnienie</span>

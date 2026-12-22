@@ -21,12 +21,14 @@ const list = (total: number) => (): Json => ({ items: [], data: [], total, limit
 // Session: an admin, so every nav item the real app shows is visible.
 route('POST', /\/auth\/refresh$/, () => ({ access_token: 'mock.mock.mock', token_type: 'Bearer', expires_in: 3600 }));
 route('GET', /\/auth\/me$/, () => ({
-  id: 'u-1', username: 'Anna Nowak', email: 'anna@sklep.pl', role: 'admin',
+  id: 'u-1', username: 'admin', email: 'admin@openlinker.local', role: 'admin',
   permissions: ['orders:write', 'connections:write', 'settings:write', 'products:write', 'bench:write'],
   analyticsConsent: true, packStationLabel: null,
 }));
 route('POST', /\/auth\/logout$/, () => ({}));
 route('GET', /\/system\/config$/, () => ({ demoMode: false }));
+// The release centre behind "Powiadomienia" in the top bar, nothing new to show.
+route('GET', /\/release-state$/, () => ({ enabled: true, cursor: { lastSeenVersion: '0.24.0', skipDialog: true, updatedAt: '2026-12-21T10:00:00.000Z' }, user: [], installation: [] }));
 // Sidebar count probes (use-nav-counts): plausible, stable numbers.
 route('GET', /\/connections$/, () => []);
 route('GET', /\/orders$/, list(128));

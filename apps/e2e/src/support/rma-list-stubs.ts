@@ -111,7 +111,7 @@ const TODO: Row[] = [
     more: 1,
     image: 'p-shirt',
     buyer: 'Anna Kowalska',
-    amount: 178.32,
+    amount: 197.99,
     refundDueAt: at(2),
   },
   {
@@ -250,30 +250,37 @@ export async function stubListReads(page: Page, mode: ListStub): Promise<void> {
 }
 
 /** The sales channels the mockup names, as connections. */
+function connection(name: Channel): Record<string, unknown> {
+  // Allegro refunds from OpenLinker are opt-in per connection (#4624 E2).
+  const optIn = name === 'Allegro' ? { refundsEnabled: true } : {};
+  return {
+    id: connectionId(name),
+    platformType: name.toLowerCase(),
+    name,
+    status: 'active',
+    config: optIn,
+    credentialsBacked: true,
+    credentialsStored: true,
+    archivable: true,
+    adapterKey: null,
+    enabledCapabilities: ['OrderSource'],
+    supportedCapabilities: ['OrderSource'],
+    variantGrouping: null,
+    defaultRateLimit: null,
+    createdAt: at(-30),
+    updatedAt: at(-30),
+    publicConfig: optIn,
+  };
+}
+
+/** The sales channels the mockup names, as connections, listed and one by one. */
 export async function stubConnections(page: Page): Promise<void> {
-  await page.route(/\/v1\/connections(\?.*)?$/, (route) =>
-    json(
-      route,
-      CHANNELS.map((name) => ({
-        id: connectionId(name),
-        platformType: name.toLowerCase(),
-        name,
-        status: 'active',
-        config: {},
-        credentialsBacked: true,
-        credentialsStored: true,
-        archivable: true,
-        adapterKey: null,
-        enabledCapabilities: ['OrderSource'],
-        supportedCapabilities: ['OrderSource'],
-        variantGrouping: null,
-        defaultRateLimit: null,
-        createdAt: at(-30),
-        updatedAt: at(-30),
-        publicConfig: {},
-      }))
-    )
-  );
+  await page.route(/\/v1\/connections(\?.*)?$/, (route) => json(route, CHANNELS.map(connection)));
+  await page.route(/\/v1\/connections\/[^/?]+$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1);
+    const hit = CHANNELS.find((c) => connectionId(c) === id);
+    return hit ? json(route, connection(hit)) : route.fallback();
+  });
 }
 
 /** Opens the returns list in one of its states and waits for it to settle. */

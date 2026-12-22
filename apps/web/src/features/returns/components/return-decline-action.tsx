@@ -196,7 +196,12 @@ export function ReturnDeclineAction({
   const Wrapper = placement === 'header' ? 'span' : 'section';
 
   return (
-    <Wrapper className={placement === 'header' ? 'returns-decline--header' : 'returns-decline'}>
+    <Wrapper
+      className={placement === 'header' ? 'returns-decline--header' : 'returns-decline'}
+      // Without its button the wrapper holds only portalled content; as an inline
+      // box it would still open an empty line under the page (#4624 E7).
+      style={hideTrigger ? { display: 'contents' } : undefined}
+    >
       {placement === 'header' ? null : <h2 className="section-title">{copy.sectionTitle}</h2>}
 
       {/* Independent parts, never one ternary (#2100): the reason renders
