@@ -291,8 +291,8 @@ test.describe('RMA E0 regressions (#4624)', () => {
     // The order is real sandbox data: once inFakt accepts it (a rate fixed, an
     // invoice already there) the refusal cannot be reproduced on this stack.
     test.skip(
-      issued.status === 201,
-      `inFakt accepted order ${orderId} on this run; the refusal path needs a fresh refused order`
+      issued.status === 201 || issued.status === 409,
+      `inFakt accepted order ${orderId} now (HTTP ${issued.status}: invoiced on this or an earlier run); the refusal path needs a fresh refused order`
     );
     expect(issued.status).toBe(422);
     expect(issued.body.message).toMatch(/^inFakt refused these fields: /);
