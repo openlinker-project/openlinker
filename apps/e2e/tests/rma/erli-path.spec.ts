@@ -113,11 +113,15 @@ test.describe('RMA Erli path (#4624)', () => {
     }
 
     await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
-    // Erli takes no refund over the API: the page records one made in the Erli panel.
-    await page.getByRole('button', { name: /^(Zwróć .* w |Oznacz .* jako zwrócone)/ }).click();
-    await expect(page.getByText(/Korekta faktury wystawiona/).first()).toBeVisible({
-      timeout: 120_000,
-    });
+    await expect(page.locator('main')).toBeVisible();
+    // Erli takes no refund over the API: the page records one made in the Erli panel. A run that
+    // already recorded it (and its correction) is picked up again, not refunded twice.
+    if ((await ol.get<Detail>(`/returns/${returnId}`)).refunds.length === 0) {
+      await page.getByRole('button', { name: /^(Zwróć .* w |Oznacz .* jako zwrócone)/ }).click();
+      await expect(page.getByText(/Korekta faktury wystawiona/).first()).toBeVisible({
+        timeout: 120_000,
+      });
+    }
     const after = await ol.get<Detail>(`/returns/${returnId}`);
     expect(after.refunds).toHaveLength(1);
     const correction = (await correctionsOf(ol, internalOrderId!)).find(

@@ -61,7 +61,7 @@ test.describe('RMA E2 money (#4624)', () => {
 
       // The money panel lives behind "Szczegóły i historia" on the rebuilt page.
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
+      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
       await expect(
         page.getByText('OpenLinker zapisuje ten zwrot w WooCommerce.', { exact: false })
       ).toBeVisible();
@@ -71,7 +71,7 @@ test.describe('RMA E2 money (#4624)', () => {
         timeout: 60_000,
       });
       await expect(
-        page.getByText('Wysłane do kanału przez OpenLinker.', { exact: false })
+        page.getByText('Wysłane do kanału przez OpenLinker.', { exact: false }).first()
       ).toBeVisible();
 
       const inShop = (
@@ -163,7 +163,7 @@ test.describe('RMA E2 money (#4624)', () => {
     });
     try {
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
+      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })
       ).toBeVisible();
@@ -231,7 +231,7 @@ test.describe('RMA E2 money (#4624)', () => {
     });
     try {
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
+      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Shopify', { exact: false })
       ).toBeVisible();

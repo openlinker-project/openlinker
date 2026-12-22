@@ -76,7 +76,12 @@ test.describe('RMA E4 complaints', () => {
         .getByRole('textbox', { name: /Wiadomość do klienta/ })
         .fill('Uznajemy reklamację. Zwracamy 20,00 zł, klawiatura zostaje u Pana.');
       await page.getByRole('button', { name: 'Wyślij decyzję' }).click();
-      const toast = page.getByRole('status').filter({ hasText: /\S/ }).first();
+      // The item-return answer's toast can still be on screen; read the decision's own.
+      const toast = page
+        .getByRole('status')
+        .filter({ hasText: /\S/ })
+        .filter({ hasNotText: 'Odpowiedź wysłana do kupującego.' })
+        .first();
       await expect(toast).toBeVisible({ timeout: 60_000 });
       said = (await toast.textContent()) ?? '';
       expect(said, `Allegro refused the decision: ${said}`).toContain('Decyzja wysłana.');

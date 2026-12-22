@@ -343,8 +343,10 @@ test.describe('RMA E0 regressions (#4624)', () => {
 
     detail = await ol.get<ReturnDetail>(`/returns/${returnId}`);
     expect(detail.restockTargets[line.id]?.sourceRestocksOnReturn).toBe(true);
-    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+    // The line table sits in the "Szczegóły i historia" panel on the rebuilt page.
+    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
     await page
+      .locator('.side-panel')
       .getByRole('button', { name: /^Zapisz, co się stało z / })
       .first()
       .click();

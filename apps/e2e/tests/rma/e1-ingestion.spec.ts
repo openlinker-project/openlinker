@@ -224,6 +224,8 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
+    // In a full run the status re-read waits in the bulk lane behind other specs' jobs.
+    test.setTimeout(600_000);
     const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
     const connectionId = await ol.connectionId('prestashop');
     const question = `RMA e2e ${Date.now()}: kubek pekniety`;
@@ -257,7 +259,7 @@ test.describe('RMA E1 ingestion (#4624)', () => {
       });
       const now = await ol.get<ReturnDetail>(`/returns/${returnId}`);
       return now.rawStatus === 'WAITING_FOR_PACKAGE' ? now : undefined;
-    });
+    }, 480_000);
     const outbox = await psPhp(
       `echo (int) Db::getInstance()->getValue("SELECT COUNT(*) FROM "._DB_PREFIX_."openlinker_webhook_outbox WHERE object_type='return' AND external_id='${psReturnId}'");`,
     );

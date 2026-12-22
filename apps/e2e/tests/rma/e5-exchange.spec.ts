@@ -115,7 +115,8 @@ test.describe('RMA E5 exchange', () => {
     env,
     jobs,
   }, testInfo) => {
-    test.setTimeout(300_000);
+    // A full run queues the shop's order and return reads behind other specs' jobs.
+    test.setTimeout(600_000);
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
       pass: env.adminPass,

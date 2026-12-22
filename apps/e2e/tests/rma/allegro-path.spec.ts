@@ -57,7 +57,9 @@ async function untouchedReturn(
     const detail = await ol.get<Detail>(`/returns/${item.id}`);
     const line = detail.lines.find((l) => l.resolvedOrderLineId !== null);
     // A run that stopped half way (received, refund refused) is picked up again.
-    if (detail.refunds.length > 0 || line === undefined || line.moneyState === 'in_doubt') continue;
+    // Refunded by Allegro itself (no refund of ours on record) counts as touched too.
+    if (detail.refunds.length > 0 || line === undefined) continue;
+    if (detail.lines.some((l) => ['in_doubt', 'refunded', 'triggered'].includes(l.moneyState))) continue;
     return {
       id: item.id,
       internalOrderId: item.internalOrderId,
