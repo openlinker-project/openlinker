@@ -38,6 +38,8 @@ import { findSurplus, ReturnSurplusCard, type ReturnSurplus, type SurplusShipTo 
 export interface ReturnDetailOrderFacts {
   number: string | null;
   total: number | null;
+  /** Refunds already recorded on the order, every return included; null while unknown. */
+  refunded: number | null;
   currency: string | null;
   itemCount: number | null;
   /** Shipping the buyer paid, gross. */
@@ -357,6 +359,9 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   const pricier = swap && goods !== null && swapValue > goods + 0.005;
   const goodsBack = goods === null ? null : swap ? Math.max(0, goods - swapValue) : goods;
   const total = goodsBack === null ? null : goodsBack + (shipping ? shippingAmount : 0);
+  // The server refuses a refund past what the order was worth; say so, with the numbers, before the click.
+  const overCeiling =
+    total !== null && order?.total != null && order.refunded != null && total > order.total - order.refunded + 0.005;
   const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
   // The refund is owed within 14 days of the parcel arriving (the list reads the same rule).
   const arrived = detail.lines
@@ -518,6 +523,29 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
           {interpolate(copy.settle.surplusApart, { amount: formatAmount(props.surplus.unitPrice * props.surplus.held, currency) })}
         </p>
       ) : null}
+      {overCeiling && order?.total != null && order.refunded != null && currency !== null && total !== null ? (
+        <p className="rv-flag">
+          {interpolate(copy.settle.overCeiling, {
+            total: formatAmount(order.total, currency),
+            refunded: formatAmount(order.refunded, currency),
+            left: formatAmount(Math.max(0, order.total - order.refunded), currency),
+            amount: formatAmount(total, currency),
+          })}
+        </p>
+      ) : !swap && total !== null && currency !== null ? (
+        <p className="rv-hint">
+          {interpolate(
+            props.refundsThroughChannel
+              ? correction !== null
+                ? copy.settle.channelHintCorrection
+                : copy.settle.channelHint
+              : correction !== null
+                ? copy.settle.recordHintCorrection
+                : copy.settle.recordHint,
+            { channel, amount: formatAmount(total, currency) },
+          )}
+        </p>
+      ) : null}
       <footer className="rv-now__foot">
         <span className="rv-total">
           {copy.settle.total} <b>{total === null || currency === null ? copy.settle.noPrice : formatAmount(total, currency)}</b>
@@ -549,6 +577,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 currency === null ||
                 settle.isPending ||
                 exchange.isPending ||
+                overCeiling ||
                 (swap && (swapItems.length === 0 || chosenShop === ''))
               }
               onClick={() => submit()}
@@ -560,8 +589,8 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 : swap && total !== null && currency !== null
                   ? interpolate(copy.settle.exchangeSubmit, { amount: formatAmount(total, currency) })
                 : props.refundsThroughChannel
-                  ? interpolate(copy.settle.refundChannel, { channel })
-                  : copy.settle.refundRecord}
+                  ? interpolate(copy.settle.refundChannel, { channel, amount: total === null || currency === null ? '' : formatAmount(total, currency) })
+                  : interpolate(copy.settle.refundRecord, { amount: total === null || currency === null ? '' : formatAmount(total, currency) })}
             </Button>
           </div>
         ) : null}

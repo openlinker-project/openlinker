@@ -172,12 +172,13 @@ function Refund({ add, quiet }: { add: boolean; quiet: boolean }): ReactElement 
         </li>
       </ul>
       {quiet && <p className="rv-hint">Nadwyżka nie wchodzi do tej kwoty. Po dopisaniu kwota wzrośnie o {PRICE}.</p>}
+      <p className="rv-hint">{`Erli nie przyjmuje zwrotów pieniędzy z OpenLinkera. Przelej kupującemu ${total} sam, potem kliknij. OpenLinker tylko zapisze, że pieniądze wróciły.`}</p>
       <footer className="rv-now__foot">
         <span className="rv-total">Do zwrotu <b>{total}</b></span>
         <div className="rv-actions">
           <Button tone="ghost">Inne rozwiązanie</Button>
           <Button tone="ghost">Odmów</Button>
-          <Button tone={quiet ? 'secondary' : 'primary'}>Zapisz zwrot pieniędzy</Button>
+          <Button tone={quiet ? 'secondary' : 'primary'}>{`Oznacz ${total} jako zwrócone`}</Button>
         </div>
       </footer>
     </section>

@@ -53,7 +53,7 @@ function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}): vo
       detail={makeReturnDetail({ orderCurrency: 'PLN' })}
       view={view(10)}
       proposal={null}
-      order={{ number: '4471', total: 60, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null }}
+      order={{ number: '4471', total: 60, refunded: 0, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null }}
       correction={null}
       refundsThroughChannel
       canWrite
@@ -99,8 +99,20 @@ describe('ReturnDetailView (#4624)', () => {
     expect(within(steps).getAllByRole('listitem')[2]).toHaveAttribute('aria-current', 'step');
   });
 
+  it('should say the operator sends the money when the channel takes no refund from OpenLinker', () => {
+    render({ refundsThroughChannel: false });
+    expect(screen.getByText(/Send the buyer .*59[.,]99.* yourself/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mark .*59[.,]99.* as refunded/ })).toBeEnabled();
+  });
+
+  it('should show what is left on the order and hold the refund when it would go past the order total', () => {
+    render({ order: { number: '4471', total: 60, refunded: 51, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null } });
+    expect(screen.getByText(/9[.,]00 is left/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Allegro/ })).toBeDisabled();
+  });
+
   it('should flag a company buyer, who has no right to return without a reason', () => {
-    render({ order: { number: '1', total: 1, currency: 'PLN', itemCount: 1, shipping: 0, company: { name: 'Meblex', taxId: '525' } } });
+    render({ order: { number: '1', total: 1, refunded: null, currency: 'PLN', itemCount: 1, shipping: 0, company: { name: 'Meblex', taxId: '525' } } });
     expect(screen.getByText(/Meblex/)).toBeInTheDocument();
   });
 

@@ -220,9 +220,10 @@ function PsReturn({ go }: { go: Go }): ReactElement {
             <ul className="rv-lines">
               <li><Thumb src={SOAP} size={44} /><span className="rv-lines__text"><b>Mydło naturalne, klasyczne</b><small>Na stanie</small></span><span className="rv-lines__amt">39,80 zł</span></li>
             </ul>
+            <p className="rv-hint">PrestaShop nie przyjmuje zwrotów pieniędzy z OpenLinkera. Przelej kupującemu 39,80 zł sam, potem kliknij. OpenLinker tylko zapisze, że pieniądze wróciły.</p>
             <footer className="rv-now__foot">
               <span className="rv-total">Do zwrotu <b>39,80 zł</b></span>
-              <div className="rv-actions"><Button tone="primary">Zapisz zwrot pieniędzy</Button></div>
+              <div className="rv-actions"><Button tone="primary">Oznacz 39,80 zł jako zwrócone</Button></div>
             </footer>
           </section>
         </div>

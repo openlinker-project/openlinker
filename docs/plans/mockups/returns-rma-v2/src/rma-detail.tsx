@@ -97,13 +97,14 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
             </li>
           </ul>
           {swap && !pricier && items.length > 0 ? <p className="rv-hint">{`Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} ze zwrotu.`}</p> : null}
-          {pricier && <p className="rv-flag">Wymiana droższa od zwracanego towaru o {zl(-diff)}. Zmniejsz wymianę albo ustal dopłatę z klientem.</p>}
+          {pricier && <p className="rv-flag">Wymiana droższa od zwracanego towaru o {zl(-diff)}. Klient dopłaca różnicę.</p>}
+          {!swap && <p className="rv-hint">{`Kliknięcie wysyła zwrot ${total} do Allegro, a Allegro oddaje pieniądze kupującemu. Potem OpenLinker wystawia korektę faktury.`}</p>}
           <footer className="rv-now__foot">
             <span className="rv-total">Do zwrotu <b>{total}</b></span>
             <div className="rv-actions">
               <Button tone="ghost" onClick={() => go('detail-resolve')}>Inne rozwiązanie</Button>
               <Button tone="ghost" onClick={() => go('detail-refuse')}>Odmów</Button>
-              <Button tone="primary" disabled={pricier || (swap && items.length === 0)} onClick={() => go('detail-done')}>{swap ? `Utwórz wymianę i zwróć ${total}` : 'Zwróć w Allegro'}</Button>
+              <Button tone="primary" disabled={swap && items.length === 0} onClick={() => go('detail-done')}>{pricier ? `Utwórz wymianę z dopłatą ${zl(-diff)}` : swap ? `Utwórz wymianę i zwróć ${total}` : `Zwróć ${total} w Allegro`}</Button>
               <NewPin n={6} />
             </div>
           </footer>

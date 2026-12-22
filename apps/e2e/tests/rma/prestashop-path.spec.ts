@@ -67,7 +67,7 @@ test.describe('RMA PrestaShop path (#4624)', () => {
     expect(await psStock(ps.productId, ps.attributeId)).toBe(before + 1);
 
     await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
-    await page.getByRole('button', { name: /^(Zwróć w |Zapisz zwrot pieniędzy)/ }).click();
+    await page.getByRole('button', { name: /^(Zwróć .* w |Oznacz .* jako zwrócone)/ }).click();
     await expect(page.getByText(/Korekta faktury wystawiona/).first()).toBeVisible({
       timeout: 120_000,
     });

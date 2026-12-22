@@ -43,7 +43,7 @@ import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/conne
 // #3285, SUGGESTION).
 import { useDemoMode } from '../../features/system';
 import { GiftsGuide } from '../../features/gifts';
-import { parseOrderSnapshot, useOrderDocumentEmailsQuery, useOrderQuery, useRefundSendTarget } from '../../features/orders';
+import { parseOrderSnapshot, useOrderDocumentEmailsQuery, useOrderQuery, useOrderRefundsQuery, useRefundSendTarget } from '../../features/orders';
 import { useOrderInvoiceQuery } from '../../features/invoicing';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import {
@@ -211,6 +211,8 @@ export function ReturnDetailPage(): ReactElement {
   const connectionsQuery = useConnectionsQuery();
   // The order number, not its internal id: the return already knows the order (#3935).
   const orderQuery = useOrderQuery(query.data?.internalOrderId ?? '');
+  // Refunds already recorded on the whole order: the card shows what is left before anyone clicks.
+  const orderRefunds = useOrderRefundsQuery(query.data?.internalOrderId ?? '');
   const orderNumber =
     orderQuery.data === undefined || orderQuery.data === null
       ? null
@@ -317,6 +319,7 @@ export function ReturnDetailPage(): ReactElement {
       : {
           number: orderNumber,
           total: snapshot.totals?.total ?? null,
+          refunded: orderRefunds.data ? orderRefunds.data.reduce((n, r) => n + Number(r.amount), 0) : null,
           currency: snapshot.totals?.currency ?? null,
           itemCount: snapshot.items.reduce((n, item) => n + (item.quantity ?? 0), 0),
           shipping: snapshot.totals?.shippingGross ?? snapshot.totals?.shipping ?? null,

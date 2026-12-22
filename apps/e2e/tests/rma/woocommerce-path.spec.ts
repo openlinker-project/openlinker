@@ -105,7 +105,7 @@ test.describe('RMA WooCommerce path (#4624)', () => {
 
       // One click: refund in the shop, then the correction from the issued invoice.
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
-      await page.getByRole('button', { name: /^Zwróć w / }).click();
+      await page.getByRole('button', { name: /^Zwróć .* w / }).click();
       await expect(page.getByText(/Korekta faktury wystawiona/).first()).toBeVisible({
         timeout: 120_000,
       });

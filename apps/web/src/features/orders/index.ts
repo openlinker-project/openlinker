@@ -32,6 +32,7 @@ export { useOrderPipelineSummaryQuery } from './hooks/use-order-pipeline-summary
 // task's own order (`task.orderId`) through this SAME hook rather than a
 // second one, so there is exactly one read of "one order by id" in the app.
 export { useOrderQuery } from './hooks/use-order-query';
+export { useOrderRefundsQuery } from './hooks/use-order-refunds-query';
 export { ShippingNoticeList } from './components/shipping-notice-list';
 export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
 export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
