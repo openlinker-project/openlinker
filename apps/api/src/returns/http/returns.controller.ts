@@ -630,7 +630,7 @@ export class ReturnsController {
     if (record.declinedAt === null || record.internalOrderId === null) return null;
     const change = await this.orderChanges.findLatestByTarget(record.internalOrderId, record.id, 'return.decline');
     if (change === null || change.status !== 'confirmed' || change.payload === null) return null;
-    const { reasonCode, reason, comment } = change.payload as Record<string, unknown>;
+    const { reasonCode, reason, comment } = change.payload;
     if (typeof reasonCode !== 'string') return null;
     return {
       reasonCode,
