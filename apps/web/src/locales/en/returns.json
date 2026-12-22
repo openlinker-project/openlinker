@@ -595,6 +595,10 @@
       "value": "Value",
       "waybill": "Return shipment"
     },
+    "photos": {
+      "alt": "Photo taken when the parcel was received",
+      "title": "Photos from receiving"
+    },
     "reason": {
       "quote": "“{text}”",
       "title": "Reason"
@@ -607,12 +611,14 @@
       "title": "Approve or reject the request"
     },
     "settle": {
+      "amountFor": "Amount for {name}",
       "commission": "{channel} commission refund claim",
       "company": "Invoice to a company: {name}, tax ID {nip}. A company has no right to return without a reason.",
       "correctionFailed": "Money refunded, but the correction could not be issued: {message}",
       "correctionIssued": "Invoice correction issued.",
       "correctionSent": "Invoice correction issued and sent by e-mail.",
       "done": "Refund recorded.",
+      "due": "by {date}, {left}",
       "exchangeDone": "Exchange created: order {number}.",
       "exchangeHint": "The exchange creates an order for {items}, paid with {value} from the return.",
       "exchangeNoShop": "No shop creates orders",

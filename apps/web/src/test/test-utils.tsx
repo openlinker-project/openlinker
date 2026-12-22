@@ -1458,6 +1458,7 @@ export function createMockApiClient(
       adviseExtra: vi.fn().mockResolvedValue(undefined),
       addLine: vi.fn().mockResolvedValue('line-new'),
       addPhoto: vi.fn().mockResolvedValue('photo-1'),
+      photos: vi.fn().mockResolvedValue([]),
       ...overrides.returnReceive,
     } as ApiClient['returnReceive'],
     returns: {

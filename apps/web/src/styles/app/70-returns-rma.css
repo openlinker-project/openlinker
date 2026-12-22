@@ -375,6 +375,7 @@
 .rv-sec .rv-quote { margin-top: 0; }
 .rv-photos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .rv-photos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-surface); }
+.rv-photos__empty { display: block; width: 96px; height: 96px; border-radius: var(--radius-surface); background: var(--bg-muted); }
 .rv-claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: var(--space-5) 0 0; }
 .rv-claim b { font-weight: 600; }
 .rv-claim span { font-size: 0.875rem; color: var(--text-secondary); }

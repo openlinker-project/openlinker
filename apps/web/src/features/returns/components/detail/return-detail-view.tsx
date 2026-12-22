@@ -12,18 +12,20 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, SegmentedControl, Switch } from '@openlinker/ui';
+import { Button, Input, SegmentedControl, Switch } from '@openlinker/ui';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
-import { interpolate, useLocale, useMessages } from '../../../../shared/i18n';
+import { interpolate, useLocale, useMessages, usePlural } from '../../../../shared/i18n';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
 import type { ReturnCorrectionProposalResult, ReturnDetail, ReturnLine } from '../../api/returns.types';
 import { useSettleReturn } from '../../hooks/use-settle-return';
 import { deriveReturnNowCard } from '../../lib/return-now-card';
+import { daysLeft } from '../../lib/return-list-row';
 import { Thumb } from '../receive/receive-shared';
 import { ReturnComplaintCard } from './return-complaint-card';
+import { ReturnPhotosCard } from './return-photos-card';
 import { ReturnMessagesCard } from './return-messages-card';
 import { ReturnLabelBlock } from './return-label-block';
 import { ReturnSwapPicker, type SwapItem } from './return-swap-picker';
@@ -119,6 +121,7 @@ export function ReturnDetailView(props: Props): ReactElement {
               {view.buyerComment ? <blockquote className="rv-quote">{interpolate(copy.reason.quote, { text: view.buyerComment })}</blockquote> : null}
             </section>
           ) : null}
+          <ReturnPhotosCard returnId={detail.id} />
         </div>
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
@@ -259,9 +262,17 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
   );
 }
 
+/** Days the shop has to refund once the parcel arrived; the list's deadline uses the same. */
+const REFUND_DAYS = 14;
+
+/** The unit an amount is typed in: zł for PLN, the ISO code otherwise. */
+const currencySymbol = (currency: string): string => (currency === 'PLN' ? 'zł' : currency);
+
 function SettleCard(props: Props & { channel: string }): ReactElement {
   const { detail, view, order, proposal, channel } = props;
   const copy = useMessages('returns').page2;
+  const listCopy = useMessages('returns').rmaList;
+  const plural = usePlural();
   const { locale } = useLocale();
   const { showToast } = useToast();
   const settle = useSettleReturn(detail.id);
@@ -291,15 +302,39 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     delivery?.status === 'creditable'
       ? delivery.candidates.reduce((n, c) => n + c.quantity * c.unitPriceGross, 0)
       : order?.shipping ?? 0;
+  // A bundle that came back in part is priced by the operator: OpenLinker knows
+  // the set's price, not what each component of it is worth (#4624 E7).
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const priced = detail.lines.map((line) => {
-    const unit = view?.lines.find((l) => l.id === line.id)?.unitPriceGross ?? null;
-    return { line, amount: unit === null ? null : unit * line.quantityReceived };
+    const viewLine = view?.lines.find((l) => l.id === line.id);
+    const unit = viewLine?.unitPriceGross ?? null;
+    const computed = unit === null ? null : unit * line.quantityReceived;
+    const own = typed[line.id];
+    const parsed = own === undefined ? null : Number(own.replace(',', '.'));
+    const amount = parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : computed;
+    return { line, amount, bundle: (viewLine?.components.length ?? 0) > 0, computed };
   });
   const goods = priced.every((p) => p.amount !== null) ? priced.reduce((n, p) => n + (p.amount ?? 0), 0) : null;
   const pricier = swap && goods !== null && swapValue > goods + 0.005;
   const goodsBack = goods === null ? null : swap ? Math.max(0, goods - swapValue) : goods;
   const total = goodsBack === null ? null : goodsBack + (shipping ? shippingAmount : 0);
   const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
+  // The refund is owed within 14 days of the parcel arriving (the list reads the same rule).
+  const arrived = detail.lines
+    .map((l) => l.receivedAt)
+    .filter((at): at is string => at !== null)
+    .sort()[0];
+  const dueAt = arrived ? new Date(new Date(arrived).getTime() + REFUND_DAYS * 86_400_000).toISOString() : null;
+  const due =
+    dueAt === null
+      ? null
+      : {
+          left: daysLeft(dueAt),
+          text: interpolate(copy.settle.due, {
+            date: formatDayMonth(dueAt),
+            left: daysLeft(dueAt) === 0 ? listCopy.due.today : plural(daysLeft(dueAt), listCopy.due.inDays, { n: daysLeft(dueAt) }),
+          }),
+        };
 
   const refund = (): void => {
     if (total === null || currency === null) return;
@@ -342,6 +377,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     <section className="rv-card rv-now" aria-labelledby="rv-now-title">
       <header className="rv-now__head">
         <h2 id="rv-now-title">{copy.settle.title}</h2>
+        {due ? <span className={`rv-due rv-due--${due.left <= 2 ? 'urgent' : 'normal'}`}>{due.text}</span> : null}
       </header>
       {order?.company ? (
         <p className="rv-flag">{interpolate(copy.settle.company, { name: order.company.name, nip: order.company.taxId })}</p>
@@ -360,7 +396,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         <span className="rv-muted rv-small0">{interpolate(copy.settle.voucherOff, { channel })}</span>
       </div>
       <ul className="rv-lines">
-        {priced.map(({ line, amount }) => (
+        {priced.map(({ line, amount, bundle, computed }) => (
           <li key={line.id}>
             <Thumb src={view?.lines.find((l) => l.id === line.id)?.imageUrl} size={44} />
             <span className="rv-lines__text">
@@ -372,9 +408,21 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 ) : null
               ) : null}
             </span>
-            <span className="rv-lines__amt">
-              {amount === null || currency === null ? copy.settle.noPrice : formatAmount(amount, currency)}
-            </span>
+            {bundle && computed !== null && currency !== null && !swap ? (
+              <label className="rv-money">
+                <span className="sr-only">{interpolate(copy.settle.amountFor, { name: line.name ?? line.sku ?? '' })}</span>
+                <Input
+                  value={typed[line.id] ?? computed.toFixed(2).replace('.', ',')}
+                  onChange={(e) => setTyped({ ...typed, [line.id]: e.target.value })}
+                  inputMode="decimal"
+                />
+                <span>{currencySymbol(currency)}</span>
+              </label>
+            ) : (
+              <span className="rv-lines__amt">
+                {amount === null || currency === null ? copy.settle.noPrice : formatAmount(amount, currency)}
+              </span>
+            )}
           </li>
         ))}
         {shippingAmount > 0 && currency !== null ? (

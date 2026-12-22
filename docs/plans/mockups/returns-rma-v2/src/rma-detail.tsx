@@ -61,7 +61,6 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
             <h2 id="rv-now-title">Rozlicz zwrot</h2>
             <span className="rv-due rv-due--urgent">do 17.12, za 2 dni</span>
           </header>
-          <p className="rv-after-line">Po 17.12 Allegro zwraca pieniądze automatycznie. <NewPin n={10} /></p>
           {state === 'detail-company' && (
             <p className="rv-flag">Faktura na firmę: Meblex sp. z o.o., NIP 525-224-84-81. Firmie nie przysługuje zwrot bez podania przyczyny.</p>
           )}
@@ -87,7 +86,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
             <li>
               <Thumb src={RETURN.lines[1].img} size={44} />
               <span className="rv-lines__text"><b>{RETURN.lines[1].name}</b><small>{RETURN.lines[1].state}</small></span>
-              <label className="rv-money"><span className="sr-only">Kwota za mydła</span><Input value={soap} onChange={(e) => setSoap(e.target.value)} inputMode="decimal" /><span>zł</span></label>
+              <label className="rv-money"><span className="sr-only">Kwota za {RETURN.lines[1].name}</span><Input value={soap} onChange={(e) => setSoap(e.target.value)} inputMode="decimal" /><span>zł</span></label>
             </li>
             <li className="rv-lines__ship">
               <Switch checked={shipping} onCheckedChange={setShipping} label="Koszt dostawy" />
@@ -95,10 +94,9 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
             </li>
             <li className="rv-lines__ship">
               <Switch checked={commission} onCheckedChange={setCommission} label="Wniosek o zwrot prowizji Allegro" />
-              <span className="rv-lines__amt rv-muted">{commission ? '14,27 zł' : '0,00 zł'} <NewPin n={11} /></span>
             </li>
           </ul>
-          <p className="rv-hint">Zestaw mydeł: 59,00 zł za 3 sztuki, wróciły 2.{swap && !pricier ? ` Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} z koszulki.` : ''}</p>
+          {swap && !pricier && items.length > 0 ? <p className="rv-hint">{`Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} z koszulki.`}</p> : null}
           {pricier && <p className="rv-flag">Wymiana droższa od koszulki o {zl(-diff)}. Zmniejsz wymianę albo ustal dopłatę z kupującą.</p>}
           <footer className="rv-now__foot">
             <span className="rv-total">Do zwrotu <b>{total}</b></span>
@@ -120,7 +118,6 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
       <section className="rv-card rv-sec">
         <h2>Zdjęcia z przyjęcia</h2>
         <Photos items={RETURN.photos} />
-        <p className="rv-muted rv-small">Marek, 15.12: „Paczka przyszła lekko rozerwana, mydła w środku całe.”</p>
       </section>
       </div>
 

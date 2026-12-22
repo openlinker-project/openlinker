@@ -79,6 +79,10 @@ export interface ReturnRestockRefusal {
   detail: string | null;
 }
 const photoSchema = z.object({ id: z.string() });
+const photoListSchema = z.array(
+  z.object({ id: z.string(), returnLineId: z.string(), contentType: z.string(), createdAt: z.string() })
+);
+export type ReturnPhoto = z.infer<typeof photoListSchema>[number];
 
 export type ReturnReceiveLine = z.infer<typeof lineSchema>;
 export type ReturnReceiveView = z.infer<typeof viewSchema>;
@@ -109,6 +113,8 @@ export interface ReturnReceiveApi {
     input: { quantity: number; sku?: string; name?: string }
   ) => Promise<string>;
   addPhoto: (returnId: string, lineId: string, file: Blob) => Promise<string>;
+  /** The photos taken while the parcel was checked, without their bytes (#4624 E7). */
+  photos: (returnId: string) => Promise<ReturnPhoto[]>;
 }
 
 interface ApiRequest {
@@ -152,6 +158,9 @@ export function createReturnReceiveApi(request: ApiRequest): ReturnReceiveApi {
     async addLine(returnId, input): Promise<string> {
       const raw = await request<unknown>(`/returns/${enc(returnId)}/lines`, post(input));
       return z.object({ id: z.string() }).parse(raw).id;
+    },
+    async photos(returnId): Promise<ReturnPhoto[]> {
+      return photoListSchema.parse(await request<unknown>(`/returns/${enc(returnId)}/photos`));
     },
     async addPhoto(returnId, lineId, file): Promise<string> {
       const form = new FormData();

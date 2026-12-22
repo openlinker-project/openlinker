@@ -601,6 +601,10 @@
       "value": "Wartość",
       "waybill": "Przesyłka zwrotna"
     },
+    "photos": {
+      "alt": "Zdjęcie z przyjęcia paczki",
+      "title": "Zdjęcia z przyjęcia"
+    },
     "reason": {
       "quote": "„{text}”",
       "title": "Powód"
@@ -613,12 +617,14 @@
       "title": "Zaakceptuj albo odrzuć zgłoszenie"
     },
     "settle": {
+      "amountFor": "Kwota za {name}",
       "commission": "Wniosek o zwrot prowizji {channel}",
       "company": "Faktura na firmę: {name}, NIP {nip}. Firmie nie przysługuje zwrot bez podania przyczyny.",
       "correctionFailed": "Pieniądze zwrócone, ale korekty nie udało się wystawić: {message}",
       "correctionIssued": "Korekta faktury wystawiona.",
       "correctionSent": "Korekta faktury wystawiona i wysłana e-mailem.",
       "done": "Zwrot pieniędzy zapisany.",
+      "due": "do {date}, {left}",
       "exchangeDone": "Wymiana utworzona: zamówienie {number}.",
       "exchangeHint": "Wymiana tworzy zamówienie na {items}, opłacone kwotą {value} ze zwrotu.",
       "exchangeNoShop": "Brak sklepu, który tworzy zamówienia",
