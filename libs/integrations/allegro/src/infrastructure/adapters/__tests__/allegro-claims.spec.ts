@@ -40,11 +40,23 @@ describe('Allegro claims as complaints (#4624 E4)', () => {
     });
   });
 
-  it('should key each claim feed item by its status, so a new status syncs it again', async () => {
+  it('should key each claim and discussion feed item by its status, reading each issue type once', async () => {
     const http = client();
-    http.get.mockResolvedValue(ok({ issues: [CLAIM, { id: 'd-1', type: 'DISPUTE' }] }) as never);
+    const dispute = { id: 'd-1', type: 'DISPUTE', currentState: { status: 'DISPUTE_ONGOING' } };
+    http.get.mockImplementation((_url, options) =>
+      Promise.resolve(
+        ok({ issues: (options as { queryParams: { type: string } }).queryParams.type === 'CLAIM' ? [CLAIM] : [dispute] }),
+      ) as never,
+    );
     const items = await listAllegroClaimFeedItems(http);
-    expect(items.map((i) => i.eventKey)).toEqual(['issue:c-1:CLAIM_SUBMITTED']);
+    expect(items.map((i) => i.eventKey)).toEqual(['issue:c-1:CLAIM_SUBMITTED', 'issue:d-1:DISPUTE_ONGOING']);
+  });
+
+  it('should map a discussion to a return in dispute, with no complaint term', () => {
+    const incoming = toIncomingClaim({ ...CLAIM, id: 'd-1', type: 'DISPUTE', currentState: { status: 'DISPUTE_ONGOING' } });
+    expect(incoming).toMatchObject({ externalReturnId: 'issue:d-1', rawStatus: 'DISPUTE_ONGOING', isTerminalAtSource: false });
+    expect(incoming.complaint).toBeUndefined();
+    expect(toIncomingClaim({ ...CLAIM, type: 'DISPUTE', currentState: { status: 'DISPUTE_CLOSED' } }).isTerminalAtSource).toBe(true);
   });
 
   it('should send the return answer as the matching message type', async () => {

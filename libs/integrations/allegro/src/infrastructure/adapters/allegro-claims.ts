@@ -1,5 +1,8 @@
 /**
  * Allegro claims as complaints (#4624 E4): `/sale/issues` of type CLAIM.
+ * Discussions (type DISPUTE) come in through the same feed as returns in
+ * dispute: no complaint term, the status (DISPUTE_ONGOING, ...) is what puts
+ * them on the "W sporze" tab, and the reply goes through the issue chat.
  *
  * A claim is OpenLinker's complaint keyed `issue:{id}`, so it never collides
  * with a customer return's UUID. Read and write go through the beta media type.
@@ -44,7 +47,8 @@ export const ALLEGRO_CLAIM_REJECT_REASONS = [
   'REJECTED_OTHER',
 ] as const;
 
-const CLOSED_CLAIM_STATUSES = ['CLAIM_ACCEPTED', 'CLAIM_REJECTED', 'CLAIM_CLOSED'];
+const CLOSED_CLAIM_STATUSES = ['CLAIM_ACCEPTED', 'CLAIM_REJECTED', 'CLAIM_CLOSED', 'DISPUTE_CLOSED'];
+const ISSUE_TYPES = ['CLAIM', 'DISPUTE'] as const;
 
 interface AllegroClaimWire {
   id?: string;
@@ -82,12 +86,16 @@ const ACCEPT_STATUS: Record<ComplaintRemedy, string> = {
 };
 
 export async function listAllegroClaimFeedItems(http: IAllegroHttpClient): Promise<ReturnFeedItem[]> {
-  const response = await http.get<{ issues?: AllegroClaimWire[] }>('/sale/issues', {
-    queryParams: { type: 'CLAIM', limit: 100 },
-    headers: { Accept: BETA_V1 },
-  });
-  return (response.data.issues ?? []).flatMap((claim) =>
-    claim.type === 'CLAIM' && typeof claim.id === 'string' && claim.id !== ''
+  const issues: AllegroClaimWire[] = [];
+  for (const type of ISSUE_TYPES) {
+    const response = await http.get<{ issues?: AllegroClaimWire[] }>('/sale/issues', {
+      queryParams: { type, limit: 100 },
+      headers: { Accept: BETA_V1 },
+    });
+    issues.push(...(response.data.issues ?? []).filter((issue) => issue.type === type));
+  }
+  return issues.flatMap((claim) =>
+    typeof claim.id === 'string' && claim.id !== ''
       ? [
           {
             externalReturnId: `${ALLEGRO_CLAIM_ID_PREFIX}${claim.id}`,
@@ -119,11 +127,16 @@ export function toIncomingClaim(wire: AllegroClaimWire): IncomingReturn {
     rawStatus: status,
     createdAt: wire.openedDate ?? '',
     isTerminalAtSource: CLOSED_CLAIM_STATUSES.includes(status),
-    complaint: {
-      deadlineAt: wire.decisionDueDate ?? wire.currentState?.statusDueDate ?? null,
-      deadlineEffect: 'deemed-accepted',
-      customerWants: wants,
-    },
+    // A discussion has no statutory term to decide by: it is a return in dispute, not a complaint.
+    ...(wire.type === 'DISPUTE'
+      ? {}
+      : {
+          complaint: {
+            deadlineAt: wire.decisionDueDate ?? wire.currentState?.statusDueDate ?? null,
+            deadlineEffect: 'deemed-accepted' as const,
+            customerWants: wants,
+          },
+        }),
     lines: [
       {
         ...(wire.offer?.id ? { offerId: wire.offer.id } : {}),
