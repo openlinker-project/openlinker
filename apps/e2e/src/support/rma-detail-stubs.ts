@@ -111,7 +111,7 @@ function detail(f: DetailFacts): Record<string, unknown> {
       }),
     ],
     declineAvailability: { supported: true, reason: null },
-    authorizeAvailability: (tpl.authorizeAvailability as unknown) ?? null,
+    authorizeAvailability: tpl.authorizeAvailability ?? null,
     commissionClaimSupported: true,
     restockTargets: {},
     restockBlocks: [],
