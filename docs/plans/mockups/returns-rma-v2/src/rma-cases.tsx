@@ -2,7 +2,7 @@
 // the channel settled it itself, a request to approve before the parcel, a return the channel cancelled,
 // an Allegro claim with "does the item come back" first, and a PrestaShop return next to the shop's own stock.
 import { useState, type ReactElement } from 'react';
-import { Button, Textarea } from '@openlinker/ui';
+import { Button, SegmentedControl, Textarea } from '@openlinker/ui';
 
 import { Choice, NewPin, PageHead, Steps, Thumb, type Go } from './rma-shared';
 
@@ -33,9 +33,8 @@ function ChannelDone({ go }: { go: Go }): ReactElement {
               <h2 id="rv-cd-t">Allegro zwróciło pieniądze <NewPin n={20} /></h2>
               <span className="rv-muted rv-small0">16.12</span>
             </header>
-            <p className="rv-after-line rv-after-line--plain">129,00 zł z Allegro Ochrony Kupujących. Kwota obciąża saldo sprzedawcy.</p>
             <ul className="rv-lines">
-              <li><Thumb src={SHIRT} size={44} /><span className="rv-lines__text"><b>Koszulka Adidas Essentials, szara, M</b><small>Paczka jeszcze nie dotarła</small></span><span className="rv-lines__amt">129,00 zł</span></li>
+              <li><Thumb src={SHIRT} size={44} /><span className="rv-lines__text"><b>Koszulka Adidas Essentials, szara, M × 1</b><small>Paczka jeszcze nie dotarła</small></span><span className="rv-lines__amt">129,00 zł</span></li>
             </ul>
             <p className="rv-hint">Zostaje: przyjąć paczkę, gdy dotrze, i wystawić korektę faktury.</p>
             <footer className="rv-now__foot rv-now__foot--end">
@@ -48,7 +47,7 @@ function ChannelDone({ go }: { go: Go }): ReactElement {
             <h2>Przebieg</h2>
             <Steps items={[
               { label: 'Zgłoszony', meta: '09.12, pobrany z Allegro', state: 'done' },
-              { label: 'Zwrot pieniędzy', meta: '16.12, Allegro Ochrona Kupujących', state: 'done' },
+              { label: 'Zwrot pieniędzy', meta: '16.12, 129,00 zł', state: 'done' },
               { label: 'Korekta faktury', meta: 'Teraz', state: 'now' },
               { label: 'Paczka', meta: 'Czeka na doręczenie', state: 'next' },
             ]} />
@@ -71,14 +70,10 @@ function Request({ go }: { go: Go }): ReactElement {
               <h2 id="rv-rq-t">Zaakceptuj albo odrzuć zgłoszenie <NewPin n={21} /></h2>
               <span className="rv-muted rv-small0">Zgłoszone 15.12</span>
             </header>
-            <p className="rv-after-line rv-after-line--plain">Paczka nie jest jeszcze wysłana. Po akceptacji Shopify wysyła kupującej e-mail z instrukcją zwrotu.</p>
+            <p className="rv-after-line rv-after-line--plain">Paczka nie jest jeszcze wysłana.</p>
             <ul className="rv-lines">
-              <li><Thumb src={SHIRT} size={44} /><span className="rv-lines__text"><b>Koszulka Adidas Essentials, szara, M × 1</b><small>Powód: rozmiar nie pasuje</small></span><span className="rv-lines__amt">129,00 zł</span></li>
+              <li><Thumb src={SHIRT} size={44} /><span className="rv-lines__text"><b>Koszulka Adidas Essentials, szara, M × 1</b><small>Paczka jeszcze nie dotarła</small></span><span className="rv-lines__amt">129,00 zł</span></li>
             </ul>
-            <dl className="rv-facts rv-over-facts">
-              <div><dt>Opłata za odesłanie</dt><dd>0,00 zł, ustalona przy zgłoszeniu</dd></div>
-              <div><dt>Okno zwrotu</dt><dd>30 dni, kończy się 04.01</dd></div>
-            </dl>
             <footer className="rv-now__foot rv-now__foot--end">
               <Button tone="ghost" onClick={() => go('detail-refuse')}>Odrzuć</Button>
               <Button tone="primary" onClick={() => go('list')}>Akceptuj</Button>
@@ -89,7 +84,7 @@ function Request({ go }: { go: Go }): ReactElement {
           <section className="rv-card rv-side">
             <h2>Przebieg</h2>
             <Steps items={[
-              { label: 'Zgłoszony', meta: '15.12, ze strony sklepu', state: 'done' },
+              { label: 'Zgłoszony', meta: '15.12, pobrany z Shopify', state: 'done' },
               { label: 'Akceptacja', meta: 'Teraz', state: 'now' },
               { label: 'Paczka', meta: 'Po akceptacji', state: 'next' },
               { label: 'Zwrot pieniędzy', meta: 'Po przyjęciu paczki', state: 'next' },
@@ -110,9 +105,9 @@ function Cancelled({ go }: { go: Go }): ReactElement {
         <div className="rv-page__main">
           <section className="rv-card rv-now rv-now--done" aria-labelledby="rv-cn-t">
             <h2 id="rv-cn-t">Erli anulowało zwrot <NewPin n={22} /></h2>
-            <p>15.12. Kupujący nie nadał paczki w 14 dni od zgłoszenia. Pieniądze nie były zwracane, stan bez zmian.</p>
+            <p>15.12. Pieniądze nie były zwracane, stan bez zmian.</p>
             <ul className="rv-lines">
-              <li><Thumb src={MUG} size={44} /><span className="rv-lines__text"><b>Kubek emaliowany 300 ml, biały × 1</b><small>Zgłoszony 01.12, nie nadany</small></span><span className="rv-lines__amt">14,99 zł</span></li>
+              <li><Thumb src={MUG} size={44} /><span className="rv-lines__text"><b>Kubek emaliowany 300 ml, biały × 1</b><small>Nie wrócił</small></span><span className="rv-lines__amt">14,99 zł</span></li>
             </ul>
             <div className="rv-actions rv-over-acts">
               <Button tone="secondary" onClick={() => go('list')}>Wróć do listy</Button>
@@ -124,7 +119,7 @@ function Cancelled({ go }: { go: Go }): ReactElement {
             <h2>Przebieg</h2>
             <Steps items={[
               { label: 'Zgłoszony', meta: '01.12, z Erli', state: 'done' },
-              { label: 'Anulowany przez Erli', meta: '15.12, brak nadania', state: 'done' },
+              { label: 'Anulowany przez Erli', meta: '15.12', state: 'done' },
             ]} />
           </section>
         </aside>
@@ -206,21 +201,28 @@ function AllegroClaim({ go, decide }: { go: Go; decide: boolean }): ReactElement
 function PsReturn({ go }: { go: Go }): ReactElement {
   return (
     <div className="rv">
-      <PageHead back={back(go)} title={<>Zwrot #PS-1042-Z1 <NewPin n={17} /></>} sub={<>Karolina Sowa, zamówienie <a className="rv-link" href="#po-zmianie">#PS-1042</a> z PrestaShop, dodany w OL</>} />
+      <PageHead back={back(go)} title={<>Zwrot #PS-1042-Z1 <NewPin n={17} /></>} sub={<>Karolina Sowa, zamówienie <a className="rv-link" href="#po-zmianie">#PS-1042</a> z PrestaShop</>} />
       <div className="rv-page">
         <div className="rv-page__main">
           <section className="rv-card rv-now" aria-labelledby="rv-ps-t">
             <header className="rv-now__head">
               <h2 id="rv-ps-t">Rozlicz zwrot</h2>
-              <span className="rv-due">do 29.12</span>
+              <span className="rv-due rv-due--normal">do 30.12, za 9 dni</span>
             </header>
-            <p className="rv-flag">Stan prowadzi PrestaShop. OL dodał 2 szt. na stan 16.12. Przy zwrocie pieniędzy w PrestaShop odznacz „Przywróć na stan”, inaczej towar wejdzie na stan drugi raz. <NewPin n={24} /></p>
+            <div className="rv-settle">
+              <SegmentedControl aria-label="Sposób rozliczenia" value="money" onChange={() => undefined} options={[
+                { value: 'money', label: 'Zwrot pieniędzy' },
+                { value: 'swap', label: 'Wymiana' },
+                { value: 'voucher', label: 'Bon', disabled: true },
+              ]} />
+              <span className="rv-muted rv-small0">Bon: niedostępny w PrestaShop</span>
+            </div>
             <ul className="rv-lines">
-              <li><Thumb src={SOAP} size={44} /><span className="rv-lines__text"><b>Mydło naturalne, klasyczne × 2</b><small>Na stan, 16.12</small></span><span className="rv-lines__amt">39,80 zł</span></li>
+              <li><Thumb src={SOAP} size={44} /><span className="rv-lines__text"><b>Mydło naturalne, klasyczne</b><small>Na stanie</small></span><span className="rv-lines__amt">39,80 zł</span></li>
             </ul>
             <footer className="rv-now__foot">
               <span className="rv-total">Do zwrotu <b>39,80 zł</b></span>
-              <div className="rv-actions"><Button tone="primary">Potwierdź zwrot pieniędzy</Button></div>
+              <div className="rv-actions"><Button tone="primary">Zapisz zwrot pieniędzy</Button></div>
             </footer>
           </section>
         </div>
@@ -228,10 +230,10 @@ function PsReturn({ go }: { go: Go }): ReactElement {
           <section className="rv-card rv-side">
             <h2>Przebieg</h2>
             <Steps items={[
-              { label: 'Dodany w OL', meta: '14.12, zgłoszenie e-mailem', state: 'done' },
-              { label: 'Paczka przyjęta', meta: '16.12, 2 szt. na stan', state: 'done' },
-              { label: 'Zwrot pieniędzy', meta: 'Teraz, w PrestaShop', state: 'now' },
-              { label: 'Korekta faktury', meta: 'Po decyzji o towarze', state: 'next' },
+              { label: 'Zgłoszony', meta: '14.12, utworzony w OpenLinker', state: 'done' },
+              { label: 'Paczka przyjęta', meta: '16.12', state: 'done' },
+              { label: 'Zwrot pieniędzy', meta: 'Teraz', state: 'now' },
+              { label: 'Korekta faktury', meta: 'Po zwrocie pieniędzy', state: 'next' },
             ]} />
           </section>
         </aside>

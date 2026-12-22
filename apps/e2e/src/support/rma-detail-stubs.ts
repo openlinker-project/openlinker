@@ -14,14 +14,14 @@ import { connectionId, stubConnections } from './rma-list-stubs';
 import { stubProductImages } from './rma-receive-stubs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const fixture = (name: string): Record<string, unknown> =>
+export const fixture = (name: string): Record<string, unknown> =>
   JSON.parse(readFileSync(resolve(HERE, 'fixtures', name), 'utf8')) as Record<string, unknown>;
 const PRODUCTS = resolve(HERE, '../../../../docs/plans/mockups/returns-rma-v2/products');
 
 export const DETAIL_IDS = { main: 'ret-a4471', order: 'ord-a4471', thread: 'thr-a4471' } as const;
 const ALLEGRO = connectionId('Allegro');
 
-const json = (route: Route, body: unknown, status = 200): Promise<void> =>
+export const json = (route: Route, body: unknown, status = 200): Promise<void> =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 export interface DetailFacts {
@@ -35,7 +35,7 @@ export interface DetailFacts {
 
 const RECEIVED = '2026-12-15T10:00:00.000Z';
 
-function returnLine(over: Record<string, unknown>): Record<string, unknown> {
+export function returnLine(over: Record<string, unknown>): Record<string, unknown> {
   const tpl = (fixture('rma-detail-return.json').lines as Record<string, unknown>[])[0];
   return {
     ...tpl,

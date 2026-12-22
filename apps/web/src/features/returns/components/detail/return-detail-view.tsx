@@ -404,7 +404,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
             <Thumb src={view?.lines.find((l) => l.id === line.id)?.imageUrl} size={44} />
             <span className="rv-lines__text">
               <b>{line.name ?? line.sku ?? ''}</b>
-              <small>{lineState(line, copy)}</small>
+              <small>{lineState(line, copy, detail.sourceCancelledAt !== null)}</small>
               {swap && currency !== null && line.id === priced[0]?.line.id ? (
                 chosenShop !== '' ? (
                   <ReturnSwapPicker items={swapItems} setItems={setSwapItems} currency={currency} shopId={chosenShop} />
@@ -474,9 +474,12 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         </span>
         {props.canWrite ? (
           <div className="rv-actions">
-            <Button tone="ghost" onClick={() => props.onOtherResolution(props.summary ?? '')}>
-              {copy.settle.other}
-            </Button>
+            {/* Both record a decline at the channel, so neither exists without one. */}
+            {detail.declineAvailability.supported ? (
+              <Button tone="ghost" onClick={() => props.onOtherResolution(props.summary ?? '')}>
+                {copy.settle.other}
+              </Button>
+            ) : null}
             {detail.declineAvailability.supported ? (
               <Button
                 tone="ghost"
@@ -552,7 +555,7 @@ function LineList({ detail, view }: Props): ReactElement {
               <b>
                 {line.name ?? line.sku ?? ''} × {line.quantityAdvised}
               </b>
-              <small>{lineState(line, copy)}</small>
+              <small>{lineState(line, copy, detail.sourceCancelledAt !== null)}</small>
             </span>
             <span className="rv-lines__amt">
               {unit === null || currency === null ? '' : formatAmount(unit * line.quantityAdvised, currency)}
@@ -564,9 +567,10 @@ function LineList({ detail, view }: Props): ReactElement {
   );
 }
 
-function lineState(line: ReturnLine, copy: ReturnType<typeof useMessages<'returns'>>['page2']): string {
+function lineState(line: ReturnLine, copy: ReturnType<typeof useMessages<'returns'>>['page2'], cancelled = false): string {
   if (line.custodyState === 'not_returned') return copy.lineState.notReturned;
-  if (line.quantityReceived === 0) return copy.lineState.inTransit;
+  // A cancelled return's parcel is not on its way: nothing came back.
+  if (line.quantityReceived === 0) return cancelled ? copy.lineState.notReturned : copy.lineState.inTransit;
   if (line.quantityRestocked > 0 && line.quantityScrapped > 0) {
     return interpolate(copy.lineState.mixed, { restocked: line.quantityRestocked, scrapped: line.quantityScrapped });
   }
@@ -617,7 +621,7 @@ function buildSteps(
   const money: Step = refund
     ? { label: s.money, meta: interpolate(s.moneyDone, { date: formatDayMonth(refund.recordedAt), amount: formatAmount(Number(refund.amount), refund.currency) }), state: 'done' }
     : { label: s.money, meta: card === 'settle' ? s.now : s.afterParcel, state: card === 'settle' ? 'now' : 'next' };
-  const ordered = card === 'channel-refunded' ? [money, parcel] : [parcel, money];
+  const ordered = [parcel, money];
   const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
   const commission: Step[] = detail.commissionClaimSupported
     ? [{ label: s.commission, meta: claimedAt ? interpolate(s.commissionDone, { date: formatDayMonth(claimedAt) }) : s.commissionNext, state: claimedAt ? 'done' : 'next' }]
@@ -630,6 +634,9 @@ function buildSteps(
         state: 'done',
       }
     : { label: s.correction, meta: card === 'channel-refunded' ? s.now : s.correctionNext, state: card === 'channel-refunded' ? 'now' : 'next' };
+  // The channel already paid: the correction is the next thing to do, the
+  // parcel only closes the case when it arrives.
+  if (card === 'channel-refunded') return [...steps, money, ...commission, correctionStep, parcel];
   return [...steps, ...ordered, ...commission, correctionStep];
 }
 

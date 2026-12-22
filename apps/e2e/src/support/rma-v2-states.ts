@@ -14,6 +14,7 @@ import type { Page } from '@playwright/test';
 import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
 import { openList, openReport, openRules } from './rma-list-stubs';
 import { openDetail, openExchange } from './rma-detail-stubs';
+import { CASES, openCase } from './rma-case-stubs';
 import {
   openReceiveClosed,
   openReceiveDone,
@@ -214,10 +215,30 @@ export const RMA_STATES: readonly RmaState[] = [
   { id: 'complaint', label: 'Reklamacja: decyzja', phase: 'E4' },
   { id: 'claim-allegro', label: 'Reklamacja Allegro: czy towar wraca', phase: 'E4' },
   { id: 'claim-allegro-decide', label: 'Reklamacja Allegro: decyzja', phase: 'E4' },
-  { id: 'detail-channel-done', label: 'Kanał zwrócił pieniądze sam', phase: 'E2' },
-  { id: 'detail-request', label: 'Shopify: zgłoszenie do akceptacji', phase: 'E7' },
-  { id: 'detail-cancelled', label: 'Erli: zwrot anulowany przez kanał', phase: 'E7' },
-  { id: 'detail-ps', label: 'PrestaShop: zwrot dodany w OL', phase: 'E7' },
+  {
+    id: 'detail-channel-done',
+    label: 'Kanał zwrócił pieniądze sam',
+    phase: 'E2',
+    open: (page) => openCase(page, CASES.channelDone),
+  },
+  {
+    id: 'detail-request',
+    label: 'Shopify: zgłoszenie do akceptacji',
+    phase: 'E7',
+    open: (page) => openCase(page, CASES.request),
+  },
+  {
+    id: 'detail-cancelled',
+    label: 'Erli: zwrot anulowany przez kanał',
+    phase: 'E7',
+    open: (page) => openCase(page, CASES.cancelled),
+  },
+  {
+    id: 'detail-ps',
+    label: 'PrestaShop: zwrot dodany w OL',
+    phase: 'E7',
+    open: (page) => openCase(page, CASES.ps),
+  },
 ];
 
 /** The region compared in both renderers: the page body inside the real app shell. */
