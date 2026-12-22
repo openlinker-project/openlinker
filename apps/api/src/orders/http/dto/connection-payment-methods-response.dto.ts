@@ -84,6 +84,14 @@ export class ConnectionPaymentMethodsResponseDto {
   items!: ObservedPaymentMethodItemDto[];
 }
 
+export class PaymentMethodMapSupportResponseDto {
+  @ApiProperty({
+    enum: PaymentMethodMapSupportValues,
+    description: 'Same meaning as `mapSupport` on the observed read.',
+  })
+  mapSupport!: PaymentMethodMapSupport;
+}
+
 export function toConnectionPaymentMethodsDto(
   view: ConnectionPaymentMethodsView
 ): ConnectionPaymentMethodsResponseDto {

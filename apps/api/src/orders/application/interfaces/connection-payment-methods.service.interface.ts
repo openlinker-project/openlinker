@@ -8,6 +8,7 @@ import type {
   AllPaymentMethodsView,
   ConnectionPaymentMethodsView,
   PaymentMethodMapEntryResult,
+  PaymentMethodMapSupport,
 } from '../types/connection-payment-methods.types';
 
 export const CONNECTION_PAYMENT_METHODS_SERVICE_TOKEN = Symbol('IConnectionPaymentMethodsService');
@@ -20,6 +21,13 @@ export interface IConnectionPaymentMethodsService {
    * `mapSupport: 'unknown'`, with the observed identifiers still returned.
    */
   listObserved(connectionId: string): Promise<ConnectionPaymentMethodsView>;
+
+  /**
+   * Only the `mapSupport` of {@link listObserved}, for a caller that needs no
+   * payment list (order detail): resolves the adapter and reads neither the
+   * orders nor the shop's own payment list. Same 404 and `'unknown'` rules.
+   */
+  getMapSupport(connectionId: string): Promise<PaymentMethodMapSupport>;
 
   /**
    * {@link listObserved} for every active order-source connection, in one

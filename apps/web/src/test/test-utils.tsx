@@ -469,7 +469,7 @@ export function createMockApiClient(
     connections: {
       // #3775 - the Orders > Payment kinds page, and order detail's mapSupport read.
       getAllObservedPaymentMethods: vi.fn().mockResolvedValue({ windowDays: 90, connections: [] }),
-      getObservedPaymentMethods: vi.fn().mockResolvedValue({ mapSupport: 'unknown', windowDays: 90, items: [] }),
+      getPaymentMapSupport: vi.fn().mockResolvedValue({ mapSupport: 'unknown' }),
       setPaymentMethodMapEntry: vi.fn(),
       create: vi.fn().mockResolvedValue(sampleConnection),
       disable: vi.fn().mockResolvedValue({ ...sampleConnection, status: 'disabled' }),

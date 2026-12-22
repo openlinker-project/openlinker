@@ -131,21 +131,13 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     return { sourcePaymentMethod: key, method, filledOrders };
   }
 
-  async listObserved(connectionId: string): Promise<ConnectionPaymentMethodsView> {
-    let connection: Connection | null = null;
-    try {
-      connection = (await this.integrations.getAdapter(connectionId)).connection;
-    } catch (error) {
-      if (error instanceof ConnectionNotFoundException) {
-        throw error;
-      }
-      this.logger.warn(
-        `payment_methods_connection_unresolved: ${connectionId}: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
-    }
+  async getMapSupport(connectionId: string): Promise<PaymentMethodMapSupport> {
+    const connection = await this.loadConnection(connectionId);
+    return (await this.resolveClassifier(connectionId, connection)).mapSupport;
+  }
 
+  async listObserved(connectionId: string): Promise<ConnectionPaymentMethodsView> {
+    const connection = await this.loadConnection(connectionId);
     const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS);
     const observed = await this.orderRecords.listObservedSourcePaymentMethods(
       connectionId,
@@ -192,6 +184,23 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     });
 
     return { mapSupport, windowDays: WINDOW_DAYS, items };
+  }
+
+  /** Null when the connection exists but cannot be resolved (e.g. disabled). */
+  private async loadConnection(connectionId: string): Promise<Connection | null> {
+    try {
+      return (await this.integrations.getAdapter(connectionId)).connection;
+    } catch (error) {
+      if (error instanceof ConnectionNotFoundException) {
+        throw error;
+      }
+      this.logger.warn(
+        `payment_methods_connection_unresolved: ${connectionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return null;
+    }
   }
 
   /**

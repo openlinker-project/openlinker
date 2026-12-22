@@ -18,7 +18,7 @@ import {
   ConnectionEntityLabel,
   readCatalogueMode,
   useConnectionsQuery,
-  useObservedPaymentMethodsQuery,
+  usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useDemoMode } from '../../system';
@@ -116,7 +116,7 @@ export function OrderDetailHeader({
       : null;
   // Only a source that classifies through the map (not Allegro, for one) can
   // use an answer; elsewhere the next sync would write `unknown` back over it.
-  const paymentMapSupport = useObservedPaymentMethodsQuery(order.sourceConnectionId, {
+  const paymentMapSupport = usePaymentMapSupportQuery(order.sourceConnectionId, {
     enabled: unknownPayment !== null,
   }).data?.mapSupport;
   const canClassifyPayment = paymentWrite.canWrite && paymentMapSupport === 'supported';

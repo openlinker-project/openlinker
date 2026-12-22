@@ -1,7 +1,7 @@
 import type {
   BankAccount,
   CatalogTrust,
-  ObservedPaymentMethods,
+  PaymentMethodMapSupport,
   AllObservedPaymentMethods,
   SetPaymentMethodMapEntryInput,
   PaymentMethodMapEntryResult,
@@ -51,7 +51,7 @@ export interface ConnectionsApi {
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
   getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
   getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
-  getObservedPaymentMethods: (connectionId: string) => Promise<ObservedPaymentMethods>;
+  getPaymentMapSupport: (connectionId: string) => Promise<{ mapSupport: PaymentMethodMapSupport }>;
   getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
   setPaymentMethodMapEntry: (
     connectionId: string,
@@ -180,8 +180,10 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     getRateLimitStatus(connectionId): Promise<RateLimitStatus> {
       return request<RateLimitStatus>(`/connections/${connectionId}/rate-limit-status`);
     },
-    getObservedPaymentMethods(connectionId): Promise<ObservedPaymentMethods> {
-      return request<ObservedPaymentMethods>(`/connections/${connectionId}/payment-methods/observed`);
+    getPaymentMapSupport(connectionId): Promise<{ mapSupport: PaymentMethodMapSupport }> {
+      return request<{ mapSupport: PaymentMethodMapSupport }>(
+        `/connections/${connectionId}/payment-methods/map-support`,
+      );
     },
     getAllObservedPaymentMethods(): Promise<AllObservedPaymentMethods> {
       return request<AllObservedPaymentMethods>('/payment-methods/observed');

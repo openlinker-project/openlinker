@@ -27,6 +27,7 @@ import {
 import {
   ConnectionPaymentMethodsResponseDto,
   PaymentMethodMapEntryResponseDto,
+  PaymentMethodMapSupportResponseDto,
   SetPaymentMethodMapEntryDto,
   toConnectionPaymentMethodsDto,
   toPaymentMethodMapEntryDto,
@@ -56,6 +57,20 @@ export class ConnectionPaymentMethodsController {
     @Param('connectionId', ParseUUIDPipe) connectionId: string
   ): Promise<ConnectionPaymentMethodsResponseDto> {
     return toConnectionPaymentMethodsDto(await this.service.listObserved(connectionId));
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('map-support')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Whether the connection's integration uses the payment map. Reads no orders.",
+  })
+  @ApiResponse({ status: 200, type: PaymentMethodMapSupportResponseDto })
+  @ApiResponse({ status: 404, description: 'Unknown connection.' })
+  async getMapSupport(
+    @Param('connectionId', ParseUUIDPipe) connectionId: string
+  ): Promise<PaymentMethodMapSupportResponseDto> {
+    return { mapSupport: await this.service.getMapSupport(connectionId) };
   }
 
   // Same audience as PATCH /connections/:id: the map lives in Connection.config.

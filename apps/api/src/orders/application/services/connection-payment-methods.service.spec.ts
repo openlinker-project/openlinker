@@ -145,6 +145,27 @@ describe('ConnectionPaymentMethodsService', () => {
     expect(view.items).toHaveLength(2);
   });
 
+  it.each([
+    ['supported', { classifyPlatformPaymentMethod: () => 'unknown' }],
+    ['unsupported', {}],
+  ])('should report map support %s without reading orders or shop payments', async (want, adapter) => {
+    const listPaymentMethods = jest.fn();
+    integrations.getAdapter.mockResolvedValue(connection() as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, listPaymentMethods } as never);
+
+    await expect(service.getMapSupport('c1')).resolves.toBe(want);
+    expect(orderRecords.listObservedSourcePaymentMethods).not.toHaveBeenCalled();
+    expect(listPaymentMethods).not.toHaveBeenCalled();
+  });
+
+  it('should report map support unknown when the connection cannot be asked, and rethrow a missing one', async () => {
+    integrations.getAdapter.mockRejectedValueOnce(new Error('disabled'));
+    await expect(service.getMapSupport('c1')).resolves.toBe('unknown');
+
+    integrations.getAdapter.mockRejectedValueOnce(new ConnectionNotFoundException('c1'));
+    await expect(service.getMapSupport('c1')).rejects.toBeInstanceOf(ConnectionNotFoundException);
+  });
+
   it('should rethrow a missing connection', async () => {
     integrations.getAdapter.mockRejectedValue(new ConnectionNotFoundException('c1'));
 

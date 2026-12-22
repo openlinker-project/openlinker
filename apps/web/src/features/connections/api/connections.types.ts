@@ -505,7 +505,7 @@ export interface CatalogTrust {
 
 /**
  * Observed payment methods (#3775) - the gateway ids a connection's recent
- * orders carried, mirroring `GET /connections/:id/payment-methods/observed`.
+ * orders carried, one block of `GET /payment-methods/observed`.
  *
  * `mapSupport` is three states on purpose: `unsupported` (the integration
  * ignores the map) and `unknown` (the connection could not be asked) call for

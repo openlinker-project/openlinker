@@ -51,7 +51,7 @@ export { connectionsQueryKeys } from './api/connections.query-keys';
 // #3775 - payment kinds: the Orders > Payment kinds page and the order detail
 // "Set the payment kind" action read and write the map through these.
 export { useAllObservedPaymentMethodsQuery } from './hooks/use-all-observed-payment-methods-query';
-export { useObservedPaymentMethodsQuery } from './hooks/use-observed-payment-methods-query';
+export { usePaymentMapSupportQuery } from './hooks/use-payment-map-support-query';
 export { useClassifyPayment } from './hooks/use-classify-payment';
 export { ClassifyPaymentPopover } from './components/classify-payment-popover';
 export { PaymentKindChoices } from './components/payment-kind-choices';
