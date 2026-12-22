@@ -108,7 +108,7 @@ export function ReturnDetailView(props: Props): ReactElement {
       <div className="rv-page">
         <div className="rv-page__main">
           {isComplaint ? (
-            <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? null} canWrite={props.canWrite} />
+            <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? detail.orderCurrency ?? null} canWrite={props.canWrite} />
           ) : (
             <NowCard {...props} summary={`${title}, ${channel}`} card={card} channel={channel} />
           )}

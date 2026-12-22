@@ -27,6 +27,15 @@ export interface ReturnCase {
   cancelledAt?: string;
   /** The channel asks the seller to accept the return before any parcel. */
   request?: boolean;
+  /** A complaint, with the facts its card shows. */
+  complaint?: {
+    deadlineAt: string;
+    deadlineEffect: 'deemed-accepted' | 'channel-decides';
+    customerWants: 'repair' | 'exchange' | 'refund' | 'partial_refund';
+    itemReturn?: 'free_label' | 'seller_label' | 'custom' | 'not_required';
+  };
+  /** The buyer's own words. */
+  comment?: string;
 }
 
 export async function openCase(page: Page, c: ReturnCase): Promise<void> {
@@ -49,8 +58,19 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
     declinedAt: null,
     closedAt: null,
     sourceCancelledAt: c.cancelledAt ?? null,
-    kind: 'return',
-    complaint: null,
+    kind: c.complaint ? 'complaint' : 'return',
+    complaint: c.complaint
+      ? {
+          deadlineAt: c.complaint.deadlineAt,
+          deadlineEffect: c.complaint.deadlineEffect,
+          customerWants: c.complaint.customerWants,
+          itemReturn: c.complaint.itemReturn ?? null,
+          itemReturnAt: null,
+          decision: null,
+          decisionAt: null,
+          decisionMessage: null,
+        }
+      : null,
     exchange: null,
     counters: null,
     restockBlocked: false,
@@ -104,9 +124,9 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
     channelName: c.channel,
     platformType: c.channel.toLowerCase(),
     buyerName: c.buyer,
-    buyerComment: null,
+    buyerComment: c.comment ?? null,
     reasonLabel: null,
-    kind: 'return',
+    kind: c.complaint ? 'complaint' : 'return',
     openedAt: c.openedAt,
     waybill: null,
     lines: [
@@ -233,5 +253,28 @@ export const CASES = {
     },
     received: 2,
     receivedAt: '2026-12-16T09:00:00.000Z',
+  },
+  complaint: {
+    slug: 's1088',
+    number: 'S-1088-R1',
+    orderNumber: '1088',
+    channel: 'Shoper',
+    buyer: 'Piotr Zieliński',
+    openedAt: '2026-12-05T09:00:00.000Z',
+    origin: 'operator_authored',
+    line: {
+      name: 'Kurtka zimowa Helly Hansen, L',
+      sku: 'HH-JACKET-L',
+      image: 'p-jacket',
+      price: 459,
+      qty: 1,
+    },
+    received: 0,
+    comment: 'Zamek pękł po tygodniu noszenia, nie da się zapiąć kurtki.',
+    complaint: {
+      deadlineAt: '2026-12-24T09:00:00.000Z',
+      deadlineEffect: 'deemed-accepted',
+      customerWants: 'exchange',
+    },
   },
 } as const satisfies Record<string, ReturnCase>;

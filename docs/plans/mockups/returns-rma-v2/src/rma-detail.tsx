@@ -272,37 +272,36 @@ export function Complaint({ go }: { go: Go }): ReactElement {
       <PageHead
         back={back(go)}
         title={<>Reklamacja #S-1088-R1 <NewPin n={8} /></>}
-        sub={<>Piotr Zieliński, zamówienie <a className="rv-link" href="#po-zmianie">#1088</a> z Shopera</>}
+        sub={<>Piotr Zieliński, zamówienie <a className="rv-link" href="#po-zmianie">#1088</a> z Shoper</>}
       />
       <div className="rv-page">
-      <section className="rv-card rv-now rv-page__main" aria-labelledby="rv-cmp-title">
+      <div className="rv-page__main">
+      <section className="rv-card rv-now" aria-labelledby="rv-cmp-title">
         <header className="rv-now__head">
           <h2 id="rv-cmp-title">Podejmij decyzję</h2>
-          <span className="rv-due">do 19.12, za 3 dni</span>
+          <span className="rv-due rv-due--urgent">do 24.12, za 3 dni</span>
         </header>
-        <p className="rv-after-line">Brak odpowiedzi do 19.12 oznacza uznanie reklamacji.</p>
-        <p className="rv-claim"><b>Kurtka zimowa Helly Hansen, L</b><span>459,00 zł, kupiona 28.11</span></p>
-        <blockquote className="rv-quote">„Zamek pękł po tygodniu noszenia, nie da się zapiąć kurtki.”<cite>Klient chce nowej kurtki, 05.12</cite></blockquote>
+        <p className="rv-after-line">Brak odpowiedzi do 24.12 oznacza uznanie reklamacji.</p>
+        <p className="rv-claim"><b>Kurtka zimowa Helly Hansen, L</b><span>459,00 zł</span></p>
+        <blockquote className="rv-quote">„Zamek pękł po tygodniu noszenia, nie da się zapiąć kurtki.”<cite>Klient chce wymiany, 05.12</cite></blockquote>
         <Choice name="decision" label="Decyzja" options={DECISIONS.map((x) => ({ value: x.value, label: x.label }))} value={d} onChange={setD} cols={2} />
         <p className="rv-hint" key={d}>{dec.hint}{d === 'cut' || d === 'money' ? ' Przysługuje m.in., gdy sprzedawca odmówił naprawy i wymiany, nie wykonał ich albo wada jest istotna.' : ''}</p>
         <label className="rv-field">
-          <span>Wiadomość do klienta</span>
+          <span>Wiadomość do klienta (wymagana)</span>
           <Textarea key={d} rows={3} defaultValue={dec.msg} placeholder={d === 'no' ? 'Napisz, dlaczego nie uznajesz reklamacji' : 'Napisz, co klient dostanie i kiedy'} />
         </label>
         <footer className="rv-now__foot rv-now__foot--end">
-          <Button tone="ghost">Dopytaj klienta</Button>
           <Button tone="primary" onClick={() => go('list')}>Wyślij decyzję</Button>
         </footer>
       </section>
+      </div>
       <aside className="rv-page__aside">
         <section className="rv-card rv-side">
-          <h2>Zgłoszenie</h2>
-          <dl className="rv-facts">
-            <div><dt>Wpłynęło</dt><dd>05.12, e-mailem</dd></div>
-            <div><dt>Klient chce</dt><dd>Nowej kurtki</dd></div>
-            <div><dt>Zamówienie</dt><dd><a className="rv-link" href="#po-zmianie">#1088</a>, 459,00 zł, opłacone</dd></div>
-            <div><dt>Wysłane</dt><dd>29.11, InPost</dd></div>
-          </dl>
+          <h2>Przebieg</h2>
+          <Steps items={[
+            { label: 'Zgłoszony', meta: '05.12, utworzony w OpenLinker', state: 'done' },
+            { label: 'Decyzja', meta: 'Do 24.12', state: 'now' },
+          ]} />
         </section>
       </aside>
       </div>

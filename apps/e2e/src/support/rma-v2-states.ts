@@ -22,6 +22,7 @@ import {
   openReceiveOverDone,
   openReceiveUnknown,
   openCreate,
+  scrollTop,
 } from './rma-receive-flow-stubs';
 
 export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
@@ -213,7 +214,20 @@ export const RMA_STATES: readonly RmaState[] = [
         settledAt: '2026-12-16T10:00:00.000Z',
       }),
   },
-  { id: 'complaint', label: 'Reklamacja: decyzja', phase: 'E4' },
+  {
+    id: 'complaint',
+    label: 'Reklamacja: decyzja',
+    phase: 'E4',
+    open: async (page) => {
+      await openCase(page, CASES.complaint);
+      await page.locator('.rv-opt', { hasText: 'Wymiana' }).click();
+      await page
+        .getByLabel('Wiadomość do klienta')
+        .fill('Uznajemy reklamację. Wysyłamy nową kurtkę w tym samym rozmiarze, nadamy ją jutro.');
+      await page.getByLabel('Wiadomość do klienta').blur();
+      await scrollTop(page);
+    },
+  },
   { id: 'claim-allegro', label: 'Reklamacja Allegro: czy towar wraca', phase: 'E4' },
   { id: 'claim-allegro-decide', label: 'Reklamacja Allegro: decyzja', phase: 'E4' },
   {

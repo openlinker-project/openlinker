@@ -134,9 +134,9 @@ export const RESOLUTIONS = [
 ] as const;
 
 export const DECISIONS = [
-  { value: 'swap', label: 'Wymiana', hint: 'Powstanie nowe zamówienie za 0,00 zł.', msg: 'Uznajemy reklamację. Wysyłamy nową kurtkę w tym samym rozmiarze, nadamy ją jutro.' },
+  { value: 'swap', label: 'Wymiana', hint: 'Klient dostaje nowy egzemplarz.', msg: 'Uznajemy reklamację. Wysyłamy nową kurtkę w tym samym rozmiarze, nadamy ją jutro.' },
   { value: 'fix', label: 'Naprawa', hint: 'Naprawiony towar wraca do klienta.', msg: 'Uznajemy reklamację. Naprawimy zamek i odeślemy kurtkę.' },
   { value: 'cut', label: 'Obniżenie ceny', hint: 'Zwrot części ceny. Towar zostaje u klienta.', msg: '' },
-  { value: 'money', label: 'Zwrot pieniędzy', hint: 'Zwrot 459,00 zł. Towar nie wraca do sprzedaży.', msg: '' },
+  { value: 'money', label: 'Zwrot pieniędzy', hint: 'Towar nie wraca do sprzedaży.', msg: '' },
   { value: 'no', label: 'Odrzucenie', hint: 'Klient może się odwołać.', msg: '' },
 ] as const;
