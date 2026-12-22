@@ -203,7 +203,9 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return 'RETURN_RESTOCK_ATTESTATION_INVALID';
     }
     if (exception instanceof ReturnAuthorizeRefusedError) return 'RETURN_AUTHORIZE_REFUSED';
-    if (exception instanceof ComplaintRefusedError) return 'RETURN_COMPLAINT_REFUSED';
+    if (exception instanceof ComplaintRefusedError) {
+      return exception.reason === 'channel-in-doubt' ? 'RETURN_COMPLAINT_IN_DOUBT' : 'RETURN_COMPLAINT_REFUSED';
+    }
     if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
     if (exception instanceof ReturnRecordRefusedError) return 'RETURN_RECORD_REFUSED';
@@ -260,6 +262,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (exception instanceof ComplaintRefusedError) {
       if (exception.reason === 'partial-refund-amount-required') return HttpStatus.BAD_REQUEST;
       if (exception.reason === 'channel-refused') return HttpStatus.UNPROCESSABLE_ENTITY;
+      // The channel's answer never came back: an upstream fault, not the complaint's state.
+      if (exception.reason === 'channel-in-doubt') return HttpStatus.BAD_GATEWAY;
       return HttpStatus.CONFLICT;
     }
 
@@ -269,11 +273,13 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     }
 
     // E-14: the payload is well formed, but the ORDER's state (an OpenLinker edit
-    // removed the line) refuses it - the one record-refusal reason that is a
-    // state conflict rather than a payload fault.
+    // removed the line, or its units are all returned) refuses it. `contended`
+    // is a concurrent record of the same order: nothing written, retry (#4624).
     if (
       exception instanceof ReturnRecordRefusedError &&
-      (exception.reason === 'line-removed-by-edit' || exception.reason === 'over-returned')
+      (exception.reason === 'line-removed-by-edit' ||
+        exception.reason === 'over-returned' ||
+        exception.reason === 'contended')
     ) {
       return HttpStatus.CONFLICT;
     }

@@ -529,6 +529,7 @@
     "refundError": {
       "byReason": {
         "already-attempted": "A refund has already been recorded or triggered for every line on this return. Refunding again would pay the buyer twice.",
+        "exchange-pending": "An exchange was started for this return and its replacement order is not on record. Check in the shop whether it exists before refunding.",
         "no-lines": "This return has no lines to refund against.",
         "outstanding-in-doubt": "A previous refund attempt crossed into the source and OpenLinker never learned what happened. Confirm what the source actually did before attempting another - do not retry blindly."
       },

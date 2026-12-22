@@ -852,7 +852,11 @@ export const ApiErrorCodeValues = [
   /** The return cannot be authorized. params: `reason`. */
   'RETURN_AUTHORIZE_REFUSED',
   'RETURN_COMPLAINT_REFUSED',
+  /** The channel call failed in a way that may still have delivered the decision; the decision is kept. params: `reason`. */
+  'RETURN_COMPLAINT_IN_DOUBT',
   'RETURN_EXCHANGE_REFUSED',
+  /** The replacement order may exist in the shop; the exchange stays claimed. params: `reason`, `externalOrderId` when known. */
+  'RETURN_EXCHANGE_IN_DOUBT',
   'RETURN_LABEL_REFUSED',
   'RETURN_PHOTO_NOT_FOUND',
   'RETURN_PHOTO_REFUSED',

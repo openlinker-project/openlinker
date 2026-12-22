@@ -535,6 +535,7 @@
     "refundError": {
       "byReason": {
         "already-attempted": "Dla każdej pozycji tego zwrotu zwrot pieniędzy został już zapisany lub zlecony. Kolejny zwrot pieniędzy oznaczałby podwójną płatność dla kupującego.",
+        "exchange-pending": "Dla tego zwrotu rozpoczęto wymianę, a jej zamówienia nie ma w OpenLinkerze. Sprawdź w sklepie, czy powstało, zanim zwrócisz pieniądze.",
         "no-lines": "Ten zwrot nie ma pozycji, dla których można zwrócić pieniądze.",
         "outstanding-in-doubt": "Poprzednia próba zwrotu pieniędzy trafiła do źródła, a OpenLinker nie dowiedział się, czym się zakończyła. Potwierdź, co faktycznie zrobiło źródło, zanim spróbujesz ponownie - nie ponawiaj w ciemno."
       },

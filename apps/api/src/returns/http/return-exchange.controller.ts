@@ -11,7 +11,8 @@
  * returned goods cover only part of it and OpenLinker does not collect the rest.
  *
  * At most one exchange per return: the claim is taken before the create and
- * given back only if the create fails.
+ * given back only when the shop definitely refused it. A timeout may still have
+ * created the order, so the claim stays and the answer says it is in doubt.
  *
  * @module apps/api/src/returns/http
  */
@@ -28,9 +29,12 @@ import {
   type OrderCreate,
   type OrderItem,
   type OrderProcessorManagerPort,
+  type OrderRef,
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
-import { RETURNS_SERVICE_TOKEN, type IReturnsService } from '@openlinker/core/returns';
+import { RETURNS_SERVICE_TOKEN, blocksRefundAttempt, type IReturnsService } from '@openlinker/core/returns';
+import { RETRY_CLASSIFIER_REGISTRY_TOKEN, type IRetryClassifierRegistry } from '@openlinker/core/sync';
+import { Logger } from '@openlinker/shared/logging';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 
@@ -74,11 +78,14 @@ const ORDER_PROCESSOR_MANAGER = 'OrderProcessorManager';
 @ApiTags('returns')
 @Controller('returns')
 export class ReturnExchangeController {
+  private readonly logger = new Logger(ReturnExchangeController.name);
+
   constructor(
     @Inject(RETURNS_SERVICE_TOKEN) private readonly returns: IReturnsService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN) private readonly orderRecords: IOrderRecordService,
     @Inject(PRODUCTS_SERVICE_TOKEN) private readonly products: IProductsService,
     @Inject(INTEGRATIONS_SERVICE_TOKEN) private readonly integrations: IIntegrationsService,
+    @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN) private readonly retryClassifiers: IRetryClassifierRegistry,
   ) {}
 
   @Post(':returnId/exchange')
@@ -86,7 +93,12 @@ export class ReturnExchangeController {
   @ApiOperation({ summary: 'Settle a return as an exchange: create the replacement order' })
   @ApiResponse({ status: 201, type: ReturnExchangeResponseDto })
   @ApiResponse({ status: 409, description: 'Refused, with a named reason' })
-  @ApiResponse({ status: 502, description: 'The shop refused the order; the claim is given back' })
+  @ApiResponse({
+    status: 502,
+    description:
+      'RETURN_EXCHANGE_REFUSED: the shop refused the order and the claim is given back. ' +
+      'RETURN_EXCHANGE_IN_DOUBT: the order may exist in the shop; the claim is kept.',
+  })
   async exchange(@Param('returnId') returnId: string, @Body() dto: CreateReturnExchangeDto): Promise<ReturnExchangeResponseDto> {
     const refuse = (reason: string, status = HttpStatus.CONFLICT): never => {
       throw codedHttpError(status, 'RETURN_EXCHANGE_REFUSED', `Exchange refused: ${reason}`, { reason });
@@ -96,6 +108,11 @@ export class ReturnExchangeController {
       throw codedHttpError(HttpStatus.NOT_FOUND, 'RETURN_NOT_FOUND', `Return ${returnId} not found`, { returnId });
     }
     if (record.exchange !== null) return refuse('already-exchanged');
+    // An exchange pays the buyer in goods: never on top of money already sent
+    // or possibly sent, and never for a return that is closed.
+    if (record.lines.some((l) => blocksRefundAttempt(l.moneyState))) return refuse('already-refunded');
+    if (record.declinedAt !== null) return refuse('declined');
+    if (record.sourceCancelledSeenAt !== null) return refuse('cancelled');
     if (record.internalOrderId === null) return refuse('not-attributed');
     const orderRecord = await this.orderRecords.getOrderRecord(record.internalOrderId);
     if (orderRecord === null) return refuse('order-unavailable');
@@ -166,19 +183,44 @@ export class ReturnExchangeController {
       paymentStatus: topUp > 0 ? 'awaiting' : 'paid',
       metadata: { exchangeForReturnId: returnId, exchangeForOrderId: order.id, ...(topUp > 0 ? { buyerTopUp: topUp } : {}) },
     };
+    let ref: OrderRef;
     try {
-      const ref = await adapter.createOrder(create);
-      await this.returns.recordExchangeCreated(returnId, ref.orderId);
-      return { connectionId: dto.connectionId, externalOrderId: ref.orderId, value, currency, topUp };
+      ref = await adapter.createOrder(create);
     } catch (error) {
-      await this.returns.releaseExchange(returnId);
+      const providerMessage = error instanceof Error ? error.message : String(error);
+      // The shop plugin's own classifier is what says "deterministic": only then
+      // is it known that no order was made, so only then may a retry try again.
+      if (this.retryClassifiers.isNonRetryable(error)) {
+        await this.returns.releaseExchange(returnId);
+        throw codedHttpError(
+          HttpStatus.BAD_GATEWAY,
+          'RETURN_EXCHANGE_REFUSED',
+          `The shop refused the replacement order: ${providerMessage}`,
+          { reason: 'shop-refused' },
+          { providerMessage },
+        );
+      }
+      this.logger.error(`Exchange for return ${returnId}: the replacement order may exist in ${dto.connectionId} - ${providerMessage}`);
       throw codedHttpError(
         HttpStatus.BAD_GATEWAY,
-        'RETURN_EXCHANGE_REFUSED',
-        `The shop refused the replacement order: ${error instanceof Error ? error.message : String(error)}`,
-        { reason: 'shop-refused' },
-        { providerMessage: error instanceof Error ? error.message : String(error) },
+        'RETURN_EXCHANGE_IN_DOUBT',
+        `It is not known whether the shop created the replacement order: ${providerMessage}`,
+        { reason: 'shop-in-doubt' },
       );
     }
+    try {
+      await this.returns.recordExchangeCreated(returnId, ref.orderId);
+    } catch (error) {
+      // The order exists; giving the claim back would let a retry create a second one.
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Exchange for return ${returnId}: order ${ref.orderId} was created but not recorded - ${message}`);
+      throw codedHttpError(
+        HttpStatus.BAD_GATEWAY,
+        'RETURN_EXCHANGE_IN_DOUBT',
+        `The replacement order ${ref.orderId} was created but could not be recorded`,
+        { reason: 'record-failed', externalOrderId: ref.orderId },
+      );
+    }
+    return { connectionId: dto.connectionId, externalOrderId: ref.orderId, value, currency, topUp };
   }
 }

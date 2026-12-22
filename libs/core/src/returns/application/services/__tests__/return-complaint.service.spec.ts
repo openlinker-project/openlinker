@@ -58,6 +58,25 @@ describe('ReturnComplaintService (#4624 E4)', () => {
     expect(repository.releaseComplaintDecision).toHaveBeenCalled();
   });
 
+  it('should keep the decision and report it in doubt when the channel call times out', async () => {
+    const decideComplaint = jest.fn().mockRejectedValue(new Error('socket hang up'));
+    const { service, repository } = setup(complaint(), { answerComplaintItemReturn: jest.fn(), decideComplaint });
+    await expect(service.decide({ returnId: 'ol_return_1', decision: 'repair', message: 'x' })).rejects.toMatchObject({
+      reason: 'channel-in-doubt',
+      channelMessage: null,
+    });
+    expect(repository.releaseComplaintDecision).not.toHaveBeenCalled();
+  });
+
+  it('should give the decision back when the channel cannot be asked at all', async () => {
+    const { service, repository, integrations } = setup(complaint(), null);
+    integrations.getCapabilityAdapter.mockRejectedValue(new Error('connection disabled'));
+    await expect(service.decide({ returnId: 'ol_return_1', decision: 'repair', message: 'x' })).rejects.toMatchObject({
+      reason: 'channel-unsupported',
+    });
+    expect(repository.releaseComplaintDecision).toHaveBeenCalled();
+  });
+
   it('should refuse a second decision without calling the channel', async () => {
     const decideComplaint = jest.fn();
     const { service, repository } = setup(complaint(), { answerComplaintItemReturn: jest.fn(), decideComplaint });

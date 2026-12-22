@@ -73,9 +73,17 @@ export class ReturnComplaintService implements IReturnComplaintService {
         );
       }
     } catch (error) {
-      // The channel did not take it: the decision is not made, so it is not kept.
-      await this.repository.releaseComplaintDecision(record.id, input.decision, at);
-      throw error;
+      if (error instanceof ComplaintRefusedError) {
+        // A definite no (the channel refused, or was never asked): the decision is not made, so it is not kept.
+        await this.repository.releaseComplaintDecision(record.id, input.decision, at);
+        throw error;
+      }
+      // A timeout or a dropped connection may still have delivered the decision.
+      // Releasing would let a retry send it a second time, so the claim stays.
+      this.logger.error(
+        `Complaint ${record.id}: decision '${input.decision}' may have reached the channel - ${(error as Error).message}`,
+      );
+      throw new ComplaintRefusedError(record.id, 'channel-in-doubt');
     }
     return this.reload(record.id);
   }

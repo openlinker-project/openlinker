@@ -11,6 +11,7 @@
  */
 import type { ArgumentsHost } from '@nestjs/common';
 import {
+  ComplaintRefusedError,
   ReturnAuthorizeRefusedError,
   ReturnCustodyContendedError,
   ReturnCustodyTransitionError,
@@ -249,6 +250,19 @@ describe('ReturnsExceptionFilter — the #2376 write-API refusals', () => {
     expect(refused.captured.status).toHaveBeenCalledWith(409);
     expect(refused.captured.body?.providerMessage).toBe('Return is not in a requested state');
     expect(ingested.captured.body).not.toHaveProperty('providerMessage');
+  });
+
+  it('should answer 502 with its own code when a complaint decision is in doubt', () => {
+    const inDoubt = createHost();
+    filter.catch(new ComplaintRefusedError('r', 'channel-in-doubt') as never, inDoubt.host);
+    const refused = createHost();
+    filter.catch(new ComplaintRefusedError('r', 'channel-refused', 'Termin minął') as never, refused.host);
+
+    expect(inDoubt.captured.status).toHaveBeenCalledWith(502);
+    expect(inDoubt.captured.body?.code).toBe('RETURN_COMPLAINT_IN_DOUBT');
+    expect(inDoubt.captured.body).not.toHaveProperty('providerMessage');
+    expect(refused.captured.status).toHaveBeenCalledWith(422);
+    expect(refused.captured.body?.code).toBe('RETURN_COMPLAINT_REFUSED');
   });
 
   it('should split ReturnMatchRefusedError by reason, not by class', () => {

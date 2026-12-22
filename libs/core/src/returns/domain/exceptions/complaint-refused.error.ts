@@ -12,6 +12,8 @@ export const ComplaintRefusedReasonValues = [
   'partial-refund-amount-required',
   'channel-unsupported',
   'channel-refused',
+  // The channel call failed in a way that may still have delivered the answer.
+  'channel-in-doubt',
 ] as const;
 export type ComplaintRefusedReason = (typeof ComplaintRefusedReasonValues)[number];
 
