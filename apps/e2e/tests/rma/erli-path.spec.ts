@@ -67,11 +67,22 @@ test.describe('RMA Erli path (#4624)', () => {
       return list.items.find((item) => item.externalReturnId === key)?.id;
     });
 
-    const detail = await ol.get<Detail>(`/returns/${returnId}`);
+    // Re-reading the return ties its lines to the order lines (a return ingested before the order was
+    // known is tied here); the per-return sync is what runs that.
+    const resync = await ol.post('/sync/jobs', {
+      connectionId: erliId,
+      jobType: 'marketplace.return.sync',
+      payload: { schemaVersion: 1, externalReturnId: key, eventKey: `e2e-${Date.now()}`, occurredAt: new Date().toISOString() },
+      idempotencyKey: `e2e-erli-path-${Date.now()}`,
+    });
+    expect(resync.status, JSON.stringify(resync.body)).toBeLessThan(300);
+    const detail = await ol.waitFor('the Erli return line tied to its order line', async () => {
+      const d = await ol.get<Detail>(`/returns/${returnId}`);
+      return d.lines.some((l) => l.resolvedOrderLineId !== null) ? d : undefined;
+    });
     const internalOrderId = detail.internalOrderId;
     expect(internalOrderId, 'the return is joined to its order').not.toBeNull();
     const line = detail.lines.find((l) => l.resolvedOrderLineId !== null);
-    expect(line, 'the returned line is matched to the order line').toBeDefined();
 
     // The order's invoice: issued now, or the one an earlier run already issued (409).
     const invoice = await ol.post('/invoices', {
