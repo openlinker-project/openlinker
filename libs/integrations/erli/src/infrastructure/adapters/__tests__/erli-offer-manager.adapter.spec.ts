@@ -677,7 +677,7 @@ describe('ErliOfferManagerAdapter', () => {
 
         const body = httpClient.post.mock.calls[0][1] as {
           externalAttributes?: Array<{ id: string; index?: number }>;
-          externalVariantGroup?: { attributes?: number[] };
+          externalVariantGroup?: { attributes?: Array<string | number> };
         };
         // Condition attribute precedes the group axis; the group references the
         // axis by its absolute index (1), unaffected by the prepended condition.
@@ -693,7 +693,7 @@ describe('ErliOfferManagerAdapter', () => {
           values: ['Red'],
           index: 1,
         });
-        expect(body.externalVariantGroup?.attributes).toEqual([1]);
+        expect(body.externalVariantGroup?.attributes).toEqual(['thumbnail', 1]);
       });
 
       it('keeps operator-Stan dedup and variant-group index integrity together', async () => {
@@ -711,7 +711,7 @@ describe('ErliOfferManagerAdapter', () => {
 
         const body = httpClient.post.mock.calls[0][1] as {
           externalAttributes?: Array<{ id: string; index?: number }>;
-          externalVariantGroup?: { attributes?: number[] };
+          externalVariantGroup?: { attributes?: Array<string | number> };
         };
         // Exactly one Stan attribute — the operator's (11323_2), not the default.
         const stanAttrs = (body.externalAttributes ?? []).filter((a) => a.id === '11323');
@@ -725,7 +725,7 @@ describe('ErliOfferManagerAdapter', () => {
           values: ['Red'],
           index: 1,
         });
-        expect(body.externalVariantGroup?.attributes).toEqual([1]);
+        expect(body.externalVariantGroup?.attributes).toEqual(['thumbnail', 1]);
       });
     });
 
@@ -748,14 +748,15 @@ describe('ErliOfferManagerAdapter', () => {
           attributes?: unknown;
         };
         // The axis becomes a shop-source externalAttribute carrying an explicit
-        // index; the group references that index (Erli's verified wire shape).
+        // index; the group references that index (Erli's verified wire shape),
+        // behind "thumbnail" so the Erli seller panel can save the product (#4626).
         expect(body.externalAttributes).toEqual([
           { source: 'shop', id: 'Color', name: 'Color', type: 'string', values: ['Red'], index: 0 },
         ]);
         expect(body.externalVariantGroup).toEqual({
           id: GROUP_ID,
           source: 'integration',
-          attributes: [0],
+          attributes: ['thumbnail', 0],
         });
         // The API rejects a top-level `attributes` field — it must not be sent.
         expect(body).not.toHaveProperty('attributes');
@@ -840,7 +841,7 @@ describe('ErliOfferManagerAdapter', () => {
         expect(body.externalVariantGroup).toEqual({
           id: GROUP_ID,
           source: 'integration',
-          attributes: [0, 1],
+          attributes: ['thumbnail', 0, 1],
         });
       });
 
@@ -964,7 +965,7 @@ describe('ErliOfferManagerAdapter', () => {
 
         const body = httpClient.post.mock.calls[0][1] as {
           externalAttributes?: Array<Record<string, unknown>>;
-          externalVariantGroup?: { attributes?: number[] };
+          externalVariantGroup?: { attributes?: Array<string | number> };
         };
         // Axis at index 0 (group references it), feature appended at index 1.
         expect(body.externalAttributes).toEqual([
@@ -972,7 +973,7 @@ describe('ErliOfferManagerAdapter', () => {
           { source: 'shop', id: 'material', name: 'Material', type: 'string', values: ['Ceramic'], index: 1 },
         ]);
         // Group must reference ONLY the axis index (0), never the feature index (1).
-        expect(body.externalVariantGroup?.attributes).toEqual([0]);
+        expect(body.externalVariantGroup?.attributes).toEqual(['thumbnail', 0]);
       });
 
       it('should omit externalAttributes entirely when there are no params, axes, or features', async () => {
