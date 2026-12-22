@@ -1061,7 +1061,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
            SELECT a.id, a.received, MIN(rr."recordedAt") AS refunded
              FROM arrived a JOIN refund_records rr ON rr."returnId" = a.id GROUP BY a.id, a.received
          )
-         SELECT (SELECT AVG(EXTRACT(EPOCH FROM (received - opened))) / 3600 FROM arrived) AS "openToReceive",
+         -- A return recorded after its parcel arrived (a parcel on no list) has no
+         -- waiting time to count.
+         SELECT (SELECT AVG(EXTRACT(EPOCH FROM (received - opened))) / 3600 FROM arrived WHERE received >= opened) AS "openToReceive",
                 (SELECT AVG(EXTRACT(EPOCH FROM (refunded - received))) / 3600 FROM refunded WHERE refunded >= received) AS "receiveToRefund"`,
         [since]
       ),

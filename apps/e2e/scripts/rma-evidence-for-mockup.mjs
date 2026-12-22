@@ -24,6 +24,13 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
+  'E7-list|shopify': ['E7', 'Lista zwrotów', 'Zakładki sumują się do wszystkich zwrotów; szukanie po kliencie znajduje zwroty przez zamówienie; CSV zaznaczonych.'],
+  'E7-rules|shopify': ['E7', 'Reguły zwrotów', 'Reguła na zdarzeniu zwrotu wyłączona i włączona z okna „Reguły” na liście zwrotów.'],
+  'E7-report|shopify': ['E7', 'Raport powodów', 'Raport z 90 dni: powody, najczęściej zwracane produkty i czasy, z żywych zwrotów.'],
+  'E7-channel-refund|shopify': ['E7', 'Zwrot pieniędzy w panelu Shopify', 'Zwrot pieniędzy zrobiony w panelu Shopify oznaczył pozycję zwrotu jako zwróconą.'],
+  'E7-channel-refund|prestashop': ['E7', 'Korekta w PrestaShop', 'Korekta (order slip) w PrestaShop oznaczyła pozycję zwrotu jako zwróconą.'],
+  'E7-channel-refund|allegro': ['E7', 'Zwrot zakończony w Allegro', 'Allegro zakończyło zwrot; OL oznaczył go jako zwrócony bez ręcznego potwierdzania.'],
+  'E7-channel-refusal|allegro': ['E7', 'Odmowa w Allegro', 'Allegro odrzuciło zwrot pieniędzy; OL oznaczył pozycję jako odmowę.'],
   'E4-complaint|allegro': ['E4', 'Reklamacja z Allegro', 'Reklamacja z Allegro w OL z terminem i prośbą klienta. Odpowiedź „nie musi wracać” i decyzja (obniżenie ceny 20 zł) wysłane z OL; Allegro: reklamacja uznana.'],
   'E5-exchange|prestashop': ['E5', 'Wymiana na inny towar', 'Zwrot kubka (60,27 zł) wymieniony na mydło (29 zł): OL utworzył opłacone zamówienie w PrestaShop i zapisał zwrot różnicy 31,27 zł.'],
   'E5-exchange|shopify': ['E5', 'Wymiana w Shopify', 'Wymiana zwrotu koszulki (82,99 zł) na inny towar: OL utworzył opłacone zamówienie #1185 w Shopify.'],
@@ -58,6 +65,10 @@ const CELLS = {
 
 /** Which rows of the plan's matrix a cell proves (the matrix names rows in Polish). */
 const ROWS = {
+  'E7-channel-refund|shopify': ['Zwrot zrobiony w panelu kanału'],
+  'E7-channel-refund|prestashop': ['Zwrot zrobiony w panelu kanału'],
+  'E7-channel-refund|allegro': ['Zwrot zrobiony w panelu kanału'],
+  'E7-channel-refusal|allegro': ['Zwrot zrobiony w panelu kanału'],
   'E4-complaint|allegro': ['Reklamacja'],
   'E4-complaint|shoper': ['Reklamacja'],
   'E5-exchange|prestashop': ['Wymiana'],
