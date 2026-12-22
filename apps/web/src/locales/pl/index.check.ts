@@ -49,7 +49,7 @@ import invoicing from './invoicing.json';
 import listings from './listings.json';
 import login from './login.json';
 import loginPageSettings from './login-page-settings.json';
-import mailerSettings from './mailer-settings.json';
+import mailboxes from './mailboxes.json';
 import mappings from './mappings.json';
 import mcpTokens from './mcp-tokens.json';
 import omsCore from './oms-core.json';
@@ -113,7 +113,7 @@ const polish: PolishCopy<Messages> = {
   listings,
   login,
   'login-page-settings': loginPageSettings,
-  'mailer-settings': mailerSettings,
+  mailboxes,
   mappings,
   'mcp-tokens': mcpTokens,
   'oms-core': omsCore,

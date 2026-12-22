@@ -1,16 +1,17 @@
 /**
- * Buyer emails, opt-in per connection, end to end (#3554)
+ * Buyer emails, switched per channel in the rule, end to end (#3554, #4472)
  *
  * Drives the real path a shop order takes: ingestion fires `order.received`,
  * the seeded "Buyer email: order confirmed" rule runs its `send-email` step,
- * the step goes through the connection's `config.buyerEmails` opt-in, and the
+ * the step reads the rule's sender for the order's connection, and the
  * attempt lands on the order timeline (`GET /orders/:id/buyer-emails`).
  *
- * TWO ORDERS, ONE RULE. The first order is ingested with the connection NOT
- * opted in and must read `suppressed / emails-off-for-connection`; the second,
- * after opting in, must read `sent` (or `suppressed / no-buyer-address` on a
- * stack with `OL_STORE_PII=false`, where no address is stored). Asserting only
- * the second would pass against a gate that let everything through.
+ * TWO ORDERS, ONE RULE. The first order is ingested with the rule switched
+ * off for the connection (`senders[connection] = 'none'`) and must read
+ * `suppressed / mailbox-off`; the second, with the channel switched back on,
+ * must read `sent` (or `suppressed / no-buyer-address` on a stack with
+ * `OL_STORE_PII=false`, where no address is stored). Since #4472 the
+ * connection's own `config.buyerEmails` switches are not read at all.
  *
  * MUTATING: synthesizes PrestaShop orders, arms the seeded rule and edits the
  * connection's config; both are restored in `finally`. Needs the seed migration
@@ -30,21 +31,32 @@ import type { AutomationRuleView, BuyerEmailDeliveryView } from '../../src/api/a
 /** The seeded rule's fixed id, from `1937480000000-seed-buyer-email-automation-rules`. */
 const ORDER_CONFIRMED_RULE_ID = '6c1f3a52-3554-4a00-8000-000000000001';
 
-function toWriteInput(rule: AutomationRuleView, isActive: boolean) {
+function toWriteInput(
+  rule: AutomationRuleView,
+  isActive: boolean,
+  senders?: Record<string, string>,
+) {
   return {
     name: rule.name,
     trigger: rule.trigger,
     triggerConfig: rule.triggerConfig,
     conditions: rule.conditions,
-    actions: rule.actions,
+    actions:
+      senders === undefined
+        ? rule.actions
+        : rule.actions.map((action) =>
+            typeof action === 'object' && action !== null && 'buyerEmailTemplate' in action
+              ? { ...action, senders }
+              : action,
+          ),
     isActive,
     effectiveFrom: rule.effectiveFrom,
     effectiveTo: rule.effectiveTo,
   };
 }
 
-test.describe('buyer emails: opt-in per connection (#3554)', () => {
-  test('a shop order is emailed only once the connection opts in', async ({
+test.describe('buyer emails: switched per channel in the rule (#3554, #4472)', () => {
+  test('a shop order is emailed only on a channel the rule sends on', async ({
     api,
     world,
     jobs,
@@ -60,8 +72,6 @@ test.describe('buyer emails: opt-in per connection (#3554)', () => {
     const rule = await api.automations.getById(ORDER_CONFIRMED_RULE_ID).catch(() => null);
     test.skip(!rule, 'the buyer-email seed migration has not run on this stack');
 
-    const connection = await api.connections.getById(store!.id);
-    const originalConfig = connection.config ?? {};
 
     const waitForEntry = (orderId: string): Promise<BuyerEmailDeliveryView[]> =>
       poll.until(
@@ -71,25 +81,17 @@ test.describe('buyer emails: opt-in per connection (#3554)', () => {
       );
 
     try {
-      await api.automations.replace(rule!.id, toWriteInput(rule!, true));
-      await api.connections.update(store!.id, {
-        config: { ...originalConfig, buyerEmails: { enabled: false, templates: {} } },
-      });
+      await api.automations.replace(rule!.id, toWriteInput(rule!, true, { [store!.id]: 'none' }));
 
-      const notOptedIn = await synthesizeOrder({ api, world, jobs, poll });
-      const offRows = await waitForEntry(notOptedIn.order.internalOrderId);
+      const switchedOff = await synthesizeOrder({ api, world, jobs, poll });
+      const offRows = await waitForEntry(switchedOff.order.internalOrderId);
       expect(offRows[0]).toMatchObject({
         templateKey: 'order-confirmed',
         outcome: 'suppressed',
-        suppressionReason: 'emails-off-for-connection',
+        suppressionReason: 'mailbox-off',
       });
 
-      await api.connections.update(store!.id, {
-        config: {
-          ...originalConfig,
-          buyerEmails: { enabled: true, templates: { 'order-confirmed': { enabled: true } } },
-        },
-      });
+      await api.automations.replace(rule!.id, toWriteInput(rule!, true, {}));
 
       const optedIn = await synthesizeOrder({ api, world, jobs, poll });
       const onRows = await waitForEntry(optedIn.order.internalOrderId);
@@ -102,7 +104,6 @@ test.describe('buyer emails: opt-in per connection (#3554)', () => {
       // The timeline never carries the buyer's address.
       expect(entry).not.toHaveProperty('recipient');
     } finally {
-      await api.connections.update(store!.id, { config: originalConfig }).catch(() => undefined);
       await api.automations.replace(rule!.id, toWriteInput(rule!, rule!.isActive)).catch(() => undefined);
     }
   });

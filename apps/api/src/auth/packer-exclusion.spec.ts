@@ -106,7 +106,8 @@ const PACKER_REACHABLE_ANY_ROLE_ROUTES: readonly string[] = [
   'VariantsController.countSearchVariants',
 
   // The parcel's shipment and its label. The label goes ON the box and the
-  // bench prints it (spec D14 / F1); `ShipmentResponseDto` carries no recipient.
+  // bench prints it (spec D14 / F1); `ShipmentResponseDto.shipTo` (recipient
+  // name + city) is null for any caller without `shipments:write`, packer included.
   'ShipmentController.list',
   'ShipmentController.getActive',
   'ShipmentController.getById',

@@ -36,6 +36,9 @@ import {
 } from './application/services/automation-run-recorder.service';
 import { RelayStatusToSourceExecutorService } from './application/services/executors/relay-status-to-source-executor.service';
 import { SendEmailExecutorService } from './application/services/executors/send-email-executor.service';
+import { DispatchShipmentExecutorService } from './application/services/executors/dispatch-shipment-executor.service';
+import { HoldExecutorService } from './application/services/executors/hold-executor.service';
+import { IssueSalesDocumentExecutorService } from './application/services/executors/issue-sales-document-executor.service';
 import { UnavailableActionExecutorService } from './application/services/executors/unavailable-action-executor.service';
 import {
   AUTOMATION_DISPATCH_SERVICE_TOKEN,
@@ -76,6 +79,9 @@ import {
     RelayStatusToSourceExecutorService,
     SendEmailExecutorService,
     UnavailableActionExecutorService,
+    HoldExecutorService,
+    IssueSalesDocumentExecutorService,
+    DispatchShipmentExecutorService,
     AutomationActionExecutorRegistry,
     // #2385 made persistence the default. `LoggingAutomationRunRecorder` is kept
     // and still provided so a deployment that deliberately wants no run history

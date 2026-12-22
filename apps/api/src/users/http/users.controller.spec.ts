@@ -35,6 +35,7 @@ const makeActor = (id = 'actor-1'): AuthenticatedUser => ({
 });
 
 const makeService = (): jest.Mocked<IUserManagementService> => ({
+  getEmail: jest.fn(),
   listUsers: jest.fn(),
   approveUser: jest.fn(),
   rejectUser: jest.fn(),

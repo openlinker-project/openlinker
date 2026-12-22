@@ -21,6 +21,17 @@ export type {
 } from './domain/types/mailer-settings.types';
 export { MAILER_SMTP_CREDENTIALS_REF } from './domain/types/mailer-credentials.types';
 export type { IMailerSettingsService } from './application/services/mailer-settings.service.interface';
+export { Mailbox } from './domain/entities/mailbox.entity';
+export type { MailboxRepositoryPort } from './domain/ports/mailbox-repository.port';
+export { MailboxNotFoundException } from './domain/exceptions/mailbox-not-found.exception';
+export { mailboxCredentialsRef } from './domain/types/mailbox.types';
+export type {
+  MailboxInput,
+  MailboxPatch,
+  MailboxView,
+  ResolvedMailboxTransport,
+} from './domain/types/mailbox.types';
+export type { IMailboxService } from './application/services/mailbox.service.interface';
 export { MailerModule } from './mailer.module';
 export { MailerTransportModule } from './mailer-transport.module';
 export * from './mailer.tokens';

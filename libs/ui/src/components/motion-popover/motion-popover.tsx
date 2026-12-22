@@ -144,7 +144,10 @@ export function useAnchoredPopover<T extends HTMLElement = HTMLButtonElement>({
 
   const toggle = useCallback((): void => {
     if (!open && anchorRef.current) {
-      setHost(anchorRef.current.closest('dialog'));
+      // Inside a dialog the list must live in it: a native <dialog> sits in the
+      // top layer, and a Radix modal (Dialog, SidePanel) blocks pointer events
+      // and focus outside its own subtree (#4472).
+      setHost(anchorRef.current.closest('dialog, [role="dialog"]'));
       setPosition(
         anchoredPosition(
           anchorRef.current.getBoundingClientRect(),

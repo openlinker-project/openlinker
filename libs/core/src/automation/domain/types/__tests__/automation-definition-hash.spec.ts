@@ -54,6 +54,16 @@ describe('computeAutomationDefinitionHash', () => {
     expect(a).toBe(b);
   });
 
+  it('should produce the same hash for the same channels in another order (#4472)', () => {
+    const a = computeAutomationDefinitionHash(
+      definition({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['c-1', 'c-2'] }] }),
+    );
+    const b = computeAutomationDefinitionHash(
+      definition({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['c-2', 'c-1'] }] }),
+    );
+    expect(a).toBe(b);
+  });
+
   it('should produce a DIFFERENT hash when actions are reordered', () => {
     // A2 then A3 buys the label and then tells the marketplace; A3 then A2
     // tells the marketplace about a label that does not exist yet. These are

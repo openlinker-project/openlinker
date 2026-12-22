@@ -165,6 +165,12 @@ export const JobTypeValues = [
    * running.
    */
   'shipping.shipment.notifyDispatched',
+  /**
+   * Re-read a courier pickup the carrier has not answered yet (#831), on a
+   * short self-rescheduling ladder. `realtime`: the operator is waiting for
+   * a same-day courier.
+   */
+  'shipping.courierPickup.statusPoll',
 
   // Invoicing (core-owned; capability-scoped, executed by worker)
   // KSeF regulatory-status reconciliation sweep (#1121).

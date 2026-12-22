@@ -96,30 +96,6 @@ export class MailerSettingsService implements IMailerSettingsService {
     });
   }
 
-  async setSmtpPassword(password: string, actorUserId?: string): Promise<void> {
-    try {
-      await this.credentials.update(MAILER_SMTP_CREDENTIALS_REF, {
-        credentialsJson: { password },
-      });
-    } catch (error) {
-      if (error instanceof CredentialNotFoundException) {
-        await this.credentials.create({
-          ref: MAILER_SMTP_CREDENTIALS_REF,
-          platformType: 'mailer',
-          credentialsJson: { password },
-        });
-      } else {
-        throw error;
-      }
-    }
-    this.logger.log('mailer_settings.set_credentials', { actor: actorUserId ?? 'system' });
-  }
-
-  async clearSmtpPassword(actorUserId?: string): Promise<void> {
-    await this.credentials.delete(MAILER_SMTP_CREDENTIALS_REF);
-    this.logger.log('mailer_settings.clear_credentials', { actor: actorUserId ?? 'system' });
-  }
-
   async resolveTransportConfig(): Promise<ResolvedMailerTransportConfig> {
     const row = await this.repository.findSettings();
     if (row) {

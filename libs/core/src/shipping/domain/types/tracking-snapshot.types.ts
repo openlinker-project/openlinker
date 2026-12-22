@@ -71,6 +71,14 @@ export interface TrackingSnapshot {
   status: ShipmentStatus;
   /** Time the courier picked up the parcel, if known. */
   dispatchedAt?: Date;
+  /**
+   * False when `status` is read from paperwork rather than from a carrier
+   * scan: Allegro's shipment resource reports `dispatched` as soon as a
+   * waybill exists, before any courier has the parcel (#831). Absent means the
+   * status is the carrier's own scan. Only a scanned status takes a parcel off
+   * the handover desk.
+   */
+  scanned?: boolean;
   /** Time the parcel was delivered, if known. */
   deliveredAt?: Date;
   /**

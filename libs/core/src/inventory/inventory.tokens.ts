@@ -54,6 +54,8 @@ export const INVENTORY_SALE_DECREMENT_REPOSITORY_TOKEN = Symbol(
   'InventorySaleDecrementRepositoryPort'
 );
 export const INVENTORY_SALE_DECREMENT_SERVICE_TOKEN = Symbol('IInventorySaleDecrementService');
+// A bundle product's own stock in its master, set from its components.
+export const BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN = Symbol('IBundleStockWriteBackService');
 // #3479 — the inverse: raising a cancelled routed order's decrements back.
 export const INVENTORY_SALE_REVERSAL_SERVICE_TOKEN = Symbol('IInventorySaleReversalService');
 

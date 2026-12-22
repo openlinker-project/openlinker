@@ -192,14 +192,18 @@ export { isPickupPointFinder } from './domain/ports/capabilities/pickup-point-fi
 export type { LabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export { isLabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
-export { isDispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
+export {
+  expectsDispatchProtocol,
+  generateDispatchProtocols,
+  isDispatchProtocolReader,
+} from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export { isShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
 export { isShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
 export type { ShippingServiceOption } from './domain/types/shipping-service.types';
 export type { ReconciledShipment } from './domain/types/reconciled-shipment.types';
-export type { LabelDocument } from './domain/types/label-document.types';
+export type { LabelDocument, ProtocolDocument } from './domain/types/label-document.types';
 
 // `FulfillmentStatusReader` (#834) lives in `@openlinker/core/orders`
 // alongside `OrderFulfillmentUpdater` (#858) — both are sub-capabilities of
@@ -217,13 +221,86 @@ export { ShipmentNotCancellableException } from './domain/exceptions/shipment-no
 export { ShipmentCancellationNotSupportedException } from './domain/exceptions/shipment-cancellation-not-supported.exception';
 export { ReturnLabelUnsupportedException } from './domain/exceptions/return-label-unsupported.exception';
 export { PickupPointFinderNotSupportedException } from './domain/exceptions/pickup-point-finder-not-supported.exception';
-export { ShippingProviderRejectionException } from './domain/exceptions/shipping-provider-rejection.exception';
+export {
+  REJECTED_PROVIDER_SHIPMENT_IDS,
+  PICKUP_ALREADY_BOOKED_CODE,
+  rejectedProviderShipmentIdsOf,
+  ShippingProviderRejectionException,
+} from './domain/exceptions/shipping-provider-rejection.exception';
 export { ShippingProviderAuthException } from './domain/exceptions/shipping-provider-auth.exception';
 export { LabelDocumentNotSupportedException } from './domain/exceptions/label-document-not-supported.exception';
 export { LabelNotAvailableException } from './domain/exceptions/label-not-available.exception';
 export { LabelNotReadyException } from './domain/exceptions/label-not-ready.exception';
 export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispatch-protocol-not-supported.exception';
+export { DispatchProtocolNotReadyException } from './domain/exceptions/dispatch-protocol-not-ready.exception';
+export type { DropOffMethodsReader } from './domain/ports/capabilities/drop-off-methods.capability';
+export { dropOffShippingMethodsOf } from './domain/ports/capabilities/drop-off-methods.capability';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
+export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
+export { CourierHandover, HandoverProtocolIssueValues, HandoverSourceValues } from './domain/entities/courier-handover.entity';
+export type { HandoverProtocolIssue, HandoverProtocolPart, HandoverSource } from './domain/entities/courier-handover.entity';
+export { CourierPickup } from './domain/entities/courier-pickup.entity';
+export {
+  CourierPickupNotFoundException,
+  InvalidPickupBatchException,
+  PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
+  PickupSchedulingNotSupportedException,
+  ShipmentAlreadyInPickupException,
+} from './domain/exceptions/courier-pickup.exceptions';
+export {
+  ActiveCourierPickupStatusValues,
+  COURIER_PICKUP_POLL_DELAYS_SECONDS,
+  COURIER_PICKUP_STATUS,
+  CourierPickupStatusValues,
+  MAX_PICKUP_PARCELS,
+  type BookPickupInput,
+  type CourierPickupStatus,
+  type ListPickupWindowsInput,
+  type PickupAddress,
+  type PickupBookingSnapshot,
+  type PickupContact,
+  type PickupContactFields,
+  type PickupParcelSummary,
+  type PickupProviderRef,
+  type PickupWindow,
+  type PickupWindowsAnswer,
+} from './domain/types/courier-pickup.types';
+export {
+  isBookingIdempotent,
+  isPickupScheduler,
+  pickupAddressOf,
+  pickupContactFieldsOf,
+  type PickupScheduler,
+} from './domain/ports/capabilities/pickup-scheduler.capability';
+export {
+  acceptsDayOnlyPickup,
+  isPickupWindowProposer,
+  type PickupWindowProposer,
+} from './domain/ports/capabilities/pickup-window-proposer.capability';
+export {
+  cancelsConfirmedPickup,
+  isPickupCanceller,
+  type PickupCanceller,
+} from './domain/ports/capabilities/pickup-canceller.capability';
+export type {
+  BookCourierPickupInput,
+  ICourierPickupService,
+  PickupBatchInput,
+  PickupCapabilities,
+} from './application/interfaces/courier-pickup.service.interface';
+export {
+  HandoverShipmentOutcomeValues,
+  type HandoverShipmentOutcome,
+  type HandoverShipmentResult,
+  type HandoverParcel,
+} from './domain/types/courier-handover.types';
+export type {
+  CourierHandoverInput,
+  CourierHandoverResult,
+  ICourierHandoverService,
+  ListedCourierHandover,
+} from './application/interfaces/courier-handover.service.interface';
 export { ShipmentDispatchContendedException } from './domain/exceptions/shipment-dispatch-contended.exception';
 export {
   AdditionalLabelRefusedException,

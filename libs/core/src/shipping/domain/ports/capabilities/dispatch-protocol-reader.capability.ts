@@ -26,7 +26,7 @@
  */
 
 import type { ShippingProviderManagerPort } from '../shipping-provider-manager.port';
-import type { LabelDocument } from '../../types/label-document.types';
+import type { LabelDocument, ProtocolDocument } from '../../types/label-document.types';
 
 export interface DispatchProtocolReader {
   /**
@@ -39,6 +39,37 @@ export interface DispatchProtocolReader {
    * `ShippingProviderRejectionException`.
    */
   generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument>;
+  /**
+   * Optional: whether a protocol will come for this carrier's parcels, so the
+   * screen can say so before the handover instead of promising one. `null` =
+   * not known until asked (the carrier is not yet known). Absent = always.
+   * Probed, not trusted: an adapter compiled before this member reads as "always".
+   */
+  issuesProtocolFor?(carrier: string | null): boolean | null;
+  /**
+   * Optional: the protocol in the parts the carrier issues it in, for a carrier
+   * whose protocol cannot cover every parcel at once (DHL: one per label day).
+   * Absent = one part, from `generateProtocol`.
+   */
+  generateProtocols?(input: { providerShipmentIds: string[] }): Promise<ProtocolDocument[]>;
+}
+
+/** The protocol in its parts: the adapter's own split when it has one, else one document. */
+export async function generateDispatchProtocols(
+  adapter: ShippingProviderManagerPort & DispatchProtocolReader,
+  input: { providerShipmentIds: string[] },
+): Promise<ProtocolDocument[]> {
+  if (typeof adapter.generateProtocols === 'function') return adapter.generateProtocols(input);
+  return [{ ...(await adapter.generateProtocol(input)), label: null }];
+}
+
+/** Whether a protocol will come for this carrier's parcels; `null` = not known before the handover. */
+export function expectsDispatchProtocol(
+  adapter: ShippingProviderManagerPort,
+  carrier: string | null,
+): boolean | null {
+  if (!isDispatchProtocolReader(adapter)) return false;
+  return typeof adapter.issuesProtocolFor === 'function' ? adapter.issuesProtocolFor(carrier) : true;
 }
 
 export function isDispatchProtocolReader(

@@ -186,6 +186,10 @@ export class UserManagementService implements IUserManagementService {
     this.logger.log(`User deleted: ${userId}`);
   }
 
+  async getEmail(userId: string): Promise<string | null> {
+    return (await this.userRepository.findById(userId))?.email ?? null;
+  }
+
   async setPackStationLabel(userId: string, packStationLabel: string | null): Promise<void> {
     await this.requireUser(userId);
     // One spelling for "no label": a blank or whitespace-only value collapses

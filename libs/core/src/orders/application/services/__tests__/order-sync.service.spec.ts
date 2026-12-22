@@ -7,6 +7,7 @@
  * @module libs/core/src/orders/application/services/__tests__
  */
 import type {
+  IInventorySaleDecrementService,
   IMasterAbsorbedReservationService,
   PostSaleInventoryRefreshService,
 } from '@openlinker/core/inventory';
@@ -43,6 +44,7 @@ describe('OrderSyncService', () => {
   let orderHoldService: jest.Mocked<IOrderHoldService>;
   let postSaleInventoryRefresh: jest.Mocked<PostSaleInventoryRefreshService>;
   let masterAbsorbedReservations: jest.Mocked<IMasterAbsorbedReservationService>;
+  let saleDecrements: { decrementForWork: jest.Mock };
   let retryClassifierRegistry: jest.Mocked<IRetryClassifierRegistry>;
 
   const makeAdapter = (orderRef: OrderRef = { orderId: 'dest_order' }) =>
@@ -229,6 +231,15 @@ describe('OrderSyncService', () => {
       }),
     };
 
+    saleDecrements = {
+      decrementForWork: jest.fn().mockResolvedValue({
+        lines: [{ orderLineId: 'item-1~c:v-mug', status: 'applied', reason: null, ownerConnectionId: 'dest-a', attempted: true }],
+        retryableLineIds: [],
+        holdCloseFailedLineIds: [],
+        attention: { kind: 'none' },
+      }),
+    };
+
     retryClassifierRegistry = {
       isNonRetryable: jest.fn().mockReturnValue(false),
       resolveRetryDeferral: jest.fn().mockReturnValue(null),
@@ -243,7 +254,8 @@ describe('OrderSyncService', () => {
       orderHoldService,
       postSaleInventoryRefresh,
       masterAbsorbedReservations,
-      retryClassifierRegistry
+      retryClassifierRegistry,
+      saleDecrements as unknown as IInventorySaleDecrementService
     );
   });
 
@@ -2231,6 +2243,117 @@ describe('OrderSyncService', () => {
         expect(masterAbsorbedReservations.consumeAbsorbedHolds).not.toHaveBeenCalled();
       }
     );
+  });
+
+  describe('bundle components lowered without the OMS (own-SKU bundle)', () => {
+    const bundleRequest = () => {
+      const order = createOrder();
+      return {
+        order,
+        sourceConnectionId: 'source-1',
+        physicalItems: [
+          {
+            ...order.items[0],
+            id: 'item-1~c:v-mug',
+            productId: 'ol_product_mug',
+            variantId: 'ol_variant_mug',
+            parentLineId: 'item-1',
+          },
+        ],
+      };
+    };
+
+    it('should lower the components in the source storefront and in a stock-lowering destination, before the holds are consumed', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const calls: string[] = [];
+      saleDecrements.decrementForWork.mockImplementation((input: { workId: string }) => {
+        calls.push(input.workId);
+        return Promise.resolve({ lines: [], retryableLineIds: [], holdCloseFailedLineIds: [], attention: { kind: 'none' } });
+      });
+      masterAbsorbedReservations.consumeAbsorbedHolds.mockImplementation(() => {
+        calls.push('consume');
+        return Promise.resolve({
+          closed: 0, alreadyTerminal: 0, failed: 0, keptUnattributed: 0, keptOtherOwner: 0,
+          keptUnknownPosition: 0, keptDiagnostic: 0, keptSharedLine: 0, propagationsEnqueued: 0,
+        });
+      });
+
+      await service.syncOrder(bundleRequest());
+
+      expect(calls).toEqual(['storefront:source-1', 'mirror:dest-a', 'consume']);
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workId: 'mirror:dest-a',
+          bundleLineOwners: ['dest-a'],
+          onlyOwnerConnectionId: 'dest-a',
+          lines: [
+            expect.objectContaining({
+              orderLineId: 'item-1~c:v-mug',
+              productId: 'ol_product_mug',
+              productVariantId: 'ol_variant_mug',
+              bundleProductId: 'ol_product_789',
+            }),
+          ],
+        })
+      );
+    });
+
+    it('should leave a destination that does not lower stock alone', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter({ orderId: 'x' }) }]);
+
+      await service.syncOrder(bundleRequest());
+
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledTimes(1);
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+        expect.objectContaining({ workId: 'storefront:source-1' })
+      );
+    });
+
+    it('should lower nothing for an order without bundle components', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing for an order first seen already cancelled', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const request = bundleRequest();
+
+      await service.syncOrder({ ...request, order: { ...request.order, status: 'cancelled' } });
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the order record is cancelled (a re-ingestion after the reversal)', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: true,
+        cancelledAt: new Date('2026-08-01T10:00:00.000Z'),
+      } as unknown as OrderRecord);
+
+      await service.syncOrder(bundleRequest());
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the cancellation cannot be read, and leave it to the next run', async () => {
+      orderRecordService.getOrderRecord.mockRejectedValueOnce(new Error('db down'));
+
+      await service.syncOrder(bundleRequest()).catch(() => undefined);
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the sync when lowering the components throws', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      saleDecrements.decrementForWork.mockRejectedValue(new Error('db blip'));
+
+      const results = await service.syncOrder(bundleRequest());
+
+      expect(results[0]).toMatchObject({ status: 'success' });
+    });
   });
 
   describe('contact refresh on an order the destination already holds', () => {

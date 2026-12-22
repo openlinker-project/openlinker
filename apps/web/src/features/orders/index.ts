@@ -102,6 +102,7 @@ export { OrderBuyerTaxIdValue } from './components/order-buyer-tax-id-value';
 export { OrderIdentityCell, formatOrderRef } from './components/order-identity-cell';
 export type { OrderIdentityCellProps } from './components/order-identity-cell';
 export { OrderItemsMenuCell } from './components/order-items-menu-cell';
+export { OrderSummaryMenuCell } from './components/order-summary-menu-cell';
 export type { OrderItemsMenuCellProps } from './components/order-items-menu-cell';
 export { OrderAmount, OrderPlacedTime } from './components/order-money-cells';
 export { OrderNumber, formatOrderNumber } from './components/order-number';

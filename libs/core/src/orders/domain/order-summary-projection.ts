@@ -46,6 +46,8 @@ export function buildOrderSummary(record: OrderRecord | undefined): OrderSummary
     orderNumber: typeof snapshot?.orderNumber === 'string' ? snapshot.orderNumber : null,
     firstItemName: typeof first.name === 'string' ? first.name : null,
     firstItemImageUrl: typeof first.imageUrl === 'string' ? first.imageUrl : null,
+    firstItemVariantId: typeof first.variantId === 'string' ? first.variantId : null,
+    firstItemProductId: typeof first.productId === 'string' ? first.productId : null,
     itemCount: items.length,
   };
 }

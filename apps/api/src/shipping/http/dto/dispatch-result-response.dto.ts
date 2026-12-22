@@ -36,6 +36,7 @@ export class DispatchResultResponseDto {
         true,
         null,
         resolveWaybillRelayThresholdFromEnv(),
+        null,
       );
     }
     return dto;

@@ -26,10 +26,14 @@ describe('AutomationActionAvailabilityPanel', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(ACTIONS.length);
   });
 
-  it('should say Works for a working or partial action', () => {
+  it('should say what a working step does instead of a bare status', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getAllByText('Works.')).toHaveLength(2);
+    const does = getMessages('automation').aside.does as Record<string, string>;
+    for (const action of ACTIONS.filter((a) => a.availability !== 'unavailable')) {
+      expect(screen.getByText(does[action.action])).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Works.')).toBeNull();
   });
 
   it('should use our own sentence for a blocked action and the server reason only as a fallback', () => {

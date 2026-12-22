@@ -186,8 +186,17 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #3609 adds the buyer messages inbox (`orders/messages`), one more, to 108 with #4624.
  * #4624 E7 adds the returns reasons report (`returns/report`), one more, to 109.
+ *
+ * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
+ *
+ * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
+ * "Mail" settings dialog, from 106 to 107. Buyer emails then move into
+ * Automations: the two `settings/buyer-emails` routes become redirects and the
+ * email editor (`automations/emails/:template`) is added, from 107 to 106.
+ *
+ * Merged with main: 109 (this branch) + 1 (#831 courier handover, net of #4472) = 110.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 109;
+const EXPECTED_LAZY_ROUTE_COUNT = 110;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

@@ -38,7 +38,9 @@ export function AutomationOtherEvents({
   readOnlyMessage = '',
   onAdd,
 }: AutomationOtherEventsProps): ReactElement | null {
-  const copy = useMessages('automation').index;
+  const messages = useMessages('automation');
+  const copy = messages.index;
+  const actionNames = messages.actions as Record<string, string>;
   if (triggers.length === 0) return null;
 
   return (
@@ -47,7 +49,17 @@ export function AutomationOtherEvents({
       <ul>
         {triggers.map((trigger) => {
           const legal = vocabulary.triggers.find((entry) => entry.value === trigger)?.legalActions ?? [];
-          const ready = legal.filter((action) => isActionWorking(vocabulary, action)).length;
+          const ready = legal.filter((action) => isActionWorking(vocabulary, action));
+          // Mid-sentence, so the step names lose their capital.
+          const names = ready.map((action) => {
+            const name = actionNames[action] ?? action;
+            return name.charAt(0).toLowerCase() + name.slice(1);
+          });
+          const offCount = legal.length - ready.length;
+          const canDo =
+            interpolate(copy.canDo, { list: names.slice(0, 2).join(', ') }) +
+            (names.length > 2 ? interpolate(copy.canDoMore, { n: names.length - 2 }) : '') +
+            (offCount > 0 ? `; ${interpolate(copy.canDoOff, { n: offCount })}` : '');
           const label = describeTrigger(trigger).label;
           const Icon = isClockTrigger(vocabulary, trigger) ? AutoIcon.Clock : AutoIcon.Bolt;
           return (
@@ -60,7 +72,7 @@ export function AutomationOtherEvents({
                   <b>{label}</b>
                   <small>
                     {isTriggerEmitted(vocabulary, trigger)
-                      ? interpolate(copy.workingSteps, { ready, total: legal.length })
+                      ? canDo
                       : copy.soonShort}
                   </small>
                 </span>

@@ -24,6 +24,401 @@
     "alsoOutstanding": "Ta przesyłka była już oznaczona jako nadana, więc kanał sprzedaży otrzymał informację, że paczka jest w drodze. OpenLinker nie może tego cofnąć - po anulowaniu powiadom kanał samodzielnie.",
     "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
+  "courierHandover": {
+    "atDoor": {
+      "label": "Kurier dziś"
+    },
+    "carrierUnknown": "Przewoźnik nieustalony",
+    "done": {
+      "badge": "Przekazane",
+      "badgeNothing": "Nie przekazano",
+      "count": {
+        "few": "Przekazano {n} paczki o {time}.",
+        "many": "Przekazano {n} paczek o {time}.",
+        "one": "Przekazano {n} paczkę o {time}.",
+        "other": "Przekazano {n} paczki o {time}."
+      },
+      "download": "Pobierz protokół",
+      "downloadDay": "Protokół z {day}",
+      "downloading": "Pobieram...",
+      "noProtocol": "Ten przewoźnik nie wydaje protokołu dla tych paczek.",
+      "nothing": "Żadna z zaznaczonych paczek nie została przekazana.",
+      "outcome": {
+        "already-handed-over": "przekazane już wcześniej: {n}",
+        "not-eligible": "bez etykiety albo anulowane: {n}",
+        "not-found": "nie znalezione: {n}",
+        "other-connection": "z innego konta przewoźnika: {n}"
+      },
+      "skipped": "Część zaznaczonych paczek pominęliśmy:"
+    },
+    "dropOff": {
+      "listTitle": "Paczki do nadania",
+      "open": "Oznacz jako nadane",
+      "openCount": "Oznacz jako nadane ({n})",
+      "text": {
+        "few": "{n} paczki wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża.",
+        "many": "{n} paczek wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża.",
+        "one": "{n} paczkę wrzucasz sam do paczkomatu. Kurier po nią nie przyjeżdża.",
+        "other": "{n} paczki wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża."
+      },
+      "title": "Nadajesz sam w paczkomacie"
+    },
+    "dropOffPanel": {
+      "description": "Wszystkie paczki są zaznaczone. Odznacz te, których jeszcze nie ma w paczkomacie.",
+      "submit": {
+        "few": "Oznacz {n} paczki jako nadane",
+        "many": "Oznacz {n} paczek jako nadane",
+        "one": "Oznacz {n} paczkę jako nadaną",
+        "other": "Oznacz {n} paczki jako nadane"
+      },
+      "title": "Nadane w paczkomacie",
+      "warning": "Kanały sprzedaży dostaną informację o nadaniu. Tego nie da się cofnąć."
+    },
+    "emptyAction": "Przejdź do zamówień",
+    "emptyMessage": "Paczka pojawi się tu, gdy wygenerujesz dla niej etykietę kurierską.",
+    "emptyTitle": "Nic nie czeka na kuriera",
+    "failedTitle": "Nie udało się przekazać paczek",
+    "handover": {
+      "allDone": "Wszystko z tej karty jest przekazane.",
+      "none": "Nic nie czeka na przekazanie.",
+      "open": "Przekaż kurierowi",
+      "openCount": "Przekaż kurierowi ({n})",
+      "waiting": {
+        "few": "{n} paczki czekają na kuriera.",
+        "many": "{n} paczek czeka na kuriera.",
+        "one": "{n} paczka czeka na kuriera.",
+        "other": "{n} paczki czekają na kuriera."
+      }
+    },
+    "loadError": "Nie udało się wczytać paczek",
+    "manifest": {
+      "age": "Czeka",
+      "ageDays": {
+        "few": "{n} dni",
+        "many": "{n} dni",
+        "one": "{n} dzień",
+        "other": "{n} dnia"
+      },
+      "ageShort": "{n} d",
+      "ageToday": "dziś",
+      "ageYesterday": "od wczoraj",
+      "cod": "Pobranie",
+      "copyWaybill": "Kopiuj numer przesyłki",
+      "gabaryt": "gabaryt {size}",
+      "groupCovered": "W odbiorze {when} ({n})",
+      "groupUncovered": "Bez odbioru ({n})",
+      "labelFrom": "Etykieta z {date}",
+      "noCod": "bez pobrania",
+      "noCodAll": "bez pobrań",
+      "noWaybill": "brak numeru przesyłki",
+      "noWeight": "brak wagi",
+      "oldest": {
+        "few": "Najstarsza czeka {n} dni",
+        "many": "Najstarsza czeka {n} dni",
+        "one": "Najstarsza czeka {n} dzień",
+        "other": "Najstarsza czeka {n} dnia"
+      },
+      "order": "Zamówienie",
+      "parcels": {
+        "few": "{n} paczki",
+        "many": "{n} paczek",
+        "one": "{n} paczka",
+        "other": "{n} paczki"
+      },
+      "printLabel": "Drukuj etykietę",
+      "rejected": "Przewoźnik odrzucił tę paczkę",
+      "rejectedCode": "Kod błędu: {code}",
+      "selectAll": "Zaznacz wszystkie",
+      "title": "Paczki",
+      "total": "Razem {parcels}",
+      "track": "Śledź",
+      "unweighed": "bez wagi: {n}",
+      "waybill": "Numer przesyłki",
+      "weight": "Waga"
+    },
+    "panel": {
+      "cancel": "Anuluj",
+      "clearAll": "Odznacz wszystkie",
+      "description": "Wszystkie paczki są zaznaczone. Odznacz te, których kurier nie zabiera.",
+      "selectAll": "Zaznacz wszystkie ({n})",
+      "submit": {
+        "few": "Przekaż {n} paczki",
+        "many": "Przekaż {n} paczek",
+        "one": "Przekaż {n} paczkę",
+        "other": "Przekaż {n} paczki"
+      },
+      "submitNone": "Zaznacz paczki",
+      "submitProtocol": {
+        "few": "Przekaż {n} paczki i pobierz protokół",
+        "many": "Przekaż {n} paczek i pobierz protokół",
+        "one": "Przekaż {n} paczkę i pobierz protokół",
+        "other": "Przekaż {n} paczki i pobierz protokół"
+      },
+      "tally": "{n} z {of} paczek",
+      "title": "Przekaż kurierowi",
+      "warning": "Po przekazaniu kanały sprzedaży dostaną informację o nadaniu. Tego nie da się cofnąć."
+    },
+    "parcelLabel": "Paczka {order}",
+    "pickup": {
+      "action": {
+        "abandon": "Zrezygnuj ze zlecenia",
+        "cancel": "Odwołaj odbiór",
+        "missed": "Kurier nie przyjechał",
+        "rebook": "Zamów ponownie",
+        "rebookWithout": "Zamów bez tych paczek ({n})",
+        "refresh": "Sprawdź teraz",
+        "retry": "Wyślij ponownie"
+      },
+      "actionFailed": "Nie udało się",
+      "book": "Zamów kuriera",
+      "bookRest": "Zamów kuriera dla pozostałych ({n})",
+      "cancelAtCarrier": "Przewoźnik przyjął zlecenie. Odwołasz je już tylko w panelu przewoźnika.",
+      "cannotBook": "Odbiór zamówisz w panelu przewoźnika.",
+      "carrierDetails": "Szczegóły od przewoźnika",
+      "confirm": {
+        "abandon": {
+          "confirm": "Zrezygnuj ze zlecenia",
+          "description": "Nie wiemy, czy {carrier} dostał zlecenie, więc kurier może i tak przyjechać. Najpierw sprawdź panel przewoźnika {carrier}. Paczki wrócą na listę bez odbioru.",
+          "title": "Porzucić zlecenie?"
+        },
+        "cancel": {
+          "confirm": "Odwołaj odbiór",
+          "description": "{carrier} nie przyjedzie ({when}). Paczki wrócą na listę bez odbioru.",
+          "title": "Odwołać odbiór kuriera?"
+        },
+        "keep": "Zostaw",
+        "missed": {
+          "confirm": "Tak, nie przyjechał",
+          "description": "Zapiszemy, że {carrier} nie przyjechał ({when}). Paczki wrócą na listę i zamówisz nowy odbiór.",
+          "title": "Kurier nie przyjechał?"
+        }
+      },
+      "confirmed": "Kurier zamówiony",
+      "covers": "Odbiór obejmuje {n} z {of} paczek.",
+      "errors": {
+        "alreadyBooked": "{carrier} ma już zamówionego kuriera dla paczek oznaczonych na liście ({n}), z innego zlecenia. Ten kurier po nie przyjedzie: przekaż mu je, a dla pozostałych zamów kuriera bez nich.",
+        "senderAddressMismatch": "{carrier} wysyła kuriera tylko pod jeden adres. Paczki oznaczone na liście ({n}) mają na etykiecie inny adres nadania niż adres odbioru. Zamów kuriera bez nich albo wygeneruj dla nich etykiety od nowa."
+      },
+      "failed": "Brak odpowiedzi przewoźnika",
+      "failedCheckCarrier": "{carrier} może mieć już to zlecenie. Sprawdź jego panel, zanim z niego zrezygnujesz albo zamówisz ponownie.",
+      "failedShort": "Przewoźnik nie odpowiedział.",
+      "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo zrezygnuj z niego.",
+      "loadErrorBadge": "Brak danych",
+      "loadErrorRetry": "Spróbuj ponownie",
+      "loadErrorText": "Nie wiemy, czy kurier jest zamówiony. Spróbuj ponownie, zanim zamówisz kolejnego.",
+      "loadErrorTitle": "Nie udało się wczytać stanu kuriera",
+      "missed": "Kurier nie przyjechał",
+      "missedText": "Paczki dalej czekają. Zamów kuriera na inny termin.",
+      "noWindowWhen": "godzinę ustala przewoźnik",
+      "notBooked": "Bez zamówionego odbioru",
+      "notBookedHint": "Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+      "panel": {
+        "address": "Adres odbioru",
+        "addressChange": "Zmień",
+        "addressLink": "Zmień adres w połączeniu",
+        "addressNote": "Kurier przyjedzie pod adres nadawcy zapisany w połączeniu {name}.",
+        "bookFailed": "Nie udało się zamówić kuriera",
+        "cancel": "Anuluj",
+        "cancelWhileWaiting": "Odwołasz je z OpenLinkera tylko, dopóki przewoźnik go nie przyjmie.",
+        "capNote": "Jedno zlecenie obejmuje najwyżej {max} paczek. Zaznaczono pierwsze {max}: dla pozostałych zamów kuriera osobno.",
+        "carrierPicks": "Termin odbioru ustala przewoźnik po zamówieniu. Zobaczysz go tutaj, gdy przewoźnik go potwierdzi.",
+        "day": "Dzień",
+        "dayOnly": "Przewoźnik nie podał godzin na ten dzień. Możesz zamówić odbiór na ten dzień, a godzinę ustali przewoźnik.",
+        "dayToday": "Dziś, {day}",
+        "dayTomorrow": "Jutro, {day}",
+        "description": {
+          "few": "Kurier odbierze {n} paczki.",
+          "many": "Kurier odbierze {n} paczek.",
+          "one": "Kurier odbierze {n} paczkę.",
+          "other": "Kurier odbierze {n} paczki."
+        },
+        "excludedNote": "Paczki odrzucone przez przewoźnika są odznaczone.",
+        "hideParcels": "Ukryj paczki",
+        "hours": "Godziny",
+        "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera.",
+        "noWindows": "Przewoźnik nie ma wolnych godzin w tym dniu. Wybierz inny dzień.",
+        "noteHint": "Na przykład wejście od podwórza. Kurier zobaczy ją w zleceniu.",
+        "noteLabel": "Uwaga dla kuriera",
+        "phoneHint": "Puste: kurier zadzwoni na numer z ustawień połączenia.",
+        "phoneLabel": "Telefon dla kuriera",
+        "pickHint": "Wybierz godziny odbioru.",
+        "showParcels": "Pokaż paczki",
+        "submit": "Zamów kuriera",
+        "submitWhen": "Zamów kuriera: {when}",
+        "submitting": "Zamawiam...",
+        "term": "Termin",
+        "title": "Zamów kuriera",
+        "windowsError": "Nie udało się pobrać godzin od przewoźnika",
+        "windowsHint": "Przedziały podaje przewoźnik na wybrany dzień.",
+        "windowsLoading": "Pobieram godziny od przewoźnika..."
+      },
+      "partial": "{carrier} przyjął zlecenie, ale pominął część paczek ({n}). Są oznaczone na liście: zamów dla nich kuriera osobno.",
+      "reference": "zlecenie {ref}",
+      "refused": "Przewoźnik odmówił",
+      "refusedShort": "Przewoźnik odrzucił zlecenie.",
+      "refusedText": "Przewoźnik nie podał powodu.",
+      "requested": "Czeka na potwierdzenie",
+      "requestedWhen": "Zlecenie na {when}.",
+      "ticket": {
+        "alreadyBookedTitle": "{carrier} ma już kuriera dla części paczek",
+        "badgeAlreadyBooked": "Kurier już zamówiony",
+        "badgeMissed": "Nieodebrany",
+        "booked": "Zamówiony {when}",
+        "bookedLabel": "Zlecono",
+        "copyErrorCode": "Kopiuj kod błędu",
+        "copyReference": "Kopiuj numer zlecenia",
+        "errorCode": "Kod błędu",
+        "hours": "{h} h",
+        "hoursMinutes": "{h} h {m} min",
+        "in": "za {duration}",
+        "minutes": "{m} min",
+        "now": "Kurier może być już teraz, do {to}",
+        "reference": "Nr zlecenia",
+        "refusedBy": "{carrier} odrzucił zlecenie",
+        "stepNone": "Odbiór niezamówiony",
+        "subCannotBook": "Ten przewoźnik przyjmuje zlecenia tylko w swoim panelu.",
+        "subOldest": {
+          "few": "Najstarsza paczka czeka {n} dni. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "many": "Najstarsza paczka czeka {n} dni. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "one": "Najstarsza paczka czeka {n} dzień. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "other": "Najstarsza paczka czeka {n} dnia. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie."
+        },
+        "titleFailed": "Przewoźnik nie odpowiedział",
+        "titleNone": "Kurier nie jest zamówiony",
+        "titleRequested": "Czekamy na potwierdzenie",
+        "waitingAnswer": "Czekamy na potwierdzenie przewoźnika.",
+        "windowLabel": "Termin"
+      },
+      "timeOver": "Termin odbioru minął, a paczki nadal czekają."
+    },
+    "protocol": {
+      "before": "Pobierzesz go po przekazaniu paczek.",
+      "maybe": "Protokół pobierzesz po przekazaniu, jeśli przewoźnik go wydaje.",
+      "relay": {
+        "few": "Kanały sprzedaży dostaną informację o nadaniu {n} paczek.",
+        "many": "Kanały sprzedaży dostaną informację o nadaniu {n} paczek.",
+        "one": "Kanał sprzedaży dostanie informację o nadaniu {n} paczki.",
+        "other": "Kanały sprzedaży dostaną informację o nadaniu {n} paczki."
+      }
+    },
+    "protocolIssue": {
+      "failed": "Przewoźnik nie wydał protokołu. Paczki są przekazane.",
+      "later": "Przewoźnik wyda protokół w dniu nadania. Pobierz go wtedy.",
+      "retry": "Pobierz protokół ponownie",
+      "retrying": "Pytam przewoźnika...",
+      "stillLater": "Przewoźnik jeszcze nie ma protokołu. Spróbuj później."
+    },
+    "rail": {
+      "back": "Lista",
+      "empty": "Nic nie czeka na kuriera.",
+      "groups": {
+        "courier": "Kurier przyjeżdża",
+        "done": "Przekazane dziś",
+        "lockers": "Nadajesz sam"
+      },
+      "handed": "Przekazane",
+      "label": "Konta przewoźników",
+      "oldest": {
+        "few": "najstarsza {n} dni",
+        "many": "najstarsza {n} dni",
+        "one": "najstarsza {n} dzień",
+        "other": "najstarsza {n} dnia"
+      },
+      "state": {
+        "booked": "Kurier zamówiony",
+        "done": "Wszystko przekazane",
+        "failed": "Brak odpowiedzi przewoźnika",
+        "lockers": "Nadajesz w paczkomacie",
+        "missed": "Kurier nie przyjechał",
+        "none": "Kurier niezamówiony",
+        "refused": "Przewoźnik odmówił",
+        "requested": "Czeka na potwierdzenie",
+        "unknown": "Nie wczytano stanu"
+      },
+      "toPickup": "Do odbioru",
+      "today": "dziś",
+      "tomorrow": "jutro"
+    },
+    "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
+    "refusedTitle": "Przewoźnik nie wydał protokołu",
+    "side": {
+      "courier": "Kurier",
+      "handedOut": "przekazane",
+      "label": "Odbiór i dokumenty",
+      "noBooking": "Bez zamówionego odbioru.",
+      "progress": "Paczki"
+    },
+    "steps": {
+      "handedCount": "Przekazane {n}/{of}",
+      "handover": "Przekazanie",
+      "label": "Postęp odbioru",
+      "pickup": "Odbiór",
+      "protocol": "Protokół",
+      "ready": {
+        "few": "{n} paczki gotowe",
+        "many": "{n} paczek gotowych",
+        "one": "{n} paczka gotowa",
+        "other": "{n} paczki gotowej"
+      }
+    },
+    "submitting": "Przekazuję...",
+    "summary": {
+      "few": "{n} paczki",
+      "many": "{n} paczek",
+      "one": "{n} paczka",
+      "other": "{n} paczki"
+    },
+    "title": "Odbiór kuriera",
+    "today": {
+      "checkAgain": "Sprawdź ponownie",
+      "detail": {
+        "carrier": "Odbiór potwierdził przewoźnik, bez protokołu.",
+        "failed": "Przewoźnik nie wydał protokołu.",
+        "later": "Protokół jeszcze niegotowy.",
+        "none": "Do tego przekazania nie ma protokołu.",
+        "ready": "Protokół od przewoźnika jest gotowy.",
+        "reason": "Odpowiedź przewoźnika: {message}",
+        "title": "Przekazane o {time}"
+      },
+      "empty": {
+        "today": "Dziś nic jeszcze nie przekazano.",
+        "week": "W ostatnich 7 dniach nic nie przekazano.",
+        "yesterday": "Tego dnia nic nie przekazano."
+      },
+      "loadError": "Nie udało się wczytać przekazań: {names}.",
+      "loading": "Wczytuję przekazania...",
+      "noTracking": "brak numeru",
+      "parcels": {
+        "few": "{n} paczki",
+        "many": "{n} paczek",
+        "one": "{n} paczka",
+        "other": "{n} paczki"
+      },
+      "range": {
+        "label": "Zakres dni",
+        "today": "Dziś",
+        "week": "7 dni",
+        "yesterday": "Wczoraj"
+      },
+      "state": {
+        "carrier": "Potwierdził przewoźnik",
+        "carrierNone": "Przewoźnik nie wydaje protokołu",
+        "failed": "Brak protokołu",
+        "later": "Protokół później",
+        "none": "Bez protokołu",
+        "ready": "Protokół gotowy"
+      },
+      "title": {
+        "today": "Przekazane dziś",
+        "week": "Przekazane w ostatnich 7 dniach",
+        "yesterday": "Przekazane wczoraj"
+      },
+      "tryAgain": "Spróbuj ponownie"
+    },
+    "truncated": "Pokazujemy pierwsze {n} z {total} paczek. Przekaż je, żeby zobaczyć resztę.",
+    "unchanged": "Nic nie zmieniliśmy, paczki nadal czekają. Popraw zaznaczenie i spróbuj ponownie.",
+    "waybill": "Numer przesyłki {waybill}"
+  },
   "handoverProtocol": {
     "close": "Zamknij",
     "description": "Jeden protokół dla kuriera, na paczki, które przekazujesz. Wybierz dni i paczki.",
@@ -442,6 +837,8 @@
       "withTracking": "Z numerem przesyłki",
       "withoutTracking": "Bez numeru przesyłki"
     },
+    "handOverAction": "Odbiór kuriera ({n})",
+    "handOverActionPlain": "Odbiór kuriera",
     "listFilters": {
       "allFiltersTitle": "Wszystkie filtry",
       "clearAll": "Wyczyść wszystko",

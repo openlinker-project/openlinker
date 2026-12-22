@@ -83,3 +83,7 @@
 @import './styles/app/69-product-peek.css' layer(app);
 @import './styles/app/70-returns-rma.css' layer(app);
 @import './styles/app/70-buyer-messages.css' layer(app);
+@import './styles/app/67-courier-handover.css' layer(app);
+@import './styles/app/70-mailboxes.css' layer(app);
+@import './styles/app/71-buyer-email-editor.css' layer(app);
+@import './styles/app/72-automation-composer.css' layer(app);

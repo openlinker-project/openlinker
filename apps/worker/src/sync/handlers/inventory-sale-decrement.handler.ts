@@ -32,6 +32,7 @@ import {
   type IFulfillmentWorkQueryService,
 } from '@openlinker/core/fulfillment';
 import {
+  classifySaleLine,
   INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
   type IInventorySaleDecrementService,
   type SaleDecrementAttention,
@@ -90,6 +91,7 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
     }
 
     const itemsById = new Map(record.physicalItems.map((item) => [item.id, item]));
+    const commercialById = new Map(record.orderItems.map((item) => [item.id, item]));
     const lines: SaleDecrementLineInput[] = [];
     for (const line of work.lines) {
       const quantity = line.totalQuantity - line.cancelledQuantity;
@@ -122,10 +124,10 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
         productVariantId:
           line.productVariantId === item.productId ? null : line.productVariantId,
         quantity,
-        // A bundle's gift slot is a gift too: it ships with the set but was not sold.
-        ...(item.gift !== undefined || item.giftSlot === true
-          ? { movementReason: 'gift' as const }
-          : {}),
+        // A bundle component (the shop that sold it lowered the bundle product,
+        // so the service must know which one) and a gift line, classified the
+        // same way the unrouted path classifies them.
+        ...classifySaleLine(item, commercialById),
       });
     }
 

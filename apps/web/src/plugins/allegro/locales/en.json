@@ -61,6 +61,9 @@
       "warning": "Do not confirm a refund in OpenLinker that you already made in the Allegro panel. The buyer would be paid twice."
     }
   },
+  "handoverProtocol": {
+    "note": "Allegro issues a protocol only for DPD and DHL parcels sent with Allegro Standard. Parcels on your own InPost, DPD or DHL contract, or from Furgonetka, get theirs in those connections."
+  },
   "plugin": {
     "orderReference": {
       "example": "3e895572-9297-…",

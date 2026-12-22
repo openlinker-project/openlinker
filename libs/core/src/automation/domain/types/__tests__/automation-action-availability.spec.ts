@@ -33,11 +33,11 @@ describe('AUTOMATION_ACTION_AVAILABILITY', () => {
     }
   });
 
-  it('should report relay-status-to-source and send-email as available in this build', () => {
+  it('should report every action as available in this build (#4472)', () => {
     const available = AutomationActionValues.filter(
       (action) => availabilityForAction(action).availability === 'available',
     );
-    expect([...available].sort()).toEqual(['relay-status-to-source', 'send-email']);
+    expect([...available].sort()).toEqual([...AutomationActionValues].sort());
   });
 
   it('should report send-email as available now that both hosts bind the mailer (#3552)', () => {
@@ -63,14 +63,12 @@ describe('AUTOMATION_ACTION_AVAILABILITY', () => {
     expect(unavailableReasonForAction('teleport-parcel')).toBeNull();
   });
 
-  it('should mark both irreversible actions unavailable in this build', () => {
-    // Not a rule — an observation worth pinning, because it is exactly why the
-    // money-acknowledgement path can be exercised today without anything spending
-    // money. A future slice making one of them available should read this line.
-    const irreversible = AutomationActionValues.filter((action) => isIrreversibleAction(action));
-    expect(irreversible).toEqual(['issue-sales-document', 'dispatch-shipment']);
-    for (const action of irreversible) {
-      expect(availabilityForAction(action).availability).toBe('unavailable');
-    }
+  it('should keep the two money steps irreversible now that they run (#4472)', () => {
+    // They spend money, so the #2047 at-most-one gate and the money
+    // acknowledgement still guard them.
+    expect(AutomationActionValues.filter((action) => isIrreversibleAction(action))).toEqual([
+      'issue-sales-document',
+      'dispatch-shipment',
+    ]);
   });
 });

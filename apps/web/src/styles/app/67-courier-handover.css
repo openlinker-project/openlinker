@@ -1,0 +1,1158 @@
+/* Hallmark · redesign: full · shape: app screen · theme: OpenLinker design system (locked), the pack bench's language · signature: the departure board of couriers on the left */
+/* Hallmark · critique: a departure board beside one account, like the bench queue beside one parcel; one heading per screen; one panel for the pickup; numbers in tabular figures; orange only on the act */
+/* Hallmark · waive 26b · buttons come from @openlinker/ui Button, whose stylesheet owns :active and :disabled · each screen reuses those states rather than restyling them */
+/*
+   Courier handover (#831), laid out like the pack bench. On the left, a
+   departure board of carrier accounts: couriers coming (what needs the operator
+   first, then the soonest), locker drop-offs, what already left. On the right,
+   the chosen account: one heading saying when the courier comes or why not,
+   one panel holding the pickup's steps, its facts and the act it needs now, the
+   bench's scan field, and the parcels as the protocol lists them. On a phone
+   the board and the account are two steps. */
+.courier-bench {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.courier-bench > * {
+  min-width: 0;
+}
+.courier-bench__rail {
+  position: sticky;
+  /* Clear of the sticky top bar, with the same gap the page keeps above it. */
+  top: calc(var(--shell-topbar-height) + 12px);
+  max-height: calc(100 * var(--ui-dvh) - var(--shell-topbar-height) - 24px);
+  overflow: auto;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The board: the bench queue's head, tabs, groups and rows. */
+.courier-rail__head {
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.courier-rail__date {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-rail__tabs {
+  display: flex;
+  gap: 20px;
+}
+.courier-rail__tab,
+.courier-row,
+.courier-view__back,
+.handover-manifest__icon {
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  font-weight: inherit;
+  white-space: normal;
+  letter-spacing: inherit;
+}
+.courier-rail__tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.courier-rail__tab small {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.courier-rail__tab:hover {
+  background: none;
+  color: var(--text-primary);
+}
+.courier-rail__tab.is-on,
+.courier-rail__tab.is-on:hover {
+  color: var(--text-primary);
+  border-bottom-color: var(--ink);
+}
+.courier-rail__tab:focus-visible,
+.courier-row:focus-visible,
+.courier-view__back:focus-visible,
+.handover-manifest__icon:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.courier-rail__group {
+  padding: 12px 8px 4px;
+}
+.courier-rail__group + .courier-rail__group {
+  border-top: 1px solid var(--border-subtle);
+}
+.courier-rail__group-title {
+  margin: 0;
+  padding: 0 8px 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.courier-rail__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.courier-rail__empty {
+  margin: 0;
+  padding: 20px 16px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.courier-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.courier-row:hover {
+  background: var(--bg-surface-hover);
+  color: inherit;
+}
+.courier-row.is-open,
+.courier-row.is-open:hover {
+  background: var(--bg-selected);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.courier-row__tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control-lg);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+.courier-row__body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.courier-row__1 {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.courier-row__2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.courier-row__3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.courier-row__state.is-ok {
+  color: var(--status-success-fg);
+}
+.courier-row__state.is-soon {
+  color: var(--status-warning-fg);
+}
+.courier-row__state.is-bad {
+  color: var(--status-error-fg);
+  font-weight: 600;
+}
+.courier-row__old {
+  color: var(--status-warning-fg);
+}
+.courier-row__due {
+  display: grid;
+  justify-items: end;
+  min-width: 44px;
+  padding-top: 2px;
+}
+.courier-row__due b {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.courier-row__due small {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.courier-row__due.is-late b,
+.courier-row__due.is-late small {
+  color: var(--status-error-fg);
+}
+
+/* One account, on the light like the bench's stage: a heading, one panel, the scan field, the parcels. */
+.courier-view {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 4px 0 32px;
+}
+.courier-view__parts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.courier-view__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.courier-view__back {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.courier-view__back:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.courier-view__account {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+/* The one heading on the screen: when the courier comes, or why it does not. */
+.courier-view__title {
+  margin: 4px 0 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.courier-view__sub {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+}
+.courier-stage__go {
+  font-weight: 600;
+  color: var(--status-success-fg);
+}
+.courier-stage__warn {
+  font-weight: 600;
+  color: var(--status-warning-fg);
+}
+
+/* The pickup, in one panel: its steps, its facts and the act it needs now. */
+.courier-desk {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 20px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+}
+.courier-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.courier-steps li {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.courier-steps li::before {
+  content: '';
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-default);
+}
+.courier-steps li.is-done {
+  color: var(--text-secondary);
+}
+.courier-steps li.is-done::before {
+  background: var(--ink);
+}
+.courier-steps li.is-now {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.courier-steps li.is-now::before {
+  background: linear-gradient(to right, var(--ink) 50%, var(--border-default) 50%);
+}
+.courier-steps li.is-bad {
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
+.courier-steps li.is-bad::before {
+  background: var(--status-error-fg);
+}
+.courier-desk__facts .courier-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+.courier-facts div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.courier-facts dt {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.courier-facts dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.courier-side__note,
+.courier-desk__note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.courier-desk__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+.courier-desk--plain .courier-desk__actions {
+  padding-top: 0;
+  border-top: 0;
+}
+.courier-desk__actions .button {
+  min-height: 40px;
+}
+.courier-desk__cancel {
+  margin-left: auto;
+}
+.handover-cancel-button.button {
+  color: var(--status-error-fg);
+}
+
+/* The parcels, as the protocol lists them, in one surface with a head that counts them. */
+.courier-parcels {
+  min-width: 0;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.courier-parcels__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px 20px 12px;
+}
+.courier-parcels__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.courier-parcels__meta {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.courier-parcels__warn {
+  font-size: 13px;
+  color: var(--status-warning-fg);
+}
+.courier-parcels__act {
+  margin-left: auto;
+}
+.courier-parcels--dropoff .courier-parcels__head {
+  align-items: center;
+  padding-bottom: 16px;
+}
+
+/* A carrier's own message may be a long unbroken token (XML paths); it must wrap, never spill. */
+.carrier-message {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.carrier-message__details summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.carrier-message__details summary:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+/* What the handover answered, in the protocol panel. */
+.handover-step__body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.handover-step__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-weight: 560;
+}
+.handover-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.handover-step__actions .button {
+  min-height: 44px;
+}
+.handover-step__warn {
+  color: var(--status-warning-fg);
+  font-weight: 560;
+}
+
+
+/* The parcels, one 52px row each: the order on two lines, the number the courier scans, how long it waited, what it weighs. */
+.handover-manifest__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.handover-manifest__table th,
+.handover-manifest__table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+.handover-manifest__table th:first-child,
+.handover-manifest__table td:first-child {
+  padding-left: 20px;
+}
+.handover-manifest__table th:last-child,
+.handover-manifest__table td:last-child {
+  padding-right: 16px;
+}
+.handover-manifest__table thead th {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.handover-manifest__table tbody tr {
+  height: 52px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.handover-manifest__table tbody tr:not(.handover-manifest__group):hover {
+  background: var(--bg-surface-hover);
+}
+.handover-manifest__group th {
+  padding-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.handover-manifest__table tbody tr.handover-manifest__group {
+  height: auto;
+}
+.handover-manifest__table tfoot th,
+.handover-manifest__table tfoot td {
+  padding-top: 12px;
+  padding-bottom: 16px;
+  font-weight: 600;
+}
+.handover-manifest__col-waybill {
+  width: 13rem;
+}
+.handover-manifest__col-age {
+  width: 4.5rem;
+}
+/* A locker parcel's number is 24 digits, and the courier reads all of them. */
+.handover-manifest__table--locker .handover-manifest__col-waybill {
+  width: 17.5rem;
+}
+.handover-manifest__table--locker .handover-manifest__code {
+  font-size: 12.5px;
+}
+.handover-manifest__col-num {
+  width: 5.5rem;
+}
+.handover-manifest__col-print {
+  width: 3.5rem;
+}
+.handover-manifest__num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.handover-manifest__order {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.handover-manifest__order .orders-items-trigger__name {
+  max-width: none;
+}
+/* The refusal mark sits on the photo's outer corner, clear of the name and the lines under it. */
+.handover-manifest__order .orders-items-cell__badge {
+  top: -9px;
+  left: -9px;
+}
+/* Under the product name, past the 32px photo and its 8px gap. */
+.handover-manifest__who {
+  min-width: 0;
+  padding-left: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.handover-manifest__waybill {
+  overflow: hidden;
+}
+.handover-manifest__waybill-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.handover-manifest__code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.handover-manifest__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.handover-manifest__icon:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.handover-manifest__track {
+  flex: none;
+  margin-left: 4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.handover-manifest__track:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+.handover-manifest__track:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+.handover-manifest__age {
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.handover-manifest__age--old {
+  color: var(--status-warning-fg);
+}
+.handover-manifest__print {
+  text-align: right;
+}
+.handover-manifest__note {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.courier-empty {
+  padding: 24px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+}
+.courier-view--skeleton {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0;
+}
+.courier-view--skeleton span {
+  display: block;
+  height: 16px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+.courier-view--skeleton span:first-child {
+  width: 40%;
+  height: 28px;
+}
+
+/* The courier due today, one tap away on a phone. */
+.courier-at-door {
+  display: none;
+}
+
+/* Two columns while the account still gets a usable width; below that the board
+   and the account are two steps, the phone's flow. 1100px of screen is where the
+   app's menu plus a 260px board would leave the account under ~500px. */
+@media (max-width: 1440px) {
+  .courier-bench {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .courier-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1100px) {
+  .courier-bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .courier-bench__rail {
+    position: static;
+    max-height: none;
+  }
+  .courier-bench.is-detail .courier-bench__rail,
+  .courier-bench:not(.is-detail) .courier-bench__main {
+    display: none;
+  }
+  .courier-view__back {
+    display: inline-flex;
+  }
+}
+@media (max-width: 720px) {
+  .courier-view__title {
+    font-size: 24px;
+  }
+  .courier-desk {
+    padding: 16px;
+  }
+  .courier-desk__actions > *,
+  .courier-desk__actions .button {
+    flex: 1 1 100%;
+  }
+  .courier-desk__cancel {
+    margin-left: 0;
+  }
+  .courier-bench.has-door {
+    padding-bottom: 120px;
+  }
+  .courier-at-door {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+    background: var(--bg-surface-elevated);
+    border-top: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lg);
+  }
+  .courier-at-door__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .courier-at-door__what {
+    display: grid;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .courier-at-door__row .button {
+    min-height: 48px;
+  }
+}
+
+/* The parcel list turns into cards when ITS column is narrow, whatever the
+   screen: the menu and the board take a different share at every width, so a
+   screen breakpoint either squeezes the table or gives up a table that fits.
+   A card: the order across the top with the label button at its end, then the
+   number the courier scans, how long it waited and the weight. */
+.courier-parcels {
+  container: parcels / inline-size;
+}
+@container parcels (max-width: 680px) {
+  .handover-manifest__table,
+  .handover-manifest__table tbody,
+  .handover-manifest__table tfoot {
+    display: block;
+  }
+  .handover-manifest__table thead {
+    display: none;
+  }
+  .handover-manifest__table tbody tr,
+  .handover-manifest__table tfoot tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* Cash on delivery takes a row only when the parcel has it (an implicit row, not a reserved one). */
+    grid-template-areas: 'order order print' 'waybill age weight';
+    /* End-aligned, so the waybill sits on the line of the two values beside it. */
+    align-items: end;
+    column-gap: 20px;
+    row-gap: 8px;
+    height: auto;
+    padding: 16px 20px;
+  }
+  .handover-manifest__table tbody tr.handover-manifest__group {
+    display: block;
+    padding: 12px 20px 4px;
+  }
+  .handover-manifest__table tfoot tr {
+    grid-template-areas: 'label label weight';
+  }
+  .handover-manifest__table td,
+  .handover-manifest__table th,
+  .handover-manifest__table td:first-child,
+  .handover-manifest__table th:first-child,
+  .handover-manifest__table td:last-child,
+  .handover-manifest__table th:last-child {
+    padding: 0;
+  }
+  .handover-manifest__order-cell {
+    grid-area: order;
+    min-width: 0;
+  }
+  .handover-manifest__waybill {
+    grid-area: waybill;
+    min-width: 0;
+  }
+  /* The two short facts carry their column's name, which the hidden header no longer gives. */
+  .handover-manifest__age,
+  .handover-manifest__table tbody .handover-manifest__weight {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    text-align: right;
+  }
+  .handover-manifest__age::before,
+  .handover-manifest__table tbody .handover-manifest__weight::before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .handover-manifest__age {
+    grid-area: age;
+  }
+  .handover-manifest__weight {
+    grid-area: weight;
+  }
+  .handover-manifest__cod {
+    grid-column: 1 / -1;
+  }
+  .handover-manifest__print {
+    grid-area: print;
+    align-self: start;
+  }
+  .handover-manifest__total {
+    grid-area: label;
+  }
+  .handover-manifest__table tfoot .handover-manifest__weight {
+    justify-self: end;
+  }
+  .handover-manifest__table tfoot .handover-manifest__print {
+    display: none;
+  }
+  .handover-manifest__icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* On a phone the number the courier scans gets a row of its own: cut short, it is useless. */
+@container parcels (max-width: 460px) {
+  .handover-manifest__table tbody tr {
+    grid-template-areas: 'order order print' 'waybill waybill waybill' '. age weight';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courier-row {
+    transition: none;
+  }
+}
+
+/* Booking and handover side panels (#831). */
+.courier-pickup-panel,
+.handover-panel {
+  display: grid;
+  gap: var(--space-5);
+}
+.courier-pickup-panel section {
+  display: grid;
+  gap: var(--space-2);
+}
+.courier-pickup-panel p {
+  margin: 0;
+}
+.courier-pickup-panel__summary {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+}
+.courier-pickup-panel__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.courier-pickup-panel .pm-doccard {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.courier-pickup-panel__foot {
+  display: grid;
+  gap: var(--space-2);
+}
+.courier-pickup-panel__foot p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.courier-pickup-panel__note {
+  color: var(--status-warning-fg);
+}
+.courier-pickup-panel__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.courier-pickup-panel__buttons .button {
+  min-height: 44px;
+}
+.handover-panel__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+.handover-panel__list li {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.handover-panel__list label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-areas: 'box order state' 'box waybill state';
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-1);
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.handover-panel__list input {
+  grid-area: box;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-primary);
+}
+.handover-panel__order {
+  grid-area: order;
+  font-weight: 560;
+}
+.handover-panel__waybill {
+  grid-area: waybill;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.handover-panel__state {
+  grid-area: state;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.handover-panel__list li:not(.is-on) .handover-panel__order {
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__parcels label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.courier-pickup-panel__parcels input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-primary);
+}
+.courier-pickup-panel__parcels li.is-off .courier-pickup-panel__order,
+.courier-pickup-panel__parcels li.is-off .courier-pickup-panel__waybill {
+  color: var(--text-muted);
+}
+.courier-pickup-panel__contact {
+  display: grid;
+  gap: 16px;
+}
+.courier-pickup-panel__excluded {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.handover-manifest__table tr.is-rejected {
+  background: var(--status-error-soft);
+}
+.handover-manifest__reason {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.handover-manifest__reason-code {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__address {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+.courier-pickup-panel__address address {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-style: normal;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.courier-pickup-panel__address strong {
+  font-weight: 600;
+}
+.courier-pickup-panel__address a {
+  flex: none;
+  font-size: 13.5px;
+}
+.courier-pickup-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.courier-pickup-panel__toggle:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.courier-pickup-panel__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.courier-pickup-panel__toggle-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__toggle-label svg.is-open {
+  transform: rotate(90deg);
+}
+.courier-pickup-panel__parcels {
+  display: grid;
+  margin: 0;
+  padding: 0 16px 8px;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+.courier-pickup-panel__parcels li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.courier-pickup-panel__parcels li:last-child {
+  border-bottom: 0;
+}
+.courier-pickup-panel__order,
+.handover-panel__order {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.courier-pickup-panel__order b,
+.handover-panel__order b {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.courier-pickup-panel__order span,
+.handover-panel__order span {
+  min-width: 0;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__waybill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* handover panel (#831): what leaves, with one line saying how much. */
+.handover-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.handover-panel__tally {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.handover-panel__foot .button {
+  min-height: 48px;
+}
+@media (max-width: 640px) {
+  .handover-panel__foot .courier-pickup-panel__buttons {
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+}
+
+/* The "Przekazane" tab: the range above the handovers, the protocol in the desk panel. */
+.courier-rail__handed {
+  display: grid;
+  align-content: start;
+}
+.courier-rail__handed > .segmented-control {
+  margin: 12px 16px 4px;
+  justify-self: start;
+}
+.courier-rail__handed > .alert {
+  margin: 8px 16px;
+}
+.courier-desk__protocol {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.courier-desk__protocol span {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.courier-desk__protocol.is-ok strong {
+  color: var(--status-success-fg);
+}
+.courier-desk__protocol.is-bad strong {
+  color: var(--status-error-fg);
+}
+.courier-desk__protocol.is-soon strong {
+  color: var(--status-warning-fg);
+}
+.courier-desk--plain .courier-desk__actions:empty {
+  display: none;
+}

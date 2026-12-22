@@ -25,6 +25,7 @@ import {
   CarrierShipsForCard,
 } from '../../features/connections/components/carrier-ships-for-card';
 import { OrderSourceShippingCard } from '../../features/connections/components/order-source-shipping-card';
+import { BuyerMailboxCard } from './buyer-mailbox-card';
 import {
   CARRIER_CAPABILITY,
   ORDER_SOURCE_CAPABILITY,
@@ -810,6 +811,7 @@ export function ConnectionDetailPage(): ReactElement {
 
                 {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
                 {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
+                {isOrderSource && !isOms ? <BuyerMailboxCard connection={connection} /> : null}
               </div>
             </div>
           </TabsContent>

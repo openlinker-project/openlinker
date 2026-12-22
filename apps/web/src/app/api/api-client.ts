@@ -103,10 +103,7 @@ import {
   createPricingSyncApi,
   type PricingSyncApi,
 } from '../../features/price-changes/api/pricing-sync.api';
-import {
-  createMailerSettingsApi,
-  type MailerSettingsApi,
-} from '../../features/mailer-settings/api/mailer-settings.api';
+import { createMailboxesApi, type MailboxesApi } from '../../features/mailboxes/api/mailboxes.api';
 import { createMcpTokensApi, type McpTokensApi } from '../../features/mcp-tokens';
 import { createSavedViewsApi, type SavedViewsApi } from '../../features/saved-views';
 import { createOrdersApi, type OrdersApi } from '../../features/orders/api/orders.api';
@@ -294,7 +291,7 @@ export interface CoreApiClient {
   listings: ListingsApi;
   priceChanges: PriceChangesApi;
   pricingSync: PricingSyncApi;
-  mailerSettings: MailerSettingsApi;
+  mailboxes: MailboxesApi;
   automations: AutomationsApi;
   buyerData: BuyerDataApi;
   buyerEmails: BuyerEmailsApi;
@@ -568,7 +565,7 @@ export function createApiClient({
     listings: createListingsApi(request, requestStream),
     priceChanges: createPriceChangesApi(request),
     pricingSync: createPricingSyncApi(request),
-    mailerSettings: createMailerSettingsApi(request),
+    mailboxes: createMailboxesApi(request),
     mcpTokens: createMcpTokensApi(request),
     savedViews: createSavedViewsApi(request),
     mappings: createMappingsApi(request),

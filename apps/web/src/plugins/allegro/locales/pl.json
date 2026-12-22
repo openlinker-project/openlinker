@@ -61,6 +61,9 @@
       "warning": "Nie potwierdzaj w OpenLinkerze zwrotu, który zrobiłeś już w panelu Allegro. Kupujący dostanie pieniądze drugi raz."
     }
   },
+  "handoverProtocol": {
+    "note": "Allegro wydaje protokół tylko dla paczek DPD i DHL wysłanych w Allegro Standard. Paczki z Twojej umowy z InPost, DPD, DHL albo z Furgonetki mają protokół w swoich połączeniach."
+  },
   "plugin": {
     "orderReference": {
       "example": "3e895572-9297-…",

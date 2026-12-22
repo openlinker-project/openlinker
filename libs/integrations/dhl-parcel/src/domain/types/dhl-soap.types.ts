@@ -20,6 +20,7 @@ export const DhlSoapMethodValues = [
   'getMyShipments',
   'getTrackAndTraceInfo',
   'deleteShipments',
+  'bookCourier',
   'cancelCourierBooking',
   'getNearestServicepoints',
   'getPnp',
@@ -57,6 +58,10 @@ export interface DhlLabelData {
   shipmentId?: string;
   reference?: string;
   shipmentTime?: { shipmentDate?: string };
+  /** Where the parcel is sent from, as printed on the label. */
+  shipper?: { postalCode?: string; city?: string; street?: string; houseNumber?: string };
+  /** Set when the parcel goes to a DHL point (POP) rather than a door. */
+  servicepoint?: { servicePointAccountNumber?: string };
 }
 
 export interface DhlShipmentBasic {
@@ -112,6 +117,16 @@ export interface DhlServicePoint {
   satClose?: string;
   sunOpen?: string;
   sunClose?: string;
+}
+
+/**
+ * `getPostalCodeServices` - the pickup hours. `ex*` are the hours for parcels
+ * up to 31.5 kg, the ones a shop ships; `dr*` are for heavier freight and are
+ * narrower (sandbox, 02-495: ex 08:00-19:00, dr 10:00-17:30).
+ */
+export interface DhlPostalCodeServices {
+  exPickupFrom?: string;
+  exPickupTo?: string;
 }
 
 export interface DhlPnpResult {
