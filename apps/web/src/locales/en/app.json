@@ -93,6 +93,7 @@
     "return": "Return",
     "returns": "Returns",
     "returnsReceive": "Receive returns",
+    "returnsReport": "Reasons report",
     "runLog": "Automation log",
     "salesDocumentBatch": "Batch issuing",
     "salesDocuments": "Sales documents",

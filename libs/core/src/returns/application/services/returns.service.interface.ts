@@ -27,7 +27,7 @@ import type {
 } from '../../domain/types/return-query.types';
 import type { ComplaintRemedy } from '../../domain/types/return-complaint.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
-import type { ReturnTabCounts } from '../../domain/types/return-query.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../../domain/types/return-query.types';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
 import type {
@@ -334,6 +334,8 @@ export interface IReturnsService {
 
   /** The lines of several returns at once, keyed by return id (#4624 E7). */
   listLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
+  /** The reasons report over returns opened since `since` (#4624 E7). */
+  reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport>;
 
   /**
    * All internal order ids currently carrying an `all_open` return (#2998) —

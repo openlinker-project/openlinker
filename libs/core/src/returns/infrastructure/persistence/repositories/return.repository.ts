@@ -63,7 +63,7 @@ import type {
   ReturnStageCounts,
 } from '../../../domain/types/return-query.types';
 import { ReturnSegmentValues } from '../../../domain/types/return-segment.types';
-import { ReturnListTabValues, type ReturnListTab, type ReturnTabCounts } from '../../../domain/types/return-query.types';
+import { ReturnListTabValues, type ReturnListTab, type ReturnReasonsReport, type ReturnTabCounts } from '../../../domain/types/return-query.types';
 import type {
   ReturnSegment,
   ReturnSegmentCounts,
@@ -1027,6 +1027,55 @@ export class ReturnRepository implements ReturnRepositoryPort {
     const row = await query.getRawOne<Record<string, string>>();
     // pg reports COUNT as a STRING; a stringly-typed count silently concatenates.
     return Object.fromEntries(ReturnListTabValues.map((tab) => [tab, Number(row?.[tab] ?? 0)])) as ReturnTabCounts;
+  }
+
+  async reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport> {
+    const window = `COALESCE(r."openedAt", r."createdAt") >= $1`;
+    const [totals, reasons, products, times] = await Promise.all([
+      this.dataSource.query<Array<{ returns: string; units: string }>>(
+        `SELECT COUNT(DISTINCT r.id) AS "returns", COALESCE(SUM(l."quantityAdvised"), 0) AS "units"
+           FROM returns r LEFT JOIN return_lines l ON l."returnId" = r.id WHERE ${window}`,
+        [since]
+      ),
+      this.dataSource.query<Array<{ reason: string; units: string }>>(
+        `SELECT COALESCE(l."reason", 'other') AS "reason", SUM(l."quantityAdvised") AS "units"
+           FROM return_lines l JOIN returns r ON r.id = l."returnId" WHERE ${window}
+          GROUP BY 1 ORDER BY 2 DESC`,
+        [since]
+      ),
+      this.dataSource.query<Array<{ productId: string; name: string | null; units: string; reason: string | null }>>(
+        `SELECT l."resolvedProductId" AS "productId", MAX(COALESCE(l."name", l."sku")) AS "name",
+                SUM(l."quantityAdvised") AS "units", mode() WITHIN GROUP (ORDER BY l."reason") AS "reason"
+           FROM return_lines l JOIN returns r ON r.id = l."returnId"
+          WHERE ${window} AND l."resolvedProductId" IS NOT NULL
+          GROUP BY 1 ORDER BY 3 DESC, 1 LIMIT $2`,
+        [since, topLimit]
+      ),
+      // refund_records.returnId is the returns context's own link (#2327).
+      this.dataSource.query<Array<{ openToReceive: string | null; receiveToRefund: string | null }>>(
+        `WITH arrived AS (
+           SELECT r.id, COALESCE(r."openedAt", r."createdAt") AS opened, MIN(l."receivedAt") AS received
+             FROM returns r JOIN return_lines l ON l."returnId" = r.id
+            WHERE ${window} AND l."receivedAt" IS NOT NULL GROUP BY r.id
+         ), refunded AS (
+           SELECT a.id, a.received, MIN(rr."recordedAt") AS refunded
+             FROM arrived a JOIN refund_records rr ON rr."returnId" = a.id GROUP BY a.id, a.received
+         )
+         SELECT (SELECT AVG(EXTRACT(EPOCH FROM (received - opened))) / 3600 FROM arrived) AS "openToReceive",
+                (SELECT AVG(EXTRACT(EPOCH FROM (refunded - received))) / 3600 FROM refunded WHERE refunded >= received) AS "receiveToRefund"`,
+        [since]
+      ),
+    ]);
+    const hours = (v: string | null | undefined): number | null =>
+      v === null || v === undefined ? null : Math.round(Number(v) * 10) / 10;
+    return {
+      returnCount: Number(totals[0]?.returns ?? 0),
+      units: Number(totals[0]?.units ?? 0),
+      byReason: reasons.map((r) => ({ reason: r.reason, units: Number(r.units) })),
+      topProducts: products.map((p) => ({ productId: p.productId, name: p.name, units: Number(p.units), reason: p.reason })),
+      openToReceiveHours: hours(times[0]?.openToReceive),
+      receiveToRefundHours: hours(times[0]?.receiveToRefund),
+    };
   }
 
   async findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>> {

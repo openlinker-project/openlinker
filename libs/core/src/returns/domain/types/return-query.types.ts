@@ -275,3 +275,19 @@ export interface OpenReturnOrderSummary {
    */
   latestStage: ReturnStage;
 }
+
+/** What the returns reasons report reads over one window (#4624 E7). */
+export interface ReturnReasonsReport {
+  /** Returns and complaints opened in the window. */
+  returnCount: number;
+  /** Units announced on those returns. */
+  units: number;
+  /** Units per reason, most first. */
+  byReason: Array<{ reason: string; units: number }>;
+  /** The most returned products, most first, with their most common reason. */
+  topProducts: Array<{ productId: string; name: string | null; units: number; reason: string | null }>;
+  /** Mean hours from the return being opened to its first unit arriving; null with nothing arrived. */
+  openToReceiveHours: number | null;
+  /** Mean hours from the first unit arriving to the first refund recorded; null with no refund. */
+  receiveToRefundHours: number | null;
+}

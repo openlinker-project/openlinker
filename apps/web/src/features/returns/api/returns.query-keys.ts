@@ -10,6 +10,7 @@ export const returnsQueryKeys = {
   list: (filters?: ReturnFilters, pagination?: ReturnPagination) =>
     ['returns', 'list', filters ?? {}, pagination ?? {}] as const,
   ingestionAvailability: () => ['returns', 'ingestion-availability'] as const,
+  report: (days: number) => ['returns', 'report', days] as const,
   detail: (returnId: string) => ['returns', 'detail', returnId] as const,
   correctionProposal: (returnId: string) =>
     ['returns', 'correction-proposal', returnId] as const,

@@ -60,7 +60,7 @@ import type {
   ReturnStageCounts,
 } from '../../domain/types/return-query.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
-import type { ReturnTabCounts } from '../../domain/types/return-query.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../../domain/types/return-query.types';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
 import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
@@ -402,6 +402,10 @@ export class ReturnsService implements IReturnsService {
 
   async listLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>> {
     return this.repository.findLinesForReturns(returnIds);
+  }
+
+  async reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport> {
+    return this.repository.reasonsReport(since, topLimit);
   }
 
   async listOpenReturnOrderIds(): Promise<string[]> {

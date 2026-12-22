@@ -25,6 +25,10 @@ const returnsReceiveCrumb: RouteCrumbHandle = {
   crumb: { group: 'sales', page: 'returnsReceive' },
 };
 
+const returnsReportCrumb: RouteCrumbHandle = {
+  crumb: { group: 'sales', page: 'returnsReport' },
+};
+
 const returnDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'sales', page: 'return' },
 };
@@ -47,6 +51,15 @@ export const returnsRoute: RouteObject = {
       lazy: async () => {
         const { ReturnReceivePage } = await import('../../pages/returns/return-receive-page');
         return { Component: ReturnReceivePage };
+      },
+    },
+    // #4624 E7. Also before `:returnId`.
+    {
+      path: 'report',
+      handle: returnsReportCrumb,
+      lazy: async () => {
+        const { ReturnsReportPage } = await import('../../pages/returns/returns-report-page');
+        return { Component: ReturnsReportPage };
       },
     },
     {

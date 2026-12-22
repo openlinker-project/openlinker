@@ -27,6 +27,7 @@ import { daysLeft, deriveListDue, deriveListNext, type ListNext } from '../../li
 import { buildCsv, downloadCsv } from '../../lib/returns-csv';
 import { Thumb } from '../receive/receive-shared';
 import { RecordReturnDialog } from '../record-return-dialog';
+import { ReturnsRulesDialog } from './returns-rules-dialog';
 
 const PAGE_SIZE = 50;
 /** A due date this many days away or fewer reads as "za N dni" rather than a date. */
@@ -49,6 +50,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [creating, setCreating] = useState(false);
   const [refunding, setRefunding] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const set = (key: string, value: string): void => {
     const next = new URLSearchParams(params);
@@ -152,7 +154,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           ))}
         </nav>
         <nav className="rv-more" aria-label={copy.moreLabel}>
-          <Link className="rv-link rv-link--quiet" to="/returns/rules">{copy.rules}</Link>
+          <button type="button" className="rv-link rv-link--quiet" onClick={() => setRulesOpen(true)}>{copy.rules}</button>
           <Link className="rv-link rv-link--quiet" to="/returns/report">{copy.report}</Link>
         </nav>
       </div>
@@ -228,6 +230,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           <h2>{copy.emptyTitle}</h2>
         </div>
       )}
+      <ReturnsRulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} canWrite={canWrite} />
       {canWrite ? (
         <RecordReturnDialog open={creating} onOpenChange={setCreating}
           onRecorded={(id) => { setCreating(false); void queryClient.invalidateQueries({ queryKey: ['returns'] }); void navigate(`/returns/${encodeURIComponent(id)}`); }} />

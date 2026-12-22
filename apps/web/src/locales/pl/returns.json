@@ -959,6 +959,44 @@
     "tabsLabel": "Zwroty według stanu",
     "title": "Zwroty i reklamacje"
   },
+  "rmaReport": {
+    "back": "Zwroty i reklamacje",
+    "days30": "30 dni",
+    "days90": "90 dni",
+    "daysValue": "{n} dnia",
+    "empty": "Brak zwrotów w tym okresie.",
+    "error": "Nie udało się wczytać raportu",
+    "noData": "brak danych",
+    "openToReceive": "Od zgłoszenia do przyjęcia paczki",
+    "range": "Okres",
+    "reasons": "Powody",
+    "receiveToRefund": "Od przyjęcia do zwrotu pieniędzy",
+    "retry": "Spróbuj ponownie",
+    "returns": {
+      "few": "{n} zwroty i reklamacje",
+      "many": "{n} zwrotów i reklamacji",
+      "one": "{n} zwrot lub reklamacja",
+      "other": "{n} zwrotu lub reklamacji"
+    },
+    "soldShare": "{pct} sprzedanych sztuk",
+    "time": "Czas",
+    "title": "Raport powodów",
+    "top": "Najczęściej zwracane"
+  },
+  "rmaRules": {
+    "add": "Dodaj regułę",
+    "description": "Reguły działają, gdy dotrze zwrot albo zwrócony towar zostanie obsłużony. Zwrot, do którego nie pasuje żadna, czeka w „Do zrobienia”.",
+    "empty": "Brak reguł dla zwrotów.",
+    "lastRun": "Ostatnio {time}",
+    "loading": "Wczytywanie reguł",
+    "neverRan": "Jeszcze nie działała",
+    "off": "Wyłączona",
+    "save": "Zapisz",
+    "switchLabel": "Reguła: {name}",
+    "then": "Wtedy",
+    "title": "Reguły",
+    "when": "Gdy"
+  },
   "swap": {
     "label": "Wymiana na",
     "less": "Mniej",

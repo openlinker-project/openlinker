@@ -912,3 +912,16 @@ export interface DecideComplaintInput {
   partialRefundCurrency?: string;
   rejectReason?: string;
 }
+
+/** `GET /returns/report` (#4624 E7). */
+export interface ReturnReport {
+  days: number;
+  returnCount: number;
+  units: number;
+  /** Returned over sold units, percent; null when sales could not be read. */
+  returnRate: number | null;
+  byReason: Array<{ reason: string; units: number; share: number }>;
+  topProducts: Array<{ productId: string; name: string | null; imageUrl: string | null; units: number; returnRate: number | null; reason: string | null }>;
+  openToReceiveHours: number | null;
+  receiveToRefundHours: number | null;
+}

@@ -58,6 +58,7 @@ import type {
   ReceiveReturnLineResult,
   RecordReturnInput,
   RecordReturnResult,
+  ReturnReport,
   PaginatedReturns,
   ReturnDetail,
   ReturnFilters,
@@ -305,6 +306,8 @@ export interface ReturnsApi {
    * request, not a conflict with a resource's state.
    */
   record: (input: RecordReturnInput) => Promise<RecordReturnResult>;
+  /** `GET /returns/report` - why goods come back over the last 30 or 90 days (#4624 E7). */
+  report: (days: 30 | 90) => Promise<ReturnReport>;
 
   /**
    * One order's return activity, oldest first (#2383) — the order timeline's
@@ -605,6 +608,9 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
       return parseMatchReturnToOrderResult(raw);
     },
 
+    async report(days): Promise<ReturnReport> {
+      return request<ReturnReport>(`/returns/report?days=${days}`);
+    },
     async record(input): Promise<RecordReturnResult> {
       const raw = await request<unknown>('/returns/record', {
         method: 'POST',

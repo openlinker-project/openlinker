@@ -42,7 +42,7 @@ import type {
   ReturnStageCounts,
 } from '../types/return-query.types';
 import type { ReturnSegmentCounts } from '../types/return-segment.types';
-import type { ReturnTabCounts } from '../types/return-query.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../types/return-query.types';
 import type { ReturnTimelineEntriesForOrder } from '../types/return-timeline-entry.types';
 import type {
   AuthorityAttentionOutcome,
@@ -531,6 +531,9 @@ export interface ReturnRepositoryPort {
 
   /** The lines of several returns at once, keyed by return id, in line order (#4624 E7). */
   findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
+
+  /** The reasons report over returns opened since `since` (#4624 E7). */
+  reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport>;
 
   /**
    * All internal order ids currently carrying an `all_open` return (#2998).

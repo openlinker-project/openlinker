@@ -9,9 +9,9 @@ import { NewPin, PageHead, Thumb, type Go } from './rma-shared';
 const back = (go: Go) => ({ label: 'Zwroty i reklamacje', onClick: () => go('list') });
 
 const RULES = [
-  { id: 'r1', when: 'Allegro, stan „Nowy” albo „Otwarty”, kwota do 300 zł', then: 'Zwrot pieniędzy po zamknięciu paczki', on: true, used: '41 razy w grudniu' },
-  { id: 'r2', when: 'każdy kanał, brak sztuki w paczce', then: 'Kwota za brakującą sztukę nie jest zwracana', on: true, used: '6 razy w grudniu' },
-  { id: 'r3', when: 'Shoper i WooCommerce, zgłoszenie po 14 dniach od doręczenia', then: 'Odrzucenie zgłoszenia', on: false, used: 'Wyłączona' },
+  { id: 'r1', when: 'Dociera zwrot', then: 'Wyślij e-mail', on: true, used: 'Ostatnio 2 godziny temu' },
+  { id: 'r2', when: 'Zwrócony towar zostaje obsłużony, Allegro', then: 'Powiadom kanał sprzedaży', on: true, used: 'Ostatnio wczoraj' },
+  { id: 'r3', when: 'Zwrócony towar zostaje obsłużony, kwota od 300,00 PLN', then: 'Wyślij e-mail', on: false, used: 'Wyłączona' },
 ];
 
 export function RulesDialog({ go }: { go: Go }): ReactElement {
@@ -20,7 +20,7 @@ export function RulesDialog({ go }: { go: Go }): ReactElement {
     <Dialog open onOpenChange={(o) => { if (!o) go('list'); }}>
       <DialogContent className="rv-dialog rv-dialog--wide" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogTitle>Reguły <NewPin n={14} /></DialogTitle>
-        <DialogDescription>Reguły działają w kolejności z listy. Zwrot, do którego nie pasuje żadna, czeka w „Do zrobienia”.</DialogDescription>
+        <DialogDescription>Reguły działają, gdy dotrze zwrot albo zwrócony towar zostanie obsłużony. Zwrot, do którego nie pasuje żadna, czeka w „Do zrobienia”.</DialogDescription>
         <ol className="rv-rules">
           {RULES.map((r) => (
             <li key={r.id} data-off={!on[r.id] || undefined}>
@@ -84,7 +84,7 @@ export function ReasonsReport({ go }: { go: Go }): ReactElement {
           <section className="rv-card rv-side">
             <h2>Czas</h2>
             <dl className="rv-facts">
-              <div><dt>Od doręczenia do przyjęcia paczki</dt><dd>1,4 dnia</dd></div>
+              <div><dt>Od zgłoszenia do przyjęcia paczki</dt><dd>1,4 dnia</dd></div>
               <div><dt>Od przyjęcia do zwrotu pieniędzy</dt><dd>0,8 dnia</dd></div>
             </dl>
           </section>

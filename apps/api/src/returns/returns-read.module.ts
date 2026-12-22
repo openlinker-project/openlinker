@@ -18,6 +18,7 @@ import { ReturnsModule } from '@openlinker/core/returns';
 import { IntegrationsModule as ApiIntegrationsModule } from '../integrations/integrations.module';
 import { ReturnReceiveController } from './http/return-receive.controller';
 import { ReturnsController } from './http/returns.controller';
+import { ReturnReportController } from './http/return-report.controller';
 
 @Module({
   // #2382 — a NEW MODULE EDGE, named as one rather than described as "a
@@ -31,6 +32,7 @@ import { ReturnsController } from './http/returns.controller';
   imports: [ReturnsModule, OrdersModule, ProductsModule, ApiIntegrationsModule],
   // ReturnReceiveController FIRST: its literal `receive-queue` must register
   // before ReturnsController's `:returnId`, or that route swallows it.
-  controllers: [ReturnReceiveController, ReturnsController],
+  // ReturnReportController too: `report` is a literal path beside `:returnId`.
+  controllers: [ReturnReceiveController, ReturnReportController, ReturnsController],
 })
 export class ReturnsReadApiModule {}

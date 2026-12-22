@@ -949,6 +949,42 @@
     "tabsLabel": "Returns by state",
     "title": "Returns and complaints"
   },
+  "rmaReport": {
+    "back": "Returns and complaints",
+    "days30": "30 days",
+    "days90": "90 days",
+    "daysValue": "{n} days",
+    "empty": "No returns in this period.",
+    "error": "Could not load the report",
+    "noData": "no data",
+    "openToReceive": "From request to parcel received",
+    "range": "Period",
+    "reasons": "Reasons",
+    "receiveToRefund": "From receiving to refund",
+    "retry": "Try again",
+    "returns": {
+      "one": "{n} return or complaint",
+      "other": "{n} returns and complaints"
+    },
+    "soldShare": "{pct} of units sold",
+    "time": "Time",
+    "title": "Reasons report",
+    "top": "Most returned"
+  },
+  "rmaRules": {
+    "add": "Add rule",
+    "description": "Rules run when a return arrives or the returned goods are handled. A return no rule matches waits in “To do”.",
+    "empty": "No rules for returns.",
+    "lastRun": "Last ran {time}",
+    "loading": "Loading rules",
+    "neverRan": "Has not run yet",
+    "off": "Off",
+    "save": "Save",
+    "switchLabel": "Rule: {name}",
+    "then": "Then",
+    "title": "Rules",
+    "when": "When"
+  },
   "swap": {
     "label": "Exchange for",
     "less": "Fewer",
