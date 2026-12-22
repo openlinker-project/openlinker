@@ -1,9 +1,10 @@
 /**
- * RichTextEditor stories: editing an offer description, the disabled state, and the pre-format placeholder.
+ * RichTextEditor stories: editing an offer description, the disabled state, the pre-format placeholder,
+ * and inserting a merge field at the caret through `editorRef`.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { MASTER_DESCRIPTION_FORMAT, RichTextEditor } from '../../index';
+import { useRef, useState } from 'react';
+import { MASTER_DESCRIPTION_FORMAT, RichTextEditor, type RichTextEditorHandle } from '../../index';
 
 const meta: Meta = { title: 'Components/RichTextEditor', component: RichTextEditor, tags: ['autodocs'] };
 export default meta;
@@ -27,3 +28,23 @@ export const Empty: Story = {
 export const FormatLoading: Story = {
   render: () => <RichTextEditor format={null} value="" onChange={noop} aria-label="Product description" />,
 };
+
+const InsertAtCaretRender = () => {
+  const [value, setValue] = useState('<p>Your order  is on its way.</p>');
+  const ref = useRef<RichTextEditorHandle>(null);
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <RichTextEditor format={MASTER_DESCRIPTION_FORMAT} value={value} onChange={setValue} editorRef={ref} aria-label="Email message" />
+      <div style={{ display: 'flex', gap: 8 }}>
+        {['{order.reference}', '{buyer.name}'].map((token) => (
+          <button key={token} type="button" onClick={() => ref.current?.insertText(token)}>
+            {token}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** Click into the text, then a field: it lands at the caret and typing carries on after it. */
+export const InsertAtCaret: Story = { render: () => <InsertAtCaretRender /> };

@@ -11,7 +11,11 @@ import type {
   IIdentifierMappingService,
   ExternalIdMapping,
 } from '@openlinker/core/identifier-mapping';
-import type { IInventoryService, IAvailabilityService } from '@openlinker/core/inventory';
+import type {
+  IBundleStockWriteBackService,
+  IInventoryService,
+  IAvailabilityService,
+} from '@openlinker/core/inventory';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { JobEnqueuePort } from '@openlinker/core/sync';
 import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
@@ -48,6 +52,7 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
     retryRouting: jest.Mock;
   };
   let listingSaleStatus: { findActiveHolds: jest.Mock };
+  let bundleStockWriteBack: { writeBack: jest.Mock };
 
   /**
    * #2324 — the variant-keyed path now reads the AGGREGATE through the
@@ -124,6 +129,7 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
     };
 
     listingSaleStatus = { findActiveHolds: jest.fn().mockResolvedValue([]) };
+    bundleStockWriteBack = { writeBack: jest.fn().mockResolvedValue('not-a-bundle') };
 
     handler = new InventoryPropagateToMarketplacesHandler(
       identifierMapping,
@@ -134,7 +140,8 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
       availabilityService,
       orderRoutingRetry as unknown as IOrderRoutingRetryService,
       bundleDefinitions as never,
-      listingSaleStatus as unknown as IListingSaleStatusService
+      listingSaleStatus as unknown as IListingSaleStatusService,
+      bundleStockWriteBack as unknown as IBundleStockWriteBackService
     );
   });
 
@@ -190,6 +197,36 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
               'inventory:propagate:set-product:set-variant:2026-10-27T10:00:00.000Z',
           })
         );
+      });
+
+      it("should hand the variant's published quantity to the bundle stock write-back", async () => {
+        await handler.execute(createJob({ productId: 'set-product', variantId: 'set-variant' }));
+
+        expect(bundleStockWriteBack.writeBack).toHaveBeenCalledWith({
+          productId: 'set-product',
+          variantId: 'set-variant',
+          quantity: expect.any(Number),
+        });
+      });
+
+      it.each(['contended', 'failed'])(
+        'should retry the job when the bundle stock write-back is %s, after the rest of the fan-out',
+        async (outcome) => {
+          bundleStockWriteBack.writeBack.mockResolvedValue(outcome);
+
+          await expect(
+            handler.execute(createJob({ productId: 'set-product', variantId: 'set-variant' }))
+          ).rejects.toBeInstanceOf(SyncJobExecutionError);
+          expect(orderRoutingRetry.rerouteHeldOrdersForVariant).toHaveBeenCalled();
+        }
+      );
+
+      it('should not retry the job when the master rejects the bundle stock for good', async () => {
+        bundleStockWriteBack.writeBack.mockResolvedValue('rejected');
+
+        await expect(
+          handler.execute(createJob({ productId: 'set-product', variantId: 'set-variant' }))
+        ).resolves.toEqual({ outcome: 'ok' });
       });
 
       it('should enqueue nothing extra for a variant that feeds no bundle', async () => {

@@ -29,7 +29,7 @@ import {
   ShippingMethod,
  ShipmentDirection } from '@openlinker/core/shipping';
 import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
-import type { OrderSummary } from '@openlinker/core/orders';
+import type { OrderSummary, ShipTo } from '@openlinker/core/orders';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
 
@@ -61,6 +61,22 @@ export class ShipmentCashOnDeliveryResponseDto {
 
   @ApiProperty({ description: 'ISO 4217 currency code.' })
   currency!: string;
+}
+
+export class ShipmentShipToResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Recipient name from the order shipping address (person, else company). Null when absent or stored redacted.',
+  })
+  name!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'City from the order shipping address. Null when absent or stored redacted.',
+  })
+  city!: string | null;
 }
 
 export class ShipmentResponseDto {
@@ -228,6 +244,14 @@ export class ShipmentResponseDto {
 
   @ApiProperty({
     nullable: true,
+    type: () => ShipmentShipToResponseDto,
+    description:
+      "Recipient and city from the order's shipping address. Null for a caller without `shipments:write` (viewer, packer get no address data), when no order record resolves, and on single-shipment reads (only `GET /shipments` populates it). With `OL_STORE_PII=false` the fields are null; nothing is invented.",
+  })
+  shipTo!: ShipmentShipToResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
     type: WaybillRelayResponseDto,
     description:
       "Consecutive waybill-relay failures (#2073) — null when this shipment's relay has never failed, or when a successful relay cleared the history. Carries a server-derived `stuck` flag; filter the escalated bucket with `?waybillRelayStuck=true`.",
@@ -243,6 +267,9 @@ export class ShipmentResponseDto {
    * @param orderSummary Batched order-identity projection (#1995), or `null`
    *   when not resolved for this call site. Also required (not defaulted) so
    *   a future read path can't silently omit it.
+   * @param shipTo The order's shipping recipient and city, or `null` when not
+   *   resolved. Redacted to `null` here, at the same choke point as
+   *   `errorMessage`, for a caller without `shipments:write`.
    */
   /**
    * `waybillRelayAlertThreshold` is REQUIRED (#2073), like `canWrite` beside
@@ -257,6 +284,7 @@ export class ShipmentResponseDto {
     canWrite: boolean,
     orderSummary: OrderSummary | null,
     waybillRelayAlertThreshold: number,
+    shipTo: ShipTo | null,
   ): ShipmentResponseDto {
     const dto = new ShipmentResponseDto();
     dto.id = shipment.id;
@@ -295,6 +323,7 @@ export class ShipmentResponseDto {
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
+    dto.shipTo = canWrite && shipTo ? { ...shipTo } : null;
     dto.waybillRelay = WaybillRelayResponseDto.fromDomain(
       shipment.waybillRelayFailure,
       waybillRelayAlertThreshold,

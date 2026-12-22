@@ -41,6 +41,7 @@ import type { ObligationReaders } from './domain/types/reservation-obligation.ty
 import { ReservationLedgerReader } from './infrastructure/reservations/reservation-ledger.reader';
 import { InventoryProvenanceBackfillService } from './application/services/inventory-provenance-backfill.service';
 import { InventorySaleDecrementService } from './application/services/inventory-sale-decrement.service';
+import { BundleStockWriteBackService } from './application/services/bundle-stock-write-back.service';
 import { InventorySaleReversalService } from './application/services/inventory-sale-reversal.service';
 import {
   AVAILABILITY_SERVICE_TOKEN,
@@ -63,6 +64,7 @@ import {
   POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
   INVENTORY_SALE_DECREMENT_REPOSITORY_TOKEN,
   INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
   INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
   INVENTORY_MOVEMENT_REPOSITORY_TOKEN,
   INVENTORY_MOVEMENT_SERVICE_TOKEN,
@@ -145,6 +147,7 @@ export {
     // #3453 — the routed-order sale decrement.
     InventorySaleDecrementRepository,
     InventorySaleDecrementService,
+    BundleStockWriteBackService,
     // #3479 — the inverse, on cancellation.
     InventorySaleReversalService,
     // #3565 — the append-only stock movement ledger.
@@ -278,6 +281,10 @@ export {
       useExisting: InventorySaleDecrementService,
     },
     {
+      provide: BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+      useExisting: BundleStockWriteBackService,
+    },
+    {
       provide: INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
       useExisting: InventorySaleReversalService,
     },
@@ -318,6 +325,7 @@ export {
     AVAILABILITY_SERVICE_TOKEN,
     INVENTORY_PROVENANCE_BACKFILL_SERVICE_TOKEN,
     INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
+    BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
     INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
     INVENTORY_MOVEMENT_SERVICE_TOKEN,
     INVENTORY_CORRECTION_SERVICE_TOKEN,

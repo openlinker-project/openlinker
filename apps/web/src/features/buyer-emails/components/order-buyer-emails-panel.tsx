@@ -12,11 +12,18 @@
  * @module apps/web/src/features/buyer-emails/components
  */
 import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { DetailSection, StatusBadge, TimeDisplay } from '@openlinker/ui';
-import type { BuyerEmailDelivery } from '../api/buyer-emails.types';
+import { isMailboxSuppressionReason, type BuyerEmailDelivery } from '../api/buyer-emails.types';
 import { useOrderBuyerEmailsQuery } from '../hooks/use-order-buyer-emails-query';
 import { useMessages } from '../../../shared/i18n';
 import { templateLabel } from '../lib/buyer-email-template-label';
+
+/** The page listing the rule that sends this email; the index when the key is not one we know. */
+function ruleLink(templateKey: string): string {
+  // #4472: the email's editor, where each channel's sender is set.
+  return `/automations/emails/${encodeURIComponent(templateKey)}`;
+}
 
 function panelState(rows: readonly BuyerEmailDelivery[]): string | undefined {
   if (rows.some((row) => row.outcome === 'bounced')) return 'order-bounced';
@@ -61,8 +68,16 @@ export function OrderBuyerEmailsPanel({
             </div>
             {row.outcome === 'suppressed' ? (
               <p className="muted-text" data-testid="order-buyer-email-reason">
-                {row.suppressionMessage ?? COPY.suppressedFallback}
+                {isMailboxSuppressionReason(row.suppressionReason)
+                  ? COPY.reasons[row.suppressionReason]
+                  : (row.suppressionMessage ?? COPY.suppressedFallback)}
               </p>
+            ) : null}
+            {/* #4472: the mailbox is chosen in the rule, so a mailbox reason links straight there. */}
+            {row.outcome === 'suppressed' && isMailboxSuppressionReason(row.suppressionReason) ? (
+              <Link className="buyer-email-list__link" to={ruleLink(row.templateKey)} data-testid="order-buyer-email-rule-link">
+                {COPY.noMailboxLink}
+              </Link>
             ) : null}
             {row.outcome === 'pending' ? (
               <p className="muted-text" data-testid="order-buyer-email-pending">

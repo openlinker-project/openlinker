@@ -135,6 +135,7 @@ export {
   MarketplaceShipmentStatusSyncPayloadV1,
   MarketplaceShipmentSyncByExternalIdPayloadV1,
   ShippingShipmentNotifyDispatchedPayloadV1,
+  ShippingCourierPickupStatusPollPayloadV1,
   MarketplaceFulfillmentStatusSyncPayloadV1,
   MarketplaceSourceFulfillmentStatusSyncPayloadV1,
   OfferDescriptionTone,

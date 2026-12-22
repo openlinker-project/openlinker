@@ -56,6 +56,9 @@ export interface ShipmentRepositoryPort {
 
   findById(id: string): Promise<Shipment | null>;
 
+  /** The shipments among `ids` that exist, in one read; order is not guaranteed. */
+  findByIds(ids: readonly string[]): Promise<Shipment[]>;
+
   /**
    * All shipments for an order IN ONE DIRECTION, ordered by `createdAt ASC`.
    * Returns `[]` when the order has no shipments in that cohort. Multiple rows

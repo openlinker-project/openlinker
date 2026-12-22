@@ -22,6 +22,7 @@ export const OrderDocumentEmailRefusalValues = [
   'no-recipient',
   'invalid-recipient',
   'mailer-unavailable',
+  'no-mailbox',
   'send-failed',
 ] as const satisfies readonly ('document-not-found' | DocumentEmailFailureReason)[];
 
@@ -42,6 +43,7 @@ export const ORDER_DOCUMENT_EMAIL_REFUSAL_MESSAGE: Record<OrderDocumentEmailRefu
   'no-recipient': 'This order has no buyer email address. Enter a recipient.',
   'invalid-recipient': 'The recipient is not a valid email address.',
   'mailer-unavailable': 'Email sending is not configured on this server.',
+  'no-mailbox': "This order's connection has no default mailbox. Set one on the connection page.",
   'send-failed': 'The email could not be sent. Try again in a moment.',
 };
 

@@ -257,7 +257,8 @@ export function buildGenerateProtocolRequest(waybills: string[]): DpdGeneratePro
     parcels: [{ waybill }],
   }));
   return {
-    session: { type: 'DOMESTIC', packages },
+    // STOP_ON_FIRST_ERROR: a parcel DPD cannot place must fail the protocol, never drop off it silently.
+    protocolSearchParams: { policy: 'STOP_ON_FIRST_ERROR', session: { type: 'DOMESTIC', packages } },
     outputDocFormat: 'PDF',
   };
 }

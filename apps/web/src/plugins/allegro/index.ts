@@ -20,6 +20,7 @@ import { definePlugin } from '../define-plugin';
 import { allegroMessages, getAllegroMessages } from './messages';
 import { allegroCallbackRoute } from './allegro-callback.route';
 import { allegroSetupRoute } from './allegro-setup.route';
+import { AllegroConnectionActions } from './components/allegro-connection-actions';
 import { AllegroExtraSection } from './components/allegro-extra-section';
 import { extractAllegroContentPublishErrors } from './extract-content-publish-errors';
 
@@ -82,6 +83,7 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     ExtraConfigSection: AllegroExtraSection,
+    ConnectionActions: AllegroConnectionActions,
     supportsListingEdit: true,
     // Allegro Delivery resolves the buyer's locker asynchronously — the order
     // arrives before the pickup-point payload (#839 AC-3, #893).

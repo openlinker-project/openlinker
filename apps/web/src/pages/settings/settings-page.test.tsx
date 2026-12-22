@@ -61,14 +61,14 @@ describe('SettingsPage', () => {
     expect(headingNames).not.toContain('Notifications');
   });
 
-  it('shows the Mailer tile for an admin session', async () => {
+  it('shows the Mailboxes tile for an admin session', async () => {
     renderWithProviders(<SettingsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
     // The row is locked until the session resolves, so wait for the admin.
     expect(await screen.findByText('admin@example.com')).toBeInTheDocument();
-    const row = screen.getByRole('heading', { name: 'Mailer' }).closest('li');
+    const row = screen.getByRole('heading', { name: 'Mailboxes' }).closest('li');
     expect(within(row as HTMLElement).queryByRole('img', { name: /Administrators only/ })).not.toBeInTheDocument();
   });
 
@@ -100,7 +100,7 @@ describe('SettingsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('lists the Mailer row as locked, with no way in, for a non-admin session', async () => {
+  it('lists the Mailboxes row as locked, with no way in, for a non-admin session', async () => {
     renderWithProviders(<SettingsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter({
         id: 'user_2',
@@ -115,7 +115,7 @@ describe('SettingsPage', () => {
     // The row stays readable so nobody has to guess the area exists, but it
     // carries no action and never mounts the admin-only data read.
     expect(await screen.findByText('viewer@example.com')).toBeInTheDocument();
-    const row = screen.getByRole('heading', { name: 'Mailer' }).closest('li');
+    const row = screen.getByRole('heading', { name: 'Mailboxes' }).closest('li');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).queryByRole('button')).not.toBeInTheDocument();
     expect(within(row as HTMLElement).getByRole('img', { name: /Administrators only/ })).toBeInTheDocument();

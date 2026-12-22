@@ -23,6 +23,10 @@ export const BuyerEmailSuppressionReasonValues = [
   'template-not-allowed-on-channel',
   'no-buyer-address',
   'already-sent',
+  // #4472: neither the rule nor the connection names a mailbox.
+  'no-mailbox',
+  // #4472: the rule picked "No mailbox" for the order's connection.
+  'mailbox-off',
 ] as const;
 export type BuyerEmailSuppressionReason = (typeof BuyerEmailSuppressionReasonValues)[number];
 
@@ -57,5 +61,7 @@ export const BuyerEmailTestRefusalReasonValues = [
   'connection-not-found',
   'template-not-allowed',
   'rate-limited',
+  // #4472: the connection has no default mailbox to test with.
+  'no-mailbox',
 ] as const;
 export type BuyerEmailTestRefusalReason = (typeof BuyerEmailTestRefusalReasonValues)[number];

@@ -38,17 +38,20 @@ function render(props: Partial<AutomationRuleCardProps> = {}) {
 }
 
 describe('AutomationRuleCard', () => {
-  it('should read as a sentence with the conditions joined', () => {
+  it('should name the channels apart from the conditions (#4472)', () => {
     render({
       rule: testRule({
         conditions: [
-          { field: 'sourceConnection', op: 'eq', value: 'c1' },
+          { field: 'sourceConnection', op: 'in', value: ['c1'] },
+          { field: 'orderCountry', op: 'eq', value: 'PL' },
           { field: 'orderTotalGross', op: 'gte', amount: '2000', currency: 'PLN' },
         ],
       }),
     });
 
-    expect(screen.getByText(/from Main shop and at least 2000,00 PLN|from Main shop and at least 2,000.00 PLN/)).toBeInTheDocument();
+    expect(screen.getByText('Channels')).toBeInTheDocument();
+    expect(screen.getByText(/Main shop/)).toBeInTheDocument();
+    expect(screen.getByText(/at least 2000,00 PLN|at least 2,000.00 PLN/)).toBeInTheDocument();
   });
 
   it('should say every order when there are no conditions', () => {
@@ -104,16 +107,16 @@ describe('AutomationRuleCard', () => {
     expect(screen.getByText('Has not run yet')).toBeInTheDocument();
   });
 
-  it('should treat a buyer-email rule as the system’s and keep it out of the composer', () => {
-    const { onEdit } = render({
+  it('should mark a buyer-email rule as the system’s, open it in the composer and link to the email editor (#4472)', () => {
+    render({
       rule: testRule({
-        actions: [{ action: 'send-email', recipient: { kind: 'buyer' }, buyerEmailTemplate: 'order-confirmation' }],
+        actions: [{ action: 'send-email', recipient: { kind: 'buyer' }, buyerEmailTemplate: 'shipped' }],
       }),
     });
 
     expect(screen.getByText('Buyer email')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Packed: tell the marketplace' })).toBeNull();
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Packed: tell the marketplace' })).toBeInTheDocument();
+    expect(screen.getByTestId('automation-rule-edit-email')).toHaveAttribute('href', '/automations/emails/shipped');
   });
 
   it('should show the label clash only when auto-dispatch is on', () => {

@@ -20,6 +20,7 @@
 import type { DataSource } from 'typeorm';
 
 import {
+  buildUnroutedSaleWorkId,
   INVENTORY_REPOSITORY_TOKEN,
   INVENTORY_SALE_DECREMENT_REPOSITORY_TOKEN,
   INVENTORY_SERVICE_TOKEN,
@@ -134,7 +135,9 @@ describe('Inventory sale decrement (#3453)', () => {
       app.get<IInventoryService>(INVENTORY_SERVICE_TOKEN),
       integrations,
       app.get<SyncLockPort>(SYNC_LOCK_TOKEN),
-      reservations
+      reservations,
+      // No master here composes a bundle natively.
+      { isNativeBundleInMaster: jest.fn(() => Promise.resolve(false)) } as unknown as Deps[6]
     );
   });
 
@@ -241,6 +244,50 @@ describe('Inventory sale decrement (#3453)', () => {
         `SELECT "status", "reason" FROM "inventory_sale_decrements"`
       );
     expect(row).toEqual({ status: 'skipped', reason: 'source-is-owner' });
+  });
+
+  // The cross-path rule reads what `findByOrderId` returns: a bundle component
+  // lowered while the order was unrouted (OMS off) must not be lowered again by
+  // the routed work of the same order, and the other way round.
+  describe('the same order lowered once unrouted and once routed', () => {
+    const mirror = (productId: string, variantId: string) =>
+      service.decrementForWork({
+        orderId: 'ol_order_sale',
+        workId: buildUnroutedSaleWorkId('mirror', SHOP),
+        orderSourceConnectionId: ALLEGRO,
+        bundleLineOwners: [SHOP],
+        onlyOwnerConnectionId: SHOP,
+        locationId: null,
+        lines: [
+          {
+            orderLineId: 'line-1',
+            productId,
+            productVariantId: variantId,
+            quantity: 1,
+            bundleProductId: 'ol_product_bundle',
+          },
+        ],
+      });
+
+    it('should skip the routed work when the unrouted path already lowered the line', async () => {
+      const { productId, variantId } = await seedPosition(harness.getDataSource(), 5);
+
+      expect((await mirror(productId, variantId)).lines[0]).toMatchObject({ status: 'applied' });
+      const routed = await decrement(productId, variantId);
+
+      expect(routed.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+      expect(adjustInventory).toHaveBeenCalledTimes(1);
+    });
+
+    it('should skip the unrouted path when the routed work already lowered the line', async () => {
+      const { productId, variantId } = await seedPosition(harness.getDataSource(), 5);
+
+      expect((await decrement(productId, variantId)).lines[0]).toMatchObject({ status: 'applied' });
+      const unrouted = await mirror(productId, variantId);
+
+      expect(unrouted.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+      expect(adjustInventory).toHaveBeenCalledTimes(1);
+    });
   });
 
   // #3480 — the routed order's hold is `published` from the moment it is routed,

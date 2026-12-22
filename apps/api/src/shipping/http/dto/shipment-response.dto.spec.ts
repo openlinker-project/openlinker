@@ -41,7 +41,7 @@ function makeShipment(): Shipment {
 
 describe('ShipmentResponseDto.fromDomain', () => {
   it('sets orderSummary to null when no summary is supplied', () => {
-    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, null, 3);
+    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, null, 3, null);
     expect(dto.orderSummary).toBeNull();
   });
 
@@ -53,7 +53,7 @@ describe('ShipmentResponseDto.fromDomain', () => {
       itemCount: 2,
     };
 
-    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, summary, 3);
+    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, summary, 3, null);
 
     expect(dto.orderSummary).toEqual(summary);
   });
