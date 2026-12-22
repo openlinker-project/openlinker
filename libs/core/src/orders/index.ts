@@ -1173,4 +1173,7 @@ export type {
   SendBuyerEmailTestInput,
   SendBuyerEmailTestResult,
 } from './application/interfaces/buyer-email-notification.service.interface';
-export type { ObservedSourcePaymentMethod } from './domain/types/observed-source-payment-method.types';
+export type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from './domain/types/observed-source-payment-method.types';

@@ -1,6 +1,10 @@
 import type {
   BankAccount,
   CatalogTrust,
+  PaymentMethodMapSupport,
+  AllObservedPaymentMethods,
+  SetPaymentMethodMapEntryInput,
+  PaymentMethodMapEntryResult,
   ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
@@ -47,6 +51,12 @@ export interface ConnectionsApi {
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
   getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
   getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
+  getPaymentMapSupport: (connectionId: string) => Promise<{ mapSupport: PaymentMethodMapSupport }>;
+  getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
+  setPaymentMethodMapEntry: (
+    connectionId: string,
+    input: SetPaymentMethodMapEntryInput,
+  ) => Promise<PaymentMethodMapEntryResult>;
   getSyncStatus: (connectionId: string) => Promise<ConnectionSyncStatus>;
   list: (filters?: ConnectionFilters) => Promise<Connection[]>;
   setDefaultBankAccount: (connectionId: string, accountId: string) => Promise<void>;
@@ -169,6 +179,20 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     },
     getRateLimitStatus(connectionId): Promise<RateLimitStatus> {
       return request<RateLimitStatus>(`/connections/${connectionId}/rate-limit-status`);
+    },
+    getPaymentMapSupport(connectionId): Promise<{ mapSupport: PaymentMethodMapSupport }> {
+      return request<{ mapSupport: PaymentMethodMapSupport }>(
+        `/connections/${connectionId}/payment-methods/map-support`,
+      );
+    },
+    getAllObservedPaymentMethods(): Promise<AllObservedPaymentMethods> {
+      return request<AllObservedPaymentMethods>('/payment-methods/observed');
+    },
+    setPaymentMethodMapEntry(connectionId, input): Promise<PaymentMethodMapEntryResult> {
+      return request<PaymentMethodMapEntryResult>(`/connections/${connectionId}/payment-methods/map`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      });
     },
     getCatalogTrust(connectionId): Promise<CatalogTrust> {
       return request<CatalogTrust>(`/connections/${connectionId}/catalog-trust`);

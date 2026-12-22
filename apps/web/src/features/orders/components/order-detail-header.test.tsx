@@ -2,7 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
+import {
+  createAuthenticatedSessionAdapter,
+  createMockApiClient,
+  renderWithProviders,
+} from '../../../test/test-utils';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import type { OrderRecord } from '../api/orders.types';
 import { OrderDetailHeader } from './order-detail-header';
@@ -57,6 +61,64 @@ describe('OrderDetailHeader order number (#4340)', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByRole('button', { name: /^Copy / })).toHaveLength(1);
+  });
+});
+
+describe('OrderDetailHeader unrecognised payment (#3775)', () => {
+  function renderUnknownPayment(mapSupport: 'supported' | 'unsupported'): {
+    getPaymentMapSupport: ReturnType<typeof vi.fn>;
+  } {
+    const record = order({ items: [], paymentMethod: 'unknown', sourcePaymentMethod: 'blik' });
+    const getPaymentMapSupport = vi
+      .fn()
+      .mockResolvedValue({ mapSupport });
+    renderWithProviders(
+      <OrderDetailHeader order={record} snapshot={parseOrderSnapshot(record.orderSnapshot)} channelName="Allegro" />,
+      {
+        apiClient: createMockApiClient({ connections: { getPaymentMapSupport } }),
+        sessionAdapter: createAuthenticatedSessionAdapter(),
+      }
+    );
+    return { getPaymentMapSupport };
+  }
+
+  it('should offer to set the payment kind where the source reads the map', async () => {
+    const user = userEvent.setup();
+    const { getPaymentMapSupport } = renderUnknownPayment('supported');
+
+    const trigger = await screen.findByRole('button', { name: /^Not recognised/ });
+    await waitFor(() => {
+      expect(trigger).toBeEnabled();
+    });
+    expect(getPaymentMapSupport).toHaveBeenCalledWith('conn_allegro_1');
+    expect(within(trigger).getByText('Set the payment kind')).toBeInTheDocument();
+
+    await user.click(trigger);
+
+    expect(await screen.findByText('What does "blik" from Allegro mean?')).toBeInTheDocument();
+  });
+
+  it('should say the payment is not recognised but offer no answer where the source ignores the map', async () => {
+    const { getPaymentMapSupport } = renderUnknownPayment('unsupported');
+
+    await waitFor(() => {
+      expect(getPaymentMapSupport).toHaveBeenCalled();
+    });
+    const trigger = screen.getByRole('button', { name: /^Not recognised/ });
+    expect(trigger).toBeDisabled();
+    expect(within(trigger).queryByText('Set the payment kind')).toBeNull();
+  });
+
+  it('should not ask the connection anything for a recognised payment', () => {
+    const record = order({ items: [], paymentMethod: 'online', sourcePaymentMethod: 'payu' });
+    const getPaymentMapSupport = vi.fn();
+    renderWithProviders(
+      <OrderDetailHeader order={record} snapshot={parseOrderSnapshot(record.orderSnapshot)} channelName="Allegro" />,
+      { apiClient: createMockApiClient({ connections: { getPaymentMapSupport } }) }
+    );
+
+    expect(screen.queryByRole('button', { name: /^Not recognised/ })).toBeNull();
+    expect(getPaymentMapSupport).not.toHaveBeenCalled();
   });
 });
 

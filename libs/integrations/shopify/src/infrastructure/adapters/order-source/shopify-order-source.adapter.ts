@@ -64,6 +64,8 @@ import type {
   OrderWindowPage,
   OrderWindowReader,
   OrderSourcePort,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
   RefundExecutionResult,
   RefundExecutor,
   ReturnDecliner,
@@ -72,7 +74,11 @@ import type {
   SourceFulfillmentWaybill,
   SourceOptionsReader,
 } from '@openlinker/core/orders';
-import { OrderSyncStartUnavailableError, unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
+import {
+  OrderSyncStartUnavailableError,
+  readPaymentMethodMap,
+  unavailableSourceFulfillmentReadback,
+} from '@openlinker/core/orders';
 import type {
   IncomingReturn,
   ReturnDeclineCommand,
@@ -112,7 +118,10 @@ import {
   isAfterShopifyCursor,
   parseShopifyFeedCursor,
 } from '../../mappers/shopify-order-feed-cursor.mapper';
-import { mapShopifyOrderToIncoming } from '../../mappers/shopify-incoming-order.mapper';
+import {
+  classifyShopifyGatewayName,
+  mapShopifyOrderToIncoming,
+} from '../../mappers/shopify-incoming-order.mapper';
 import { mapShopifyReturnToIncoming } from '../../mappers/shopify-incoming-return.mapper';
 import {
   formatShopifyReturnFeedCursor,
@@ -166,7 +175,7 @@ const AUTH_CLASSIFIER = new ShopifyAuthFailureClassifierAdapter();
 
 export class ShopifyOrderSourceAdapter
   implements OrderSourcePort, ReturnSourceReader, ReturnDecliner, OrderStatusWriteback, SourceOptionsReader, OrderFulfillmentReadback,
-    OrderFeedBootstrap, OrderFeedDateBootstrap, OrderWindowReader
+    OrderFeedBootstrap, OrderFeedDateBootstrap, OrderWindowReader, PlatformPaymentMethodClassifier
 {
   /** Shopify's own `ReturnDeclineReason` values; core treats them as opaque. */
   readonly declineReasonCodes: readonly string[] = ['RETURN_PERIOD_ENDED', 'FINAL_SALE', 'OTHER'];
@@ -185,6 +194,15 @@ export class ShopifyOrderSourceAdapter
     private readonly paymentGateways: ShopifyPaymentGatewayNames = {},
   ) {
     this.options = new ShopifyMappingOptionsReader(client, connection.id);
+  }
+
+  /**
+   * What one gateway name means (#3774): Shopify's built-in manual methods and
+   * the names this connection lists in its gateway settings; every other gateway
+   * is the operator's to map.
+   */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyShopifyGatewayName(sourcePaymentMethod, this.paymentGateways);
   }
 
   listOrderStatuses(): Promise<MappingOption[]> {
@@ -583,6 +601,7 @@ export class ShopifyOrderSourceAdapter
         `https://admin.shopify.com/store/${shopifyStoreHandle(this.storeDomain)}` +
         `/orders/${input.externalOrderId}`,
       paymentGateways: this.paymentGateways,
+      paymentMethodMap: readPaymentMethodMap(this.connection.config),
     });
     const unrecognised = incoming.metadata?.['unrecognisedUnpaidGateway'];
     if (typeof unrecognised === 'string') {

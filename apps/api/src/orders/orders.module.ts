@@ -38,6 +38,7 @@ import { OrderTagAssignmentsController } from './http/order-tag-assignments.cont
 import { OrderExportsController } from './http/order-exports.controller';
 import { BuyerDataRetentionController } from './http/buyer-data-retention.controller';
 import { ConnectionPaymentMethodsController } from './http/connection-payment-methods.controller';
+import { PaymentMethodsController } from './http/payment-methods.controller';
 import { SourceOrdersController } from './http/source-orders.controller';
 import { ConnectionPaymentMethodsService } from './application/services/connection-payment-methods.service';
 import { CONNECTION_PAYMENT_METHODS_SERVICE_TOKEN } from './application/interfaces/connection-payment-methods.service.interface';
@@ -138,6 +139,7 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
     OrderTagsController,
     OrderTagAssignmentsController,
     ConnectionPaymentMethodsController,
+    PaymentMethodsController,
     SourceOrdersController,
   ],
   // #3365 - composed HERE rather than in `libs/core/orders`, for the reason the

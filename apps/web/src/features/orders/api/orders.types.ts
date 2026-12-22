@@ -12,7 +12,8 @@
 // transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
-import type { PaymentMethod, PaymentStatus } from './order-snapshot.schema';
+import type { PaymentMethod } from '../../../shared/types/payment-method.types';
+import type { PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
 import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 

@@ -84,6 +84,7 @@ describe('RefundsController', () => {
       countOpenOrdersByBundleVersion: jest.fn(),
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      fillUnknownPaymentMethodForKey: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
 

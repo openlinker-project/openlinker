@@ -1,6 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { RefundAmountPrecisionException } from '@openlinker/core/orders';
 import { OrderCancellationNotFoundError } from '../application/errors/order-cancellation.errors';
+import { PaymentMethodMapUnsupportedError } from '../application/errors/payment-method-map.errors';
 import {
   OrderEditInvalidError,
   OrderEditNotFoundError,
@@ -10,6 +11,7 @@ import {
   orderEditInvalid,
   orderEditNotFound,
   orderNotFound,
+  paymentMethodMapUnsupported,
   refundAmountPrecision,
 } from './orders-errors';
 
@@ -88,6 +90,17 @@ describe('orders errors (#3865)', () => {
     expect(error.getResponse()).toMatchObject({
       code: 'REFUND_AMOUNT_PRECISION',
       params: { amount: '1.234', currency: 'PLN', allowedFractionDigits: 2 },
+    });
+  });
+
+  it('should send PAYMENT_METHOD_MAP_UNSUPPORTED as a 409 with the connection id', () => {
+    const error = paymentMethodMapUnsupported(new PaymentMethodMapUnsupportedError('conn-1'));
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({
+      statusCode: 409,
+      code: 'PAYMENT_METHOD_MAP_UNSUPPORTED',
+      params: { connectionId: 'conn-1' },
     });
   });
 });
