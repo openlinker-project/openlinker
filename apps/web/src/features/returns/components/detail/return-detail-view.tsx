@@ -33,6 +33,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useApiClient } from '../../../../app/api/api-client-provider';
 import { useConnectionsQuery } from '../../../connections';
 import { Select } from '@openlinker/ui';
+import { findSurplus, ReturnSurplusCard, type ReturnSurplus, type SurplusShipTo } from './return-surplus-card';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -67,6 +68,10 @@ interface Props {
   onOtherResolution: (summary: string) => void;
   /** Set by the view itself: "{title}, {channel}", the line a dialog opens with. */
   summary?: string;
+  /** Set by the view itself: units parked at receiving for a surplus decision. */
+  surplus?: ReturnSurplus | null;
+  /** Where a surplus goes back to, from the order. */
+  shipTo?: SurplusShipTo | null;
 }
 
 type Step = { label: string; meta: string; state: 'done' | 'now' | 'next' };
@@ -82,6 +87,7 @@ export function ReturnDetailView(props: Props): ReactElement {
   // The buyer escalated: the channel's own status word says so, the same test
   // the list's "W sporze" tab uses (#4624 E4).
   const inDispute = /DISPUT/i.test(detail.rawStatus ?? '');
+  const surplus = isComplaint || inDispute ? null : findSurplus(view, detail);
   const title = interpolate(isComplaint ? copy.titleComplaint : card === 'request' ? copy.titleRequest : copy.title, { number });
 
   return (
@@ -121,7 +127,20 @@ export function ReturnDetailView(props: Props): ReactElement {
           ) : isComplaint ? (
             <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? detail.orderCurrency ?? null} canWrite={props.canWrite} />
           ) : (
-            <NowCard {...props} summary={`${title}, ${channel}`} card={card} channel={channel} />
+            <>
+              {surplus !== null ? (
+                <ReturnSurplusCard
+                  detail={detail}
+                  surplus={surplus}
+                  channel={channel}
+                  orderNumber={order?.number ?? null}
+                  shipTo={props.shipTo ?? null}
+                  currency={order?.currency ?? detail.orderCurrency ?? null}
+                  canWrite={props.canWrite}
+                />
+              ) : null}
+              <NowCard {...props} surplus={surplus} summary={`${title}, ${channel}`} card={card} channel={channel} />
+            </>
           )}
           {!isComplaint && (view?.reasonLabel || view?.buyerComment) ? (
             <section className="rv-card rv-sec">
@@ -140,7 +159,7 @@ export function ReturnDetailView(props: Props): ReactElement {
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
             <h2>{copy.steps.title}</h2>
-            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps(props, card, channel, copy, inDispute)} />
+            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps({ ...props, surplus }, card, channel, copy, inDispute)} />
             <button type="button" className="rv-link rv-link--quiet" onClick={props.onOpenDetails}>
               {copy.steps.details}
             </button>
@@ -284,6 +303,7 @@ const currencySymbol = (currency: string): string => (currency === 'PLN' ? 'zł'
 
 function SettleCard(props: Props & { channel: string }): ReactElement {
   const { detail, view, order, proposal, channel } = props;
+  const quiet = (props.surplus?.reason ?? null) === 'hold';
   const copy = useMessages('returns').page2;
   const listCopy = useMessages('returns').rmaList;
   const plural = usePlural();
@@ -322,7 +342,9 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   const priced = detail.lines.map((line) => {
     const viewLine = view?.lines.find((l) => l.id === line.id);
     const unit = viewLine?.unitPriceGross ?? null;
-    const computed = unit === null ? null : unit * line.quantityReceived;
+    // Units parked for a surplus decision are not in the refund until counted in.
+    const parked = props.surplus?.lineId === line.id ? props.surplus.held : 0;
+    const computed = unit === null ? null : unit * (line.quantityReceived - parked);
     const own = typed[line.id];
     const parsed = own === undefined ? null : Number(own.replace(',', '.'));
     const amount = parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : computed;
@@ -388,7 +410,8 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   };
 
   return (
-    <section className="rv-card rv-now" aria-labelledby="rv-now-title">
+    // With a surplus waiting, the refund of what was reported is the quieter, second card.
+    <section className={quiet ? 'rv-card rv-sec' : 'rv-card rv-now'} aria-labelledby="rv-now-title">
       <header className="rv-now__head">
         <h2 id="rv-now-title">{copy.settle.title}</h2>
         {due ? <span className={`rv-due rv-due--${due.left <= 2 ? 'urgent' : 'normal'}`}>{due.text}</span> : null}
@@ -479,6 +502,11 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       {pricier && currency !== null && goods !== null ? (
         <p className="rv-flag">{interpolate(copy.settle.exchangePricier, { amount: formatAmount(swapValue - goods, currency) })}</p>
       ) : null}
+      {quiet && props.surplus?.unitPrice != null && currency !== null ? (
+        <p className="rv-hint">
+          {interpolate(copy.settle.surplusApart, { amount: formatAmount(props.surplus.unitPrice * props.surplus.held, currency) })}
+        </p>
+      ) : null}
       <footer className="rv-now__foot">
         <span className="rv-total">
           {copy.settle.total} <b>{total === null || currency === null ? copy.settle.noPrice : formatAmount(total, currency)}</b>
@@ -504,7 +532,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
               </Button>
             ) : null}
             <Button
-              tone="primary"
+              tone={quiet ? 'secondary' : 'primary'}
               disabled={
                 total === null ||
                 currency === null ||
@@ -641,7 +669,14 @@ function buildSteps(
   const money: Step = refund
     ? { label: s.money, meta: interpolate(s.moneyDone, { date: formatDayMonth(refund.recordedAt), amount: formatAmount(Number(refund.amount), refund.currency) }), state: 'done' }
     : { label: s.money, meta: card === 'settle' ? s.now : s.afterParcel, state: card === 'settle' ? 'now' : 'next' };
-  const ordered = [parcel, money];
+  const surplus = props.surplus ?? null;
+  const surplusStep: Step[] =
+    surplus === null
+      ? []
+      : surplus.reason === 'hold'
+        ? [{ label: s.surplusDecision, meta: interpolate(s.surplusDecisionNow, { count: String(surplus.held) }), state: 'now' }]
+        : [{ label: s.surplusBack, meta: s.surplusBackNow, state: 'now' }];
+  const ordered = surplus === null ? [parcel, money] : [parcel, ...surplusStep, { ...money, meta: s.afterSurplus, state: 'next' as const }];
   const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
   const commission: Step[] = detail.commissionClaimSupported
     ? [{ label: s.commission, meta: claimedAt ? interpolate(s.commissionDone, { date: formatDayMonth(claimedAt) }) : s.commissionNext, state: claimedAt ? 'done' : 'next' }]

@@ -325,6 +325,15 @@ export function ReturnDetailPage(): ReactElement {
               ? { name: snapshot.billingAddress.company, taxId: orderQuery.data.buyerTaxId }
               : null,
         };
+  const shipAddress = snapshot?.shippingAddress ?? null;
+  const shipTo =
+    shipAddress === null
+      ? null
+      : {
+          name: [shipAddress.firstName, shipAddress.lastName].filter(Boolean).join(' '),
+          address: `${shipAddress.address1}, ${shipAddress.postalCode} ${shipAddress.city}`,
+          phone: shipAddress.phone ?? null,
+        };
   const invoice = orderInvoice.data ?? null;
   const correctionFacts: ReturnDetailCorrectionFacts | null =
     invoice !== null && invoice.documentType === 'corrected' && invoice.status === 'issued'
@@ -380,6 +389,7 @@ export function ReturnDetailPage(): ReactElement {
         order={orderFacts}
         correction={correctionFacts}
         refundsThroughChannel={refundTarget !== null}
+        shipTo={shipTo}
         canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
         onOpenDetails={() => setDetailsOpen(true)}
         onDecline={(summary) => {

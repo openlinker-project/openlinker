@@ -40,6 +40,14 @@ export interface ReturnCase {
   /** The channel's own status word, e.g. a dispute. */
   rawStatus?: string;
   declinedAt?: string;
+  /** Units put on stock; defaults to every received unit. */
+  restocked?: number;
+  /** Units parked at receiving for a decision. */
+  setAside?: { qty: number; reason: 'hold' | 'send_back' | 'repair' };
+  /** The order behind the return, for the order card and the surplus address. */
+  order?: { total: number; units: number; shipping: number; phone: string };
+  /** The order's shipments, e.g. the label the surplus went back with. */
+  shipments?: { id: string; tracking: string; at: string }[];
   /** The thread the page shows, with the channel's reply deadline. */
   thread?: {
     deadline: string | null;
@@ -137,8 +145,12 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
         name: c.line.name,
         quantityAdvised: c.line.qty,
         quantityReceived: c.received,
-        quantityRestocked: c.received,
-        custodyState: received ? 'disposed' : 'advised',
+        quantityRestocked: c.restocked ?? c.received,
+        custodyState: !received
+          ? 'advised'
+          : (c.restocked ?? c.received) < c.received
+            ? 'received'
+            : 'disposed',
         moneyState: c.refund ? 'refunded' : 'pending',
         disposition: received ? 'restock' : null,
         receivedAt: received ? c.receivedAt ?? c.openedAt : null,
@@ -193,12 +205,16 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
         unitPriceGross: c.line.price,
         quantityAdvised: c.line.qty,
         quantityReceived: c.received,
-        quantityRestocked: c.received,
+        quantityRestocked: c.restocked ?? c.received,
         quantityScrapped: 0,
-        quantitySetAside: 0,
+        quantitySetAside: c.setAside?.qty ?? 0,
         condition: received ? 'new' : null,
-        setAsideReason: null,
-        custodyState: received ? 'disposed' : 'advised',
+        setAsideReason: c.setAside?.reason ?? null,
+        custodyState: !received
+          ? 'advised'
+          : (c.restocked ?? c.received) < c.received
+            ? 'received'
+            : 'disposed',
         serialNumbers: [],
         restockTo: null,
         sourceRestocksOnReturn: false,
@@ -228,6 +244,82 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
     (url) => url.pathname.includes(`/v1/orders/${orderId}`),
     (route) => json(route, { message: 'none' }, 404)
   );
+  if (c.order) {
+    const o = c.order;
+    const tpl = fixture('rma-detail-order.json');
+    const snap = tpl.orderSnapshot as Record<string, unknown>;
+    const [first, ...rest] = c.buyer.split(' ');
+    await page.route(
+      (url) => url.pathname.endsWith(`/v1/orders/${orderId}`),
+      (route) =>
+        json(route, {
+          ...tpl,
+          internalOrderId: orderId,
+          sourceConnectionId: conn,
+          buyerTaxId: null,
+          orderSnapshot: {
+            ...snap,
+            id: orderId,
+            orderNumber: c.orderNumber,
+            items: [
+              {
+                id: 'o1',
+                sku: c.line.sku,
+                name: c.line.name,
+                price: c.line.price,
+                quantity: o.units,
+              },
+            ],
+            totals: {
+              tax: 0,
+              total: o.total,
+              currency: 'PLN',
+              shipping: o.shipping,
+              subtotal: o.total - o.shipping,
+            },
+            paymentStatus: 'paid',
+            shippingAddress: {
+              firstName: first,
+              lastName: rest.join(' '),
+              city: 'Kraków',
+              country: 'PL',
+              address1: 'ul. Długa 12/4',
+              postalCode: '31-147',
+              phone: o.phone,
+            },
+            billingAddress: null,
+          },
+        })
+    );
+  }
+  await page.route(
+    (url) => url.pathname.endsWith('/v1/shipments'),
+    (route) =>
+      json(route, {
+        items: (c.shipments ?? []).map((sh) => ({
+          id: sh.id,
+          orderId,
+          customerId: null,
+          connectionId: 'conn-inpost',
+          shippingMethod: 'paczkomat',
+          status: 'generated',
+          direction: 'outbound',
+          providerShipmentId: sh.tracking,
+          paczkomatId: null,
+          sourceDeliveryMethodId: null,
+          deliveryIntent: 'pickup_point',
+          trackingNumber: sh.tracking,
+          providerCode: null,
+          errorMessage: null,
+          createdAt: sh.at,
+          updatedAt: sh.at,
+        })),
+        total: c.shipments?.length ?? 0,
+        limit: 50,
+        offset: 0,
+      })
+  );
+
   await page.route(
     (url) => url.pathname.endsWith(`/v1/buyer-messages/orders/${orderId}`),
     (route) =>
@@ -424,5 +516,88 @@ export const CASES = {
         },
       ],
     },
+  },
+  overHold: {
+    slug: 'e2291',
+    number: 'E-2291-Z1',
+    orderNumber: 'E-2291',
+    channel: 'Erli',
+    buyer: 'Kamil Wrona',
+    openedAt: '2026-12-11T09:00:00.000Z',
+    line: {
+      name: 'Kubek emaliowany 300 ml, biały',
+      sku: 'OL-MUG-LIN-300',
+      image: 'p-mug',
+      price: 14.99,
+      qty: 3,
+    },
+    received: 3,
+    receivedAt: '2026-12-16T09:00:00.000Z',
+    order: { total: 149.9, units: 10, shipping: 0, phone: '+48 601 482 937' },
+
+    restocked: 2,
+    setAside: { qty: 1, reason: 'hold' },
+    thread: { deadline: null, messages: [] },
+  },
+  overAdd: {
+    slug: 'e2291',
+    number: 'E-2291-Z1',
+    orderNumber: 'E-2291',
+    channel: 'Erli',
+    buyer: 'Kamil Wrona',
+    openedAt: '2026-12-11T09:00:00.000Z',
+    line: {
+      name: 'Kubek emaliowany 300 ml, biały',
+      sku: 'OL-MUG-LIN-300',
+      image: 'p-mug',
+      price: 14.99,
+      qty: 3,
+    },
+    received: 3,
+    receivedAt: '2026-12-16T09:00:00.000Z',
+    order: { total: 149.9, units: 10, shipping: 0, phone: '+48 601 482 937' },
+  },
+  overBack: {
+    slug: 'e2291',
+    number: 'E-2291-Z1',
+    orderNumber: 'E-2291',
+    channel: 'Erli',
+    buyer: 'Kamil Wrona',
+    openedAt: '2026-12-11T09:00:00.000Z',
+    line: {
+      name: 'Kubek emaliowany 300 ml, biały',
+      sku: 'OL-MUG-LIN-300',
+      image: 'p-mug',
+      price: 14.99,
+      qty: 3,
+    },
+    received: 3,
+    receivedAt: '2026-12-16T09:00:00.000Z',
+    order: { total: 149.9, units: 10, shipping: 0, phone: '+48 601 482 937' },
+
+    restocked: 2,
+    setAside: { qty: 1, reason: 'send_back' },
+  },
+  overSent: {
+    slug: 'e2291',
+    number: 'E-2291-Z1',
+    orderNumber: 'E-2291',
+    channel: 'Erli',
+    buyer: 'Kamil Wrona',
+    openedAt: '2026-12-11T09:00:00.000Z',
+    line: {
+      name: 'Kubek emaliowany 300 ml, biały',
+      sku: 'OL-MUG-LIN-300',
+      image: 'p-mug',
+      price: 14.99,
+      qty: 3,
+    },
+    received: 3,
+    receivedAt: '2026-12-16T09:00:00.000Z',
+    order: { total: 149.9, units: 10, shipping: 0, phone: '+48 601 482 937' },
+
+    restocked: 2,
+    setAside: { qty: 1, reason: 'send_back' },
+    shipments: [{ id: 'sh-back', tracking: '6325 0012 8812 9930', at: '2026-12-16T12:00:00.000Z' }],
   },
 } as const satisfies Record<string, ReturnCase>;
