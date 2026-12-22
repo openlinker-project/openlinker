@@ -14,18 +14,23 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 import { expect, test } from '../../src/fixtures/test';
-import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
+import {
+  ShopifyAdmin,
+  shopifyAdminConfigFromEnv,
+  shopifyFixturesFromEnv,
+} from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
 
 const run = promisify(execFile);
 const RMA = process.env.E2E_RMA === '1';
-const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
 const PS_CONTAINER = process.env.E2E_PS_CONTAINER ?? 'olrma-prestashop';
 const PG_CONTAINER = process.env.E2E_PG_CONTAINER ?? 'olrma-postgres';
 const ERLI_ORDER_WITH_RETURN = '260917x10001';
 
-type Jobs = { trigger(input: { connectionId: string; jobType: string; payload?: unknown }): Promise<string> };
+type Jobs = {
+  trigger(input: { connectionId: string; jobType: string; payload?: unknown }): Promise<string>;
+};
 
 interface ReturnDetail {
   id: string;
@@ -54,11 +59,16 @@ test.describe('RMA E1 ingestion (#4624)', () => {
   }, testInfo) => {
     const config = shopifyAdminConfigFromEnv();
     test.skip(config === null, 'SHOPIFY_* not set');
+    const mug = shopifyFixturesFromEnv()?.mugVariant;
+    test.skip(mug === undefined, 'SHOPIFY_E2E_*_GID fixtures not set (see shopifyFixturesFromEnv)');
     const shopify = new ShopifyAdmin(config!);
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('shopify');
 
-    const order = await shopify.createFulfilledOrder([{ variantId: SHOPIFY_MUG, quantity: 1 }], '43.49');
+    const order = await shopify.createFulfilledOrder([{ variantId: mug!, quantity: 1 }], '43.49');
     const orderNumber = order.name.replace(/^#/, '');
     await ol.waitFor(`order ${order.name} in OpenLinker`, async () => {
       await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
@@ -66,7 +76,13 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     });
     const shopifyReturnGid = await shopify.requestReturn(order.id);
     const shopifyReturnId = shopifyReturnGid.split('/').pop() ?? '';
-    const ingested = await waitForReturn(ol, jobs, connectionId, shopifyReturnId, 'marketplace.returns.poll');
+    const ingested = await waitForReturn(
+      ol,
+      jobs,
+      connectionId,
+      shopifyReturnId,
+      'marketplace.returns.poll'
+    );
 
     const before = await ol.get<ReturnDetail>(`/returns/${ingested}`);
     expect(before.authorizeAvailability).toEqual({ supported: true, reason: null });
@@ -99,11 +115,16 @@ test.describe('RMA E1 ingestion (#4624)', () => {
   }, testInfo) => {
     const config = shopifyAdminConfigFromEnv();
     test.skip(config === null, 'SHOPIFY_* not set');
+    const mug = shopifyFixturesFromEnv()?.mugVariant;
+    test.skip(mug === undefined, 'SHOPIFY_E2E_*_GID fixtures not set (see shopifyFixturesFromEnv)');
     const shopify = new ShopifyAdmin(config!);
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('shopify');
 
-    const order = await shopify.createFulfilledOrder([{ variantId: SHOPIFY_MUG, quantity: 1 }], '43.49');
+    const order = await shopify.createFulfilledOrder([{ variantId: mug!, quantity: 1 }], '43.49');
     const orderNumber = order.name.replace(/^#/, '');
     await ol.waitFor(`order ${order.name} in OpenLinker`, async () => {
       await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
@@ -111,7 +132,13 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     });
     const shopifyReturnGid = await shopify.requestReturn(order.id);
     const shopifyReturnId = shopifyReturnGid.split('/').pop() ?? '';
-    const returnId = await waitForReturn(ol, jobs, connectionId, shopifyReturnId, 'marketplace.returns.poll');
+    const returnId = await waitForReturn(
+      ol,
+      jobs,
+      connectionId,
+      shopifyReturnId,
+      'marketplace.returns.poll'
+    );
 
     await shopify.approveReturn(shopifyReturnGid);
     await shopify.cancelReturn(shopifyReturnGid);
@@ -119,16 +146,18 @@ test.describe('RMA E1 ingestion (#4624)', () => {
 
     const cancelled = await ol.waitFor(`return ${returnId} read back as cancelled`, async () => {
       await jobs.trigger({ connectionId, jobType: 'marketplace.returns.statusSync' });
-      const detail = await ol.get<ReturnDetail & { sourceCancelledAt: string | null }>(`/returns/${returnId}`);
+      const detail = await ol.get<ReturnDetail & { sourceCancelledAt: string | null }>(
+        `/returns/${returnId}`
+      );
       return detail.sourceCancelledAt !== null ? detail : undefined;
     });
     expect(cancelled.rawStatus).toBe('CANCELED');
     const inStage = await ol.get<ReturnListPage>(
-      `/returns?stage=cancelled&sourceConnectionId=${connectionId}&limit=100`,
+      `/returns?stage=cancelled&sourceConnectionId=${connectionId}&limit=100`
     );
     expect(inStage.items.map((item) => item.id)).toContain(returnId);
     const worklist = await ol.get<ReturnListPage>(
-      `/returns?segment=needs_receiving&sourceConnectionId=${connectionId}&limit=100`,
+      `/returns?segment=needs_receiving&sourceConnectionId=${connectionId}&limit=100`
     );
     expect(worklist.items.map((item) => item.id)).not.toContain(returnId);
 
@@ -139,7 +168,10 @@ test.describe('RMA E1 ingestion (#4624)', () => {
       platform: 'shopify',
       status: 'ok',
       note: `Shopify return ${shopifyReturnId} cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive`,
-      channelResponse: { shopifyStatus: 'CANCELED', sourceCancelledAt: cancelled.sourceCancelledAt },
+      channelResponse: {
+        shopifyStatus: 'CANCELED',
+        sourceCancelledAt: cancelled.sourceCancelledAt,
+      },
     });
   });
 
@@ -148,11 +180,19 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('allegro');
-    const list = await ol.get<ReturnListPage>(`/returns?sourceConnectionId=${connectionId}&limit=100`);
+    const list = await ol.get<ReturnListPage>(
+      `/returns?sourceConnectionId=${connectionId}&limit=100`
+    );
     const target = list.items.find((item) => item.externalReturnId !== null);
-    test.skip(target === undefined, 'no Allegro return on this stack yet (needs the buyer session)');
+    test.skip(
+      target === undefined,
+      'no Allegro return on this stack yet (needs the buyer session)'
+    );
 
     // Every Allegro return from the live run predates the reason columns, so a
     // per-return re-read is what fills them.
@@ -166,10 +206,13 @@ test.describe('RMA E1 ingestion (#4624)', () => {
         occurredAt: new Date().toISOString(),
       },
     });
-    const detail = await ol.waitFor(`Allegro return ${target!.externalReturnId} re-read`, async () => {
-      const now = await ol.get<ReturnDetail>(`/returns/${target!.id}`);
-      return now.lines.some((line) => line.sourceReasonCode !== null) ? now : undefined;
-    });
+    const detail = await ol.waitFor(
+      `Allegro return ${target!.externalReturnId} re-read`,
+      async () => {
+        const now = await ol.get<ReturnDetail>(`/returns/${target!.id}`);
+        return now.lines.some((line) => line.sourceReasonCode !== null) ? now : undefined;
+      }
+    );
     expect(detail.rawStatus).not.toBe('');
 
     await page.goto(`${env.webUrl}/returns/${target!.id}?lang=pl`);
@@ -187,7 +230,10 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     page,
     env,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('erli', 'Demo-OL');
     const key = `erli:${ERLI_ORDER_WITH_RETURN}:0`;
 
@@ -197,7 +243,9 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     });
     expect([202, 409], JSON.stringify(fetched.body)).toContain(fetched.status);
     const returnId = await ol.waitFor(`Erli return ${key} in OpenLinker`, async () => {
-      const list = await ol.get<ReturnListPage>(`/returns?sourceConnectionId=${connectionId}&limit=100`);
+      const list = await ol.get<ReturnListPage>(
+        `/returns?sourceConnectionId=${connectionId}&limit=100`
+      );
       return list.items.find((item) => item.externalReturnId === key)?.id;
     });
 
@@ -226,7 +274,10 @@ test.describe('RMA E1 ingestion (#4624)', () => {
   }, testInfo) => {
     // In a full run the status re-read waits in the bulk lane behind other specs' jobs.
     test.setTimeout(600_000);
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('prestashop');
     const question = `RMA e2e ${Date.now()}: kubek pekniety`;
 
@@ -238,30 +289,49 @@ test.describe('RMA E1 ingestion (#4624)', () => {
       $r->add(); $r->addReturnDetail([(int)$d['id_order_detail']], [1], [], []);
       echo json_encode(['id' => $r->id, 'order' => (int)$d['id_order']]);
     `);
-    const { id: psReturnId, order: psOrderId } = JSON.parse(created) as { id: number; order: number };
+    const { id: psReturnId, order: psOrderId } = JSON.parse(created) as {
+      id: number;
+      order: number;
+    };
 
-    const returnId = await waitForReturn(ol, jobs, connectionId, String(psReturnId), 'marketplace.returns.poll', {
-      schemaVersion: 1,
-      cursorKey: 'prestashop.returns.cursor',
-      limit: 50,
-    });
+    const returnId = await waitForReturn(
+      ol,
+      jobs,
+      connectionId,
+      String(psReturnId),
+      'marketplace.returns.poll',
+      {
+        schemaVersion: 1,
+        cursorKey: 'prestashop.returns.cursor',
+        limit: 50,
+      }
+    );
     const detail = await ol.get<ReturnDetail>(`/returns/${returnId}`);
     expect(detail.rawStatus).toBe('WAITING_FOR_CONFIRMATION');
     expect(detail.internalOrderId).not.toBeNull();
     expect(detail.lines[0]).toMatchObject({ quantityAdvised: 1, note: question });
 
     await psPhp(`$r = new OrderReturn(${psReturnId}); $r->state = 2; $r->update(); echo 'ok';`);
-    await ol.waitFor(`PrestaShop return ${psReturnId} moves to WAITING_FOR_PACKAGE`, async () => {
-      await jobs.trigger({
-        connectionId,
-        jobType: 'marketplace.returns.statusSync',
-        payload: { schemaVersion: 1, limit: 50, cursorKey: 'prestashop.returns.scanOffset', lookbackDays: 90 },
-      });
-      const now = await ol.get<ReturnDetail>(`/returns/${returnId}`);
-      return now.rawStatus === 'WAITING_FOR_PACKAGE' ? now : undefined;
-    }, 480_000);
+    await ol.waitFor(
+      `PrestaShop return ${psReturnId} moves to WAITING_FOR_PACKAGE`,
+      async () => {
+        await jobs.trigger({
+          connectionId,
+          jobType: 'marketplace.returns.statusSync',
+          payload: {
+            schemaVersion: 1,
+            limit: 50,
+            cursorKey: 'prestashop.returns.scanOffset',
+            lookbackDays: 90,
+          },
+        });
+        const now = await ol.get<ReturnDetail>(`/returns/${returnId}`);
+        return now.rawStatus === 'WAITING_FOR_PACKAGE' ? now : undefined;
+      },
+      480_000
+    );
     const outbox = await psPhp(
-      `echo (int) Db::getInstance()->getValue("SELECT COUNT(*) FROM "._DB_PREFIX_."openlinker_webhook_outbox WHERE object_type='return' AND external_id='${psReturnId}'");`,
+      `echo (int) Db::getInstance()->getValue("SELECT COUNT(*) FROM "._DB_PREFIX_."openlinker_webhook_outbox WHERE object_type='return' AND external_id='${psReturnId}'");`
     );
     expect(Number(outbox)).toBeGreaterThanOrEqual(2);
 
@@ -285,11 +355,13 @@ async function waitForReturn(
   connectionId: string,
   externalReturnId: string,
   jobType: string,
-  payload?: unknown,
+  payload?: unknown
 ): Promise<string> {
   const found = await ol.waitFor(`return ${externalReturnId} in OpenLinker`, async () => {
     await jobs.trigger({ connectionId, jobType, ...(payload === undefined ? {} : { payload }) });
-    const list = await ol.get<ReturnListPage>(`/returns?sourceConnectionId=${connectionId}&limit=100`);
+    const list = await ol.get<ReturnListPage>(
+      `/returns?sourceConnectionId=${connectionId}&limit=100`
+    );
     const match = list.items.find((item) => item.externalReturnId === externalReturnId);
     return match !== undefined && match.internalOrderId !== null ? match : undefined;
   });
@@ -299,22 +371,37 @@ async function waitForReturn(
 async function findOrderByNumber(
   ol: RmaOl,
   connectionId: string,
-  orderNumber: string,
+  orderNumber: string
 ): Promise<{ internalOrderId: string } | undefined> {
   const page = await ol.get<{
-    items: Array<{ internalOrderId: string; orderSnapshot: { orderNumber?: string; externalOrderId?: string } }>;
-  }>(`/orders?search=${encodeURIComponent(orderNumber)}&sourceConnectionId=${connectionId}&limit=20`);
+    items: Array<{
+      internalOrderId: string;
+      orderSnapshot: { orderNumber?: string; externalOrderId?: string };
+    }>;
+  }>(
+    `/orders?search=${encodeURIComponent(orderNumber)}&sourceConnectionId=${connectionId}&limit=20`
+  );
   return page.items.find(
     (item) =>
-      item.orderSnapshot.orderNumber === orderNumber || item.orderSnapshot.externalOrderId === orderNumber,
+      item.orderSnapshot.orderNumber === orderNumber ||
+      item.orderSnapshot.externalOrderId === orderNumber
   );
 }
 
 /** Runs PHP inside the PrestaShop container with the shop's config loaded. */
 async function psPhp(code: string): Promise<string> {
   const script =
-    'define("_PS_ADMIN_DIR_", "/var/www/html/admin"); require "/var/www/html/config/config.inc.php"; ' + code;
-  const { stdout } = await run('docker', ['exec', PS_CONTAINER, 'php', '-d', 'error_reporting=0', '-r', script]);
+    'define("_PS_ADMIN_DIR_", "/var/www/html/admin"); require "/var/www/html/config/config.inc.php"; ' +
+    code;
+  const { stdout } = await run('docker', [
+    'exec',
+    PS_CONTAINER,
+    'php',
+    '-d',
+    'error_reporting=0',
+    '-r',
+    script,
+  ]);
   return stdout.trim();
 }
 

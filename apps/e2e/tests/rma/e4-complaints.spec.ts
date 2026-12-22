@@ -93,11 +93,15 @@ test.describe('RMA E4 complaints', () => {
     // The returns poll re-reads the claim once its status moves; Allegro's own
     // status is the proof the decision reached it.
     let status = claim.rawStatus;
-    for (let i = 0; i < 24 && status === 'CLAIM_SUBMITTED'; i += 1) {
-      await page.waitForTimeout(10_000);
-      status = (await ol.get<ComplaintDetail>(`/returns/${claim.id}`)).rawStatus;
-    }
-    expect(status, 'Allegro reports the claim decided').not.toBe('CLAIM_SUBMITTED');
+    await expect
+      .poll(
+        async () => {
+          status = (await ol.get<ComplaintDetail>(`/returns/${claim.id}`)).rawStatus;
+          return status;
+        },
+        { message: 'Allegro reports the claim decided', timeout: 240_000, intervals: [10_000] }
+      )
+      .not.toBe('CLAIM_SUBMITTED');
     await page.reload();
     await recordCell(page, testInfo, {
       feature: 'E4-complaint',

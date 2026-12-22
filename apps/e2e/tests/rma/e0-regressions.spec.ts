@@ -7,10 +7,20 @@
  * stack. Gated on `E2E_RMA=1`; every cell it proves is appended to the evidence
  * matrix (`local-e2e-runs/rma/matrix.jsonl`) with a screenshot.
  *
+ * The Shopify cells need `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_CLIENT_ID`,
+ * `SHOPIFY_CLIENT_SECRET` and the dev-store fixtures `SHOPIFY_E2E_MUG_VARIANT_GID`,
+ * `SHOPIFY_E2E_TSHIRT_M_VARIANT_GID`, `SHOPIFY_E2E_STOCKED_LOCATION_GID` and
+ * `SHOPIFY_E2E_EMPTY_LOCATION_GID` (`apps/e2e/.env`); they skip without them.
+ *
  * @module apps/e2e/tests/rma
  */
 import { expect, test } from '../../src/fixtures/test';
-import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
+import {
+  ShopifyAdmin,
+  shopifyAdminConfigFromEnv,
+  shopifyFixturesFromEnv,
+  type ShopifyFixtures,
+} from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl, type ReturnListPage } from '../../src/support/rma-ol';
 import { findOrderByNumber, shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
@@ -25,10 +35,6 @@ import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
 import { createPsOrder, psOrderInOl } from '../../src/support/rma-ps-flow';
 
 const RMA = process.env.E2E_RMA === '1';
-const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
-const SHOPIFY_TSHIRT_M = 'gid://shopify/ProductVariant/68451785834777';
-const SHOPIFY_STOCKED_LOCATION = 'gid://shopify/Location/118877028633';
-const SHOPIFY_EMPTY_LOCATION = 'gid://shopify/Location/118876700953';
 
 interface ReturnDetail {
   id: string;
@@ -55,7 +61,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
-    const shopify = requireShopify();
+    const { shopify, gids } = requireShopify();
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
       pass: env.adminPass,
@@ -67,7 +73,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
       shopify,
       jobs,
       connectionId,
-      SHOPIFY_MUG,
+      gids.mugVariant,
       '43.49'
     );
     const declined = await ol.post<{ declinedAt?: string | null }>(`/returns/${returnId}/decline`, {
@@ -315,7 +321,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
-    const shopify = requireShopify();
+    const { shopify, gids } = requireShopify();
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
       pass: env.adminPass,
@@ -330,7 +336,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
       shopify,
       jobs,
       connectionId,
-      SHOPIFY_TSHIRT_M,
+      gids.tshirtMVariant,
       '82.99'
     );
     let detail = await ol.get<ReturnDetail>(`/returns/${returnId}`);
@@ -360,7 +366,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
 
     // Point the connection at a location without the variant, so Shopify refuses.
     await ol.patch(`/connections/${connectionId}`, {
-      config: { ...connection.config, locationId: SHOPIFY_EMPTY_LOCATION },
+      config: { ...connection.config, locationId: gids.emptyLocation },
     });
     try {
       const blocked = await ol.post<{ restockBlocked: { detail: string | null } | null }>(
@@ -380,17 +386,17 @@ test.describe('RMA E0 regressions (#4624)', () => {
       });
     } finally {
       await ol.patch(`/connections/${connectionId}`, {
-        config: { ...connection.config, locationId: SHOPIFY_STOCKED_LOCATION },
+        config: { ...connection.config, locationId: gids.stockedLocation },
       });
     }
 
-    const before = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+    const before = await shopify.available(gids.tshirtMVariant, gids.stockedLocation);
     await page.reload();
     await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
     await expect(page.locator('.returns-restock-blocked__cause')).toHaveCount(0, {
       timeout: 30_000,
     });
-    const after = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+    const after = await shopify.available(gids.tshirtMVariant, gids.stockedLocation);
     expect(after).toBe((before ?? 0) + 1);
     await recordCell(page, testInfo, {
       feature: 'E0-8b',
@@ -401,12 +407,16 @@ test.describe('RMA E0 regressions (#4624)', () => {
   });
 });
 
-function requireShopify(): ShopifyAdmin {
+/** The dev store and its fixture gids, or a skip naming what is missing. */
+function requireShopify(): { shopify: ShopifyAdmin; gids: ShopifyFixtures } {
   const config = shopifyAdminConfigFromEnv();
-  if (config === null) {
-    throw new Error('SHOPIFY_STORE_DOMAIN / SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET are not set');
-  }
-  return new ShopifyAdmin(config);
+  const gids = shopifyFixturesFromEnv();
+  test.skip(
+    config === null,
+    'SHOPIFY_STORE_DOMAIN / SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET not set'
+  );
+  test.skip(gids === null, 'SHOPIFY_E2E_*_GID fixtures not set (see shopifyFixturesFromEnv)');
+  return { shopify: new ShopifyAdmin(config!), gids: gids! };
 }
 
 /** A fresh paid order and a buyer return request on Shopify, both ingested by OpenLinker. */

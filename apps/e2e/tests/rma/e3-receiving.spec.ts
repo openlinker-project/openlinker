@@ -5,7 +5,10 @@
  * Mutating and live against the `olrma` stack: each test opens a merchandise
  * return in the local PrestaShop on an order OpenLinker already knows, receives
  * it through `/returns/receive` (scan, count, condition, fate, photo, close) and
- * reads the stock back from PrestaShop. Gated on `E2E_RMA=1`.
+ * reads the stock back from PrestaShop. Gated on `E2E_RMA=1`. The Shopify cell
+ * also needs `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`
+ * and the dev-store fixtures `SHOPIFY_E2E_TSHIRT_M_VARIANT_GID` and
+ * `SHOPIFY_E2E_STOCKED_LOCATION_GID` (`apps/e2e/.env`), and skips without them.
  *
  * @module apps/e2e/tests/rma
  */
@@ -15,7 +18,11 @@ import { request as playwrightRequest, type Locator, type Page } from '@playwrig
 
 import { expect, test } from '../../src/fixtures/test';
 import { recordCell } from '../../src/support/rma-matrix';
-import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
+import {
+  ShopifyAdmin,
+  shopifyAdminConfigFromEnv,
+  shopifyFixturesFromEnv,
+} from '../../src/api/shopify-admin';
 import { LoginPage } from '../../src/pages/login.page';
 import { rmaOl, type RmaOl } from '../../src/support/rma-ol';
 import { shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
@@ -26,14 +33,15 @@ import {
 } from '../../src/support/rma-ps-flow';
 
 const RMA = process.env.E2E_RMA === '1';
-const SHOPIFY_TSHIRT_M = 'gid://shopify/ProductVariant/68451785834777';
-const SHOPIFY_STOCKED_LOCATION = 'gid://shopify/Location/118877028633';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHOTO = resolve(
   HERE,
   '../../../../docs/plans/mockups/returns-rma-v2/products/photo-shirt-full.jpg'
 );
-/** The receive screen waits this long for an undo before it writes. */
+/**
+ * The receive screen waits this long for an undo before it writes, and only
+ * while the page stays open: a test keeps the page and polls the line instead.
+ */
 const UNDO_MS = 8_000;
 
 interface ReturnLine {
@@ -83,7 +91,8 @@ test.describe('RMA E3 receiving (#4624)', () => {
     const line = await waitForLine(
       ol,
       returnId,
-      (l) => l.quantityReceived === 3 && l.quantityRestocked === 2
+      // set-aside is written after the restock, so wait for it too.
+      (l) => l.quantityReceived === 3 && l.quantityRestocked === 2 && l.quantitySetAside === 1
     );
     expect(line).toMatchObject({
       quantityAdvised: 3,
@@ -128,7 +137,7 @@ test.describe('RMA E3 receiving (#4624)', () => {
     await openParcel(page, env.webUrl, String(ps.id));
     await page.getByRole('button', { name: 'Mniej' }).click();
     await opt(page, 'Otwarty, bez śladów użycia').click();
-    await closeParcel(page, ps.id, { waitForWrites: false });
+    await closeParcel(page, ps.id);
 
     const warning = page.getByTestId('receive-restock-blocked');
     await expect(warning).toContainText(`Paczka #${ps.id}: 1 szt. nie trafiło na stan`, {
@@ -213,7 +222,10 @@ test.describe('RMA E3 receiving (#4624)', () => {
     jobs,
   }, testInfo) => {
     const config = shopifyAdminConfigFromEnv();
+    const gids = shopifyFixturesFromEnv();
     test.skip(config === null, 'SHOPIFY_* not set');
+    test.skip(gids === null, 'SHOPIFY_E2E_*_GID fixtures not set (see shopifyFixturesFromEnv)');
+    const { tshirtMVariant, stockedLocation } = gids!;
     const shopify = new ShopifyAdmin(config!);
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
@@ -225,25 +237,24 @@ test.describe('RMA E3 receiving (#4624)', () => {
       shopify,
       jobs,
       connectionId,
-      SHOPIFY_TSHIRT_M,
+      tshirtMVariant,
       '82.99'
     );
     const { externalReturnId } = await ol.get<{ externalReturnId: string }>(`/returns/${returnId}`);
-    const before = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+    const before = await shopify.available(tshirtMVariant, stockedLocation);
 
     await openParcel(page, env.webUrl, externalReturnId);
     await opt(page, 'Nowy, z metką').click();
-    await page.locator('.rv-unit__foot').getByRole('button').last().click();
-    const close = page.locator('.rv-sum__foot').getByRole('button', { name: 'Zamknij paczkę' });
-    await expect(page.locator('.rv-sum')).toContainText('Sprawdź stan przed przyjęciem');
+    await finishChecking(page).click();
+    const close = summary(page).getByRole('button', { name: 'Zamknij paczkę' });
+    await expect(summary(page)).toContainText('Sprawdź stan przed przyjęciem');
     await expect(close).toBeDisabled();
     await page.getByLabel('Stan sprawdzony: tych sztuk nie ma jeszcze na stanie').check();
     await close.click();
-    await page.waitForTimeout(UNDO_MS + 2_000);
 
     const line = await waitForLine(ol, returnId, (l) => l.quantityRestocked === 1);
     expect(line).toMatchObject({ condition: 'new', custodyState: 'disposed' });
-    const after = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+    const after = await shopify.available(tshirtMVariant, stockedLocation);
     expect(after).toBe((before ?? 0) + 1);
 
     await page.goto(`${env.webUrl}/returns/${returnId}`);
@@ -342,20 +353,34 @@ async function openParcel(page: Page, webUrl: string, code: string): Promise<voi
   await expect(page.locator('#rv-unit-name')).toBeVisible();
 }
 
-/** Finishes checking, closes the parcel on the summary, and by default lets the undo window pass. */
-async function closeParcel(
-  page: Page,
-  psReturnId: number,
-  options: { waitForWrites?: boolean } = {}
-): Promise<void> {
-  await page.locator('.rv-unit__foot').getByRole('button').last().click();
-  await expect(page.locator('.rv-sum')).toBeVisible();
+/**
+ * The inspect step's primary action in the product card (a region named by the
+ * product): "close" for one product, "finish" for more. The parcel side panel
+ * (a complementary landmark) has its own "Zamknij paczkę", which this skips.
+ */
+function finishChecking(page: Page): Locator {
+  return page
+    .getByRole('region')
+    .getByRole('button', { name: /^(Zamknij paczkę|Zakończ sprawdzanie)$/ });
+}
+
+/** The summary card, named by its "Paczka #... sprawdzona" heading. */
+function summary(page: Page): Locator {
+  return page.getByRole('region', { name: /^Paczka #.+ sprawdzona$/ });
+}
+
+/**
+ * Finishes checking and closes the parcel on the summary. The writes go out
+ * after the undo window; callers keep the page open and poll the line.
+ */
+async function closeParcel(page: Page, psReturnId: number): Promise<void> {
+  await finishChecking(page).click();
+  await expect(summary(page)).toBeVisible();
   // A shop that restocks its own returns asks first; these parcels were not restocked there.
   const confirm = page.getByLabel('Stan sprawdzony: tych sztuk nie ma jeszcze na stanie');
   if (await confirm.isVisible()) await confirm.check();
-  await page.locator('.rv-sum__foot').getByRole('button', { name: 'Zamknij paczkę' }).click();
+  await summary(page).getByRole('button', { name: 'Zamknij paczkę' }).click();
   await expect(page.locator('.rv-closed')).toContainText(`Paczka #${psReturnId} zamknięta`);
-  if (options.waitForWrites !== false) await page.waitForTimeout(UNDO_MS + 2_000);
 }
 
 async function waitForLine(
@@ -370,6 +395,6 @@ async function waitForLine(
       const line = view.lines[0];
       return line !== undefined && done(line) ? line : undefined;
     },
-    60_000
+    UNDO_MS + 60_000
   );
 }

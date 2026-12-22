@@ -8,14 +8,17 @@
  * @module apps/e2e/tests/rma
  */
 import { expect, test } from '../../src/fixtures/test';
-import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
+import {
+  ShopifyAdmin,
+  shopifyAdminConfigFromEnv,
+  shopifyFixturesFromEnv,
+} from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl } from '../../src/support/rma-ol';
 import { shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
 import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
 
 const RMA = process.env.E2E_RMA === '1';
-const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
 
 test.describe('RMA E2 money (#4624)', () => {
   test.skip(!RMA, 'needs the olrma sandbox stack (E2E_RMA=1)');
@@ -61,7 +64,10 @@ test.describe('RMA E2 money (#4624)', () => {
 
       // The money panel lives behind "Szczegóły i historia" on the rebuilt page.
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
+      await page
+        .locator('.side-panel')
+        .getByRole('button', { name: 'Zwróć pieniądze', exact: true })
+        .click();
       await expect(
         page.getByText('OpenLinker zapisuje ten zwrot w WooCommerce.', { exact: false })
       ).toBeVisible();
@@ -163,7 +169,10 @@ test.describe('RMA E2 money (#4624)', () => {
     });
     try {
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
+      await page
+        .locator('.side-panel')
+        .getByRole('button', { name: 'Zwróć pieniądze', exact: true })
+        .click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })
       ).toBeVisible();
@@ -202,6 +211,8 @@ test.describe('RMA E2 money (#4624)', () => {
   }, testInfo) => {
     const config = shopifyAdminConfigFromEnv();
     test.skip(config === null, 'SHOPIFY_* not set');
+    const mug = shopifyFixturesFromEnv()?.mugVariant;
+    test.skip(mug === undefined, 'SHOPIFY_E2E_*_GID fixtures not set (see shopifyFixturesFromEnv)');
     const shopify = new ShopifyAdmin(config!);
     const ol = rmaOl(page.context().request, env.apiUrl, {
       user: env.adminUser,
@@ -212,14 +223,7 @@ test.describe('RMA E2 money (#4624)', () => {
       `/connections/${connectionId}`
     );
 
-    const { returnId } = await shopifyReturnInOl(
-      ol,
-      shopify,
-      jobs,
-      connectionId,
-      SHOPIFY_MUG,
-      '43.49'
-    );
+    const { returnId } = await shopifyReturnInOl(ol, shopify, jobs, connectionId, mug!, '43.49');
     const detail = await ol.get<{ externalReturnId: string }>(`/returns/${returnId}`);
     const shopifyReturnGid = `gid://shopify/Return/${detail.externalReturnId}`;
     const approved = await ol.post(`/returns/${returnId}/authorize`, {});
@@ -231,7 +235,10 @@ test.describe('RMA E2 money (#4624)', () => {
     });
     try {
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
-      await page.locator('.side-panel').getByRole('button', { name: 'Zwróć pieniądze', exact: true }).click();
+      await page
+        .locator('.side-panel')
+        .getByRole('button', { name: 'Zwróć pieniądze', exact: true })
+        .click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Shopify', { exact: false })
       ).toBeVisible();
