@@ -343,7 +343,8 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   'ReturnPhotosController.getPhoto',
   // The parcel as the bench opens it. Discloses the buyer NAME on the order,
   // which is the name on the parcel the packer is holding, and the buyer's own
-  // comment about why it came back. No address, no price, no refund.
+  // comment about why it came back. No address, no price, no refund: the line
+  // price the operator refund screen reads is nulled for a packer caller.
   'ReturnReceiveController.getReceiveView',
   // The bench's queue of those same parcels, each disclosing what the view does.
   'ReturnReceiveController.getReceiveQueue',

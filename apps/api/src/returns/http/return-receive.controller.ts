@@ -19,6 +19,8 @@ import {
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import { grossUnitPrice, orderTaxIsZero, returnableOrderLines } from './return-line-price';
+import { AuthenticatedUser } from '../../auth/auth.types';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import {
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
@@ -56,14 +58,14 @@ export class ReturnReceiveController {
       'Declared before `:returnId` routes so the literal path is not swallowed.',
   })
   @ApiResponse({ status: 200, type: [ReturnReceiveViewDto] })
-  async getReceiveQueue(): Promise<ReturnReceiveViewDto[]> {
+  async getReceiveQueue(@CurrentUser() user?: AuthenticatedUser): Promise<ReturnReceiveViewDto[]> {
     const headers = await this.returns.listReturns({ segment: 'needs_receiving' }, QUEUE_LIMIT, 0);
     // shortcut: one detail read per parcel (the list read carries no lines), fine for a bench queue
     // of QUEUE_LIMIT; a batched lines read is the upgrade if the queue grows.
     const records = (await Promise.all(headers.map((h) => this.returns.getReturn(h.id)))).filter(
       (r): r is ReturnRecord => r !== null
     );
-    return this.buildViews(records);
+    return this.buildViews(records, showsPrices(user));
   }
 
   @Get(':returnId/receive-view')
@@ -72,14 +74,18 @@ export class ReturnReceiveController {
     summary: 'One returned parcel as the bench opens it (#4624)',
     description:
       'The buyer name on the order, the channel, what the buyer wrote, and each line with its ' +
-      'barcode, picture, ordered quantity and receiving counters. No prices, no address, no refunds.',
+      'barcode, picture, ordered quantity and receiving counters. No address, no refunds. ' +
+      'The gross unit price is for the operator refund screen only: a packer gets null.',
   })
   @ApiResponse({ status: 200, type: ReturnReceiveViewDto })
   @ApiResponse({ status: 404, description: 'No such return' })
-  async getReceiveView(@Param('returnId') returnId: string): Promise<ReturnReceiveViewDto> {
+  async getReceiveView(
+    @Param('returnId') returnId: string,
+    @CurrentUser() user?: AuthenticatedUser
+  ): Promise<ReturnReceiveViewDto> {
     const record = await this.returns.getReturn(returnId);
     if (record === null) throw new ReturnNotFoundError(returnId);
-    const [view] = await this.buildViews([record]);
+    const [view] = await this.buildViews([record], showsPrices(user));
     // A return recorded in OpenLinker has no channel number; it is shown as the
     // order number with its place among the order's returns (#PS-1042-Z1).
     if (
@@ -116,7 +122,7 @@ export class ReturnReceiveController {
   }
 
   /** Batched: one read each of orders, connections, variants and products for all the parcels. */
-  private async buildViews(records: ReturnRecord[]): Promise<ReturnReceiveViewDto[]> {
+  private async buildViews(records: ReturnRecord[], withPrices: boolean): Promise<ReturnReceiveViewDto[]> {
     const orderIds = [
       ...new Set(records.map((r) => r.internalOrderId).filter((id): id is string => id !== null)),
     ];
@@ -208,11 +214,12 @@ export class ReturnReceiveController {
               ? `/products/${product.id}/images/0`
               : null,
           quantityOrdered: item?.quantity ?? null,
-          unitPriceGross:
-            grossUnitPrice(item, order?.taxTreatment ?? null, orderTaxIsZero(order)) ??
-            (order?.taxTreatment === 'exclusive' && !orderTaxIsZero(order)
-              ? null
-              : channelItemFor(record, line)?.price ?? null),
+          unitPriceGross: !withPrices
+            ? null
+            : (grossUnitPrice(item, order?.taxTreatment ?? null, orderTaxIsZero(order)) ??
+              (order?.taxTreatment === 'exclusive' && !orderTaxIsZero(order)
+                ? null
+                : (channelItemFor(record, line)?.price ?? null))),
           quantityAdvised: line.quantityAdvised,
           quantityReceived: line.quantityReceived,
           quantityRestocked: line.quantityRestocked,
@@ -259,6 +266,11 @@ export class ReturnReceiveController {
 
 /** Most parcels the queue lists; a bench works the newest. */
 const QUEUE_LIMIT = 50;
+
+/** The bench never shows a price; only the operator refund screen reads it. Fails closed. */
+function showsPrices(user: AuthenticatedUser | undefined): boolean {
+  return user !== undefined && user.role !== 'packer';
+}
 
 /**
  * The parcel's waybill when the source reported one in its payload (Allegro

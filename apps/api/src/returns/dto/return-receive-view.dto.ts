@@ -50,7 +50,9 @@ export class ReturnReceiveLineDto {
 
   @ApiProperty({
     nullable: true,
-    description: 'Gross unit price the buyer paid, or null when the order states only net prices.',
+    description:
+      'Gross unit price the buyer paid, for the operator refund screen. Null when the order ' +
+      'states only net prices, and always null for a packer: the bench shows no prices.',
   })
   unitPriceGross!: number | null;
 

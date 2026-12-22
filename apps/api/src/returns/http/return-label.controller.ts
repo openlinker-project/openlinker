@@ -20,6 +20,7 @@ import { RETURNS_SERVICE_TOKEN, type IReturnsService } from '@openlinker/core/re
 import {
   RETURN_LABEL_SERVICE_TOKEN,
   ReturnLabelUnsupportedException,
+  ShipmentDispatchContendedException,
   ShippingProviderRejectionException,
   resolveAutoDispatchRecipient,
   type IReturnLabelService,
@@ -66,7 +67,11 @@ export class ReturnLabelController {
   @Roles('admin', 'operator')
   @ApiOperation({ summary: 'Buy the label the buyer sends the return back with' })
   @ApiResponse({ status: 201, type: ReturnLabelResponseDto })
-  @ApiResponse({ status: 409, description: 'The return names no order, or the order lacks the buyer contact' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'The return names no order, the order lacks the buyer contact, or another label request for the order is in progress or in doubt (nothing was bought by this attempt)',
+  })
   @ApiResponse({ status: 502, description: 'The carrier refused the label' })
   async issue(@Param('returnId') returnId: string, @Body() dto: IssueReturnLabelDto): Promise<ReturnLabelResponseDto> {
     const record = await this.returns.getReturn(returnId);
@@ -109,6 +114,12 @@ export class ReturnLabelController {
       };
     } catch (error) {
       if (error instanceof ReturnLabelUnsupportedException) refuse('carrier-unsupported');
+      // Same code the outbound dispatch route answers with: retryable, no charge.
+      if (error instanceof ShipmentDispatchContendedException) {
+        throw codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_DISPATCH_CONTENDED', error.message, {
+          orderId: error.orderId,
+        });
+      }
       if (error instanceof ShippingProviderRejectionException) {
         throw codedHttpError(
           HttpStatus.BAD_GATEWAY,

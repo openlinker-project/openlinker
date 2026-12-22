@@ -1,6 +1,8 @@
 import { ReturnNotFoundError } from '@openlinker/core/returns';
 import { ReturnReceiveController } from './return-receive.controller';
 
+const OPERATOR = { id: 'u1', username: 'op', role: 'operator' as const };
+
 function line(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 'line-1',
@@ -128,7 +130,7 @@ describe('ReturnReceiveController', () => {
       taxTreatment: null,
     };
 
-    const view = await build(record, order).getReceiveView('ol_return_3');
+    const view = await build(record, order).getReceiveView('ol_return_3', OPERATOR);
 
     expect(view.displayNumber).toBe('1233/2026');
     expect(view.lines[0]).toMatchObject({ name: 'Klawiatura', unitPriceGross: 129 });
@@ -152,11 +154,16 @@ describe('ReturnReceiveController', () => {
       taxTreatment: 'exclusive',
     });
 
-    const zero = await build(record, order(0)).getReceiveView('ol_return_4');
-    const absent = await build(record, order(undefined)).getReceiveView('ol_return_4');
+    const zero = await build(record, order(0)).getReceiveView('ol_return_4', OPERATOR);
+    const absent = await build(record, order(undefined)).getReceiveView('ol_return_4', OPERATOR);
+    const packer = await build(record, order(0)).getReceiveView('ol_return_4', {
+      ...OPERATOR,
+      role: 'packer',
+    });
 
     expect(zero.lines[0]?.unitPriceGross).toBe(82.99);
     expect(absent.lines[0]?.unitPriceGross).toBeNull();
+    expect(packer.lines[0]?.unitPriceGross).toBeNull();
   });
 
   it('should number a return recorded in OpenLinker by its order and place', async () => {
