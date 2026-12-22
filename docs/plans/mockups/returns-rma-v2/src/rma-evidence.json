@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T00:35:04.872Z",
+  "generatedAt": "2026-12-22T00:37:10.992Z",
   "cells": [
     {
       "rows": [
@@ -316,10 +316,12 @@
       "shot": "shots/evidence/E6-documents-shoper.png"
     },
     {
-      "rows": [],
+      "rows": [
+        "Reklamacja"
+      ],
       "phase": "E4",
-      "title": "E4-complaint",
-      "text": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
+      "title": "Reklamacja z Allegro",
+      "text": "Reklamacja z Allegro w OL z terminem i prośbą klienta. Odpowiedź „nie musi wracać” i decyzja (obniżenie ceny 20 zł) wysłane z OL; Allegro: reklamacja uznana.",
       "platform": "allegro",
       "status": "ok",
       "detail": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
@@ -328,10 +330,12 @@
       "shot": "shots/evidence/E4-complaint-allegro.png"
     },
     {
-      "rows": [],
+      "rows": [
+        "Reklamacja"
+      ],
       "phase": "E4",
-      "title": "E4-complaint",
-      "text": "operator complaint ol_return_52dbb2a624c9436fa8e9b1614cee476a on Shoper order 16: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "title": "Reklamacja wpisana w OL",
+      "text": "Reklamacja do zamówienia Shoper z terminem 14 dni. Decyzja „wymiana” zapisana raz, druga odrzucona (409).",
       "platform": "shoper",
       "status": "ok",
       "detail": "operator complaint ol_return_52dbb2a624c9436fa8e9b1614cee476a on Shoper order 16: deadline 14 days, decided \"exchange\" once, second decision 409",
