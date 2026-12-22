@@ -324,7 +324,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
       eyebrow={copy.eyebrow}
       title={copy.title}
       actions={
-        <span className="rv-page-actions">
+        <span className="rv-page-actions" data-tour="returns-actions">
           <Button tone="ghost" className="button--sm" onClick={() => setRulesOpen(true)}>
             {copy.rules}
           </Button>
@@ -342,7 +342,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         </span>
       }
     >
-      <div className="list-filters">
+      <div className="list-filters" data-tour="returns-views">
         <ListToolbar
           search={
             <ListSearch
