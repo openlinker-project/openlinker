@@ -223,12 +223,32 @@
       "confirmAction": "Send decline",
       "confirmBody": "Declining tells the channel you are refusing this return. The channel decides what happens next - OpenLinker records the outcome it reports.",
       "confirmTitle": "Decline this return?",
+      "justificationLabel": "Justification",
+      "justificationRequired": "Tell the buyer why you refuse.",
+      "messageLabel": "Message to the buyer",
       "readOnly": "You do not have permission to make changes.",
-      "reasonCodeDescription": "The channel’s own code for refusing a return. OpenLinker passes it through unchanged; if the channel does not accept it, the reply below lists the codes it does.",
-      "reasonCodeLabel": "Channel rejection code",
-      "reasonCodeRequired": "Enter the channel’s rejection code.",
+      "reasonLabel": "Reason",
+      "reasons": {
+        "business_buyer": "Bought by a business with no right to return",
+        "damaged": "Item damaged or used",
+        "late": "Return period has ended",
+        "other": "Other reason",
+        "part_sent": "I sent the missing part",
+        "repaired": "I repaired the item",
+        "replacement_sent": "I sent a new item",
+        "wrong_item": "A different item came back"
+      },
+      "refuseAction": "Refuse refund",
+      "refuseTitle": "Refuse the refund",
+      "resolveLabel": "What you did",
+      "resolveLead": ". No money will be refunded.",
+      "resolveTitle": "Other resolution",
+      "save": "Save",
       "sectionTitle": "Decline this return",
-      "submitting": "Sending…"
+      "submitting": "Sending…",
+      "waybillInComment": "Tracking number: {waybill}.",
+      "waybillLabel": "Tracking number",
+      "waybillPlaceholder": "E.g. 6325 0012 8812 5590"
     },
     "declineOutcome": {
       "already-declined": {

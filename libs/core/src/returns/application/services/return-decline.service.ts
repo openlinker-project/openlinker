@@ -136,7 +136,7 @@ export class ReturnDeclineService implements IReturnDeclineService {
       internalOrderId,
       kind: RETURN_DECLINE_KIND,
       targetRef: record.id,
-      payload: { reasonCode: input.reasonCode, comment: input.comment },
+      payload: { reasonCode: input.reasonCode, reason: input.reason ?? null, comment: input.comment },
       requestedBy: input.requestedBy,
       requestedAt: new Date(),
     });
@@ -158,6 +158,7 @@ export class ReturnDeclineService implements IReturnDeclineService {
       result = await decliner.declineReturn({
         externalReturnId,
         reasonCode: input.reasonCode,
+        ...(input.reason !== undefined ? { reason: input.reason } : {}),
         comment: input.comment,
       });
     } catch (error) {

@@ -16,7 +16,7 @@
  *
  * @module apps/api/src/returns/http
  */
-import { Body, Controller, Inject, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Inject, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   RETURN_DECLINE_SERVICE_TOKEN,
@@ -60,9 +60,14 @@ export class ReturnActionsController {
     @Body() dto: DeclineReturnDto,
     @CurrentUser() user: AuthenticatedUser
   ): Promise<DeclineReturnResponseDto> {
+    const reasonCode = dto.reasonCode?.trim() ?? '';
+    if (reasonCode === '' && dto.reason === undefined) {
+      throw new BadRequestException('Give a reason or the source\'s own reasonCode');
+    }
     const result = await this.declineService.decline({
       returnId,
-      reasonCode: dto.reasonCode,
+      reasonCode,
+      ...(dto.reason !== undefined ? { reason: dto.reason } : {}),
       comment: dto.comment ?? null,
       // The actor is taken from the verified token, never from the body — a
       // body-supplied `requestedBy` would let a caller attribute their own

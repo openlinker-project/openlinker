@@ -225,12 +225,32 @@
       "confirmAction": "Wyślij odrzucenie",
       "confirmBody": "Odrzucenie informuje kanał, że nie przyjmujesz tego zwrotu. Kanał decyduje, co dalej - OpenLinker zapisuje zgłoszony przez niego wynik.",
       "confirmTitle": "Odrzucić ten zwrot?",
+      "justificationLabel": "Uzasadnienie",
+      "justificationRequired": "Napisz kupującemu, dlaczego odmawiasz.",
+      "messageLabel": "Wiadomość do kupującego",
       "readOnly": "Nie masz uprawnień do wprowadzania zmian.",
-      "reasonCodeDescription": "Własny kod kanału dla odrzucenia zwrotu. OpenLinker przekazuje go bez zmian; jeśli kanał go nie przyjmie, odpowiedź poniżej poda kody, które przyjmuje.",
-      "reasonCodeLabel": "Kod odrzucenia w kanale",
-      "reasonCodeRequired": "Wpisz kod odrzucenia używany przez kanał.",
+      "reasonLabel": "Powód",
+      "reasons": {
+        "business_buyer": "Kupiła firma bez prawa do zwrotu",
+        "damaged": "Towar zniszczony albo używany",
+        "late": "Minął termin zwrotu",
+        "other": "Inny powód",
+        "part_sent": "Dosłałem brakującą część",
+        "repaired": "Naprawiłem towar",
+        "replacement_sent": "Wysłałem nowy towar",
+        "wrong_item": "Wrócił inny towar niż kupiony"
+      },
+      "refuseAction": "Odmów zwrotu",
+      "refuseTitle": "Odmów zwrotu pieniędzy",
+      "resolveLabel": "Co zrobiłeś",
+      "resolveLead": ". Pieniądze nie zostaną zwrócone.",
+      "resolveTitle": "Inne rozwiązanie",
+      "save": "Zapisz",
       "sectionTitle": "Odrzuć ten zwrot",
-      "submitting": "Wysyłanie…"
+      "submitting": "Wysyłanie…",
+      "waybillInComment": "Numer przesyłki: {waybill}.",
+      "waybillLabel": "Numer przesyłki",
+      "waybillPlaceholder": "Np. 6325 0012 8812 5590"
     },
     "declineOutcome": {
       "already-declined": {

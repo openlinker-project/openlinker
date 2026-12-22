@@ -320,8 +320,8 @@ describe('ReturnDetailPage', () => {
       // Nothing is sent by opening the dialog — the confirm is the action.
       expect(declineFn).not.toHaveBeenCalled();
 
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      const send = screen.getByRole('button', { name: 'Send decline' });
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      const send = screen.getByRole('button', { name: 'Refuse refund' });
       await user.click(send);
       await user.click(send);
 
@@ -334,16 +334,31 @@ describe('ReturnDetailPage', () => {
       });
     });
 
-    it('should refuse to submit without a rejection code', async () => {
+    it('should refuse to submit without a justification (#4624)', async () => {
       const user = userEvent.setup();
       const declineFn = vi.fn();
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(declineFn).not.toHaveBeenCalled();
-      expect(screen.getByText('Enter the channel’s rejection code.')).toBeInTheDocument();
+      expect(screen.getByText('Tell the buyer why you refuse.')).toBeInTheDocument();
+    });
+
+    it('should send the chosen reason, never a channel code (#4624)', async () => {
+      const user = userEvent.setup();
+      const declineFn = vi.fn().mockResolvedValue({ outcome: 'decline-sent', changeId: 'c', declinedAt: null, refusalReason: null });
+      setup({ declineFn });
+
+      await user.click(await screen.findByRole('button', { name: 'Decline return' }));
+      await user.click(screen.getByLabelText('Return period has ended'));
+      await user.type(screen.getByLabelText('Justification'), 'Sent after 30 days');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
+
+      await waitFor(() => {
+        expect(declineFn).toHaveBeenCalledWith(RETURN_ID, { reason: 'late', comment: 'Sent after 30 days' });
+      });
     });
 
     it('should never display a decline-sent outcome as declined', async () => {
@@ -358,8 +373,8 @@ describe('ReturnDetailPage', () => {
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(await screen.findByText('Decline sent')).toBeInTheDocument();
       expect(
@@ -381,8 +396,8 @@ describe('ReturnDetailPage', () => {
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(await screen.findByText('The channel refused the request')).toBeInTheDocument();
       expect(screen.getByText('Rejection window has closed')).toBeInTheDocument();
@@ -402,14 +417,14 @@ describe('ReturnDetailPage', () => {
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       await waitFor(() => {
         expect(screen.getByText(getMessages('errors').codes.RETURN_NOT_ATTRIBUTED)).toBeInTheDocument();
       });
-      // The dialog stays open so the operator keeps the code they typed.
-      expect(screen.getByLabelText('Channel rejection code')).toBeInTheDocument();
+      // The dialog stays open so the operator keeps what they typed.
+      expect(screen.getByLabelText('Justification')).toHaveValue('Worn collar');
     });
 
     it('should offer Accept on a channel request the channel can approve, naming the channel (#4624)', async () => {

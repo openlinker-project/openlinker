@@ -771,6 +771,10 @@ export class ShopifyOrderSourceAdapter
    */
   async declineReturn(command: ReturnDeclineCommand): Promise<ReturnDeclineResult> {
     const id = toShopifyGid('Return', command.externalReturnId);
+    // OpenLinker's own reason, when no Shopify code was typed (#4624 E4).
+    if (command.reasonCode.trim() === '' && command.reason !== undefined) {
+      command = { ...command, reasonCode: command.reason === 'late' ? 'RETURN_PERIOD_ENDED' : 'OTHER' };
+    }
     const known = this.declineReasonCodes.includes(command.reasonCode);
     if (!known) {
       this.logger.warn(

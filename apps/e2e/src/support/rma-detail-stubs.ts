@@ -29,6 +29,8 @@ export interface DetailFacts {
   money?: 'pending' | 'refunded' | 'triggered';
   refunded?: { amount: string; at: string } | null;
   company?: boolean;
+  /** The correction issued and e-mailed, and the commission claim filed, at this instant. */
+  settledAt?: string;
 }
 
 const RECEIVED = '2026-12-15T10:00:00.000Z';
@@ -99,6 +101,13 @@ function detail(f: DetailFacts): Record<string, unknown> {
         sku: 'OL-ADIDAS-IA4845',
         name: 'Koszulka Adidas Essentials, szara, M',
         moneyState: money,
+        ...(f.settledAt
+          ? {
+              commissionClaimId: 'cc1',
+              commissionClaimStatus: 'IN_PROGRESS',
+              commissionClaimedAt: f.settledAt,
+            }
+          : {}),
       }),
       returnLine({
         id: 'set',
@@ -196,6 +205,7 @@ function order(f: DetailFacts): Record<string, unknown> {
     ...tpl,
     internalOrderId: DETAIL_IDS.order,
     sourceConnectionId: ALLEGRO,
+    buyerTaxId: f.company ? '525-224-84-81' : null,
     orderSnapshot: {
       ...snap,
       id: DETAIL_IDS.order,
@@ -343,11 +353,42 @@ export async function stubDetailReads(page: Page, f: DetailFacts = {}): Promise<
   );
   await page.route(
     (url) => url.pathname.endsWith(`/v1/orders/${DETAIL_IDS.order}/invoice`),
-    (route) => json(route, { message: 'none' }, 404)
+    (route) =>
+      f.settledAt
+        ? json(route, {
+            ...fixture('rma-detail-invoice.json'),
+            id: 'inv-k1',
+            orderId: DETAIL_IDS.order,
+            documentType: 'corrected',
+            status: 'issued',
+            providerInvoiceNumber: 'FV/412/12/2026/K',
+            issuedAt: f.settledAt,
+            failureMode: null,
+            failureCode: null,
+            failureReason: null,
+          })
+        : json(route, { message: 'none' }, 404)
   );
   await page.route(
     (url) => url.pathname.endsWith(`/v1/orders/${DETAIL_IDS.order}/document-emails`),
-    (route) => json(route, [])
+    (route) =>
+      json(
+        route,
+        f.settledAt
+          ? [
+              {
+                id: 'em1',
+                documentKind: 'invoice',
+                documentId: 'inv-k1',
+                sentVia: 'provider',
+                outcome: 'sent',
+                failureReason: null,
+                failureMessage: null,
+                createdAt: f.settledAt,
+              },
+            ]
+          : []
+      )
   );
   await page.route(
     (url) => url.pathname.endsWith(`/v1/buyer-messages/orders/${DETAIL_IDS.order}`),

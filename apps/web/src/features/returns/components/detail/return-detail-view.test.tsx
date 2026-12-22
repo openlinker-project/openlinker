@@ -69,6 +69,13 @@ function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}): vo
 afterEach(cleanup);
 
 describe('ReturnDetailView (#4624)', () => {
+  it('should open the refusal naming the return, its channel and the amount to refund', async () => {
+    const onDecline = vi.fn();
+    render({ onDecline, detail: makeReturnDetail({ orderCurrency: 'PLN', declineAvailability: { supported: true, reason: null } }) });
+    await userEvent.click(screen.getByRole('button', { name: copy.settle.refuse }));
+    expect(onDecline).toHaveBeenCalledWith(expect.stringMatching(/A-4471-Z1, Allegro, .*59[.,]99/));
+  });
+
   it('should total the received units and the delivery, and drop delivery when switched off', async () => {
     render();
     const total = screen.getByText(copy.settle.total).closest('.rv-total') as HTMLElement;

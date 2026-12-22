@@ -233,7 +233,8 @@ export function ReturnDetailPage(): ReactElement {
   const [detailsOpen, setDetailsOpen] = useState(
     location.hash !== '' || new URLSearchParams(location.search).get('details') === '1',
   );
-  const [declineOpen, setDeclineOpen] = useState(false);
+  const [declineOpen, setDeclineOpen] = useState<'refuse' | 'resolve' | null>(null);
+  const [declineSummary, setDeclineSummary] = useState('');
   const [approveOpen, setApproveOpen] = useState(false);
 
   if (query.isLoading) {
@@ -381,17 +382,30 @@ export function ReturnDetailPage(): ReactElement {
         refundsThroughChannel={refundTarget !== null}
         canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
         onOpenDetails={() => setDetailsOpen(true)}
-        onDecline={() => setDeclineOpen(true)}
+        onDecline={(summary) => {
+          setDeclineSummary(summary);
+          setDeclineOpen('refuse');
+        }}
         onApprove={() => setApproveOpen(true)}
-        onOtherResolution={() => setDetailsOpen(true)}
+        onOtherResolution={(summary) => {
+          setDeclineSummary(summary);
+          setDeclineOpen('resolve');
+        }}
       />
       <ReturnDeclineAction
         detail={detail}
         writeAccess={writeAccess}
         placement="header"
         hideTrigger
-        open={declineOpen}
-        onOpenChange={setDeclineOpen}
+        // One dialog, two questions: why the money is refused, or what was done
+        // instead. Keyed so each opens fresh (#4624 E4).
+        key={declineOpen ?? 'closed'}
+        mode={declineOpen ?? 'refuse'}
+        summary={declineSummary}
+        open={declineOpen !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeclineOpen(null);
+        }}
       />
       <AuthorizeReturnDialog
         returnId={detail.id}

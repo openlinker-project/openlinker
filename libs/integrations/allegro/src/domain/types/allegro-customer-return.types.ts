@@ -22,6 +22,8 @@
  * @see docs/plans/analysis/SPIKE-2289-allegro-returns-feed.md
  */
 
+import type { ReturnDeclineReason } from '@openlinker/core/returns';
+
 /** The `[BETA]` media type both customer-return endpoints require. */
 export const ALLEGRO_CUSTOMER_RETURN_MEDIA_TYPE = 'application/vnd.allegro.beta.v1+json';
 
@@ -199,5 +201,21 @@ export type AllegroReturnRejectionCode = (typeof ALLEGRO_RETURN_REJECTION_CODES)
  * so mirroring it here turns a 400 into an immediate, explainable refusal —
  * and core must never learn either constant.
  */
+/**
+ * OpenLinker's neutral decline reason, as Allegro's rejection code (#4624 E4).
+ * Allegro has no code for damaged or used goods; those, and anything else, are
+ * a plain refund rejection with the operator's reason text.
+ */
+export const ALLEGRO_REJECTION_CODE_BY_REASON = {
+  damaged: 'REFUND_REJECTED',
+  wrong_item: 'ITEM_MISMATCH',
+  business_buyer: 'BUSINESS_PURCHASE',
+  late: 'NO_RETURN_RIGHT',
+  other: 'REFUND_REJECTED',
+  replacement_sent: 'NEW_ITEM_SENT',
+  repaired: 'ITEM_FIXED',
+  part_sent: 'MISSING_PART_SENT',
+} as const satisfies Record<ReturnDeclineReason, (typeof ALLEGRO_RETURN_REJECTION_CODES)[number]>;
+
 export const ALLEGRO_RETURN_REJECTION_REASON_REQUIRED_FOR = 'REFUND_REJECTED';
 export const ALLEGRO_RETURN_REJECTION_REASON_MAX_LENGTH = 250;

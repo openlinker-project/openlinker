@@ -61,9 +61,12 @@ interface Props {
   refundsThroughChannel: boolean;
   canWrite: boolean;
   onOpenDetails: () => void;
-  onDecline: () => void;
+  /** Opens the refusal; the argument names the return under the dialog title. */
+  onDecline: (summary: string) => void;
   onApprove: () => void;
-  onOtherResolution: () => void;
+  onOtherResolution: (summary: string) => void;
+  /** Set by the view itself: "{title}, {channel}", the line a dialog opens with. */
+  summary?: string;
 }
 
 type Step = { label: string; meta: string; state: 'done' | 'now' | 'next' };
@@ -107,7 +110,7 @@ export function ReturnDetailView(props: Props): ReactElement {
           {isComplaint ? (
             <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? null} canWrite={props.canWrite} />
           ) : (
-            <NowCard {...props} card={card} channel={channel} />
+            <NowCard {...props} summary={`${title}, ${channel}`} card={card} channel={channel} />
           )}
           {!isComplaint && (view?.reasonLabel || view?.buyerComment) ? (
             <section className="rv-card rv-sec">
@@ -214,7 +217,7 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
         <LineList {...props} />
         {props.canWrite ? (
           <footer className="rv-now__foot rv-now__foot--end">
-            <Button tone="ghost" onClick={props.onDecline}>
+            <Button tone="ghost" onClick={() => props.onDecline(props.summary ?? '')}>
               {copy.request.reject}
             </Button>
             <Button tone="primary" onClick={props.onApprove}>
@@ -471,11 +474,18 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         </span>
         {props.canWrite ? (
           <div className="rv-actions">
-            <Button tone="ghost" onClick={props.onOtherResolution}>
+            <Button tone="ghost" onClick={() => props.onOtherResolution(props.summary ?? '')}>
               {copy.settle.other}
             </Button>
             {detail.declineAvailability.supported ? (
-              <Button tone="ghost" onClick={props.onDecline}>
+              <Button
+                tone="ghost"
+                onClick={() =>
+                  props.onDecline(
+                    total === null || currency === null ? (props.summary ?? '') : `${props.summary ?? ''}, ${formatAmount(total, currency)}`,
+                  )
+                }
+              >
                 {copy.settle.refuse}
               </Button>
             ) : null}

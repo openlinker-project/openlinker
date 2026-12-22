@@ -161,13 +161,46 @@ export const RMA_STATES: readonly RmaState[] = [
     open: (page) => openReceiveUnknown(page),
   },
   { id: 'detail-refund', label: 'Zwrot: rozlicz', phase: 'E2', open: (page) => openDetail(page) },
-  { id: 'detail-company', label: 'Zwrot: kupiła firma', phase: 'E2' },
+  {
+    id: 'detail-company',
+    label: 'Zwrot: kupiła firma',
+    phase: 'E2',
+    open: (page) => openDetail(page, { company: true }),
+  },
   { id: 'detail-exchange', label: 'Zwrot: wymiana na inny rozmiar', phase: 'E5' },
   { id: 'detail-exchange-other', label: 'Zwrot: wymiana na inny produkt', phase: 'E5' },
-  { id: 'detail-refuse', label: 'Zwrot: odmowa', phase: 'E4' },
-  { id: 'detail-resolve', label: 'Zwrot: inne rozwiązanie', phase: 'E4' },
+  {
+    id: 'detail-refuse',
+    label: 'Zwrot: odmowa',
+    phase: 'E4',
+    open: async (page) => {
+      await openDetail(page);
+      await page.getByRole('button', { name: 'Odmów' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  },
+  {
+    id: 'detail-resolve',
+    label: 'Zwrot: inne rozwiązanie',
+    phase: 'E4',
+    open: async (page) => {
+      await openDetail(page);
+      await page.getByRole('button', { name: 'Inne rozwiązanie' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  },
   { id: 'detail-dispute', label: 'Zwrot: w sporze', phase: 'E4' },
-  { id: 'detail-done', label: 'Zwrot: zamknięty', phase: 'E2' },
+  {
+    id: 'detail-done',
+    label: 'Zwrot: zamknięty',
+    phase: 'E2',
+    open: (page) =>
+      openDetail(page, {
+        money: 'refunded',
+        refunded: { amount: '197.99', at: '2026-12-16T10:00:00.000Z' },
+        settledAt: '2026-12-16T10:00:00.000Z',
+      }),
+  },
   { id: 'complaint', label: 'Reklamacja: decyzja', phase: 'E4' },
   { id: 'claim-allegro', label: 'Reklamacja Allegro: czy towar wraca', phase: 'E4' },
   { id: 'claim-allegro-decide', label: 'Reklamacja Allegro: decyzja', phase: 'E4' },

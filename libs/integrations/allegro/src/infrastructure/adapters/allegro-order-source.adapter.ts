@@ -128,6 +128,7 @@ import { deriveAllegroPaymentStatus, isAllegroCheckoutSettled } from './allegro-
 import {
   ALLEGRO_CUSTOMER_RETURN_MEDIA_TYPE,
   ALLEGRO_CUSTOMER_RETURN_TERMINAL_STATUSES,
+  ALLEGRO_REJECTION_CODE_BY_REASON,
   ALLEGRO_RETURN_REJECTION_CODES,
   ALLEGRO_RETURN_REJECTION_REASON_MAX_LENGTH,
   ALLEGRO_RETURN_REJECTION_REASON_REQUIRED_FOR,
@@ -1037,7 +1038,9 @@ export class AllegroOrderSourceAdapter
    * Allegro's would attribute a local validation fault to the marketplace.
    */
   private requireRejectionCode(command: ReturnDeclineCommand): string {
-    const code = command.reasonCode?.trim() ?? '';
+    const typed = command.reasonCode?.trim() ?? '';
+    const code =
+      typed === '' && command.reason !== undefined ? ALLEGRO_REJECTION_CODE_BY_REASON[command.reason] : typed;
     if (!(ALLEGRO_RETURN_REJECTION_CODES as readonly string[]).includes(code)) {
       throw new ReturnDeclineInvalidRequestError(
         command.externalReturnId,

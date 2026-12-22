@@ -53,7 +53,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
       {done ? (
         <section className="rv-card rv-now rv-now--done">
           <h2>Zwrot zamknięty</h2>
-          <p>Zwrócono 197,99 zł w Allegro, 16.12. Korekta <a className="rv-link" href="#po-zmianie">FV/412/12/2026/K</a> wysłana e-mailem 16.12. Wniosek o zwrot prowizji 14,27 zł złożony 16.12.</p>
+          <p>Zwrócono 197,99 zł, 16.12. Korekta FV/412/12/2026/K wysłana e-mailem 16.12. Wniosek o zwrot prowizji złożony 16.12.</p>
         </section>
       ) : (
         <section className="rv-card rv-now" aria-labelledby="rv-now-title">
@@ -170,25 +170,6 @@ function Thread({ messages, channel }: { messages: { who: string; when: string; 
   );
 }
 
-function Attachments(): ReactElement {
-  const [on, setOn] = useState<Record<string, boolean>>({ [RETURN.photos[0].src]: true, [RETURN.photos[1].src]: true });
-  return (
-    <fieldset className="rv-choice">
-      <legend>Załączniki</legend>
-      <ul className="rv-attach">
-        {RETURN.photos.map((p) => (
-          <li key={p.src}>
-            <label data-on={on[p.src] || undefined}>
-              <input type="checkbox" checked={!!on[p.src]} onChange={(e) => setOn({ ...on, [p.src]: e.target.checked })} aria-label={p.alt} />
-              <img src={p.src} alt="" />
-            </label>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
-  );
-}
-
 function RefuseDialog({ open, onClose }: { open: boolean; onClose: () => void }): ReactElement {
   const [reason, setReason] = useState<string>(REFUSE_REASONS[0]);
   return (
@@ -199,9 +180,8 @@ function RefuseDialog({ open, onClose }: { open: boolean; onClose: () => void })
         <Choice name="refuse" label="Powód" options={REFUSE_REASONS.map((r) => ({ value: r, label: r }))} value={reason} onChange={setReason} cols={1} />
         <label className="rv-field">
           <span>Uzasadnienie</span>
-          <Textarea rows={3} defaultValue="Koszulka ma ślady noszenia na kołnierzu. Zdjęcia w załączniku." />
+          <Textarea rows={3} />
         </label>
-        <Attachments />
         <DialogFooter>
           <Button tone="ghost" onClick={onClose}>Anuluj</Button>
           <Button tone="danger" onClick={onClose}>Odmów zwrotu</Button>
@@ -226,8 +206,8 @@ function ResolveDialog({ open, onClose }: { open: boolean; onClose: () => void }
           </label>
         )}
         <label className="rv-field">
-          <span>Wiadomość do kupującej</span>
-          <Textarea rows={3} defaultValue="Wysłaliśmy koszulkę w rozmiarze L." />
+          <span>Wiadomość do kupującego</span>
+          <Textarea rows={3} />
         </label>
         <DialogFooter>
           <Button tone="ghost" onClick={onClose}>Anuluj</Button>

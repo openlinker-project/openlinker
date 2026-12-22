@@ -416,7 +416,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         {
           method: 'POST',
           body: JSON.stringify({
-            reasonCode: input.reasonCode,
+            reason: input.reason,
             // Omitted rather than sent as an empty string: the backend treats
             // the field as optional and the adapter decides whether a code
             // requires one, so an empty string would be a comment the operator

@@ -93,8 +93,10 @@ export type {
 // `return-decline-unsupported.error.ts`).
 export type {
   ReturnDeclineCommand,
+  ReturnDeclineReason,
   ReturnDeclineResult,
 } from './domain/types/return-decline.types';
+export { ReturnDeclineReasonValues } from './domain/types/return-decline.types';
 export { ReturnDeclineUnsupportedError } from './domain/exceptions/return-decline-unsupported.error';
 export { ReturnDeclineRejectedBySourceError } from './domain/exceptions/return-decline-rejected-by-source.error';
 export type {

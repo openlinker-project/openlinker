@@ -732,13 +732,21 @@ export const DECLINE_RETURN_OUTCOME_VALUES = [
 ] as const;
 export type DeclineReturnOutcome = (typeof DECLINE_RETURN_OUTCOME_VALUES)[number];
 
+export const ReturnDeclineReasonValues = [
+  'damaged',
+  'wrong_item',
+  'business_buyer',
+  'late',
+  'other',
+  'replacement_sent',
+  'repaired',
+  'part_sent',
+] as const;
+/** OpenLinker's own reason; the channel's adapter turns it into its code (#4624 E4). */
+export type ReturnDeclineReason = (typeof ReturnDeclineReasonValues)[number];
+
 export interface DeclineReturnInput {
-  /**
-   * The SOURCE's own rejection code, opaque to OpenLinker. No endpoint
-   * publishes the accepted vocabulary, so this is operator-entered and the
-   * adapter's refusal — which names what it accepts — is the feedback loop.
-   */
-  reasonCode: string;
+  reason: ReturnDeclineReason;
   comment?: string;
 }
 

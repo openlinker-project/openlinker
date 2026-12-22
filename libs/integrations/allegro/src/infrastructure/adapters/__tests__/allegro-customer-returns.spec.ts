@@ -556,6 +556,26 @@ describe('AllegroOrderSourceAdapter — ReturnDecliner (#2333)', () => {
     expect(result.rawStatus).toBe('REJECTED');
   });
 
+  it.each([
+    ['late', 'NO_RETURN_RIGHT'],
+    ['wrong_item', 'ITEM_MISMATCH'],
+    ['replacement_sent', 'NEW_ITEM_SENT'],
+  ] as const)('should send %s as the Allegro code %s when no code was typed (#4624)', async (reason, code) => {
+    httpClient.post.mockResolvedValue({
+      data: wireReturn({ rejection: { code, createdAt: '2026-01-11T09:36:57.00Z' } }),
+      status: 200,
+      headers: {},
+    });
+
+    await adapter.declineReturn({ externalReturnId: 'r-1', reasonCode: '', reason, comment: null });
+
+    expect(httpClient.post).toHaveBeenCalledWith(
+      '/order/customer-returns/r-1/rejection',
+      { rejection: { code } },
+      expect.anything()
+    );
+  });
+
   it('should omit reason for a code that does not require one', async () => {
     httpClient.post.mockResolvedValue({
       data: wireReturn({
