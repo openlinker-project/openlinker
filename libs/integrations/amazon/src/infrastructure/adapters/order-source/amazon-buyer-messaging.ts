@@ -102,7 +102,7 @@ export class AmazonBuyerMessaging {
       );
     } catch (error) {
       if (error instanceof AmazonApiError && error.statusCode >= 400 && error.statusCode < 500) {
-        throw new BuyerMessageRefusedError('channel-refused', error.detail ?? error.message);
+        throw new BuyerMessageRefusedError('channel-refused', error.detail ?? null);
       }
       throw error;
     }

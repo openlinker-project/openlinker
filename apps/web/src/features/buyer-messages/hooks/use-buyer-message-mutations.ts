@@ -7,7 +7,7 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { buyerMessagesQueryKeys } from '../api/buyer-messages.query-keys';
-import type { BuyerReplyResponse } from '../api/buyer-messages.types';
+import type { BuyerReplyResponse, OpenedBuyerThread } from '../api/buyer-messages.types';
 
 export function useReplyToBuyerMutation(
   threadId: string,
@@ -39,6 +39,11 @@ export function useMarkBuyerThreadReadMutation(
   return useMutation({
     mutationFn: () => api.buyerMessages.markThreadRead(threadId),
     onSuccess: async () => {
+      // Patched, not refetched: reading a thread again costs a channel request.
+      queryClient.setQueryData<OpenedBuyerThread>(
+        buyerMessagesQueryKeys.thread(threadId),
+        (opened) => opened && { ...opened, record: { ...opened.record, unread: false } }
+      );
       await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
       if (internalOrderId) {
         await queryClient.invalidateQueries({

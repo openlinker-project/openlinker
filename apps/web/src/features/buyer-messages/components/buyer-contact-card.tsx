@@ -149,10 +149,13 @@ export function BuyerThreadPanel({
   thread,
   caps,
   channel,
+  openedByOperator,
 }: {
   thread: BuyerThread;
   caps: BuyerContactCapabilities;
   channel: string;
+  /** True only after an operator's own action on this thread; a thread the page picked stays unread. */
+  openedByOperator: boolean;
 }): ReactElement {
   const copy = useCopy();
   const format = useFormat();
@@ -166,8 +169,8 @@ export function BuyerThreadPanel({
   const unreadOnOpen = thread.unread && opened.data?.record.unread === true;
   const askedToMark = markRead.isPending || markRead.isSuccess || markRead.isError;
   useEffect(() => {
-    if (canWrite && unreadOnOpen && !askedToMark) markReadMutate();
-  }, [canWrite, unreadOnOpen, askedToMark, markReadMutate]);
+    if (openedByOperator && canWrite && unreadOnOpen && !askedToMark) markReadMutate();
+  }, [openedByOperator, canWrite, unreadOnOpen, askedToMark, markReadMutate]);
 
   if (opened.isPending) return <Skeleton />;
   if (opened.isError) {
@@ -372,7 +375,21 @@ export function BuyerContactCard({
           </Select>
         )}
         {thread ? (
-          <BuyerThreadPanel key={thread.id} thread={thread} caps={caps} channel={channel} />
+          // The card picks a thread by itself, so showing it is not opening it. A click
+          // or focus in the conversation is, and it also pins that thread.
+          <div
+            key={thread.id}
+            className="bm-stack"
+            onClickCapture={() => setChosen(thread.id)}
+            onFocusCapture={() => setChosen(thread.id)}
+          >
+            <BuyerThreadPanel
+              thread={thread}
+              caps={caps}
+              channel={channel}
+              openedByOperator={thread.id === chosen}
+            />
+          </div>
         ) : (
           <p className="bm-quiet bm-small">{copy.noThreads}</p>
         )}
@@ -450,12 +467,14 @@ export function BuyerThreadCard({
   caps,
   channel,
   orderLabel,
+  openedByOperator,
 }: {
   thread: BuyerThread;
   caps: BuyerContactCapabilities;
   channel: string;
   /** The order number to link to, when the thread belongs to an order OpenLinker knows. */
   orderLabel: string | null;
+  openedByOperator: boolean;
 }): ReactElement {
   const copy = useCopy();
   return (
@@ -483,7 +502,13 @@ export function BuyerThreadCard({
           {interpolate(copy.reauthTitle, { channel, account: caps.connectionName })}
         </p>
       ) : (
-        <BuyerThreadPanel key={thread.id} thread={thread} caps={caps} channel={channel} />
+        <BuyerThreadPanel
+          key={thread.id}
+          thread={thread}
+          caps={caps}
+          channel={channel}
+          openedByOperator={openedByOperator}
+        />
       )}
     </section>
   );

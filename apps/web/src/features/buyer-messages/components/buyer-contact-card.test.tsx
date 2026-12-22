@@ -190,13 +190,23 @@ describe('BuyerContactCard (#3609)', () => {
     );
   });
 
-  it('should mark an unread thread read once when an operator opens it', async () => {
+  it('should mark a thread read once, only after the operator acts on it', async () => {
     const markThreadRead = vi.fn().mockResolvedValue(undefined);
-    render(contact({ threads: [thread] }), { markThreadRead });
+    const other = { ...thread, id: 't-2', subject: 'Second' };
+    render(contact({ threads: [thread, other] }), {
+      markThreadRead,
+      openThread: vi.fn((id: string) =>
+        Promise.resolve({ ...opened, record: id === 't-2' ? other : thread })
+      ),
+    });
 
-    await waitFor(() => expect(markThreadRead).toHaveBeenCalledWith('t-1'));
-    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
-    expect(markThreadRead).toHaveBeenCalledTimes(1);
+    const reply = await screen.findByLabelText('Reply');
+    expect(markThreadRead).not.toHaveBeenCalled();
+
+    fireEvent.focus(reply);
+    await waitFor(() => expect(markThreadRead).toHaveBeenCalled());
+    fireEvent.click(reply);
+    expect(markThreadRead.mock.calls).toEqual([['t-1']]);
   });
 
   it('should never mark a thread read for a viewer', async () => {
@@ -205,6 +215,7 @@ describe('BuyerContactCard (#3609)', () => {
 
     expect(await screen.findByText('Czy mogę dopisać drugą paczkę?')).toBeInTheDocument();
     expect(screen.getByLabelText('Reply')).toBeDisabled();
+    fireEvent.click(screen.getByText('Czy mogę dopisać drugą paczkę?'));
     expect(markThreadRead).not.toHaveBeenCalled();
   });
 
@@ -217,6 +228,7 @@ describe('BuyerContactCard (#3609)', () => {
     });
 
     await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    fireEvent.click(screen.getByLabelText('Reply'));
     expect(markThreadRead).not.toHaveBeenCalled();
   });
 

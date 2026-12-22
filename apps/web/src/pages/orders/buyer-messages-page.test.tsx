@@ -67,7 +67,11 @@ type InboxMock = Mock<BuyerMessagesApi['inbox']>;
 const inboxReturning = (p: BuyerInboxPage): InboxMock =>
   vi.fn<BuyerMessagesApi['inbox']>().mockResolvedValue(p);
 
-function render(route: string, inbox: InboxMock): Mock {
+function render(
+  route: string,
+  inbox: InboxMock,
+  extra: Partial<BuyerMessagesApi> = {}
+): Mock {
   const opened = (id: string): OpenedBuyerThread => ({
     record: thread(id, id),
     messages: [],
@@ -75,7 +79,7 @@ function render(route: string, inbox: InboxMock): Mock {
     bodiesNotStored: false,
   });
   const openThread = vi.fn().mockImplementation((id: string) => Promise.resolve(opened(id)));
-  const apiClient = createMockApiClient({ buyerMessages: { inbox, openThread } });
+  const apiClient = createMockApiClient({ buyerMessages: { inbox, openThread, ...extra } });
   renderWithProviders(<BuyerMessagesPage />, {
     apiClient,
     route,
@@ -103,6 +107,50 @@ describe('BuyerMessagesPage (#3609)', () => {
     expect(openThread).not.toHaveBeenCalledWith('t-1');
     expect(screen.getByRole('button', { name: /New/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Channel')).toHaveValue('conn-1');
+  });
+
+  it('should mark read only the thread the operator clicked, and keep it open', async () => {
+    const unread = (id: string): BuyerInboxPage['items'][number] => ({
+      ...thread(id, id),
+      unread: true,
+    });
+    let left = [unread('t-1'), unread('t-2')];
+    const inbox = vi
+      .fn<BuyerMessagesApi['inbox']>()
+      .mockImplementation(() => Promise.resolve(page(left)));
+    const markThreadRead = vi.fn((id: string) => {
+      left = left.filter((t) => t.id !== id);
+      return Promise.resolve();
+    });
+    const openThread = vi.fn((id: string) =>
+      Promise.resolve({
+        record: unread(id),
+        messages: [
+          {
+            externalMessageId: `m-${id}`,
+            author: 'buyer' as const,
+            text: `text ${id}`,
+            createdAt: '2026-12-14T09:00:00.000Z',
+            attachments: [],
+          },
+        ],
+        replyLimits: null,
+        bodiesNotStored: false,
+      })
+    );
+    render('/?filter=unread', inbox, { openThread, markThreadRead });
+
+    // The first thread is shown as a preview, and nothing is marked.
+    expect(await screen.findByText('text t-1')).toBeInTheDocument();
+    expect(markThreadRead).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByTestId('inbox-row')[0]);
+    await waitFor(() => expect(screen.getAllByTestId('inbox-row')).toHaveLength(1));
+
+    // t-1 left the Unread list but stays open; t-2 was never opened.
+    expect(screen.getByText('text t-1')).toBeInTheDocument();
+    expect(openThread).not.toHaveBeenCalledWith('t-2');
+    expect(markThreadRead.mock.calls).toEqual([['t-1']]);
   });
 
   it('should ask for the next page by offset', async () => {

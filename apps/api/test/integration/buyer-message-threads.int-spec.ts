@@ -29,7 +29,7 @@ interface ThreadRepository {
   findByOrder(internalOrderId: string): Promise<BuyerThreadRecord[]>;
   markRead(id: string, userId: string | null, at: Date): Promise<void>;
   countUnreadForOrder(internalOrderId: string): Promise<number>;
-  findOrphanOrderIds(connectionId: string, since: Date, limit: number): Promise<string[]>;
+  findOrphanOrderIds(connectionId: string, since: Date, limit: number, after: string): Promise<string[]>;
   linkOrder(connectionId: string, externalOrderId: string, internalOrderId: string): Promise<number>;
 }
 
@@ -116,10 +116,11 @@ describe('Buyer message threads (integration)', () => {
     await repository.upsertFromSource(input({ externalThreadId: 'o1', internalOrderId: null, externalOrderId: 'ext-9' }));
     await repository.upsertFromSource(input({ externalThreadId: 'o2', internalOrderId: null, externalOrderId: 'ext-9' }));
 
-    expect(await repository.findOrphanOrderIds(CONNECTION_ID, new Date('2026-01-01'), 10)).toEqual(['ext-9']);
+    expect(await repository.findOrphanOrderIds(CONNECTION_ID, new Date('2026-01-01'), 10, '')).toEqual(['ext-9']);
+    expect(await repository.findOrphanOrderIds(CONNECTION_ID, new Date('2026-01-01'), 10, 'ext-9')).toEqual([]);
     expect(await repository.linkOrder(CONNECTION_ID, 'ext-9', 'ol_order_9')).toBe(2);
     expect(await repository.linkOrder(CONNECTION_ID, 'ext-9', 'ol_order_9')).toBe(0);
     expect((await repository.findByOrder('ol_order_9')).length).toBe(2);
-    expect(await repository.findOrphanOrderIds(CONNECTION_ID, new Date('2026-01-01'), 10)).toEqual([]);
+    expect(await repository.findOrphanOrderIds(CONNECTION_ID, new Date('2026-01-01'), 10, '')).toEqual([]);
   });
 });

@@ -358,7 +358,7 @@ export class AllegroBuyerMessaging {
         error.statusCode < 500
       ) {
         const e = error.allegroErrors?.[0];
-        throw new BuyerMessageRefusedError('channel-refused', e?.userMessage || e?.message || error.message);
+        throw new BuyerMessageRefusedError('channel-refused', e?.userMessage || e?.message || null);
       }
       throw error;
     }

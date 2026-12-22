@@ -572,7 +572,7 @@ export class ShoperOrderSourceAdapter
       await this.client.put(`/orders/${this.orderIdOf(input.externalOrderId)}`, { notes_pub: input.text });
     } catch (error) {
       if (error instanceof ShoperApiError && error.statusCode >= 400 && error.statusCode < 500) {
-        throw new BuyerMessageRefusedError('channel-refused', error.message);
+        throw new BuyerMessageRefusedError('channel-refused', error.errorDescription ?? null);
       }
       throw error;
     }

@@ -77,6 +77,7 @@ import {
   BUYER_MESSAGES_ACCESS_MISSING_KEY,
   BUYER_MESSAGES_LAST_CHECKED_KEY,
   BUYER_MESSAGES_POLL_JOB_TYPE,
+  BUYER_MESSAGES_ORPHAN_AFTER_KEY,
   BUYER_MESSAGES_SWEEP_KEY,
   BUYER_MESSAGES_WATERMARK_KEY,
 } from '../../domain/types/buyer-message.types';
@@ -130,6 +131,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     let cursor: string | null = sweep.cursor;
     let seen = 0;
     let completed = false;
+    let refreshError: unknown = null;
     try {
       for (let page = 0; page < (options.maxPages ?? DEFAULT_MAX_PAGES); page++) {
         const out = await adapter.listBuyerThreads({
@@ -164,9 +166,21 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       }
       throw error;
     } finally {
-      // Every upsert that landed counts, even when a later page failed.
-      for (const orderId of touched) await this.refreshOrderUnread(orderId);
+      // Every upsert that landed counts, even when a later page failed. A refresh
+      // that fails is only logged here, so it cannot replace the sweep's error.
+      for (const orderId of touched) {
+        try {
+          await this.refreshOrderUnread(orderId);
+        } catch (error) {
+          refreshError ??= error;
+          this.logger.warn(
+            `Unread count of order ${orderId} was not refreshed: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
     }
+    // The sweep went well but a count is stale: fail the job, not report it as ok.
+    if (refreshError) throw refreshError;
     await this.cursors.advanceCursor(connectionId, BUYER_MESSAGES_ACCESS_MISSING_KEY, '');
     await this.cursors.advanceCursor(
       connectionId,
@@ -468,10 +482,14 @@ export class BuyerMessagesService implements IBuyerMessagesService {
 
   /** Link orphan threads whose order has been imported since. Adds the linked orders to `touched`. */
   private async linkOrphans(connectionId: string, touched: Set<string>): Promise<number> {
+    // Walks all orphans a batch per poll, then starts over, so orders that are
+    // never imported cannot keep the others out of the batch.
+    const after = (await this.cursors.getCursor(connectionId, BUYER_MESSAGES_ORPHAN_AFTER_KEY)) ?? '';
     const externalOrderIds = await this.threads.findOrphanOrderIds(
       connectionId,
       new Date(Date.now() - ORPHAN_LINK_WINDOW_MS),
-      ORPHAN_LINK_LIMIT
+      ORPHAN_LINK_LIMIT,
+      after
     );
     let linked = 0;
     for (const externalOrderId of externalOrderIds) {
@@ -483,6 +501,11 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       if (!internalOrderId) continue;
       linked += await this.threads.linkOrder(connectionId, externalOrderId, internalOrderId);
       touched.add(internalOrderId);
+    }
+    const next =
+      externalOrderIds.length < ORPHAN_LINK_LIMIT ? '' : externalOrderIds[externalOrderIds.length - 1];
+    if (next !== after) {
+      await this.cursors.advanceCursor(connectionId, BUYER_MESSAGES_ORPHAN_AFTER_KEY, next);
     }
     return linked;
   }

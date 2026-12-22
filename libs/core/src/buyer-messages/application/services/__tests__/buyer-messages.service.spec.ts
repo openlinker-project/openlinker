@@ -18,6 +18,7 @@ import {
 } from '../../../domain/exceptions/buyer-message-refused.error';
 import type { BuyerMessageThreadRepositoryPort } from '../../../domain/ports/buyer-message-thread-repository.port';
 import {
+  BUYER_MESSAGES_ORPHAN_AFTER_KEY,
   BUYER_MESSAGES_SWEEP_KEY,
   BUYER_MESSAGES_WATERMARK_KEY,
   type BuyerThreadFeedInput,
@@ -201,6 +202,39 @@ describe('BuyerMessagesService', () => {
       // The first page's progress is kept for the next poll.
       const saved = JSON.parse(cursors.get(BUYER_MESSAGES_SWEEP_KEY) as string) as { cursor: string };
       expect(saved.cursor).toBe(JSON.stringify({ offset: 1 }));
+    });
+
+    it('should keep the sweep error, and refresh the other orders, when a refresh fails too', async () => {
+      adapter.listBuyerThreads
+        .mockResolvedValueOnce({ threads: [incoming('1'), incoming('2')], nextCursor: JSON.stringify({ offset: 2 }) })
+        .mockRejectedValueOnce(new Error('HTTP 503'));
+      orderRecords.setUnreadBuyerMessages.mockRejectedValueOnce(new Error('db'));
+
+      await expect(service.pollConnection('conn-1')).rejects.toThrow('HTTP 503');
+
+      expect(orderRecords.setUnreadBuyerMessages).toHaveBeenCalledWith('ol_order_ext-2', 1);
+    });
+
+    it('should fail a finished sweep whose unread count could not be refreshed', async () => {
+      feed(1);
+      orderRecords.setUnreadBuyerMessages.mockRejectedValueOnce(new Error('db'));
+
+      await expect(service.pollConnection('conn-1')).rejects.toThrow('db');
+      expect(cursors.get(BUYER_MESSAGES_WATERMARK_KEY)).toBeUndefined();
+    });
+
+    it('should walk past orphans that never link, then start over', async () => {
+      feed(0);
+      identifierMapping.getInternalId.mockResolvedValue(null);
+      const full = Array.from({ length: 50 }, (_, i) => `ext-${String(i).padStart(2, '0')}`);
+      threads.findOrphanOrderIds.mockResolvedValueOnce(full).mockResolvedValueOnce(['ext-50']);
+
+      await service.pollConnection('conn-1');
+      expect(cursors.get(BUYER_MESSAGES_ORPHAN_AFTER_KEY)).toBe('ext-49');
+
+      await service.pollConnection('conn-1');
+      expect(threads.findOrphanOrderIds).toHaveBeenLastCalledWith('conn-1', expect.any(Date), 50, 'ext-49');
+      expect(cursors.get(BUYER_MESSAGES_ORPHAN_AFTER_KEY)).toBe('');
     });
 
     it('should link orphan threads whose order has been imported since', async () => {
