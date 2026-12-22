@@ -392,10 +392,7 @@ export {
   ATTENTION_WORTHY_RETURN_SEGMENTS,
   isReturnSegment,
 } from './domain/types/return-segment.types';
-export type {
-  ReturnSegment,
-  ReturnSegmentCounts,
-} from './domain/types/return-segment.types';
+export type { ReturnSegment, ReturnSegmentCounts } from './domain/types/return-segment.types';
 
 // Gift decisions on a return (#3943, gifts spec section 9).
 export * from './domain/types/return-gift-decision.types';
@@ -403,7 +400,10 @@ export type { IReturnGiftDecisionService } from './application/services/return-g
 export { ReturnGiftDecisionInvalidError } from './domain/exceptions/return-gift-decision-invalid.error';
 // Return photos (#4624 E3).
 export * from './domain/types/return-photo.types';
-export type { IReturnPhotoService, AddReturnLinePhotoInput } from './application/services/return-photo.service.interface';
+export type {
+  IReturnPhotoService,
+  AddReturnLinePhotoInput,
+} from './application/services/return-photo.service.interface';
 export { ReturnPhotoRefusedError } from './domain/exceptions/return-photo-refused.error';
 export * from './domain/types/return-complaint.types';
 export type {
@@ -417,3 +417,17 @@ export {
   ComplaintRefusedReasonValues,
   type ComplaintRefusedReason,
 } from './domain/exceptions/complaint-refused.error';
+// Settling a return as an exchange (#4624 E5).
+export type {
+  CreateReturnExchangeInput,
+  IReturnExchangeService,
+  ResolveReturnExchangeInput,
+  ReturnExchangeOrderReader,
+  ReturnExchangeResult,
+} from './application/services/return-exchange.service.interface';
+export {
+  ReturnExchangeInDoubtReasonValues,
+  ReturnExchangeRefusedError,
+  ReturnExchangeRefusedReasonValues,
+  type ReturnExchangeRefusedReason,
+} from './domain/exceptions/return-exchange-refused.error';

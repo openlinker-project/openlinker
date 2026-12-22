@@ -129,6 +129,7 @@ export const ApiErrorCodeValues = [
   'INVOICE_ISSUE_REJECTED',
   /** Issuing failed for a reason the log records. params: `correlationId`. */
   'INVOICE_ISSUE_FAILED',
+  /** The provider has not confirmed the document; it may exist. Repeating the request asks the provider first. No params. */
   'INVOICE_ISSUE_IN_DOUBT',
   /** The document was not fully issued. params: `invoiceId`, `missing` (`provider-invoice-id`, `document-number`). */
   'INVOICE_NOT_FULLY_ISSUED',
@@ -851,14 +852,19 @@ export const ApiErrorCodeValues = [
   'RETURN_RESTOCK_ATTESTATION_INVALID',
   /** The return cannot be authorized. params: `reason`. */
   'RETURN_AUTHORIZE_REFUSED',
+  /** The complaint answer is refused. params: `reason` (`not-a-complaint`, `not-attributed`, `already-decided`, `partial-refund-amount-required`, `channel-unsupported`, `channel-refused`, `partial-refund-currency-unknown`, `partial-refund-currency-mismatch`). */
   'RETURN_COMPLAINT_REFUSED',
   /** The channel call failed in a way that may still have delivered the decision; the decision is kept. params: `reason`. */
   'RETURN_COMPLAINT_IN_DOUBT',
+  /** The exchange is refused; no replacement order exists. params: `reason` (`already-exchanged`, `already-refunded`, `declined`, `cancelled`, `not-attributed`, `order-unavailable`, `product-without-price`, `returned-value-unknown`, `replacement-dearer`, `shop-cannot-create-orders`, `shop-refused`, `not-in-doubt`, `resolve-invalid`). */
   'RETURN_EXCHANGE_REFUSED',
-  /** The replacement order may exist in the shop; the exchange stays claimed. params: `reason`, `externalOrderId` when known. */
+  /** The replacement order may exist in the shop; the exchange stays claimed until `POST /returns/:id/exchange/resolve`. params: `reason` (`shop-in-doubt`, `record-failed`), `externalOrderId` when known. */
   'RETURN_EXCHANGE_IN_DOUBT',
+  /** No return label was bought. params: `reason` (`not-attributed`, `order-unavailable`, `buyer-contact-missing`, `carrier-unsupported`). */
   'RETURN_LABEL_REFUSED',
+  /** No such photo on this return. No params. */
   'RETURN_PHOTO_NOT_FOUND',
+  /** The photo is refused. params: `reason` (`no-file`, `too-many`, `too-large`, `unsupported-type`, `empty`). */
   'RETURN_PHOTO_REFUSED',
   /** The return cannot be matched to this order. params: `reason`. */
   'RETURN_MATCH_REFUSED',

@@ -501,14 +501,12 @@ describe('ReturnRefundService', () => {
 
   describe('settleFromSource - the channel settled the whole return (#3449)', () => {
     beforeEach(() => {
-      repository.findById = jest
-        .fn()
-        .mockResolvedValue(
-          Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
-            lines: [buildLine()],
-            declinedAt: null,
-          })
-        );
+      repository.findById = jest.fn().mockResolvedValue(
+        Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+          lines: [buildLine()],
+          declinedAt: null,
+        })
+      );
     });
 
     it('should move every line to refunded with the channel instant, including an attempt OpenLinker sent', async () => {
@@ -556,6 +554,8 @@ describe('ReturnRefundService', () => {
       return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
         lines,
         declinedAt,
+        // Opened before the refund, so the refund can be the one that answers it.
+        createdAt: new Date('2026-08-01T00:00:00.000Z'),
       }) as ReturnRecord;
     }
 
@@ -648,9 +648,10 @@ describe('ReturnRefundService', () => {
         );
     }
 
+    // Made after R1 (12-01) opened and before R2 (12-10) did.
     const OLD_REFUND = {
       externalRefundId: 'wc-77',
-      occurredAt: PROVIDER_INSTANT,
+      occurredAt: new Date('2026-12-05T00:00:00.000Z'),
       lines: [{ sourceOrderLineId: 'li-A', quantity: 1 }],
     };
 
@@ -691,7 +692,11 @@ describe('ReturnRefundService', () => {
 
       const moved = await service.settleChannelRefunds(ORDER_ID, [
         OLD_REFUND,
-        { ...OLD_REFUND, externalRefundId: 'wc-78' },
+        {
+          ...OLD_REFUND,
+          externalRefundId: 'wc-78',
+          occurredAt: new Date('2026-12-11T00:00:00.000Z'),
+        },
       ]);
 
       expect(moved).toBe(1);
@@ -702,6 +707,24 @@ describe('ReturnRefundService', () => {
         'refunded',
         expect.any(Array)
       );
+    });
+
+    it('should not settle a return when the only refund was made before the return opened', async () => {
+      // An earlier partial cancellation refunded a unit of line A; R2 came later.
+      serve([returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should settle a return synced late when the source says it opened before the refund', async () => {
+      const lateSynced = Object.assign(
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+        { openedAt: new Date('2026-12-02') }
+      );
+      serve([lateSynced]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(1);
     });
 
     it('should not settle a 3-unit return line when the channel refunded 1 unit of it', async () => {
@@ -797,12 +820,15 @@ describe('ReturnRefundService', () => {
       repository.findById = jest.fn().mockResolvedValue(record);
       repository.recordCommissionClaim = jest.fn();
       integrations.getCapabilityAdapter = jest.fn().mockResolvedValue({
-        claimCommissionRefund: jest.fn().mockRejectedValue(new Error('503')),
+        claimCommissionRefund: jest
+          .fn()
+          .mockRejectedValue(new Error('HTTP 503 https://api.allegro.pl.allegrosandbox.pl/x')),
       });
 
       const result = await service.claimCommissionRefunds(RETURN_ID);
 
-      expect(result.lines[0]).toMatchObject({ outcome: 'unknown', message: '503' });
+      expect(result.lines[0]?.outcome).toBe('unknown');
+      expect(result.lines[0]?.message).not.toContain('allegrosandbox');
       expect(repository.recordCommissionClaim).not.toHaveBeenCalled();
       expect(lock.release).toHaveBeenCalled();
     });

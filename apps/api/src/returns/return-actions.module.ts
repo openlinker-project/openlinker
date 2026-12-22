@@ -21,9 +21,7 @@ import { Module } from '@nestjs/common';
 import { OrdersModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
 import { ShippingModule } from '@openlinker/core/shipping';
-import { IntegrationsModule } from '../integrations/integrations.module';
 import { ReturnsModule } from '@openlinker/core/returns';
-import { SyncModule } from '@openlinker/core/sync';
 import { ReturnActionsController } from './http/return-actions.controller';
 import { ReturnGiftsController } from './http/return-gifts.controller';
 import { ReturnWritesController } from './http/return-writes.controller';
@@ -49,10 +47,6 @@ import { ReturnPhotosController } from './http/return-photos.controller';
     ProductsModule,
     // #4624 E5: the buyer's return label (core `ShippingModule`, acyclic here).
     ShippingModule,
-    // #4624 E5: the exchange creates its replacement order through the shop adapter.
-    IntegrationsModule,
-    // #4624 E5: the shop plugin's retry classifier tells a definite refusal from an in-doubt create.
-    SyncModule,
   ],
   controllers: [
     ReturnActionsController,

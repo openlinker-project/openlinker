@@ -33,4 +33,23 @@ describe('toShopifyRefundObservations (#4624 E7)', () => {
     expect(result[0]).not.toHaveProperty('lines');
     expect(result[0]?.occurredAt).toBeNull();
   });
+
+  it('should carry the refunded units per line when Shopify states a quantity', () => {
+    const [obs] = toShopifyRefundObservations([
+      {
+        id: 'gid://shopify/Refund/9',
+        totalRefundedSet: { shopMoney: { amount: '10.00', currencyCode: 'PLN' } },
+        refundLineItems: {
+          nodes: [
+            { quantity: 1, lineItem: { id: 'gid://shopify/LineItem/501' } },
+            { quantity: 0, lineItem: { id: 'gid://shopify/LineItem/502' } },
+          ],
+        },
+      },
+    ]);
+    expect(obs?.lines).toEqual([
+      { sourceOrderLineId: '501', quantity: 1 },
+      { sourceOrderLineId: '502' },
+    ]);
+  });
 });

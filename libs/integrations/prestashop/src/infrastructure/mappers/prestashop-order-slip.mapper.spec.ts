@@ -1,7 +1,7 @@
 import { toPrestashopRefundObservations } from './prestashop-order-slip.mapper';
 
 describe('toPrestashopRefundObservations (#4624 E7)', () => {
-  it('should map a credit slip to a refund naming its order details, with the refunded delivery', () => {
+  it('should map a credit slip to a refund naming its order details and units, with the refunded delivery', () => {
     const [obs] = toPrestashopRefundObservations(
       [
         {
@@ -23,7 +23,7 @@ describe('toPrestashopRefundObservations (#4624 E7)', () => {
       externalRefundId: 'slip:3',
       amount: '61.99',
       currency: 'PLN',
-      lines: [{ sourceOrderLineId: '9' }],
+      lines: [{ sourceOrderLineId: '9', quantity: 1 }],
     });
     expect(obs?.occurredAt).toBeInstanceOf(Date);
   });

@@ -152,6 +152,19 @@ describe('ReturnsService', () => {
       expect(result.attributed).toBe(false);
     });
 
+    it('should carry a decline the source reported to the upsert when the channel says declined (#4624)', async () => {
+      await service.upsertFromObservation(
+        CONNECTION,
+        buildObservation({ isDeclinedAtSource: true })
+      );
+      expect(lastInput().declinedAtSource).toBe(true);
+    });
+
+    it('should not claim a decline when the channel does not report one', async () => {
+      await service.upsertFromObservation(CONNECTION, buildObservation());
+      expect(lastInput().declinedAtSource).toBe(false);
+    });
+
     it('should stamp origin source_ingested and map createdAt onto openedAt', async () => {
       await service.upsertFromObservation(CONNECTION, buildObservation());
 
@@ -435,7 +448,9 @@ describe('ReturnsService', () => {
       }) as never;
 
     it('should always offer it on a return an operator recorded', async () => {
-      await expect(service.getAuthorizeAvailability(record({ origin: 'operator_authored' }))).resolves.toEqual({
+      await expect(
+        service.getAuthorizeAvailability(record({ origin: 'operator_authored' }))
+      ).resolves.toEqual({
         supported: true,
         reason: null,
       });
@@ -446,9 +461,14 @@ describe('ReturnsService', () => {
       integrations.getAdapter.mockResolvedValueOnce({
         metadata: { supportedCapabilities: ['OrderSource', 'ReturnAuthorizer'] },
       });
-      await expect(service.getAuthorizeAvailability(record())).resolves.toEqual({ supported: true, reason: null });
+      await expect(service.getAuthorizeAvailability(record())).resolves.toEqual({
+        supported: true,
+        reason: null,
+      });
 
-      integrations.getAdapter.mockResolvedValueOnce({ metadata: { supportedCapabilities: ['OrderSource'] } });
+      integrations.getAdapter.mockResolvedValueOnce({
+        metadata: { supportedCapabilities: ['OrderSource'] },
+      });
       await expect(service.getAuthorizeAvailability(record())).resolves.toEqual({
         supported: false,
         reason: 'source-declares-no-authorize',
@@ -456,7 +476,9 @@ describe('ReturnsService', () => {
     });
 
     it('should refuse a source return with no id to name', async () => {
-      await expect(service.getAuthorizeAvailability(record({ externalReturnId: ' ' }))).resolves.toEqual({
+      await expect(
+        service.getAuthorizeAvailability(record({ externalReturnId: ' ' }))
+      ).resolves.toEqual({
         supported: false,
         reason: 'no-source-return-id',
       });
@@ -648,15 +670,29 @@ describe('ReturnsService', () => {
     it('should record a complaint with a 14-day deemed-accepted deadline (#4624 E4)', async () => {
       const before = Date.now();
       await service.recordReturn({ ...recordInput, complaint: { customerWants: 'exchange' } });
-      const arg = (repository.create.mock.calls as unknown[][])[0][0] as { complaint: { deadlineAt: Date; deadlineEffect: string; customerWants: string } };
-      expect(arg.complaint).toMatchObject({ deadlineEffect: 'deemed-accepted', customerWants: 'exchange' });
+      const arg = (repository.create.mock.calls as unknown[][])[0][0] as {
+        complaint: { deadlineAt: Date; deadlineEffect: string; customerWants: string };
+      };
+      expect(arg.complaint).toMatchObject({
+        deadlineEffect: 'deemed-accepted',
+        customerWants: 'exchange',
+      });
       const days = (arg.complaint.deadlineAt.getTime() - before) / 86_400_000;
       expect(days).toBeGreaterThanOrEqual(14);
       expect(days).toBeLessThan(14.01);
     });
 
     describe('with the order lines (#4624)', () => {
-      const orderLines = [{ id: 'item-1', quantity: 1, price: 42, sku: 'SKU-1', name: 'Sylveco krem', productId: 'ol_product_1' }];
+      const orderLines = [
+        {
+          id: 'item-1',
+          quantity: 1,
+          price: 42,
+          sku: 'SKU-1',
+          name: 'Sylveco krem',
+          productId: 'ol_product_1',
+        },
+      ];
 
       it('should resolve the line to its order line and take the order line name when none was typed', async () => {
         repository.create.mockImplementation((input: { lines: Array<{ lineIndex: number }> }) =>
@@ -685,7 +721,11 @@ describe('ReturnsService', () => {
         repository.sumAdvisedByOrderLine.mockResolvedValue(new Map([['item-1', 1]]));
 
         const error = await service
-          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .recordReturn({
+            ...recordInput,
+            lines: [{ ...line, quantityAdvised: 1 }],
+            resolvableOrderLines: orderLines,
+          })
           .catch((e: unknown) => e);
 
         expect(error).toBeInstanceOf(ReturnRecordRefusedError);
@@ -752,7 +792,11 @@ describe('ReturnsService', () => {
         lock.acquire.mockResolvedValue(null);
 
         const error = await service
-          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .recordReturn({
+            ...recordInput,
+            lines: [{ ...line, quantityAdvised: 1 }],
+            resolvableOrderLines: orderLines,
+          })
           .catch((e: unknown) => e);
 
         expect(error).toBeInstanceOf(ReturnRecordRefusedError);
@@ -766,10 +810,17 @@ describe('ReturnsService', () => {
         repository.sumAdvisedByOrderLine.mockResolvedValue(new Map([['item-1', 1]]));
 
         await service
-          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .recordReturn({
+            ...recordInput,
+            lines: [{ ...line, quantityAdvised: 1 }],
+            resolvableOrderLines: orderLines,
+          })
           .catch(() => undefined);
 
-        expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_target', 'lock-token');
+        expect(lock.release).toHaveBeenCalledWith(
+          'return:create:order:ol_order_target',
+          'lock-token'
+        );
       });
     });
 
@@ -909,14 +960,13 @@ describe('ReturnsService', () => {
       ]);
 
       expect(summary.resolved).toBe(1);
-      expect(repository.claimOrderLineResolution).toHaveBeenCalledWith(
-        'ol_return_line_1',
-        'oi_1',
-        { productId: undefined, variantId: undefined }
-      );
+      expect(repository.claimOrderLineResolution).toHaveBeenCalledWith('ol_return_line_1', 'oi_1', {
+        productId: undefined,
+        variantId: undefined,
+      });
     });
 
-    it('should thread the resolved order line\'s catalogue identity into the claim (#3450)', async () => {
+    it("should thread the resolved order line's catalogue identity into the claim (#3450)", async () => {
       const record = {
         id: 'ol_return_1',
         lines: [returnLine()],
@@ -935,11 +985,10 @@ describe('ReturnsService', () => {
         },
       ]);
 
-      expect(repository.claimOrderLineResolution).toHaveBeenCalledWith(
-        'ol_return_line_1',
-        'oi_1',
-        { productId: 'ol_product_1', variantId: 'ol_variant_1' }
-      );
+      expect(repository.claimOrderLineResolution).toHaveBeenCalledWith('ol_return_line_1', 'oi_1', {
+        productId: 'ol_product_1',
+        variantId: 'ol_variant_1',
+      });
     });
 
     it('should skip a line whose resolvedOrderLineId is already set, without touching the row', async () => {

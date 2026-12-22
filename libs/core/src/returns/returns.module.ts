@@ -83,6 +83,7 @@ import { ReturnLinePhotoOrmEntity } from './infrastructure/persistence/entities/
 import { ReturnPhotoRepository } from './infrastructure/persistence/repositories/return-photo.repository';
 import { ReturnRefundService } from './application/services/return-refund.service';
 import { ReturnComplaintService } from './application/services/return-complaint.service';
+import { ReturnExchangeService } from './application/services/return-exchange.service';
 import { ReturnsService } from './application/services/returns.service';
 import { ReturnOrmEntity } from './infrastructure/persistence/entities/return.orm-entity';
 import { ReturnLineOrmEntity } from './infrastructure/persistence/entities/return-line.orm-entity';
@@ -97,6 +98,7 @@ import {
   RETURN_DECLINE_SERVICE_TOKEN,
   RETURN_REFUND_SERVICE_TOKEN,
   RETURN_COMPLAINT_SERVICE_TOKEN,
+  RETURN_EXCHANGE_SERVICE_TOKEN,
   RETURN_INGESTION_SERVICE_TOKEN,
   RETURN_REATTRIBUTION_SERVICE_TOKEN,
   RETURN_REPOSITORY_TOKEN,
@@ -199,6 +201,10 @@ import { AutomationModule } from '@openlinker/core/automation';
     { provide: RETURN_REFUND_SERVICE_TOKEN, useExisting: ReturnRefundService },
     ReturnComplaintService,
     { provide: RETURN_COMPLAINT_SERVICE_TOKEN, useExisting: ReturnComplaintService },
+    // #4624 E5 the exchange. Adds NO module edge: products, integrations and the
+    // retry classifiers are already imported; the order read is passed by the caller.
+    ReturnExchangeService,
+    { provide: RETURN_EXCHANGE_SERVICE_TOKEN, useExisting: ReturnExchangeService },
     // #2372 the authorize WRITE. Adds NO module edge: it reaches only the
     // repository, `IReturnsService` and `IOrderChangeService`, all already imported
     // above — and it resolves no adapter at all, because an operator-authored
@@ -226,6 +232,7 @@ import { AutomationModule } from '@openlinker/core/automation';
     RETURN_REATTRIBUTION_SERVICE_TOKEN,
     RETURN_CUSTODY_SERVICE_TOKEN,
     RETURN_COMPLAINT_SERVICE_TOKEN,
+    RETURN_EXCHANGE_SERVICE_TOKEN,
     RETURN_REFUND_SERVICE_TOKEN,
     RETURN_AUTHORIZE_SERVICE_TOKEN,
     RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN,

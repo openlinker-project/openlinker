@@ -137,18 +137,16 @@ describe('ReturnCustodyService', () => {
 
     repository = {
       findLine: jest.fn(() => Promise.resolve({ line: lineState, record: makeRecord() })),
-      runLineWrite: jest.fn(
-        async (_lineId: string, write: (locked: unknown) => unknown) => {
-          const decision = (await write({ line: lineState, record: makeRecord() })) as {
-            event: Record<string, unknown>;
-            outcome: Record<string, unknown> | null;
-            disposition: string | null;
-            result: unknown;
-          };
-          lastWrite = decision;
-          return { event: makeEvent(1, decision.event as never), result: decision.result };
-        }
-      ),
+      runLineWrite: jest.fn(async (_lineId: string, write: (locked: unknown) => unknown) => {
+        const decision = (await write({ line: lineState, record: makeRecord() })) as {
+          event: Record<string, unknown>;
+          outcome: Record<string, unknown> | null;
+          disposition: string | null;
+          result: unknown;
+        };
+        lastWrite = decision;
+        return { event: makeEvent(1, decision.event as never), result: decision.result };
+      }),
       // Mirrors the real repository: the outcome callback is invoked with the
       // row as it stands under the lock, INSIDE the settle.
       settleLineRestock: jest.fn(
@@ -236,8 +234,12 @@ describe('ReturnCustodyService', () => {
 
   describe('lookupParcel (#4624 E3)', () => {
     it('should add the returns still expecting a variant a scanned barcode names', async () => {
-      const findIdsByScanCode = jest.fn(() => Promise.resolve([{ returnId: 'ol_return_a', matchedBy: 'sku' as const }]));
-      const findIdsAwaitingVariants = jest.fn(() => Promise.resolve(['ol_return_a', 'ol_return_b']));
+      const findIdsByScanCode = jest.fn(() =>
+        Promise.resolve([{ returnId: 'ol_return_a', matchedBy: 'sku' as const }])
+      );
+      const findIdsAwaitingVariants = jest.fn(() =>
+        Promise.resolve(['ol_return_a', 'ol_return_b'])
+      );
       Object.assign(repository, { findIdsByScanCode, findIdsAwaitingVariants });
       Object.assign(products, {
         getVariantsByBarcodes: jest.fn((_c: string, _v: string[], field: string) =>
@@ -256,7 +258,10 @@ describe('ReturnCustodyService', () => {
 
     it('should not treat a code that is not a barcode as one', async () => {
       const findIdsAwaitingVariants = jest.fn();
-      Object.assign(repository, { findIdsByScanCode: jest.fn(() => Promise.resolve([])), findIdsAwaitingVariants });
+      Object.assign(repository, {
+        findIdsByScanCode: jest.fn(() => Promise.resolve([])),
+        findIdsAwaitingVariants,
+      });
 
       await expect(service.lookupParcel('A-4471-Z1')).resolves.toEqual([]);
       expect(findIdsAwaitingVariants).not.toHaveBeenCalled();
@@ -277,9 +282,180 @@ describe('ReturnCustodyService', () => {
     it('should refuse to park more than the received, undisposed units', async () => {
       lineState = makeLine({ quantityReceived: 2, quantityRestocked: 1, custodyState: 'received' });
 
-      await expect(service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })).rejects.toMatchObject({
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })
+      ).rejects.toMatchObject({
         reason: 'over-set-aside',
       });
+    });
+
+    function parked(received: number, setAside: number): ReturnLine {
+      return {
+        ...makeLine({ quantityReceived: received, custodyState: 'received' }),
+        quantitySetAside: setAside,
+      } as ReturnLine;
+    }
+
+    it('should add to the units already parked when more are set aside', async () => {
+      lineState = parked(3, 2);
+
+      await service.setAsideLine(LINE_ID, { quantity: 1, reason: 'hold' });
+
+      expect(lastWrite?.event).toMatchObject({ kind: 'set_aside', quantity: 1 });
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'hold', quantitySetAside: 3 });
+    });
+
+    it('should refuse to park units that are already parked when the rest is too few', async () => {
+      lineState = parked(3, 2);
+
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })
+      ).rejects.toMatchObject({
+        reason: 'over-set-aside',
+      });
+      expect(repository.runLineWrite).toHaveBeenCalledTimes(1);
+      expect(lastWrite).toBeNull();
+    });
+
+    it('should move parked units to a new reason without changing the count when relabelled', async () => {
+      lineState = parked(2, 2);
+
+      await service.setAsideLine(LINE_ID, { quantity: 2, reason: 'send_back', relabel: true });
+
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'send_back', quantitySetAside: 2 });
+    });
+
+    it('should refuse a relabel of more units than are parked', async () => {
+      lineState = parked(3, 1);
+
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'send_back', relabel: true })
+      ).rejects.toMatchObject({ reason: 'over-set-aside' });
+    });
+  });
+
+  describe('the over-return cap on adviseExtra and addLine (#4624)', () => {
+    const ORDER_LINE = {
+      id: 'ol_line_1',
+      quantity: 2,
+      price: 10,
+      sku: 'SKU-1',
+      name: 'Widget',
+      productId: 'ol_product_1',
+      variantId: 'ol_variant_1',
+    };
+    let sumAdvisedByOrderLine: jest.Mock;
+    let appendOperatorLine: jest.Mock;
+    let claimOrderLineResolution: jest.Mock;
+
+    beforeEach(() => {
+      sumAdvisedByOrderLine = jest.fn(() => Promise.resolve(new Map([['ol_line_1', 2]])));
+      appendOperatorLine = jest.fn(() => Promise.resolve(makeLine({ sku: 'SKU-1' })));
+      claimOrderLineResolution = jest.fn(() => Promise.resolve(true));
+      Object.assign(repository, {
+        sumAdvisedByOrderLine,
+        appendOperatorLine,
+        claimOrderLineResolution,
+      });
+    });
+
+    function resolvedLine(): ReturnLine {
+      return { ...makeLine(), resolvedOrderLineId: 'ol_line_1' } as ReturnLine;
+    }
+
+    it('should refuse advising extra units past the units sold, under the per-order lock, when not acknowledged', async () => {
+      lineState = resolvedLine();
+
+      await expect(
+        service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] })
+      ).rejects.toMatchObject({ reason: 'over-returned' });
+
+      expect(repository.runLineWrite).not.toHaveBeenCalled();
+      expect(lock.acquire).toHaveBeenCalledWith(
+        'return:create:order:ol_order_1',
+        expect.any(Number)
+      );
+      expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_1', 'token-1');
+    });
+
+    it('should advise the extra units when the operator acknowledges the over-return', async () => {
+      lineState = resolvedLine();
+
+      await service.adviseExtra(LINE_ID, {
+        quantity: 1,
+        orderLines: [ORDER_LINE],
+        acknowledgeOverReturn: true,
+      });
+
+      expect(sumAdvisedByOrderLine).not.toHaveBeenCalled();
+      expect(lastWrite?.linePatch).toMatchObject({ quantityAdvised: 6 });
+    });
+
+    it('should refuse with contended when another write holds the order lock', async () => {
+      lineState = resolvedLine();
+      lock.acquire.mockResolvedValueOnce(null);
+
+      await expect(
+        service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] })
+      ).rejects.toMatchObject({ reason: 'contended' });
+      expect(repository.runLineWrite).not.toHaveBeenCalled();
+    });
+
+    it('should advise extra units without the cap when the line is not tied to an order line', async () => {
+      await service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] });
+
+      expect(lock.acquire).not.toHaveBeenCalled();
+      expect(lastWrite?.event).toMatchObject({ kind: 'advise_extra', quantity: 1 });
+    });
+
+    it('should refuse an added line whose order line is not a line of the return order', async () => {
+      await expect(
+        service.addLine(RETURN_ID, {
+          quantity: 1,
+          orderLineId: 'ol_line_other',
+          orderLines: [ORDER_LINE],
+        })
+      ).rejects.toMatchObject({ reason: 'unknown-order-line' });
+      expect(appendOperatorLine).not.toHaveBeenCalled();
+    });
+
+    it('should tie an added line through the order-line claim and land its catalogue identity when it fits', async () => {
+      sumAdvisedByOrderLine.mockResolvedValue(new Map([['ol_line_1', 1]]));
+
+      await service.addLine(RETURN_ID, {
+        quantity: 1,
+        orderLineId: 'ol_line_1',
+        orderLines: [ORDER_LINE],
+      });
+
+      expect(appendOperatorLine).toHaveBeenCalledWith(
+        RETURN_ID,
+        expect.objectContaining({ resolvedOrderLineId: null, name: 'Widget', quantityAdvised: 1 }),
+        null
+      );
+      expect(claimOrderLineResolution).toHaveBeenCalledWith(LINE_ID, 'ol_line_1', {
+        productId: 'ol_product_1',
+        variantId: 'ol_variant_1',
+      });
+      expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_1', 'token-1');
+    });
+
+    it('should refuse an added line that would return more units than were sold when not acknowledged', async () => {
+      await expect(
+        service.addLine(RETURN_ID, {
+          quantity: 1,
+          orderLineId: 'ol_line_1',
+          orderLines: [ORDER_LINE],
+        })
+      ).rejects.toMatchObject({ reason: 'over-returned' });
+      expect(appendOperatorLine).not.toHaveBeenCalled();
+    });
+
+    it('should add a line with no order line without the lock', async () => {
+      await service.addLine(RETURN_ID, { quantity: 1, sku: 'X' });
+
+      expect(lock.acquire).not.toHaveBeenCalled();
+      expect(claimOrderLineResolution).not.toHaveBeenCalled();
     });
   });
 
@@ -1384,7 +1560,7 @@ describe('ReturnCustodyService', () => {
       });
     });
 
-    it('should warn when the master is the return\'s own source and restocks returns itself (#4624)', async () => {
+    it("should warn when the master is the return's own source and restocks returns itself (#4624)", async () => {
       integrations.listCapabilityAdapters.mockResolvedValue([
         {
           connectionId: 'conn-1',
@@ -1428,7 +1604,7 @@ describe('ReturnCustodyService', () => {
       // that resolution reads positions only — never an adapter either.
     });
 
-    it('should report ambiguity when the line\'s owner cannot be resolved, matching the write (#3498 review)', async () => {
+    it("should report ambiguity when the line's owner cannot be resolved, matching the write (#3498 review)", async () => {
       integrations.listCapabilityAdapters.mockResolvedValue([
         { connectionId: 'a', connection: { id: 'a', name: 'One' }, adapter: {}, metadata: {} },
         { connectionId: 'b', connection: { id: 'b', name: 'Two' }, adapter: {}, metadata: {} },
@@ -1529,7 +1705,7 @@ describe('ReturnCustodyService', () => {
 
     beforeEach(() => {
       lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
-      ((products as unknown) as { getVariantsByIds: jest.Mock }).getVariantsByIds = jest.fn(() =>
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds = jest.fn(() =>
         Promise.resolve([
           { id: 'v-a', price: 30 },
           { id: 'v-b', price: 40 },
@@ -1571,7 +1747,10 @@ describe('ReturnCustodyService', () => {
       });
 
       expect(adjustInventory).toHaveBeenCalledTimes(1);
-      expect((adjustInventory.mock.calls[0] as unknown[])[0]).toMatchObject({ variantId: 'v-b', quantity: 1 });
+      expect((adjustInventory.mock.calls[0] as unknown[])[0]).toMatchObject({
+        variantId: 'v-b',
+        quantity: 1,
+      });
       const share = lastWrite?.event.componentShareGross as number;
       // 2 x 30 = 60 vs 1 x 40 = 40 of 100: the returned component carries 40.
       expect(share).toBe(40);
@@ -1602,13 +1781,17 @@ describe('ReturnCustodyService', () => {
     });
 
     it('should refuse a partial return when a component has neither price nor cost', async () => {
-      ((products as unknown) as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
         { id: 'v-a', price: 30 },
         { id: 'v-b' },
       ]);
 
       await expect(
-        service.disposeLine(LINE_ID, { quantity: 1, disposition: 'restock', bundle: bundle(['v-a']) })
+        service.disposeLine(LINE_ID, {
+          quantity: 1,
+          disposition: 'restock',
+          bundle: bundle(['v-a']),
+        })
       ).rejects.toMatchObject({ reason: 'no-split-basis', variantIds: ['v-b'] });
       expect(adjustInventory).not.toHaveBeenCalled();
     });
@@ -1623,13 +1806,15 @@ describe('ReturnCustodyService', () => {
     });
 
     it('should floor the hint at zero and withhold it when a kept component has no price', async () => {
-      ((products as unknown) as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
         { id: 'v-a', price: 90 },
         { id: 'v-b', price: 40 },
       ]);
-      expect((await service.previewBundleReturn(bundle(['v-b']), 1)).keptAtStandaloneRefundHintGross).toBe(0);
+      expect(
+        (await service.previewBundleReturn(bundle(['v-b']), 1)).keptAtStandaloneRefundHintGross
+      ).toBe(0);
 
-      ((products as unknown) as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
         { id: 'v-b', price: 40 },
       ]);
       const preview = await service.previewBundleReturn(bundle(['v-b']), 1);
@@ -1639,7 +1824,11 @@ describe('ReturnCustodyService', () => {
 
     it('should refuse a selection that names a component the line does not have', async () => {
       await expect(
-        service.disposeLine(LINE_ID, { quantity: 1, disposition: 'restock', bundle: bundle(['zzz']) })
+        service.disposeLine(LINE_ID, {
+          quantity: 1,
+          disposition: 'restock',
+          bundle: bundle(['zzz']),
+        })
       ).rejects.toMatchObject({ reason: 'bad-selection' });
     });
   });

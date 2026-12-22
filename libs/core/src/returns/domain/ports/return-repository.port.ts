@@ -97,7 +97,9 @@ export interface ReturnRepositoryPort {
   findIdsByScanCode(
     code: string,
     limit: number
-  ): Promise<Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>>;
+  ): Promise<
+    Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>
+  >;
 
   /**
    * #4624 E3: returns with a line of one of these variants still expected to
@@ -369,7 +371,10 @@ export interface ReturnRepositoryPort {
    * `"complaintDecision" IS NULL`, so two operators cannot both decide.
    * `false` when it was already decided (or the row is not a complaint).
    */
-  claimComplaintDecision(id: string, decision: { decision: string; message: string; at: Date }): Promise<boolean>;
+  claimComplaintDecision(
+    id: string,
+    decision: { decision: string; message: string; at: Date }
+  ): Promise<boolean>;
 
   /** Undo a claim whose channel write failed, only while it is still ours. */
   releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void>;
@@ -435,7 +440,9 @@ export interface ReturnRepositoryPort {
    * Stamp `declineAcceptedAt` at most once (#4624): the source accepted a decline
    * OpenLinker sent but reported no instant of its own. OL's clock is correct
    * here - it is OL observing its own request - and the value never fills
-   * `declinedAt`. Reports `affected > 0`.
+   * `declinedAt`. Reports `affected > 0`. `upsertFromSource` stamps the same
+   * column when the channel reports a decline made in its own admin
+   * (`declinedAtSource`), so both paths leave the receiving worklist alike.
    */
   claimDeclineAccepted(id: string, at: Date): Promise<boolean>;
 

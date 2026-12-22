@@ -100,4 +100,25 @@ describe('toSourceRefundObservations', () => {
     );
     expect(observation?.lines).toEqual([{ sourceOrderLineId: 'li-1' }]);
   });
+
+  it('should carry the refunded units when the line is a QUANTITY line and none when it is an AMOUNT line', () => {
+    const [observation] = toSourceRefundObservations(
+      [
+        {
+          ...ok,
+          id: 'rf',
+          order: { id: 'o1' },
+          lineItems: [
+            { id: 'li-1', type: 'QUANTITY', quantity: 1 },
+            { id: 'li-2', type: 'AMOUNT' },
+          ],
+        },
+      ],
+      'o1'
+    );
+    expect(observation?.lines).toEqual([
+      { sourceOrderLineId: 'li-1', quantity: 1 },
+      { sourceOrderLineId: 'li-2' },
+    ]);
+  });
 });

@@ -6,11 +6,14 @@
  * delivery when the amount covers it. When the operator refunds less than the
  * lines are worth, the amount is spread over the lines by value instead.
  *
- * Allegro takes no idempotency key on this call. Before posting, the order's
- * refunds are read and one that already covers the same lines and amount and is
- * not failed is returned instead - a retry after a lost response never refunds
- * twice. Core blocks a second attempt after any in-doubt answer anyway; this is
- * the platform-side half of the same promise.
+ * Idempotency is Allegro's own: the body carries a `commandId` derived from
+ * core's idempotency key, so a retry of the same refund repeats the same command
+ * and Allegro does not refund twice. There is deliberately no "find a similar
+ * refund on the order first" step: the refund list does not echo the command id,
+ * so lines and amount are all it could match on, and two returns of the same
+ * line for the same amount would then report the second as the first's refund
+ * while the buyer got nothing. Core also blocks a second attempt after any
+ * in-doubt answer.
  *
  * Allegro settles a refund asynchronously: `SUCCESS` is the only status that
  * means the money moved, so anything else is reported as accepted.
@@ -33,15 +36,12 @@ interface RefundWire {
   id?: string;
   status?: string;
   createdAt?: string;
-  totalValue?: { amount?: string; currency?: string };
-  lineItems?: Array<{ id?: string; quantity?: number; value?: { amount?: string } }>;
 }
 
 type RefundLine =
   | { id: string; type: 'QUANTITY'; quantity: number }
   | { id: string; type: 'AMOUNT'; value: { amount: string; currency: string } };
 
-const FAILED = new Set(['FAILURE', 'CANCELED', 'CANCELLED']);
 const cents = (amount: string | number): number => Math.round(Number(amount) * 100);
 const money = (c: number): string => (c / 100).toFixed(2);
 
@@ -72,15 +72,6 @@ export async function executeAllegroRefund(
 
   const plan = planRefund(form, command);
   if (typeof plan === 'string') return denied(plan);
-
-  const previous = await http.get<{ refunds?: RefundWire[] }>('/payments/refunds', {
-    queryParams: { 'order.id': command.externalOrderId, limit: 100 },
-  });
-  const same = (previous.data.refunds ?? []).find(
-    (r) =>
-      !FAILED.has(r.status ?? '') && cents(r.totalValue?.amount ?? '0') === cents(command.amount)
-  );
-  if (same) return toResult(same);
 
   const body: Record<string, unknown> = {
     // Allegro requires the order and a command id; the command id is its

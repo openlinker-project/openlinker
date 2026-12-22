@@ -33,7 +33,10 @@ import {
   CORE_ENTITY_TYPE,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
 } from '@openlinker/core/identifier-mapping';
-import { IIdentifierMappingService, isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
+import {
+  IIdentifierMappingService,
+  isUnmatchedProductId,
+} from '@openlinker/core/identifier-mapping';
 import {
   INTEGRATIONS_SERVICE_TOKEN,
   type AdapterMetadata,
@@ -41,7 +44,7 @@ import {
 } from '@openlinker/core/integrations';
 import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
-import { RETURN_CUSTODY_LOCK_TTL_MS } from './return-custody-lock';
+import { withOverReturnCap } from './return-over-return-guard';
 import { ReturnLineNotFoundError } from '../../domain/exceptions/return-line-not-found.error';
 import { ReturnMatchRefusedError } from '../../domain/exceptions/return-match-refused.error';
 import { ReturnNotAttributedError } from '../../domain/exceptions/return-not-attributed.error';
@@ -76,7 +79,10 @@ import type {
   UpsertReturnObservationResult,
 } from './returns.service.interface';
 import { findLineRemovedByEdit } from '../../domain/domain-services/return-line-removed-by-edit.domain-service';
-import { resolveReturnLineOrderLine, suggestReturnLineOrderLine } from '../../domain/domain-services/return-order-line-resolution.domain-service';
+import {
+  resolveReturnLineOrderLine,
+  suggestReturnLineOrderLine,
+} from '../../domain/domain-services/return-order-line-resolution.domain-service';
 import type {
   ResolvableOrderLine,
   ReturnOrderLineSuggestion,
@@ -103,10 +109,6 @@ const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
  * market, a per-market setting replaces it when a second market needs another.
  */
 const COMPLAINT_ANSWER_DAYS = 14;
-
-/** Per ORDER: the over-return cap sums every return of the order (#4624). */
-const returnCreateLockKey = (internalOrderId: string): string =>
-  `return:create:order:${internalOrderId}`;
 
 @Injectable()
 export class ReturnsService implements IReturnsService {
@@ -156,10 +158,13 @@ export class ReturnsService implements IReturnsService {
       rawPayload: this.buildRawPayload(observation),
       openedAt: this.parseOpenedAt(externalReturnId, observation.createdAt),
       cancelledAtSource: observation.isCancelledAtSource === true,
+      declinedAtSource: observation.isDeclinedAtSource === true,
       ...(observation.complaint
         ? {
             kind: 'complaint' as const,
-            deadlineAt: observation.complaint.deadlineAt ? new Date(observation.complaint.deadlineAt) : null,
+            deadlineAt: observation.complaint.deadlineAt
+              ? new Date(observation.complaint.deadlineAt)
+              : null,
             deadlineEffect: observation.complaint.deadlineEffect ?? null,
             customerWants: observation.complaint.customerWants ?? null,
           }
@@ -235,9 +240,7 @@ export class ReturnsService implements IReturnsService {
         summary.alreadyResolved += 1;
 
         if (line.resolvedProductId === null) {
-          const matched = orderLines.find(
-            (candidate) => candidate.id === line.resolvedOrderLineId
-          );
+          const matched = orderLines.find((candidate) => candidate.id === line.resolvedOrderLineId);
           // #4280: a line accepted without a catalogue match carries a synthetic
           // product id; copying it onto the return line would denormalise a
           // value that names no product.
@@ -756,22 +759,26 @@ export class ReturnsService implements IReturnsService {
       return this.persistRecordedReturn(input, onConnection.externalId, orderLineOf);
     }
 
-    // The cap reads the advised sum, then inserts and resolves the lines it
-    // counts by. Unlocked, two operators both read the old sum and both pass.
-    // Held through the line resolution: that is what makes the new lines count.
-    const lockKey = returnCreateLockKey(input.internalOrderId);
-    const token = await this.lock.acquire(lockKey, RETURN_CUSTODY_LOCK_TTL_MS);
-    if (token === null) {
-      throw new ReturnRecordRefusedError('contended');
-    }
-    try {
-      if (input.acknowledgeOverReturn !== true) {
-        await this.refuseOverReturn(input, orderLineOf);
+    // Only resolved lines are counted; an unresolved one is not checked rather
+    // than guessed. The persist resolves the lines inside the lock, which is
+    // what makes the new units count for the next caller.
+    const adding = new Map<string, number>();
+    input.lines.forEach((line, index) => {
+      const orderLine = orderLineOf(index);
+      if (orderLine !== null) {
+        adding.set(orderLine.id, (adding.get(orderLine.id) ?? 0) + line.quantityAdvised);
       }
-      return await this.persistRecordedReturn(input, onConnection.externalId, orderLineOf);
-    } finally {
-      await this.lock.release(lockKey, token);
-    }
+    });
+    return withOverReturnCap(
+      { lock: this.lock, repository: this.repository },
+      {
+        internalOrderId: input.internalOrderId,
+        adding,
+        orderLines: resolvable,
+        acknowledgeOverReturn: input.acknowledgeOverReturn,
+      },
+      () => this.persistRecordedReturn(input, onConnection.externalId, orderLineOf)
+    );
   }
 
   private async persistRecordedReturn(
@@ -836,39 +843,6 @@ export class ReturnsService implements IReturnsService {
     );
 
     return record;
-  }
-
-  /**
-   * Refuse a recorded return that would bring the units returned for one order
-   * line above the units sold, counting every return of the order that was not
-   * declined (#4624). Only resolved lines can be counted; an unresolved one is
-   * not checked rather than guessed.
-   */
-  private async refuseOverReturn(
-    input: RecordReturnInput,
-    orderLineOf: (index: number) => (ResolvableOrderLine & { name?: string }) | null
-  ): Promise<void> {
-    const adding = new Map<string, number>();
-    input.lines.forEach((line, index) => {
-      const orderLine = orderLineOf(index);
-      if (orderLine !== null) {
-        adding.set(orderLine.id, (adding.get(orderLine.id) ?? 0) + line.quantityAdvised);
-      }
-    });
-    if (adding.size === 0) {
-      return;
-    }
-    const alreadyAdvised = await this.repository.sumAdvisedByOrderLine(input.internalOrderId);
-    for (const [orderLineId, quantity] of adding) {
-      const orderLine = (input.resolvableOrderLines ?? []).find((line) => line.id === orderLineId);
-      const sold = orderLine?.quantity ?? 0;
-      if ((alreadyAdvised.get(orderLineId) ?? 0) + quantity > sold) {
-        throw new ReturnRecordRefusedError(
-          'over-returned',
-          orderLine?.name ?? orderLine?.sku ?? orderLineId
-        );
-      }
-    }
   }
 
   /**

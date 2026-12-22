@@ -54,6 +54,13 @@ export const ReturnRecordRefusalReasonValues = [
    * the over-return cap.
    */
   'contended',
+  /**
+   * The order line named for a line added to a return is not a line of that
+   * return's order (#4624), or the return names no order to check it against.
+   * Refused rather than stored: the tie drives the over-return sum, the
+   * correction proposal and the refund sent to the channel.
+   */
+  'unknown-order-line',
 ] as const;
 
 export type ReturnRecordRefusalReason = (typeof ReturnRecordRefusalReasonValues)[number];
@@ -66,7 +73,9 @@ const REASON_DETAIL: Record<ReturnRecordRefusalReason, string> = {
   'line-removed-by-edit':
     'the order was edited in OpenLinker and that line was removed (quantity 0), so it cannot be returned',
   'over-returned': 'more units of that line would be returned than were sold',
-  contended: 'another return for this order is being recorded right now; nothing was changed, retry',
+  contended:
+    'another return for this order is being recorded right now; nothing was changed, retry',
+  'unknown-order-line': "that order line is not a line of this return's order",
 };
 
 export class ReturnRecordRefusedError extends Error {

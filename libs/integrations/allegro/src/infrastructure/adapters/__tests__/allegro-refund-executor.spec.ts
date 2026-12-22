@@ -64,7 +64,9 @@ describe('Allegro refund executor', () => {
   it('should send the same command id for the same refund, and a valid UUID', () => {
     expect(commandIdFor('refund:r1:l1')).toBe(commandIdFor('refund:r1:l1'));
     expect(commandIdFor('refund:r1:l1')).not.toBe(commandIdFor('refund:r1:l2'));
-    expect(commandIdFor('refund:r1:l1')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(commandIdFor('refund:r1:l1')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    );
   });
 
   it('should spread a smaller amount over the lines by value', () => {
@@ -83,16 +85,24 @@ describe('Allegro refund executor', () => {
     });
   });
 
-  it('should return an existing refund of the same amount instead of refunding twice', async () => {
-    const post = jest.fn();
+  it('should refund a second return of the same line for the same amount when an earlier refund exists', async () => {
+    const post = jest.fn(() => Promise.resolve({ data: { id: 'rf-2', status: 'IN_PROGRESS' } }));
+    const http = client(post, [
+      {
+        id: 'rf-0',
+        status: 'SUCCESS',
+        totalValue: { amount: '58.99' },
+        lineItems: [{ id: 'li-1', quantity: 1 }],
+      },
+    ]);
 
-    const result = await executeAllegroRefund(
-      client(post, [{ id: 'rf-0', status: 'IN_PROGRESS', totalValue: { amount: '58.99' } }]),
-      command
+    const result = await executeAllegroRefund(http, { ...command, idempotencyKey: 'refund:r2:l1' });
+
+    expect(post).toHaveBeenCalledWith(
+      '/payments/refunds',
+      expect.objectContaining({ commandId: commandIdFor('refund:r2:l1') })
     );
-
-    expect(post).not.toHaveBeenCalled();
-    expect(result.providerRefundId).toBe('rf-0');
+    expect(result.providerRefundId).toBe('rf-2');
   });
 
   it('should deny with Allegro words on a 4xx and throw on anything else', async () => {

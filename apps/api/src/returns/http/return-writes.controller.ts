@@ -65,6 +65,7 @@ import {
   RefundRecordContendedException,
   RefundLockUnavailableException,
   type IOrderRecordService,
+  type OrderItem,
   type IOrderRefundService,
   type RefundCeilingContext,
 } from '@openlinker/core/orders';
@@ -200,9 +201,12 @@ export class ReturnWritesController {
       internalOrderId: dto.internalOrderId,
       orderLines:
         order === null || order === undefined ? undefined : toRecordReturnOrderLines(order),
-      resolvableOrderLines: order === null || order === undefined ? undefined : returnableOrderLines(order),
+      resolvableOrderLines:
+        order === null || order === undefined ? undefined : returnableOrderLines(order),
       acknowledgeOverReturn: dto.acknowledgeOverReturn,
-      ...(dto.kind === 'complaint' ? { complaint: { customerWants: dto.customerWants ?? null } } : {}),
+      ...(dto.kind === 'complaint'
+        ? { complaint: { customerWants: dto.customerWants ?? null } }
+        : {}),
       sourceConnectionId: dto.sourceConnectionId,
       lines: dto.lines.map((line) => ({
         sku: line.sku ?? null,
@@ -334,7 +338,12 @@ export class ReturnWritesController {
   })
   @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
   @ApiResponse({ status: 404, description: 'Return line not found' })
-  @ApiResponse({ status: 409, description: '`illegal-transition`: the line is written off as never coming.' })
+  @ApiResponse({
+    status: 409,
+    description:
+      '`illegal-transition`: the line is written off as never coming; `over-returned`: the order line ' +
+      'would be returned more times than sold (re-send with `acknowledgeOverReturn`); `contended`.',
+  })
   async adviseExtra(
     @Param('returnId') returnId: string,
     @Param('lineId') lineId: string,
@@ -346,6 +355,8 @@ export class ReturnWritesController {
       quantity: dto.quantity,
       note: dto.note ?? null,
       actorUserId: user.id,
+      orderLines: await this.loadReturnableOrderLines(returnId),
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
     });
     return { line: this.toCountersDto(result.line), eventId: result.event.id };
   }
@@ -359,7 +370,15 @@ export class ReturnWritesController {
       'A later re-sync from the channel never overwrites it.',
   })
   @ApiResponse({ status: 201, type: ReturnLineCountersDto })
+  @ApiResponse({
+    status: 400,
+    description: "`unknown-order-line`: `orderLineId` is not a line of the return's order.",
+  })
   @ApiResponse({ status: 404, description: 'Return not found' })
+  @ApiResponse({
+    status: 409,
+    description: '`over-returned` (re-send with `acknowledgeOverReturn`) or `contended`.',
+  })
   async addLine(
     @Param('returnId') returnId: string,
     @Body() dto: AddReturnLineDto,
@@ -372,6 +391,8 @@ export class ReturnWritesController {
       orderLineId: dto.orderLineId ?? null,
       note: dto.note ?? null,
       actorUserId: user.id,
+      orderLines: await this.loadReturnableOrderLines(returnId),
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
     });
     return this.toCountersDto(line);
   }
@@ -386,7 +407,10 @@ export class ReturnWritesController {
   })
   @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
   @ApiResponse({ status: 404, description: 'Return line not found' })
-  @ApiResponse({ status: 409, description: '`over-set-aside`: more than the received, undisposed units.' })
+  @ApiResponse({
+    status: 409,
+    description: '`over-set-aside`: more than the received, undisposed units.',
+  })
   async setAsideLine(
     @Param('returnId') returnId: string,
     @Param('lineId') lineId: string,
@@ -398,6 +422,7 @@ export class ReturnWritesController {
     const result = await this.custody.setAsideLine(lineId, {
       quantity: dto.quantity,
       reason: dto.reason,
+      relabel: dto.relabel,
       note: dto.note ?? null,
       actorUserId: user.id,
     });
@@ -868,7 +893,10 @@ export class ReturnWritesController {
           // finds this record instead of adding a second one (#4624 E2).
           idempotencyKey:
             intent.executedBy === 'refund_executor' && intent.providerRefundId !== null
-              ? buildObservedRefundIdempotencyKey(intent.sourceConnectionId, intent.providerRefundId)
+              ? buildObservedRefundIdempotencyKey(
+                  intent.sourceConnectionId,
+                  intent.providerRefundId
+                )
               : `return:${intent.returnId}:${[...result.claimedLineIds].sort().join('+')}`,
         },
         { orderLockHeld }
@@ -885,7 +913,13 @@ export class ReturnWritesController {
       // The channel's refund list was read first and already recorded this
       // refund under the same key: the record exists, which is what was asked.
       if (error instanceof DuplicateRefundRecordException) {
-        return { ...base, moneyMoved, refundRecordWritten: true, refundRecordId: null, refundRecordError: null };
+        return {
+          ...base,
+          moneyMoved,
+          refundRecordWritten: true,
+          refundRecordId: null,
+          refundRecordError: null,
+        };
       }
       // The money state has already settled durably. Reporting a 5xx here would
       // claim the refund failed when it did not — see the route description.
@@ -944,7 +978,10 @@ export class ReturnWritesController {
   })
   @ApiResponse({ status: 201, type: CommissionClaimResponseDto })
   @ApiResponse({ status: 404, description: 'Return not found' })
-  @ApiResponse({ status: 409, description: 'The return is an orphan, or a refund attempt holds it (retryable).' })
+  @ApiResponse({
+    status: 409,
+    description: 'The return is an orphan, or a refund attempt holds it (retryable).',
+  })
   async claimCommission(@Param('returnId') returnId: string): Promise<CommissionClaimResponseDto> {
     return this.refunds.claimCommissionRefunds(returnId);
   }
@@ -993,6 +1030,18 @@ export class ReturnWritesController {
     if (!record.lines.some((line) => line.id === lineId)) {
       throw new ReturnLineNotFoundError(lineId);
     }
+  }
+
+  /**
+   * The lines of the return's order, the set the over-return cap counts units
+   * sold from (#4624). The same read `record` uses; `undefined` when the return
+   * names no order or the order cannot be read.
+   */
+  private async loadReturnableOrderLines(returnId: string): Promise<OrderItem[] | undefined> {
+    const record = await this.returns.getReturn(returnId);
+    if (record === null || record.internalOrderId === null) return undefined;
+    const order = await this.orderRecords.getOrderRecord(record.internalOrderId);
+    return order === null || order === undefined ? undefined : returnableOrderLines(order);
   }
 
   /** The order's commercial lines, for the resolution routes. */
@@ -1158,7 +1207,9 @@ export class ReturnWritesController {
               delivery: {
                 status: result.proposal.delivery.status,
                 explanation: describeCorrectionDeliveryStatus(result.proposal.delivery.status),
-                candidates: result.proposal.delivery.candidates.map((candidate) => ({ ...candidate })),
+                candidates: result.proposal.delivery.candidates.map((candidate) => ({
+                  ...candidate,
+                })),
               },
             },
     };

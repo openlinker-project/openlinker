@@ -23,7 +23,7 @@ export const ORDER_REFUNDS_QUERY = `query OlOrderRefunds($id: ID!) {
       createdAt
       processedAt
       totalRefundedSet { shopMoney { amount currencyCode } }
-      refundLineItems(first: ${LINES_LIMIT}) { nodes { lineItem { id } } }
+      refundLineItems(first: ${LINES_LIMIT}) { nodes { quantity lineItem { id } } }
     }
   }
 }`;
@@ -33,7 +33,9 @@ interface ShopifyRefundWire {
   createdAt?: string | null;
   processedAt?: string | null;
   totalRefundedSet?: { shopMoney?: { amount?: string; currencyCode?: string } } | null;
-  refundLineItems?: { nodes?: Array<{ lineItem?: { id?: string } | null }> } | null;
+  refundLineItems?: {
+    nodes?: Array<{ quantity?: number | null; lineItem?: { id?: string } | null }>;
+  } | null;
 }
 
 export function toShopifyRefundObservations(
@@ -47,10 +49,20 @@ export function toShopifyRefundObservations(
     )
     .map((r) => {
       const at = r.processedAt ?? r.createdAt ?? null;
-      const lines = (r.refundLineItems?.nodes ?? [])
-        .map((n) => n.lineItem?.id)
-        .filter((id): id is string => typeof id === 'string')
-        .map((id) => ({ sourceOrderLineId: fromShopifyGid(id) }));
+      const lines = (r.refundLineItems?.nodes ?? []).flatMap((n) => {
+        const id = n.lineItem?.id;
+        if (typeof id !== 'string') return [];
+        const units = n.quantity;
+        return [
+          {
+            sourceOrderLineId: fromShopifyGid(id),
+            // Units let a 1-unit refund settle 1 unit, not the whole returned line.
+            ...(typeof units === 'number' && Number.isInteger(units) && units > 0
+              ? { quantity: units }
+              : {}),
+          },
+        ];
+      });
       return {
         externalRefundId: fromShopifyGid(r.id),
         amount: r.totalRefundedSet?.shopMoney?.amount as string,

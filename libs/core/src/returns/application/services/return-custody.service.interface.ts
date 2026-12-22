@@ -6,6 +6,7 @@
  *
  * @module application/services
  */
+import type { ResolvableOrderLine } from '../../domain/domain-services/return-order-line-resolution.domain-service';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnLineEvent } from '../../domain/entities/return-line-event.entity';
 import type {
@@ -35,6 +36,14 @@ export interface AdviseExtraInput {
   quantity: number;
   note?: string | null;
   actorUserId?: string | null;
+  /**
+   * The return's order lines, read by the caller that holds the order
+   * (`returns` takes no orders-module edge). They carry the units sold the
+   * over-return cap checks against; absent, a resolved line is not capped.
+   */
+  orderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  /** The operator means to advise more units than were sold. */
+  acknowledgeOverReturn?: boolean;
 }
 
 /** #4624 E3: a product in the parcel that was not in the return. */
@@ -42,10 +51,16 @@ export interface AddReturnLineInput {
   quantity: number;
   sku?: string | null;
   name?: string | null;
-  /** The order line it came from, when the operator picked one. */
+  /**
+   * The order line it came from, when the operator picked one. Must be a line
+   * of the return's order (checked against `orderLines`).
+   */
   orderLineId?: string | null;
   note?: string | null;
   actorUserId?: string | null;
+  /** The return's order lines, as on {@link AdviseExtraInput.orderLines}. */
+  orderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  acknowledgeOverReturn?: boolean;
 }
 
 export interface ReturnParcelLookupMatch {
@@ -54,8 +69,14 @@ export interface ReturnParcelLookupMatch {
 }
 
 export interface SetAsideLineInput {
+  /**
+   * Units to park NOW, added to the units already parked. With `relabel`, the
+   * already-parked units to move to `reason` instead; the count stays.
+   */
   quantity: number;
   reason: ReturnSetAsideReason;
+  /** Change the reason of units already parked (a surplus decision) without parking more. */
+  relabel?: boolean;
   note?: string | null;
   actorUserId?: string | null;
 }
@@ -291,7 +312,8 @@ export interface IReturnCustodyService {
    * counters do not move, so the return keeps showing work left.
    *
    * @throws {ReturnCustodyTransitionError} `non-positive-quantity` /
-   *   `over-set-aside` (more than the received, undisposed units).
+   *   `over-set-aside` (more than the received, undisposed units not already
+   *   parked; with `relabel`, more than the units parked).
    */
   setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult>;
 
@@ -349,10 +371,7 @@ export interface IReturnCustodyService {
    * @throws {ReturnCustodyTransitionError} `partially-received` /
    *   `nothing-advised` / `illegal-transition` — branch on `error.reason`.
    */
-  markLineNotReturned(
-    lineId: string,
-    input: MarkNotReturnedInput
-  ): Promise<MarkNotReturnedResult>;
+  markLineNotReturned(lineId: string, input: MarkNotReturnedInput): Promise<MarkNotReturnedResult>;
 
   /**
    * The operator attestation (spec § 5.4): *"Mark stock handled manually"*.
@@ -410,6 +429,8 @@ export interface IReturnCustodyService {
    *
    * @throws {ReturnCustodyTransitionError} `non-positive-quantity`, or
    *   `illegal-transition` on a line written off as never coming.
+   * @throws {ReturnRecordRefusedError} `over-returned` (unless acknowledged) or
+   *   `contended`, when the line is tied to an order line.
    */
   adviseExtra(lineId: string, input: AdviseExtraInput): Promise<ReceiveLineResult>;
 
@@ -419,6 +440,8 @@ export interface IReturnCustodyService {
    *
    * @throws {ReturnNotFoundError}
    * @throws {ReturnCustodyTransitionError} `non-positive-quantity`.
+   * @throws {ReturnRecordRefusedError} `unknown-order-line` (not a line of the
+   *   return's order), `over-returned` (unless acknowledged) or `contended`.
    */
   addLine(returnId: string, input: AddReturnLineInput): Promise<ReturnLine>;
 

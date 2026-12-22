@@ -35,7 +35,13 @@ export function toPrestashopRefundObservations(
       const at = s.date_add ? new Date(s.date_add) : null;
       const lines = (s.associations?.order_slip_details ?? [])
         .filter((d) => d.id_order_detail !== undefined && Number(d.product_quantity ?? 0) > 0)
-        .map((d) => ({ sourceOrderLineId: String(d.id_order_detail) }));
+        .map((d) => {
+          const units = Number(d.product_quantity);
+          return {
+            sourceOrderLineId: String(d.id_order_detail),
+            ...(Number.isInteger(units) ? { quantity: units } : {}),
+          };
+        });
       return {
         externalRefundId: `slip:${String(s.id)}`,
         amount: total.toFixed(2),

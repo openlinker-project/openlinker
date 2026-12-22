@@ -265,6 +265,7 @@ describe('Return Custody Writes Integration', () => {
         'componentGroup',
         'componentShareGross',
         'componentVariantId',
+        'condition',
         'createdAt',
         'disposition',
         'id',

@@ -19,7 +19,15 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { isUUID } from 'class-validator';
 import { Response } from 'express';
 import {
   RETURN_PHOTO_MAX_BYTES,
@@ -49,7 +57,11 @@ export class ReturnPhotosController {
   @ApiOperation({ summary: 'Add a photo to a return line (#4624)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
-    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } }, required: ['file'] },
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+      required: ['file'],
+    },
   })
   @ApiResponse({ status: 201, type: ReturnPhotoResponseDto })
   @ApiResponse({ status: 400, description: '`too-large`, `unsupported-type` or `empty`.' })
@@ -61,9 +73,14 @@ export class ReturnPhotosController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<ReturnPhotoResponseDto> {
     if (file === undefined) {
-      throw new CodedHttpException(HttpStatus.BAD_REQUEST, 'RETURN_PHOTO_REFUSED', 'A photo file is required.', {
-        reason: 'no-file',
-      });
+      throw new CodedHttpException(
+        HttpStatus.BAD_REQUEST,
+        'RETURN_PHOTO_REFUSED',
+        'A photo file is required.',
+        {
+          reason: 'no-file',
+        }
+      );
     }
     const photo = await this.photos.addPhoto({
       returnId,
@@ -93,9 +110,14 @@ export class ReturnPhotosController {
     @Param('photoId') photoId: string,
     @Res() res: Response
   ): Promise<void> {
-    const found = await this.photos.getPhoto(returnId, photoId);
+    // A non-uuid id names no photo; asking Postgres anyway answers 500 on the uuid cast.
+    const found = isUUID(photoId) ? await this.photos.getPhoto(returnId, photoId) : null;
     if (found === null) {
-      throw new CodedHttpException(HttpStatus.NOT_FOUND, 'RETURN_PHOTO_NOT_FOUND', 'No such photo on this return.');
+      throw new CodedHttpException(
+        HttpStatus.NOT_FOUND,
+        'RETURN_PHOTO_NOT_FOUND',
+        'No such photo on this return.'
+      );
     }
     res.setHeader('Content-Type', found.photo.contentType);
     res.setHeader('Cache-Control', 'private, max-age=86400');

@@ -21,9 +21,7 @@ export const RETURN_AUTHORIZE_SERVICE_TOKEN = Symbol('IReturnAuthorizeService');
 // issues nothing and confers no authority to issue. Note the name deliberately
 // says "proposal" — `no-second-proposal-mechanism.spec.ts` bans a proposal
 // *store* token, which this is not (it persists through IOrderChangeService).
-export const RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN = Symbol(
-  'IReturnCorrectionProposalService'
-);
+export const RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN = Symbol('IReturnCorrectionProposalService');
 
 // The operator's decision about a gift on a return (#3943): keep, ask back, deduct.
 export const RETURN_GIFT_DECISION_REPOSITORY_TOKEN = Symbol('ReturnGiftDecisionRepositoryPort');
@@ -31,3 +29,5 @@ export const RETURN_GIFT_DECISION_SERVICE_TOKEN = Symbol('IReturnGiftDecisionSer
 // Return photos (#4624 E3).
 export const RETURN_PHOTO_REPOSITORY_TOKEN = Symbol('ReturnPhotoRepositoryPort');
 export const RETURN_PHOTO_SERVICE_TOKEN = Symbol('IReturnPhotoService');
+// Settling a return as an exchange (#4624 E5): the replacement order in a shop.
+export const RETURN_EXCHANGE_SERVICE_TOKEN = Symbol('IReturnExchangeService');

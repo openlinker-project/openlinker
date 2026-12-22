@@ -50,10 +50,7 @@ import type {
   UpsertCustomerResult,
 } from '@openlinker/core/invoicing';
 import { InvoiceRecord, UnsupportedRegulatoryDocumentKindError } from '@openlinker/core/invoicing';
-import {
-  assertPercentTaxRateNotation,
-  taxRatePercentToFraction,
-} from '@openlinker/core/invoicing';
+import { assertPercentTaxRateNotation, taxRatePercentToFraction } from '@openlinker/core/invoicing';
 import type {
   IssuedDocumentLineAmounts,
   PendingDocumentResolution,
@@ -143,7 +140,7 @@ function toInfaktCurrency(currency: string | null | undefined, context: string):
       `Infakt requires an ISO 4217 currency on ${context}, got "${currency ?? ''}" - refusing to ` +
         `issue a document that Infakt would silently book in the account's default currency`,
       422,
-      { currency: currency ?? null },
+      { currency: currency ?? null }
     );
   }
   return normalized;
@@ -377,7 +374,7 @@ function grossToNet(unitPriceGross: number, taxRate: string): number {
  * position exactly like any other line, so nothing shifts.
  */
 function toDocumentLineAmounts(
-  services: readonly InfaktInvoiceService[] | undefined,
+  services: readonly InfaktInvoiceService[] | undefined
 ): IssuedDocumentLineAmounts[] | undefined {
   if (!services || services.length === 0) return undefined;
   return services.map((service, index) => ({
@@ -545,7 +542,7 @@ export class InfaktInvoicingAdapter
     private readonly connectionId: string,
     private readonly http: IInfaktHttpClient,
     private readonly logger: LoggerPort,
-    config: InfaktConnectionConfig = {},
+    config: InfaktConnectionConfig = {}
   ) {
     this.paymentMethod = config.defaultPaymentMethod ?? 'cash';
     this.bankAccount = config.bankAccount;
@@ -605,7 +602,7 @@ export class InfaktInvoicingAdapter
    * never asked to be stricter.
    */
   private resolvePaymentMethod(
-    method: IssueInvoiceCommand['paymentMethod'],
+    method: IssueInvoiceCommand['paymentMethod']
   ): NonNullable<InfaktConnectionConfig['defaultPaymentMethod']> {
     if (method === 'cash_on_delivery') {
       return 'cash';
@@ -633,8 +630,7 @@ export class InfaktInvoicingAdapter
     // create a duplicate client on every order. A value that is not a valid NIP
     // is sent and refused BY inFakt (ADR-073 decision 5), not pre-judged here.
     const rawNip =
-      buyer.taxId !== null &&
-      (buyer.taxId.scheme === undefined || buyer.taxId.scheme === 'pl-nip')
+      buyer.taxId !== null && (buyer.taxId.scheme === undefined || buyer.taxId.scheme === 'pl-nip')
         ? buyer.taxId.value
         : null;
     const nip = rawNip === null ? null : normalizeNip(rawNip) || null;
@@ -779,7 +775,7 @@ export class InfaktInvoicingAdapter
       now,
       null,
       now,
-      now,
+      now
     );
     // Infakt has no separate seller-profile lookup or a source-document Infakt
     // builds itself (it submits to KSeF natively) — `IssueInvoiceResult`'s
@@ -812,9 +808,7 @@ export class InfaktInvoicingAdapter
    * (key presence), never its text — the Polish message it carries is not
    * matched against, since a locale change would silently stop the detection.
    */
-  private async postInvoiceWithSaleTypeHint(
-    payload: InfaktInvoiceRequest,
-  ): Promise<InfaktInvoice> {
+  private async postInvoiceWithSaleTypeHint(payload: InfaktInvoiceRequest): Promise<InfaktInvoice> {
     try {
       return await this.http.post<InfaktInvoice>('invoices.json', payload);
     } catch (err) {
@@ -823,7 +817,7 @@ export class InfaktInvoicingAdapter
           err.message,
           err.statusCode,
           err.responseBody,
-          SALE_TYPE_HINT_REASON,
+          SALE_TYPE_HINT_REASON
         );
       }
       throw err;
@@ -831,8 +825,7 @@ export class InfaktInvoicingAdapter
   }
 
   async getInvoice(query: GetInvoiceQuery): Promise<InvoiceRecord | null> {
-    const providerInvoiceId =
-      'providerInvoiceId' in query ? query.providerInvoiceId : null;
+    const providerInvoiceId = 'providerInvoiceId' in query ? query.providerInvoiceId : null;
     if (!providerInvoiceId) {
       // orderId-based lookup not supported by Infakt; must go via OL's own store
       return null;
@@ -874,7 +867,7 @@ export class InfaktInvoicingAdapter
           invoice.invoice_date ? new Date(invoice.invoice_date) : now,
           null,
           now,
-          now,
+          now
         );
       } catch (err) {
         if (err instanceof InfaktApiError && err.statusCode === 404) continue;
@@ -894,13 +887,13 @@ export class InfaktInvoicingAdapter
     // poll must branch on the record's documentType.
     const invoice = isCorrectionRecord(record.documentType)
       ? await this.http.get<InfaktInvoice>(
-          `corrective_invoices/${encodeURIComponent(record.providerInvoiceId)}.json`,
+          `corrective_invoices/${encodeURIComponent(record.providerInvoiceId)}.json`
         )
       : await this.http.get<InfaktInvoice>(
           `invoices/${encodeURIComponent(record.providerInvoiceId)}.json`,
           {
             invoice_type: toInfaktInvoiceType(record.documentType),
-          },
+          }
         );
 
     const ksefData = invoice.ksef_data;
@@ -923,7 +916,7 @@ export class InfaktInvoicingAdapter
 
     const invoice = await this.http.get<InfaktInvoice>(
       `invoices/${record.providerInvoiceId}.json`,
-      { invoice_type: toInfaktInvoiceType(record.documentType) },
+      { invoice_type: toInfaktInvoiceType(record.documentType) }
     );
 
     return { paymentStatus: toPaymentStatus(invoice) };
@@ -970,7 +963,7 @@ export class InfaktInvoicingAdapter
     // Fetch original to build the before/after service arrays
     const original = await this.http.get<InfaktInvoice>(
       `invoices/${encodeURIComponent(originalProviderInvoiceId)}.json`,
-      { invoice_type: 'vat' },
+      { invoice_type: 'vat' }
     );
 
     // A correction is denominated by the document it corrects, so the currency
@@ -981,7 +974,7 @@ export class InfaktInvoicingAdapter
     // built verbatim.
     const currency = toInfaktCurrency(
       original.currency,
-      `correction of invoice ${original.number ?? originalProviderInvoiceId}`,
+      `correction of invoice ${original.number ?? originalProviderInvoiceId}`
     );
 
     // `originalDocument` is OL's own issuance-time snapshot of the same document
@@ -993,7 +986,7 @@ export class InfaktInvoicingAdapter
     if (snapshotCurrency && snapshotCurrency !== currency) {
       this.logger.warn(
         `Infakt correction of ${originalProviderInvoiceId}: OL's issuance snapshot says ` +
-          `${snapshotCurrency} but Infakt holds ${currency}; correcting in ${currency} (the provider's own currency)`,
+          `${snapshotCurrency} but Infakt holds ${currency}; correcting in ${currency} (the provider's own currency)`
       );
     }
 
@@ -1005,7 +998,7 @@ export class InfaktInvoicingAdapter
     if (reason) {
       this.logger.warn(
         `Infakt correction of ${originalProviderInvoiceId}: operator reason discarded — ` +
-          `Infakt's correction_reason takes a closed symbol vocabulary, not free text: "${reason}"`,
+          `Infakt's correction_reason takes a closed symbol vocabulary, not free text: "${reason}"`
       );
     }
 
@@ -1023,25 +1016,25 @@ export class InfaktInvoicingAdapter
     // the operator can safely re-submit with valid lines.
     const lineCount = original.services.length;
     const requestedLines = lines.map((l) => l.originalLineNumber);
-    const outOfRange = requestedLines.filter(
-      (n) => !Number.isInteger(n) || n < 1 || n > lineCount,
-    );
+    const outOfRange = requestedLines.filter((n) => !Number.isInteger(n) || n < 1 || n > lineCount);
     if (outOfRange.length > 0) {
       throw new InfaktApiError(
         `Correction references line number(s) ${outOfRange.join(', ')} that do not exist on invoice ` +
           `${original.number ?? originalProviderInvoiceId} (it has ${lineCount} line(s)) — refusing to ` +
           `issue a correction that would change nothing`,
         422,
-        { correctedInvoiceUuid: original.uuid, lineCount, outOfRange },
+        { correctedInvoiceUuid: original.uuid, lineCount, outOfRange }
       );
     }
-    const duplicated = [...new Set(requestedLines.filter((n, i) => requestedLines.indexOf(n) !== i))];
+    const duplicated = [
+      ...new Set(requestedLines.filter((n, i) => requestedLines.indexOf(n) !== i)),
+    ];
     if (duplicated.length > 0) {
       throw new InfaktApiError(
         `Correction references line number(s) ${duplicated.join(', ')} more than once on invoice ` +
           `${original.number ?? originalProviderInvoiceId} — a line can only be corrected to one value`,
         422,
-        { correctedInvoiceUuid: original.uuid, duplicated },
+        { correctedInvoiceUuid: original.uuid, duplicated }
       );
     }
 
@@ -1059,8 +1052,8 @@ export class InfaktInvoicingAdapter
     // integer-groszy / numeric-quantity shape as `async/invoices.json` (see
     // toGroszy/fromGroszy), live-verified 2026-07-29 — see
     // `InfaktCorrectiveInvoiceServiceRequest` for the round-tripped sample.
-    const correctionServices: InfaktCorrectiveInvoiceServiceRequest[] =
-      original.services.flatMap((svc, idx) => {
+    const correctionServices: InfaktCorrectiveInvoiceServiceRequest[] = original.services.flatMap(
+      (svc, idx) => {
         const corrLine = lines.find((l) => l.originalLineNumber === idx + 1);
         const corrQty = corrLine?.newQuantity ?? svc.quantity;
         // svc.unit_net_price is a plain integer groszy (Infakt wire format —
@@ -1097,7 +1090,8 @@ export class InfaktInvoicingAdapter
             correction: true,
           },
         ];
-      });
+      }
+    );
 
     // Corrections go to the DEDICATED corrective_invoices.json endpoint with
     // the `corrective_invoice` wrapper key (#1337) — posting a
@@ -1213,7 +1207,7 @@ export class InfaktInvoicingAdapter
         now,
         null,
         now,
-        now,
+        now
       ),
       // Infakt builds and owns its own FA(3)/KSeF session server-side (see the
       // module docstring) — there is no machine-readable document for OL to
@@ -1240,11 +1234,11 @@ export class InfaktInvoicingAdapter
    */
   async sendToKsef(
     invoiceUuid: string,
-    resource: 'invoices' | 'corrective_invoices' = 'invoices',
+    resource: 'invoices' | 'corrective_invoices' = 'invoices'
   ): Promise<InfaktSendToKsefResponse> {
     return this.http.post<InfaktSendToKsefResponse>(
       `${resource}/${encodeURIComponent(invoiceUuid)}/send_to_ksef.json`,
-      {},
+      {}
     );
   }
 
@@ -1305,10 +1299,12 @@ export class InfaktInvoicingAdapter
     };
     // A correction lives under `corrective_invoices/`; the `invoices/` path
     // answers 404 for it (verified on the sandbox, 2026-12-22: 202 there).
-    const resource = isCorrectionRecord(cmd.documentType ?? '') ? 'corrective_invoices' : 'invoices';
+    const resource = isCorrectionRecord(cmd.documentType ?? '')
+      ? 'corrective_invoices'
+      : 'invoices';
     await this.http.postForEffect(
       `${resource}/${encodeURIComponent(cmd.externalInvoiceId)}/deliver_via_email.json`,
-      payload,
+      payload
     );
     this.logger.log(`Infakt invoice ${cmd.externalInvoiceId} emailed to buyer`);
     return { delivered: true, recipient: null };
@@ -1327,7 +1323,7 @@ export class InfaktInvoicingAdapter
    */
   async getRegulatoryDocument(
     record: InvoiceRecord,
-    kind: RegulatoryDocumentKind = 'confirmation',
+    kind: RegulatoryDocumentKind = 'confirmation'
   ): Promise<RegulatoryDocument> {
     if (kind !== 'rendered') {
       throw new UnsupportedRegulatoryDocumentKindError(kind);
@@ -1339,14 +1335,14 @@ export class InfaktInvoicingAdapter
     const response = isCorrectionRecord(record.documentType)
       ? await this.http.getBinary(
           `corrective_invoices/${encodeURIComponent(String(record.providerInvoiceId))}/pdf.json`,
-          { document_type: 'original' },
+          { document_type: 'original' }
         )
       : await this.http.getBinary(
           `invoices/${encodeURIComponent(String(record.providerInvoiceId))}/pdf.json`,
           {
             document_type: 'original',
             invoice_type: toInfaktInvoiceType(record.documentType),
-          },
+          }
         );
     return {
       content: response.data,
@@ -1415,7 +1411,7 @@ export class InfaktInvoicingAdapter
       this.logger.warn(
         `Infakt holds ${matches.length} clients for NIP ${normalized} (ids: ${matches
           .map((client) => client.id)
-          .join(', ')}); reusing the oldest`,
+          .join(', ')}); reusing the oldest`
       );
     }
 
@@ -1439,14 +1435,14 @@ export class InfaktInvoicingAdapter
    */
   private async getListResponse<T>(
     path: string,
-    query?: Record<string, string>,
+    query?: Record<string, string>
   ): Promise<InfaktListResponse<T>> {
     const response = await this.http.get<InfaktListResponse<T>>(path, query);
     if (!response || !Array.isArray(response.entities)) {
       throw new InfaktApiError(
         `Infakt ${path} returned an unexpected envelope shape (expected { entities: [...] })`,
         502,
-        response,
+        response
       );
     }
     return response;
@@ -1481,11 +1477,11 @@ export class InfaktInvoicingAdapter
    * misclassified this exact success as an error.
    */
   private async createCorrectionAsync(
-    payload: InfaktCorrectiveInvoiceRequest,
+    payload: InfaktCorrectiveInvoiceRequest
   ): Promise<InfaktInvoice> {
     const accepted = await this.http.post<InfaktAsyncTaskAccepted>(
       'async/corrective_invoices.json',
-      payload,
+      payload
     );
     return this.awaitCorrectionTask(accepted);
   }
@@ -1506,7 +1502,7 @@ export class InfaktInvoicingAdapter
     }
     const taskRef = providerTaskRef.slice(CORRECTION_TASK_REF_PREFIX.length);
     const task = await this.http.get<InfaktAsyncTaskAccepted>(
-      `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`,
+      `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`
     );
     if (isTaskInProgress(task.processing_code)) {
       return { state: 'processing' };
@@ -1517,11 +1513,11 @@ export class InfaktInvoicingAdapter
         : { state: 'processing' };
     }
     const invoice = await this.http.get<InfaktInvoice>(
-      `corrective_invoices/${encodeURIComponent(task.invoice_uuid)}.json`,
+      `corrective_invoices/${encodeURIComponent(task.invoice_uuid)}.json`
     );
     if (invoice.kind !== 'correction') {
       this.logger.warn(
-        `Infakt task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction; left in doubt`,
+        `Infakt task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction; left in doubt`
       );
       return { state: 'processing' };
     }
@@ -1533,6 +1529,9 @@ export class InfaktInvoicingAdapter
       regulatoryStatus: toRegulatoryStatus(ksefResult.status),
       clearanceReference: ksefResult.ksef_number,
       issuedAt: null,
+      // The same line amounts the synchronous path reports, so the resolved
+      // record shows the correction's own figures.
+      documentLines: toDocumentLineAmounts(invoice.services),
     };
   }
 
@@ -1547,12 +1546,12 @@ export class InfaktInvoicingAdapter
           504,
           last,
           undefined,
-          `${CORRECTION_TASK_REF_PREFIX}${taskRef}`,
+          `${CORRECTION_TASK_REF_PREFIX}${taskRef}`
         );
       }
       await this.sleep(CORRECTION_ASYNC_POLL_INTERVAL_MS);
       last = await this.http.get<InfaktAsyncTaskAccepted>(
-        `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`,
+        `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`
       );
     }
 
@@ -1567,12 +1566,12 @@ export class InfaktInvoicingAdapter
       throw new InfaktApiError(
         `Infakt async correction task ${taskRef} did not resolve to a corrective_invoice (processing_code ${last.processing_code}): ${last.processing_description}`,
         terminalFailureStatus(last.processing_code),
-        last,
+        last
       );
     }
 
     const invoice = await this.http.get<InfaktInvoice>(
-      `corrective_invoices/${encodeURIComponent(last.invoice_uuid)}.json`,
+      `corrective_invoices/${encodeURIComponent(last.invoice_uuid)}.json`
     );
 
     // The real #1337 guard: assert the kind of the document that was ACTUALLY
@@ -1587,7 +1586,7 @@ export class InfaktInvoicingAdapter
       throw new InfaktApiError(
         `Infakt async correction task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction — refusing to persist it as one`,
         502,
-        invoice,
+        invoice
       );
     }
 
@@ -1615,7 +1614,7 @@ export class InfaktInvoicingAdapter
 function assertEveryLineHasATaxRate(cmd: IssueInvoiceCommand): void {
   if (!isTaxRateEnforced(cmd.taxRateEra)) return;
   const finding = findMissingTaxRate(
-    cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate })),
+    cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate }))
   );
   if (finding) throw new MissingTaxRateException(cmd.orderId, finding);
 }

@@ -64,14 +64,18 @@ function mapLine(line: ShopifyReturnLineNode): IncomingReturnLine {
   // #4624: what the buyer wrote, kept as the line note rather than lost in `raw`.
   const buyerComment = nonEmpty(line.customerNote) ?? nonEmpty(line.returnReasonNote);
   const price =
-    orderLine === null ? NaN : Number(orderLine.discountedUnitPriceAfterAllDiscountsSet.shopMoney.amount);
+    orderLine === null
+      ? NaN
+      : Number(orderLine.discountedUnitPriceAfterAllDiscountsSet.shopMoney.amount);
   return {
     ...(line.id === undefined ? {} : { externalLineId: fromShopifyGid(line.id) }),
     ...(sku === undefined ? {} : { sku }),
     ...(name === undefined ? {} : { name }),
     quantity: line.quantity ?? 0,
     ...(Number.isFinite(price) ? { unitPrice: price } : {}),
-    ...(reason === undefined ? {} : { reasonRaw: mapShopifyReasonHandle(reason), reasonCode: reason }),
+    ...(reason === undefined
+      ? {}
+      : { reasonRaw: mapShopifyReasonHandle(reason), reasonCode: reason }),
     ...(reasonLabel === undefined ? {} : { reasonLabel }),
     ...(buyerComment === undefined ? {} : { buyerComment }),
     raw: line,
@@ -88,6 +92,8 @@ export function mapShopifyReturnToIncoming(node: ShopifyReturnNode): IncomingRet
     createdAt: node.createdAt ?? new Date(0).toISOString(),
     isTerminalAtSource: SHOPIFY_RETURN_TERMINAL_STATUSES.includes(node.status),
     isCancelledAtSource: node.status === 'CANCELED',
+    // Declined in the Shopify admin: no parcel is coming, same as a decline sent from OpenLinker.
+    isDeclinedAtSource: node.status === 'DECLINED',
     lines: node.returnLineItems.nodes.map(mapLine),
     raw: node,
   };

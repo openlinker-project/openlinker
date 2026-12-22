@@ -15,7 +15,12 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   type IIdentifierMappingService,
 } from '@openlinker/core/identifier-mapping';
-import { RETURNS_SERVICE_TOKEN, type IReturnsService } from '@openlinker/core/returns';
+import {
+  RETURN_CUSTODY_SERVICE_TOKEN,
+  RETURNS_SERVICE_TOKEN,
+  type IReturnCustodyService,
+  type IReturnsService,
+} from '@openlinker/core/returns';
 
 import { createTestConnection } from './helpers/test-connection.helper';
 import {
@@ -32,6 +37,9 @@ describe('Return over-return refusal Integration', () => {
 
   const returns = (): IReturnsService =>
     harness.getApp().get<IReturnsService>(RETURNS_SERVICE_TOKEN, { strict: false });
+
+  const custody = (): IReturnCustodyService =>
+    harness.getApp().get<IReturnCustodyService>(RETURN_CUSTODY_SERVICE_TOKEN, { strict: false });
 
   const orderLines = [{ id: 'item-1', quantity: 2, price: 42, sku: 'SKU-1', name: 'Krem' }];
 
@@ -82,9 +90,9 @@ describe('Return over-return refusal Integration', () => {
 
   it('should not count a declined return or a line written off as never returned', async () => {
     const declined = await record(2);
-    await harness.getDataSource().query(`UPDATE "returns" SET "declinedAt" = now() WHERE "id" = $1`, [
-      declined.id,
-    ]);
+    await harness
+      .getDataSource()
+      .query(`UPDATE "returns" SET "declinedAt" = now() WHERE "id" = $1`, [declined.id]);
     const writtenOff = await record(2);
     await harness
       .getDataSource()
@@ -99,7 +107,9 @@ describe('Return over-return refusal Integration', () => {
     const cancelled = await record(2);
     await harness
       .getDataSource()
-      .query(`UPDATE "returns" SET "sourceCancelledSeenAt" = now() WHERE "id" = $1`, [cancelled.id]);
+      .query(`UPDATE "returns" SET "sourceCancelledSeenAt" = now() WHERE "id" = $1`, [
+        cancelled.id,
+      ]);
 
     await expect(record(2)).resolves.toBeDefined();
   });
@@ -108,5 +118,36 @@ describe('Return over-return refusal Integration', () => {
     await record(2);
 
     await expect(record(1, true)).resolves.toBeDefined();
+  });
+
+  it('should refuse advising extra units on a return line past the units sold', async () => {
+    const created = await record(2);
+    const lineId = created.lines[0]?.id ?? '';
+
+    await expect(custody().adviseExtra(lineId, { quantity: 1, orderLines })).rejects.toMatchObject({
+      reason: 'over-returned',
+    });
+    await expect(
+      custody().adviseExtra(lineId, { quantity: 1, orderLines, acknowledgeOverReturn: true })
+    ).resolves.toBeDefined();
+  });
+
+  it('should tie an added line to its order line and count it towards the cap', async () => {
+    const created = await record(1);
+
+    const added = await custody().addLine(created.id, {
+      quantity: 1,
+      orderLineId: 'item-1',
+      orderLines,
+    });
+    expect(added.resolvedOrderLineId).toBe('item-1');
+    expect(added.name).toBe('Krem');
+
+    await expect(
+      custody().addLine(created.id, { quantity: 1, orderLineId: 'item-1', orderLines })
+    ).rejects.toMatchObject({ reason: 'over-returned' });
+    await expect(
+      custody().addLine(created.id, { quantity: 1, orderLineId: 'item-404', orderLines })
+    ).rejects.toMatchObject({ reason: 'unknown-order-line' });
   });
 });

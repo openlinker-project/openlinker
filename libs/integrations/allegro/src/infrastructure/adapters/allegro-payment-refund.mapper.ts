@@ -40,10 +40,19 @@ export function toSourceRefundObservations(
       continue;
     }
     const occurredAt = wire.createdAt ? new Date(wire.createdAt) : null;
-    const lines = (wire.lineItems ?? [])
-      .map((item) => item.id)
-      .filter((id): id is string => typeof id === 'string' && id.length > 0)
-      .map((sourceOrderLineId) => ({ sourceOrderLineId }));
+    const lines = (wire.lineItems ?? []).flatMap((item) => {
+      if (typeof item.id !== 'string' || item.id.length === 0) return [];
+      // Only a QUANTITY line states units; an AMOUNT line names the line without them.
+      const units = item.type === 'QUANTITY' ? item.quantity : undefined;
+      return [
+        {
+          sourceOrderLineId: item.id,
+          ...(typeof units === 'number' && Number.isInteger(units) && units > 0
+            ? { quantity: units }
+            : {}),
+        },
+      ];
+    });
     observations.push({
       externalRefundId: wire.id,
       amount,

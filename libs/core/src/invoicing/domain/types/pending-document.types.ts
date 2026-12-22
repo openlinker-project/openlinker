@@ -5,16 +5,17 @@
  * hand back a task reference and finish later. When OpenLinker stops waiting
  * before the task finishes, the attempt is recorded `failed` / `in-doubt` with
  * that reference, and this is what the provider answers when asked about it
- * again. `created` carries only the identity of the document the provider
- * made; the rest of the record (lines, buyer) was captured from the request.
+ * again. `created` carries the identity of the document the provider made and,
+ * optionally, what the hydrated document states (the same extras a synchronous
+ * issuance reports); the lines and buyer were captured from the request.
  *
  * @module libs/core/src/invoicing/domain/types
  */
-import type { RegulatoryStatus } from './invoicing.types';
+import type { IssueInvoiceResult, RegulatoryStatus } from './invoicing.types';
 
 export type PendingDocumentResolution =
   | { readonly state: 'processing' }
-  | {
+  | ({
       readonly state: 'created';
       readonly providerInvoiceId: string;
       readonly providerInvoiceNumber: string | null;
@@ -22,7 +23,7 @@ export type PendingDocumentResolution =
       readonly clearanceReference: string | null;
       /** The provider's own creation instant, or `null` when it reports none. */
       readonly issuedAt: Date | null;
-    }
+    } & Pick<IssueInvoiceResult, 'seller' | 'documentLines' | 'documentDates' | 'sourceDocument'>)
   | {
       readonly state: 'refused';
       /** Operator-safe sentence: the adapter vouches it carries no buyer data. */

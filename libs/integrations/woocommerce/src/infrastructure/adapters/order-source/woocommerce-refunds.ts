@@ -132,8 +132,9 @@ export async function executeWooCommerceRefund(
     });
     return gateway.refunds ? toResult(created) : recordedOnly(created, gateway.title);
   } catch (error) {
-    // A 4xx is WooCommerce saying no (a gateway that cannot refund, an amount over
-    // what is left): nothing was created. Anything else stays in doubt and throws.
+    // A 4xx is WooCommerce refusing the request (an amount over what is left, an
+    // invalid order): nothing was created. A gateway that fails to send the money
+    // answers 500, so it lands in doubt with everything else that is not a 4xx.
     if (
       error instanceof WooCommerceHttpResponseException &&
       error.statusCode >= 400 &&
@@ -143,7 +144,8 @@ export async function executeWooCommerceRefund(
         outcome: 'denied',
         providerRefundId: null,
         refundedAt: null,
-        providerMessage: error.message,
+        // The shop's own words; `error.message` is OpenLinker's text with the URL.
+        providerMessage: error.shopMessage ?? null,
       };
     }
     throw error;

@@ -27,6 +27,7 @@ import {
   ReturnRefundObservationInvalidError,
   ReturnRestockAlreadyBlockedError,
   ReturnRestockAttestationInvalidError,
+  ReturnExchangeRefusedError,
 } from '@openlinker/core/returns';
 import { ReturnsExceptionFilter } from './returns-exception.filter';
 
@@ -241,7 +242,11 @@ describe('ReturnsExceptionFilter — the #2376 write-API refusals', () => {
   it('should pass the source words on a refused approval as providerMessage (#4624)', () => {
     const refused = createHost();
     filter.catch(
-      new ReturnAuthorizeRefusedError('r', 'source-refused', 'Return is not in a requested state') as never,
+      new ReturnAuthorizeRefusedError(
+        'r',
+        'source-refused',
+        'Return is not in a requested state'
+      ) as never,
       refused.host
     );
     const ingested = createHost();
@@ -256,7 +261,10 @@ describe('ReturnsExceptionFilter — the #2376 write-API refusals', () => {
     const inDoubt = createHost();
     filter.catch(new ComplaintRefusedError('r', 'channel-in-doubt') as never, inDoubt.host);
     const refused = createHost();
-    filter.catch(new ComplaintRefusedError('r', 'channel-refused', 'Termin minął') as never, refused.host);
+    filter.catch(
+      new ComplaintRefusedError('r', 'channel-refused', 'Termin minął') as never,
+      refused.host
+    );
 
     expect(inDoubt.captured.status).toHaveBeenCalledWith(502);
     expect(inDoubt.captured.body?.code).toBe('RETURN_COMPLAINT_IN_DOUBT');
@@ -299,5 +307,40 @@ describe('ReturnsExceptionFilter — the #2376 write-API refusals', () => {
         'ReturnRestockAttestationInvalidError',
       ].sort()
     );
+  });
+});
+
+describe('ReturnsExceptionFilter - the #4624 E5 exchange refusals', () => {
+  const filter = new ReturnsExceptionFilter();
+
+  it.each([
+    ['already-exchanged', 409, 'RETURN_EXCHANGE_REFUSED'],
+    ['returned-value-unknown', 409, 'RETURN_EXCHANGE_REFUSED'],
+    ['not-in-doubt', 409, 'RETURN_EXCHANGE_REFUSED'],
+    ['product-without-price', 400, 'RETURN_EXCHANGE_REFUSED'],
+    ['resolve-invalid', 400, 'RETURN_EXCHANGE_REFUSED'],
+    ['shop-refused', 502, 'RETURN_EXCHANGE_REFUSED'],
+    ['shop-in-doubt', 502, 'RETURN_EXCHANGE_IN_DOUBT'],
+  ] as const)(
+    'should answer %s with %i and %s when the exchange is refused',
+    (reason, status, code) => {
+      const { host, captured } = createHost();
+      filter.catch(new ReturnExchangeRefusedError('ol_return_1', reason), host);
+      expect(captured.status).toHaveBeenCalledWith(status);
+      expect(captured.body).toMatchObject({ code, params: { reason } });
+    }
+  );
+
+  it('should name the unrecorded order and keep it in doubt when the record failed', () => {
+    const { host, captured } = createHost();
+    filter.catch(
+      new ReturnExchangeRefusedError('ol_return_1', 'record-failed', null, 'PS-77'),
+      host
+    );
+    expect(captured.status).toHaveBeenCalledWith(502);
+    expect(captured.body).toMatchObject({
+      code: 'RETURN_EXCHANGE_IN_DOUBT',
+      params: { reason: 'record-failed', externalOrderId: 'PS-77' },
+    });
   });
 });

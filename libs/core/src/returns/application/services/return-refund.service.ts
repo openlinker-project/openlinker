@@ -317,7 +317,7 @@ export class ReturnRefundService implements IReturnRefundService {
     // consumed by the return they paid for, never handed to a newer one.
     const returns = (await this.repository.listReturns({ internalOrderId }, 50, 0))
       .filter((summary) => summary.declinedAt === null)
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+      .sort((a, b) => returnOpenedAt(a) - returnOpenedAt(b) || a.id.localeCompare(b.id));
     let moved = 0;
     for (const summary of returns) {
       const token = await this.lock.acquire(
@@ -332,7 +332,7 @@ export class ReturnRefundService implements IReturnRefundService {
             ? await this.repository.findById(summary.id)
             : await this.requireReturn(summary.id);
         if (record === null) continue;
-        const lineIds = allocateChannelRefunds(record.lines, pools);
+        const lineIds = allocateChannelRefunds(record.lines, returnOpenedAt(record), pools);
         if (token === null) {
           this.logger.warn(
             `Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`
@@ -447,11 +447,22 @@ export class ReturnRefundService implements IReturnRefundService {
           }
           lines.push({ lineId: line.id, ...answer });
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          // Nothing is recorded, so the next click files again. That is safe by
+          // the claimer contract: a line that already holds a claim answers
+          // `already-claimed`, so a claim that did get through is found, not doubled.
+          const detail = error instanceof Error ? error.message : String(error);
           this.logger.warn(
-            `Return ${returnId}: commission claim for line ${line.id} has no answer: ${message}`
+            `Return ${returnId}: commission claim for line ${line.id} has no answer: ${detail}`
           );
-          lines.push({ lineId: line.id, outcome: 'unknown', claimId: null, status: null, message });
+          lines.push({
+            lineId: line.id,
+            outcome: 'unknown',
+            claimId: null,
+            status: null,
+            // The transport's own text stays in the log; it can carry internal URLs.
+            message:
+              'The marketplace did not answer. Try again to check whether the claim was filed.',
+          });
         }
       }
       return { supported: true, lines };
@@ -593,57 +604,83 @@ export class ReturnRefundService implements IReturnRefundService {
   }
 }
 
-/** Units the channel refunded on one order line, plus mentions that stated no units. */
-interface ChannelRefundPool {
-  units: number;
-  wholeLines: number;
+/** One channel refund's share of one order line; `units` null when it stated none. */
+interface ChannelRefundGrant {
+  at: number;
+  units: number | null;
 }
 
-/** Every dated refund, summed per order line. An undated one settles nothing. */
+/**
+ * When the return came into being, by the source's own instant where there is
+ * one: a refund made before that (an earlier partial cancellation) cannot be
+ * the refund for this return. OL's ingestion time is the fallback because a
+ * return OL synced late was still opened before the refund that answers it.
+ */
+function returnOpenedAt(record: Pick<ReturnRecord, 'openedAt' | 'createdAt'>): number {
+  return (record.openedAt ?? record.createdAt).getTime();
+}
+
+/** Every dated refund, per order line, oldest first. An undated one settles nothing. */
 function poolChannelRefunds(
   refunds: readonly ChannelRefundSettlement[]
-): Map<string, ChannelRefundPool> {
-  const pools = new Map<string, ChannelRefundPool>();
+): Map<string, ChannelRefundGrant[]> {
+  const pools = new Map<string, ChannelRefundGrant[]>();
   for (const refund of refunds) {
-    if (!(refund.occurredAt instanceof Date)) continue;
+    if (!(refund.occurredAt instanceof Date) || isNaN(refund.occurredAt.getTime())) continue;
     for (const line of refund.lines ?? []) {
-      const pool = pools.get(line.sourceOrderLineId) ?? { units: 0, wholeLines: 0 };
       const quantity = line.quantity;
-      if (quantity !== undefined && Number.isInteger(quantity) && quantity > 0) {
-        pool.units += quantity;
-      } else {
-        pool.wholeLines += 1;
-      }
-      pools.set(line.sourceOrderLineId, pool);
+      const grants = pools.get(line.sourceOrderLineId) ?? [];
+      grants.push({
+        at: refund.occurredAt.getTime(),
+        units:
+          quantity !== undefined && Number.isInteger(quantity) && quantity > 0 ? quantity : null,
+      });
+      pools.set(line.sourceOrderLineId, grants);
     }
   }
+  for (const grants of pools.values()) grants.sort((a, b) => a.at - b.at);
   return pools;
 }
 
 /**
  * Consume the pools with one return's lines and name the lines newly covered.
- * A line already `refunded` consumes but is not returned. A line is covered
- * whole or not at all: settling 3 units for a refund of 1 would hide the 2 the
- * buyer is still owed.
+ * Only refunds made at or after the return opened count. A line already
+ * `refunded` consumes but is not returned. A line is covered whole or not at
+ * all: settling 3 units for a refund of 1 would hide the 2 the buyer is still
+ * owed. The oldest eligible refunds go first, leaving later ones for returns
+ * opened later.
  */
 function allocateChannelRefunds(
   lines: readonly ReturnLine[],
-  pools: Map<string, ChannelRefundPool>
+  openedAt: number,
+  pools: Map<string, ChannelRefundGrant[]>
 ): string[] {
   const covered: string[] = [];
   for (const line of [...lines].sort((a, b) => a.lineIndex - b.lineIndex)) {
-    const pool = line.resolvedOrderLineId === null ? undefined : pools.get(line.resolvedOrderLineId);
-    if (pool === undefined) continue;
+    const grants =
+      line.resolvedOrderLineId === null ? undefined : pools.get(line.resolvedOrderLineId);
+    if (grants === undefined) continue;
     // The same units the refund trigger sends to the channel.
     const units = line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised;
-    let isCovered = false;
     if (units <= 0) continue;
-    if (pool.units >= units) {
-      pool.units -= units;
+    const eligible = grants.filter((g) => g.at >= openedAt);
+    const unitGrants = eligible.filter((g) => g.units !== null && g.units > 0);
+    let isCovered = false;
+    if (unitGrants.reduce((n, g) => n + (g.units ?? 0), 0) >= units) {
+      let left = units;
+      for (const grant of unitGrants) {
+        const take = Math.min(left, grant.units ?? 0);
+        grant.units = (grant.units ?? 0) - take;
+        left -= take;
+        if (left === 0) break;
+      }
       isCovered = true;
-    } else if (pool.wholeLines > 0) {
-      pool.wholeLines -= 1;
-      isCovered = true;
+    } else {
+      const whole = eligible.find((g) => g.units === null);
+      if (whole !== undefined) {
+        grants.splice(grants.indexOf(whole), 1);
+        isCovered = true;
+      }
     }
     if (isCovered && line.moneyState !== 'refunded') {
       covered.push(line.id);

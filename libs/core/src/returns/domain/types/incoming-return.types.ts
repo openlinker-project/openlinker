@@ -141,6 +141,14 @@ export interface IncomingReturn {
   isCancelledAtSource?: boolean;
 
   /**
+   * #4624: the channel reports the return declined in its own admin (Shopify
+   * `DECLINED`). Core reads it like a decline OpenLinker sent: no parcel is
+   * expected, so the return leaves the receiving worklist. Absent means the
+   * channel did not say so.
+   */
+  isDeclinedAtSource?: boolean;
+
+  /**
    * #4624 E7 (#3449): the channel reports the return's money settled - refunded
    * by the channel, or the refund refused there. Applies to the whole return,
    * because the channel reports it per return. `at` is the channel's own ISO

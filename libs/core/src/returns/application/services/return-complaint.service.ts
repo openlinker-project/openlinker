@@ -6,10 +6,17 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
-import { isComplaintResponder, type ComplaintResponder, type OrderSourcePort } from '@openlinker/core/orders';
+import {
+  isComplaintResponder,
+  type ComplaintResponder,
+  type OrderSourcePort,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
-import { ComplaintRefusedByChannelError, ComplaintRefusedError } from '../../domain/exceptions/complaint-refused.error';
+import {
+  ComplaintRefusedByChannelError,
+  ComplaintRefusedError,
+} from '../../domain/exceptions/complaint-refused.error';
 import { ReturnNotFoundError } from '../../domain/exceptions/return-not-found.error';
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
 import { RETURN_REPOSITORY_TOKEN } from '../../returns.tokens';
@@ -27,7 +34,7 @@ export class ReturnComplaintService implements IReturnComplaintService {
     @Inject(RETURN_REPOSITORY_TOKEN)
     private readonly repository: ReturnRepositoryPort,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrationsService: IIntegrationsService,
+    private readonly integrationsService: IIntegrationsService
   ) {}
 
   async answerItemReturn(input: AnswerComplaintItemReturnInput): Promise<ReturnRecord> {
@@ -40,7 +47,7 @@ export class ReturnComplaintService implements IReturnComplaintService {
           externalReturnId: record.externalReturnId as string,
           itemReturn: input.itemReturn,
           message: input.message,
-        }),
+        })
       );
     }
     await this.repository.recordComplaintItemReturn(record.id, input.itemReturn, new Date());
@@ -69,7 +76,7 @@ export class ReturnComplaintService implements IReturnComplaintService {
             message: input.message,
             ...(input.partialRefund ? { partialRefund: input.partialRefund } : {}),
             ...(input.rejectReason ? { rejectReason: input.rejectReason } : {}),
-          }),
+          })
         );
       }
     } catch (error) {
@@ -81,10 +88,13 @@ export class ReturnComplaintService implements IReturnComplaintService {
       // A timeout or a dropped connection may still have delivered the decision.
       // Releasing would let a retry send it a second time, so the claim stays.
       this.logger.error(
-        `Complaint ${record.id}: decision '${input.decision}' may have reached the channel - ${(error as Error).message}`,
+        `Complaint ${record.id}: decision '${input.decision}' by user ${input.actorUserId ?? 'unknown'} may have reached the channel - ${error instanceof Error ? error.message : String(error)}`
       );
       throw new ComplaintRefusedError(record.id, 'channel-in-doubt');
     }
+    this.logger.log(
+      `Complaint ${record.id}: decision '${input.decision}' made by user ${input.actorUserId ?? 'unknown'}`
+    );
     return this.reload(record.id);
   }
 
@@ -97,7 +107,8 @@ export class ReturnComplaintService implements IReturnComplaintService {
     const record = await this.repository.findById(returnId);
     if (record === null) throw new ReturnNotFoundError(returnId);
     if (record.kind !== 'complaint') throw new ComplaintRefusedError(returnId, 'not-a-complaint');
-    if (record.internalOrderId === null) throw new ComplaintRefusedError(returnId, 'not-attributed');
+    if (record.internalOrderId === null)
+      throw new ComplaintRefusedError(returnId, 'not-attributed');
     return record;
   }
 
@@ -108,13 +119,16 @@ export class ReturnComplaintService implements IReturnComplaintService {
     try {
       adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
         record.sourceConnectionId,
-        'OrderSource',
+        'OrderSource'
       );
     } catch (error) {
-      this.logger.warn(`Complaint ${record.id}: no OrderSource adapter - ${(error as Error).message}`);
+      this.logger.warn(
+        `Complaint ${record.id}: no OrderSource adapter - ${error instanceof Error ? error.message : String(error)}`
+      );
       throw new ComplaintRefusedError(record.id, 'channel-unsupported');
     }
-    if (!isComplaintResponder(adapter)) throw new ComplaintRefusedError(record.id, 'channel-unsupported');
+    if (!isComplaintResponder(adapter))
+      throw new ComplaintRefusedError(record.id, 'channel-unsupported');
     return adapter;
   }
 

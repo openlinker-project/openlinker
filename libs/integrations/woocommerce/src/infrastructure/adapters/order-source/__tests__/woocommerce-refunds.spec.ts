@@ -89,13 +89,14 @@ describe('WooCommerce refunds', () => {
     expect(result.providerRefundId).toBe('91');
   });
 
-  it('should report a denial in WooCommerce words when the gateway cannot refund', async () => {
+  it('should report a denial in the shop words, not OpenLinker transport text, when WooCommerce answers 4xx', async () => {
     const post = jest.fn(() =>
       Promise.reject(
         new WooCommerceHttpResponseException(
           400,
-          'Bramka nie obsługuje zwrotów',
-          'woocommerce_rest_cannot_create_order_refund'
+          'WooCommerce returned HTTP 400: https://shop.example/wp-json/wc/v3/orders/1/refunds',
+          'woocommerce_rest_invalid_refund_amount',
+          'Kwota zwrotu jest nieprawidłowa'
         )
       )
     );
@@ -104,7 +105,23 @@ describe('WooCommerce refunds', () => {
 
     expect(result).toMatchObject({
       outcome: 'denied',
-      providerMessage: 'Bramka nie obsługuje zwrotów',
+      providerMessage: 'Kwota zwrotu jest nieprawidłowa',
+    });
+  });
+
+  it('should report a denial with no message when the shop gave none', async () => {
+    const post = jest.fn(() =>
+      Promise.reject(
+        new WooCommerceHttpResponseException(
+          400,
+          'WooCommerce returned HTTP 400: https://shop.example/x'
+        )
+      )
+    );
+
+    expect(await executeWooCommerceRefund(client({ post }), command)).toMatchObject({
+      outcome: 'denied',
+      providerMessage: null,
     });
   });
 

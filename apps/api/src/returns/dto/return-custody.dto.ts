@@ -73,13 +73,28 @@ export class ReceiveReturnLineDto {
 
 /** #4624 E3: park received units without disposing of them. */
 export class SetAsideReturnLineDto {
-  @ApiProperty({ description: 'How many received, undisposed units to park.', minimum: 1, example: 1 })
+  @ApiProperty({
+    description:
+      'How many more received, undisposed units to park, added to those already parked. With ' +
+      '`relabel`, how many already-parked units move to `reason`.',
+    minimum: 1,
+    example: 1,
+  })
   @IsInt()
   @Min(1)
   quantity!: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Change the reason of units already parked (a surplus decision) without parking more.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  relabel?: boolean;
+
   @ApiProperty({
-    description: '`repair` comes back after repair, `hold` waits for a decision, `send_back` goes back to the buyer.',
+    description:
+      '`repair` comes back after repair, `hold` waits for a decision, `send_back` goes back to the buyer.',
     enum: ReturnSetAsideReasonValues,
   })
   @IsIn(ReturnSetAsideReasonValues)
@@ -94,7 +109,11 @@ export class SetAsideReturnLineDto {
 
 /** #4624 E3: more units of a line came in the parcel than were announced. */
 export class AdviseExtraReturnLineDto {
-  @ApiProperty({ description: 'How many units beyond the announced count arrived.', minimum: 1, example: 1 })
+  @ApiProperty({
+    description: 'How many units beyond the announced count arrived.',
+    minimum: 1,
+    example: 1,
+  })
   @IsInt()
   @Min(1)
   quantity!: number;
@@ -104,6 +123,15 @@ export class AdviseExtraReturnLineDto {
   @IsString()
   @MaxLength(NOTE_MAX_LENGTH)
   note?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Advise the units even when the order line would then be returned more times than it was ' +
+      'sold (otherwise 409 `over-returned`).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeOverReturn?: boolean;
 }
 
 /** #4624 E3: a product in the parcel that was not in the return. */
@@ -125,7 +153,12 @@ export class AddReturnLineDto {
   @MaxLength(500)
   name?: string;
 
-  @ApiPropertyOptional({ description: 'The order line the product came from, when known.', maxLength: 128 })
+  @ApiPropertyOptional({
+    description:
+      "The order line the product came from, when known. Must be a line of the return's order " +
+      '(otherwise 400 `unknown-order-line`).',
+    maxLength: 128,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(128)
@@ -136,6 +169,15 @@ export class AddReturnLineDto {
   @IsString()
   @MaxLength(NOTE_MAX_LENGTH)
   note?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Advise the units even when the order line would then be returned more times than it was ' +
+      'sold (otherwise 409 `over-returned`).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeOverReturn?: boolean;
 }
 
 export class DisposeReturnLineDto {
@@ -229,10 +271,18 @@ export class ReturnLineCountersDto {
   @ApiProperty({ nullable: true, description: 'ISO-8601.' })
   disposedAt!: string | null;
 
-  @ApiProperty({ nullable: true, enum: ReturnItemConditionValues, description: '#4624: latest condition recorded.' })
+  @ApiProperty({
+    nullable: true,
+    enum: ReturnItemConditionValues,
+    description: '#4624: latest condition recorded.',
+  })
   condition!: ReturnItemCondition | null;
 
-  @ApiProperty({ nullable: true, enum: ReturnSetAsideReasonValues, description: '#4624: why units are parked.' })
+  @ApiProperty({
+    nullable: true,
+    enum: ReturnSetAsideReasonValues,
+    description: '#4624: why units are parked.',
+  })
   setAsideReason!: ReturnSetAsideReason | null;
 
   @ApiProperty({ description: '#4624: how many received units are parked.' })
@@ -387,7 +437,10 @@ export class ReturnLineOrderLineSuggestionResponseDto {
   @ApiProperty({ type: [ReturnLineOrderLineCandidateDto] })
   candidates!: ReturnLineOrderLineCandidateDto[];
 
-  @ApiProperty({ nullable: true, description: 'OpenLinker suggestion; never applied without confirmation.' })
+  @ApiProperty({
+    nullable: true,
+    description: 'OpenLinker suggestion; never applied without confirmation.',
+  })
   suggestedOrderLineId!: string | null;
 
   @ApiProperty({ nullable: true, enum: ['price-match', 'highest-price'] })
@@ -398,7 +451,9 @@ export class ReturnLineOrderLineSuggestionResponseDto {
 }
 
 export class ConfirmReturnLineOrderLineResponseDto {
-  @ApiProperty({ description: 'False when the line was already resolved; the stored answer is unchanged.' })
+  @ApiProperty({
+    description: 'False when the line was already resolved; the stored answer is unchanged.',
+  })
   claimed!: boolean;
 }
 

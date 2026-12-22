@@ -48,7 +48,7 @@ import {
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
-import type { Connection } from '@openlinker/core/identifier-mapping';
+import { isUnmatchedProductId, type Connection } from '@openlinker/core/identifier-mapping';
 import {
   INVENTORY_QUERY_SERVICE_TOKEN,
   INVENTORY_SERVICE_TOKEN,
@@ -76,6 +76,7 @@ import {
   classifyRestockSuccess,
   type RestockOutcome,
 } from '../../domain/domain-services/restock-outcome.domain-service';
+import type { ResolvableOrderLine } from '../../domain/domain-services/return-order-line-resolution.domain-service';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import type { ReturnLineEvent } from '../../domain/entities/return-line-event.entity';
@@ -85,6 +86,8 @@ import {
   splitBundleAmount,
 } from '../../domain/domain-services/bundle-return-split.domain-service';
 import { ReturnCustodyContendedError } from '../../domain/exceptions/return-custody-contended.error';
+import { ReturnRecordRefusedError } from '../../domain/exceptions/return-record-refused.error';
+import { withOverReturnCap } from './return-over-return-guard';
 import { ReturnRestockAlreadyBlockedError } from '../../domain/exceptions/return-restock-already-blocked.error';
 import { ReturnLineNotFoundError } from '../../domain/exceptions/return-line-not-found.error';
 import { ReturnRestockAttestationInvalidError } from '../../domain/exceptions/return-restock-attestation-invalid.error';
@@ -94,10 +97,7 @@ import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.to
 import { IReturnsService } from './returns.service.interface';
 import { ReturnCustodyTransitionError } from '../../domain/exceptions/return-custody-transition.error';
 import { ReturnNotFoundError } from '../../domain/exceptions/return-not-found.error';
-import {
-  RETURN_CUSTODY_LOCK_TTL_MS,
-  returnCustodyLockKey,
-} from './return-custody-lock';
+import { RETURN_CUSTODY_LOCK_TTL_MS, returnCustodyLockKey } from './return-custody-lock';
 import type {
   AttestStockResult,
   BundleReturnInput,
@@ -193,7 +193,10 @@ export class ReturnCustodyService implements IReturnCustodyService {
   async lookupParcel(code: string): Promise<ReturnParcelLookupMatch[]> {
     const trimmed = code.trim();
     if (trimmed.length === 0) return [];
-    const matches: ReturnParcelLookupMatch[] = await this.repository.findIdsByScanCode(trimmed, PARCEL_LOOKUP_LIMIT);
+    const matches: ReturnParcelLookupMatch[] = await this.repository.findIdsByScanCode(
+      trimmed,
+      PARCEL_LOOKUP_LIMIT
+    );
     if (BARCODE.test(trimmed)) {
       for (const returnId of await this.returnIdsByBarcode(trimmed)) {
         if (!matches.some((m) => m.returnId === returnId)) {
@@ -212,16 +215,25 @@ export class ReturnCustodyService implements IReturnCustodyService {
   private async returnIdsByBarcode(barcode: string): Promise<string[]> {
     let masters: Array<{ connectionId: string }>;
     try {
-      masters = await this.integrations.listCapabilityAdapters<object>({ capability: 'ProductMaster', lazy: true });
+      masters = await this.integrations.listCapabilityAdapters<object>({
+        capability: 'ProductMaster',
+        lazy: true,
+      });
     } catch (error) {
-      this.logger.warn(`Barcode lookup could not list product masters: ${(error as Error).message}`);
+      this.logger.warn(
+        `Barcode lookup could not list product masters: ${(error as Error).message}`
+      );
       return [];
     }
     const variantIds = new Set<string>();
     for (const { connectionId } of masters) {
       for (const field of ['ean', 'gtin'] as const) {
         try {
-          for (const variant of await this.products.getVariantsByBarcodes(connectionId, [barcode], field)) {
+          for (const variant of await this.products.getVariantsByBarcodes(
+            connectionId,
+            [barcode],
+            field
+          )) {
             variantIds.add(variant.id);
           }
         } catch (error) {
@@ -233,10 +245,43 @@ export class ReturnCustodyService implements IReturnCustodyService {
   }
 
   async adviseExtra(lineId: string, input: AdviseExtraInput): Promise<ReceiveLineResult> {
+    // A line tied to an order line grows that line's advised total, so it goes
+    // under the same cap and per-order lock as recording a return (#4624). A
+    // non-positive quantity skips the cap: the write refuses it on its own.
+    const { line, record } = await this.requireLineWithRecord(lineId);
+    const orderLines = input.orderLines ?? [];
+    if (
+      line.resolvedOrderLineId === null ||
+      record.internalOrderId === null ||
+      orderLines.length === 0 ||
+      !(input.quantity > 0)
+    ) {
+      return this.writeAdviseExtra(lineId, input);
+    }
+    return withOverReturnCap(
+      { lock: this.lock, repository: this.repository },
+      {
+        internalOrderId: record.internalOrderId,
+        adding: new Map([[line.resolvedOrderLineId, input.quantity]]),
+        orderLines,
+        acknowledgeOverReturn: input.acknowledgeOverReturn,
+      },
+      () => this.writeAdviseExtra(lineId, input)
+    );
+  }
+
+  private async writeAdviseExtra(
+    lineId: string,
+    input: AdviseExtraInput
+  ): Promise<ReceiveLineResult> {
     const at = new Date();
     const { event } = await this.repository.runLineWrite(lineId, ({ line }) => {
       if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-        throw new ReturnCustodyTransitionError(line.custodyState, line.custodyState, 'non-positive-quantity');
+        throw new ReturnCustodyTransitionError(
+          line.custodyState,
+          line.custodyState,
+          'non-positive-quantity'
+        );
       }
       if (line.custodyState === 'not_returned') {
         throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'illegal-transition');
@@ -278,19 +323,53 @@ export class ReturnCustodyService implements IReturnCustodyService {
     if (record === null) {
       throw new ReturnNotFoundError(returnId);
     }
-    return this.repository.appendOperatorLine(
-      returnId,
+    const append = (
+      orderLine: (ResolvableOrderLine & { name?: string }) | null
+    ): Promise<ReturnLine> =>
+      this.repository.appendOperatorLine(
+        returnId,
+        {
+          externalLineId: null,
+          // Set through the claim below, which also lands the catalogue identity.
+          resolvedOrderLineId: null,
+          offerId: null,
+          sku: input.sku ?? orderLine?.sku ?? null,
+          name: input.name ?? orderLine?.name ?? null,
+          reason: 'other',
+          quantityAdvised: input.quantity,
+          note: input.note ?? null,
+        },
+        input.actorUserId ?? null
+      );
+    if (input.orderLineId === null || input.orderLineId === undefined) {
+      return append(null);
+    }
+
+    // A caller's order line id is checked against the return's own order: it
+    // drives the over-return sum, the correction proposal and channel refunds.
+    const internalOrderId = record.internalOrderId;
+    const orderLines = input.orderLines ?? [];
+    const orderLine = orderLines.find((candidate) => candidate.id === input.orderLineId);
+    if (internalOrderId === null || orderLine === undefined) {
+      throw new ReturnRecordRefusedError('unknown-order-line', input.orderLineId);
+    }
+    return withOverReturnCap(
+      { lock: this.lock, repository: this.repository },
       {
-        externalLineId: null,
-        resolvedOrderLineId: input.orderLineId ?? null,
-        offerId: null,
-        sku: input.sku ?? null,
-        name: input.name ?? null,
-        reason: 'other',
-        quantityAdvised: input.quantity,
-        note: input.note ?? null,
+        internalOrderId,
+        adding: new Map([[orderLine.id, input.quantity]]),
+        orderLines,
+        acknowledgeOverReturn: input.acknowledgeOverReturn,
       },
-      input.actorUserId ?? null
+      async () => {
+        const line = await append(orderLine);
+        // The same fill-in-when-NULL claim `recordReturn` uses (#3171, #3450).
+        await this.repository.claimOrderLineResolution(line.id, orderLine.id, {
+          productId: isUnmatchedProductId(orderLine.productId) ? undefined : orderLine.productId,
+          variantId: orderLine.variantId,
+        });
+        return this.requireLine(line.id);
+      }
     );
   }
 
@@ -298,10 +377,18 @@ export class ReturnCustodyService implements IReturnCustodyService {
     const at = new Date();
     const { event } = await this.repository.runLineWrite(lineId, ({ line }) => {
       if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-        throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'non-positive-quantity');
+        throw new ReturnCustodyTransitionError(
+          line.custodyState,
+          'received',
+          'non-positive-quantity'
+        );
       }
+      // The parked count is cumulative: units already parked are not free to
+      // park again. A relabel moves parked units to a new reason, count unchanged.
       const undisposed = line.quantityReceived - line.quantityRestocked - line.quantityScrapped;
-      if (input.quantity > undisposed) {
+      const parked = Math.min(line.quantitySetAside, Math.max(0, undisposed));
+      const limit = input.relabel === true ? parked : undisposed - parked;
+      if (input.quantity > limit) {
         throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'over-set-aside');
       }
       return {
@@ -324,7 +411,10 @@ export class ReturnCustodyService implements IReturnCustodyService {
         // Nothing moves: parked units stay received and undisposed.
         outcome: null,
         disposition: null,
-        linePatch: { setAsideReason: input.reason, quantitySetAside: input.quantity },
+        linePatch: {
+          setAsideReason: input.reason,
+          quantitySetAside: input.relabel === true ? parked : parked + input.quantity,
+        },
         result: null,
       };
     });
@@ -436,10 +526,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
     // and no later log line recovers it.
     await this.returns.assertAttributedForTrigger(record.id, 'restock');
 
-    const token = await this.lock.acquire(
-      returnCustodyLockKey(lineId),
-      RETURN_CUSTODY_LOCK_TTL_MS
-    );
+    const token = await this.lock.acquire(returnCustodyLockKey(lineId), RETURN_CUSTODY_LOCK_TTL_MS);
     if (token === null) {
       // Refused before the adapter is reached, and retryable — see the error.
       throw new ReturnCustodyContendedError(lineId);
@@ -774,9 +861,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
     }
 
     const record = await this.returns.getReturn(returnId);
-    const skuByLineId = new Map(
-      (record?.lines ?? []).map((line) => [line.id, line.sku] as const)
-    );
+    const skuByLineId = new Map((record?.lines ?? []).map((line) => [line.id, line.sku] as const));
 
     // Spec § 5.4's remediation copy NAMES the system that refused, so a read
     // that reported `null` here would render "Add 2 x SKU-1 in null yourself".
@@ -1166,7 +1251,10 @@ export class ReturnCustodyService implements IReturnCustodyService {
     };
   }
 
-  async previewBundleReturn(bundle: BundleReturnInput, quantity: number): Promise<BundleReturnPreview> {
+  async previewBundleReturn(
+    bundle: BundleReturnInput,
+    quantity: number
+  ): Promise<BundleReturnPreview> {
     const variants = await this.products.getVariantsByIds(
       bundle.components.map((component) => component.variantId)
     );
@@ -1205,7 +1293,9 @@ export class ReturnCustodyService implements IReturnCustodyService {
       }
     }
 
-    const returned = new Set(bundle.returnedVariantIds ?? bundle.components.map((c) => c.variantId));
+    const returned = new Set(
+      bundle.returnedVariantIds ?? bundle.components.map((c) => c.variantId)
+    );
     const kept = bundle.components.filter((component) => !returned.has(component.variantId));
     const keptPrices = kept.map((component) => standalone(component.variantId));
     const hintInputs =
@@ -1232,7 +1322,10 @@ export class ReturnCustodyService implements IReturnCustodyService {
         ? Math.round(
             bundle.components
               .filter((component) => returned.has(component.variantId))
-              .reduce((sum, component) => sum + (shares.get(component.variantId)?.shareGross ?? 0), 0) *
+              .reduce(
+                (sum, component) => sum + (shares.get(component.variantId)?.shareGross ?? 0),
+                0
+              ) *
               quantity *
               100
           ) / 100
@@ -1271,10 +1364,17 @@ export class ReturnCustodyService implements IReturnCustodyService {
       const partial = group.every((act) => act.componentShareGross !== null);
       if (!confirmed || !partial) continue;
       const lineId = group[0].returnLineId;
-      const entry = byLine.get(lineId) ?? { returnLineId: lineId, units: 0, returnedVariantIds: [] };
+      const entry = byLine.get(lineId) ?? {
+        returnLineId: lineId,
+        units: 0,
+        returnedVariantIds: [],
+      };
       entry.units += group[0].quantity;
       for (const act of group) {
-        if (act.componentVariantId !== null && !entry.returnedVariantIds.includes(act.componentVariantId)) {
+        if (
+          act.componentVariantId !== null &&
+          !entry.returnedVariantIds.includes(act.componentVariantId)
+        ) {
           entry.returnedVariantIds.push(act.componentVariantId);
         }
       }

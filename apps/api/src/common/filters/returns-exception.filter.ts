@@ -92,6 +92,7 @@ import {
   ReturnDeclineInvalidRequestError,
   ReturnBundleRefusedError,
   ComplaintRefusedError,
+  ReturnExchangeRefusedError,
   ReturnDeclineUnsupportedError,
   ReturnLineNotFoundError,
   ReturnMatchRefusedError,
@@ -123,7 +124,8 @@ type ReturnRefusal =
   | ReturnRefundContendedError
   | ReturnRefundObservationInvalidError
   | ReturnBundleRefusedError
-  | ComplaintRefusedError;
+  | ComplaintRefusedError
+  | ReturnExchangeRefusedError;
 
 @Catch(
   ReturnNotFoundError,
@@ -143,7 +145,8 @@ type ReturnRefusal =
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
   ReturnBundleRefusedError,
-  ComplaintRefusedError
+  ComplaintRefusedError,
+  ReturnExchangeRefusedError
 )
 export class ReturnsExceptionFilter implements ExceptionFilter {
   catch(exception: ReturnRefusal, host: ArgumentsHost): void {
@@ -158,7 +161,9 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
         ? exception.detail
         : exception instanceof ComplaintRefusedError
           ? exception.channelMessage
-          : null;
+          : exception instanceof ReturnExchangeRefusedError
+            ? exception.providerMessage
+            : null;
 
     response.status(statusCode).json(
       codedErrorBody(
@@ -194,7 +199,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (exception instanceof ReturnDeclineUnsupportedError) return 'RETURN_DECLINE_UNSUPPORTED';
     if (exception instanceof ReturnDeclineInvalidRequestError) return 'RETURN_DECLINE_INVALID';
     if (exception instanceof ReturnLineNotFoundError) return 'RETURN_LINE_NOT_FOUND';
-    if (exception instanceof ReturnCustodyTransitionError) return 'RETURN_CUSTODY_TRANSITION_REFUSED';
+    if (exception instanceof ReturnCustodyTransitionError)
+      return 'RETURN_CUSTODY_TRANSITION_REFUSED';
     if (exception instanceof ReturnCustodyContendedError) return 'RETURN_CUSTODY_CONTENDED';
     if (exception instanceof ReturnRestockAlreadyBlockedError) {
       return 'RETURN_RESTOCK_ALREADY_BLOCKED';
@@ -204,7 +210,12 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     }
     if (exception instanceof ReturnAuthorizeRefusedError) return 'RETURN_AUTHORIZE_REFUSED';
     if (exception instanceof ComplaintRefusedError) {
-      return exception.reason === 'channel-in-doubt' ? 'RETURN_COMPLAINT_IN_DOUBT' : 'RETURN_COMPLAINT_REFUSED';
+      return exception.reason === 'channel-in-doubt'
+        ? 'RETURN_COMPLAINT_IN_DOUBT'
+        : 'RETURN_COMPLAINT_REFUSED';
+    }
+    if (exception instanceof ReturnExchangeRefusedError) {
+      return exception.inDoubt ? 'RETURN_EXCHANGE_IN_DOUBT' : 'RETURN_EXCHANGE_REFUSED';
     }
     if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
@@ -225,6 +236,10 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     }
     if (exception instanceof ReturnDeclineUnsupportedError) {
       return { returnId: exception.returnId, sourceConnectionId: exception.sourceConnectionId };
+    }
+    // #4624 E5: an order created but not recorded is named, so the operator can record it.
+    if (exception instanceof ReturnExchangeRefusedError && exception.externalOrderId !== null) {
+      return { externalOrderId: exception.externalOrderId };
     }
     if (exception instanceof ReturnDeclineInvalidRequestError) {
       return { field: exception.field };
@@ -264,6 +279,16 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       if (exception.reason === 'channel-refused') return HttpStatus.UNPROCESSABLE_ENTITY;
       // The channel's answer never came back: an upstream fault, not the complaint's state.
       if (exception.reason === 'channel-in-doubt') return HttpStatus.BAD_GATEWAY;
+      return HttpStatus.CONFLICT;
+    }
+
+    // #4624 E5: a missing price or a malformed resolve is the payload; the shop
+    // refusing or not answering is upstream; everything else is the return's state.
+    if (exception instanceof ReturnExchangeRefusedError) {
+      if (exception.reason === 'product-without-price' || exception.reason === 'resolve-invalid') {
+        return HttpStatus.BAD_REQUEST;
+      }
+      if (exception.reason === 'shop-refused' || exception.inDoubt) return HttpStatus.BAD_GATEWAY;
       return HttpStatus.CONFLICT;
     }
 
@@ -313,7 +338,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       exception instanceof ReturnRefundBlockedError ||
       exception instanceof ReturnBundleRefusedError ||
       exception instanceof ReturnRestockAlreadyBlockedError ||
-      exception instanceof ComplaintRefusedError
+      exception instanceof ComplaintRefusedError ||
+      exception instanceof ReturnExchangeRefusedError
     ) {
       return exception.reason;
     }

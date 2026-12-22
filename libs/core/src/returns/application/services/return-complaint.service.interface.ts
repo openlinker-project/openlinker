@@ -7,7 +7,10 @@
  * @module libs/core/src/returns/application/services
  */
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
-import type { ComplaintDecision, ComplaintItemReturn } from '../../domain/types/return-complaint.types';
+import type {
+  ComplaintDecision,
+  ComplaintItemReturn,
+} from '../../domain/types/return-complaint.types';
 
 export interface AnswerComplaintItemReturnInput {
   returnId: string;
@@ -21,6 +24,8 @@ export interface DecideComplaintInput {
   message: string;
   partialRefund?: { amount: string; currency: string };
   rejectReason?: string;
+  /** Who decided. No column holds it yet, so the service writes it to the log. */
+  actorUserId?: string;
 }
 
 export interface IReturnComplaintService {

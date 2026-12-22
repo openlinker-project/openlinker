@@ -156,17 +156,53 @@ describe('Returns Ingestion Integration', () => {
 
     it('should stamp the first sighting of a channel cancellation and never move or clear it (#4624)', async () => {
       await service().upsertFromObservation(connectionA, observation());
-      const before = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
+      const before = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
       expect(before[0]?.seen).toBeNull();
 
-      await service().upsertFromObservation(connectionA, observation({ isCancelledAtSource: true }));
-      const [first] = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
+      await service().upsertFromObservation(
+        connectionA,
+        observation({ isCancelledAtSource: true })
+      );
+      const [first] = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
       expect(first?.seen).not.toBeNull();
 
-      await service().upsertFromObservation(connectionA, observation({ isCancelledAtSource: true }));
+      await service().upsertFromObservation(
+        connectionA,
+        observation({ isCancelledAtSource: true })
+      );
       await service().upsertFromObservation(connectionA, observation());
-      const [last] = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
-      expect(new Date(last?.seen ?? 0).toISOString()).toBe(new Date(first?.seen ?? 0).toISOString());
+      const [last] = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
+      expect(new Date(last?.seen ?? 0).toISOString()).toBe(
+        new Date(first?.seen ?? 0).toISOString()
+      );
+    });
+
+    it('should stamp a decline made in the channel admin and keep it when a later read omits it (#4624)', async () => {
+      await service().upsertFromObservation(connectionA, observation());
+      const before = await query<{ at: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at FROM "returns"`
+      );
+      expect(before[0]?.at).toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation({ isDeclinedAtSource: true }));
+      const [first] = await query<{ at: Date | null; declinedAt: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at, "declinedAt" AS "declinedAt" FROM "returns"`
+      );
+      expect(first?.at).not.toBeNull();
+      // `declinedAt` stays the source-instant column; the channel gave no instant.
+      expect(first?.declinedAt).toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation());
+      const [last] = await query<{ at: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at FROM "returns"`
+      );
+      expect(new Date(last?.at ?? 0).toISOString()).toBe(new Date(first?.at ?? 0).toISOString());
     });
 
     it('should keep two rows when two connections report the same external id', async () => {
@@ -730,7 +766,10 @@ describe('Returns Ingestion Integration', () => {
       const summary = await service().resolveOrderLinesForReturn(created.record.id, [orderLine()]);
 
       expect(summary.resolved).toBe(1);
-      const [row] = await query<{ resolvedProductId: string | null; resolvedVariantId: string | null }>(
+      const [row] = await query<{
+        resolvedProductId: string | null;
+        resolvedVariantId: string | null;
+      }>(
         `SELECT "resolvedProductId", "resolvedVariantId" FROM "return_lines" WHERE "returnId" = $1`,
         [created.record.id]
       );
@@ -744,10 +783,10 @@ describe('Returns Ingestion Integration', () => {
 
       // Simulate a line resolved before #3450 shipped: resolvedOrderLineId set,
       // catalogue identity columns still NULL.
-      await query(
-        `UPDATE "return_lines" SET "resolvedOrderLineId" = $2 WHERE "id" = $1`,
-        [lineId, 'oi_1']
-      );
+      await query(`UPDATE "return_lines" SET "resolvedOrderLineId" = $2 WHERE "id" = $1`, [
+        lineId,
+        'oi_1',
+      ]);
 
       const summary = await service().resolveOrderLinesForReturn(created.record.id, [orderLine()]);
 

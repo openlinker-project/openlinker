@@ -44,8 +44,15 @@ export interface CommissionRefundClaimer {
   /**
    * File the claim. Throws only when the outcome is unknown (transport, 5xx);
    * a refusal is a `refused` result.
+   *
+   * MUST answer `already-claimed` when the line already holds a claim. Core
+   * records nothing after an unknown outcome and lets the operator file again,
+   * so this is what keeps a claim that did get through from being filed twice
+   * (Allegro: a second claim for a line is a 422 `ClaimExistsException`).
    */
-  claimCommissionRefund(command: CommissionRefundClaimCommand): Promise<CommissionRefundClaimResult>;
+  claimCommissionRefund(
+    command: CommissionRefundClaimCommand
+  ): Promise<CommissionRefundClaimResult>;
 }
 
 export function isCommissionRefundClaimer<T extends object>(
