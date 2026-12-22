@@ -141,6 +141,15 @@ export interface IncomingReturn {
   isCancelledAtSource?: boolean;
 
   /**
+   * #4624 E7 (#3449): the channel reports the return's money settled - refunded
+   * by the channel, or the refund refused there. Applies to the whole return,
+   * because the channel reports it per return. `at` is the channel's own ISO
+   * instant; a `refunded` settlement without one settles nothing (#2336).
+   * Absent means the channel did not say.
+   */
+  settledAtSource?: { state: 'refunded' | 'denied'; at: string | null };
+
+  /**
    * #4624 E4: present when the source reports a defect claim rather than a
    * withdrawal. The adapter maps its channel's words onto the neutral
    * vocabulary; `deadlineAt` is the channel's own ISO instant.

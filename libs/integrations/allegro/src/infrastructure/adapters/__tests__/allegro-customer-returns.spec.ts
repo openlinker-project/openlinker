@@ -112,6 +112,33 @@ describe('Allegro customer-return mapper (#2330)', () => {
   });
 
   describe('toIncomingReturn', () => {
+    it('should report a finished return as refunded by Allegro at its own instant, and a rejected one as refused (#3449)', () => {
+      expect(
+        toIncomingReturn(wireReturn({ status: 'FINISHED', updatedAt: '2026-12-21T16:38:30.622Z' }))
+          .settledAtSource
+      ).toEqual({
+        state: 'refunded',
+        at: '2026-12-21T16:38:30.622Z',
+      });
+      expect(toIncomingReturn(wireReturn({ status: 'FINISHED_APT' })).settledAtSource).toEqual({
+        state: 'refunded',
+        at: null,
+      });
+      expect(
+        toIncomingReturn(
+          wireReturn({
+            status: 'REJECTED',
+            updatedAt: '2026-12-21T16:44:01Z',
+            rejection: { createdAt: '2026-12-21T16:43:40Z' },
+          })
+        ).settledAtSource
+      ).toEqual({ state: 'denied', at: '2026-12-21T16:43:40Z' });
+      expect(
+        toIncomingReturn(wireReturn({ status: 'COMMISSION_REFUNDED' })).settledAtSource?.state
+      ).toBe('refunded');
+      expect(toIncomingReturn(wireReturn({ status: 'DELIVERED' })).settledAtSource).toBeUndefined();
+    });
+
     it('should pass rawStatus through verbatim', () => {
       expect(toIncomingReturn(wireReturn({ status: 'WAREHOUSE_VERIFICATION' })).rawStatus).toBe(
         'WAREHOUSE_VERIFICATION'
@@ -156,8 +183,9 @@ describe('Allegro customer-return mapper (#2330)', () => {
     });
 
     it('should report an unparseable amount as undefined rather than NaN', () => {
-      expect(toIncomingReturnLine({ price: { amount: 'n/a', currency: 'PLN' } }).unitPrice)
-        .toBeUndefined();
+      expect(
+        toIncomingReturnLine({ price: { amount: 'n/a', currency: 'PLN' } }).unitPrice
+      ).toBeUndefined();
       expect(toIncomingReturnLine({}).unitPrice).toBeUndefined();
     });
 
@@ -173,7 +201,9 @@ describe('Allegro customer-return mapper (#2330)', () => {
     });
 
     it('should report no buyer comment when the buyer wrote nothing', () => {
-      expect(toIncomingReturnLine({ reason: { type: 'MISTAKE', userComment: '  ' } }).buyerComment).toBeUndefined();
+      expect(
+        toIncomingReturnLine({ reason: { type: 'MISTAKE', userComment: '  ' } }).buyerComment
+      ).toBeUndefined();
     });
 
     it('should emit no externalLineId — Allegro assigns none and core must not invent one', () => {
@@ -397,7 +427,11 @@ describe('AllegroOrderSourceAdapter — ReturnSourceReader (#2330)', () => {
     it('should drop an id-less item, keep the rest, and still consume the page', async () => {
       httpClient.get.mockResolvedValue({
         data: {
-          customerReturns: [wireReturn({ id: 'r-1' }), wireReturn({ id: undefined }), wireReturn({ id: 'r-3' })],
+          customerReturns: [
+            wireReturn({ id: 'r-1' }),
+            wireReturn({ id: undefined }),
+            wireReturn({ id: 'r-3' }),
+          ],
         },
         status: 200,
         headers: {},

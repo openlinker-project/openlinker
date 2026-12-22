@@ -474,6 +474,52 @@ describe('ReturnRefundService', () => {
     });
   });
 
+  describe('settleFromSource - the channel settled the whole return (#3449)', () => {
+    beforeEach(() => {
+      repository.findById = jest
+        .fn()
+        .mockResolvedValue(
+          Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+            lines: [buildLine()],
+            declinedAt: null,
+          })
+        );
+    });
+
+    it('should move every line to refunded with the channel instant, including an attempt OpenLinker sent', async () => {
+      const moved = await service.settleFromSource(RETURN_ID, {
+        state: 'refunded',
+        at: '2026-12-21T16:38:30.622Z',
+      });
+
+      expect(moved).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        RETURN_ID,
+        [LINE_ID],
+        'refunded',
+        expect.arrayContaining(['not_refundable', 'pending', 'triggered', 'in_doubt'])
+      );
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should never mark a refund OpenLinker sent as refused', async () => {
+      await service.settleFromSource(RETURN_ID, {
+        state: 'denied',
+        at: '2026-12-21T16:43:40.746Z',
+      });
+
+      const fromStates = repository.settleRefundState.mock.calls[0][3] as string[];
+      expect(fromStates).not.toContain('triggered');
+      expect(fromStates).not.toContain('in_doubt');
+      expect(fromStates).not.toContain('refunded');
+    });
+
+    it('should settle nothing as refunded without the channel instant', async () => {
+      expect(await service.settleFromSource(RETURN_ID, { state: 'refunded', at: null })).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+  });
+
   describe('settleChannelRefunds - the channel refunded on its own (#4624 E2)', () => {
     function lineOf(resolvedOrderLineId: string | null): ReturnLine {
       const base = buildLine();
@@ -618,11 +664,9 @@ describe('ReturnRefundService', () => {
       returns.assertAttributedForTrigger.mockResolvedValue(record);
       repository.findById = jest.fn().mockResolvedValue(record);
       repository.recordCommissionClaim = jest.fn();
-      integrations.getCapabilityAdapter = jest
-        .fn()
-        .mockResolvedValue({
-          claimCommissionRefund: jest.fn().mockRejectedValue(new Error('503')),
-        });
+      integrations.getCapabilityAdapter = jest.fn().mockResolvedValue({
+        claimCommissionRefund: jest.fn().mockRejectedValue(new Error('503')),
+      });
 
       const result = await service.claimCommissionRefunds(RETURN_ID);
 

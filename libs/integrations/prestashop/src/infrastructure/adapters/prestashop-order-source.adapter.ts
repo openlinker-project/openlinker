@@ -24,7 +24,12 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  * @implements {OrderSourcePort}
  */
-import type { BuyerMessageSender, BuyerThreadReader } from '@openlinker/core/orders';
+import type {
+  BuyerMessageSender,
+  BuyerThreadReader,
+  RefundSourceReader,
+  SourceRefundObservation,
+} from '@openlinker/core/orders';
 import type {
   BuyerReplyCommand,
   BuyerReplyLimits,
@@ -34,9 +39,7 @@ import type {
   BuyerThreadFeedOutput,
   BuyerThreadRef,
 } from '@openlinker/core/buyer-messages';
-import {
-  PrestashopBuyerMessaging,
-} from './prestashop-buyer-messaging';
+import { PrestashopBuyerMessaging } from './prestashop-buyer-messaging';
 import type {
   OrderSourcePort,
   PlatformPaymentMethodClassifier,
@@ -104,9 +107,10 @@ import {
 import { minorUnitExponentFor } from '@openlinker/core/sales-documents';
 import { readAllPrestashopResourcePages } from '../http/prestashop-paged-read';
 import {
-  sourceRowIdOfLineId,
-  type PrestashopGiftCartRule,
-} from '../mappers/prestashop-gift-split';
+  toPrestashopRefundObservations,
+  type PrestashopOrderSlip,
+} from '../mappers/prestashop-order-slip.mapper';
+import { sourceRowIdOfLineId, type PrestashopGiftCartRule } from '../mappers/prestashop-gift-split';
 import type { PrestashopOrderFeedCursor } from '../../domain/types/prestashop-order-feed-cursor.types';
 import {
   formatOrderFeedCursor,
@@ -132,6 +136,7 @@ import { Logger } from '@openlinker/shared/logging';
 export class PrestashopOrderSourceAdapter
   implements
     OrderSourcePort,
+    RefundSourceReader,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
     OrderWindowReader,
@@ -394,7 +399,11 @@ export class PrestashopOrderSourceAdapter
       const rawId = Number.parseInt(String(row.id), 10);
       if (Number.isFinite(rawId)) {
         position =
-          position === null ? rawId : newestFirst ? Math.min(position, rawId) : Math.max(position, rawId);
+          position === null
+            ? rawId
+            : newestFirst
+              ? Math.min(position, rawId)
+              : Math.max(position, rawId);
       }
       const item = this.toFeedItem(row, orderStates);
       if (item !== null) {
@@ -416,7 +425,9 @@ export class PrestashopOrderSourceAdapter
     }
     const match = /^id:(\d+)$/.exec(cursor);
     if (match === null) {
-      throw new Error(`Invalid PrestaShop order window cursor "${cursor}" (connection: ${this.connection.id})`);
+      throw new Error(
+        `Invalid PrestaShop order window cursor "${cursor}" (connection: ${this.connection.id})`
+      );
     }
     return Number(match[1]);
   }
@@ -492,7 +503,11 @@ export class PrestashopOrderSourceAdapter
     pageSize: number,
     fromCursor: PrestashopOrderFeedCursor | null,
     orderStates: PrestashopOrderStateSnapshot
-  ): Promise<{ items: OrderFeedItem[]; cursor: PrestashopOrderFeedCursor | null; rowsRead: number }> {
+  ): Promise<{
+    items: OrderFeedItem[];
+    cursor: PrestashopOrderFeedCursor | null;
+    rowsRead: number;
+  }> {
     const items: OrderFeedItem[] = [];
     let cursor: PrestashopOrderFeedCursor | null = fromCursor;
     let rowsRead = 0;
@@ -611,7 +626,11 @@ export class PrestashopOrderSourceAdapter
     pageSize: number,
     fromCursor: PrestashopOrderFeedCursor | null,
     orderStates: PrestashopOrderStateSnapshot
-  ): Promise<{ items: OrderFeedItem[]; cursor: PrestashopOrderFeedCursor | null; rowsRead: number }> {
+  ): Promise<{
+    items: OrderFeedItem[];
+    cursor: PrestashopOrderFeedCursor | null;
+    rowsRead: number;
+  }> {
     const rows = await this.httpClient.listResources<PrestashopOrder>(
       'orders',
       {
@@ -655,7 +674,11 @@ export class PrestashopOrderSourceAdapter
       cursor = { updatedAt: item.updatedAt, lastOrderId: item.orderId };
     }
 
-    if (items.length === 0 && rows.length >= pageSize && (cursor === null || cursor === fromCursor)) {
+    if (
+      items.length === 0 &&
+      rows.length >= pageSize &&
+      (cursor === null || cursor === fromCursor)
+    ) {
       this.logger.warn(
         `PrestaShop id-ordered order feed made no progress after ${rows.length} row(s) on ` +
           `connection ${this.connection.id}: a full page returned nothing usable. Nothing was ` +
@@ -822,11 +845,15 @@ export class PrestashopOrderSourceAdapter
 
   async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
     if (this.moduleClient === null) {
-      throw new Error(`PrestaShop connection ${this.connection.id} cannot read returns: module client unavailable`);
+      throw new Error(
+        `PrestaShop connection ${this.connection.id} cannot read returns: module client unavailable`
+      );
     }
     const [ret] = await this.moduleClient.readReturns({ id: Number(input.externalReturnId) });
     if (ret === undefined) {
-      throw Object.assign(new Error(`PrestaShop return ${input.externalReturnId} not found`), { statusCode: 404 });
+      throw Object.assign(new Error(`PrestaShop return ${input.externalReturnId} not found`), {
+        statusCode: 404,
+      });
     }
     return mapPrestashopReturn(ret);
   }
@@ -938,7 +965,8 @@ export class PrestashopOrderSourceAdapter
     const items: IncomingOrderItem[] = mapped.items.map((item, index) => {
       // By row id, not position: a split gift line sits beside its source row.
       const sourceRowId = sourceRowIdOfLineId(item.id);
-      const row = orderRows.find((candidate) => String(candidate.id) === sourceRowId) ?? orderRows[index];
+      const row =
+        orderRows.find((candidate) => String(candidate.id) === sourceRowId) ?? orderRows[index];
       const externalId =
         row?.product_attribute_id && String(row.product_attribute_id) !== '0'
           ? String(row.product_attribute_id)
@@ -1291,7 +1319,9 @@ export class PrestashopOrderSourceAdapter
         if (id === '' || id === '0' || byId.has(id)) continue;
         const value = Number(row.value);
         byId.set(id, {
-          ...(row.value !== undefined && row.value !== '' && Number.isFinite(value) ? { value } : {}),
+          ...(row.value !== undefined && row.value !== '' && Number.isFinite(value)
+            ? { value }
+            : {}),
           freeShipping: String(row.free_shipping ?? '0') === '1' || row.free_shipping === true,
         });
       }
@@ -1330,6 +1360,31 @@ export class PrestashopOrderSourceAdapter
       );
       return [];
     }
+  }
+
+  /**
+   * #4624 E7: the credit slips the order holds - a refund made on the
+   * PrestaShop order page writes one. The webservice key needs read access to
+   * `order_slip`; without it the read fails and the observation is skipped.
+   */
+  async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    const order = await this.httpClient.getResource<PrestashopOrder>(
+      'orders',
+      input.externalOrderId
+    );
+    const currency = await this.orderCurrencyResolver.resolveOrderCurrencyIso({
+      connectionId: this.connection.id,
+      client: this.httpClient,
+      idCurrency: order.id_currency,
+      orderRef: String(order.reference ?? '') || input.externalOrderId,
+    });
+    const slips = await readAllPrestashopResourcePages<PrestashopOrderSlip>(
+      this.httpClient,
+      'order_slip',
+      { custom: { id_order: input.externalOrderId } },
+      { connectionId: this.connection.id, detail: `id_order=${input.externalOrderId}` }
+    );
+    return toPrestashopRefundObservations(slips, currency);
   }
 
   /**
@@ -1382,7 +1437,10 @@ function parseShopTimestamp(value: string | undefined): number | undefined {
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-function isWithinCheckoutWindow(messageDateAdd: string | undefined, orderDateAdd: string | undefined): boolean {
+function isWithinCheckoutWindow(
+  messageDateAdd: string | undefined,
+  orderDateAdd: string | undefined
+): boolean {
   const orderAt = parseShopTimestamp(orderDateAdd);
   if (orderAt === undefined) {
     return true;

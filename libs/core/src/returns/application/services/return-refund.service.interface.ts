@@ -196,7 +196,24 @@ export interface IReturnRefundService {
    *
    * @returns how many return lines moved.
    */
-  settleChannelRefunds(internalOrderId: string, refunds: readonly ChannelRefundSettlement[]): Promise<number>;
+  settleChannelRefunds(
+    internalOrderId: string,
+    refunds: readonly ChannelRefundSettlement[]
+  ): Promise<number>;
+
+  /**
+   * The channel settled the whole return on its own (#3449: Allegro `FINISHED`
+   * refunded it, `REJECTED` refused it). `refunded` moves every line that is
+   * still attemptable, `triggered` or `in_doubt` and needs the channel's own
+   * instant; `denied` moves only lines OpenLinker never attempted, so a refund
+   * OpenLinker sent is never overwritten. Best effort: a contended return is
+   * skipped and caught by the next sync.
+   * @returns how many return lines moved.
+   */
+  settleFromSource(
+    returnId: string,
+    settlement: { state: 'refunded' | 'denied'; at: string | null }
+  ): Promise<number>;
 
   /**
    * File the marketplace commission claim (Allegro refund claims) for every

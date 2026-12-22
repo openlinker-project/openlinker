@@ -56,8 +56,10 @@ import {
 } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
 import type { ReturnFeedItem } from '../../domain/types/return-feed.types';
-import { RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
+import { RETURNS_SERVICE_TOKEN, RETURN_REFUND_SERVICE_TOKEN } from '../../returns.tokens';
 import { IReturnsService } from './returns.service.interface';
+import { IReturnRefundService } from './return-refund.service.interface';
+import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type {
   IReturnIngestionService,
   ReturnIngestionOptions,
@@ -82,7 +84,9 @@ export class ReturnIngestionService implements IReturnIngestionService {
     @Inject(SYNC_LOCK_TOKEN)
     private readonly lock: SyncLockPort,
     @Inject(RETURNS_SERVICE_TOKEN)
-    private readonly returnsService: IReturnsService
+    private readonly returnsService: IReturnsService,
+    @Inject(RETURN_REFUND_SERVICE_TOKEN)
+    private readonly returnRefunds: IReturnRefundService
   ) {}
 
   async ingestReturns(
@@ -188,6 +192,7 @@ export class ReturnIngestionService implements IReturnIngestionService {
       connectionId,
       observation
     );
+    await this.applySourceSettlement(record.id, observation);
 
     return { returnId: record.id, attributed };
   }
@@ -297,7 +302,9 @@ export class ReturnIngestionService implements IReturnIngestionService {
     return adapter;
   }
 
-  private emptyResult(overrides: Pick<ReturnIngestionResult, 'skippedDueToLock'>): ReturnIngestionResult {
+  private emptyResult(
+    overrides: Pick<ReturnIngestionResult, 'skippedDueToLock'>
+  ): ReturnIngestionResult {
     return {
       fetched: 0,
       enqueued: 0,
@@ -306,5 +313,23 @@ export class ReturnIngestionService implements IReturnIngestionService {
       droppedWithoutId: 0,
       ...overrides,
     };
+  }
+
+  /**
+   * #3449: the channel settled the return's money on its own. Best effort: the
+   * return is already saved, and the next sync reads the settlement again.
+   */
+  private async applySourceSettlement(
+    returnId: string,
+    observation: IncomingReturn
+  ): Promise<void> {
+    if (!observation.settledAtSource) return;
+    try {
+      await this.returnRefunds.settleFromSource(returnId, observation.settledAtSource);
+    } catch (error) {
+      this.logger.warn(
+        `Return ${returnId}: channel settlement not applied: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 }

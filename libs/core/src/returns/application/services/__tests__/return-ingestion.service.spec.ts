@@ -39,6 +39,7 @@ function observation(overrides: Partial<IncomingReturn> = {}): IncomingReturn {
 }
 
 describe('ReturnIngestionService', () => {
+  let returnRefunds: { settleFromSource: jest.Mock };
   let service: ReturnIngestionService;
   let integrations: { getCapabilityAdapter: jest.Mock };
   let syncCursors: { getCursor: jest.Mock; advanceCursor: jest.Mock };
@@ -62,12 +63,14 @@ describe('ReturnIngestionService', () => {
       listOrphanReturns: jest.fn(),
     } as unknown as Mocked<IReturnsService>;
 
+    returnRefunds = { settleFromSource: jest.fn().mockResolvedValue(0) };
     service = new ReturnIngestionService(
       integrations as never,
       syncCursors as never,
       jobQueue as never,
       lock as never,
-      returnsService as never
+      returnsService as never,
+      returnRefunds as never
     );
   });
 
@@ -86,7 +89,10 @@ describe('ReturnIngestionService', () => {
 
       expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
       // And the lock is still released, so the next tick can retry the page.
-      expect(lock.release).toHaveBeenCalledWith(`marketplace:returns:poll:${connectionId}`, 'token-1');
+      expect(lock.release).toHaveBeenCalledWith(
+        `marketplace:returns:poll:${connectionId}`,
+        'token-1'
+      );
     });
 
     it('should advance the cursor exactly once after every enqueue succeeded', async () => {
@@ -196,7 +202,12 @@ describe('ReturnIngestionService', () => {
 
       const result = await service.ingestReturns(connectionId, { cursorKey, limit: 100 });
 
-      expect(result).toMatchObject({ fetched: 2, enqueued: 1, droppedWithoutId: 1, committed: true });
+      expect(result).toMatchObject({
+        fetched: 2,
+        enqueued: 1,
+        droppedWithoutId: 1,
+        committed: true,
+      });
     });
   });
 
@@ -216,7 +227,12 @@ describe('ReturnIngestionService', () => {
 
       const result = await service.ingestReturns(connectionId, { cursorKey, limit: 100 });
 
-      expect(result).toMatchObject({ fetched: 0, enqueued: 0, committed: false, skippedDueToLock: false });
+      expect(result).toMatchObject({
+        fetched: 0,
+        enqueued: 0,
+        committed: false,
+        skippedDueToLock: false,
+      });
       expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
       expect(lock.release).toHaveBeenCalled();
     });
@@ -280,7 +296,9 @@ describe('ReturnIngestionService', () => {
     const CONNECTION = 'conn-erli';
     it('should enqueue one per-return sync per key the order reports, deduped by the key', async () => {
       Object.assign(reader, {
-        listReturnIdsForOrder: jest.fn().mockResolvedValue(['erli:260917x10001:0', 'erli:260917x10001:1']),
+        listReturnIdsForOrder: jest
+          .fn()
+          .mockResolvedValue(['erli:260917x10001:0', 'erli:260917x10001:1']),
       });
 
       await expect(service.discoverReturnsForOrder(CONNECTION, '260917x10001')).resolves.toBe(2);

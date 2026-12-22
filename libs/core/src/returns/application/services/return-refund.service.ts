@@ -95,10 +95,7 @@ import { ReturnRefundObservationInvalidError } from '../../domain/exceptions/ret
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
 import { REFUND_ATTEMPTABLE_MONEY_STATES } from '../../domain/types/return-line.types';
 import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
-import {
-  RETURN_REFUND_LOCK_TTL_MS,
-  returnRefundLockKey,
-} from './return-refund-lock';
+import { RETURN_REFUND_LOCK_TTL_MS, returnRefundLockKey } from './return-refund-lock';
 import type {
   ChannelRefundSettlement,
   CommissionClaimLineResult,
@@ -316,15 +313,23 @@ export class ReturnRefundService implements IReturnRefundService {
     let moved = 0;
     for (const summary of returns) {
       if (summary.declinedAt !== null) continue;
-      const token = await this.lock.acquire(returnRefundLockKey(summary.id), RETURN_REFUND_LOCK_TTL_MS);
+      const token = await this.lock.acquire(
+        returnRefundLockKey(summary.id),
+        RETURN_REFUND_LOCK_TTL_MS
+      );
       if (token === null) {
-        this.logger.warn(`Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`);
+        this.logger.warn(
+          `Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`
+        );
         continue;
       }
       try {
         const record = await this.requireReturn(summary.id);
         const lineIds = record.lines
-          .filter((line) => line.resolvedOrderLineId !== null && lineIdsOfOrder.has(line.resolvedOrderLineId))
+          .filter(
+            (line) =>
+              line.resolvedOrderLineId !== null && lineIdsOfOrder.has(line.resolvedOrderLineId)
+          )
           .map((line) => line.id);
         if (lineIds.length === 0) continue;
         // From every state but `refunded`: an attempt standing (triggered, in
@@ -344,6 +349,43 @@ export class ReturnRefundService implements IReturnRefundService {
       }
     }
     return moved;
+  }
+
+  async settleFromSource(
+    returnId: string,
+    settlement: { state: 'refunded' | 'denied'; at: string | null }
+  ): Promise<number> {
+    const at = settlement.at === null ? null : new Date(settlement.at);
+    if (settlement.state === 'refunded' && (at === null || isNaN(at.getTime()))) {
+      return 0;
+    }
+    const token = await this.lock.acquire(returnRefundLockKey(returnId), RETURN_REFUND_LOCK_TTL_MS);
+    if (token === null) {
+      this.logger.warn(
+        `Return ${returnId}: a refund attempt is running, channel settlement read on the next sync`
+      );
+      return 0;
+    }
+    try {
+      const record = await this.requireReturn(returnId);
+      if (record.declinedAt !== null && settlement.state === 'refunded') return 0;
+      const fromStates =
+        settlement.state === 'refunded'
+          ? [...REFUND_ATTEMPTABLE_MONEY_STATES, 'triggered' as const, 'in_doubt' as const]
+          : [...REFUND_ATTEMPTABLE_MONEY_STATES];
+      const moved = await this.repository.settleRefundState(
+        returnId,
+        record.lines.map((line) => line.id),
+        settlement.state,
+        fromStates
+      );
+      if (moved > 0) {
+        this.logger.log(`Return ${returnId}: ${moved} line(s) ${settlement.state} by the channel`);
+      }
+      return moved;
+    } finally {
+      await this.lock.release(returnRefundLockKey(returnId), token);
+    }
   }
 
   async claimCommissionRefunds(returnId: string): Promise<CommissionClaimResult> {
@@ -396,7 +438,9 @@ export class ReturnRefundService implements IReturnRefundService {
           lines.push({ lineId: line.id, ...answer });
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          this.logger.warn(`Return ${returnId}: commission claim for line ${line.id} has no answer: ${message}`);
+          this.logger.warn(
+            `Return ${returnId}: commission claim for line ${line.id} has no answer: ${message}`
+          );
           lines.push({ lineId: line.id, outcome: 'unknown', claimId: null, status: null, message });
         }
       }

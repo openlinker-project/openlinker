@@ -106,15 +106,17 @@ export interface AllegroCustomerReturnBuyerWire {
 }
 
 /**
- * The aggregate. Note what is NOT here in any useful sense: an `updatedAt`.
- * `createdAt` is the only timestamp on the resource, which is the single fact
- * that forces returns ingestion to be two passes rather than one.
+ * The aggregate. `updatedAt` is answered by the live API (seen on the sandbox,
+ * December 2026) and moves with every status change, but nothing pages by it,
+ * so ingestion is still two passes. It is the channel's instant for a
+ * `FINISHED` settlement (#3449).
  */
 export interface AllegroCustomerReturnWire {
   id?: string;
   orderId?: string;
   referenceNumber?: string;
   createdAt?: string;
+  updatedAt?: string;
   status?: string;
   isFulfillment?: boolean;
   marketplaceId?: string;
@@ -186,8 +188,7 @@ export const ALLEGRO_RETURN_REJECTION_CODES = [
   'NO_RETURN_RIGHT',
 ] as const;
 
-export type AllegroReturnRejectionCode =
-  (typeof ALLEGRO_RETURN_REJECTION_CODES)[number];
+export type AllegroReturnRejectionCode = (typeof ALLEGRO_RETURN_REJECTION_CODES)[number];
 
 /**
  * The one code for which Allegro requires a free-text `reason` (spec:
