@@ -17,6 +17,7 @@
  *
  * @module libs/integrations/allegro/src/infrastructure/adapters
  */
+import { createHash } from 'node:crypto';
 import type { ExecuteRefundCommand, RefundExecutionResult } from '@openlinker/core/orders';
 
 import { AllegroApiException } from '../../domain/exceptions/allegro-api.exception';
@@ -43,6 +44,13 @@ type RefundLine =
 const FAILED = new Set(['FAILURE', 'CANCELED', 'CANCELLED']);
 const cents = (amount: string | number): number => Math.round(Number(amount) * 100);
 const money = (c: number): string => (c / 100).toFixed(2);
+
+/** A UUID (version 5 layout) fixed by the caller's idempotency key: the same refund always sends the same one. */
+export function commandIdFor(idempotencyKey: string): string {
+  const h = createHash('sha256').update(`allegro-refund:${idempotencyKey}`).digest('hex');
+  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 export async function executeAllegroRefund(
   http: IAllegroHttpClient,
@@ -75,6 +83,10 @@ export async function executeAllegroRefund(
   if (same) return toResult(same);
 
   const body: Record<string, unknown> = {
+    // Allegro requires the order and a command id; the command id is its
+    // idempotency key, so it is derived from ours and a retry repeats it.
+    order: { id: command.externalOrderId },
+    commandId: commandIdFor(command.idempotencyKey),
     payment: { id: paymentId },
     reason:
       command.reason === 'defective' ||

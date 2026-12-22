@@ -7,7 +7,7 @@ import {
 } from '../allegro-order-source.adapter';
 import { AllegroApiException } from '../../../domain/exceptions/allegro-api.exception';
 import type { IAllegroHttpClient } from '../../http/allegro-http-client.interface';
-import { executeAllegroRefund, planRefund } from '../allegro-refund-executor';
+import { commandIdFor, executeAllegroRefund, planRefund } from '../allegro-refund-executor';
 
 const form = {
   payment: { id: 'pay-1' },
@@ -46,6 +46,8 @@ describe('Allegro refund executor', () => {
     const result = await executeAllegroRefund(client(post), command);
 
     expect(post).toHaveBeenCalledWith('/payments/refunds', {
+      order: { id: 'cf-1' },
+      commandId: commandIdFor('refund:r1:l1'),
       payment: { id: 'pay-1' },
       reason: 'REFUND',
       lineItems: [{ id: 'li-1', type: 'QUANTITY', quantity: 1 }],
@@ -57,6 +59,12 @@ describe('Allegro refund executor', () => {
       refundedAt: new Date('2026-12-21T10:00:00Z'),
       providerMessage: null,
     });
+  });
+
+  it('should send the same command id for the same refund, and a valid UUID', () => {
+    expect(commandIdFor('refund:r1:l1')).toBe(commandIdFor('refund:r1:l1'));
+    expect(commandIdFor('refund:r1:l1')).not.toBe(commandIdFor('refund:r1:l2'));
+    expect(commandIdFor('refund:r1:l1')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it('should spread a smaller amount over the lines by value', () => {
