@@ -190,6 +190,38 @@ export class ReturnOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   omsAttention!: AuthorityAttentionEntry[] | null;
 
+  /** `return` or `complaint` (#4624 E4). Insert-only, from the source. */
+  @Column({ type: 'varchar', length: 16, default: 'return' })
+  kind!: string;
+
+  /** Complaint decision deadline as the channel reports it, or the statutory one. */
+  @Column({ type: 'timestamptz', nullable: true })
+  deadlineAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  deadlineEffect!: string | null;
+
+  /** The remedy the buyer asks for, as the source reports it. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  customerWants!: string | null;
+
+  /** Whether the item must come back, as the OPERATOR answered (OL-owned). */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  itemReturn!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  itemReturnAt!: Date | null;
+
+  /** The operator's decision (OL-owned), sent to the channel when it takes one. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  complaintDecision!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  complaintDecisionAt!: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  complaintDecisionMessage!: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

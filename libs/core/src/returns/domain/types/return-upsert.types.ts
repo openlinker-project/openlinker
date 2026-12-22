@@ -29,6 +29,7 @@
 import type { RefundReason } from '@openlinker/core/orders/types';
 import type { ReturnRecord } from '../entities/return-record.entity';
 import type { ReturnOrigin } from './return.types';
+import type { ComplaintDeadlineEffect, ComplaintRemedy, ReturnKind } from './return-complaint.types';
 
 /**
  * One line of an upserted return, keyed within the header by `lineIndex`.
@@ -95,6 +96,13 @@ export interface UpsertReturnRecordInput {
    */
   cancelledAtSource?: boolean;
   lines: UpsertReturnLineInput[];
+  /** #4624 E4: `complaint` for a defect claim. Insert-only. Absent reads as `return`. */
+  kind?: ReturnKind;
+  /** Source-reported decision deadline and what passing it does (latest-wins, never blanked). */
+  deadlineAt?: Date | null;
+  deadlineEffect?: ComplaintDeadlineEffect | null;
+  /** The remedy the buyer asks for (latest-wins, never blanked). */
+  customerWants?: ComplaintRemedy | null;
 }
 
 /**

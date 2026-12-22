@@ -146,6 +146,12 @@ export {
   CommissionRefundClaimOutcomeValues,
   isCommissionRefundClaimer,
 } from './domain/ports/capabilities/commission-refund-claimer.capability';
+export type {
+  ComplaintDecisionCommand,
+  ComplaintItemReturnCommand,
+  ComplaintResponder,
+} from './domain/ports/capabilities/complaint-responder.capability';
+export { isComplaintResponder } from './domain/ports/capabilities/complaint-responder.capability';
 export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 // Buyer messaging (#3608, epic #3521) - advertised-without-dispatch; narrow the

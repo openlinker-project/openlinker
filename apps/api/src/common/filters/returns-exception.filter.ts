@@ -91,6 +91,7 @@ import {
   ReturnCustodyTransitionError,
   ReturnDeclineInvalidRequestError,
   ReturnBundleRefusedError,
+  ComplaintRefusedError,
   ReturnDeclineUnsupportedError,
   ReturnLineNotFoundError,
   ReturnMatchRefusedError,
@@ -121,7 +122,8 @@ type ReturnRefusal =
   | ReturnRefundBlockedError
   | ReturnRefundContendedError
   | ReturnRefundObservationInvalidError
-  | ReturnBundleRefusedError;
+  | ReturnBundleRefusedError
+  | ComplaintRefusedError;
 
 @Catch(
   ReturnNotFoundError,
@@ -140,7 +142,8 @@ type ReturnRefusal =
   ReturnRefundBlockedError,
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
-  ReturnBundleRefusedError
+  ReturnBundleRefusedError,
+  ComplaintRefusedError
 )
 export class ReturnsExceptionFilter implements ExceptionFilter {
   catch(exception: ReturnRefusal, host: ArgumentsHost): void {
@@ -151,7 +154,11 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     const trigger = exception instanceof ReturnNotAttributedError ? exception.trigger : null;
     // #4624: the source's own words when it refused an approval, verbatim.
     const providerMessage =
-      exception instanceof ReturnAuthorizeRefusedError ? exception.detail : null;
+      exception instanceof ReturnAuthorizeRefusedError
+        ? exception.detail
+        : exception instanceof ComplaintRefusedError
+          ? exception.channelMessage
+          : null;
 
     response.status(statusCode).json(
       codedErrorBody(
@@ -196,6 +203,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return 'RETURN_RESTOCK_ATTESTATION_INVALID';
     }
     if (exception instanceof ReturnAuthorizeRefusedError) return 'RETURN_AUTHORIZE_REFUSED';
+    if (exception instanceof ComplaintRefusedError) return 'RETURN_COMPLAINT_REFUSED';
     if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
     if (exception instanceof ReturnRecordRefusedError) return 'RETURN_RECORD_REFUSED';
@@ -247,6 +255,14 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return exception.reason === 'bad-selection' ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
     }
 
+    // #4624 E4: a missing amount is the payload; the channel saying no is 422
+    // with its words; everything else is the complaint's state.
+    if (exception instanceof ComplaintRefusedError) {
+      if (exception.reason === 'partial-refund-amount-required') return HttpStatus.BAD_REQUEST;
+      if (exception.reason === 'channel-refused') return HttpStatus.UNPROCESSABLE_ENTITY;
+      return HttpStatus.CONFLICT;
+    }
+
     // #4624: a sixth photo is the line's state; a wrong file is the payload.
     if (exception instanceof ReturnPhotoRefusedError) {
       return exception.reason === 'too-many' ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
@@ -290,7 +306,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       exception instanceof ReturnRecordRefusedError ||
       exception instanceof ReturnRefundBlockedError ||
       exception instanceof ReturnBundleRefusedError ||
-      exception instanceof ReturnRestockAlreadyBlockedError
+      exception instanceof ReturnRestockAlreadyBlockedError ||
+      exception instanceof ComplaintRefusedError
     ) {
       return exception.reason;
     }

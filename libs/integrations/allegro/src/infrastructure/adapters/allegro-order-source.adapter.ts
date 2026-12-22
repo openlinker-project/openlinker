@@ -143,6 +143,19 @@ import {
   attachBillingDocumentLinkToAllegro,
   uploadBillingDocumentToAllegro,
 } from '../util/upload-billing-document-to-allegro';
+import type {
+  ComplaintDecisionCommand,
+  ComplaintItemReturnCommand,
+  ComplaintResponder,
+} from '@openlinker/core/orders';
+import {
+  ALLEGRO_CLAIM_REJECT_REASONS,
+  answerAllegroClaimItemReturn,
+  decideAllegroClaim,
+  getAllegroClaim,
+  isAllegroClaimId,
+  listAllegroClaimFeedItems,
+} from './allegro-claims';
 
 type OrderFeedItem = OrderFeedOutput['items'][number];
 
@@ -193,6 +206,7 @@ export class AllegroOrderSourceAdapter
     RefundSourceReader,
     ReturnDecliner,
     CommissionRefundClaimer,
+    ComplaintResponder,
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
     OrderFeedBootstrap,
@@ -876,6 +890,18 @@ export class AllegroOrderSourceAdapter
     const lastItem = items[items.length - 1];
     const nextCursor = lastItem ? lastItem.externalReturnId : input.fromCursor;
 
+    // Claims ride along on every call (#4624 E4): the issue list is short and
+    // has no stable id order to page by, and job dedup keys each claim by its
+    // status, so a claim is synced once per status it reaches. The returns
+    // cursor stays the customer-returns one.
+    try {
+      items.push(...(await listAllegroClaimFeedItems(this.httpClient)));
+    } catch (error) {
+      this.logger.warn(
+        `Allegro claims not read for connection ${this.connectionId}: ${(error as Error).message}`
+      );
+    }
+
     this.logger.debug(
       `Fetched ${items.length} customer return(s) (connection: ${this.connectionId}, nextCursor: ${nextCursor ?? 'none'})`
     );
@@ -892,6 +918,9 @@ export class AllegroOrderSourceAdapter
    * Identifier mapping happens downstream in core, never here.
    */
   async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    if (isAllegroClaimId(input.externalReturnId)) {
+      return getAllegroClaim(this.httpClient, input.externalReturnId);
+    }
     const response = await this.httpClient.get<AllegroCustomerReturnWire>(
       `/order/customer-returns/${input.externalReturnId}`,
       { headers: { Accept: ALLEGRO_CUSTOMER_RETURN_MEDIA_TYPE } }
@@ -917,6 +946,17 @@ export class AllegroOrderSourceAdapter
    * language stays adapter-side.
    */
   readonly declineReasonCodes: readonly string[] = ALLEGRO_RETURN_REJECTION_CODES;
+
+  /** ComplaintResponder (#4624 E4): Allegro's reject statuses, opaque to core. */
+  readonly complaintRejectReasons: readonly string[] = ALLEGRO_CLAIM_REJECT_REASONS;
+
+  answerComplaintItemReturn(command: ComplaintItemReturnCommand): Promise<void> {
+    return answerAllegroClaimItemReturn(this.httpClient, command);
+  }
+
+  decideComplaint(command: ComplaintDecisionCommand): Promise<void> {
+    return decideAllegroClaim(this.httpClient, command);
+  }
 
   /** OrderBillingDocumentUploader (#3549): attach an issued document to the order. */
   uploadBillingDocument(input: UploadBillingDocumentInput): Promise<UploadBillingDocumentResult> {

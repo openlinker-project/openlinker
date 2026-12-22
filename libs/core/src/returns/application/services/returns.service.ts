@@ -139,6 +139,14 @@ export class ReturnsService implements IReturnsService {
       rawPayload: this.buildRawPayload(observation),
       openedAt: this.parseOpenedAt(externalReturnId, observation.createdAt),
       cancelledAtSource: observation.isCancelledAtSource === true,
+      ...(observation.complaint
+        ? {
+            kind: 'complaint' as const,
+            deadlineAt: observation.complaint.deadlineAt ? new Date(observation.complaint.deadlineAt) : null,
+            deadlineEffect: observation.complaint.deadlineEffect ?? null,
+            customerWants: observation.complaint.customerWants ?? null,
+          }
+        : {}),
       lines: observation.lines.map((line, index) => this.toLineInput(line, index)),
     });
 

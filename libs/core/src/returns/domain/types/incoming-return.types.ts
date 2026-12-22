@@ -15,6 +15,7 @@
  * @see docs/plans/analysis/SPIKE-2289-allegro-returns-feed.md
  * @see docs/architecture/adrs/060-returns-aggregate-above-source-projection.md
  */
+import type { ComplaintDeadlineEffect, ComplaintRemedy } from './return-complaint.types';
 
 /**
  * One returned line as the source reports it.
@@ -138,6 +139,17 @@ export interface IncomingReturn {
    * stage reads. Absent means the channel did not say so.
    */
   isCancelledAtSource?: boolean;
+
+  /**
+   * #4624 E4: present when the source reports a defect claim rather than a
+   * withdrawal. The adapter maps its channel's words onto the neutral
+   * vocabulary; `deadlineAt` is the channel's own ISO instant.
+   */
+  complaint?: {
+    deadlineAt?: string | null;
+    deadlineEffect?: ComplaintDeadlineEffect | null;
+    customerWants?: ComplaintRemedy | null;
+  };
 
   buyerEmail?: string;
 

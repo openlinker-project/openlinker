@@ -49,6 +49,13 @@ import {
 } from '@openlinker/core/returns';
 import type { ReturnSegment, ReturnStage } from '@openlinker/core/returns';
 import { RefundReasonValues, type RefundReason } from '@openlinker/core/orders/types';
+import {
+  ComplaintDeadlineEffectValues,
+  ComplaintDecisionValues,
+  ComplaintItemReturnValues,
+  ComplaintRemedyValues,
+  ReturnKindValues,
+} from '@openlinker/core/returns';
 
 export class ReturnLineResponseDto {
   @ApiProperty()
@@ -203,6 +210,33 @@ export class ReturnCountersDto {
  * array the query never fills would be a lie a consumer renders as "this return
  * has no lines".
  */
+/** A complaint's state (#4624 E4). */
+export class ReturnComplaintDto {
+  @ApiProperty({ nullable: true, description: 'ISO 8601. The decision deadline the channel reports, or null.' })
+  deadlineAt!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintDeadlineEffectValues, description: 'What passing the deadline does.' })
+  deadlineEffect!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintRemedyValues, description: 'The remedy the buyer asks for.' })
+  customerWants!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintItemReturnValues, description: "Whether the item must come back, as the operator answered." })
+  itemReturn!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'ISO 8601.' })
+  itemReturnAt!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintDecisionValues })
+  decision!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'ISO 8601.' })
+  decisionAt!: string | null;
+
+  @ApiProperty({ nullable: true })
+  decisionMessage!: string | null;
+}
+
 export class ReturnListItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -284,6 +318,12 @@ export class ReturnListItemResponseDto {
       "ISO 8601 (#4624). When OpenLinker first saw the channel report the return cancelled; OpenLinker's own observation instant, because no channel reports one.",
   })
   sourceCancelledAt!: string | null;
+
+  @ApiProperty({ enum: ReturnKindValues, description: '`complaint` for a defect claim (#4624 E4).' })
+  kind!: string;
+
+  @ApiProperty({ type: ReturnComplaintDto, nullable: true, description: 'Null on a plain return.' })
+  complaint!: ReturnComplaintDto | null;
 
   @ApiProperty({ description: 'ISO 8601.' })
   createdAt!: string;

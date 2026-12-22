@@ -401,3 +401,15 @@ export { ReturnGiftDecisionInvalidError } from './domain/exceptions/return-gift-
 export * from './domain/types/return-photo.types';
 export type { IReturnPhotoService, AddReturnLinePhotoInput } from './application/services/return-photo.service.interface';
 export { ReturnPhotoRefusedError } from './domain/exceptions/return-photo-refused.error';
+export * from './domain/types/return-complaint.types';
+export type {
+  AnswerComplaintItemReturnInput,
+  DecideComplaintInput,
+  IReturnComplaintService,
+} from './application/services/return-complaint.service.interface';
+export {
+  ComplaintRefusedByChannelError,
+  ComplaintRefusedError,
+  ComplaintRefusedReasonValues,
+  type ComplaintRefusedReason,
+} from './domain/exceptions/complaint-refused.error';

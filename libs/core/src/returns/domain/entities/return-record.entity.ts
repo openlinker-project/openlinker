@@ -34,6 +34,7 @@ import type {
   AuthorityAttentionEntry,
   AuthorityAttentionReason,
 } from '@openlinker/core/fulfillment-authority';
+import type { ReturnComplaintState, ReturnKind } from '../types/return-complaint.types';
 
 export class ReturnRecord {
   constructor(
@@ -134,7 +135,11 @@ export class ReturnRecord {
      * When OpenLinker first saw the channel report this return cancelled
      * (#4624). OpenLinker's observation instant, never the channel's.
      */
-    public readonly sourceCancelledSeenAt: Date | null = null
+    public readonly sourceCancelledSeenAt: Date | null = null,
+    /** `complaint` when the buyer claims a defect (#4624 E4). */
+    public readonly kind: ReturnKind = 'return',
+    /** Deadline, remedy asked and the decision; null on a plain return. */
+    public readonly complaint: ReturnComplaintState | null = null
   ) {}
 
   /**

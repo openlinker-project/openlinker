@@ -138,6 +138,12 @@ import type {
   AuthorityAttentionOutcome,
   AuthorityAttentionProducer,
 } from '@openlinker/core/fulfillment-authority';
+import {
+  readComplaintDecision,
+  readComplaintDeadlineEffect,
+  readComplaintItemReturn,
+  readComplaintRemedy,
+} from '../../../domain/types/return-complaint.types';
 
 @Injectable()
 export class ReturnRepository implements ReturnRepositoryPort {
@@ -425,8 +431,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
       `INSERT INTO "returns" (
          "id", "sourceConnectionId", "externalReturnId", "internalOrderId",
          "externalOrderId", "origin", "rawStatus", "rawPayload", "openedAt",
-         "sourceCancelledSeenAt"
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, CASE WHEN $10::boolean THEN now() END)
+         "sourceCancelledSeenAt", "kind", "deadlineAt", "deadlineEffect", "customerWants"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, CASE WHEN $10::boolean THEN now() END,
+         $11, $12, $13, $14)
        ON CONFLICT ("sourceConnectionId", "externalReturnId")
          WHERE "externalReturnId" IS NOT NULL
        DO UPDATE SET
@@ -448,6 +455,11 @@ export class ReturnRepository implements ReturnRepositoryPort {
          -- The first sighting of a cancellation sticks (#4624): a later read
          -- never moves it and never clears it.
          "sourceCancelledSeenAt" = COALESCE("returns"."sourceCancelledSeenAt", EXCLUDED."sourceCancelledSeenAt"),
+         -- A complaint's deadline and the buyer's ask are the source's words:
+         -- refreshed, never blanked by a read that omits them (#4624 E4).
+         "deadlineAt" = COALESCE(EXCLUDED."deadlineAt", "returns"."deadlineAt"),
+         "deadlineEffect" = COALESCE(EXCLUDED."deadlineEffect", "returns"."deadlineEffect"),
+         "customerWants" = COALESCE(EXCLUDED."customerWants", "returns"."customerWants"),
          -- "sourceConnectionId" / "externalReturnId" / "origin" / "createdAt"
          -- are deliberately absent: insert-only, see the method docblock.
          "updatedAt" = now()
@@ -463,6 +475,10 @@ export class ReturnRepository implements ReturnRepositoryPort {
         input.rawPayload === null ? null : JSON.stringify(input.rawPayload),
         input.openedAt,
         input.cancelledAtSource === true,
+        input.kind ?? 'return',
+        input.deadlineAt ?? null,
+        input.deadlineEffect ?? null,
+        input.customerWants ?? null,
       ]
     )) as unknown;
 
@@ -1347,6 +1363,37 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * fact once, whereas a state report is re-decided and the newest answer is the
    * truthful one.
    */
+  async recordComplaintItemReturn(id: string, itemReturn: string, at: Date): Promise<boolean> {
+    const rows = (await this.dataSource.query(
+      `UPDATE "returns" SET "itemReturn" = $2, "itemReturnAt" = $3, "updatedAt" = now()
+       WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
+      [id, itemReturn, at]
+    )) as unknown[][];
+    return Array.isArray(rows[0]) ? rows[0].length > 0 : rows.length > 0;
+  }
+
+  async claimComplaintDecision(
+    id: string,
+    decision: { decision: string; message: string; at: Date }
+  ): Promise<boolean> {
+    const rows = (await this.dataSource.query(
+      `UPDATE "returns" SET "complaintDecision" = $2, "complaintDecisionMessage" = $3,
+         "complaintDecisionAt" = $4, "updatedAt" = now()
+       WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
+      [id, decision.decision, decision.message, decision.at]
+    )) as unknown[][];
+    return Array.isArray(rows[0]) ? rows[0].length > 0 : rows.length > 0;
+  }
+
+  async releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "complaintDecision" = NULL, "complaintDecisionMessage" = NULL,
+         "complaintDecisionAt" = NULL, "updatedAt" = now()
+       WHERE "id" = $1 AND "complaintDecision" = $2 AND "complaintDecisionAt" = $3`,
+      [id, decision, at]
+    );
+  }
+
   async updateOmsAttention<P extends AuthorityAttentionProducer>(
     id: string,
     producer: P,
@@ -1507,7 +1554,20 @@ export class ReturnRepository implements ReturnRepositoryPort {
       // and then rolled back is ABSENT from the domain record rather than
       // present-and-unrenderable (spec §4.4 S2-5).
       readAuthorityAttentionEntries(header.omsAttention),
-      header.sourceCancelledSeenAt ?? null
+      header.sourceCancelledSeenAt ?? null,
+      header.kind === 'complaint' ? 'complaint' : 'return',
+      header.kind === 'complaint'
+        ? {
+            deadlineAt: header.deadlineAt ?? null,
+            deadlineEffect: readComplaintDeadlineEffect(header.deadlineEffect),
+            customerWants: readComplaintRemedy(header.customerWants),
+            itemReturn: readComplaintItemReturn(header.itemReturn),
+            itemReturnAt: header.itemReturnAt ?? null,
+            decision: readComplaintDecision(header.complaintDecision),
+            decisionAt: header.complaintDecisionAt ?? null,
+            decisionMessage: header.complaintDecisionMessage ?? null,
+          }
+        : null
     );
   }
 

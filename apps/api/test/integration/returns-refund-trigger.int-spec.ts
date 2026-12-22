@@ -278,4 +278,36 @@ describe('Return Refund Trigger Integration', () => {
       expect((row.commissionClaimedAt as Date).toISOString()).toBe(first.toISOString());
     });
   });
+
+  describe('complaints (#4624 E4)', () => {
+    it('should keep a complaint kind and its deadline, and allow one decision only', async () => {
+      const externalOrderId = 'EXT-CLAIM-1';
+      await harness
+        .getApp()
+        .get<IIdentifierMappingService>(IDENTIFIER_MAPPING_SERVICE_TOKEN, { strict: false })
+        .getOrCreateInternalId(CORE_ENTITY_TYPE.Order, externalOrderId, connectionId);
+      const claim: IncomingReturn = {
+        ...observation(externalOrderId),
+        externalReturnId: 'issue:c-1',
+        complaint: { deadlineAt: '2027-01-04T22:59:59.000Z', deadlineEffect: 'deemed-accepted', customerWants: 'repair' },
+      };
+      const { record } = await returns().upsertFromObservation(connectionId, claim);
+      // A later read that omits the deadline never blanks it.
+      await returns().upsertFromObservation(connectionId, { ...claim, complaint: {} });
+
+      const repo = harness.getApp().get<{
+        findById(id: string): Promise<{ kind: string; complaint: { deadlineAt: Date | null; customerWants: string | null; decision: string | null } | null }>;
+        claimComplaintDecision(id: string, d: { decision: string; message: string; at: Date }): Promise<boolean>;
+      }>(RETURN_REPOSITORY_TOKEN, { strict: false });
+      const stored = await repo.findById(record.id);
+      expect(stored.kind).toBe('complaint');
+      expect(stored.complaint?.deadlineAt?.toISOString()).toBe('2027-01-04T22:59:59.000Z');
+      expect(stored.complaint?.customerWants).toBe('repair');
+
+      const at = new Date();
+      expect(await repo.claimComplaintDecision(record.id, { decision: 'repair', message: 'ok', at })).toBe(true);
+      expect(await repo.claimComplaintDecision(record.id, { decision: 'reject', message: 'no', at })).toBe(false);
+      expect((await repo.findById(record.id)).complaint?.decision).toBe('repair');
+    });
+  });
 });

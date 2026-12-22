@@ -57,6 +57,7 @@ import type {
   ReturnRestockBlockDto,
   ReturnRestockAttestationDto,
   ReturnRefundDto,
+  ReturnComplaintDto,
 } from '../dto/return-response.dto';
 import {
   PaginatedReturnsResponseDto,
@@ -532,6 +533,8 @@ export class ReturnsController {
       declinedAt: this.toIso(record.declinedAt),
       closedAt: this.toIso(record.closedAt),
       sourceCancelledAt: this.toIso(record.sourceCancelledSeenAt ?? null),
+      kind: record.kind ?? 'return',
+      complaint: toComplaintDto(record),
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
       counters: this.toCountersDto(record),
@@ -620,4 +623,21 @@ export class ReturnsController {
   private toIso(value: Date | null): string | null {
     return value === null ? null : value.toISOString();
   }
+}
+
+/** A complaint's state for the API (#4624 E4); null on a plain return. */
+export function toComplaintDto(record: ReturnRecord): ReturnComplaintDto | null {
+  const c = record.complaint;
+  if (!c) return null;
+  const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
+  return {
+    deadlineAt: iso(c.deadlineAt),
+    deadlineEffect: c.deadlineEffect,
+    customerWants: c.customerWants,
+    itemReturn: c.itemReturn,
+    itemReturnAt: iso(c.itemReturnAt),
+    decision: c.decision,
+    decisionAt: iso(c.decisionAt),
+    decisionMessage: c.decisionMessage,
+  };
 }

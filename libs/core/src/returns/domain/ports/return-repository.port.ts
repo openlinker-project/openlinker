@@ -358,6 +358,22 @@ export interface ReturnRepositoryPort {
   ): Promise<void>;
 
   /**
+   * Record whether a complaint's item must come back (#4624 E4). Only on an
+   * undecided complaint; `false` when the row is not one.
+   */
+  recordComplaintItemReturn(id: string, itemReturn: string, at: Date): Promise<boolean>;
+
+  /**
+   * Claim a complaint's decision: a conditional UPDATE on
+   * `"complaintDecision" IS NULL`, so two operators cannot both decide.
+   * `false` when it was already decided (or the row is not a complaint).
+   */
+  claimComplaintDecision(id: string, decision: { decision: string; message: string; at: Date }): Promise<boolean>;
+
+  /** Undo a claim whose channel write failed, only while it is still ours. */
+  releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void>;
+
+  /**
    * One page of returns worth re-reading at the source (#2330, pass 2).
    *
    * Headers-projection only — the sweep re-reads each candidate by its

@@ -29,9 +29,13 @@ import {
 } from 'class-validator';
 import {
   AuthorizeReturnOutcomeValues,
+  ComplaintDecisionValues,
+  ComplaintItemReturnValues,
   ReturnMoneyStateValues,
   ReturnOriginValues,
   type AuthorizeReturnOutcome,
+  type ComplaintDecision,
+  type ComplaintItemReturn,
   type ReturnMoneyState,
   type ReturnOrigin,
 } from '@openlinker/core/returns';
@@ -281,4 +285,51 @@ export class CommissionClaimResponseDto {
 
   @ApiProperty({ type: [CommissionClaimLineDto] })
   lines!: CommissionClaimLineDto[];
+}
+
+/** #4624 E4: whether a complaint's item must come back. */
+export class AnswerComplaintItemReturnDto {
+  @ApiProperty({ enum: ComplaintItemReturnValues })
+  @IsIn([...ComplaintItemReturnValues])
+  itemReturn!: ComplaintItemReturn;
+
+  @ApiProperty({ description: 'Sent to the buyer with the answer.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  message!: string;
+}
+
+/** #4624 E4: the decision on a complaint. */
+export class DecideComplaintDto {
+  @ApiProperty({ enum: ComplaintDecisionValues })
+  @IsIn([...ComplaintDecisionValues])
+  decision!: ComplaintDecision;
+
+  @ApiProperty({ description: 'Sent to the buyer with the decision; the channel requires one.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  message!: string;
+
+  @ApiPropertyOptional({ description: 'For partial_refund: decimal amount, e.g. "20.00".' })
+  @IsOptional()
+  @Matches(DECIMAL_AMOUNT)
+  partialRefundAmount?: string;
+
+  @ApiPropertyOptional({ description: 'For partial_refund: ISO 4217.' })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  partialRefundCurrency?: string;
+
+  @ApiPropertyOptional({ description: 'For reject: one of the channel reasons from GET .../complaint/reject-reasons.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  rejectReason?: string;
+}
+
+export class ComplaintRejectReasonsDto {
+  @ApiProperty({ type: [String], description: "The channel's own reject reasons, opaque; empty when it takes none." })
+  reasons!: string[];
 }

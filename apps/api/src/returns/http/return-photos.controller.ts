@@ -11,13 +11,12 @@ import {
   Controller,
   Get,
   Inject,
-  NotFoundException,
+  HttpStatus,
   Param,
   Post,
   Res,
   UploadedFile,
   UseInterceptors,
-  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -29,6 +28,7 @@ import {
   type ReturnLinePhoto,
 } from '@openlinker/core/returns';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { CodedHttpException } from '../../common/errors/coded-http.exception';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { ReturnPhotoResponseDto } from '../dto/return-photo.dto';
@@ -61,7 +61,9 @@ export class ReturnPhotosController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<ReturnPhotoResponseDto> {
     if (file === undefined) {
-      throw new BadRequestException('A photo file is required.');
+      throw new CodedHttpException(HttpStatus.BAD_REQUEST, 'RETURN_PHOTO_REFUSED', 'A photo file is required.', {
+        reason: 'no-file',
+      });
     }
     const photo = await this.photos.addPhoto({
       returnId,
@@ -93,7 +95,7 @@ export class ReturnPhotosController {
   ): Promise<void> {
     const found = await this.photos.getPhoto(returnId, photoId);
     if (found === null) {
-      throw new NotFoundException('No such photo on this return.');
+      throw new CodedHttpException(HttpStatus.NOT_FOUND, 'RETURN_PHOTO_NOT_FOUND', 'No such photo on this return.');
     }
     res.setHeader('Content-Type', found.photo.contentType);
     res.setHeader('Cache-Control', 'private, max-age=86400');
