@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../../../test/test-utils';
+import { createMockApiClient, renderWithProviders } from '../../../../test/test-utils';
 import { getMessages } from '../../../../shared/i18n';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
 import { makeReturnDetail, makeReturnLine, FIXTURE_LINE_ID } from '../../testing/return-detail.fixtures';
@@ -47,7 +47,7 @@ function view(unitPriceGross: number | null): ReturnReceiveView {
   };
 }
 
-function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}): void {
+function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}, apiClient = createMockApiClient()): void {
   renderWithProviders(
     <ReturnDetailView
       detail={makeReturnDetail({ orderCurrency: 'PLN' })}
@@ -63,6 +63,7 @@ function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}): vo
       onOtherResolution={vi.fn()}
       {...props}
     />,
+    { apiClient },
   );
 }
 
@@ -109,6 +110,21 @@ describe('ReturnDetailView (#4624)', () => {
     render({ order: { number: '4471', total: 60, refunded: 51, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null } });
     expect(screen.getByText(/9[.,]00 is left/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Allegro/ })).toBeDisabled();
+  });
+
+  it('should report a refund the channel refused as refused, with its words, never as saved', async () => {
+    const confirmRefund = vi.fn().mockResolvedValue({
+      moneyState: 'denied',
+      claimedLineIds: [],
+      moneyMoved: false,
+      refundRecordWritten: false,
+      refundRecordId: null,
+      providerMessage: 'nie jest poprawnym UUID',
+    });
+    render({}, createMockApiClient({ returns: { confirmRefund } }));
+    await userEvent.click(screen.getByRole('button', { name: /Allegro/ }));
+    expect(await screen.findByText(/nie jest poprawnym UUID/)).toBeInTheDocument();
+    expect(screen.queryByText(copy.settle.done)).toBeNull();
   });
 
   it('should flag a company buyer, who has no right to return without a reason', () => {

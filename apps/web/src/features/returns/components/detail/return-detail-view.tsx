@@ -309,6 +309,7 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   const quiet = (props.surplus?.reason ?? null) === 'hold';
   const copy = useMessages('returns').page2;
   const listCopy = useMessages('returns').rmaList;
+  const moneyCopy = useMessages('returns').money.panel;
   const plural = usePlural();
   const { locale } = useLocale();
   const { showToast } = useToast();
@@ -394,6 +395,15 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       },
       {
         onSuccess: (result) => {
+          // The channel's answer comes first: a refused or unconfirmed refund is never reported as saved.
+          if (result.refund.moneyState === 'denied') {
+            showToast({ tone: 'error', description: interpolate(moneyCopy.refusedByChannel, { message: result.refund.providerMessage ?? '' }) });
+            return;
+          }
+          if (result.refund.moneyState === 'in_doubt') {
+            showToast({ tone: 'warning', description: moneyCopy.inDoubt });
+            return;
+          }
           const c = result.correction;
           showToast(
             c.status === 'failed'
