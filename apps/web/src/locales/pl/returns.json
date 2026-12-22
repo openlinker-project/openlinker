@@ -818,6 +818,30 @@
     "heading": "OpenLinker może publikować Twój stan magazynowy, ale nie zawsze może go zmienić.",
     "reassurance": "Nic nie przepadło: sztuki nadal są liczone jako przyjęte w tym zwrocie, a ten komunikat pozostanie, dopóki nie potwierdzisz, że stan został obsłużony."
   },
+  "returnLabel": {
+    "cancel": "Anuluj",
+    "carrier": "Przewoźnik",
+    "carrierPick": "Wybierz przewoźnika",
+    "create": "Utwórz etykietę zwrotną",
+    "download": "Pobierz etykietę (PDF)",
+    "point": "Paczkomat sklepu",
+    "pointHint": "np. WAW01M",
+    "ready": "Numer {number}, do paczkomatu {point}. Kupujący nadaje paczkę w dowolnym paczkomacie.",
+    "readyTitle": "Etykieta zwrotna gotowa.",
+    "refused": {
+      "buyer-contact-missing": "W zamówieniu brakuje e-maila albo telefonu kupującego.",
+      "carrier-unsupported": "Ten przewoźnik nie wystawia etykiet zwrotnych.",
+      "not-attributed": "Zwrot nie ma zamówienia, więc nie ma danych kupującego.",
+      "order-unavailable": "Nie można odczytać zamówienia."
+    },
+    "size": "Gabaryt",
+    "sizes": {
+      "large": "C",
+      "medium": "B",
+      "small": "A"
+    },
+    "submit": "Utwórz etykietę"
+  },
   "returnLineStateChips": {
     "custody": {
       "advised": "Zgłoszone",

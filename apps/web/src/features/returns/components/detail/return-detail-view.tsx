@@ -25,6 +25,7 @@ import { deriveReturnNowCard } from '../../lib/return-now-card';
 import { Thumb } from '../receive/receive-shared';
 import { ReturnComplaintCard } from './return-complaint-card';
 import { ReturnMessagesCard } from './return-messages-card';
+import { ReturnLabelBlock } from './return-label-block';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -239,6 +240,9 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
       {head(copy.awaiting.title, null)}
       <p className="rv-after-line rv-after-line--plain">{copy.awaiting.body}</p>
       <LineList {...props} />
+      {detail.internalOrderId !== null ? (
+        <ReturnLabelBlock returnId={detail.id} orderId={detail.internalOrderId} canWrite={props.canWrite} />
+      ) : null}
       {props.canWrite ? (
         <footer className="rv-now__foot rv-now__foot--end">
           <Button tone="primary" onClick={() => navigate(`/returns/receive?return=${encodeURIComponent(detail.id)}`)}>

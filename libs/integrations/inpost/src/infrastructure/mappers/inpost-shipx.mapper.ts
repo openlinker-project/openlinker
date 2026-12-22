@@ -157,6 +157,9 @@ export function buildCreateShipmentRequest(
     );
   }
 
+  if (cmd.direction === 'return') {
+    return buildReturnLockerRequest(cmd, config);
+  }
   if (cmd.shippingMethod === 'paczkomat') {
     return buildLockerRequest(cmd, sender);
   }
@@ -349,6 +352,37 @@ function buildLockerRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): ShipX
     request.insurance = toShipXInsurance(insured);
   }
   return request;
+}
+
+/**
+ * A return label (#4624 E5): the buyer drops the parcel at any locker and it
+ * arrives at the merchant's receiving locker. The parties swap - the command's
+ * recipient is the buyer, the connection's sender contact is the destination.
+ */
+function buildReturnLockerRequest(cmd: GenerateLabelCommand, config: InpostConnectionConfig): ShipXCreateShipmentRequest {
+  if (!cmd.paczkomatId) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-paczkomat-id',
+      "the merchant's receiving locker is required for a return label",
+    );
+  }
+  if (!cmd.parcel.template) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-parcel-template',
+      'parcel.template (locker size) is required for a return label',
+    );
+  }
+  const merchant = config.senderAddress;
+  return {
+    sender: toReceiverPeer(cmd, true),
+    receiver: { company_name: merchant.name, email: merchant.email, phone: merchant.phone },
+    parcels: { template: cmd.parcel.template },
+    service: 'inpost_locker_standard',
+    reference: cmd.shipmentId,
+    custom_attributes: { sending_method: 'parcel_locker', target_point: cmd.paczkomatId },
+  };
 }
 
 function buildCourierRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): ShipXCreateShipmentRequest {

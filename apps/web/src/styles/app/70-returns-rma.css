@@ -613,3 +613,9 @@
 /* The bench's content area is flush; the receive screen keeps the app page's gutters there. */
 .bench-returns { padding: var(--space-6); }
 @media (max-width: 768px) { .bench-returns { padding: var(--space-4); } }
+
+/* #4624 E5: the buyer's return label inside the "awaiting parcel" card. */
+.rv-label-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-surface); background: var(--bg-surface-muted); }
+.rv-label-ready p { margin: 0; font-size: 0.875rem; }
+.rv-label-form { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.rv-label-form .rv-actions { justify-content: flex-end; }

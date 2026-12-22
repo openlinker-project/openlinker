@@ -812,6 +812,30 @@
     "heading": "OpenLinker can publish your stock, but it can't always change it.",
     "reassurance": "Nothing is lost: the units are still counted as received on this return, and this message stays until you say you’ve handled it."
   },
+  "returnLabel": {
+    "cancel": "Cancel",
+    "carrier": "Carrier",
+    "carrierPick": "Choose a carrier",
+    "create": "Create a return label",
+    "download": "Download label (PDF)",
+    "point": "Shop locker",
+    "pointHint": "e.g. WAW01M",
+    "ready": "Number {number}, to locker {point}. The buyer drops the parcel at any locker.",
+    "readyTitle": "Return label ready.",
+    "refused": {
+      "buyer-contact-missing": "The order lacks the buyer's e-mail or phone.",
+      "carrier-unsupported": "This carrier does not issue return labels.",
+      "not-attributed": "The return has no order, so no buyer contact.",
+      "order-unavailable": "The order cannot be read."
+    },
+    "size": "Size",
+    "sizes": {
+      "large": "C",
+      "medium": "B",
+      "small": "A"
+    },
+    "submit": "Create label"
+  },
   "returnLineStateChips": {
     "custody": {
       "advised": "Announced",

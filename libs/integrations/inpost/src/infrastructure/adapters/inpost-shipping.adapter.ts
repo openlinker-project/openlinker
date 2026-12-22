@@ -31,6 +31,7 @@ import {
   type ShippingMethod,
   type PickupPoint,
   type FindPickupPointsQuery,
+  type ReturnLabelIssuer,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
 import type {
@@ -67,9 +68,13 @@ export class InpostShippingAdapter
     PickupPointFinder,
     LabelDocumentReader,
     DispatchProtocolReader,
-    ShipmentReferenceReconciler
+    ShipmentReferenceReconciler,
+    ReturnLabelIssuer
 {
   private readonly logger = new Logger(InpostShippingAdapter.name);
+
+  /** #4624 E5: locker-to-locker return labels, built by the ShipX mapper. */
+  readonly issuesReturnLabels = true as const;
 
   constructor(
     private readonly http: IInpostHttpClient,

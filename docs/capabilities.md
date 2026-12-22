@@ -221,13 +221,14 @@ original scope.
 | `DispatchProtocolReader` | Generate a handover / dispatch protocol for a batch of shipments. | `generateProtocol` | `isDispatchProtocolReader` |
 | `PickupPointFinder` | Search the carrier's pickup points / lockers (e.g. Paczkomat). | `findPickupPoints` | `isPickupPointFinder` |
 | `ShipmentCanceller` | Cancel / void a registered shipment. | `cancelShipment` | `isShipmentCanceller` |
+| `ReturnLabelIssuer` | Honour `direction: 'return'` on `generateLabel`: the buyer sends to the merchant's point. Declared, because an adapter ignoring the field would buy an ordinary label to the buyer. | `issuesReturnLabels` (flag) | `isReturnLabelIssuer` |
 | `ParcelRequirementsReader` | Declare what parcel data the carrier requires (explicit dimensions, a size template, or weight only), so core needs no carrier names. Synchronous. | `getParcelRequirements` | `isParcelRequirementsReader` |
 | `ShipmentReferenceReconciler` | Look a shipment up at the carrier by the reference OpenLinker stamped at creation, to recover a label whose `generateLabel` response was lost instead of buying a second one. | `findShipmentByReference` | `isShipmentReferenceReconciler` |
 | `ShippingServiceCatalogReader` | List the carrier services a broker connection can buy labels for, so a routing rule can name one (`providerServiceId`, #4497). Own-contract carriers do not implement it. | `listShippingServices` | `isShippingServiceCatalogReader` |
 
 **Adapter coverage:** `LabelDocumentReader` - Allegro, InPost, DPD and Furgonetka.
 `DispatchProtocolReader` and `PickupPointFinder` - InPost, DPD and Furgonetka.
-`ShipmentCanceller` - Allegro, InPost and Furgonetka. `ParcelRequirementsReader` -
+`ShipmentCanceller` - Allegro, InPost and Furgonetka. `ReturnLabelIssuer` - InPost. `ParcelRequirementsReader` -
 Allegro and Furgonetka. `ShipmentReferenceReconciler` - InPost and Furgonetka.
 `ShippingServiceCatalogReader` - Furgonetka.
 

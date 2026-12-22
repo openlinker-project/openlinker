@@ -328,6 +328,7 @@
     "RETURN_CUSTODY_TRANSITION_REFUSED": "Ta pozycja zwrotu nie jest w stanie, który pozwala na tę akcję.",
     "RETURN_DECLINE_INVALID": "Odrzuceniu brakuje informacji wymaganych przez marketplace. Sprawdź powód i spróbuj ponownie.",
     "RETURN_DECLINE_UNSUPPORTED": "Kanał sprzedaży tego zwrotu nie pozwala go odrzucić.",
+    "RETURN_LABEL_REFUSED": "Nie można kupić etykiety zwrotnej.",
     "RETURN_LINE_NOT_FOUND": "Ta pozycja zwrotu już nie istnieje.",
     "RETURN_MATCH_REFUSED": "Tego zwrotu nie można przypisać do tego zamówienia.",
     "RETURN_NOT_ATTRIBUTED": "Ten zwrot nie jest jeszcze przypisany do zamówienia. Najpierw go przypisz.",

@@ -267,6 +267,11 @@ export interface ReturnsApi {
   answerComplaintItemReturn: (returnId: string, input: { itemReturn: ComplaintItemReturn; message: string }) => Promise<void>;
   decideComplaint: (returnId: string, input: DecideComplaintInput) => Promise<void>;
   complaintRejectReasons: (returnId: string) => Promise<string[]>;
+  /** #4624 E5: buy the label the buyer sends the parcel back with. */
+  issueReturnLabel: (
+    returnId: string,
+    input: { connectionId: string; receivingPointId: string; template: 'small' | 'medium' | 'large' },
+  ) => Promise<{ shipmentId: string; status: string; trackingNumber: string | null }>;
 
   /**
    * `POST /returns/:returnId/match-order` — attribute an orphan return to an
@@ -554,6 +559,13 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         method: 'POST',
         body: JSON.stringify(input),
       });
+    },
+
+    async issueReturnLabel(returnId, input) {
+      return request<{ shipmentId: string; status: string; trackingNumber: string | null }>(
+        `/returns/${encodeURIComponent(returnId)}/return-label`,
+        { method: 'POST', body: JSON.stringify(input) },
+      );
     },
 
     async complaintRejectReasons(returnId): Promise<string[]> {

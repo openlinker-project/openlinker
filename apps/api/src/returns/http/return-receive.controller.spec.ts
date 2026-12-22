@@ -134,6 +134,27 @@ describe('ReturnReceiveController', () => {
     expect(view.lines[0]).toMatchObject({ name: 'Klawiatura', unitPriceGross: 129 });
   });
 
+  it('should number a return recorded in OpenLinker by its order and place', async () => {
+    const record = {
+      id: 'ol_return_2nd',
+      externalReturnId: null,
+      internalOrderId: 'ol_order_1',
+      externalOrderId: '1042',
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      createdAt: new Date('2026-12-22T10:00:00Z'),
+      rawPayload: null,
+      lines: [line()],
+    };
+    const first = { ...record, id: 'ol_return_1st', createdAt: new Date('2026-12-21T10:00:00Z') };
+    const controller = build(record, { orderSnapshot: {}, orderItems: [], bundleLines: [] });
+    (controller as unknown as { returns: { listReturns: jest.Mock } }).returns.listReturns.mockResolvedValue([record, first]);
+
+    const view = await controller.getReceiveView('ol_return_2nd');
+
+    expect(view.displayNumber).toBe('1042-Z2');
+  });
+
   it('should answer 404 for a return that does not exist', async () => {
     await expect(build(null).getReceiveView('nope')).rejects.toBeInstanceOf(ReturnNotFoundError);
   });

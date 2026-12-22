@@ -24,10 +24,17 @@ import type { ShipmentRecipient } from './shipment-recipient.types';
 import type { ShipmentParcel } from './shipment-parcel.types';
 import type { ShipmentCod } from './shipment-cod.types';
 import type { ShipmentInsuredValue } from './shipment-insured-value.types';
+import type { ShipmentDirection } from './shipment-direction.types';
 
 export interface GenerateLabelCommand {
   /** Internal Shipment id (`ol_shipment_*`). */
   shipmentId: string;
+  /**
+   * `return` (#4624 E5): the buyer sends the parcel back. `recipient` is then
+   * the BUYER (the sender) and `paczkomatId` the merchant's receiving point;
+   * the adapter swaps the parties. Absent = outbound, as before.
+   */
+  direction?: ShipmentDirection;
   /** Internal order id (`ol_order_*`). */
   orderId: string;
   /** Shipping-provider connection that should issue the label. */

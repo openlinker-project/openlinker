@@ -79,6 +79,14 @@ export class ReturnReceiveController {
     const record = await this.returns.getReturn(returnId);
     if (record === null) throw new ReturnNotFoundError(returnId);
     const [view] = await this.buildViews([record]);
+    // A return recorded in OpenLinker has no channel number; it is shown as the
+    // order number with its place among the order's returns (#PS-1042-Z1).
+    if (record.externalReturnId === null && record.internalOrderId !== null && record.externalOrderId) {
+      const siblings = await this.returns.listReturns({ internalOrderId: record.internalOrderId }, 50, 0);
+      const ordered = [...siblings].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const place = ordered.findIndex((r) => r.id === record.id) + 1;
+      if (place > 0) view.displayNumber = `${record.externalOrderId}-Z${place}`;
+    }
     // Where a restock lands, per line: one resolve each, so only on the parcel being opened.
     const targets = await Promise.all(
       view.lines.map((line) => this.custody.getRestockTarget(line.id))
