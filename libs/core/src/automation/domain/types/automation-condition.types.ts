@@ -63,6 +63,12 @@ export type AutomationAmountComparisonOp = (typeof AutomationAmountComparisonOpV
  */
 export type AutomationCondition =
   | { readonly field: 'sourceConnection'; readonly op: 'eq'; readonly value: string }
+  /**
+   * #4472: the channels a rule acts on. The composer writes this, never `eq`
+   * (kept readable for rules saved before). No condition means every channel,
+   * including ones added later; a list is fixed and never grows on its own.
+   */
+  | { readonly field: 'sourceConnection'; readonly op: 'in'; readonly value: readonly string[] }
   | { readonly field: 'orderCountry'; readonly op: 'eq'; readonly value: string }
   | {
       readonly field: 'orderTotalGross';
@@ -94,6 +100,10 @@ export function isAutomationCondition(value: unknown): value is AutomationCondit
   if (!isRecord(value)) return false;
   const { field, op } = value;
 
+  if (field === 'sourceConnection' && op === 'in') {
+    const list = value.value;
+    return Array.isArray(list) && list.length > 0 && list.every((id) => typeof id === 'string' && id.length > 0);
+  }
   if (field === 'sourceConnection' || field === 'orderCountry') {
     return op === 'eq' && typeof value.value === 'string' && value.value.length > 0;
   }

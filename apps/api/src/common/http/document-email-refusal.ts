@@ -33,6 +33,7 @@ const FACTORY: Record<OrderDocumentEmailRefusal, (body: object) => Error> = {
   'no-recipient': (b) => new BadRequestException(b),
   'invalid-recipient': (b) => new BadRequestException(b),
   'mailer-unavailable': (b) => new ServiceUnavailableException(b),
+  'no-mailbox': (b) => new UnprocessableEntityException(b),
   'send-failed': (b) => new BadGatewayException(b),
 };
 

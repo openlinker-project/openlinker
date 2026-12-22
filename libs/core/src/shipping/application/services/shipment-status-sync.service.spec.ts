@@ -23,6 +23,7 @@ import { Shipment } from '../../domain/entities/shipment.entity';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { TrackingSnapshot } from '../../domain/types/tracking-snapshot.types';
 import type { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
+import type { ICourierHandoverService } from '../interfaces/courier-handover.service.interface';
 import {
   DELIVERED_RELAY_MAX_AGE_MS,
   DELIVERED_RELAY_MAX_FAILURES,
@@ -96,6 +97,7 @@ describe('ShipmentStatusSyncService', () => {
   let projection: { recompute: jest.Mock; announceShippedWithoutTracking: jest.Mock };
   let dispatchNotification: jest.Mocked<IShipmentDispatchNotificationService>;
   let cursors: { getCursor: jest.Mock };
+  let courierHandovers: { recordCarrierPickup: jest.Mock };
   let service: ShipmentStatusSyncService;
 
   beforeEach(() => {
@@ -157,6 +159,7 @@ describe('ShipmentStatusSyncService', () => {
     };
     // No pickup-notice cutoff by default: every generated shipment qualifies.
     cursors = { getCursor: jest.fn().mockResolvedValue(null) };
+    courierHandovers = { recordCarrierPickup: jest.fn().mockResolvedValue(false) };
     service = new ShipmentStatusSyncService(
       shipments,
       integrations,
@@ -164,6 +167,7 @@ describe('ShipmentStatusSyncService', () => {
       projection,
       dispatchNotification,
       cursors as unknown as ISyncCursorsService,
+      courierHandovers as unknown as ICourierHandoverService,
     );
   });
 
@@ -1142,6 +1146,64 @@ describe('ShipmentStatusSyncService', () => {
 
       expect(getTracking).not.toHaveBeenCalled();
       expect(shipments.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('carrier-reported pickup takes the parcel off the handover desk (#831)', () => {
+    it.each(['dispatched', 'in-transit', 'delivered'] as const)(
+      'should record the handover when the carrier reports the parcel %s',
+      async (status) => {
+        const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+        const at = new Date('2026-12-15T09:12:00Z');
+        shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+        getTracking.mockResolvedValue(snapshot({ status, dispatchedAt: at }));
+
+        await service.sync(CARRIER, { limit: 50 });
+
+        expect(courierHandovers.recordCarrierPickup).toHaveBeenCalledWith(s, at);
+      },
+    );
+
+    it('should not record a handover while the carrier only knows the label', async () => {
+      const s = makeShipment({ status: 'dispatched', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'generated' }));
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(courierHandovers.recordCarrierPickup).not.toHaveBeenCalled();
+    });
+
+    it('should not record a handover from a status the carrier did not scan', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched', scanned: false }));
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(courierHandovers.recordCarrierPickup).not.toHaveBeenCalled();
+    });
+
+    it('should record it on the webhook path too', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findByProviderShipmentId.mockResolvedValue(s);
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+
+      await service.syncOneByProviderShipmentId(CARRIER, 'prov-abc');
+
+      expect(courierHandovers.recordCarrierPickup).toHaveBeenCalledWith(s, expect.any(Date));
+    });
+
+    it('should keep syncing when the handover cannot be recorded', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+      courierHandovers.recordCarrierPickup.mockRejectedValue(new Error('db down'));
+
+      const result = await service.sync(CARRIER, { limit: 50 });
+
+      expect(result.failed).toBe(0);
+      expect(dispatchNotification.notifyDispatched).toHaveBeenCalled();
     });
   });
 

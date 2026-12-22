@@ -1391,10 +1391,50 @@ describe('ConnectionService', () => {
           service.create(
             withEmails({
               enabled: true,
-              templates: { shipped: { enabled: true, fromAddress: 'a@b.pl\nBcc: x@y.pl' } },
+              templates: { shipped: { enabled: true, replyTo: 'a@b.pl\nBcc: x@y.pl' } },
             }) as never
           )
         ).rejects.toThrow(/single email address/);
+      });
+
+      it('should accept a default mailbox id and refuse an empty one (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: '' }) as never)
+        ).rejects.toThrow(/mailboxId must be a mailbox id/);
+        await expect(
+          service.create(
+            withEmails({
+              enabled: false,
+              templates: {},
+              mailboxId: '0b9d6c1e-7c2e-4c43-9f5b-2b5e8d7f4a11',
+            }) as never
+          )
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should accept named extra addresses and refuse a broken list (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        const emails = (addresses: unknown) =>
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: 'def', addresses }) as never);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'shipping' },
+            { mailboxId: 'books', label: 'Księgowość B2B' },
+          ])
+        ).resolves.toEqual(mockConnection);
+        await expect(emails('ship')).rejects.toThrow(/addresses must be a list/);
+        await expect(emails([{ mailboxId: 'ship', label: '' }])).rejects.toThrow(/label must be/);
+        await expect(emails([{ mailboxId: 'def', label: 'orders' }])).rejects.toThrow(/listed once/);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'a' },
+            { mailboxId: 'ship', label: 'b' },
+          ])
+        ).rejects.toThrow(/listed once/);
+        await expect(
+          emails(Array.from({ length: 21 }, (_, i) => ({ mailboxId: `m${String(i)}`, label: 'x' })))
+        ).rejects.toThrow(/at most 20/);
       });
     });
 

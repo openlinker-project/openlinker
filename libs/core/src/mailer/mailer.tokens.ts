@@ -8,3 +8,5 @@
 
 export const MAILER_SETTINGS_REPOSITORY_TOKEN = Symbol('MailerSettingsRepositoryPort');
 export const MAILER_SETTINGS_SERVICE_TOKEN = Symbol('IMailerSettingsService');
+export const MAILBOX_REPOSITORY_TOKEN = Symbol('MailboxRepositoryPort');
+export const MAILBOX_SERVICE_TOKEN = Symbol('IMailboxService');

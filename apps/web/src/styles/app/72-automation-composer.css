@@ -1,0 +1,78 @@
+/*
+ * Automation composer (#4472): the rule panel reads like the pack bench, not a raw form.
+ * Sections are headed in the body face; the things you pick (an order, a channel, a
+ * step) are rows on the bench's raised surface, and the one you picked carries the
+ * accent. Built on the bench's own tokens (--elev-1, --bg-selected).
+ */
+
+/* Sections: a heading over its content, separated by a hairline. */
+.auto-composer .auto-sent { gap: 0; }
+.auto-composer .auto-sent__part { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 0; }
+.auto-composer .auto-sent__part + .auto-sent__part { border-top: 1px solid var(--border-subtle); }
+.auto-composer .auto-sent__k { padding: 0; font: 650 15px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-primary); }
+.auto-composer .auto-sent__body { gap: 10px; }
+.auto-composer__body > .auto-f > span { font-size: 15px; font-weight: 650; color: var(--text-primary); }
+.auto-composer .auto-f input { min-height: 42px; font-size: 14px; border-radius: var(--radius-control-lg); }
+.auto-composer .auto-select,
+.auto-composer .auto-in { min-height: 40px; border-radius: var(--radius-control-lg); font-size: 14px; }
+
+/* Steps and conditions: bench rows on a raised surface, not grey boxes. */
+.auto-composer .auto-step,
+.auto-composer .auto-cond { gap: 12px; padding: 14px; border-radius: var(--radius-surface); background: var(--bg-surface); box-shadow: var(--elev-1); }
+.auto-composer .auto-step__n { width: 28px; height: 28px; font: 600 13px/1 var(--font-mono); background: var(--bg-selected); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+
+/* Search: the bench queue's search field. */
+.auto-pick__search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--radius-control-lg); background: var(--bg-surface); box-shadow: var(--elev-1); color: var(--text-muted); }
+.auto-pick__search:focus-within { box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-focus); color: var(--text-secondary); }
+.auto-pick__search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--text-primary); }
+
+/* Order picker: the bench queue list. */
+.auto-dry__pick { display: grid; gap: 10px; }
+.auto-pick { display: grid; gap: 8px; }
+.auto-pick__list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; margin: 0; padding: 2px; overflow: auto; list-style: none; }
+.auto-pick__list > li { flex: none; }
+.auto-pick__row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; width: 100%; min-height: 68px; margin: 0; padding: 10px; border: 0; border-radius: var(--radius-surface); background: none; color: var(--text-primary); text-align: left; cursor: pointer; transition: background-color 120ms ease, box-shadow 120ms ease; }
+/* The global button height would clip the third line. */
+button.auto-pick__row { height: auto; max-height: none; line-height: 1.35; }
+.auto-pick__row:hover { background: var(--bg-surface-hover); }
+.auto-pick__row:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.auto-pick__row.is-on { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.auto-pick__tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control-lg); background: var(--bg-muted); color: var(--text-secondary); }
+.auto-pick__main { display: grid; gap: 3px; min-width: 0; }
+.auto-pick__title { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.auto-pick__title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.auto-pick__more { flex: none; font-size: 12px; color: var(--text-muted); }
+.auto-pick__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; font-size: 13px; color: var(--text-secondary); }
+.auto-pick__line code { font: 500 12.5px var(--font-mono); color: var(--text-secondary); }
+.auto-pick__line--muted { font-size: 12.5px; color: var(--text-muted); }
+.auto-pick__source { color: var(--text-secondary); }
+.auto-pick__side { display: grid; justify-items: end; gap: 3px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.auto-pick__side strong { font: 600 13px var(--font-mono); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.auto-pick__empty { padding: 16px 10px; font-size: 13px; color: var(--text-muted); }
+
+/* Channel scope: tabs with counts, rows, pages. */
+.auto-scope-tools { display: grid; gap: 4px; }
+.auto-tabs { display: flex; gap: 18px; box-shadow: inset 0 -1px 0 var(--border-subtle); }
+.auto-tab { display: inline-flex; align-items: baseline; gap: 5px; min-height: 0; margin: 0; padding: 8px 0 9px; border: 0; border-radius: 0; background: none; font-size: 13.5px; font-weight: 500; color: var(--text-secondary); box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
+.auto-tab:hover { color: var(--text-primary); }
+.auto-tab:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--accent-primary), var(--shadow-focus); }
+.auto-tab.is-on { color: var(--text-primary); box-shadow: inset 0 -2px 0 var(--accent-primary); }
+.auto-tab span { font: 500 11.5px var(--font-mono); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.auto-scope-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.auto-scope-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-surface); cursor: pointer; transition: background-color 120ms ease; }
+.auto-scope-row:hover { background: var(--bg-surface-hover); }
+.auto-scope-row.is-on { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.auto-scope-row:focus-within { box-shadow: var(--shadow-focus); }
+.auto-scope-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-primary); }
+.auto-scope-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.auto-scope-row__meta { font-size: 12.5px; color: var(--text-muted); text-transform: capitalize; }
+.auto-scope-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.auto-scope-foot .auto-pager { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 500 12.5px var(--font-mono); color: var(--text-secondary); }
+
+/* The test panel is the bench's floating panel (64-closed-box.css); only its room and heading here. */
+.auto-composer .auto-dry { gap: 12px; padding: 20px 22px; }
+.auto-composer .auto-dry h3 { font-size: 15px; font-weight: 650; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auto-pick__row, .auto-scope-row { transition: none; }
+}

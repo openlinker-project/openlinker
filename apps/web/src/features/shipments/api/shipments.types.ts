@@ -73,7 +73,7 @@ export type DeliveryIntent = (typeof DELIVERY_INTENT_VALUES)[number];
  */
 export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetters(
   DELIVERY_INTENT_VALUES,
-  () => getMessages('shipments').shipmentsTypes.deliveryIntents,
+  () => getMessages('shipments').shipmentsTypes.deliveryIntents
 );
 
 /**
@@ -84,7 +84,7 @@ export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetter
  */
 export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetters(
   SHIPPING_METHOD_VALUES,
-  () => getMessages('shipments').shipmentsTypes.shippingMethods,
+  () => getMessages('shipments').shipmentsTypes.shippingMethods
 );
 
 /**
@@ -109,6 +109,12 @@ export interface ShipmentParcel {
 
 /** Why a label was added after the order's first one (#4467). Mirrors the API. */
 export type ShipmentLabelReason = 'second-parcel' | 'replacement';
+
+/** Recipient and city from the order's shipping address. Mirrors the API. */
+export interface ShipmentShipTo {
+  name: string | null;
+  city: string | null;
+}
 
 export interface Shipment {
   id: string;
@@ -198,6 +204,12 @@ export interface Shipment {
    */
   orderSummary: OrderSummary | null;
   /**
+   * Recipient and city from the order's shipping address. `GET /shipments`
+   * only; `null` for a role without `shipments:write`, and the fields are
+   * `null` when the address is absent or stored redacted.
+   */
+  shipTo?: ShipmentShipTo | null;
+  /**
    * Consecutive waybill-relay failures (#2073), or `null` when this shipment's
    * relay has never failed / a successful relay cleared the history.
    *
@@ -263,7 +275,7 @@ export type WaybillRelayFailureReason = (typeof WAYBILL_RELAY_FAILURE_REASON_VAL
  */
 export const WAYBILL_RELAY_REASON_LABEL: Record<WaybillRelayFailureReason, string> = labelGetters(
   WAYBILL_RELAY_FAILURE_REASON_VALUES,
-  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons,
+  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons
 );
 
 /**
@@ -442,6 +454,11 @@ export interface ShipmentFilters {
    * shipment with no failures and one with two are equally not-escalated.
    */
   waybillRelayStuck?: boolean;
+  /**
+   * `true` → only parcels still waiting for the courier (#831): outbound, with a
+   * waybill, generated or dispatched, not replaced and not yet handed over.
+   */
+  awaitingHandover?: boolean;
   /** Inclusive lower bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
   createdFrom?: string;
   /** Inclusive upper bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
@@ -502,3 +519,157 @@ export interface ShippingServiceOption {
 export interface ShippingServicesResponse {
   services: ShippingServiceOption[];
 }
+
+/** What happened to one parcel in a courier handover (#831). */
+export const HANDOVER_SHIPMENT_OUTCOME_VALUES = [
+  'handed-over',
+  'already-handed-over',
+  'not-eligible',
+  'other-connection',
+  'not-found',
+] as const;
+export type HandoverShipmentOutcome = (typeof HANDOVER_SHIPMENT_OUTCOME_VALUES)[number];
+
+/** One carrier account's parcels handed to the courier together (#831). */
+export interface CourierHandover {
+  id: string;
+  connectionId: string;
+  shipmentIds: string[];
+  /** False when the carrier issues no protocol for this handover. */
+  hasProtocol: boolean;
+  protocolContentType: string | null;
+  /** Why there is no protocol although the carrier issues them: `later` = not yet, `failed` = refused. */
+  protocolIssue: 'later' | 'failed' | null;
+  /** The carrier's own words when `protocolIssue` is set. */
+  protocolIssueMessage: string | null;
+  createdAt: string;
+  /**
+   * `carrier` when the carrier reported the pickup itself (a locker drop-off,
+   * a courier scan) and nobody clicked; absent reads as `operator`.
+   */
+  source?: 'operator' | 'carrier';
+  /** Each parcel with its waybill and order; on `GET /courier-handovers` only. */
+  parcels?: HandoverParcel[];
+  /**
+   * The stored protocol parts, in order: one for most carriers, one per label
+   * day for DHL, whose protocol cannot cover two days at once.
+   */
+  protocols?: HandoverProtocolPart[];
+}
+
+export interface HandoverProtocolPart {
+  part: number;
+  /** What tells the parts apart (DHL: the label day `2026-12-08`); null for a single protocol. */
+  label: string | null;
+}
+
+/** One parcel on a listed handover. */
+export interface HandoverParcel {
+  shipmentId: string;
+  trackingNumber: string | null;
+  orderId: string;
+  /** The parcel's order (number, first product); absent when it could not be read. */
+  orderSummary?: OrderSummary | null;
+}
+
+export interface CreateCourierHandoverInput {
+  connectionId: string;
+  shipmentIds: string[];
+}
+
+/** `POST /courier-handovers`. `handover` is null when no parcel was handed over. */
+export interface CourierHandoverResult {
+  handover: CourierHandover | null;
+  shipments: Array<{ shipmentId: string; outcome: HandoverShipmentOutcome; relayQueued: boolean }>;
+}
+
+/** What a connection's carrier lets OpenLinker do with a courier pickup (#831). */
+export interface CourierPickupCapabilities {
+  canBook: boolean;
+  /** False = the carrier picks the time itself; the booking goes without a window. */
+  proposesWindows: boolean;
+  canCancel: boolean;
+  /** Whether the handover will bring a protocol for these parcels; `null` = not known before it. */
+  issuesProtocol: boolean | null;
+  /** False when only a booking still waiting at the carrier can be called off (Furgonetka, InPost). */
+  canCancelConfirmed: boolean;
+  /** Shipping methods whose parcels the seller drops off at a locker: no courier, no protocol. */
+  dropOffMethods: string[];
+  /** Where the courier comes, from the connection's settings; null when they lack it. */
+  pickupAddress: {
+    name: string | null;
+    street: string;
+    postalCode: string;
+    city: string;
+    countryCode: string;
+  } | null;
+  /** Whether a phone for the courier reaches the carrier. */
+  acceptsPhone?: boolean;
+  /** Whether a note for the courier reaches the carrier. */
+  acceptsNote?: boolean;
+  /** True when a booking with no carrier answer can be sent again; otherwise check the carrier first. Absent: false. */
+  canRetryBooking?: boolean;
+}
+
+/** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */
+export interface PickupWindow {
+  date: string;
+  from: string;
+  to: string;
+}
+
+/** The windows for a day; `dayOnly` = none, but the carrier books the day alone and sets the hour. */
+export interface PickupWindowsAnswer {
+  windows: PickupWindow[];
+  dayOnly: boolean;
+}
+
+export const COURIER_PICKUP_STATUS_VALUES = [
+  'draft',
+  'requested',
+  'confirmed',
+  'refused',
+  'cancelled',
+  'failed',
+  /** The operator recorded that the courier never came; the parcels are free again. */
+  'missed',
+] as const;
+export type CourierPickupStatus = (typeof COURIER_PICKUP_STATUS_VALUES)[number];
+
+/** A courier booked to collect one carrier account's parcels (#831). */
+export interface CourierPickup {
+  id: string;
+  connectionId: string;
+  carrier: string | null;
+  status: CourierPickupStatus;
+  shipmentIds: string[];
+  window: PickupWindow | null;
+  /** The number the courier company uses. */
+  carrierPickupReference: string | null;
+  providerCode: string | null;
+  /** The carrier's message for a refusal or failure. */
+  errorMessage: string | null;
+  /** The parcels the carrier named when it refused; empty when it named none. */
+  rejectedShipmentIds?: string[];
+  /** The parcels this booking still holds; fewer than `shipmentIds` once some were released. */
+  activeShipmentIds?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PickupBatchInput {
+  connectionId: string;
+  shipmentIds: string[];
+  /** `YYYY-MM-DD`; omitted = the carrier's earliest day. */
+  readyDate?: string;
+}
+
+export interface BookCourierPickupInput extends PickupBatchInput {
+  /** Required when the carrier proposes windows. */
+  window?: PickupWindow;
+  /** For the courier; the panel offers them only when the carrier takes them. */
+  contactPhone?: string;
+  note?: string;
+}
+
+export type CourierPickupAction = 'refresh' | 'retry' | 'cancel' | 'missed';

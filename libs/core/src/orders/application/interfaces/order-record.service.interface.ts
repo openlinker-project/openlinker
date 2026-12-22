@@ -279,6 +279,18 @@ export interface IOrderRecordService {
   notifyOrderReceived(record: OrderRecord, receivedAt: Date): Promise<void>;
 
   /**
+   * Fire `order.paid` and `order.cancelled` (#4472) when an ingestion moved the
+   * order into either state: `previous` is the record read before the write,
+   * `record` the one after. Runs under the ingestion lock, so a re-poll that
+   * finds the order already paid or cancelled fires nothing. Best-effort.
+   */
+  notifyIngestionTransitions(
+    previous: OrderRecord | null,
+    record: OrderRecord,
+    now: Date
+  ): Promise<void>;
+
+  /**
    * Fire the `order.document_issued` automation trigger (#3554) once the
    * order's originating invoice or fiscal receipt is issued. Best-effort:
    * never throws; a missing order is a no-op.

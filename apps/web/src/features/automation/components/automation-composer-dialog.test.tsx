@@ -135,7 +135,7 @@ describe('AutomationComposerDialog', () => {
     expect(stepOptions()).toEqual([getMessages('automation').actions['send-email']]);
   });
 
-  it('should offer only the condition fields legal for the trigger', async () => {
+  it('should offer only the condition fields legal for the trigger, never the channel (#4472)', async () => {
     const user = userEvent.setup();
     renderComposerWith(api());
 
@@ -143,7 +143,6 @@ describe('AutomationComposerDialog', () => {
     const fieldSelect = screen.getByLabelText(COPY.onlyIfLabel);
 
     expect(within(fieldSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Order comes from',
       'Delivery country is',
       'Order value (gross)',
     ]);
@@ -195,6 +194,21 @@ describe('AutomationComposerDialog', () => {
     await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0][0]).toBe('rule-9');
     expect(replace.mock.calls[0][1]).toMatchObject({ trigger: 'order.packed', name: 'Edit me' });
+  });
+
+  it('should show a seeded rule in the operator language and save its stored name back untouched (#4472)', async () => {
+    const user = userEvent.setup();
+    const replace = vi.fn().mockResolvedValue(testRule());
+    const rule = testRule({ id: 'rule-seed', name: 'Buyer email: shipped' });
+    renderComposerWith(api({ replace, rules: [rule] }), { rule });
+
+    const shown = getMessages('automation').seededNames['order.shipped'];
+    expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: COPY.save }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    // The stored English name is what keeps the rule recognised as seeded.
+    expect(replace.mock.calls[0][1]).toMatchObject({ name: 'Buyer email: shipped' });
   });
 
   it('should open a duplicate as a new switched-off rule named as a copy', async () => {

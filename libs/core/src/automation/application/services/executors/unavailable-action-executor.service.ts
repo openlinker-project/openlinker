@@ -45,6 +45,7 @@ import type {
 import { AutomationActionValues } from '../../../domain/types/automation-action.types';
 import {
   AUTOMATION_ACTION_AVAILABILITY,
+  type AutomationActionAvailabilityEntry,
   unavailableReasonForAction,
 } from '../../../domain/types/automation-action-availability.types';
 import { ATTRIBUTION_OPENLINKER } from '../../../domain/types/automation-step-result.types';
@@ -65,10 +66,13 @@ import type { AutomationStepResult } from '../../../domain/types/automation-step
  * Kept as a named export because it is this file's published surface; only its
  * source moved.
  */
+const AVAILABILITY: Readonly<Record<string, AutomationActionAvailabilityEntry>> = AUTOMATION_ACTION_AVAILABILITY;
+
 export const AUTOMATION_UNAVAILABLE_ACTION_REASONS = Object.fromEntries(
-  AutomationActionValues.filter(
-    (action) => AUTOMATION_ACTION_AVAILABILITY[action].availability === 'unavailable',
-  ).map((action) => [action, AUTOMATION_ACTION_AVAILABILITY[action].reason]),
+  AutomationActionValues.flatMap((action) => {
+    const entry = AVAILABILITY[action];
+    return entry?.availability === 'unavailable' && entry.reason !== null ? [[action, entry.reason]] : [];
+  }),
 ) as Readonly<Record<string, string>>;
 
 @Injectable()

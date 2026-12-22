@@ -884,13 +884,21 @@ export class OrderRecordService implements IOrderRecordService {
     fulfillmentState: FulfillmentRollupState,
     options?: { trackingKnown?: boolean }
   ): Promise<void> {
+    const enteredDelivered =
+      fulfillmentState === 'delivered' && (await this.repository.enterDelivered(internalOrderId));
     await this.repository.updateFulfillmentState(internalOrderId, fulfillmentState);
+    if (enteredDelivered) await this.notifyDelivered(internalOrderId);
     if (fulfillmentState !== 'dispatched' && fulfillmentState !== 'delivered') return;
     // A buyer told "your order shipped" with no tracking number gets no second
     // email once the number arrives, so a dispatched order waits for it. A
     // delivered parcel has nothing left to wait for.
     if (fulfillmentState === 'dispatched' && options?.trackingKnown === false) return;
     await this.notifyShippedIfPending(internalOrderId);
+  }
+
+  private async notifyDelivered(internalOrderId: string): Promise<void> {
+    const record = await this.repository.findById(internalOrderId);
+    if (record) await this.emitOrderTrigger('order.delivered', record, new Date());
   }
 
   async notifyShippedIfPending(internalOrderId: string): Promise<void> {
@@ -918,6 +926,23 @@ export class OrderRecordService implements IOrderRecordService {
       record.placedAt ?? record.createdAt,
       receivedAt
     );
+  }
+
+  async notifyIngestionTransitions(
+    previous: OrderRecord | null,
+    record: OrderRecord,
+    now: Date
+  ): Promise<void> {
+    // On a first ingestion the fact's instant is the order's own, like
+    // `order.received`: a back catalogue synced for the first time must not
+    // read as fresh payments or cancellations and email every past buyer.
+    const firstSeenAt = previous ? null : (record.placedAt ?? record.createdAt);
+    if (record.paymentStatus === 'paid' && previous?.paymentStatus !== 'paid') {
+      await this.emitOrderTrigger('order.paid', record, firstSeenAt ?? now, now);
+    }
+    if (record.cancelledAt && !previous?.cancelledAt) {
+      await this.emitOrderTrigger('order.cancelled', record, firstSeenAt ?? record.cancelledAt, now);
+    }
   }
 
   async notifyDocumentIssued(internalOrderId: string, issuedAt: Date): Promise<void> {
@@ -994,7 +1019,14 @@ export class OrderRecordService implements IOrderRecordService {
    * {@link OrderRecordRepositoryPort.markCancelled}.
    */
   async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
-    return this.repository.markCancelled(internalOrderId, cancelledAt);
+    const transitioned = await this.repository.markCancelled(internalOrderId, cancelledAt);
+    if (transitioned) {
+      // The repository answers true only for the call that stamped the column,
+      // so a redelivered cancel never fires the rule twice.
+      const record = await this.repository.findById(internalOrderId);
+      if (record) await this.emitOrderTrigger('order.cancelled', record, cancelledAt);
+    }
+    return transitioned;
   }
 
   async recordEarlyCancellationSignal(
@@ -1381,7 +1413,13 @@ export class OrderRecordService implements IOrderRecordService {
    * projection or a document issue - the safe direction, as for `order.packed`.
    */
   private async emitOrderTrigger(
-    trigger: 'order.received' | 'order.shipped' | 'order.document_issued',
+    trigger:
+      | 'order.received'
+      | 'order.shipped'
+      | 'order.document_issued'
+      | 'order.paid'
+      | 'order.cancelled'
+      | 'order.delivered',
     record: OrderRecord,
     occurredAt: Date,
     now: Date = occurredAt

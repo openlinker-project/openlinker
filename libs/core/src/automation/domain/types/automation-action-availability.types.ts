@@ -84,31 +84,14 @@ export interface AutomationActionAvailabilityEntry {
  * for the per-action evidence.
  */
 export const AUTOMATION_ACTION_AVAILABILITY = {
-  'issue-sales-document': {
-    availability: 'unavailable',
-    reason:
-      'Issuing a sales document from an automation needs an order-shaped read that OpenLinker does not ' +
-      'ship yet: the auto-issue entry point takes a full order, and only order ingestion holds one. ' +
-      'Issue the document from the order page until that read lands.',
-  },
-  'dispatch-shipment': {
-    availability: 'unavailable',
-    reason:
-      'Buying a shipping label from an automation needs a recipient and parcel that cannot be derived ' +
-      'from a stored order, and package presets do not exist yet. Buy the label from the order page.',
-  },
+  // #4472: both run (`IssueSalesDocumentExecutorService`, `DispatchShipmentExecutorService`).
+  'issue-sales-document': { availability: 'available', reason: null },
+  'dispatch-shipment': { availability: 'available', reason: null },
   'relay-status-to-source': { availability: 'available', reason: null },
   'send-email': { availability: 'available', reason: null },
-  'place-hold': {
-    availability: 'unavailable',
-    reason:
-      'Holding an order works, but an automation step that places a hold is not built yet. Hold the order by hand from the order page.',
-  },
-  'release-hold': {
-    availability: 'unavailable',
-    reason:
-      'Releasing a hold works, but an automation step that lifts one is not built yet. Release the hold by hand from the order page.',
-  },
+  // #4472: both run through `HoldExecutorService`.
+  'place-hold': { availability: 'available', reason: null },
+  'release-hold': { availability: 'available', reason: null },
 } as const satisfies Record<AutomationActionKind, AutomationActionAvailabilityEntry>;
 
 /** This build's availability for one action. */

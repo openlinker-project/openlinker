@@ -181,6 +181,7 @@ describe('ShipmentController', () => {
       getCurrencyMismatchOrdersByConnection: jest.fn(),
       getProductMatchingErrorOrders: jest.fn(),
       notifyOrderReceived: jest.fn(),
+      notifyIngestionTransitions: jest.fn().mockResolvedValue(undefined),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),
@@ -389,6 +390,58 @@ describe('ShipmentController', () => {
         firstItemImageUrl: 'https://example.com/coat.png',
         itemCount: 1,
       });
+    });
+
+    it('should give a writer the recipient and city from the order shipping address', async () => {
+      query.list.mockResolvedValue({ items: [makeShipment({ orderId: 'ol_order_1' })], total: 1 });
+      orders.findByIds.mockResolvedValue([
+        {
+          internalOrderId: 'ol_order_1',
+          customerId: null,
+          orderSnapshot: {
+            shippingAddress: { firstName: 'Norbert', lastName: 'Kulus', city: 'Gietrzwałd' },
+          },
+        } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, ADMIN_USER);
+
+      expect(result.items[0].shipTo).toEqual({ name: 'Norbert Kulus', city: 'Gietrzwałd' });
+    });
+
+    it('should give a viewer no address data (shipTo null)', async () => {
+      query.list.mockResolvedValue({ items: [makeShipment({ orderId: 'ol_order_1' })], total: 1 });
+      orders.findByIds.mockResolvedValue([
+        {
+          internalOrderId: 'ol_order_1',
+          customerId: null,
+          orderSnapshot: {
+            shippingAddress: { firstName: 'Norbert', lastName: 'Kulus', city: 'Gietrzwałd' },
+          },
+        } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, VIEWER_USER);
+
+      expect(result.items[0].shipTo).toBeNull();
+    });
+
+    it('should answer null fields when the order has no shipping address, and null when no order resolves', async () => {
+      query.list.mockResolvedValue({
+        items: [
+          makeShipment({ id: 'ol_shipment_1', orderId: 'ol_order_1' }),
+          makeShipment({ id: 'ol_shipment_2', orderId: 'ol_order_missing' }),
+        ],
+        total: 2,
+      });
+      orders.findByIds.mockResolvedValue([
+        { internalOrderId: 'ol_order_1', customerId: null, orderSnapshot: {} } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, ADMIN_USER);
+
+      expect(result.items[0].shipTo).toEqual({ name: null, city: null });
+      expect(result.items[1].shipTo).toBeNull();
     });
 
     it('should not call findByIds at all for an empty page', async () => {

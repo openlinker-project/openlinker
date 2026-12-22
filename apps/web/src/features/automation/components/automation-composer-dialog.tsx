@@ -33,13 +33,14 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, SidePanel } from '@openlinker/ui';
 import { useConnectionsQuery, type Connection } from '../../connections';
+import { takesOrders } from '../../mailboxes';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
 import {
   createAutomationComposerSchema,
   newActionDraft,
   toActionInput,
-  toConditionInput,
+  toConditionsInput,
   type AutomationActionDraft,
   type AutomationComposerValues,
 } from '../lib/automation-composer.schema';
@@ -51,6 +52,7 @@ import { useAutomationConnectionLookup } from '../hooks/use-automation-connectio
 import { useCreateAutomationMutation } from '../hooks/use-create-automation-mutation';
 import { useEvaluateAutomationMutation } from '../hooks/use-evaluate-automation-mutation';
 import { useReplaceAutomationMutation } from '../hooks/use-replace-automation-mutation';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import {
   AUTOMATION_CARRIER_CAPABILITY,
   type AutomationRule,
@@ -58,6 +60,7 @@ import {
   type AutomationVocabulary,
 } from '../api/automation.types';
 import { AutomationDryRunPanel } from './automation-dry-run-panel';
+import { AutomationChannelScope } from './automation-channel-scope';
 import { AutomationComposerConditions } from './automation-composer-conditions';
 import { AutomationComposerFrom } from './automation-composer-from';
 import { AutomationComposerSteps } from './automation-composer-steps';
@@ -121,7 +124,7 @@ export function seedActions(
   return [
     first === undefined
       ? draft
-      : ({ ...draft, action: first, recipientKind: 'address' } as AutomationActionDraft),
+      : ({ ...draft, action: first } as AutomationActionDraft),
   ];
 }
 
@@ -135,6 +138,8 @@ function blankValues(
     name: prefillSuggested ? suggestedName : '',
     trigger,
     triggerConfigValue: '24',
+    channelScope: 'all',
+    channelIds: [],
     conditions: [],
     actions: seedActions(legalActions, prefillSuggested),
     isActive: false,
@@ -166,6 +171,9 @@ export function AutomationComposerDialog({
   const evaluate = useEvaluateAutomationMutation();
 
   const editing = rule !== undefined;
+  // A seeded rule's stored name is English; the field shows it in the operator's
+  // language, and an untouched field saves the stored name back so it stays seeded.
+  const displayName = useRuleDisplayName();
   const [droppedNote, setDroppedNote] = useState<string | null>(null);
   // The draft the dry run was evidence FOR. Cleared with the form: evidence
   // about a discarded draft is evidence about nothing.
@@ -175,6 +183,8 @@ export function AutomationComposerDialog({
   const triggerVocab = vocabulary.triggers.find((entry) => entry.value === activeTrigger);
   const legalActions = useMemo(() => triggerVocab?.legalActions ?? [], [triggerVocab]);
   const legalFields = triggerVocab?.legalConditionFields ?? [];
+  // #4472: the channels are the rule's own section, never an "only if" row.
+  const conditionFields = legalFields.filter((field) => field !== 'sourceConnection');
   const configKey = triggerVocab?.configKey ?? null;
 
   const schema = useMemo(
@@ -191,6 +201,8 @@ export function AutomationComposerDialog({
   const actionArray = useFieldArray({ control, name: 'actions' });
 
   const conditions = watch('conditions');
+  const channelScope = watch('channelScope');
+  const channelIds = watch('channelIds');
   const actions = watch('actions');
   const isActive = watch('isActive');
   const moneyAcknowledged = watch('moneyAcknowledged');
@@ -216,13 +228,15 @@ export function AutomationComposerDialog({
         ? duplicateOf && !rule
           ? {
               ...fromRule,
-              name: interpolate(copy.copySuffix, { name: source.name }),
+              name: interpolate(copy.copySuffix, { name: displayName(source.name) }),
+              // A copy is not the seeded rule: only one rule may carry a template's wording.
+              actions: fromRule.actions.map((action) => ({ ...action, buyerEmailTemplate: '' })),
               isActive: false,
               moneyAcknowledged: false,
               effectiveFrom: today(),
               effectiveTo: '',
             }
-          : fromRule
+          : { ...fromRule, name: displayName(fromRule.name) }
         : blankValues(initialTrigger, sourceVocab?.legalActions ?? legalActions, prefillSuggested, messages.suggestions.ruleName);
     reset(values);
     setActiveTrigger(values.trigger as AutomationTrigger);
@@ -234,7 +248,7 @@ export function AutomationComposerDialog({
     // `legalActions` / `copy` are derived from the very inputs listed.
   }, [open, rule?.id, duplicateOf?.id, initialTrigger, prefillSuggested]);
 
-  const currentFingerprint = fingerprintDraft({ trigger, triggerConfigValue, conditions, actions });
+  const currentFingerprint = fingerprintDraft({ trigger, triggerConfigValue, conditions, actions, channelScope, channelIds });
   // Keyed on `irreversible` ALONE - never `isActive && irreversible`. See
   // `draftNeedsDryRun` for why gating on arming is bypassable in two clicks.
   const needsDryRun = draftNeedsDryRun(actions, vocabulary.actions);
@@ -242,6 +256,7 @@ export function AutomationComposerDialog({
 
   const carriers = selectCarrierConnections(connectionsQuery.data ?? []);
   const allConnections = connectionsQuery.data ?? [];
+  const orderSources = allConnections.filter(takesOrders);
   const allRules = rulesQuery.data?.items ?? [];
 
   // An action this build cannot classify is NOT treated as irreversible:
@@ -259,6 +274,8 @@ export function AutomationComposerDialog({
           name: '',
           trigger,
           triggerConfigValue,
+          channelScope,
+          channelIds,
           conditions,
           actions,
           isActive,
@@ -271,7 +288,7 @@ export function AutomationComposerDialog({
         rules: allRules,
       }),
     // `watch` returns the live value; the listed fields are what the check reads.
-    [trigger, triggerConfigValue, conditions, actions, effectiveTo, watch('effectiveFrom'), configKey, rule?.id, allRules],
+    [trigger, triggerConfigValue, channelScope, channelIds, conditions, actions, effectiveTo, watch('effectiveFrom'), configKey, rule?.id, allRules],
   );
 
   const mutationError = createRule.error ?? replaceRule.error;
@@ -312,10 +329,11 @@ export function AutomationComposerDialog({
   function onSubmit(values: AutomationComposerValues): void {
     if (blocked) return;
     const input = {
-      name: values.name.trim(),
+      name:
+        rule !== undefined && values.name.trim() === displayName(rule.name) ? rule.name : values.name.trim(),
       trigger: values.trigger as AutomationTrigger,
       triggerConfig: configKey === null ? {} : { [configKey]: Number(values.triggerConfigValue) || 0 },
-      conditions: values.conditions.map(toConditionInput),
+      conditions: toConditionsInput(values),
       actions: values.actions.map(toActionInput),
       isActive: values.isActive,
       effectiveFrom: values.effectiveFrom,
@@ -347,7 +365,7 @@ export function AutomationComposerDialog({
       onOpenChange={onOpenChange}
       title={editing ? copy.editTitle : copy.createTitle}
       description={editing ? copy.editTitle : copy.createTitle}
-      width={720}
+      width={760}
       closeIcon
       closeLabel={copy.close}
       className="auto-composer"
@@ -424,11 +442,24 @@ export function AutomationComposerDialog({
                 />
               </li>
               <li className="auto-sent__part">
+                <span className="auto-sent__k">{copy.channels.label}</span>
+                <AutomationChannelScope
+                  channels={orderSources}
+                  scope={channelScope}
+                  channelIds={channelIds}
+                  error={formState.errors.channelIds?.message}
+                  onScopeChange={(next) => setValue('channelScope', next, { shouldDirty: true })}
+                  onChannelIdsChange={(next) =>
+                    setValue('channelIds', next, { shouldDirty: true, shouldValidate: formState.isSubmitted })
+                  }
+                />
+              </li>
+              <li className="auto-sent__part">
                 <span className="auto-sent__k">{copy.onlyIfLabel}</span>
                 <AutomationComposerConditions
                   fields={conditionArray.fields}
                   values={conditions}
-                  legalFields={legalFields}
+                  legalFields={conditionFields}
                   holdReasons={vocabulary.holdReasons}
                   connections={allConnections}
                   isReturnTrigger={trigger.startsWith('return.')}
@@ -448,6 +479,10 @@ export function AutomationComposerDialog({
                   legalActions={legalActions}
                   vocabulary={vocabulary}
                   carriers={carriers}
+                  orderSources={
+                    channelScope === 'all' ? orderSources : orderSources.filter((c) => channelIds.includes(c.id))
+                  }
+                  channelsScoped={channelScope === 'some'}
                   autoDispatchOn={lookup.autoDispatchOn}
                   errors={formState.errors.actions}
                   register={register}
@@ -483,6 +518,8 @@ export function AutomationComposerDialog({
                     triggerConfigValue: values.triggerConfigValue,
                     conditions: values.conditions,
                     actions: values.actions,
+                    channelScope: values.channelScope,
+                    channelIds: values.channelIds,
                   });
                   void evaluate
                     .mutateAsync({
@@ -498,7 +535,7 @@ export function AutomationComposerDialog({
                           configKey === null
                             ? {}
                             : { [configKey]: Number(values.triggerConfigValue) || 0 },
-                        conditions: values.conditions.map(toConditionInput),
+                        conditions: toConditionsInput(values),
                         actions: values.actions.map(toActionInput),
                         isActive: values.isActive,
                         effectiveFrom: values.effectiveFrom,

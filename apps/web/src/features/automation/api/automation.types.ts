@@ -27,12 +27,15 @@ export const GIFT_AUTOMATION_ACTION = 'add-gift';
 /** The triggers, in the order the index lists them (the design's own sequence). */
 export const AUTOMATION_TRIGGER_VALUES = [
   'order.received',
+  'order.paid',
   'order.hold.placed',
   'order.hold.released',
   'order.on_hold_for',
   'order.dispatch_deadline_near',
   'order.packed',
   'order.shipped',
+  'order.delivered',
+  'order.cancelled',
   'order.document_issued',
   'return.received',
   'return.disposed',

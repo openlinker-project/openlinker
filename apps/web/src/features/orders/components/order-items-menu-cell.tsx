@@ -87,6 +87,14 @@ export interface OrderItemsMenuCellProps {
   hasBundle?: boolean;
   /** A warning mark pinned to the photo's corner (#4531). */
   thumbnailBadge?: ReactNode;
+  /**
+   * How many lines the order has, when `items` holds only the first one
+   * because the rest load on open (`OrderSummaryMenuCell`).
+   */
+  itemCount?: number;
+  /** The products are still loading: the menu says so instead of listing them. */
+  itemsLoading?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function OrderItemsMenuCell({
@@ -101,6 +109,9 @@ export function OrderItemsMenuCell({
   hasGift = false,
   hasBundle = false,
   thumbnailBadge,
+  itemCount,
+  itemsLoading = false,
+  onOpenChange,
 }: OrderItemsMenuCellProps): ReactElement {
   const orders = useMessages('orders');
   const copy = orders.listPage.itemsMenu;
@@ -122,7 +133,7 @@ export function OrderItemsMenuCell({
       ? interpolate(copy.quantityName, { n: format.number(first.quantity), name: firstName })
       : firstName
     : displayName;
-  const more = items.length - 1;
+  const more = (itemCount ?? items.length) - 1;
   const units = items.reduce((sum, item) => sum + item.quantity, 0);
   const subline = [buyer, city].filter(Boolean).join(' · ');
 
@@ -134,7 +145,14 @@ export function OrderItemsMenuCell({
   return (
     <span className="order-cell orders-items-cell">
       <span className="orders-items-cell__main">
-        <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenu
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            onOpenChange?.(next);
+          }}
+          modal={false}
+        >
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -178,7 +196,16 @@ export function OrderItemsMenuCell({
                 {hasBundle ? <OrderCellMarks orderId={orderId} hasGift={false} hasBundle /> : null}
               </span>
             </DropdownMenuLabel>
-            {items.length > 0 ? (
+            {itemsLoading ? (
+              <>
+                <DropdownMenuSeparator />
+                <div className="shell-user-chip__menu-section">
+                  <div className="orders-items-menu__loading muted-text" role="status">
+                    {copy.loading}
+                  </div>
+                </div>
+              </>
+            ) : items.length > 0 ? (
               <>
                 <DropdownMenuSeparator />
                 <div className="shell-user-chip__menu-section">

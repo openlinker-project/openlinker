@@ -78,14 +78,18 @@ export function AutomationComposerConditions({
           onRemove={() => onRemove(index)}
         />
       ))}
-      <Button
-        tone="ghost"
-        className="auto-link"
-        onClick={() => onAppend({ ...newConditionDraft(), field: 'sourceConnection' })}
-      >
-        <AutoIcon.Plus size={14} />
-        {copy.addCondition}
-      </Button>
+      {legalFields.length > 0 ? (
+        <Button
+          tone="ghost"
+          className="auto-link"
+          onClick={() =>
+            onAppend({ ...newConditionDraft(), field: legalFields[0] as AutomationConditionDraft['field'] })
+          }
+        >
+          <AutoIcon.Plus size={14} />
+          {copy.addCondition}
+        </Button>
+      ) : null}
       {isReturnTrigger ? <small className="auto-fine">{copy.returnHint}</small> : null}
       {fields.length > 1 ? <small className="auto-fine">{copy.allMet}</small> : null}
     </div>

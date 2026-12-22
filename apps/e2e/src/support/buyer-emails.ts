@@ -1,12 +1,12 @@
 /**
  * Buyer-email E2E helpers (#3556)
  *
- * Arm a seeded buyer-email rule, set a connection's `config.buyerEmails`, and
+ * Arm a seeded buyer-email rule (with its per-channel senders, #4472) and
  * wait for an order's buyer-email history - each change paired with a
  * restore, so a spec can leave the stack as it found it.
  *
  * The seeded rule is found by its `send-email` step's `buyerEmailTemplate`,
- * never by its id, the same way the settings page finds it.
+ * never by its id, the same way the email editor finds it.
  *
  * @module support
  */
@@ -46,45 +46,45 @@ export async function findBuyerEmailRule(
   );
 }
 
-function writeInput(rule: AutomationRuleView, isActive: boolean): AutomationRuleWriteInput {
+function writeInput(
+  rule: AutomationRuleView,
+  isActive: boolean,
+  senders?: Record<string, string>,
+  everyChannel = false
+): AutomationRuleWriteInput {
   return {
     name: rule.name,
     trigger: rule.trigger,
     triggerConfig: rule.triggerConfig,
-    conditions: rule.conditions,
-    actions: rule.actions,
+    // #4472: arming drops the rule's channel list, so the test's channel is in scope.
+    conditions: everyChannel
+      ? rule.conditions.filter((c) => !(isRecord(c) && c.field === 'sourceConnection'))
+      : rule.conditions,
+    actions:
+      senders === undefined
+        ? rule.actions
+        : rule.actions.map((action) =>
+            isRecord(action) && 'buyerEmailTemplate' in action ? { ...action, senders } : action
+          ),
     isActive,
     effectiveFrom: rule.effectiveFrom,
     effectiveTo: rule.effectiveTo,
   };
 }
 
-/** Arm the rule; the returned function puts its previous `isActive` back. */
-export async function armRule(api: ApiClient, rule: AutomationRuleView): Promise<() => Promise<void>> {
-  await api.automations.replace(rule.id, writeInput(rule, true));
+/** Arm the rule; the returned function puts its previous state back. */
+export async function armRule(
+  api: ApiClient,
+  rule: AutomationRuleView,
+  /** #4472: the rule's per-connection senders; `'none'` switches a channel off. Absent keeps them. */
+  senders?: Record<string, string>
+): Promise<() => Promise<void>> {
+  await api.automations.replace(rule.id, writeInput(rule, true, senders, true));
   return async () => {
     await api.automations.replace(rule.id, writeInput(rule, rule.isActive));
   };
 }
 
-/** Replace `config.buyerEmails`; the returned function restores the whole previous config. */
-export async function setBuyerEmails(
-  api: ApiClient,
-  connectionId: string,
-  buyerEmails: Record<string, unknown>
-): Promise<() => Promise<void>> {
-  const connection = await api.connections.getById(connectionId);
-  const original = connection.config ?? {};
-  await api.connections.update(connectionId, { config: { ...original, buyerEmails } });
-  return async () => {
-    await api.connections.update(connectionId, { config: original });
-  };
-}
-
-/**
- * Wait until the order's newest row for this template has a FINAL outcome
- * (not `pending`, the slot claimed before the send), and return it.
- */
 export async function waitForBuyerEmail(
   api: ApiClient,
   poll: Poller,

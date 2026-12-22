@@ -36,6 +36,8 @@ export const DocumentEmailFailureReasonValues = [
   'invalid-recipient',
   /** This process has no mailer bound. */
   'mailer-unavailable',
+  /** #4472: the order's connection has no default mailbox to send from. */
+  'no-mailbox',
   /** The provider or the mailer failed. */
   'send-failed',
 ] as const;

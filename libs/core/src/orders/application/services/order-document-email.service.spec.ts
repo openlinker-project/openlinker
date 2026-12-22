@@ -50,6 +50,7 @@ describe('OrderDocumentEmailService', () => {
   let orderRecords: { getOrderRecord: jest.Mock };
   let integrations: { getCapabilityAdapter: jest.Mock };
   let deliveries: { record: jest.Mock };
+  let connections: { get: jest.Mock };
   let mailer: { sendEmail: jest.Mock } | null;
   let moduleRef: { get: jest.Mock };
   let service: OrderDocumentEmailService;
@@ -64,7 +65,12 @@ describe('OrderDocumentEmailService', () => {
         .mockResolvedValue({ state: 'pdf', content: new Uint8Array([1, 2]), contentType: 'application/pdf' }),
     };
     fiscal = { getById: jest.fn().mockResolvedValue(registration()) };
-    orderRecords = { getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: BUYER }) };
+    orderRecords = {
+      getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: BUYER, sourceConnectionId: 'conn-1' }),
+    };
+    connections = {
+      get: jest.fn().mockResolvedValue({ config: { buyerEmails: { enabled: false, templates: {}, mailboxId: 'mb-1' } } }),
+    };
     // A provider with no email capability by default (KSeF / Subiekt shape).
     integrations = { getCapabilityAdapter: jest.fn().mockResolvedValue({}) };
     deliveries = { record: jest.fn().mockResolvedValue(null) };
@@ -82,11 +88,36 @@ describe('OrderDocumentEmailService', () => {
       orderRecords as never,
       integrations as never,
       deliveries as never,
+      connections as never,
       moduleRef as unknown as ModuleRef
     );
   });
 
   describe('sendInvoiceEmail', () => {
+    it('should refuse with no-mailbox when the order connection has no default mailbox (#4472)', async () => {
+      connections.get.mockResolvedValue({ config: {} });
+
+      const result = await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
+
+      expect(result).toEqual(expect.objectContaining({ status: 'refused', reason: 'no-mailbox' }));
+      expect(mailer?.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('should fail with send-failed, not no-mailbox, when the connection cannot be read (#4472)', async () => {
+      connections.get.mockRejectedValue(new Error('connection timeout'));
+
+      const result = await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
+
+      expect(result).toEqual(expect.objectContaining({ status: 'refused', reason: 'send-failed' }));
+      expect(mailer?.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('should send through the order connection default mailbox (#4472)', async () => {
+      await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
+
+      expect(sentMessage().mailboxId).toBe('mb-1');
+    });
+
     it('should send the resolved PDF through the mailer for a provider without its own email', async () => {
       const result = await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
 
@@ -270,7 +301,10 @@ describe('OrderDocumentEmailService', () => {
     });
 
     it('should accept an explicit recipient when the order carries none', async () => {
-      orderRecords.getOrderRecord.mockResolvedValue({ buyerEmail: undefined });
+      orderRecords.getOrderRecord.mockResolvedValue({
+        buyerEmail: undefined,
+        sourceConnectionId: 'conn-1',
+      });
 
       const result = await service.sendInvoiceEmail({
         invoiceId: 'inv-1',

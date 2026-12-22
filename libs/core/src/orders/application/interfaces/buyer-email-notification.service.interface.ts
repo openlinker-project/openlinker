@@ -7,7 +7,7 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
-import type { BuyerEmailTemplate } from '@openlinker/core/identifier-mapping';
+import type { BuyerEmailSenders, BuyerEmailTemplate } from '@openlinker/core/identifier-mapping';
 import type { BuyerEmailDelivery } from '../../domain/entities/buyer-email-delivery.entity';
 import type {
   BuyerEmailSuppressionReason,
@@ -28,6 +28,13 @@ export interface SendBuyerEmailInput {
   recipient: string | null | undefined;
   subject: string;
   text: string;
+  /** Formatted twin of `text`, already rendered and sanitized (#4472). Absent = text only. */
+  html?: string;
+  /**
+   * The rule step's per-connection mailbox picks (#4472). Absent = the
+   * connection's default mailbox for every connection.
+   */
+  senders?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -57,11 +64,20 @@ export type SendBuyerEmailResult =
 export interface SendBuyerEmailTestInput {
   /** The signed-in user asking for the test. Scopes the limit and the audit line. */
   actorUserId: string;
-  connectionId: string;
-  templateKey: BuyerEmailTemplate;
+  /** The channel whose sender the test uses. Absent: the account-email mailbox (a rule emailing a fixed address, #4472). */
+  connectionId?: string;
+  /** One of the four buyer emails; absent for any other rule's email (#4472). */
+  templateKey?: BuyerEmailTemplate;
   to: string;
   subject: string;
   text: string;
+  /** `'html'`: `text` is formatted HTML; it is sanitized and sent with a plain-text part (#4472). */
+  bodyFormat?: 'text' | 'html';
+  /**
+   * The senders on the editor screen, saved or not (#4472), so the test leaves
+   * from the address the operator sees for this connection. Absent = the default.
+   */
+  senders?: BuyerEmailSenders;
 }
 
 export type SendBuyerEmailTestResult =
