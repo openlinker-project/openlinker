@@ -1,7 +1,7 @@
 /**
  * Buyer Email Template Editor Form Schema (#3555)
  *
- * The editor's draft: the per-connection switch and sender, and the shared
+ * The editor's draft: the per-connection switch and reply-to, and the shared
  * subject and message. Mirrors what `PATCH /connections/:id` and
  * `PUT /automations/:id` refuse, so a value the API would reject is caught
  * before the request; the server stays the source of truth, and a refusal it
@@ -17,38 +17,25 @@ import { z } from 'zod';
 import { isSingleEmailAddress } from './buyer-emails-config';
 import { getMessages } from '../../../shared/i18n';
 
-/** Empty means "use the mail settings' sender"; anything else must be one bare address. */
-function optionalAddress(invalidAddress: string): z.ZodType<string, string> {
-  return z
-    .string()
-    .trim()
-    .refine((value) => value === '' || isSingleEmailAddress(value), invalidAddress);
-}
-
 export interface BuyerEmailEditorFormValues {
-  /** Absent when the switch is disabled (no rule): a disabled input submits nothing. */
-  enabled?: boolean;
-  fromAddress: string;
-  replyTo: string;
-  subject?: string;
-  body?: string;
+  isActive: boolean;
+  subject: string;
+  /** The formatted editor content (html). */
+  body: string;
+  /** Per-channel sender: a mailbox id or `'none'`; no key = the channel default. */
+  senders: Record<string, string>;
 }
 
-export function buildBuyerEmailEditorSchema(options: {
-  wordingEditable: boolean;
-}): z.ZodType<BuyerEmailEditorFormValues, BuyerEmailEditorFormValues> {
+/** The editor's form, built when called so its messages follow the active language. */
+export function buildBuyerEmailEditorSchema(): z.ZodType<BuyerEmailEditorFormValues, BuyerEmailEditorFormValues> {
   const COPY = getMessages('buyer-emails').editor;
-  const wording = options.wordingEditable
-    ? {
-        subject: z.string().trim().min(1, COPY.subjectRequired).max(998),
-        body: z.string().trim().min(1, COPY.bodyRequired).max(20000),
-      }
-    : { subject: z.string().optional(), body: z.string().optional() };
+  // An editor that was cleared still holds an empty paragraph, so "empty" is measured without tags.
+  const hasText = (html: string): boolean => html.replace(/<[^>]*>/g, '').trim().length > 0;
   return z.object({
-    enabled: z.boolean().optional(),
-    fromAddress: optionalAddress(COPY.invalidAddress),
-    replyTo: optionalAddress(COPY.invalidAddress),
-    ...wording,
+    isActive: z.boolean(),
+    subject: z.string().trim().min(1, COPY.subjectRequired).max(998),
+    body: z.string().max(20000).refine(hasText, COPY.bodyRequired),
+    senders: z.record(z.string(), z.string()),
   });
 }
 

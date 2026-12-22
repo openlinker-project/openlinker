@@ -162,7 +162,16 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
         requiresPermission: 'bench:read',
         requiresOms: true,
       },
-      { to: '/shipments', page: 'shipments', icon: 'ship' },
+      {
+        kind: 'parent',
+        section: 'shipments',
+        icon: 'ship',
+        children: [
+          { to: '/shipments', page: 'shipments', index: true },
+          // The courier comes for the parcels this list holds (#831).
+          { to: '/shipments/handover', page: 'courierHandover' },
+        ],
+      },
       // Read-only history (#3568).
       {
         to: '/inventory/movements',

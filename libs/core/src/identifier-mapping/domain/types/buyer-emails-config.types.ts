@@ -48,12 +48,13 @@ export function buyerEmailChannelKindOf(capabilities: readonly string[]): BuyerE
 
 export interface BuyerEmailTemplateConfig {
   enabled: boolean;
-  fromAddress?: string;
   replyTo?: string;
 }
 
 export interface BuyerEmailsConfig {
   enabled: boolean;
+  /** The connection's default mailbox (#4472). Absent = none. */
+  mailboxId?: string;
   templates: Partial<Record<BuyerEmailTemplate, BuyerEmailTemplateConfig>>;
 }
 
@@ -80,14 +81,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function readBuyerEmailTemplateSender(
   config: ConnectionConfig | null | undefined,
   templateKey: BuyerEmailTemplate
-): { fromAddress?: string; replyTo?: string } {
+): { replyTo?: string } {
   const raw = config?.[BUYER_EMAILS_CONFIG_KEY];
   const template = isRecord(raw) && isRecord(raw.templates) ? raw.templates[templateKey] : undefined;
   if (!isRecord(template)) return {};
-  return {
-    ...(isSingleEmailAddress(template.fromAddress) ? { fromAddress: template.fromAddress } : {}),
-    ...(isSingleEmailAddress(template.replyTo) ? { replyTo: template.replyTo } : {}),
-  };
+  return isSingleEmailAddress(template.replyTo) ? { replyTo: template.replyTo } : {};
 }
 
 /**
@@ -111,10 +109,97 @@ export function readBuyerEmailsConfig(
       }
       templates[key] = {
         enabled: value.enabled === true,
-        ...(isSingleEmailAddress(value.fromAddress) ? { fromAddress: value.fromAddress } : {}),
         ...(isSingleEmailAddress(value.replyTo) ? { replyTo: value.replyTo } : {}),
       };
     }
   }
-  return { enabled: true, templates };
+  const mailboxId = readBuyerEmailsDefaultMailbox(config);
+  return { enabled: true, templates, ...(mailboxId ? { mailboxId } : {}) };
+}
+
+/**
+ * The connection's default mailbox for buyer emails (#4472), read whether or
+ * not buyer emails are switched on, since a manual document email uses it too.
+ */
+export function readBuyerEmailsDefaultMailbox(
+  config: ConnectionConfig | null | undefined
+): string | null {
+  const raw = config?.[BUYER_EMAILS_CONFIG_KEY];
+  return isRecord(raw) && typeof raw.mailboxId === 'string' && raw.mailboxId.length > 0
+    ? raw.mailboxId
+    : null;
+}
+
+/**
+ * The ready-made names for a connection's extra sender addresses (#4472). An
+ * address may also carry the operator's own name; nobody can guess every shop's
+ * needs, so these are suggestions, not a closed list.
+ */
+export const BuyerEmailAddressLabelValues = ['orders', 'shipping', 'accounting', 'returns'] as const;
+export type BuyerEmailAddressLabel = (typeof BuyerEmailAddressLabelValues)[number];
+
+/** Longest own name an address may carry. */
+export const BUYER_EMAIL_ADDRESS_LABEL_MAX = 40;
+/** Most addresses one connection may list, besides its default. */
+export const BUYER_EMAIL_ADDRESSES_MAX = 20;
+
+/** One more address a connection sends from (#4472): a mailbox and what it is for. */
+export interface BuyerEmailAddress {
+  mailboxId: string;
+  /** A {@link BuyerEmailAddressLabel} key, or the operator's own name. */
+  label: string;
+}
+
+/**
+ * The connection's extra sender addresses (#4472), read whether or not buyer
+ * emails are switched on. A malformed or duplicate entry is dropped, and the
+ * default mailbox is never repeated here.
+ */
+export function readBuyerEmailsAddresses(
+  config: ConnectionConfig | null | undefined
+): BuyerEmailAddress[] {
+  const raw = config?.[BUYER_EMAILS_CONFIG_KEY];
+  if (!isRecord(raw) || !Array.isArray(raw.addresses)) return [];
+  const seen = new Set<string>();
+  const fallback = readBuyerEmailsDefaultMailbox(config);
+  if (fallback) seen.add(fallback);
+  const addresses: BuyerEmailAddress[] = [];
+  for (const entry of raw.addresses as unknown[]) {
+    if (!isRecord(entry)) continue;
+    const { mailboxId, label } = entry;
+    if (typeof mailboxId !== 'string' || mailboxId.length === 0 || seen.has(mailboxId)) continue;
+    if (typeof label !== 'string' || label.trim().length === 0) continue;
+    seen.add(mailboxId);
+    addresses.push({ mailboxId, label: label.trim().slice(0, BUYER_EMAIL_ADDRESS_LABEL_MAX) });
+  }
+  return addresses.slice(0, BUYER_EMAIL_ADDRESSES_MAX);
+}
+
+/** A rule's sender value meaning "do not send for this connection" (#4472). */
+export const NO_MAILBOX = 'none';
+
+/** Per-connection sender a `send-email` rule step picked: mailbox id or {@link NO_MAILBOX}. */
+export type BuyerEmailSenders = Readonly<Record<string, string>>;
+
+export type BuyerEmailMailboxResolution =
+  | { kind: 'mailbox'; mailboxId: string }
+  /** The rule chose "No mailbox" for this connection. */
+  | { kind: 'off' }
+  /** Neither the rule nor the connection names a mailbox. */
+  | { kind: 'missing' };
+
+/**
+ * Which mailbox sends a buyer email (#4472): the rule's pick for the order's
+ * connection, else the connection's default, else none. Never guesses.
+ */
+export function resolveBuyerEmailMailbox(input: {
+  senders: BuyerEmailSenders | undefined;
+  connectionId: string;
+  connectionConfig: ConnectionConfig | null | undefined;
+}): BuyerEmailMailboxResolution {
+  const picked = input.senders?.[input.connectionId];
+  if (picked === NO_MAILBOX) return { kind: 'off' };
+  if (typeof picked === 'string' && picked.length > 0) return { kind: 'mailbox', mailboxId: picked };
+  const fallback = readBuyerEmailsDefaultMailbox(input.connectionConfig);
+  return fallback ? { kind: 'mailbox', mailboxId: fallback } : { kind: 'missing' };
 }

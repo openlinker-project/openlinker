@@ -89,4 +89,17 @@ export class AutomationDelegateResolverService implements IAutomationDelegateRes
       return null;
     }
   }
+
+  resolveExport<T>(barrel: string, name: string): T | null {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- lazy require breaks a CommonJS barrel-load cycle with the sibling context (see the class doc comment)
+      const value = (require(barrel) as Record<string, unknown>)[name];
+      return value === undefined ? null : (value as T);
+    } catch (error) {
+      this.logger.warn(
+        `Could not load ${name} from ${barrel}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
 }

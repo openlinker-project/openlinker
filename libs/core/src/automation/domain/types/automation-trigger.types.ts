@@ -39,6 +39,11 @@
  *                                       shipped state (#3554).
  * - `order.document_issued`           — T11, the order's originating invoice or
  *                                       fiscal receipt is issued (#3554).
+ * - `order.paid`                      — T12, the channel reports the order paid
+ *                                       (#4472).
+ * - `order.cancelled`                 — T13, the order is cancelled (#4472).
+ * - `order.delivered`                 — T14, every parcel of the order is
+ *                                       delivered (#4472).
  */
 export const AutomationTriggerValues = [
   'order.hold.placed',
@@ -52,6 +57,9 @@ export const AutomationTriggerValues = [
   'order.received',
   'order.shipped',
   'order.document_issued',
+  'order.paid',
+  'order.cancelled',
+  'order.delivered',
 ] as const;
 
 export type AutomationTrigger = (typeof AutomationTriggerValues)[number];
@@ -100,6 +108,9 @@ export const AUTOMATION_TRIGGER_FIRING_MODE = {
   'order.received': 'edge',
   'order.shipped': 'edge',
   'order.document_issued': 'edge',
+  'order.paid': 'edge',
+  'order.cancelled': 'edge',
+  'order.delivered': 'edge',
 } as const satisfies Record<AutomationTrigger, AutomationTriggerFiringMode>;
 
 /** Whether this trigger fires from a clock crossing a timestamp rather than from a write. */

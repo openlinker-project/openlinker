@@ -52,6 +52,7 @@
     "connection": "Połączenie",
     "connections": "Połączenia",
     "costPrices": "Ceny zakupu",
+    "courierHandover": "Odbiór kuriera",
     "cursors": "Postęp synchronizacji",
     "customer": "Klient",
     "customers": "Klienci",
@@ -73,6 +74,7 @@
     "listing": "Oferta",
     "listings": "Oferty",
     "loginPage": "Strona logowania",
+    "mailboxes": "Skrzynki pocztowe",
     "mcpTokens": "Tokeny MCP",
     "newConnection": "Nowe połączenie",
     "omsSetup": "OpenLinker OMS",
@@ -134,6 +136,7 @@
     "products": "Produkty",
     "sales": "Sprzedaż",
     "settings": "Ustawienia",
+    "shipments": "Przesyłki",
     "start": "Start",
     "warehouse": "Magazyn i wysyłka"
   },

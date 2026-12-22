@@ -1395,6 +1395,7 @@
     "generateLabel": "Generate label",
     "itemsMenu": {
       "lineQuantity": "{n} × {price}",
+      "loading": "Loading products…",
       "moreProducts": {
         "one": "and {n} other product",
         "other": "and {n} other products"

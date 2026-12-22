@@ -42,6 +42,7 @@ export const AutoIcon = {
     </>,
   ),
   Back: glyph(<path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H20" />),
+  Box: glyph(<path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />),
   Bolt: glyph(<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" />),
   Check: glyph(<path d="M5 12.6l4.2 4.2L19 7.2" />),
   Chevron: glyph(<path d="M9 6l6 6-6 6" />),

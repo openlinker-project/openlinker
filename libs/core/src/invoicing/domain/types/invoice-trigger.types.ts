@@ -59,6 +59,12 @@ export interface AutoIssueBatchRunScope {
 
 export interface AutoIssueOptions {
   batchRun?: AutoIssueBatchRunScope;
+  /**
+   * #4472: set by an automation's "Issue the sales document" step. The step is
+   * the instruction to issue, so the trigger model (manual, on paid, batched)
+   * does not hold the order back; routing and every other guard still apply.
+   */
+  explicit?: boolean;
 }
 
 export function isInBatchRun(

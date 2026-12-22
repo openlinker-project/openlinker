@@ -27,6 +27,7 @@
  *
  * @module apps/web/src/features/automation/lib
  */
+import { emailBodyHasText } from './email-body';
 import { z } from 'zod/v4';
 import {
   AUTOMATION_AMOUNT_OP_VALUES,
@@ -94,6 +95,11 @@ export function createAutomationConditionDraftSchema(copy: AutomationComposerSch
   });
 }
 
+/** The body's text for the required check: empty when the formatted editor holds no words. */
+function emailBodyText(body: string): string {
+  return emailBodyHasText(body) ? body : '';
+}
+
 export function createAutomationActionDraftSchema(copy: AutomationComposerSchemaCopy) {
   return z
   .object({
@@ -104,8 +110,14 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
     address: z.string(),
     subject: z.string(),
     body: z.string(),
+    /** #4472: 'html' once the body was written in the formatted editor; 'text' for an older plain body. */
+    bodyFormat: z.enum(['text', 'html']),
     holdReason: z.string(),
     note: z.string(),
+    /** #4472: per-connection sender for a buyer email - a mailbox id, 'none', or '' for the connection default. */
+    senders: z.record(z.string(), z.string()),
+    /** The seeded buyer-email template marker, carried through unchanged so a seeded rule stays one. */
+    buyerEmailTemplate: z.string(),
   })
   .check((ctx) => {
     const draft = ctx.value;
@@ -131,7 +143,8 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
         // `subject` is deliberately NOT required: the narrower accepts an empty
         // string, and a subject-less email is a real (if odd) choice. `body` is
         // required because the narrower rejects an empty one.
-        require('body', draft.body, copy.bodyRequired);
+        // A cleared formatted editor still holds an empty paragraph, so the check reads the text.
+        require('body', draft.bodyFormat === 'html' ? emailBodyText(draft.body) : draft.body, copy.bodyRequired);
         return;
       case 'place-hold':
         require('holdReason', draft.holdReason, copy.holdReasonRequired);
@@ -166,6 +179,9 @@ export function createAutomationComposerSchema(
     name: z.string().trim().min(1, copy.nameRequired).max(200, copy.nameTooLong),
     trigger: z.string().min(1, copy.triggerRequired),
     triggerConfigValue: z.string(),
+    /** #4472: the channels the rule acts on - every channel, or the picked ones. */
+    channelScope: z.enum(['all', 'some']),
+    channelIds: z.array(z.string()),
     conditions: z.array(createAutomationConditionDraftSchema(copy)),
     actions: z.array(createAutomationActionDraftSchema(copy)).min(1, copy.actionsRequired),
     isActive: z.boolean(),
@@ -174,6 +190,9 @@ export function createAutomationComposerSchema(
     effectiveTo: z.string(),
     })
     .check((ctx) => {
+      if (ctx.value.channelScope === 'some' && ctx.value.channelIds.length === 0) {
+        ctx.issues.push({ code: 'custom', input: ctx.value.channelIds, path: ['channelIds'], message: copy.channelsRequired });
+      }
       // Only a clock event carries hours; the trigger decides, not the value.
       if (options.requiresHours !== true) return;
       const hours = Number(ctx.value.triggerConfigValue);
@@ -203,16 +222,32 @@ export function newActionDraft(): AutomationActionDraft {
     action: 'relay-status-to-source',
     carrierId: '',
     cashOnDelivery: false,
-    recipientKind: 'address',
+    // #4472: a new email step starts on the buyer, with its channels table open.
+    recipientKind: 'buyer',
     address: '',
     subject: '',
     body: '',
+    bodyFormat: 'html',
     holdReason: '',
     note: '',
+    senders: {},
+    buyerEmailTemplate: '',
   };
 }
 
 /** Project one condition draft onto the wire shape the narrower accepts. */
+/** The rule's conditions on the wire: the "only if" rows plus its channel list (#4472). */
+export function toConditionsInput(values: {
+  conditions: readonly AutomationConditionDraft[];
+  channelScope: 'all' | 'some';
+  channelIds: readonly string[];
+}): Record<string, unknown>[] {
+  const rows = values.conditions.map(toConditionInput);
+  return values.channelScope === 'some' && values.channelIds.length > 0
+    ? [...rows, { field: 'sourceConnection', op: 'in', value: [...values.channelIds] }]
+    : rows;
+}
+
 export function toConditionInput(draft: AutomationConditionDraft): Record<string, unknown> {
   if (draft.field === 'orderTotalGross') {
     return {
@@ -239,7 +274,9 @@ export function toActionInput(draft: AutomationActionDraft): Record<string, unkn
         packagePresetId: null,
         cashOnDelivery: draft.cashOnDelivery,
       };
-    case 'send-email':
+    case 'send-email': {
+      // An empty pick means "the connection's default", which the wire spells by omitting the key.
+      const senders = Object.fromEntries(Object.entries(draft.senders).filter(([, value]) => value !== ''));
       return {
         action: 'send-email',
         recipient:
@@ -248,7 +285,11 @@ export function toActionInput(draft: AutomationActionDraft): Record<string, unkn
             : { kind: 'address', address: draft.address.trim() },
         subject: draft.subject,
         body: draft.body,
+        ...(draft.bodyFormat === 'html' ? { bodyFormat: 'html' } : {}),
+        ...(draft.recipientKind === 'buyer' && Object.keys(senders).length > 0 ? { senders } : {}),
+        ...(draft.buyerEmailTemplate !== '' ? { buyerEmailTemplate: draft.buyerEmailTemplate } : {}),
       };
+    }
     case 'place-hold':
       return { action: 'place-hold', reason: draft.holdReason, note: draft.note };
     case 'release-hold':

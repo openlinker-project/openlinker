@@ -213,7 +213,6 @@ import type {
 import type { IAutoIssueTriggerService } from './auto-issue-trigger.service.interface';
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import type {
-  AutoIssueBatchRunScope,
   AutoIssueOptions,
   InvoiceTriggerModel,
   TriggerGateOutcome,
@@ -489,24 +488,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
-      // `alreadyDocumented` (#3583) tells a batch run WHY nothing happened, so
-      // it records "already has a document" instead of a silent skip.
-      const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
-      if (existing !== null && existing.blocksIssuanceElsewhere) {
-        return matchedRuleId !== undefined
-          ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
-          : { kind: 'none', alreadyDocumented: true };
-      }
-
-      const fiscalRegistrationService = this.resolveFiscalRegistrationService();
-      if (fiscalRegistrationService !== null) {
-        const registrations = await fiscalRegistrationService.getByOrderId(orderId);
-        if (registrations.some((record) => record.blocksFurtherRegistration)) {
-          return matchedRuleId !== undefined
-            ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
-            : { kind: 'none', alreadyDocumented: true };
-        }
-      }
+      const documented = await this.alreadyDocumented(orderId, matchedRuleId);
+      if (documented !== null) return documented;
     } catch (error) {
       const name = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(
@@ -521,6 +504,31 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       : { kind: 'blocked', block };
   }
 
+  /**
+   * `{ kind: 'none', alreadyDocumented: true }` when the order already carries
+   * a document that blocks another one (either kind), else null. Throws on a
+   * read failure; each caller decides what that means. `alreadyDocumented`
+   * (#3583) tells a batch run WHY nothing happened, so it records "already has
+   * a document" instead of a silent skip.
+   */
+  private async alreadyDocumented(
+    orderId: string,
+    matchedRuleId?: string,
+  ): Promise<SalesDocumentBlockOutcome | null> {
+    const documented: SalesDocumentBlockOutcome =
+      matchedRuleId !== undefined
+        ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
+        : { kind: 'none', alreadyDocumented: true };
+    const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
+    if (existing !== null && existing.blocksIssuanceElsewhere) return documented;
+    const fiscalRegistrationService = this.resolveFiscalRegistrationService();
+    if (fiscalRegistrationService !== null) {
+      const registrations = await fiscalRegistrationService.getByOrderId(orderId);
+      if (registrations.some((record) => record.blocksFurtherRegistration)) return documented;
+    }
+    return null;
+  }
+
   async onOrderTransition(
     order: Order,
     sourceConnectionId: string,
@@ -530,7 +538,6 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     bundleDocument?: BundleDocumentPresentation,
     options?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
-    const batchRun = options?.batchRun;
     // D8: only ACTIVE connections receive issuance jobs. The scheduler's
     // `status: 'active'` filter already excludes disabled/error/needs_reauth
     // connections. #2156: a candidate needs EITHER capability, not just
@@ -641,7 +648,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           taxRateEra,
           buyerTaxId,
           bundleDocument,
-          batchRun,
+          options,
         );
     }
   }
@@ -981,7 +988,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     taxRateEra?: string | null,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     const connection = connections.find((candidate) => candidate.id === decision.connectionId);
     if (
@@ -1017,7 +1024,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         decision.ruleId,
         buyerTaxId,
         bundleDocument,
-        batchRun,
+        issueOptions,
       );
     }
     if (decision.documentKind === 'fiscal-receipt') {
@@ -1031,7 +1038,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         decision.ruleId,
         buyerTaxId,
         bundleDocument,
-        batchRun,
+        issueOptions,
       );
     }
 
@@ -1077,7 +1084,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     const { supported, acceptsZeroValueLine } = await this.connectionSupportsInvoiceDocumentType(
       connection.id,
@@ -1173,7 +1180,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         order,
         triggerModel,
         connection.id,
-        isInBatchRun(batchRun, connection.id, 'invoice'),
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'invoice'),
+        issueOptions?.explicit === true,
       );
       if (gate.kind === 'waiting') {
         return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
@@ -1184,6 +1192,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           order.id,
           matchedRuleId,
         );
+      }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
       }
 
       // F4: compose the deterministic key ONCE and thread it into BOTH the
@@ -1287,7 +1303,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
       // #3582: the receipt's own model, so a connection may batch invoices and
@@ -1347,7 +1363,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         order,
         triggerModel,
         connection.id,
-        isInBatchRun(batchRun, connection.id, 'fiscal-receipt'),
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'fiscal-receipt'),
+        issueOptions?.explicit === true,
       );
       if (gate.kind === 'waiting') {
         return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
@@ -1358,6 +1375,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           order.id,
           matchedRuleId,
         );
+      }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
       }
 
       // ONE definition of the key, shared with every other caller that asks for
@@ -1552,7 +1577,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     triggerModel: InvoiceTriggerModel,
     connectionId: string,
     inBatchRun = false,
+    explicit = false,
   ): TriggerGateOutcome {
+    // #4472: an automation step is the instruction to issue now, whatever the trigger model says.
+    if (explicit) return { kind: 'proceed' };
     switch (triggerModel) {
       case 'auto-on-paid': {
         // D3 level-evaluated: qualifies iff the order is currently paid. An unpaid

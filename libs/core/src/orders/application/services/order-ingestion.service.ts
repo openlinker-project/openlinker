@@ -1232,6 +1232,9 @@ export class OrderIngestionService implements IOrderIngestionService {
     if (!existing) {
       await this.orderRecordService.notifyOrderReceived(persisted, new Date());
     }
+    // #4472: T12 `order.paid` / T13 `order.cancelled`, on the transition this
+    // ingestion made - the pre-persist read is the "before", under the same lock.
+    await this.orderRecordService.notifyIngestionTransitions(existing, persisted, new Date());
 
     // The order's ADR-012 fulfilment routing, resolved at most once and only if
     // asked for: the reservation's `atpEffect` (#2344) and the #3488 routing

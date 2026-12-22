@@ -49,9 +49,17 @@
     "title": "Automation log"
   },
   "aside": {
-    "footer": "A rule has at most 3 steps and stops at the first failure. Two rules with the same step that cannot be undone (both generate a label, or both issue a document) block each other for that order.",
-    "title": "What works in this version",
-    "works": "Works."
+    "does": {
+      "add-gift": "Adds the chosen gift to the parcel.",
+      "dispatch-shipment": "Buys a label from the carrier your shipping rules pick. The parcel weight comes from the products.",
+      "issue-sales-document": "Issues an invoice or a receipt, as your sales-document settings decide. An order never gets two.",
+      "place-hold": "Stops the order before it goes any further.",
+      "relay-status-to-source": "Passes the order's new status to the sales channel.",
+      "release-hold": "Lifts the hold and lets the order carry on. It leaves a hold a person placed alone.",
+      "send-email": "Sends an email to the buyer or to an address you enter."
+    },
+    "footer": "A rule has up to 3 steps and runs them in order. When one fails, the rest do not run. If two rules want to buy a label or issue a document for the same order, neither does, so nothing happens twice.",
+    "title": "What a rule can do"
   },
   "attention": {
     "hint": "Run again or mark as handled in the log.",
@@ -81,6 +89,26 @@
     "amountAria": "Amount",
     "appliesFrom": "Applies from",
     "cancel": "Cancel",
+    "channels": {
+      "all": "All channels",
+      "allHint": "The rule acts on every channel, including ones added later.",
+      "clearFound": "Clear {n} in the list",
+      "label": "Channels",
+      "next": "Next page",
+      "noMatch": "No channel matches.",
+      "noneInScope": "Pick the rule's channels in the Channels section above first.",
+      "page": "{n} of {total}",
+      "pages": "Pages",
+      "pickFound": "Select {n} in the list",
+      "pickOne": "The rule acts on {name}",
+      "prev": "Previous page",
+      "search": "Search channels",
+      "some": "Selected",
+      "someHint": "{n} of {total} selected. This list is fixed: a channel added later has to be ticked here.",
+      "tabAll": "All",
+      "tabOff": "Not selected",
+      "tabOn": "Selected"
+    },
     "chooseCarrier": "Choose a carrier",
     "chooseConnection": "Choose a connection",
     "chooseReason": "Choose a reason",
@@ -100,6 +128,34 @@
     "duplicateUnnamed": "This rule already exists. Change a condition, a step or the dates.",
     "editTitle": "Edit rule",
     "emailAria": "Email address",
+    "emailContent": {
+      "apply": "Done",
+      "body": "Message",
+      "bodyRequired": "Enter a message.",
+      "cancel": "Cancel",
+      "description": "This step's subject and message. They are saved with the rule.",
+      "edit": "Edit content",
+      "editEmail": "Edit email",
+      "fixedAddress": "the address set in the step",
+      "from": "From",
+      "insert": "Insert:",
+      "noBody": "No message",
+      "noSender": "no mailbox",
+      "noSenderHint": "There is no mailbox this email would leave from, so a test cannot be sent.",
+      "noSubject": "No subject",
+      "preview": "Preview",
+      "previewFor": "Preview for channel",
+      "sampleBuyer": "Anna Kowalska <anna.kowalska@example.com>",
+      "seededNote": "You change this email's content and channels in the email editor.",
+      "subject": "Subject",
+      "testHint": "The test sends exactly this preview, on a sample order.",
+      "testSend": "Send test",
+      "testSentBody": "This preview, from {from}.",
+      "testSentTitle": "Test sent to {to}",
+      "testTo": "Send a test to",
+      "title": "Email content",
+      "to": "To"
+    },
     "fromHintExisting": "The rule acts on events from the day it was created ({date}). Editing or switching it off and on does not move that.",
     "fromHintNew": "The rule acts on events from the moment it is saved. Earlier orders stay as they are.",
     "fromLabel": "From",
@@ -153,6 +209,7 @@
     "amountShape": "Amount: digits only, up to two decimals, e.g. 199.99.",
     "bodyRequired": "Write the message.",
     "carrierRequired": "Choose a carrier.",
+    "channelsRequired": "Pick at least one channel.",
     "countryShape": "A two-letter country code, e.g. PL.",
     "currencyShape": "Currency: three letters, e.g. PLN.",
     "effectiveFromRequired": "Enter the date the rule applies from.",
@@ -199,13 +256,20 @@
     "noConditions": "This rule has no conditions, so it applies to every one of these events.",
     "noOrders": "No orders in the last 30 days, so there is nothing to test against yet.",
     "orderLabel": "Order",
-    "orderOption": "{number} · {when} · {source}",
     "orderPlaceholder": "Choose an order…",
     "ordersFailed": "Could not load recent orders. Refresh the page.",
     "otherBlock": "would block each other",
     "otherNo": "does not match",
     "otherRuns": "would run too",
     "othersTitle": "Other rules of this event for this order",
+    "picker": {
+      "label": "Orders to test on",
+      "more": "+{n} more",
+      "noItems": "No items",
+      "noMatch": "Nothing matches the search.",
+      "search": "Number, buyer or product",
+      "unnamedItem": "Unnamed product"
+    },
     "reasonBlocked": "Why: several rules with the same step that cannot be undone match this order, so they would block each other.",
     "reasonConditions": "Why: not every condition is met.",
     "reasonInactive": "Why: the rule is switched off.",
@@ -275,6 +339,9 @@
   },
   "index": {
     "addRuleFor": "Add a rule: {label}",
+    "canDo": "Can: {list}",
+    "canDoMore": " and {n} more",
+    "canDoOff": "not ready yet: {n} more",
     "eventsTitle": "Events",
     "groupAdd": "Add rule",
     "loadError": "Could not load the automations. Refresh the page. If it keeps happening, check the system state in “Jobs”.",
@@ -285,8 +352,7 @@
     },
     "soonChip": "not available yet",
     "soonNote": "OpenLinker does not raise this event yet. You can save a rule, but it will not run.",
-    "soonShort": "Not available yet",
-    "workingSteps": "Working steps: {ready} of {total}"
+    "soonShort": "Not available yet"
   },
   "mergeFields": {
     "tokens": {
@@ -346,7 +412,7 @@
     "deleteTitle": "Delete the rule?",
     "duplicate": "Duplicate",
     "edit": "Edit",
-    "editInBuyerEmails": "Edit in buyer emails",
+    "editInBuyerEmails": "Edit email",
     "failed": "The change was not saved. Try again.",
     "hideHistory": "Hide history",
     "more": "More actions",
@@ -356,6 +422,7 @@
   },
   "ruleCard": {
     "afterHours": "After {n} h, ",
+    "channels": "Channels",
     "cond": {
       "connection": "from {name}",
       "country": "delivered to {country}",
@@ -378,8 +445,8 @@
     "onlyIfAfter": "only if",
     "recipientBuyer": "to the buyer",
     "seeded": "Buyer email",
-    "seededLink": "Buyer emails",
-    "seededNote": "A buyer-email rule added automatically. Change the text, sender and connection opt-in on the “Buyer emails” page.",
+    "seededLink": "Edit email",
+    "seededNote": "You change the wording, the test and the sender in the email editor.",
     "stepsLabel": "Steps",
     "stopFirst": "This rule cannot do anything yet: the first step does not work and a rule stops at the first failure. ",
     "stopMany": "This rule runs steps 1-{done}, then stops at step {next}. ",
@@ -426,19 +493,50 @@
   },
   "stepReasons": {
     "action-unavailable": "This step does not work yet.",
+    "document-already-issued": "The order already has a sales document.",
+    "document-blocked": "No document was issued. The reason is on the order page.",
+    "document-failed": "Issuing the document failed.",
+    "document-indeterminate": "Could not decide whether to issue a document. Try again from the order page.",
+    "document-not-for-return": "Sales documents are issued for orders, and this event was about a return.",
+    "document-not-routed": "No sales document applies to this order.",
+    "document-order-missing": "The order could not be found.",
+    "document-sent": "The order was sent for its sales document. One order never gets two documents.",
+    "document-unavailable": "Sales documents are not available in this process.",
     "email-bounced": "The message bounced.",
     "email-buyer-emails-unavailable": "Buyer emails are not available right now.",
     "email-failed": "Sending the message failed.",
+    "email-mailbox-off": "Not sent: this rule is set not to send for the order's connection.",
     "email-no-buyer-address": "The buyer has no email address on this order.",
+    "email-no-mailbox": "Not sent: no mailbox is set for the order's connection in this rule.",
     "email-no-sender": "No email sender is configured.",
     "email-order-unreadable": "The order could not be read, so there is nobody to send to.",
     "email-suppressed": "Not sent because this address is excluded from sending.",
     "email-wrong-step": "This step is not an email step.",
+    "hold-already-open": "The order is already on hold.",
+    "hold-failed": "Changing the hold failed.",
+    "hold-none-open": "The order is not on hold.",
+    "hold-not-for-return": "Holds are kept on orders, and this event was about a return.",
+    "hold-other-reason": "The order is on hold for another reason, so it stays on hold.",
+    "hold-placed": "The order was put on hold.",
+    "hold-placed-by-person": "A person put the order on hold, so only a person can release it.",
+    "hold-released": "The hold was lifted and the order carries on.",
+    "hold-resume-failed": "Released the hold, but could not send the order on again. Retry it from the order page.",
+    "hold-unavailable": "Holds are not available in this process.",
     "relay-failed": "Passing the status to the channel failed.",
     "relay-no-participant": "This order has no channel to pass the status to.",
     "relay-none-accepted": "No channel accepted the status.",
     "relay-not-for-return": "Nothing to do for a return.",
     "relay-unavailable": "Passing the status to the channel is not available right now.",
+    "shipment-failed": "Buying the label failed.",
+    "shipment-label-bought": "The shipping label was bought.",
+    "shipment-marketplace-ships": "The marketplace ships this order itself, so no label is needed.",
+    "shipment-no-address": "The order has no address a parcel can go to.",
+    "shipment-no-dimensions": "The carrier needs the parcel size and the shipping rule gives none, so no label was bought. Set a box on the shipping rule.",
+    "shipment-no-weight": "An item in the order has no weight, so no label was bought. Add the weight on the product.",
+    "shipment-not-for-return": "Labels are bought for orders, and this event was about a return.",
+    "shipment-order-missing": "The order could not be found.",
+    "shipment-other-carrier": "Shipping rules send this order with a different carrier than the step names, so no label was bought.",
+    "shipment-unavailable": "Shipping is not available in this process.",
     "skipped-after-failure": "Not run because the previous step failed.",
     "unexpected-error": "The step stopped on an unexpected error.",
     "unknown-action": "This version does not know this step."
@@ -474,6 +572,14 @@
       "description": "When reservations exceed the stock.",
       "label": "More was sold than is in stock"
     },
+    "order.cancelled": {
+      "description": "When the buyer or the sales channel cancels the order. Once per order.",
+      "label": "An order is cancelled"
+    },
+    "order.delivered": {
+      "description": "When the carrier confirms every parcel of the order was delivered.",
+      "label": "An order is delivered"
+    },
     "order.dispatch_deadline_near": {
       "description": "Checked every 15 minutes. Once per order.",
       "label": "The dispatch deadline is near"
@@ -501,6 +607,10 @@
     "order.packed": {
       "description": "The last scan at the bench or the “packed” switch on the order. Once per order.",
       "label": "An order is marked as packed"
+    },
+    "order.paid": {
+      "description": "When the sales channel reports the order as paid. Once per order.",
+      "label": "An order is paid"
     },
     "order.received": {
       "description": "Once, when an order first reaches OpenLinker.",

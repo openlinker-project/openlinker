@@ -144,6 +144,33 @@ export const AUTOMATION_LEGAL_ACTIONS = {
     'place-hold': false,
     'release-hold': false,
   },
+  // #4472: payment is the moment a bank-transfer order becomes ready, so the
+  // document, the label and lifting a payment-review hold are all legal here.
+  'order.paid': {
+    'issue-sales-document': true,
+    'dispatch-shipment': true,
+    'relay-status-to-source': false,
+    'send-email': true,
+    'place-hold': false,
+    'release-hold': true,
+  },
+  // #4472: announcements only. A cancelled order is already stopped everywhere.
+  'order.cancelled': {
+    'issue-sales-document': false,
+    'dispatch-shipment': false,
+    'relay-status-to-source': false,
+    'send-email': true,
+    'place-hold': false,
+    'release-hold': false,
+  },
+  'order.delivered': {
+    'issue-sales-document': false,
+    'dispatch-shipment': false,
+    'relay-status-to-source': false,
+    'send-email': true,
+    'place-hold': false,
+    'release-hold': false,
+  },
 } as const satisfies Record<AutomationTrigger, Record<AutomationActionKind, boolean>>;
 
 /**
@@ -195,6 +222,9 @@ export const AUTOMATION_LEGAL_CONDITION_FIELDS = {
   'order.received': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
   'order.shipped': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
   'order.document_issued': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+  'order.paid': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+  'order.cancelled': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+  'order.delivered': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
 } as const satisfies Record<AutomationTrigger, readonly AutomationConditionField[]>;
 
 /** Whether this condition field may be used to scope a rule on this trigger. */

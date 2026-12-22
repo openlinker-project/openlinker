@@ -77,6 +77,13 @@ const CARRIER_DISPLAY_NAMES: Record<string, string> = {
   novapost: 'Nova Post',
 };
 
+/** Whether `key` names a carrier this table knows (a carrier's own platform: `inpost`, `dpd`, `dhl`). */
+export function isKnownCarrier(key: string | null | undefined): key is string {
+  return (
+    typeof key === 'string' && Object.prototype.hasOwnProperty.call(CARRIER_DISPLAY_NAMES, key)
+  );
+}
+
 export function getCarrierDisplayName(carrier: string | null): string | null {
   if (!carrier) return null;
   return CARRIER_DISPLAY_NAMES[carrier] ?? carrier;

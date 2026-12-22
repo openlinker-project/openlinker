@@ -13,6 +13,7 @@
  */
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
+import { DhlConnectionActions } from './components/dhl-connection-actions';
 import { DhlCredentialsPanel } from './components/dhl-credentials-panel';
 import { DhlShipmentDetailsSection } from './components/dhl-shipment-details-section';
 import { DhlStructuredSection } from './components/dhl-structured-section';
@@ -48,6 +49,7 @@ export const dhlPlugin: OpenLinkerPlugin = definePlugin({
     StructuredConfigSection: DhlStructuredSection,
     connectionConfig: dhlConnectionConfig,
     CredentialsPanel: DhlCredentialsPanel,
+    ConnectionActions: DhlConnectionActions,
     shipmentDetailsSection: DhlShipmentDetailsSection,
   },
 });

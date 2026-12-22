@@ -8,7 +8,7 @@
  *
  * @module apps/web/src/features/automation/components
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { UseFormRegister } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Button } from '@openlinker/ui';
@@ -16,19 +16,24 @@ import { useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import type { AutomationVocabulary } from '../api/automation.types';
 import { describeActionReason, isActionWorking } from '../lib/action-availability';
+import { emailBodySnippet } from '../lib/email-body';
+import type { EmailChannel } from '../lib/email-channels';
+import { readConnectionAddresses, readConnectionMailboxId, useMailboxesQuery } from '../../mailboxes';
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
 } from '../lib/automation-composer.schema';
 import { AutoIcon } from './automation-icons';
-import { AutomationMergeFields } from './automation-merge-fields';
+import { AutomationEmailContentDialog, type AutomationEmailContent } from './automation-email-content-dialog';
 import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
+import { AutomationEmailChannels } from './automation-email-channels';
 
 const LABEL_CLASH_TRIGGERS: readonly string[] = [
   'order.packed',
   'order.hold.released',
   'order.dispatch_deadline_near',
+  'order.paid',
 ];
 
 interface AutomationActionRowProps {
@@ -40,11 +45,16 @@ interface AutomationActionRowProps {
   vocabulary: Pick<AutomationVocabulary, 'actions'>;
   holdReasons: readonly string[];
   carriers: readonly Connection[];
+  /** Connections orders come from: a buyer email picks its sender per connection. */
+  orderSources: readonly Connection[];
+  /** The rule acts on picked channels only (#4472), so an empty list means none is picked yet. */
+  channelsScoped?: boolean;
   autoDispatchOn: boolean;
   errors: Partial<Record<keyof AutomationActionDraft, string>>;
   register: UseFormRegister<AutomationComposerValues>;
-  /** Appends a merge token to this step's body. */
-  onAppendToBody: (token: string) => void;
+  /** #4472: the email's subject and formatted body, from the content dialog. */
+  onEmailContentChange: (content: AutomationEmailContent) => void;
+  onSendersChange: (next: Record<string, string>) => void;
   onRemove: () => void;
   canRemove: boolean;
 }
@@ -57,16 +67,31 @@ export function AutomationActionRow({
   vocabulary,
   holdReasons,
   carriers,
+  orderSources,
+  channelsScoped = false,
   autoDispatchOn,
   errors,
   register,
-  onAppendToBody,
+  onEmailContentChange,
+  onSendersChange,
   onRemove,
   canRemove,
 }: AutomationActionRowProps): ReactElement {
   const messages = useMessages('automation');
   const copy = messages.composer;
   const works = isActionWorking(vocabulary, draft.action);
+  const [contentOpen, setContentOpen] = useState(false);
+  const mailboxes = useMailboxesQuery().data?.mailboxes ?? [];
+  // A rule's own email may go out on every channel that takes orders; marketplaces are not excluded.
+  const channels: EmailChannel[] = orderSources.map((connection) => ({
+    id: connection.id,
+    name: connection.name,
+    marketplace: false,
+    defaultMailboxId: readConnectionMailboxId(connection.config),
+    addresses: readConnectionAddresses(connection.config),
+  }));
+  // A seeded buyer email keeps its content and channels on its own editor page.
+  const seededEmail = draft.action === 'send-email' && draft.buyerEmailTemplate !== '';
   const reason = describeActionReason(vocabulary, draft.action);
   const money = vocabulary.actions.find((entry) => entry.action === draft.action)?.irreversible === true;
   const error =
@@ -159,20 +184,55 @@ export function AutomationActionRow({
                 />
               ) : null}
             </div>
-            <input
-              className="auto-in auto-wide"
-              placeholder={copy.subject}
-              aria-label={copy.subject}
-              {...register(`actions.${index}.subject`)}
-            />
-            <textarea
-              className="auto-in auto-wide"
-              rows={3}
-              placeholder={copy.message}
-              aria-label={copy.messageAria}
-              {...register(`actions.${index}.body`)}
-            />
-            <AutomationMergeFields onInsert={onAppendToBody} />
+            {draft.recipientKind === 'buyer' && !seededEmail ? (
+              <AutomationEmailChannels
+                channels={channels}
+                marketplaceCount={0}
+                mailboxes={mailboxes}
+                senders={draft.senders}
+                onSendersChange={onSendersChange}
+                allowOff={false}
+                emptyText={channelsScoped ? copy.channels.noneInScope : undefined}
+              />
+            ) : null}
+            <div className="auto-mail__summary" data-testid="automation-email-summary">
+              <div className="auto-mail__summary-text">
+                <strong>{draft.subject.trim() !== '' ? draft.subject : copy.emailContent.noSubject}</strong>
+                <span className="muted-text">{emailBodySnippet(draft.body) || copy.emailContent.noBody}</span>
+              </div>
+              {seededEmail ? (
+                <Link
+                  className="button button--secondary button--sm"
+                  to={`/automations/emails/${encodeURIComponent(draft.buyerEmailTemplate)}`}
+                  data-testid="automation-step-edit-email"
+                >
+                  {copy.emailContent.editEmail}
+                </Link>
+              ) : (
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  onClick={() => setContentOpen(true)}
+                  data-testid="automation-step-edit-content"
+                >
+                  {copy.emailContent.edit}
+                </Button>
+              )}
+            </div>
+            {seededEmail ? <p className="auto-fine">{copy.emailContent.seededNote}</p> : null}
+            {!seededEmail ? (
+              <AutomationEmailContentDialog
+                open={contentOpen}
+                onOpenChange={setContentOpen}
+                subject={draft.subject}
+                body={draft.body}
+                bodyFormat={draft.bodyFormat}
+                recipientKind={draft.recipientKind}
+                senders={draft.senders}
+                orderSources={orderSources}
+                onApply={onEmailContentChange}
+              />
+            ) : null}
           </div>
         ) : null}
 

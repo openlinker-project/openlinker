@@ -3540,6 +3540,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return result.length;
   }
 
+  async enterDelivered(internalOrderId: string): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(OrderRecordOrmEntity)
+      .set({ fulfillmentState: 'delivered' })
+      .where('"internalOrderId" = :internalOrderId', { internalOrderId })
+      .andWhere('"fulfillmentState" IS DISTINCT FROM :delivered', { delivered: 'delivered' })
+      .execute();
+    return (result.affected ?? 0) > 0;
+  }
+
   async claimShippedNotification(internalOrderId: string): Promise<boolean> {
     const result = await this.repository
       .createQueryBuilder()

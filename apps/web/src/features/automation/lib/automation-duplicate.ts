@@ -12,7 +12,7 @@
  */
 import type { AutomationRule } from '../api/automation.types';
 import type { AutomationComposerValues } from './automation-composer.schema';
-import { toActionInput, toConditionInput } from './automation-composer.schema';
+import { toActionInput, toConditionsInput } from './automation-composer.schema';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -61,7 +61,7 @@ export function findDuplicateRule(input: {
   const draftKey = definitionKey({
     trigger: values.trigger,
     triggerConfig: configKey === null ? {} : { [configKey]: Number(values.triggerConfigValue) || 0 },
-    conditions: values.conditions.map(toConditionInput),
+    conditions: toConditionsInput(values),
     actions: values.actions.map(toActionInput),
   });
   const draftWindow = { from: day(values.effectiveFrom) ?? '', to: day(values.effectiveTo) };

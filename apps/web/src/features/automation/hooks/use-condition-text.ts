@@ -22,8 +22,11 @@ export function useConditionText(
     (condition: RuleConditionView): string => {
       switch (condition.field) {
         case 'sourceConnection': {
-          const name = connectionName(condition.connectionId);
-          return name === null ? copy.unknownConnection : interpolate(copy.connection, { name });
+          const names = condition.connectionIds.flatMap((id) => connectionName(id) ?? []);
+          if (names.length === 0) return copy.unknownConnection;
+          // A long list names the first three; the rule's composer shows the rest.
+          const name = names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
+          return interpolate(copy.connection, { name });
         }
         case 'orderCountry':
           return interpolate(copy.country, { country: condition.country });

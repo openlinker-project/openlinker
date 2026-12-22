@@ -181,9 +181,16 @@ const lazyRoutes = collectLazyRoutes([
  * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
  * the lazy analytics route, from 104 to 105.
  *
- * #3609 adds the buyer messages inbox (`orders/messages`), from 105 to 106.
+ * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
+ *
+ * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
+ * "Mail" settings dialog, from 106 to 107. Buyer emails then move into
+ * Automations: the two `settings/buyer-emails` routes become redirects and the
+ * email editor (`automations/emails/:template`) is added, from 107 to 106.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), from 106 to 107.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 106;
+const EXPECTED_LAZY_ROUTE_COUNT = 107;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

@@ -40,7 +40,7 @@ describe('groupRulesByTrigger', () => {
     const { groups, unused } = groupRulesByTrigger([rule('a', 'order.packed')]);
 
     expect(groups).toHaveLength(1);
-    expect(unused).toHaveLength(10);
+    expect(unused).toHaveLength(13);
     expect(unused).not.toContain('order.packed');
   });
 
@@ -48,6 +48,6 @@ describe('groupRulesByTrigger', () => {
     const { groups, unused } = groupRulesByTrigger([]);
 
     expect(groups).toEqual([]);
-    expect(unused).toHaveLength(11);
+    expect(unused).toHaveLength(14);
   });
 });

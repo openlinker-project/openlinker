@@ -81,6 +81,10 @@
  *                      (#3912, ADR-082): settings tab, wizards, live eparagony
  *                      sandbox receipts, preview, visual parity. Own auth bootstrap.
  *                      `retries: 0` (registers real sandbox receipts).
+ *   - `mailboxes`    - mailboxes (#4472): the Mailboxes page, the connection's
+ *                      default mailbox and the rule's per-connection sender, with
+ *                      a screenshot per step. Mutating, restored in `afterAll`.
+ *                      Needs Mailpit as `mailpit:1025`. `retries: 0`.
  *   - `buyer-data`   - buyer data retention rules (#4289): the general settings
  *                      page, the new-connection wizard and the connection edit.
  *                      Mutating: switches the GLOBAL buyer data setting on and
@@ -595,6 +599,26 @@ export default defineConfig({
       retries: 0,
       dependencies: ['delivery-on-documents-auth'],
       use: { ...devices['Desktop Chrome'], storageState: DELIVERY_STORAGE_STATE },
+    },
+    {
+      // Mailboxes (#4472): the Mailboxes page (add with a provider preset or
+      // another server, test send, account-email pick, refused delete), the
+      // connection's default mailbox card, and the per-connection sender in a
+      // rule's send-email step. Saves a screenshot of every step into
+      // `E2E_SHOTS_DIR` when set. MUTATING: adds mailboxes and changes the
+      // Allegro default and one rule, all put back in `afterAll`. Needs an SMTP
+      // catcher the api reaches as `mailpit:1025` (Mailpit). `retries: 0`.
+      name: 'mailboxes',
+      testMatch: /mailboxes\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      // 1440x900 matches the mockup's screenshots, so the two compare 1:1.
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+        locale: 'pl-PL',
+        viewport: { width: 1440, height: 900 },
+      },
     },
     {
       // Buyer data retention rules (#4289). MUTATING: the first test turns the

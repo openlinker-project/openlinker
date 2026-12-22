@@ -31,6 +31,9 @@ export interface CreatedUser {
 }
 
 export interface IUserManagementService {
+  /** The user's email address, or null when the user has none or does not exist (#4472). */
+  getEmail(userId: string): Promise<string | null>;
+
   listUsers(opts?: {
     status?: UserStatus;
     /** #3340 — the packer-roster read filters by this. */

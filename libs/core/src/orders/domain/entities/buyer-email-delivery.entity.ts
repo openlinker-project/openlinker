@@ -24,6 +24,8 @@ export class BuyerEmailDelivery {
     public readonly outcome: BuyerEmailOutcome,
     public readonly suppressionReason: BuyerEmailSuppressionReason | null,
     public readonly recipient: string | null,
-    public readonly createdAt: Date
+    public readonly createdAt: Date,
+    /** The mailbox it was sent through (#4472); null when not sent or before #4472. */
+    public readonly mailboxId: string | null = null
   ) {}
 }

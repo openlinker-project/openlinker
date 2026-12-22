@@ -168,6 +168,8 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEST_ADDRESS_INVALID',
   /** This connection may not send that buyer email template. params: `templateKey`. */
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
+  /** #4472: the connection has no default mailbox to send the test from. */
+  'BUYER_EMAIL_NO_MAILBOX',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
   /**
@@ -186,6 +188,12 @@ export const ApiErrorCodeValues = [
   'BUYER_MESSAGES_ACCESS_MISSING',
   /** No buyer-message thread has this id. params: `threadId`. */
   'BUYER_MESSAGE_THREAD_NOT_FOUND',
+  /** #4472: no mailbox with this id. */
+  'MAILBOX_NOT_FOUND',
+  /** #4472: the mailbox still sends something, so it cannot be deleted. params: `mailboxId`; the body's `usage` lists what. */
+  'MAILBOX_IN_USE',
+  /** #4472: the calling user has no email address to send a mailbox test to. */
+  'MAILBOX_TEST_NO_RECIPIENT',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
   /** The pipeline summary's `to` is not after its `from`. */
@@ -357,6 +365,25 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_LABEL_NOT_READY',
   /** The carrier connection cannot generate handover protocols. params: `connectionId`. */
   'HANDOVER_PROTOCOL_UNSUPPORTED',
+  /** The courier handover does not exist or its carrier issued no protocol (#831). params: `handoverId`. */
+  'COURIER_HANDOVER_PROTOCOL_NOT_FOUND',
+  /** No such courier pickup (#831). params: `pickupId`. */
+  'COURIER_PICKUP_NOT_FOUND',
+  /** The parcels cannot be one courier visit (#831). params: `reason`. */
+  'PICKUP_BATCH_INVALID',
+  /** The carrier cannot call a booked pickup off (#831). params: `connectionId`. */
+  'PICKUP_CANCELLATION_UNSUPPORTED',
+  /** The carrier connection cannot book a courier (#831). params: `connectionId`. */
+  'PICKUP_SCHEDULING_UNSUPPORTED',
+  /** A parcel already has a live courier pickup (#831). params: `shipmentIds`. */
+  'SHIPMENT_ALREADY_IN_PICKUP',
+  /**
+   * A booking with no carrier answer cannot be sent again: the carrier may have it
+   * and does not dedupe a resend (#831). params: `pickupId`, `connectionId`.
+   */
+  'PICKUP_RETRY_UNSAFE',
+  /** The handover list's `until` is not after `since`, or too far from it (#831). params: `maxDays`. */
+  'COURIER_HANDOVER_RANGE_INVALID',
   /** The carrier rejected OpenLinker's stored credentials. params: `provider`, `connectionId` where known. */
   'SHIPPING_PROVIDER_AUTH_FAILED',
   /**
@@ -985,6 +1012,8 @@ export const ApiErrorCodeValues = [
   'mailer-unavailable',
   /** Document email refusal. */
   'send-failed',
+  /** #4472: the order's connection has no default mailbox to send a document email from. */
+  'no-mailbox',
   /** Stock correction refusal. */
   'no-inventory-master',
   /** Stock correction refusal. */

@@ -1,28 +1,20 @@
 /**
  * Buyer Emails Config Helpers (#3555)
  *
- * Pure reads and writes over the two places #3554 keeps buyer-email state:
- * the connection's `config.buyerEmails` (opt-in, per-template switch, sender)
- * and the seeded automation rule per template (subject, body). Mirrors the
- * backend's `readBuyerEmailsConfig` and channel rule so the page offers only
- * what the server would accept.
+ * Pure reads and writes over a buyer email's automation rule: since #4472 the
+ * rule holds everything about the email (subject, formatted body, per-channel
+ * senders, the on/off switch), and the connection holds only its default mailbox.
  *
  * @module apps/web/src/features/buyer-emails/lib
  */
 import {
   AUTOMATION_MERGE_FIELDS,
+  withChannelScope,
   type AutomationRule,
   type AutomationRuleWriteInput,
   type AutomationTrigger,
 } from '../../automation';
-import {
-  BUYER_EMAIL_TEMPLATE_VALUES,
-  MARKETPLACE_BUYER_EMAIL_TEMPLATES,
-  isBuyerEmailTemplate,
-  type BuyerEmailTemplate,
-  type BuyerEmailTemplateSettings,
-  type BuyerEmailsSettings,
-} from '../api/buyer-emails.types';
+import type { BuyerEmailTemplate } from '../api/buyer-emails.types';
 
 /** The automation trigger each template's seeded rule fires on. */
 export const BUYER_EMAIL_TEMPLATE_TRIGGER = {
@@ -41,44 +33,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Anything but an explicit `enabled: true` reads as off, as on the server. */
-export function readBuyerEmailsSettings(config: Record<string, unknown>): BuyerEmailsSettings {
-  const raw = config.buyerEmails;
-  const templates: BuyerEmailsSettings['templates'] = {};
-  if (isRecord(raw) && isRecord(raw.templates)) {
-    for (const [key, value] of Object.entries(raw.templates)) {
-      if (!isBuyerEmailTemplate(key) || !isRecord(value)) continue;
-      templates[key] = {
-        enabled: value.enabled === true,
-        ...(typeof value.fromAddress === 'string' ? { fromAddress: value.fromAddress } : {}),
-        ...(typeof value.replyTo === 'string' ? { replyTo: value.replyTo } : {}),
-      };
-    }
-  }
-  return { enabled: isRecord(raw) && raw.enabled === true, templates };
-}
-
-/** The connection config with `buyerEmails` replaced; every other key untouched. */
-export function withBuyerEmailsSettings(
-  config: Record<string, unknown>,
-  settings: BuyerEmailsSettings,
-): Record<string, unknown> {
-  return { ...config, buyerEmails: settings };
-}
-
-export function withTemplateSettings(
-  settings: BuyerEmailsSettings,
-  template: BuyerEmailTemplate,
-  next: BuyerEmailTemplateSettings,
-): BuyerEmailsSettings {
-  const cleaned: BuyerEmailTemplateSettings = {
-    enabled: next.enabled,
-    ...(next.fromAddress?.trim() ? { fromAddress: next.fromAddress.trim() } : {}),
-    ...(next.replyTo?.trim() ? { replyTo: next.replyTo.trim() } : {}),
-  };
-  return { ...settings, templates: { ...settings.templates, [template]: cleaned } };
-}
-
 export type BuyerEmailChannelKind = 'marketplace' | 'shop';
 
 /** `OfferManager` without `ProductMaster` is a marketplace - the server's rule, never `platformType`. */
@@ -86,17 +40,6 @@ export function channelKindOf(enabledCapabilities: readonly string[]): BuyerEmai
   return enabledCapabilities.includes('OfferManager') && !enabledCapabilities.includes('ProductMaster')
     ? 'marketplace'
     : 'shop';
-}
-
-export function isTemplateAllowed(
-  template: BuyerEmailTemplate,
-  kind: BuyerEmailChannelKind,
-): boolean {
-  return kind === 'shop' || MARKETPLACE_BUYER_EMAIL_TEMPLATES.includes(template);
-}
-
-export function templatesFor(kind: BuyerEmailChannelKind): readonly BuyerEmailTemplate[] {
-  return BUYER_EMAIL_TEMPLATE_VALUES.filter((template) => isTemplateAllowed(template, kind));
 }
 
 /** The `send-email` step of a buyer-email rule, if the rule is one. */
@@ -123,25 +66,58 @@ export function readRuleWording(rule: AutomationRule): { subject: string; body: 
   };
 }
 
+/** Everything the email editor edits on a rule (#4472). A text body reads `'text'`. */
+export interface BuyerEmailRuleContent {
+  subject: string;
+  body: string;
+  bodyFormat: 'text' | 'html';
+  senders: Record<string, string>;
+  /** #4472: the channels the email goes out on (`null`: every channel); absent keeps the rule's list. */
+  scope?: readonly string[] | null;
+}
+
+export function readRuleEmail(rule: AutomationRule): BuyerEmailRuleContent {
+  const step = buyerEmailStep(rule);
+  const senders = isRecord(step?.senders)
+    ? Object.fromEntries(
+        Object.entries(step.senders).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
+        ),
+      )
+    : {};
+  return {
+    ...readRuleWording(rule),
+    bodyFormat: step?.bodyFormat === 'html' ? 'html' : 'text',
+    senders,
+  };
+}
+
 /**
- * The rule's full replace with new wording. The step keeps every other field
- * (recipient, template marker) verbatim; `isActive` is set by the caller.
+ * The rule's full replace with the editor's content. The step keeps every other
+ * field (recipient, template marker) verbatim; empty `senders` drops the key.
  */
-export function withRuleWording(
+export function withRuleEmail(
   rule: AutomationRule,
-  wording: { subject: string; body: string },
+  content: BuyerEmailRuleContent,
   isActive: boolean,
 ): AutomationRuleWriteInput {
   return {
     name: rule.name,
     trigger: rule.trigger,
     triggerConfig: rule.triggerConfig,
-    conditions: rule.conditions,
-    actions: rule.actions.map((action) =>
-      isRecord(action) && action.action === 'send-email' && 'buyerEmailTemplate' in action
-        ? { ...action, subject: wording.subject, body: wording.body }
-        : action,
-    ),
+    conditions: content.scope === undefined ? rule.conditions : withChannelScope(rule.conditions, content.scope),
+    actions: rule.actions.map((action) => {
+      if (!(isRecord(action) && action.action === 'send-email' && 'buyerEmailTemplate' in action)) return action;
+      const next: Record<string, unknown> = {
+        ...action,
+        subject: content.subject,
+        body: content.body,
+        bodyFormat: content.bodyFormat,
+      };
+      if (Object.keys(content.senders).length > 0) next.senders = content.senders;
+      else delete next.senders;
+      return next;
+    }),
     isActive,
     effectiveFrom: rule.effectiveFrom,
     effectiveTo: rule.effectiveTo,

@@ -28,6 +28,7 @@ export interface RecordBuyerEmailSuppressionInput extends BuyerEmailSubject {
 
 export interface ClaimBuyerEmailSendInput extends BuyerEmailSubject {
   recipient: string | null;
+  mailboxId: string;
 }
 
 export interface BuyerEmailDeliveryRepositoryPort {

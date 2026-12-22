@@ -232,7 +232,11 @@ export interface DpdGenerateSpedLabelsResponse {
  * mapper so a later correction touches only these two files.
  */
 export interface DpdGenerateProtocolRequest {
-  session: DpdLabelSession;
+  /** Verified on the demo host 2026-12-15: the session sits under `protocolSearchParams`, and `policy` is required. */
+  protocolSearchParams: {
+    policy: 'STOP_ON_FIRST_ERROR' | 'IGNORE_ERRORS';
+    session: DpdLabelSession;
+  };
   outputDocFormat: DpdOutputDocFormat;
 }
 
