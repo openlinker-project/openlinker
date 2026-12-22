@@ -48,7 +48,7 @@ test.describe('RMA E7 returns list', () => {
     await rows.first().getByRole('checkbox').check();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Eksport CSV' }).click();
-    const csv = await readFile((await (await download).path()) as string, 'utf8');
+    const csv = await readFile((await (await download).path()), 'utf8');
     expect(csv).toContain('Numer,Produkt,Klient,Kanał,Co zrobić,Kwota,Waluta,Termin');
     expect(csv).toContain(BUYER);
 
