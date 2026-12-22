@@ -124,7 +124,7 @@ export function buildCreateShipmentInput(
   const receiver: AllegroShipmentParty = {
     name: resolveReceiverName(cmd.recipient),
     email: cmd.recipient.email,
-    phone: cmd.recipient.phone,
+    phone: toAllegroPhone(cmd.recipient.phone, address?.countryCode ?? 'PL'),
     ...(address
       ? {
           street: `${address.street} ${address.buildingNumber}`.trim(),
@@ -136,21 +136,10 @@ export function buildCreateShipmentInput(
     ...(cmd.paczkomatId ? { point: cmd.paczkomatId } : {}),
   };
 
-  const senderParty: AllegroShipmentParty = {
-    ...(sender.name ? { name: sender.name } : {}),
-    ...(sender.company ? { company: sender.company } : {}),
-    email: sender.email,
-    phone: sender.phone,
-    street: `${sender.address.street} ${sender.address.buildingNumber}`.trim(),
-    postalCode: sender.address.postCode,
-    city: sender.address.city,
-    countryCode: sender.address.countryCode,
-  };
-
   return {
     deliveryMethodId: cmd.deliveryMethodId,
     receiver,
-    sender: senderParty,
+    sender: toAllegroSenderParty(sender),
     referenceNumber: cmd.shipmentId,
     packages: [
       {
@@ -162,6 +151,39 @@ export function buildCreateShipmentInput(
       },
     ],
     labelFormat: ALLEGRO_SHIPMENT_LABEL_FORMAT,
+  };
+}
+
+/** Country calling codes for the markets Allegro Delivery serves. */
+const CALLING_CODE: Readonly<Record<string, string>> = { PL: '48', CZ: '420', SK: '421', HU: '36' };
+
+/**
+ * Allegro Delivery refuses a phone without the international prefix ("Numer
+ * telefonu musi zawierać prefiks międzynarodowy", sandbox 2026-12-15), and a
+ * shop or marketplace usually stores the bare national number. A number that
+ * already carries `+` or `00` is only cleaned; a bare one gets the prefix of
+ * the address's country. An unknown country is left as written.
+ */
+export function toAllegroPhone(raw: string, countryCode: string): string {
+  const compact = raw.replace(/[\s().-]/g, '');
+  if (compact.startsWith('+')) return compact;
+  if (compact.startsWith('00')) return `+${compact.slice(2)}`;
+  const code = CALLING_CODE[countryCode.toUpperCase()];
+  if (!code || !/^\d+$/.test(compact)) return raw;
+  return compact.startsWith(code) && compact.length > 9 ? `+${compact}` : `+${code}${compact}`;
+}
+
+/** The connection sender as an Allegro `AddressDto`; also the courier pickup address (#831). */
+export function toAllegroSenderParty(sender: AllegroSenderContact): AllegroShipmentParty {
+  return {
+    ...(sender.name ? { name: sender.name } : {}),
+    ...(sender.company ? { company: sender.company } : {}),
+    email: sender.email,
+    phone: toAllegroPhone(sender.phone, sender.address.countryCode),
+    street: `${sender.address.street} ${sender.address.buildingNumber}`.trim(),
+    postalCode: sender.address.postCode,
+    city: sender.address.city,
+    countryCode: sender.address.countryCode,
   };
 }
 

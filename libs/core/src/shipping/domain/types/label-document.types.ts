@@ -26,3 +26,11 @@ export interface LabelDocument {
   /** Raw label bytes, passed through unmodified from the provider. */
   body: Uint8Array;
 }
+
+/**
+ * One part of a handover protocol. A carrier that splits its protocol (DHL:
+ * one per label day) names each part; a single protocol has no label.
+ */
+export interface ProtocolDocument extends LabelDocument {
+  label: string | null;
+}

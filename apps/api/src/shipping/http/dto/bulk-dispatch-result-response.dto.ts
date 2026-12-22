@@ -48,6 +48,7 @@ export class PerOrderDispatchResultDto {
         true,
         null,
         resolveWaybillRelayThresholdFromEnv(),
+        null,
       );
     } else if (result.kind === 'failed') {
       dto.error = result.error;

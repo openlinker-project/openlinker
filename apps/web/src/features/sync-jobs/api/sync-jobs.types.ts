@@ -147,6 +147,7 @@ export const JOB_TYPE_VALUES = [
   'orders.export', // Orders CSV/XLSX export run (#3534) — the export dialog links here.
   'analytics.currency.recalculate', // Internal job — Data Coverage currency restatement (#2468).
   'shipping.shipment.notifyDispatched', // Tells the source marketplace a parcel left, with its waybill.
+  'shipping.courierPickup.statusPoll', // Re-reads a courier pickup the carrier has not answered yet (#831).
   'subiekt.bridge.reachabilitySweep', // Internal job — periodic Subiekt bridge probe (#3358).
   'order.paymentWriteback.push', // Tells one shop an order it holds as unpaid has been paid (#3963).
   'inventory.saleDecrement', // Internal job — lowers master stock once per routed order line.

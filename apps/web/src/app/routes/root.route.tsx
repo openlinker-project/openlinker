@@ -69,6 +69,7 @@ import { whatsNewRoute } from './whats-new.route';
 import { helpRoute } from './help.route';
 import { settingsRoute } from './settings.route';
 import { shipmentsRoute } from './shipments.route';
+import { courierHandoverRoute } from './courier-handover.route';
 import { usersRoute } from './users.route';
 import { webhookDeliveriesRoute } from './webhook-deliveries.route';
 
@@ -92,6 +93,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     customersRoute,
     listingsRoute,
     shipmentsRoute,
+    courierHandoverRoute,
     returnsRoute,
     fulfillmentRoute,
     assignPackingWorkLegacyRedirectRoute,

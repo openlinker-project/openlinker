@@ -51,6 +51,7 @@
     "connection": "Connection",
     "connections": "Connections",
     "costPrices": "Cost prices",
+    "courierHandover": "Courier pickup",
     "cursors": "Sync progress",
     "customer": "Customer",
     "customers": "Customers",
@@ -134,6 +135,7 @@
     "products": "Products",
     "sales": "Sales",
     "settings": "Settings",
+    "shipments": "Shipments",
     "start": "Start",
     "warehouse": "Warehouse & shipping"
   },

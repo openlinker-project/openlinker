@@ -34,6 +34,8 @@ export interface HandoverProtocolActionProps {
   connectionId: string;
   /** Used in the file name, e.g. "Furgonetka". */
   carrierLabel?: string;
+  /** One extra line under the description, e.g. which carriers issue a protocol. */
+  note?: string;
   readOnly?: boolean;
 }
 
@@ -46,7 +48,7 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function HandoverProtocolAction({ connectionId, carrierLabel, readOnly = false }: HandoverProtocolActionProps): ReactElement {
+export function HandoverProtocolAction({ connectionId, carrierLabel, note, readOnly = false }: HandoverProtocolActionProps): ReactElement {
   const copy = useMessages('shipments').handoverProtocol;
   const [open, setOpen] = useState(false);
   return (
@@ -54,6 +56,7 @@ export function HandoverProtocolAction({ connectionId, carrierLabel, readOnly = 
       <div>
         <strong>{copy.title}</strong>
         <p className="muted-text">{copy.description}</p>
+        {note ? <p className="muted-text">{note}</p> : null}
       </div>
       <ReadOnlyLock active={readOnly} message={demoReadOnlyActionMessage()}>
         <Button tone="secondary" disabled={readOnly} onClick={() => setOpen(true)}>

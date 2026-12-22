@@ -29,6 +29,7 @@ import {
   toShipmentReference,
   toShippingServiceOption,
   toTrackingSnapshot,
+  toReceiverIdentity,
 } from '../furgonetka-shipping.mapper';
 
 function fixture<T>(name: string): T {
@@ -100,6 +101,22 @@ describe('deriveFurgonetkaCommandUuid', () => {
     expect(deriveFurgonetkaCommandUuid('furgonetka-order:s2')).not.toBe(a);
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
+});
+
+describe('toReceiverIdentity', () => {
+  it.each(['Jan Kowalski', 'Łukasz Żółwiński', 'Anna Kowalska-Nowak', "Seán O'Brien", 'Jan K.'])(
+    'should send %s as the person, the way Furgonetka accepted it on the sandbox',
+    (name) => {
+      expect(toReceiverIdentity(name)).toEqual({ name });
+    },
+  );
+
+  it.each(['Sklep 24 Sp. z o.o.', 'Jan "Mały" Nowak', 'Jo Ko'])(
+    'should send %s as the company, which Furgonetka refuses as a person (notAlpha, notSizeMin)',
+    (name) => {
+      expect(toReceiverIdentity(name)).toEqual({ company: name });
+    },
+  );
 });
 
 describe('buildCreatePackageRequest', () => {

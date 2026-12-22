@@ -27,8 +27,10 @@ import {
   type FindPickupPointsQuery,
   type GenerateLabelCommand,
   type GenerateLabelResult,
+  type PickupBookingSnapshot,
   type PickupPoint,
   type PickupPointOpeningHours,
+  type PickupWindow,
   type ShipmentAddress,
   type ShipmentRecipient,
   type ShipmentStatus,
@@ -49,6 +51,8 @@ import type {
   FurgonetkaCreatePackageRequest,
   FurgonetkaPackage,
   FurgonetkaPartyRequest,
+  FurgonetkaPickupCommand,
+  FurgonetkaPickupDateProposalsResponse,
   FurgonetkaPoint,
   FurgonetkaPointsMapRequest,
   FurgonetkaTrackingEvent,
@@ -200,6 +204,23 @@ function recipientName(recipient: ShipmentRecipient): string {
   return recipient.name?.trim() || composed;
 }
 
+/**
+ * Furgonetka takes a receiver `name` of letters only (spaces, hyphens, dots
+ * and apostrophes allowed) and at least 6 characters, and refuses anything
+ * else with `notAlpha` / `notSizeMin`; `company` has no such rule, and `name`
+ * is required only when `company` is empty. A name that fails ("Sklep 24",
+ * "Jo Ko") is therefore sent as the company, so the label still carries it
+ * as written. Rules read off the sandbox `/packages/validate`, 2026-12-15.
+ */
+const FURGONETKA_PERSON_NAME = /^[\p{L}][\p{L} .'’-]*$/u;
+const FURGONETKA_PERSON_NAME_MIN = 6;
+
+export function toReceiverIdentity(name: string): { name: string } | { company: string } {
+  return FURGONETKA_PERSON_NAME.test(name) && name.length >= FURGONETKA_PERSON_NAME_MIN
+    ? { name }
+    : { company: name };
+}
+
 function toPickupParty(sender: FurgonetkaSenderAddress): FurgonetkaPartyRequest {
   return {
     name: sender.name ?? sender.company ?? '',
@@ -258,7 +279,7 @@ export function buildCreatePackageRequest(
   }
 
   const receiver: FurgonetkaPartyRequest = {
-    name: recipientName(cmd.recipient),
+    ...toReceiverIdentity(recipientName(cmd.recipient)),
     email: cmd.recipient.email,
     phone: cmd.recipient.phone,
     ...(address
@@ -473,4 +494,91 @@ export function toPickupPoint(point: FurgonetkaPoint): PickupPoint {
     pointType: isMachine ? PICKUP_POINT_TYPE.Automat : PICKUP_POINT_TYPE.PartnerPoint,
     ...(type.length > 0 ? { type } : {}),
   };
+}
+
+/** `YYYY-MM-DD HH:mm HH:mm`; Furgonetka may send `HH:mm:ss`, so times are cut to `HH:mm`. */
+export function pickupWindowKey(date: string, from: string, to: string): string {
+  return `${date} ${from.slice(0, 5)} ${to.slice(0, 5)}`;
+}
+
+function parsePickupWindowKey(key: string): PickupWindow {
+  const [date, from, to] = key.split(' ');
+  return { date, from, to };
+}
+
+/**
+ * The available proposals offered for EVERY package, keyed by
+ * `pickupWindowKey`, each with the hash the booking sends back ('' when the
+ * slot carried none). A slot without a date or times is dropped: a
+ * `PickupWindow` needs all three.
+ */
+export function toPickupProposalHashes(reply: FurgonetkaPickupDateProposalsResponse | null): Map<string, string> {
+  const groups = (reply?.packages ?? []).map((group) => {
+    const slots = new Map<string, string>();
+    for (const slot of group.proposals ?? []) {
+      if (slot.available === true && slot.date && slot.min_time && slot.max_time) {
+        slots.set(pickupWindowKey(slot.date, slot.min_time, slot.max_time), slot.hash ?? '');
+      }
+    }
+    return slots;
+  });
+  const [first, ...rest] = groups;
+  if (!first) {
+    return new Map();
+  }
+  return new Map([...first].filter(([key]) => rest.every((slots) => slots.has(key))));
+}
+
+export function toPickupWindows(hashes: Map<string, string>): PickupWindow[] {
+  return [...hashes.keys()].sort().map(parsePickupWindowKey);
+}
+
+/** The package ids a pickup command ordered, from either field Furgonetka fills. */
+function orderedPackageIds(command: FurgonetkaPickupCommand): string[] {
+  return [
+    ...new Set([
+      ...(command.successfully_ordered_packages ?? []).map(String),
+      ...(command.pickup_details ?? []).flatMap((d) => (d.package_ids ?? []).map(String)),
+    ]),
+  ];
+}
+
+/**
+ * A pickup command as the neutral booking. `pickup_details[].pickup_id` is the
+ * carrier's pickup number; a command not terminal yet is `requested`.
+ * `partial_success` books some packages: confirmed, with the others named as left out.
+ */
+export function toPickupBookingSnapshot(
+  uuid: string,
+  command: FurgonetkaPickupCommand,
+  window: PickupWindow | null,
+): PickupBookingSnapshot {
+  const ids = [
+    ...new Set((command.pickup_details ?? []).map((d) => d.pickup_id).filter((id): id is string => !!id)),
+  ];
+  const base = {
+    ref: { commandId: uuid, pickupId: ids[0] ?? null },
+    carrierPickupReference: ids.length > 0 ? ids.join(', ') : null,
+    window,
+    refusalReason: null,
+  };
+  switch (command.status) {
+    case 'successful':
+      return { ...base, status: 'confirmed' };
+    case 'partial_success':
+      // The courier comes for the packages Furgonetka ordered; the rest are
+      // named as left out, so they are never shown as covered (#831).
+      return {
+        ...base,
+        status: 'confirmed',
+        bookedProviderShipmentIds: orderedPackageIds(command),
+        refusalReason: command.errors?.length ? toCommandRejection(command, 'book the courier').message : null,
+      };
+    case 'error':
+      return { ...base, status: 'refused', refusalReason: toCommandRejection(command, 'book the courier').message };
+    case 'cancelled':
+      return { ...base, status: 'cancelled' };
+    default:
+      return { ...base, status: 'requested' };
+  }
 }

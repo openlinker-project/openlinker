@@ -68,7 +68,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(() => registry.assertFullLaneCoverage()).not.toThrow();
   });
 
-  it('should partition the 76 job types 20/43/5/8 per ADR-050 decision 1', () => {
+  it('should partition the 77 job types 21/43/5/8 per ADR-050 decision 1', () => {
     // 17: four of the SIX fulfilment job types are `realtime` by
     // cost-of-starvation. The other two, #2712's
     // `fulfillment.work.timeoutSweep` and #2728's
@@ -103,7 +103,11 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // is running, so it is the same outbound-half-of-a-sale profile as
     // `fulfillment.work.dispatch` rather than the paced reconcile its
     // `marketplace.shipment.statusSync` neighbour is.
-    expect(registry.getJobTypesByLane('realtime')).toHaveLength(20);
+    //
+    // #831's `shipping.courierPickup.statusPoll` follows a courier booking the
+    // carrier has not answered yet: the operator is waiting on a same-day
+    // courier, so it is a waited-on read, not a paced sweep.
+    expect(registry.getJobTypesByLane('realtime')).toHaveLength(21);
     // 27, and every one of the additions since the lane split shares one
     // profile: background catch-up work that enqueues no children, writes
     // locally, and whose lateness costs nobody a request — so `fan-out` (whose

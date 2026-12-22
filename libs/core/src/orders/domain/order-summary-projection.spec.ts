@@ -49,6 +49,8 @@ describe('buildOrderSummary', () => {
       orderNumber: 'ORD-001',
       firstItemName: 'Terra Wool Coat',
       firstItemImageUrl: 'https://example.com/coat.png',
+      firstItemVariantId: null,
+      firstItemProductId: null,
       itemCount: 1,
     });
   });
@@ -67,6 +69,8 @@ describe('buildOrderSummary', () => {
       orderNumber: 'ORD-002',
       firstItemName: 'First Item',
       firstItemImageUrl: null,
+      firstItemVariantId: null,
+      firstItemProductId: null,
       itemCount: 3,
     });
   });
@@ -80,7 +84,21 @@ describe('buildOrderSummary', () => {
       orderNumber: null,
       firstItemName: 'Terra Wool Coat',
       firstItemImageUrl: null,
+      firstItemVariantId: null,
+      firstItemProductId: null,
       itemCount: 1,
+    });
+  });
+
+  it('carries the first item\'s catalogue ids so a list row can show its picture', () => {
+    const record = buildRecord({
+      orderNumber: 'ORD-004',
+      items: [{ name: 'Kubek', variantId: 'ol_variant_1', productId: 'ol_product_1' }],
+    });
+
+    expect(buildOrderSummary(record)).toMatchObject({
+      firstItemVariantId: 'ol_variant_1',
+      firstItemProductId: 'ol_product_1',
     });
   });
 
@@ -91,6 +109,8 @@ describe('buildOrderSummary', () => {
       orderNumber: 'ORD-003',
       firstItemName: null,
       firstItemImageUrl: null,
+      firstItemVariantId: null,
+      firstItemProductId: null,
       itemCount: 1,
     });
   });

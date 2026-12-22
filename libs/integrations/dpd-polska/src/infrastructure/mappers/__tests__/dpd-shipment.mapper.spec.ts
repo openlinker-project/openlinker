@@ -527,8 +527,13 @@ describe('buildGenerateProtocolRequest', () => {
   it('should build a DOMESTIC PDF session listing every waybill as its own package', () => {
     const req = buildGenerateProtocolRequest(['WB1', 'WB2', 'WB3']);
     expect(req.outputDocFormat).toBe('PDF');
-    expect(req.session.type).toBe('DOMESTIC');
-    expect(req.session.packages?.map((p) => p.parcels[0].waybill)).toEqual(['WB1', 'WB2', 'WB3']);
+    expect(req.protocolSearchParams.policy).toBe('STOP_ON_FIRST_ERROR');
+    expect(req.protocolSearchParams.session.type).toBe('DOMESTIC');
+    expect(req.protocolSearchParams.session.packages?.map((p) => p.parcels[0].waybill)).toEqual([
+      'WB1',
+      'WB2',
+      'WB3',
+    ]);
   });
 });
 
