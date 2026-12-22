@@ -37,6 +37,58 @@ export interface ReturnCase {
   };
   /** The buyer's own words. */
   comment?: string;
+  /** The channel's own status word, e.g. a dispute. */
+  rawStatus?: string;
+  declinedAt?: string;
+  /** The thread the page shows, with the channel's reply deadline. */
+  thread?: {
+    deadline: string | null;
+    messages: { author: 'buyer' | 'seller'; text: string; at: string }[];
+  };
+}
+
+function thread(
+  c: ReturnCase,
+  orderId: string,
+  conn: string
+): { contact: Record<string, unknown>; thread: Record<string, unknown> } {
+  const contact = fixture('rma-detail-messages.json');
+  const tpl = fixture('rma-detail-thread.json');
+  const record = {
+    ...(tpl.record as Record<string, unknown>),
+    id: `thr-${c.slug}`,
+    kind: 'conversation',
+    externalThreadId: `conv-${c.slug}`,
+    internalOrderId: orderId,
+    connectionId: conn,
+    closed: false,
+    claimStatus: null,
+    claimReplyDeadlineAt: c.thread?.deadline ?? null,
+  };
+  return {
+    contact: {
+      ...contact,
+      internalOrderId: orderId,
+      capabilities: {
+        ...(contact.capabilities as Record<string, unknown>),
+        connectionId: conn,
+        connectionName: c.channel,
+        reply: 'message',
+      },
+      threads: [record],
+    },
+    thread: {
+      ...tpl,
+      record,
+      messages: (c.thread?.messages ?? []).map((m, i) => ({
+        externalMessageId: `m${i}`,
+        author: m.author,
+        text: m.text,
+        createdAt: m.at,
+        attachments: [],
+      })),
+    },
+  };
 }
 
 export async function openCase(page: Page, c: ReturnCase): Promise<void> {
@@ -53,10 +105,10 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
     externalReturnId: c.origin === 'operator_authored' ? null : c.number,
     internalOrderId: orderId,
     externalOrderId: c.orderNumber,
-    rawStatus: 'OPEN',
+    rawStatus: c.rawStatus ?? 'OPEN',
     openedAt: c.openedAt,
     authorizedAt: c.request ? null : c.openedAt,
-    declinedAt: null,
+    declinedAt: c.declinedAt ?? null,
     closedAt: null,
     sourceCancelledAt: c.cancelledAt ?? null,
     kind: c.complaint ? 'complaint' : 'return',
@@ -178,8 +230,17 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
   );
   await page.route(
     (url) => url.pathname.endsWith(`/v1/buyer-messages/orders/${orderId}`),
-    (route) => json(route, { message: 'none' }, 404)
+    (route) =>
+      c.thread
+        ? json(route, thread(c, orderId, conn).contact)
+        : json(route, { message: 'none' }, 404)
   );
+  if (c.thread) {
+    await page.route(
+      (url) => url.pathname.endsWith(`/v1/buyer-messages/threads/thr-${c.slug}`),
+      (route) => json(route, thread(c, orderId, conn).thread)
+    );
+  }
   await page.goto(`/returns/${id}`);
   await page.locator('.rv-page').waitFor();
   await page.waitForLoadState('networkidle');
@@ -323,6 +384,45 @@ export const CASES = {
       customerWants: 'repair',
       itemReturn: 'free_label',
       itemReturnAt: '2026-12-16T09:00:00.000Z',
+    },
+  },
+  dispute: {
+    slug: 'a4502',
+    number: 'A-4502-Z1',
+    orderNumber: 'A-4502',
+    channel: 'Allegro',
+    buyer: 'Marta Lis',
+    openedAt: '2026-12-12T09:00:00.000Z',
+    line: {
+      name: 'Plecak miejski 20 l, grafitowy',
+      sku: 'OL-BAG-20',
+      image: 'p-shirt',
+      price: 249,
+      qty: 1,
+    },
+    received: 1,
+    receivedAt: '2026-12-16T09:00:00.000Z',
+    rawStatus: 'DISPUTE',
+    declinedAt: '2026-12-17T09:00:00.000Z',
+    thread: {
+      deadline: '2026-12-23T09:00:00.000Z',
+      messages: [
+        {
+          author: 'buyer',
+          text: 'Odmówiliście zwrotu, a plecak był nieużywany. Proszę o zwrot 249,00 zł.',
+          at: '2026-12-18T09:05:00.000Z',
+        },
+        {
+          author: 'seller',
+          text: 'Plecak ma przetarcie na dnie, zdjęcia w załączniku.',
+          at: '2026-12-18T13:30:00.000Z',
+        },
+        {
+          author: 'buyer',
+          text: 'Przetarcie było już przy odbiorze. Zgłaszam to do Allegro.',
+          at: '2026-12-20T07:47:00.000Z',
+        },
+      ],
     },
   },
 } as const satisfies Record<string, ReturnCase>;

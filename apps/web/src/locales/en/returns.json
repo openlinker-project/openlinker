@@ -472,6 +472,13 @@
   },
   "messages": {
     "buyer": "Buyer",
+    "dispute": {
+      "after": "After {date} {channel} decides.",
+      "due": "by {date}, in {days} days",
+      "dueToday": "by {date}, today",
+      "send": "Send reply",
+      "title": "Reply in the discussion"
+    },
     "empty": "No messages.",
     "loading": "Loading messages",
     "older": "Show older ({count})",
@@ -675,6 +682,7 @@
       "correctionSent": "{date}, sent by e-mail",
       "declined": "Refund refused",
       "details": "Details and history",
+      "dispute": "Discussion",
       "money": "Refund",
       "moneyDone": "{date}, {amount}",
       "now": "Now",

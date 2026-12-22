@@ -224,36 +224,34 @@ export function DisputeDetail({ go }: { go: Go }): ReactElement {
     <div className="rv">
       <PageHead back={back(go)} title="Zwrot #A-4502-Z1" sub={<>Marta Lis, zamówienie <a className="rv-link" href="#po-zmianie">#A-4502</a> z Allegro</>} />
       <div className="rv-page">
-        <section className="rv-card rv-now rv-page__main" aria-labelledby="rv-disp-title">
+        <div className="rv-page__main">
+        <section className="rv-card rv-now" aria-labelledby="rv-disp-title">
           <header className="rv-now__head">
             <h2 id="rv-disp-title">Odpowiedz w dyskusji <NewPin n={9} /></h2>
-            <span className="rv-due rv-due--urgent">do 22.12, za 1 dzień</span>
+            <span className="rv-due rv-due--urgent">do 23.12, za 2 dni</span>
           </header>
-          <p className="rv-after-line">Po 22.12 decyzję podejmuje Allegro.</p>
+          <p className="rv-after-line">Po 23.12 decyzję podejmuje Allegro.</p>
           <ol className="rv-thread rv-thread--wide">
-            <li><small>Marta Lis, 18.12, 10:05</small><p>Odmówiliście zwrotu, a plecak był nieużywany. Proszę o zwrot 249,00 zł.</p></li>
-            <li data-mine><small>Ty, 18.12, 14:30</small><p>Plecak ma przetarcie na dnie, zdjęcia w załączniku.</p></li>
-            <li><small>Marta Lis, 20.12, 08:47</small><p>Przetarcie było już przy odbiorze. Zgłaszam to do Allegro.</p></li>
+            <li><small>Kupujący, 18.12</small><p>Odmówiliście zwrotu, a plecak był nieużywany. Proszę o zwrot 249,00 zł.</p></li>
+            <li data-mine><small>Ty, 18.12</small><p>Plecak ma przetarcie na dnie, zdjęcia w załączniku.</p></li>
+            <li><small>Kupujący, 20.12</small><p>Przetarcie było już przy odbiorze. Zgłaszam to do Allegro.</p></li>
           </ol>
           <label className="rv-field">
             <span>Odpowiedź</span>
             <Textarea rows={3} placeholder="Odpowiedź" />
           </label>
-          <footer className="rv-now__foot">
-            <button type="button" className="rv-link rv-link--quiet">Dołącz zdjęcia (3 z przyjęcia)</button>
-            <div className="rv-actions">
-              <Button tone="ghost">Zaproponuj część kwoty</Button>
-              <Button tone="primary">Wyślij odpowiedź</Button>
-            </div>
+          <footer className="rv-now__foot rv-now__foot--end">
+            <Button tone="primary" disabled>Wyślij odpowiedź</Button>
           </footer>
         </section>
+        </div>
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
             <h2>Przebieg</h2>
             <Steps items={[
               { label: 'Zgłoszony', meta: '12.12, pobrany z Allegro', state: 'done' },
-              { label: 'Paczka przyjęta', meta: '16.12, do decyzji, przetarcie na dnie', state: 'done' },
-              { label: 'Odmowa zwrotu', meta: '17.12, towar używany', state: 'done' },
+              { label: 'Paczka przyjęta', meta: '16.12', state: 'done' },
+              { label: 'Odmowa zwrotu', meta: '17.12', state: 'done' },
               { label: 'Dyskusja', meta: 'Teraz', state: 'now' },
             ]} />
           </section>

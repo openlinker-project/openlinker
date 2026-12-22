@@ -79,6 +79,9 @@ export function ReturnDetailView(props: Props): ReactElement {
   const channel = view?.channelName ?? copy.channelUnknown;
   const number = view?.displayNumber ?? detail.externalReturnId ?? detail.id;
   const isComplaint = detail.kind === 'complaint';
+  // The buyer escalated: the channel's own status word says so, the same test
+  // the list's "W sporze" tab uses (#4624 E4).
+  const inDispute = /DISPUT/i.test(detail.rawStatus ?? '');
   const title = interpolate(isComplaint ? copy.titleComplaint : card === 'request' ? copy.titleRequest : copy.title, { number });
 
   return (
@@ -107,7 +110,15 @@ export function ReturnDetailView(props: Props): ReactElement {
       </header>
       <div className="rv-page">
         <div className="rv-page__main">
-          {isComplaint ? (
+          {inDispute && detail.internalOrderId !== null ? (
+            <ReturnMessagesCard
+              variant="dispute"
+              internalOrderId={detail.internalOrderId}
+              externalReturnId={detail.externalReturnId}
+              channel={channel}
+              canWrite={props.canWrite}
+            />
+          ) : isComplaint ? (
             <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? detail.orderCurrency ?? null} canWrite={props.canWrite} />
           ) : (
             <NowCard {...props} summary={`${title}, ${channel}`} card={card} channel={channel} />
@@ -129,12 +140,12 @@ export function ReturnDetailView(props: Props): ReactElement {
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
             <h2>{copy.steps.title}</h2>
-            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps(props, card, channel, copy)} />
+            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps(props, card, channel, copy, inDispute)} />
             <button type="button" className="rv-link rv-link--quiet" onClick={props.onOpenDetails}>
               {copy.steps.details}
             </button>
           </section>
-          {detail.internalOrderId !== null ? (
+          {detail.internalOrderId !== null && !inDispute ? (
             <ReturnMessagesCard
               internalOrderId={detail.internalOrderId}
               externalReturnId={detail.externalReturnId}
@@ -584,6 +595,7 @@ function buildSteps(
   card: ReturnType<typeof deriveReturnNowCard>,
   channel: string,
   copy: ReturnType<typeof useMessages<'returns'>>['page2'],
+  inDispute = false,
 ): Step[] {
   const { detail, correction } = props;
   const s = copy.steps;
@@ -602,7 +614,15 @@ function buildSteps(
     return [...steps, { label: interpolate(s.cancelled, { channel }), meta: formatDayMonth(detail.sourceCancelledAt ?? opened), state: 'done' }];
   }
   if (card === 'declined') {
-    return [...steps, { label: s.declined, meta: formatDayMonth(detail.declinedAt ?? opened), state: 'done' }];
+    const declined: Step = { label: s.declined, meta: formatDayMonth(detail.declinedAt ?? opened), state: 'done' };
+    if (!inDispute) return [...steps, declined];
+    const arrived = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+    return [
+      ...steps,
+      ...(arrived !== null ? [{ label: s.parcel, meta: formatDayMonth(arrived), state: 'done' } satisfies Step] : []),
+      declined,
+      { label: s.dispute, meta: s.now, state: 'now' },
+    ];
   }
   if (card === 'request') {
     return [

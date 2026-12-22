@@ -202,7 +202,12 @@ export const RMA_STATES: readonly RmaState[] = [
       await page.getByRole('dialog').waitFor();
     },
   },
-  { id: 'detail-dispute', label: 'Zwrot: w sporze', phase: 'E4' },
+  {
+    id: 'detail-dispute',
+    label: 'Zwrot: w sporze',
+    phase: 'E4',
+    open: (page) => openCase(page, CASES.dispute),
+  },
   {
     id: 'detail-done',
     label: 'Zwrot: zamknięty',

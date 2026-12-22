@@ -23,9 +23,18 @@ interface Props {
   externalReturnId: string | null;
   channel: string;
   canWrite: boolean;
+  /**
+   * `dispute` puts the thread in the main column as the thing to do (#4624 E4):
+   * the buyer escalated a refused return and the channel waits for an answer.
+   */
+  variant?: 'aside' | 'dispute';
+  /** Fixed clock for the deadline, for tests. */
+  now?: Date;
 }
 
-export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel, canWrite }: Props): ReactElement | null {
+const DAY_MS = 86_400_000;
+
+export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel, canWrite, variant = 'aside', now = new Date() }: Props): ReactElement | null {
   const copy = useMessages('returns').messages;
   const { showToast } = useToast();
   const contact = useOrderBuyerContactQuery(internalOrderId);
@@ -46,6 +55,60 @@ export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel,
   const messages = every.slice(hidden);
   const who = (author: string): string =>
     author === 'seller' ? copy.you : author === 'system' ? interpolate(copy.system, { channel }) : copy.buyer;
+
+  const send = (): void =>
+    reply.mutate(
+      { text: text.trim(), files: [] },
+      {
+        onSuccess: () => setText(''),
+        onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+      },
+    );
+
+  if (variant === 'dispute') {
+    const deadline = thread.claimReplyDeadlineAt;
+    const left = deadline ? Math.ceil((new Date(deadline).getTime() - now.getTime()) / DAY_MS) : null;
+    return (
+      <section className="rv-card rv-now" aria-labelledby="rv-disp-t">
+        <header className="rv-now__head">
+          <h2 id="rv-disp-t">{copy.dispute.title}</h2>
+          {deadline && left !== null ? (
+            <span className={left <= 3 ? 'rv-due rv-due--urgent' : 'rv-due'}>
+              {interpolate(left > 0 ? copy.dispute.due : copy.dispute.dueToday, { date: formatDayMonth(deadline), days: String(left) })}
+            </span>
+          ) : null}
+        </header>
+        {deadline ? <p className="rv-after-line">{interpolate(copy.dispute.after, { date: formatDayMonth(deadline), channel })}</p> : null}
+        {every.length > 0 ? (
+          <ol className="rv-thread rv-thread--wide">
+            {every.map((m) => (
+              <li key={m.externalMessageId} data-mine={m.author === 'seller' || undefined}>
+                <small>
+                  {who(m.author)}, {formatDayMonth(m.createdAt)}
+                </small>
+                <p>{m.text}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="rv-muted">{opened.isPending ? copy.loading : copy.empty}</p>
+        )}
+        {canReply ? (
+          <>
+            <label className="rv-field">
+              <span>{copy.reply}</span>
+              <Textarea rows={3} placeholder={copy.reply} value={text} onChange={(e) => setText(e.target.value)} />
+            </label>
+            <footer className="rv-now__foot rv-now__foot--end">
+              <Button tone="primary" disabled={!text.trim() || reply.isPending} onClick={send}>
+                {copy.dispute.send}
+              </Button>
+            </footer>
+          </>
+        ) : null}
+      </section>
+    );
+  }
 
   return (
     <section className="rv-card rv-side">
@@ -79,15 +142,7 @@ export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel,
             <Button
               tone="secondary"
               disabled={!text.trim() || reply.isPending}
-              onClick={() =>
-                reply.mutate(
-                  { text: text.trim(), files: [] },
-                  {
-                    onSuccess: () => setText(''),
-                    onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
-                  },
-                )
-              }
+              onClick={send}
             >
               {copy.send}
             </Button>

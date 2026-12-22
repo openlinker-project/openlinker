@@ -478,6 +478,13 @@
   },
   "messages": {
     "buyer": "Kupujący",
+    "dispute": {
+      "after": "Po {date} decyzję podejmuje {channel}.",
+      "due": "do {date}, za {days} dni",
+      "dueToday": "do {date}, dziś",
+      "send": "Wyślij odpowiedź",
+      "title": "Odpowiedz w dyskusji"
+    },
     "empty": "Brak wiadomości.",
     "loading": "Wczytuję wiadomości",
     "older": "Pokaż starsze ({count})",
@@ -681,6 +688,7 @@
       "correctionSent": "{date}, wysłana e-mailem",
       "declined": "Odmowa zwrotu",
       "details": "Szczegóły i historia",
+      "dispute": "Dyskusja",
       "money": "Zwrot pieniędzy",
       "moneyDone": "{date}, {amount}",
       "now": "Teraz",
