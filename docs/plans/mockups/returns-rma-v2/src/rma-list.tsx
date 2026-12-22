@@ -112,7 +112,7 @@ function Row({ r, go, on, toggle }: { r: ListRow; go: Go; on: boolean; toggle: (
           <Thumb src={r.img} />
           <span className="rv-who__text">
             <b>{r.product}{r.more ? <span className="rv-muted"> +{r.more}</span> : null}</b>
-            <small><span className="rv-mono">#{r.id}</span><span>{r.buyer}</span>{r.kind === 'Reklamacja' ? <span>reklamacja</span> : null}</small>
+            <small><span className="rv-mono">#{r.id}</span>{r.buyer ? <span>{r.buyer}</span> : null}{r.kind === 'Reklamacja' ? <span>reklamacja</span> : null}</small>
           </span>
         </span>
       </td>

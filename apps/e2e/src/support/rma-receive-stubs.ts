@@ -103,10 +103,17 @@ const QUEUE = [
     number: 'A-4471-Z1',
     platform: 'Allegro',
     buyer: 'Anna Kowalska',
-    comment: 'Koszulka jest za mała, zamówię rozmiar L. Mydła wracają, bo w zestawie było jedno różane, a mam uczulenie.',
+    comment:
+      'Koszulka jest za mała, zamówię rozmiar L. Mydła wracają, bo w zestawie było jedno różane, a mam uczulenie.',
     opened: '2026-12-10T09:00:00Z',
     lines: [
-      { id: 'u1', name: 'Koszulka Adidas Essentials, szara, M', sku: 'OL-ADIDAS-IA4845', ean: '4066746201234', product: 'p-shirt' },
+      {
+        id: 'u1',
+        name: 'Koszulka Adidas Essentials, szara, M',
+        sku: 'OL-ADIDAS-IA4845',
+        ean: '4066746201234',
+        product: 'p-shirt',
+      },
       {
         id: 'set',
         name: 'Zestaw mydeł, 3 sztuki',
@@ -114,9 +121,27 @@ const QUEUE = [
         ean: '5901234000004',
         product: 'p-soap',
         components: [
-          { variantId: 'v-soap', name: 'Mydło naturalne, klasyczne', sku: 'OL-SOAP-NATURAL', ean: '5901234000011', product: 'p-soap' },
-          { variantId: 'v-lav', name: 'Mydło naturalne, lawendowe', sku: 'OL-SOAP-NATURAL-LAV', ean: '5901234000028', product: 'p-soap-lav' },
-          { variantId: 'v-rose', name: 'Mydło naturalne, różane', sku: 'OL-SOAP-NATURAL-ROSE', ean: '5901234000035', product: 'p-soap-rose' },
+          {
+            variantId: 'v-soap',
+            name: 'Mydło naturalne, klasyczne',
+            sku: 'OL-SOAP-NATURAL',
+            ean: '5901234000011',
+            product: 'p-soap',
+          },
+          {
+            variantId: 'v-lav',
+            name: 'Mydło naturalne, lawendowe',
+            sku: 'OL-SOAP-NATURAL-LAV',
+            ean: '5901234000028',
+            product: 'p-soap-lav',
+          },
+          {
+            variantId: 'v-rose',
+            name: 'Mydło naturalne, różane',
+            sku: 'OL-SOAP-NATURAL-ROSE',
+            ean: '5901234000035',
+            product: 'p-soap-rose',
+          },
         ],
       },
     ],
@@ -128,7 +153,15 @@ const QUEUE = [
     buyer: 'Piotr Zieliński',
     comment: null,
     opened: '2026-12-09T09:00:00Z',
-    lines: [{ id: 'c1', name: 'Wiertarko-wkrętarka Bosch GSR 12V-15', sku: 'OL-BOSCH-GSR12V15', ean: '3165140871234', product: 'p-drill' }],
+    lines: [
+      {
+        id: 'c1',
+        name: 'Wiertarko-wkrętarka Bosch GSR 12V-15',
+        sku: 'OL-BOSCH-GSR12V15',
+        ean: '3165140871234',
+        product: 'p-drill',
+      },
+    ],
   }),
   parcel({
     id: 'ret-s1120',
@@ -137,7 +170,15 @@ const QUEUE = [
     buyer: 'Ola Nowak',
     comment: null,
     opened: '2026-12-11T09:00:00Z',
-    lines: [{ id: 'x1', name: 'Koszulka Adidas Essentials, szara, M', sku: 'OL-ADIDAS-IA4845-M', ean: '4066746201234', product: 'p-shirt' }],
+    lines: [
+      {
+        id: 'x1',
+        name: 'Koszulka Adidas Essentials, szara, M',
+        sku: 'OL-ADIDAS-IA4845-M',
+        ean: '4066746201234',
+        product: 'p-shirt',
+      },
+    ],
   }),
   parcel({
     id: RECEIVE_STUB_IDS.mug,
@@ -146,7 +187,17 @@ const QUEUE = [
     buyer: 'Kamil Wrona',
     comment: 'Kubki są mniejsze, niż wyglądały na zdjęciu.',
     opened: '2026-12-14T09:00:00Z',
-    lines: [{ id: 'g1', name: 'Kubek emaliowany 300 ml, biały', sku: 'OL-MUG-LIN-300', ean: '5907001230045', product: 'p-mug', advised: 2, ordered: 10 }],
+    lines: [
+      {
+        id: 'g1',
+        name: 'Kubek emaliowany 300 ml, biały',
+        sku: 'OL-MUG-LIN-300',
+        ean: '5907001230045',
+        product: 'p-mug',
+        advised: 2,
+        ordered: 10,
+      },
+    ],
   }),
   parcel({
     id: 'ret-sh2210',
@@ -155,7 +206,15 @@ const QUEUE = [
     buyer: 'Tomasz Nowicki',
     comment: null,
     opened: '2026-12-12T09:00:00Z',
-    lines: [{ id: 'k1', name: 'Aparat Canon PowerShot SX740 HS', sku: 'OL-CANON-SX740LE', ean: '4549292123456', product: 'p-canon' }],
+    lines: [
+      {
+        id: 'k1',
+        name: 'Aparat Canon PowerShot SX740 HS',
+        sku: 'OL-CANON-SX740LE',
+        ean: '4549292123456',
+        product: 'p-canon',
+      },
+    ],
   }),
 ];
 
@@ -169,11 +228,20 @@ export async function stubReceiveReads(page: Page): Promise<void> {
     const hit = QUEUE.find((p) => p.returnId === id);
     return hit ? json(route, hit) : route.fulfill({ status: 404, body: '{}' });
   });
+  await stubProductImages(page);
+}
+
+/** Product pictures by mockup product key (`/products/p-shirt/images/0`), from the committed bundle. */
+export async function stubProductImages(page: Page): Promise<void> {
   await page.route('**/v1/products/*/images/0', (route) => {
     const product = new URL(route.request().url()).pathname.split('/').at(-3) ?? '';
     const file = IMAGE[product];
     return file
-      ? route.fulfill({ status: 200, contentType: 'image/jpeg', body: readFileSync(resolve(PRODUCTS, file)) })
+      ? route.fulfill({
+          status: 200,
+          contentType: 'image/jpeg',
+          body: readFileSync(resolve(PRODUCTS, file)),
+        })
       : route.fulfill({ status: 404, body: '' });
   });
 }

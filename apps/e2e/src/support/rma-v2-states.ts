@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
+import { openList, openReport, openRules } from './rma-list-stubs';
 
 export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
 
@@ -41,19 +42,39 @@ export interface RmaState {
  * meanwhile - it lists what the close writes and nothing it does not.
  */
 export const RMA_STATES: readonly RmaState[] = [
-  { id: 'list', label: 'Lista', phase: 'E7' },
-  { id: 'list-loading', label: 'Lista: wczytywanie', phase: 'E7' },
-  { id: 'list-empty', label: 'Lista: pusta', phase: 'E7' },
-  { id: 'list-error', label: 'Lista: błąd', phase: 'E7' },
-  { id: 'list-selected', label: 'Lista: zaznaczone', phase: 'E7' },
+  { id: 'list', label: 'Lista', phase: 'E7', open: (page) => openList(page, 'ready') },
+  {
+    id: 'list-loading',
+    label: 'Lista: wczytywanie',
+    phase: 'E7',
+    open: (page) => openList(page, 'loading'),
+  },
+  { id: 'list-empty', label: 'Lista: pusta', phase: 'E7', open: (page) => openList(page, 'empty') },
+  { id: 'list-error', label: 'Lista: błąd', phase: 'E7', open: (page) => openList(page, 'error') },
+  {
+    id: 'list-selected',
+    label: 'Lista: zaznaczone',
+    phase: 'E7',
+    open: (page) => openList(page, 'ready', ['A-4471-Z1', 'E-2291-Z1']),
+  },
   { id: 'create', label: 'Nowy zwrot', phase: 'E5' },
-  { id: 'rules', label: 'Reguły', phase: 'E7' },
-  { id: 'report', label: 'Raport powodów', phase: 'E7' },
+  { id: 'rules', label: 'Reguły', phase: 'E7', open: (page) => openRules(page) },
+  { id: 'report', label: 'Raport powodów', phase: 'E7', open: (page) => openReport(page) },
   { id: 'receive-scan', label: 'Przyjęcie: skan', phase: 'E3', open: (page) => openReceive(page) },
-  { id: 'receive-item', label: 'Przyjęcie: zwrot', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.main) },
+  {
+    id: 'receive-item',
+    label: 'Przyjęcie: zwrot',
+    phase: 'E3',
+    open: (page) => openReceive(page, RECEIVE_STUB_IDS.main),
+  },
   { id: 'receive-complaint', label: 'Przyjęcie: reklamacja', phase: 'E4' },
   { id: 'receive-exchange', label: 'Przyjęcie: wymiana', phase: 'E5' },
-  { id: 'receive-qty', label: 'Przyjęcie: 2 sztuki', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.mug) },
+  {
+    id: 'receive-qty',
+    label: 'Przyjęcie: 2 sztuki',
+    phase: 'E3',
+    open: (page) => openReceive(page, RECEIVE_STUB_IDS.mug),
+  },
   {
     id: 'receive-over',
     label: 'Przyjęcie: więcej niż zgłoszono',
@@ -65,7 +86,11 @@ export const RMA_STATES: readonly RmaState[] = [
   },
   { id: 'receive-over-done-add', label: 'Nadwyżka: paczka sprawdzona, dopisz', phase: 'E7' },
   { id: 'receive-over-done-back', label: 'Nadwyżka: paczka sprawdzona, odeślij', phase: 'E7' },
-  { id: 'receive-over-done-hold', label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia', phase: 'E7' },
+  {
+    id: 'receive-over-done-hold',
+    label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia',
+    phase: 'E7',
+  },
   { id: 'detail-over-hold', label: 'Nadwyżka: decyzja na stronie zwrotu', phase: 'E2' },
   { id: 'detail-over-add', label: 'Nadwyżka: dopisana, zwrot 3 szt.', phase: 'E2' },
   { id: 'detail-over-back', label: 'Nadwyżka: etykieta do kupującego', phase: 'E5' },
@@ -96,5 +121,4 @@ export const RMA_STATES: readonly RmaState[] = [
 /** The region compared in both renderers: the page body inside the real app shell. */
 export const RMA_COMPARE_REGION = 'main.shell-content';
 
-/** The mockup's notion of "now" (relative deadlines such as "za 2 dni" are computed from it). */
-export const RMA_MOCKUP_NOW = '2026-12-21T10:00:00Z';
+export { RMA_MOCKUP_NOW } from './rma-v2-constants';

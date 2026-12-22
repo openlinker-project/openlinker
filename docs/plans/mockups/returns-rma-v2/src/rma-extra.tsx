@@ -10,8 +10,8 @@ const back = (go: Go) => ({ label: 'Zwroty i reklamacje', onClick: () => go('lis
 
 const RULES = [
   { id: 'r1', when: 'Dociera zwrot', then: 'Wyślij e-mail', on: true, used: 'Ostatnio 2 godziny temu' },
-  { id: 'r2', when: 'Zwrócony towar zostaje obsłużony, Allegro', then: 'Powiadom kanał sprzedaży', on: true, used: 'Ostatnio wczoraj' },
-  { id: 'r3', when: 'Zwrócony towar zostaje obsłużony, kwota od 300,00 PLN', then: 'Wyślij e-mail', on: false, used: 'Wyłączona' },
+  { id: 'r2', when: 'Zwrócony towar zostaje obsłużony, z Allegro', then: 'Powiadom kanał sprzedaży', on: true, used: 'Ostatnio wczoraj' },
+  { id: 'r3', when: 'Zwrócony towar zostaje obsłużony, co najmniej 300,00 PLN', then: 'Wyślij e-mail', on: false, used: 'Wyłączona' },
 ];
 
 export function RulesDialog({ go }: { go: Go }): ReactElement {
@@ -43,9 +43,9 @@ export function RulesDialog({ go }: { go: Go }): ReactElement {
 }
 
 const TOP = [
-  { name: 'Koszulka Adidas Essentials', img: 'products/OL-ADIDAS-IA4845.jpg', returns: 12, rate: '8,1%', reason: 'Rozmiar nie pasuje' },
-  { name: 'Kubek emaliowany 300 ml', img: 'products/OL-MUG-LIN-300.jpg', returns: 7, rate: '4,4%', reason: 'Uszkodzony w transporcie' },
-  { name: 'Wiertarko-wkrętarka Bosch GSR 12V-15', img: 'products/OL-BOSCH-GSR12V15.jpg', returns: 4, rate: '2,9%', reason: 'Wada produktu' },
+  { name: 'Koszulka Adidas Essentials', img: 'products/OL-ADIDAS-IA4845.jpg', returns: 12, rate: '8,1%', reason: 'Kupujący zmienił zdanie' },
+  { name: 'Kubek emaliowany 300 ml', img: 'products/OL-MUG-LIN-300.jpg', returns: 7, rate: '4,4%', reason: 'Towar był wadliwy' },
+  { name: 'Wiertarko-wkrętarka Bosch GSR 12V-15', img: 'products/OL-BOSCH-GSR12V15.jpg', returns: 4, rate: '2,9%', reason: 'Towar był wadliwy' },
 ];
 
 export function ReasonsReport({ go }: { go: Go }): ReactElement {
@@ -62,7 +62,7 @@ export function ReasonsReport({ go }: { go: Go }): ReactElement {
             {REASON_CODES.map((r) => (
               <li key={r.label}>
                 <span className="rv-bars__label">{r.label}</span>
-                <span className="rv-bars__track" aria-hidden="true"><i style={{ transform: `scaleX(${r.share / 40})` }} /></span>
+                <span className="rv-bars__track" aria-hidden="true"><i style={{ transform: `scaleX(${r.share / 44})` }} /></span>
                 <span className="rv-bars__n">{r.share}%</span>
               </li>
             ))}

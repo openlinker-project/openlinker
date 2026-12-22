@@ -22,17 +22,20 @@ export interface ListRow {
   to?: string;
 }
 
+// The "next step" and deadline wording is the app's own (#4624 E7 pixel pass):
+// the list derives it from the return's data, so the mockup shows only steps the
+// app can tell. Past 7 days a deadline reads as a date.
 export const LIST: ListRow[] = [
-  { id: 'A-4471-Z1', product: 'Koszulka Adidas Essentials, M', more: 1, img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Anna Kowalska', kind: 'Zwrot', channel: 'Allegro', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '178,32 zł', due: 'za 2 dni', dueTone: 'urgent', after: 'potem zwrot automatyczny', tab: 'todo' },
+  { id: 'A-4471-Z1', product: 'Koszulka Adidas Essentials, M', more: 1, img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Anna Kowalska', kind: 'Zwrot', channel: 'Allegro', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '178,32 zł', due: 'za 2 dni', dueTone: 'urgent', tab: 'todo' },
   { id: 'S-1088-R1', product: 'Kurtka zimowa Helly Hansen, L', buyer: 'Piotr Zieliński', kind: 'Reklamacja', channel: 'Shoper', next: 'Podejmij decyzję', nextTone: 'normal', amount: '459,00 zł', due: 'za 3 dni', dueTone: 'normal', after: 'potem uznana', tab: 'todo' },
-  { id: 'E-2291-Z1', product: 'Kubek emaliowany 300 ml', more: 1, img: 'products/OL-MUG-LIN-300.jpg', buyer: 'Kamil Wrona', kind: 'Zwrot', channel: 'Erli', next: 'Zdecyduj o nadwyżce, 1 szt.', nextTone: 'normal', amount: '29,98 zł', due: '28.12', dueTone: 'normal', tab: 'todo', to: 'detail-over-hold' },
-  { id: 'W-5530-R1', product: 'Wiertarko-wkrętarka Bosch GSR 12V-15', img: 'products/OL-BOSCH-GSR12V15.jpg', buyer: 'Ewa Dąbrowska', kind: 'Reklamacja', channel: 'WooCommerce', next: 'PayU nie potwierdziło zwrotu', nextTone: 'problem', amount: '499,00 zł', due: '30.12', dueTone: 'normal', after: 'potem uznana', tab: 'todo' },
-  { id: 'AZ-8812-Z1', product: 'Aparat Canon PowerShot SX740 HS', img: 'products/OL-CANON-SX740LE.jpg', buyer: 'Tomasz Nowicki', kind: 'Zwrot', channel: 'Amazon', next: 'Wystaw korektę faktury', nextTone: 'normal', amount: '1 449,00 zł', due: '', dueTone: 'normal', tab: 'todo' },
-  { id: 'A-4588-R1', product: 'Aparat Canon PowerShot SX740 HS', img: 'products/OL-CANON-SX740LE.jpg', buyer: 'Tomasz Nowicki', kind: 'Reklamacja', channel: 'Allegro', next: 'Czy towar ma wrócić?', nextTone: 'normal', amount: '1 449,00 zł', due: '30.12', dueTone: 'normal', after: 'termin z Allegro', tab: 'todo', to: 'claim-allegro' },
-  { id: 'SH-2240', product: 'Koszulka Adidas Essentials, M', img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Ola Nowak', kind: 'Zwrot', channel: 'Shopify', next: 'Zaakceptuj zgłoszenie', nextTone: 'normal', amount: '129,00 zł', due: '04.01', dueTone: 'normal', tab: 'todo', to: 'detail-request' },
-  { id: 'PS-1042-Z1', product: 'Mydło naturalne, klasyczne', img: 'products/OL-SOAP-NATURAL.jpg', buyer: 'Karolina Sowa', kind: 'Zwrot', channel: 'PrestaShop', next: 'Potwierdź zwrot pieniędzy', nextTone: 'normal', amount: '39,80 zł', due: '29.12', dueTone: 'normal', tab: 'todo', to: 'detail-ps' },
-  { id: 'A-4519-Z1', product: 'Koszulka Adidas Essentials, M', img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Jan Mazur', kind: 'Zwrot', channel: 'Allegro', next: 'Allegro zwróciło pieniądze, wystaw korektę', nextTone: 'normal', amount: '129,00 zł', due: '', dueTone: 'normal', tab: 'todo', to: 'detail-channel-done' },
-  { id: 'A-4502-Z1', product: 'Plecak miejski Herschel', buyer: 'Marta Lis', kind: 'Zwrot', channel: 'Allegro', next: 'Odpowiedz w dyskusji', nextTone: 'problem', amount: '249,00 zł', due: 'za 1 dzień', dueTone: 'urgent', after: 'potem decyduje Allegro', tab: 'dispute' },
+  { id: 'E-2291-Z1', product: 'Kubek emaliowany 300 ml', more: 1, img: 'products/OL-MUG-LIN-300.jpg', buyer: 'Kamil Wrona', kind: 'Zwrot', channel: 'Erli', next: 'Dokończ przyjęcie, 1 szt.', nextTone: 'normal', amount: '29,98 zł', due: 'za 7 dni', dueTone: 'normal', tab: 'todo', to: 'detail-over-hold' },
+  { id: 'W-5530-Z1', product: 'Wiertarko-wkrętarka Bosch GSR 12V-15', img: 'products/OL-BOSCH-GSR12V15.jpg', buyer: 'Ewa Dąbrowska', kind: 'Zwrot', channel: 'WooCommerce', next: 'Stan nie został dodany', nextTone: 'problem', amount: '499,00 zł', due: '30.12', dueTone: 'normal', tab: 'todo' },
+  { id: 'AZ-8812-Z1', product: 'Aparat Canon PowerShot SX740 HS', img: 'products/OL-CANON-SX740LE.jpg', buyer: 'Tomasz Nowicki', kind: 'Zwrot', channel: 'Amazon', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '1449,00 zł', due: '02.01', dueTone: 'normal', tab: 'todo' },
+  { id: 'A-4588-R1', product: 'Aparat Canon PowerShot SX740 HS', img: 'products/OL-CANON-SX740LE.jpg', buyer: 'Tomasz Nowicki', kind: 'Reklamacja', channel: 'Allegro', next: 'Czy towar ma wrócić?', nextTone: 'normal', amount: '1449,00 zł', due: '30.12', dueTone: 'normal', tab: 'todo', to: 'claim-allegro' },
+  { id: 'SH-2240', product: 'Koszulka Adidas Essentials, M', img: 'products/OL-ADIDAS-IA4845.jpg', buyer: 'Ola Nowak', kind: 'Zwrot', channel: 'Shopify', next: 'Zaakceptuj zgłoszenie', nextTone: 'normal', amount: '129,00 zł', due: '', dueTone: 'normal', tab: 'todo', to: 'detail-request' },
+  { id: 'PS-1042-Z1', product: 'Mydło naturalne, klasyczne', img: 'products/OL-SOAP-NATURAL.jpg', buyer: 'Karolina Sowa', kind: 'Zwrot', channel: 'PrestaShop', next: 'Zwróć pieniądze', nextTone: 'normal', amount: '39,80 zł', due: '29.12', dueTone: 'normal', tab: 'todo', to: 'detail-ps' },
+  { id: 'A-4519-Z1', product: 'Koszulka Adidas Essentials, M', img: 'products/OL-ADIDAS-IA4845.jpg', buyer: '', kind: 'Zwrot', channel: 'Allegro', next: 'Powiąż z zamówieniem', nextTone: 'problem', amount: '', due: '', dueTone: 'normal', tab: 'todo' },
+  { id: 'A-4502-R1', product: 'Plecak miejski Herschel', buyer: 'Marta Lis', kind: 'Reklamacja', channel: 'Allegro', next: 'Podejmij decyzję', nextTone: 'normal', amount: '249,00 zł', due: 'za 1 dzień', dueTone: 'urgent', tab: 'dispute' },
 ];
 export const CHANNELS = ['Allegro', 'Shoper', 'Erli', 'WooCommerce', 'PrestaShop', 'Amazon', 'Shopify'] as const;
 
@@ -87,13 +90,13 @@ export const SURPLUS = [
   { value: 'back', label: 'Odeślij klientowi', hint: 'Sztuka poza stanem, etykieta na stronie zwrotu' },
   { value: 'hold', label: 'Do wyjaśnienia', hint: 'Sztuka poza stanem, decyzja na stronie zwrotu' },
 ] as const;
+// The report groups by the app's neutral reason vocabulary (the refund reasons).
 export const REASON_CODES = [
-  { label: 'Rozmiar nie pasuje', share: 38 },
-  { label: 'Bez podania przyczyny', share: 18 },
-  { label: 'Uszkodzony w transporcie', share: 15 },
-  { label: 'Niezgodny z opisem', share: 12 },
-  { label: 'Wada produktu', share: 9 },
-  { label: 'Inny', share: 8 },
+  { label: 'Kupujący zmienił zdanie', share: 44 },
+  { label: 'Towar był wadliwy', share: 21 },
+  { label: 'Towar nie zgadzał się z ofertą', share: 15 },
+  { label: 'Inny powód', share: 11 },
+  { label: 'Wysłano niewłaściwy towar', share: 9 },
 ] as const;
 
 /* ---------- return detail ---------- */
