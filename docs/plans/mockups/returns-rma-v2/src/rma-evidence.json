@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T05:49:06.782Z",
+  "generatedAt": "2026-12-22T09:02:49.087Z",
   "cells": [
     {
       "rows": [
@@ -10,9 +10,9 @@
       "text": "Odmowa doszła do Shopify i zdjęła zwrot z „Do przyjęcia”, z datą odmowy.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "return ol_return_3699d0f21d694b90804a1fd3b56989cb declined in Shopify through OpenLinker; absent from needs_receiving",
+      "detail": "return ol_return_2f5d63326f564327b0e63ce24a6f393f declined in Shopify through OpenLinker; absent from needs_receiving",
       "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-1 Shopify: a declined return leaves the receiving worklist",
-      "at": "2026-12-21T21:25:42.901Z",
+      "at": "2026-12-22T07:06:45.314Z",
       "shot": "shots/evidence/E0-1-shopify.png"
     },
     {
@@ -24,9 +24,9 @@
       "text": "Korekta w inFakt dociągnięta od dostawcy, druga propozycja liczy od korekty, bez duplikatu.",
       "platform": "shoper",
       "status": "ok",
-      "detail": "Shoper order 13 x2, inFakt invoice cd082673-0c34-4b21-9c5d-06f951ebac4c; return 1 -> one correction (issued at once), the same key again creates none; return 2 proposes 1 -> 0 against the correction",
+      "detail": "Shoper order 29 x2, inFakt invoice fcc5d128-fc7f-42ce-97a0-84e314055ad6; return 1 -> one correction (issued at once), the same key again creates none; return 2 proposes 1 -> 0 against the correction",
       "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-2 inFakt: a return correction is never issued twice, and the next one builds on it",
-      "at": "2026-12-21T21:26:03.724Z",
+      "at": "2026-12-22T07:07:00.421Z",
       "shot": "shots/evidence/E0-2-shoper.png"
     },
     {
@@ -38,9 +38,9 @@
       "text": "Zamówienie zostaje zrealizowane, nie anulowane, bez drugiego przywrócenia stanu.",
       "platform": "woocommerce",
       "status": "ok",
-      "detail": "WC order 26 completed then fully refunded with restock; OpenLinker cancelledAt stays null",
+      "detail": "WC order 59 completed then fully refunded with restock; OpenLinker cancelledAt stays null",
       "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-3 WooCommerce: a refund after completion is not a cancellation",
-      "at": "2026-12-21T21:26:18.176Z",
+      "at": "2026-12-22T08:59:57.111Z",
       "shot": "shots/evidence/E0-3-woocommerce.png"
     },
     {
@@ -54,7 +54,7 @@
       "status": "ok",
       "detail": "recorded line resolved to order line 28 with name \"Sylveco krem pod oczy łagodzący\"; a further unit refused 409 over-returned",
       "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-4/5 Shoper: a recorded return is matched to its order line and capped at the units sold",
-      "at": "2026-12-21T21:26:19.950Z",
+      "at": "2026-12-22T07:07:15.673Z",
       "shot": "shots/evidence/E0-4-5-shoper.png"
     },
     {
@@ -66,7 +66,7 @@
       "status": "ok",
       "detail": "inFakt 422 on a PrestaShop order: OpenLinker stores and shows the refused field names",
       "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-7 inFakt: a 4xx names the fields inFakt refused",
-      "at": "2026-12-21T21:26:22.533Z",
+      "at": "2026-12-22T08:55:02.996Z",
       "shot": "shots/evidence/E0-7-prestashop.png"
     },
     {
@@ -118,9 +118,9 @@
       "text": "Zgłoszenie zaakceptowane z OL, w Shopify zwrot jest otwarty.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "Shopify return 42361061657 (order #1181) REQUESTED -> approved from OpenLinker -> OPEN",
+      "detail": "Shopify return 42380886297 (order #1202) REQUESTED -> approved from OpenLinker -> OPEN",
       "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-approve Shopify: a requested return is approved at Shopify from OpenLinker",
-      "at": "2026-12-21T21:28:21.277Z",
+      "at": "2026-12-22T07:08:15.861Z",
       "shot": "shots/evidence/E1-approve-shopify.png"
     },
     {
@@ -134,7 +134,7 @@
       "status": "ok",
       "detail": "Erli order 260917x10001: returns[0] -> erli:260917x10001:0, reason resign, 1 unit; bank account not stored",
       "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest Erli: a return inside an Erli order is found by the order fetch",
-      "at": "2026-12-21T21:29:36.132Z",
+      "at": "2026-12-22T07:09:45.630Z",
       "shot": "shots/evidence/E1-ingest-erli.png"
     },
     {
@@ -146,9 +146,9 @@
       "text": "Zwrot przez moduł 1.12.0 z pytaniem kupującego; zmiana stanu odczytana.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "PrestaShop return 17 on order 8: line and buyer question read through module 1.12.0; state 1 -> 2 followed by the status re-read; 2 return events in the module outbox",
+      "detail": "PrestaShop return 35 on order 14: line and buyer question read through module 1.12.0; state 1 -> 2 followed by the status re-read; 2 return events in the module outbox",
       "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest PrestaShop: a merchandise return arrives with its line and follows its state",
-      "at": "2026-12-21T21:31:09.026Z",
+      "at": "2026-12-22T07:12:12.449Z",
       "shot": "shots/evidence/E1-ingest-prestashop.png"
     },
     {
@@ -158,9 +158,9 @@
       "text": "Stan „Anulowany w kanale”, zwrot znika z „Do przyjęcia”.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "Shopify return 42361094425 cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive",
+      "detail": "Shopify return 42380951833 cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive",
       "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist",
-      "at": "2026-12-21T21:29:32.696Z",
+      "at": "2026-12-22T07:09:42.106Z",
       "shot": "shots/evidence/E1-cancelled-shopify.png"
     },
     {
@@ -172,9 +172,9 @@
       "text": "Kod powodu na linii, komentarz kupującego jako notatka.",
       "platform": "allegro",
       "status": "ok",
-      "detail": "Allegro return 5585fdd7-943e-4bc9-987e-1bb4fd4bb30a: reason code kept on the line, comment as the line note, status FINISHED",
+      "detail": "Allegro return issue:b1b1e036-c903-4aba-ac6b-0a8ea58d90f3: reason code kept on the line, comment as the line note, status CLAIM_ACCEPTED",
       "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-reason Allegro: a re-read keeps the buyer reason and comment apart",
-      "at": "2026-12-21T21:29:34.300Z",
+      "at": "2026-12-22T07:09:43.928Z",
       "shot": "shots/evidence/E1-reason-allegro.png"
     },
     {
@@ -188,9 +188,9 @@
       "text": "Zgłoszono 2, w paczce 3. 2 szt. na stan, 1 do odesłania; zdjęcie zapisane.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "PrestaShop return 13: 2 announced, 3 in the parcel; 2 new to stock (PrestaShop stock 32 -> 34), 1 set aside to send back, condition and 1 photo recorded",
+      "detail": "PrestaShop return 36: 2 announced, 3 in the parcel; 2 new to stock (PrestaShop stock 43 -> 45), 1 set aside to send back, condition and 1 photo recorded",
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D3, D4, D5, E1 PrestaShop: more units than announced, condition and photo, back to stock",
-      "at": "2026-12-21T21:19:08.616Z",
+      "at": "2026-12-22T07:14:40.281Z",
       "shot": "shots/evidence/D3-E1-prestashop.png"
     },
     {
@@ -200,9 +200,9 @@
       "text": "Zgłoszono 2, w paczce 1. Sklep nie przyjął na stan, przy zamknięciu ostrzeżenie, potem „obsłużone ręcznie”.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "PrestaShop return 14: 2 announced, 1 in the parcel, 1 still expected; the restock was refused (ambiguous-product), the bench said so on close, and the operator marked it handled by hand",
+      "detail": "PrestaShop return 37: 2 announced, 1 in the parcel, 1 still expected; the restock was refused (ambiguous-product), the bench said so on close, and the operator marked it handled by hand",
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D1, D2, E4 PrestaShop: fewer units than announced; a restock the shop cannot place is settled by hand",
-      "at": "2026-12-21T21:19:31.067Z",
+      "at": "2026-12-22T07:16:24.195Z",
       "shot": "shots/evidence/D1-D2-E4-prestashop.png"
     },
     {
@@ -212,9 +212,9 @@
       "text": "Uszkodzona sztuka zutylizowana, stan w sklepie bez zmian.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "PrestaShop return 15: damaged unit scrapped; PrestaShop stock unchanged at 34",
+      "detail": "PrestaShop return 38: damaged unit scrapped; PrestaShop stock unchanged at 45",
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E2 PrestaShop: a damaged unit is scrapped and the shop stock does not move",
-      "at": "2026-12-21T21:19:48.690Z",
+      "at": "2026-12-22T07:17:23.997Z",
       "shot": "shots/evidence/E2-prestashop.png"
     },
     {
@@ -227,9 +227,9 @@
       "text": "Podsumowanie paczki prosi o potwierdzenie, potem sztuka na stan w Shopify.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "Shopify return 42360897817: the bench summary asked to confirm Shopify had not restocked it already; restocked through OpenLinker, Shopify available 4 -> 5",
+      "detail": "Shopify return 42381377817: the bench summary asked to confirm Shopify had not restocked it already; restocked through OpenLinker, Shopify available 4 -> 5",
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there",
-      "at": "2026-12-21T21:20:55.150Z",
+      "at": "2026-12-22T07:18:35.598Z",
       "shot": "shots/evidence/E3-double-stock-shopify.png"
     },
     {
@@ -239,9 +239,9 @@
       "text": "Nowe konto pakowacza przyjęło paczkę na /bench/returns; strona zwrotu dla niego zamknięta.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "a packer received PrestaShop return 16 at /bench/returns: stock 34 -> 35; the return page stays closed to the role",
+      "detail": "a packer received PrestaShop return 39 at /bench/returns: stock 45 -> 46; the return page stays closed to the role",
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
-      "at": "2026-12-21T21:21:15.014Z",
+      "at": "2026-12-22T07:20:37.542Z",
       "shot": "shots/evidence/E3-bench-prestashop.png"
     },
     {
@@ -253,9 +253,9 @@
       "text": "Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).",
       "platform": "woocommerce",
       "status": "ok",
-      "detail": "WC order 33 (bank transfer), refund 79.99 confirmed in OpenLinker: one refund in the shop, a second confirm answers 409",
+      "detail": "WC order 61 (bank transfer), refund 79.99 confirmed in OpenLinker: one refund in the shop, a second confirm answers 409",
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
-      "at": "2026-12-21T22:06:42.565Z",
+      "at": "2026-12-22T09:00:19.353Z",
       "shot": "shots/evidence/E2-refund-from-ol-woocommerce.png"
     },
     {
@@ -282,9 +282,9 @@
       "text": "Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).",
       "platform": "shopify",
       "status": "ok",
-      "detail": "Shopify return 42362470681: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED",
+      "detail": "Shopify return 42381082905: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED",
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
-      "at": "2026-12-21T22:18:06.572Z",
+      "at": "2026-12-22T07:13:26.567Z",
       "shot": "shots/evidence/K1-close-shopify.png"
     },
     {
@@ -296,9 +296,9 @@
       "text": "Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.",
       "platform": "allegro",
       "status": "ok",
-      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: Wniosek o zwrot prowizji złożony.; claims on record: [{\"id\":\"85936b28-f2c3-47b1-8bd0-d0efb50fff05\",\"lineIndex\":0,\"externalLineId\":null,\"resolvedOrderLineId\":\"157d0750-fd5c-11f1-8434-f7033d6db35b\",\"offerId\":\"7782641298\",\"sku\":null,\"name\":\"Kubek ceramiczny Nosacz mechanik - Ten typ tak ma\",\"reason\":\"other\",\"quantityAdvised\":2,\"quantityReceived\":2,\"quantityRestocked\":2,\"quantityScrapped\":0,\"custodyState\":\"disposed\",\"moneyState\":\"triggered\",\"disposition\":\"restock\",\"receivedAt\":\"2026-12-21T17:05:50.908Z\",\"disposedAt\":\"2026-12-21T17:05:50.993Z\",\"note\":\"dwa mi nie poitrzebne, drugi zwrot\",\"sourceReasonCode\":\"DONT_LIKE_IT\",\"sourceReasonLabel\":null,\"condition\":null,\"setAsideReason\":null,\"quantitySetAside\":0,\"commissionClaimId\":\"820a38c4-c98e-4e69-848b-6d4c8a11d3cf\",\"commissionClaimStatus\":null,\"commissionClaimedAt\":\"2026-12-21T22:54:09.789Z\"}]",
+      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: claimed before; claim ids: 820a38c4-c98e-4e69-848b-6d4c8a11d3cf",
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: the commission claim is filed from the return page",
-      "at": "2026-12-21T22:54:10.603Z",
+      "at": "2026-12-22T07:13:28.209Z",
       "shot": "shots/evidence/E2-commission-allegro.png"
     },
     {
@@ -310,9 +310,9 @@
       "text": "Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.",
       "platform": "shoper",
       "status": "ok",
-      "detail": "Shoper order 15 (1 unit + 14.99 delivery), inFakt invoice 07c8d134-c0b1-45c1-b30f-f513ebf7c413; correction 04eca20b-5148-4362-be96-82fd00c46aa9 credits the unit and the delivery line(s) 2; delivery then reads already-credited; e-mail sent via provider to jan.testowy@example.com",
+      "detail": "Shoper order 32 (1 unit + 14.99 delivery), inFakt invoice 84ee0d25-6a69-4db2-91a1-fea3f97b0d62; correction 6a2bb12f-90b9-4721-a9b5-b96273455bca credits the unit and the delivery line(s) 2; delivery then reads already-credited; e-mail sent via provider to jan.testowy@example.com",
       "test": "rma/e6-documents.spec.ts > RMA E6 documents (#4624) > E6 inFakt: the correction credits the returned unit and the delivery, then goes to the buyer by e-mail",
-      "at": "2026-12-21T23:19:31.566Z",
+      "at": "2026-12-22T07:23:17.376Z",
       "shot": "shots/evidence/E6-documents-shoper.png"
     },
     {
@@ -326,7 +326,7 @@
       "status": "ok",
       "detail": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
       "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Allegro: a claim is answered and decided from OpenLinker",
-      "at": "2026-12-22T00:35:04.588Z",
+      "at": "2026-12-22T07:20:43.882Z",
       "shot": "shots/evidence/E4-complaint-allegro.png"
     },
     {
@@ -338,9 +338,9 @@
       "text": "Reklamacja do zamówienia Shoper z terminem 14 dni. Decyzja „wymiana” zapisana raz, druga odrzucona (409).",
       "platform": "shoper",
       "status": "ok",
-      "detail": "operator complaint ol_return_52dbb2a624c9436fa8e9b1614cee476a on Shoper order 16: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "detail": "operator complaint ol_return_3cea3aa43c26484e8476e9ec1eee2f04 on Shoper order 30: deadline 14 days, decided \"exchange\" once, second decision 409",
       "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
-      "at": "2026-12-22T00:34:46.636Z",
+      "at": "2026-12-22T07:20:51.068Z",
       "shot": "shots/evidence/E4-complaint-shoper.png"
     },
     {
@@ -352,9 +352,9 @@
       "text": "Etykieta InPost od kupującego do paczkomatu sklepu, utworzona ze zwrotu; PDF pobrany.",
       "platform": "shoper",
       "status": "ok",
-      "detail": "return ol_return_ffe7adad672a4cf8ae04491f4ab5f90d: InPost return label 14954343 to locker BAL01G, direction return, PDF downloaded",
+      "detail": "return ol_return_1992f702fb1a4df69b4ce619b1d4701f: InPost return label 14979937 to locker BAL01G, direction return, PDF downloaded",
       "test": "rma/e5-labels.spec.ts > RMA E5 labels > E5 InPost: a return label is bought from the return page",
-      "at": "2026-12-22T01:06:07.473Z",
+      "at": "2026-12-22T07:22:59.816Z",
       "shot": "shots/evidence/E5-return-label-shoper.png"
     },
     {
@@ -366,9 +366,9 @@
       "text": "Zwrot kubka (60,27 zł) wymieniony na mydło (29 zł): OL utworzył opłacone zamówienie w PrestaShop i zapisał zwrot różnicy 31,27 zł.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "return ol_return_a42ab084aeec4dcaa77e89907875fc1b: exchange created PrestaShop order 11 (01bcf1108): soap Lavender x1, paid 29.000000; the 31.27 difference recorded as a refund",
+      "detail": "return ol_return_08942a79128c4ae29f09eecc5013eae8: exchange created PrestaShop order 21 (029973be4): soap Lavender x1, paid 29.000000; the 31.27 difference recorded as a refund",
       "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: an exchange creates a paid replacement order in the shop",
-      "at": "2026-12-22T01:57:33.479Z",
+      "at": "2026-12-22T08:53:04.273Z",
       "shot": "shots/evidence/E5-exchange-prestashop.png"
     },
     {
@@ -380,9 +380,9 @@
       "text": "Wymiana zwrotu koszulki (82,99 zł) na inny towar: OL utworzył opłacone zamówienie #1185 w Shopify.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "return ol_return_2a1598c531cc419cb07b5ddfc1461d16: exchange created Shopify order #1185 (19127860789529), OL-BULK-0810 x1, PAID 10.99",
+      "detail": "return ol_return_569868ff38db422fa7411ae37ff43361: exchange created Shopify order #1206 (19128384094489), OL-BULK-0810 x1, PAID 10.99",
       "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 Shopify: an exchange creates a paid replacement order in Shopify",
-      "at": "2026-12-22T02:10:07.207Z",
+      "at": "2026-12-22T07:22:51.124Z",
       "shot": "shots/evidence/E5-exchange-shopify.png"
     },
     {
@@ -394,9 +394,9 @@
       "text": "Paczka spoza listy dopasowana do zamówienia po numerze: OL zapisał zwrot z jego pozycjami i otworzył paczkę do sprawdzenia.",
       "platform": "prestashop",
       "status": "ok",
-      "detail": "parcel on no list matched to order ZLMHTIVAM: return ol_return_6525923aa4ce4a19a244c349b8bdce68 recorded with 1 line(s) and opened for checking",
+      "detail": "parcel on no list matched to order ZLMHTIVAM: return ol_return_8c6b0c5a55ea4941834dab8753458021 recorded with 1 line(s) and opened for checking",
       "test": "rma/e5-receive-unknown.spec.ts > RMA E5 parcel on no list > E5 PrestaShop: an unannounced parcel is matched to its order and opened",
-      "at": "2026-12-22T02:21:18.724Z",
+      "at": "2026-12-22T07:23:02.016Z",
       "shot": "shots/evidence/E5-receive-unknown-prestashop.png"
     },
     {
@@ -410,7 +410,7 @@
       "status": "ok",
       "detail": "new return on Shoper order 18 with \"Kod InPost dla klienta\": return label ol_shipment_a34bf3a00906489abfe6dc0ed7f5b431 (no number yet) to locker BAL01G",
       "test": "rma/e5-create.spec.ts > RMA E5 new return > E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
-      "at": "2026-12-22T02:34:57.500Z",
+      "at": "2026-12-22T07:20:53.564Z",
       "shot": "shots/evidence/E5-create-shoper.png"
     },
     {
@@ -420,9 +420,9 @@
       "text": "Zakładki sumują się do wszystkich zwrotów; szukanie po kliencie znajduje zwroty przez zamówienie; CSV zaznaczonych.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "tabs {\"todo\":16,\"dispute\":0,\"transit\":48,\"closed\":32} sum to 96; \"Testowa\" found 5 return(s) through their orders; CSV of the ticked row downloaded",
+      "detail": "tabs {\"todo\":28,\"dispute\":0,\"transit\":83,\"closed\":58} sum to 169; \"Testowa\" found 6 return(s) through their orders; CSV of the ticked row downloaded",
       "test": "rma/e7-list.spec.ts > RMA E7 returns list > E7 list: tabs partition the returns, search finds a buyer, CSV exports the ticked rows",
-      "at": "2026-12-22T02:59:59.140Z",
+      "at": "2026-12-22T07:23:25.479Z",
       "shot": "shots/evidence/E7-list-shopify.png"
     },
     {
@@ -432,9 +432,9 @@
       "text": "Raport z 90 dni: powody, najczęściej zwracane produkty i czasy, z żywych zwrotów.",
       "platform": "shopify",
       "status": "ok",
-      "detail": "90 days: 95 returns, 3 reason(s), 3 top product(s), return rate 184.1%",
+      "detail": "90 days: 168 returns, 3 reason(s), 3 top product(s), return rate 202%",
       "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 report: reasons, most returned products and times from the live returns",
-      "at": "2026-12-22T03:59:25.399Z",
+      "at": "2026-12-22T07:23:31.339Z",
       "shot": "shots/evidence/E7-report-shopify.png"
     },
     {
@@ -446,7 +446,7 @@
       "status": "ok",
       "detail": "rule \"Buyer email: return received\" switched on and back from the returns rules dialog",
       "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 rules: a return rule is switched off and on from the returns list",
-      "at": "2026-12-22T03:59:23.402Z",
+      "at": "2026-12-22T07:23:29.309Z",
       "shot": "shots/evidence/E7-rules-shopify.png"
     },
     {
@@ -460,7 +460,7 @@
       "status": "ok",
       "detail": "refund made in the Shopify admin, one line item named; read by the order/return sync, every line refunded",
       "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on shopify: refunded",
-      "at": "2026-12-22T03:52:18.964Z",
+      "at": "2026-12-22T07:23:18.842Z",
       "shot": "shots/evidence/E7-channel-refund-shopify.png"
     },
     {
@@ -474,7 +474,7 @@
       "status": "ok",
       "detail": "credit slip on the PrestaShop order; the OpenLinker attempt (triggered) is answered by it; read by the order/return sync, every line refunded",
       "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on prestashop: refunded",
-      "at": "2026-12-22T03:52:23.487Z",
+      "at": "2026-12-22T07:23:20.362Z",
       "shot": "shots/evidence/E7-channel-refund-prestashop.png"
     },
     {
@@ -488,7 +488,7 @@
       "status": "ok",
       "detail": "Allegro reports the return finished (now COMMISSION_REFUNDED); read by the order/return sync, every line refunded",
       "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: refunded",
-      "at": "2026-12-22T03:52:24.968Z",
+      "at": "2026-12-22T07:23:21.878Z",
       "shot": "shots/evidence/E7-channel-refund-allegro.png"
     },
     {
@@ -502,15 +502,65 @@
       "status": "ok",
       "detail": "Allegro reports the refund REJECTED; read by the order/return sync, every line denied",
       "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: denied",
-      "at": "2026-12-22T03:52:26.525Z",
+      "at": "2026-12-22T07:23:23.328Z",
       "shot": "shots/evidence/E7-channel-refusal-allegro.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Zwrot pieniędzy z OL",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot zapisany w OL, paczka przyjęta, sztuka wraca na stan w sklepie, jedno kliknięcie zwraca pieniądze w WooCommerce i wystawia korektę inFakt.",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 57, inFakt invoice 25/12/2026; return recorded in OpenLinker, 1 unit received and restocked in the shop (13 -> 14); one click refunded 79.99 PLN in WooCommerce and issued correction 4339c149-29ae-4f1c-a93a-d1a9a0a8b372",
+      "test": "rma/woocommerce-path.spec.ts > RMA WooCommerce path (#4624) > WooCommerce: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T08:59:35.459Z",
+      "shot": "shots/evidence/path-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału",
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot przychodzi ze sklepu do nowego, zafakturowanego zamówienia, paczka przyjęta, sztuka wraca na stan, jedno kliknięcie zapisuje zwrot pieniędzy i wystawia korektę inFakt.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PS order KRMDTDRCN, inFakt invoice 26/12/2026; return 42 from the shop received and restocked (38 -> 39); one click recorded the 60.27 PLN refund and issued correction 5a223e69-d6a0-4846-a86b-0ee6ac0d0ddb",
+      "test": "rma/prestashop-path.spec.ts > RMA PrestaShop path (#4624) > PrestaShop: a return from the shop is received, restocked, refunded and corrected in one click",
+      "at": "2026-12-22T09:01:33.606Z",
+      "shot": "shots/evidence/path-prestashop.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot zapisany w OL do nowego, zafakturowanego zamówienia, paczka przyjęta, sztuka wraca na stan w Shoperze, jedno kliknięcie zapisuje zwrot pieniędzy i wystawia korektę inFakt.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 33, inFakt invoice 27/12/2026; return recorded in OpenLinker, received and restocked in Shoper (16 -> 17); one click recorded the 42.00 PLN refund and issued correction 9e004579-99f7-44ca-8c90-81d33bd5d7e6",
+      "test": "rma/shoper-path.spec.ts > RMA Shoper path (#4624) > Shoper: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T09:02:17.307Z",
+      "shot": "shots/evidence/path-shoper.png"
     }
   ],
   "parity": [
     {
       "state": "list",
-      "ratio": 0.00118428572103282,
-      "at": "2026-12-22T05:42:18.912Z",
+      "ratio": 0.0017356929311248706,
+      "at": "2026-12-22T07:23:33.754Z",
       "files": {
         "live": "shots/parity/list--desktop--light-live.png",
         "mockup": "shots/parity/list--desktop--light-mockup.png",
@@ -520,7 +570,7 @@
     {
       "state": "list-loading",
       "ratio": 0,
-      "at": "2026-12-22T05:42:27.223Z",
+      "at": "2026-12-22T07:23:41.890Z",
       "files": {
         "live": "shots/parity/list-loading--desktop--light-live.png",
         "mockup": "shots/parity/list-loading--desktop--light-mockup.png",
@@ -530,7 +580,7 @@
     {
       "state": "list-empty",
       "ratio": 0,
-      "at": "2026-12-22T05:42:33.779Z",
+      "at": "2026-12-22T07:23:49.959Z",
       "files": {
         "live": "shots/parity/list-empty--desktop--light-live.png",
         "mockup": "shots/parity/list-empty--desktop--light-mockup.png",
@@ -540,7 +590,7 @@
     {
       "state": "list-error",
       "ratio": 0,
-      "at": "2026-12-22T05:42:42.057Z",
+      "at": "2026-12-22T07:23:56.596Z",
       "files": {
         "live": "shots/parity/list-error--desktop--light-live.png",
         "mockup": "shots/parity/list-error--desktop--light-mockup.png",
@@ -550,7 +600,7 @@
     {
       "state": "list-selected",
       "ratio": 0.0011869383502444916,
-      "at": "2026-12-22T05:42:49.506Z",
+      "at": "2026-12-22T07:24:04.002Z",
       "files": {
         "live": "shots/parity/list-selected--desktop--light-live.png",
         "mockup": "shots/parity/list-selected--desktop--light-mockup.png",
@@ -559,8 +609,8 @@
     },
     {
       "state": "create",
-      "ratio": 0.000605721410657863,
-      "at": "2026-12-22T05:42:59.228Z",
+      "ratio": 0.0005732509646674317,
+      "at": "2026-12-22T07:24:13.703Z",
       "files": {
         "live": "shots/parity/create--desktop--light-live.png",
         "mockup": "shots/parity/create--desktop--light-mockup.png",
@@ -570,7 +620,7 @@
     {
       "state": "rules",
       "ratio": 0.0009493177664111538,
-      "at": "2026-12-22T05:43:10.901Z",
+      "at": "2026-12-22T07:24:25.705Z",
       "files": {
         "live": "shots/parity/rules--desktop--light-live.png",
         "mockup": "shots/parity/rules--desktop--light-mockup.png",
@@ -580,7 +630,7 @@
     {
       "state": "report",
       "ratio": 0.00005429603528134211,
-      "at": "2026-12-22T05:43:19.788Z",
+      "at": "2026-12-22T07:24:34.732Z",
       "files": {
         "live": "shots/parity/report--desktop--light-live.png",
         "mockup": "shots/parity/report--desktop--light-mockup.png",
@@ -590,7 +640,7 @@
     {
       "state": "receive-scan",
       "ratio": 0.002022327458151063,
-      "at": "2026-12-22T05:43:28.138Z",
+      "at": "2026-12-22T07:24:43.097Z",
       "files": {
         "live": "shots/parity/receive-scan--desktop--light-live.png",
         "mockup": "shots/parity/receive-scan--desktop--light-mockup.png",
@@ -600,7 +650,7 @@
     {
       "state": "receive-item",
       "ratio": 0.0017561381606325426,
-      "at": "2026-12-22T05:43:36.261Z",
+      "at": "2026-12-22T07:24:53.194Z",
       "files": {
         "live": "shots/parity/receive-item--desktop--light-live.png",
         "mockup": "shots/parity/receive-item--desktop--light-mockup.png",
@@ -610,7 +660,7 @@
     {
       "state": "receive-complaint",
       "ratio": 0.002196747632390801,
-      "at": "2026-12-22T05:43:46.750Z",
+      "at": "2026-12-22T07:25:01.910Z",
       "files": {
         "live": "shots/parity/receive-complaint--desktop--light-live.png",
         "mockup": "shots/parity/receive-complaint--desktop--light-mockup.png",
@@ -619,8 +669,8 @@
     },
     {
       "state": "receive-exchange",
-      "ratio": 0.002427227214168066,
-      "at": "2026-12-22T05:43:55.407Z",
+      "ratio": 0.0017892728429086283,
+      "at": "2026-12-22T07:25:10.582Z",
       "files": {
         "live": "shots/parity/receive-exchange--desktop--light-live.png",
         "mockup": "shots/parity/receive-exchange--desktop--light-mockup.png",
@@ -630,7 +680,7 @@
     {
       "state": "receive-qty",
       "ratio": 0.0016737513607610753,
-      "at": "2026-12-22T05:44:04.050Z",
+      "at": "2026-12-22T07:25:19.278Z",
       "files": {
         "live": "shots/parity/receive-qty--desktop--light-live.png",
         "mockup": "shots/parity/receive-qty--desktop--light-mockup.png",
@@ -640,7 +690,7 @@
     {
       "state": "receive-over",
       "ratio": 0.0013431688905258658,
-      "at": "2026-12-22T05:44:14.587Z",
+      "at": "2026-12-22T07:25:29.972Z",
       "files": {
         "live": "shots/parity/receive-over--desktop--light-live.png",
         "mockup": "shots/parity/receive-over--desktop--light-mockup.png",
@@ -650,7 +700,7 @@
     {
       "state": "receive-over-done-add",
       "ratio": 0.0026738457873567256,
-      "at": "2026-12-22T05:44:23.700Z",
+      "at": "2026-12-22T07:25:39.386Z",
       "files": {
         "live": "shots/parity/receive-over-done-add--desktop--light-live.png",
         "mockup": "shots/parity/receive-over-done-add--desktop--light-mockup.png",
@@ -660,7 +710,7 @@
     {
       "state": "receive-over-done-back",
       "ratio": 0.002134551079892675,
-      "at": "2026-12-22T05:44:33.164Z",
+      "at": "2026-12-22T07:25:48.770Z",
       "files": {
         "live": "shots/parity/receive-over-done-back--desktop--light-live.png",
         "mockup": "shots/parity/receive-over-done-back--desktop--light-mockup.png",
@@ -670,7 +720,7 @@
     {
       "state": "receive-over-done-hold",
       "ratio": 0.002134551079892675,
-      "at": "2026-12-22T05:44:44.360Z",
+      "at": "2026-12-22T07:26:00.294Z",
       "files": {
         "live": "shots/parity/receive-over-done-hold--desktop--light-live.png",
         "mockup": "shots/parity/receive-over-done-hold--desktop--light-mockup.png",
@@ -679,8 +729,8 @@
     },
     {
       "state": "detail-over-hold",
-      "ratio": 0.0014571282937747934,
-      "at": "2026-12-22T05:44:53.885Z",
+      "ratio": 0.0014446623673071382,
+      "at": "2026-12-22T07:26:09.761Z",
       "files": {
         "live": "shots/parity/detail-over-hold--desktop--light-live.png",
         "mockup": "shots/parity/detail-over-hold--desktop--light-mockup.png",
@@ -690,7 +740,7 @@
     {
       "state": "detail-over-add",
       "ratio": 0.00009976656659469222,
-      "at": "2026-12-22T05:45:03.057Z",
+      "at": "2026-12-22T07:26:18.904Z",
       "files": {
         "live": "shots/parity/detail-over-add--desktop--light-live.png",
         "mockup": "shots/parity/detail-over-add--desktop--light-mockup.png",
@@ -700,7 +750,7 @@
     {
       "state": "detail-over-back",
       "ratio": 0.0017155623685197567,
-      "at": "2026-12-22T05:45:11.790Z",
+      "at": "2026-12-22T07:26:29.699Z",
       "files": {
         "live": "shots/parity/detail-over-back--desktop--light-live.png",
         "mockup": "shots/parity/detail-over-back--desktop--light-mockup.png",
@@ -710,7 +760,7 @@
     {
       "state": "detail-over-sent",
       "ratio": 0.001985257762697535,
-      "at": "2026-12-22T05:45:22.448Z",
+      "at": "2026-12-22T07:26:38.591Z",
       "files": {
         "live": "shots/parity/detail-over-sent--desktop--light-live.png",
         "mockup": "shots/parity/detail-over-sent--desktop--light-mockup.png",
@@ -720,7 +770,7 @@
     {
       "state": "receive-done",
       "ratio": 0,
-      "at": "2026-12-22T05:45:31.854Z",
+      "at": "2026-12-22T07:26:47.882Z",
       "files": {
         "live": "shots/parity/receive-done--desktop--light-live.png",
         "mockup": "shots/parity/receive-done--desktop--light-mockup.png",
@@ -730,7 +780,7 @@
     {
       "state": "receive-closed",
       "ratio": 0.0014416066821933535,
-      "at": "2026-12-22T05:45:42.538Z",
+      "at": "2026-12-22T07:27:00.663Z",
       "files": {
         "live": "shots/parity/receive-closed--desktop--light-live.png",
         "mockup": "shots/parity/receive-closed--desktop--light-mockup.png",
@@ -740,7 +790,7 @@
     {
       "state": "receive-closed-add",
       "ratio": 0.0014416066821933535,
-      "at": "2026-12-22T05:45:54.882Z",
+      "at": "2026-12-22T07:27:11.163Z",
       "files": {
         "live": "shots/parity/receive-closed-add--desktop--light-live.png",
         "mockup": "shots/parity/receive-closed-add--desktop--light-mockup.png",
@@ -750,7 +800,7 @@
     {
       "state": "receive-closed-back",
       "ratio": 0.0014416066821933535,
-      "at": "2026-12-22T05:46:04.613Z",
+      "at": "2026-12-22T07:27:20.982Z",
       "files": {
         "live": "shots/parity/receive-closed-back--desktop--light-live.png",
         "mockup": "shots/parity/receive-closed-back--desktop--light-mockup.png",
@@ -760,7 +810,7 @@
     {
       "state": "receive-closed-hold",
       "ratio": 0.0014416066821933535,
-      "at": "2026-12-22T05:46:14.366Z",
+      "at": "2026-12-22T07:27:32.797Z",
       "files": {
         "live": "shots/parity/receive-closed-hold--desktop--light-live.png",
         "mockup": "shots/parity/receive-closed-hold--desktop--light-mockup.png",
@@ -770,7 +820,7 @@
     {
       "state": "receive-unknown",
       "ratio": 0.001334587421831308,
-      "at": "2026-12-22T05:46:25.640Z",
+      "at": "2026-12-22T07:27:42.565Z",
       "files": {
         "live": "shots/parity/receive-unknown--desktop--light-live.png",
         "mockup": "shots/parity/receive-unknown--desktop--light-mockup.png",
@@ -779,8 +829,8 @@
     },
     {
       "state": "detail-refund",
-      "ratio": 0.0012555852205177892,
-      "at": "2026-12-22T05:46:35.048Z",
+      "ratio": 0.0012676061417290652,
+      "at": "2026-12-22T07:27:52.096Z",
       "files": {
         "live": "shots/parity/detail-refund--desktop--light-live.png",
         "mockup": "shots/parity/detail-refund--desktop--light-mockup.png",
@@ -790,7 +840,7 @@
     {
       "state": "detail-company",
       "ratio": 0.00126520195748681,
-      "at": "2026-12-22T05:46:44.445Z",
+      "at": "2026-12-22T07:28:03.328Z",
       "files": {
         "live": "shots/parity/detail-company--desktop--light-live.png",
         "mockup": "shots/parity/detail-company--desktop--light-mockup.png",
@@ -799,8 +849,8 @@
     },
     {
       "state": "detail-exchange",
-      "ratio": 0.0012145200919220713,
-      "at": "2026-12-22T05:46:55.901Z",
+      "ratio": 0.0012008183760836002,
+      "at": "2026-12-22T07:28:13.099Z",
       "files": {
         "live": "shots/parity/detail-exchange--desktop--light-live.png",
         "mockup": "shots/parity/detail-exchange--desktop--light-mockup.png",
@@ -809,8 +859,8 @@
     },
     {
       "state": "detail-exchange-other",
-      "ratio": 0.0012008183760836002,
-      "at": "2026-12-22T05:47:07.455Z",
+      "ratio": 0.0012013664447171391,
+      "at": "2026-12-22T07:28:24.764Z",
       "files": {
         "live": "shots/parity/detail-exchange-other--desktop--light-live.png",
         "mockup": "shots/parity/detail-exchange-other--desktop--light-mockup.png",
@@ -820,7 +870,7 @@
     {
       "state": "detail-refuse",
       "ratio": 0.0005884240932919653,
-      "at": "2026-12-22T05:47:18.697Z",
+      "at": "2026-12-22T07:28:38.134Z",
       "files": {
         "live": "shots/parity/detail-refuse--desktop--light-live.png",
         "mockup": "shots/parity/detail-refuse--desktop--light-mockup.png",
@@ -830,7 +880,7 @@
     {
       "state": "detail-resolve",
       "ratio": 0.0005884240932919653,
-      "at": "2026-12-22T05:47:30.403Z",
+      "at": "2026-12-22T07:28:48.007Z",
       "files": {
         "live": "shots/parity/detail-resolve--desktop--light-live.png",
         "mockup": "shots/parity/detail-resolve--desktop--light-mockup.png",
@@ -840,7 +890,7 @@
     {
       "state": "detail-dispute",
       "ratio": 0,
-      "at": "2026-12-22T05:47:39.715Z",
+      "at": "2026-12-22T07:28:57.639Z",
       "files": {
         "live": "shots/parity/detail-dispute--desktop--light-live.png",
         "mockup": "shots/parity/detail-dispute--desktop--light-mockup.png",
@@ -849,8 +899,8 @@
     },
     {
       "state": "detail-done",
-      "ratio": 0.001206900489612121,
-      "at": "2026-12-22T05:47:48.696Z",
+      "ratio": 0.0017634691416942047,
+      "at": "2026-12-22T07:29:08.603Z",
       "files": {
         "live": "shots/parity/detail-done--desktop--light-live.png",
         "mockup": "shots/parity/detail-done--desktop--light-mockup.png",
@@ -860,7 +910,7 @@
     {
       "state": "complaint",
       "ratio": 0.0016866111798466764,
-      "at": "2026-12-22T05:47:59.604Z",
+      "at": "2026-12-22T07:29:17.860Z",
       "files": {
         "live": "shots/parity/complaint--desktop--light-live.png",
         "mockup": "shots/parity/complaint--desktop--light-mockup.png",
@@ -870,7 +920,7 @@
     {
       "state": "claim-allegro",
       "ratio": 0.002063032069641455,
-      "at": "2026-12-22T05:48:08.612Z",
+      "at": "2026-12-22T07:29:26.837Z",
       "files": {
         "live": "shots/parity/claim-allegro--desktop--light-live.png",
         "mockup": "shots/parity/claim-allegro--desktop--light-mockup.png",
@@ -880,7 +930,7 @@
     {
       "state": "claim-allegro-decide",
       "ratio": 0.0016866111798466764,
-      "at": "2026-12-22T05:48:17.247Z",
+      "at": "2026-12-22T07:29:35.606Z",
       "files": {
         "live": "shots/parity/claim-allegro-decide--desktop--light-live.png",
         "mockup": "shots/parity/claim-allegro-decide--desktop--light-mockup.png",
@@ -890,7 +940,7 @@
     {
       "state": "detail-channel-done",
       "ratio": 0,
-      "at": "2026-12-22T05:48:27.555Z",
+      "at": "2026-12-22T07:29:46.226Z",
       "files": {
         "live": "shots/parity/detail-channel-done--desktop--light-live.png",
         "mockup": "shots/parity/detail-channel-done--desktop--light-mockup.png",
@@ -900,7 +950,7 @@
     {
       "state": "detail-request",
       "ratio": 0,
-      "at": "2026-12-22T05:48:36.194Z",
+      "at": "2026-12-22T07:29:54.677Z",
       "files": {
         "live": "shots/parity/detail-request--desktop--light-live.png",
         "mockup": "shots/parity/detail-request--desktop--light-mockup.png",
@@ -910,7 +960,7 @@
     {
       "state": "detail-cancelled",
       "ratio": 0.0007457416263009669,
-      "at": "2026-12-22T05:48:44.627Z",
+      "at": "2026-12-22T07:30:03.364Z",
       "files": {
         "live": "shots/parity/detail-cancelled--desktop--light-live.png",
         "mockup": "shots/parity/detail-cancelled--desktop--light-mockup.png",
@@ -920,7 +970,7 @@
     {
       "state": "detail-ps",
       "ratio": 0.0001392167895448191,
-      "at": "2026-12-22T05:48:53.642Z",
+      "at": "2026-12-22T07:30:13.872Z",
       "files": {
         "live": "shots/parity/detail-ps--desktop--light-live.png",
         "mockup": "shots/parity/detail-ps--desktop--light-mockup.png",
@@ -933,7 +983,7 @@
       "state": "list",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.00118428572103282
+      "ratio": 0.0017356929311248706
     },
     {
       "state": "list",
@@ -1053,7 +1103,7 @@
       "state": "create",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.000605721410657863
+      "ratio": 0.0005732509646674317
     },
     {
       "state": "create",
@@ -1065,13 +1115,13 @@
       "state": "create",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0019367545683335156
+      "ratio": 0.0019379703590229906
     },
     {
       "state": "create",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0005373794847479058
+      "ratio": 0.000534947903368956
     },
     {
       "state": "rules",
@@ -1119,7 +1169,7 @@
       "state": "report",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0007791727358904996
+      "ratio": 0.0007745485653510902
     },
     {
       "state": "receive-scan",
@@ -1197,7 +1247,7 @@
       "state": "receive-exchange",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.002427227214168066
+      "ratio": 0.0017892728429086283
     },
     {
       "state": "receive-exchange",
@@ -1263,7 +1313,7 @@
       "state": "receive-over",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0015666789350999876
+      "ratio": 0.0008980493191019506
     },
     {
       "state": "receive-over-done-add",
@@ -1341,7 +1391,7 @@
       "state": "detail-over-hold",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0014571282937747934
+      "ratio": 0.0014446623673071382
     },
     {
       "state": "detail-over-hold",
@@ -1353,7 +1403,7 @@
       "state": "detail-over-hold",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0008268059181897302
+      "ratio": 0.0008335007029524001
     },
     {
       "state": "detail-over-hold",
@@ -1377,7 +1427,7 @@
       "state": "detail-over-add",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0015770928850399049
+      "ratio": 0.0015473764645950077
     },
     {
       "state": "detail-over-add",
@@ -1395,7 +1445,7 @@
       "state": "detail-over-back",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0021069454183721727
+      "ratio": 0.0021061300370183137
     },
     {
       "state": "detail-over-back",
@@ -1419,13 +1469,13 @@
       "state": "detail-over-sent",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0024391118424777225
+      "ratio": 0.002438168278902296
     },
     {
       "state": "detail-over-sent",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.001314878892733564
+      "ratio": 0.001321976754502706
     },
     {
       "state": "detail-over-sent",
@@ -1581,19 +1631,19 @@
       "state": "detail-refund",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0012555852205177892
+      "ratio": 0.0012676061417290652
     },
     {
       "state": "detail-refund",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0015531030204968728
+      "ratio": 0.0015537040665574366
     },
     {
       "state": "detail-refund",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0007548620808289317
+      "ratio": 0.0007508145629692591
     },
     {
       "state": "detail-refund",
@@ -1611,13 +1661,13 @@
       "state": "detail-company",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.001552501974436309
+      "ratio": 0.0015531030204968728
     },
     {
       "state": "detail-company",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0007320459421936136
+      "ratio": 0.000735929475043447
     },
     {
       "state": "detail-company",
@@ -1629,19 +1679,19 @@
       "state": "detail-exchange",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0012145200919220713
+      "ratio": 0.0012008183760836002
     },
     {
       "state": "detail-exchange",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0014173054863314423
+      "ratio": 0.001432103339436991
     },
     {
       "state": "detail-exchange",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0005766729427602078
+      "ratio": 0.0005621196823750921
     },
     {
       "state": "detail-exchange",
@@ -1653,19 +1703,19 @@
       "state": "detail-exchange-other",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0012008183760836002
+      "ratio": 0.0012013664447171391
     },
     {
       "state": "detail-exchange-other",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0014167574176979034
+      "ratio": 0.0014194977608655978
     },
     {
       "state": "detail-exchange-other",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0005848591517268353
+      "ratio": 0.0005812208366305564
     },
     {
       "state": "detail-exchange-other",
@@ -1749,7 +1799,7 @@
       "state": "detail-done",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.001206900489612121
+      "ratio": 0.0017634691416942047
     },
     {
       "state": "detail-done",
@@ -1929,7 +1979,7 @@
       "state": "detail-ps",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0020518328789005482
+      "ratio": 0.0020408163265306124
     },
     {
       "state": "detail-ps",
