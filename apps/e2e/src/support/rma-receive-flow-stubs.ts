@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Route } from '@playwright/test';
-import { connectionId, stubConnections, type Channel } from './rma-list-stubs';
+import { connectionId, openList, stubConnections, type Channel } from './rma-list-stubs';
 import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -19,13 +19,14 @@ const ORDER_ROW = JSON.parse(
 const json = (route: Route, body: unknown): Promise<void> =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-function orderRow(o: {
+export function orderRow(o: {
   number: string;
   channel: Channel;
   first: string;
   last: string;
   units: number;
   placedAt: string;
+  items?: { id: string; sku: string; name: string; price: number; quantity: number }[];
 }): Record<string, unknown> {
   const snapshot = ORDER_ROW.orderSnapshot as Record<string, unknown>;
   return {
@@ -38,13 +39,15 @@ function orderRow(o: {
       id: `ord-${o.number}`,
       orderNumber: o.number,
       placedAt: o.placedAt,
-      items: Array.from({ length: o.units }, (_, i) => ({
-        id: `l${i}`,
-        sku: `SKU-${i}`,
-        name: `Produkt ${i + 1}`,
-        price: 10,
-        quantity: 1,
-      })),
+      items:
+        o.items ??
+        Array.from({ length: o.units }, (_, i) => ({
+          id: `l${i}`,
+          sku: `SKU-${i}`,
+          name: `Produkt ${i + 1}`,
+          price: 10,
+          quantity: 1,
+        })),
       shippingAddress: {
         firstName: o.first,
         lastName: o.last,
@@ -167,4 +170,58 @@ export async function openReceiveOverClosed(page: Page, choice: SurplusChoice): 
   await page.locator('.rv-sum__foot').getByRole('button', { name: 'Zamknij paczkę' }).click();
   await page.locator('.rv-closed').waitFor();
   await scrollTop(page);
+}
+
+/** The returns list with "Nowy zwrot" open on order #1088, the jacket picked (#4624 E5). */
+export async function openCreate(page: Page): Promise<void> {
+  const order = orderRow({
+    number: '1088',
+    channel: 'Shoper',
+    first: 'Piotr',
+    last: 'Zieliński',
+    units: 2,
+    placedAt: '2026-12-08T10:00:00.000Z',
+    items: [
+      {
+        id: 'jacket',
+        sku: 'HH-JACKET-L',
+        name: 'Kurtka zimowa Helly Hansen, L',
+        price: 459,
+        quantity: 1,
+      },
+      { id: 'cap', sku: 'HH-CAP', name: 'Czapka Helly Hansen', price: 54.99, quantity: 1 },
+    ],
+  });
+  await page.addInitScript(() => window.localStorage.setItem('openlinker.returnLocker', 'WAW01M'));
+  // The carrier that sells the buyer's return code, listed beside the channels.
+  await openList(page, 'ready', [], () =>
+    stubConnections(page, [
+      {
+        id: 'conn-inpost',
+        platformType: 'inpost',
+        name: 'InPost',
+        status: 'active',
+        config: {},
+        publicConfig: {},
+        enabledCapabilities: ['ShippingProviderManager'],
+        supportedCapabilities: ['ShippingProviderManager'],
+      },
+    ])
+  );
+  await page.route(/\/v1\/orders(\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [order], limit: 6, offset: 0 }),
+    })
+  );
+  await page.getByRole('button', { name: 'Nowy zwrot' }).click();
+  await page.getByRole('dialog').getByRole('textbox').first().fill('1088');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Wybierz|Wybierz zamówienie/ })
+    .first()
+    .click();
+  await page.getByRole('checkbox', { name: /Kurtka zimowa/ }).check();
+  await page.mouse.move(0, 0);
 }

@@ -21,6 +21,7 @@ import {
   openReceiveOverClosed,
   openReceiveOverDone,
   openReceiveUnknown,
+  openCreate,
 } from './rma-receive-flow-stubs';
 
 export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
@@ -66,7 +67,7 @@ export const RMA_STATES: readonly RmaState[] = [
     phase: 'E7',
     open: (page) => openList(page, 'ready', ['A-4471-Z1', 'E-2291-Z1']),
   },
-  { id: 'create', label: 'Nowy zwrot', phase: 'E5' },
+  { id: 'create', label: 'Nowy zwrot', phase: 'E5', open: openCreate },
   { id: 'rules', label: 'Reguły', phase: 'E7', open: (page) => openRules(page) },
   { id: 'report', label: 'Raport powodów', phase: 'E7', open: (page) => openReport(page) },
   { id: 'receive-scan', label: 'Przyjęcie: skan', phase: 'E3', open: (page) => openReceive(page) },

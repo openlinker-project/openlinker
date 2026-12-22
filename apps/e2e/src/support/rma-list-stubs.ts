@@ -276,8 +276,13 @@ function connection(name: Channel): Record<string, unknown> {
 }
 
 /** The sales channels the mockup names, as connections, listed and one by one. */
-export async function stubConnections(page: Page): Promise<void> {
-  await page.route(/\/v1\/connections(\?.*)?$/, (route) => json(route, CHANNELS.map(connection)));
+export async function stubConnections(
+  page: Page,
+  extra: readonly Record<string, unknown>[] = []
+): Promise<void> {
+  await page.route(/\/v1\/connections(\?.*)?$/, (route) =>
+    json(route, [...CHANNELS.map(connection), ...extra])
+  );
   await page.route(/\/v1\/connections\/[^/?]+$/, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
     const hit = CHANNELS.find((c) => connectionId(c) === id);
@@ -289,9 +294,11 @@ export async function stubConnections(page: Page): Promise<void> {
 export async function openList(
   page: Page,
   mode: ListStub,
-  select: readonly string[] = []
+  select: readonly string[] = [],
+  before?: () => Promise<void>
 ): Promise<void> {
   await stubListReads(page, mode);
+  await before?.();
   await page.goto('/returns');
   if (mode === 'ready') {
     await page.locator('.rv-table').waitFor();
