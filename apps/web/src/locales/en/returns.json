@@ -450,6 +450,17 @@
     "unknownOrder": "OpenLinker doesn't have an order matching \"{typed}\" - double-check it, or pick one from the list.",
     "warning": "This can't be undone - double-check the order before confirming."
   },
+  "messages": {
+    "buyer": "Buyer",
+    "empty": "No messages.",
+    "loading": "Loading messages",
+    "older": "Show older ({count})",
+    "reply": "Reply",
+    "send": "Send",
+    "system": "{channel}",
+    "title": "Messages",
+    "you": "You"
+  },
   "money": {
     "commission": {
       "action": "Claim the commission back",

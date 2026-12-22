@@ -24,6 +24,7 @@ import { useSettleReturn } from '../../hooks/use-settle-return';
 import { deriveReturnNowCard } from '../../lib/return-now-card';
 import { Thumb } from '../receive/receive-shared';
 import { ReturnComplaintCard } from './return-complaint-card';
+import { ReturnMessagesCard } from './return-messages-card';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -121,6 +122,14 @@ export function ReturnDetailView(props: Props): ReactElement {
               {copy.steps.details}
             </button>
           </section>
+          {detail.internalOrderId !== null ? (
+            <ReturnMessagesCard
+              internalOrderId={detail.internalOrderId}
+              externalReturnId={detail.externalReturnId}
+              channel={channel}
+              canWrite={props.canWrite}
+            />
+          ) : null}
           {order !== null && detail.internalOrderId !== null ? (
             <section className="rv-card rv-side">
               <h2>

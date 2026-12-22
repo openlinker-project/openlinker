@@ -456,6 +456,17 @@
     "unknownOrder": "OpenLinker nie ma zamówienia pasującego do \"{typed}\" - sprawdź je ponownie albo wybierz z listy.",
     "warning": "Tego nie można cofnąć - sprawdź zamówienie przed potwierdzeniem."
   },
+  "messages": {
+    "buyer": "Kupujący",
+    "empty": "Brak wiadomości.",
+    "loading": "Wczytuję wiadomości",
+    "older": "Pokaż starsze ({count})",
+    "reply": "Odpowiedź",
+    "send": "Wyślij",
+    "system": "{channel}",
+    "title": "Wiadomości",
+    "you": "Ty"
+  },
   "money": {
     "commission": {
       "action": "Złóż wniosek o zwrot prowizji",
