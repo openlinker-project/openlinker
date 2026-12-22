@@ -25,6 +25,8 @@ if (!out) {
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
   'E4-complaint|allegro': ['E4', 'Reklamacja z Allegro', 'Reklamacja z Allegro w OL z terminem i prośbą klienta. Odpowiedź „nie musi wracać” i decyzja (obniżenie ceny 20 zł) wysłane z OL; Allegro: reklamacja uznana.'],
+  'E5-exchange|prestashop': ['E5', 'Wymiana na inny towar', 'Zwrot kubka (60,27 zł) wymieniony na mydło (29 zł): OL utworzył opłacone zamówienie w PrestaShop i zapisał zwrot różnicy 31,27 zł.'],
+  'E5-return-label|shoper': ['E5', 'Etykieta zwrotna InPost', 'Etykieta InPost od kupującego do paczkomatu sklepu, utworzona ze zwrotu; PDF pobrany.'],
   'E4-complaint|shoper': ['E4', 'Reklamacja wpisana w OL', 'Reklamacja do zamówienia Shoper z terminem 14 dni. Decyzja „wymiana” zapisana raz, druga odrzucona (409).'],
   'E6-documents|shoper': ['E6', 'Korekta z dostawą i e-mail', 'Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.'],
   'E2-commission|allegro': ['E2', 'Wniosek o zwrot prowizji', 'Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.'],
@@ -55,6 +57,8 @@ const CELLS = {
 const ROWS = {
   'E4-complaint|allegro': ['Reklamacja'],
   'E4-complaint|shoper': ['Reklamacja'],
+  'E5-exchange|prestashop': ['Wymiana'],
+  'E5-return-label|shoper': ['Etykieta zwrotna'],
   'E0-1|shopify': ['Odmowa z OL'],
   'E0-2|shoper': ['Faktura i korekta'],
   'E0-3|woocommerce': ['Zwrot zrobiony w panelu kanału'],

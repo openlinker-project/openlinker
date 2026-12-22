@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T00:37:10.992Z",
+  "generatedAt": "2026-12-22T02:01:46.594Z",
   "cells": [
     {
       "rows": [
@@ -342,6 +342,34 @@
       "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
       "at": "2026-12-22T00:34:46.636Z",
       "shot": "shots/evidence/E4-complaint-shoper.png"
+    },
+    {
+      "rows": [
+        "Etykieta zwrotna"
+      ],
+      "phase": "E5",
+      "title": "Etykieta zwrotna InPost",
+      "text": "Etykieta InPost od kupującego do paczkomatu sklepu, utworzona ze zwrotu; PDF pobrany.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "return ol_return_ffe7adad672a4cf8ae04491f4ab5f90d: InPost return label 14954343 to locker BAL01G, direction return, PDF downloaded",
+      "test": "rma/e5-labels.spec.ts > RMA E5 labels > E5 InPost: a return label is bought from the return page",
+      "at": "2026-12-22T01:06:07.473Z",
+      "shot": "shots/evidence/E5-return-label-shoper.png"
+    },
+    {
+      "rows": [
+        "Wymiana"
+      ],
+      "phase": "E5",
+      "title": "Wymiana na inny towar",
+      "text": "Zwrot kubka (60,27 zł) wymieniony na mydło (29 zł): OL utworzył opłacone zamówienie w PrestaShop i zapisał zwrot różnicy 31,27 zł.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "return ol_return_a42ab084aeec4dcaa77e89907875fc1b: exchange created PrestaShop order 11 (01bcf1108): soap Lavender x1, paid 29.000000; the 31.27 difference recorded as a refund",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: an exchange creates a paid replacement order in the shop",
+      "at": "2026-12-22T01:57:33.479Z",
+      "shot": "shots/evidence/E5-exchange-prestashop.png"
     }
   ],
   "parity": [

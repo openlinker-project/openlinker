@@ -46,6 +46,10 @@ const MATRIX: Row[] = [
     ['part', 'Wątek i termin działają. Decyzji z OL brak. Termin 2 dni „czy towar wraca” jest tylko w tekście czatu.'], ['na', ''], ['na', ''], ['no', ''], ['no', ''], ['no', 'Tylko czat Erli.'], ['blocked', ''] ] },
   { f: 'Wiadomości', phase: 'E4', cells: [
     ['bug', 'Odpowiedź dochodzi. Komunikaty systemowe Allegro pokazane jako sprzedawca.'], ['no', ''], ['none', ''], ['part', 'Tylko notatka dla klienta.'], ['part', 'Tylko notatki.'], ['no', 'Brak API.'], ['blocked', ''] ] },
+  { f: 'Wymiana', phase: 'E5', cells: [
+    ['none', ''], ['none', 'Natywna wymiana w Shopify (returnCreate z exchangeLineItems).'], ['none', 'Nowe zamówienie w sklepie.'], ['none', ''], ['none', ''], ['na', ''], ['blocked', ''] ] },
+  { f: 'Etykieta zwrotna', phase: 'E5', cells: [
+    ['na', 'Allegro wydaje etykietę kupującemu samo.'], ['none', ''], ['none', ''], ['none', ''], ['none', 'Etykieta InPost do paczkomatu sklepu.'], ['na', ''], ['blocked', ''] ] },
   { f: 'Faktura i korekta', phase: 'E6', cells: [
     ['bug', 'Faktura 10/12/2026 OK. Korekta powstaje w inFakt, a OL pokazuje „odrzucona”.'], ['blocked', 'Ceny netto, OL nie fakturuje.'], ['blocked', 'Stawka 0% w danych testowych.'],
     ['none', ''], ['bug', 'Faktura 9/12/2026 OK. Zwrot ręczny bez nazwy nie daje propozycji. Ten sam błąd korekty.'], ['none', ''], ['blocked', ''] ] },
