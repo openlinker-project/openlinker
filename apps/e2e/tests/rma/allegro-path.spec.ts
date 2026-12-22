@@ -8,6 +8,8 @@
  *   and issues the inFakt correction.
  * - Refuse: received, then refused from the return page with a reason; Allegro
  *   gets the rejection and the return leaves the work list.
+ * - Dispute: a buyer discussion ("Mam problem z zamówieniem" -> a parcel that
+ *   did not arrive) is read from Allegro's issues and shows under "W sporze".
  *
  * @module apps/e2e/tests/rma
  */
@@ -194,6 +196,35 @@ test.describe('RMA Allegro path (#4624)', () => {
       status: 'ok',
       note: `buyer return ${returnId}: received, refused from the return page as "Towar zniszczony albo używany" (Allegro REFUND_REJECTED) with a message; declined ${detail.declinedAt}`,
       channelResponse: { declinedAt: detail.declinedAt },
+    });
+  });
+
+  test('Allegro: a buyer discussion shows under "W sporze"', async ({ page, env }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
+    const allegroId = await ol.connectionId('allegro');
+    const list = await ol.get<{ items: ListItem[] }>(
+      `/returns?tab=dispute&limit=30&sourceConnectionId=${allegroId}`
+    );
+    const dispute = list.items.find((item) => (item.rawStatus ?? '').startsWith('DISPUTE'));
+    test.skip(
+      dispute === undefined,
+      'no Allegro discussion yet; open "Mam problem z zamówieniem" -> parcel did not arrive in the sandbox buyer account'
+    );
+
+    await page.goto(`${env.webUrl}/returns?tab=dispute&lang=pl`);
+    const row = page.getByRole('checkbox', { name: /Zaznacz/ }).first();
+    await expect(row).toBeVisible();
+    await page.goto(`${env.webUrl}/returns/${dispute!.id}?lang=pl`);
+    await expect(page.locator('main')).toBeVisible();
+    await recordCell(page, testInfo, {
+      feature: 'dispute',
+      platform: 'allegro',
+      status: 'ok',
+      note: `Allegro discussion ${dispute!.id} (${dispute!.rawStatus}) read from /sale/issues, listed under "W sporze"`,
+      channelResponse: { rawStatus: dispute!.rawStatus },
     });
   });
 });

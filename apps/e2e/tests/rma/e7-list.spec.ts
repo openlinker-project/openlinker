@@ -37,17 +37,15 @@ test.describe('RMA E7 returns list', () => {
 
     await page.goto(`${env.webUrl}/returns`);
     await expect(page.getByRole('heading', { name: 'Zwroty i reklamacje' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Do zrobienia/ })).toContainText(
-      String(all.tabCounts.todo)
-    );
+    const rows = page.locator('.returns-table tbody tr');
+    await expect(rows.first()).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Szukaj zwrotu' }).fill(BUYER);
-    await expect(page.locator('.rv-row').first()).toContainText(BUYER, { timeout: 15_000 });
-    const found = await page.locator('.rv-row').count();
-    for (let i = 0; i < found; i += 1)
-      await expect(page.locator('.rv-row').nth(i)).toContainText(BUYER);
+    await expect(rows.first()).toContainText(BUYER, { timeout: 15_000 });
+    const found = await rows.count();
+    for (let i = 0; i < found; i += 1) await expect(rows.nth(i)).toContainText(BUYER);
 
-    await page.locator('.rv-row').first().getByRole('checkbox').check();
+    await rows.first().getByRole('checkbox').check();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Eksport CSV' }).click();
     const csv = await readFile((await (await download).path()) as string, 'utf8');
@@ -56,17 +54,36 @@ test.describe('RMA E7 returns list', () => {
 
     await page.getByRole('button', { name: 'Odznacz' }).click();
     await page.getByRole('searchbox', { name: 'Szukaj zwrotu' }).fill('');
-    await page.getByRole('button', { name: /W drodze/ }).click();
-    await expect(page).toHaveURL(/tab=transit/);
-    if (all.tabCounts.transit > 0) {
-      await expect(page.locator('.rv-row').first()).toContainText('Czeka na paczkę');
-    }
+
+    // "Kolumny i sortowanie": the highest amount first.
+    await page.getByRole('button', { name: /Kolumny i sortowanie/ }).click();
+    await page.locator('#sv-columns-sort').selectOption({ label: 'Najwyższa kwota' });
+    await page.keyboard.press('Escape');
+    const amounts = await rows.evaluateAll((trs) =>
+      trs
+        .map((tr) => /([\d\s\u00a0]+,\d{2})\s*zł/.exec(tr.textContent ?? '')?.[1])
+        .filter((v): v is string => v !== undefined)
+        .map((v) => Number(v.replace(/[\s\u00a0]/g, '').replace(',', '.')))
+    );
+    expect(amounts.length).toBeGreaterThan(1);
+    expect(amounts).toEqual([...amounts].sort((x, y) => y - x));
+
+    // Views come from the old tabs: picking one asks the API for that tab.
+    const disputeRead = page.waitForRequest((r) => /\/returns\?.*tab=dispute/.test(r.url()));
+    await page.getByRole('button', { name: /^Widoki/ }).click();
+    await page.getByRole('button', { name: /W sporze/ }).first().click();
+    await disputeRead;
+    await expect(page).toHaveURL(/tab=dispute/);
+
+    // The sidebar reaches the receiving screen directly.
+    await page.getByRole('link', { name: 'Przyjęcie zwrotów' }).click();
+    await expect(page).toHaveURL(/\/returns\/receive/);
 
     await recordCell(page, testInfo, {
       feature: 'E7-list',
       platform: 'shopify',
       status: 'ok',
-      note: `tabs ${JSON.stringify(all.tabCounts)} sum to ${all.total}; "${BUYER}" found ${found} return(s) through their orders; CSV of the ticked row downloaded`,
+      note: `tabs ${JSON.stringify(all.tabCounts)} sum to ${all.total}; "${BUYER}" found ${found} return(s) through their orders; CSV of the ticked row downloaded; sorted by amount ${JSON.stringify(amounts)}; the "W sporze" view asks for tab=dispute; the sidebar opens the receiving screen`,
       channelResponse: { tabCounts: all.tabCounts, total: all.total, found },
     });
   });
