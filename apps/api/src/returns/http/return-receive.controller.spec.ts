@@ -134,6 +134,31 @@ describe('ReturnReceiveController', () => {
     expect(view.lines[0]).toMatchObject({ name: 'Klawiatura', unitPriceGross: 129 });
   });
 
+  it('should show the net price as gross only when a net-priced order reported a tax of 0', async () => {
+    const record = {
+      id: 'ol_return_4',
+      externalReturnId: 'R-4',
+      internalOrderId: 'ol_order_4',
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      rawPayload: null,
+      lines: [line({ resolvedOrderLineId: 'i1' })],
+    };
+    const item = { id: 'i1', productId: 'p1', quantity: 1, price: 82.99 };
+    const order = (tax: unknown): unknown => ({
+      orderSnapshot: { items: [item], totals: { tax } },
+      orderItems: [item],
+      bundleLines: [],
+      taxTreatment: 'exclusive',
+    });
+
+    const zero = await build(record, order(0)).getReceiveView('ol_return_4');
+    const absent = await build(record, order(undefined)).getReceiveView('ol_return_4');
+
+    expect(zero.lines[0]?.unitPriceGross).toBe(82.99);
+    expect(absent.lines[0]?.unitPriceGross).toBeNull();
+  });
+
   it('should number a return recorded in OpenLinker by its order and place', async () => {
     const record = {
       id: 'ol_return_2nd',

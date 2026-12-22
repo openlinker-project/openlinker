@@ -10,11 +10,13 @@
  *
  * @module apps/e2e/tests/rma
  */
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../src/fixtures/test';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl } from '../../src/support/rma-ol';
 import { PrestashopWebserviceClient } from '../../src/api/prestashop-webservice';
 import { createPsReturn, waitForPsReturn } from '../../src/support/rma-ps-flow';
+import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 
 interface Detail {
   id: string;
@@ -50,6 +52,7 @@ test.describe('RMA E5 exchange', () => {
 
     await page.goto(`${env.webUrl}/returns/${ret.id}?lang=pl`);
     await page.getByRole('radio', { name: 'Wymiana' }).click({ force: true });
+    await chooseShopIfAsked(page, 'PrestaShop');
     await page.getByRole('textbox', { name: 'Dodaj produkt do wymiany' }).fill('Soap');
     await page.getByRole('listbox', { name: 'Produkty' }).getByRole('option').first().click();
     const variant = page.getByRole('listbox', { name: 'Warianty' }).getByRole('option').first();
@@ -98,4 +101,104 @@ test.describe('RMA E5 exchange', () => {
       channelResponse: { said, exchange: after.exchange, psOrder },
     });
   });
+
+  test('E5 Shopify: an exchange creates a paid replacement order in Shopify', async ({
+    page,
+    env,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const config = shopifyAdminConfigFromEnv();
+    test.skip(config === null, 'SHOPIFY_* not set');
+    const shopify = new ShopifyAdmin(config as NonNullable<typeof config>);
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
+    const shopId = await ol.connectionId('shopify');
+    const conn = await ol.get<{ enabledCapabilities: string[] }>(`/connections/${shopId}`);
+    const before = conn.enabledCapabilities;
+
+    const list = await ol.get<{ items: Array<{ id: string }> }>(
+      `/returns?limit=100&sourceConnectionId=${shopId}`
+    );
+    let ret: Detail | undefined;
+    for (const item of list.items) {
+      const d = await ol.get<Detail>(`/returns/${item.id}`);
+      if (
+        d.internalOrderId === null ||
+        d.exchange !== null ||
+        d.refunds.length > 0 ||
+        !d.lines.some((l) => l.quantityReceived > 0)
+      )
+        continue;
+      if ((await ol.get<unknown[]>(`/orders/${d.internalOrderId}/refunds`)).length > 0) continue;
+      const view = await ol.get<{ lines: Array<{ unitPriceGross: number | null }> }>(
+        `/returns/${d.id}/receive-view`
+      );
+      if (view.lines.every((l) => l.unitPriceGross !== null)) {
+        ret = d;
+        break;
+      }
+    }
+    test.skip(ret === undefined, 'no received Shopify return left to exchange');
+    const target = ret as Detail;
+
+    // The replacement order is created in Shopify by its order create; the
+    // stack runs Shopify as a source only, so the capability is on for this test.
+    if (!before.includes('OrderProcessorManager')) {
+      await ol.patch(`/connections/${shopId}`, {
+        enabledCapabilities: [...before, 'OrderProcessorManager'],
+      });
+    }
+    try {
+      await page.goto(`${env.webUrl}/returns/${target.id}?lang=pl`);
+      await page.getByRole('radio', { name: 'Wymiana' }).click({ force: true });
+      await chooseShopIfAsked(page, 'Shopify');
+      await page
+        .getByRole('textbox', { name: 'Dodaj produkt do wymiany' })
+        .fill('OL Bulk Item 0810');
+      await page.getByRole('listbox', { name: 'Produkty' }).getByRole('option').first().click();
+      await page.getByRole('button', { name: /Utwórz wymianę/ }).click();
+      const toast = page.getByText(/Wymiana utworzona: zamówienie (\S+)\./).first();
+      await expect(toast).toBeVisible({ timeout: 90_000 });
+
+      const after = await ol.get<Detail>(`/returns/${target.id}`);
+      expect(after.exchange?.connectionId).toBe(shopId);
+      const orderId = after.exchange?.externalOrderId ?? '';
+      const read = await shopify.graphql<{
+        order: {
+          name: string;
+          displayFinancialStatus: string;
+          totalPriceSet: { shopMoney: { amount: string } };
+          lineItems: { nodes: Array<{ sku: string | null; quantity: number }> };
+        } | null;
+      }>(
+        `query($id: ID!) { order(id: $id) { name displayFinancialStatus totalPriceSet { shopMoney { amount } } lineItems(first: 5) { nodes { sku quantity } } } }`,
+        { id: `gid://shopify/Order/${orderId}` }
+      );
+      expect(read.order?.lineItems.nodes[0]).toMatchObject({ sku: 'OL-BULK-0810', quantity: 1 });
+      expect(read.order?.displayFinancialStatus).toBe('PAID');
+      await recordCell(page, testInfo, {
+        feature: 'E5-exchange',
+        platform: 'shopify',
+        status: 'ok',
+        note: `return ${target.id}: exchange created Shopify order ${read.order?.name} (${orderId}), OL-BULK-0810 x1, ${read.order?.displayFinancialStatus} ${read.order?.totalPriceSet.shopMoney.amount}`,
+        channelResponse: { exchange: after.exchange, order: read.order },
+      });
+    } finally {
+      if (!before.includes('OrderProcessorManager')) {
+        await ol.patch(`/connections/${shopId}`, { enabledCapabilities: before });
+      }
+    }
+  });
 });
+
+/** With more than one shop able to take orders, the settle card asks which one. */
+async function chooseShopIfAsked(page: Page, name: string): Promise<void> {
+  const select = page.getByRole('combobox', {
+    name: 'Sklep, w którym powstanie zamówienie wymiany',
+  });
+  if (!(await select.isVisible().catch(() => false))) return;
+  const value = await select.locator('option', { hasText: name }).first().getAttribute('value');
+  await select.selectOption(value ?? '');
+}

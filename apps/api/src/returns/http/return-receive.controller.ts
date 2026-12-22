@@ -16,6 +16,7 @@ import {
   type IOrderRecordService,
   type OrderBundleComponent,
   type OrderItem,
+  type OrderRecord,
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import {
@@ -199,8 +200,10 @@ export class ReturnReceiveController {
               : null,
           quantityOrdered: item?.quantity ?? null,
           unitPriceGross:
-            grossUnitPrice(item, order?.taxTreatment ?? null) ??
-            (order?.taxTreatment === 'exclusive' ? null : channelItemFor(record, line)?.price ?? null),
+            grossUnitPrice(item, order?.taxTreatment ?? null, orderTaxIsZero(order)) ??
+            (order?.taxTreatment === 'exclusive' && !orderTaxIsZero(order)
+              ? null
+              : channelItemFor(record, line)?.price ?? null),
           quantityAdvised: line.quantityAdvised,
           quantityReceived: line.quantityReceived,
           quantityRestocked: line.quantityRestocked,
@@ -283,8 +286,22 @@ function serialNumbersFor(record: ReturnRecord, lineIndex: number): string[] {
  * figure, else `price` when the order is gross-priced. A net-priced order with
  * no reported gross shows no price rather than a net one dressed as gross.
  */
-function grossUnitPrice(item: OrderItem | undefined, taxTreatment: string | null): number | null {
+function grossUnitPrice(
+  item: OrderItem | undefined,
+  taxTreatment: string | null,
+  taxIsZero = false
+): number | null {
   if (item === undefined) return null;
   if (item.unitPriceGross !== undefined) return item.unitPriceGross;
-  return taxTreatment === 'exclusive' ? null : item.price;
+  return taxTreatment === 'exclusive' && !taxIsZero ? null : item.price;
+}
+
+/**
+ * A net-priced order whose channel reported a tax of exactly 0 added nothing on
+ * top of its prices, so net and gross are the same figure. An absent tax is
+ * not zero: that order still shows no price.
+ */
+function orderTaxIsZero(order: OrderRecord | null | undefined): boolean {
+  const totals = order?.orderSnapshot['totals'];
+  return typeof totals === 'object' && totals !== null && (totals as { tax?: unknown }).tax === 0;
 }
