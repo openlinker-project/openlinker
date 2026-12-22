@@ -69,7 +69,7 @@ test.describe('RMA E5 labels', () => {
     await confirm.click();
     await page.getByRole('button', { name: 'Utwórz etykietę zwrotną' }).click({ timeout: 30_000 });
     await page.getByRole('combobox', { name: 'Przewoźnik' }).selectOption(inpostId);
-    await page.getByPlaceholder('np. WAW01M').fill(point as string);
+    await page.getByPlaceholder('np. WAW01M').fill(point);
     await page.getByRole('button', { name: 'Utwórz etykietę', exact: true }).click();
     await expect(page.getByText('Etykieta zwrotna gotowa.')).toBeVisible({ timeout: 60_000 });
 
