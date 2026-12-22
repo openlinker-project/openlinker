@@ -42,14 +42,18 @@ test.describe('RMA E7 return page', () => {
     });
 
     // A refused return with a message for the buyer.
-    const closed = await ol.get<ListPage>('/returns?tab=closed&limit=100');
+    // Every page of the closed tab: refusals are rare, so they sit far behind newer returns.
     let refused: { id: string; comment: string } | undefined;
-    for (const item of closed.items.filter((i) => i.declinedAt !== null)) {
-      const detail = await ol.get<Detail>(`/returns/${item.id}`);
-      if (detail.decline?.comment) {
-        refused = { id: item.id, comment: detail.decline.comment };
-        break;
+    for (let offset = 0; refused === undefined; offset += 100) {
+      const closed = await ol.get<ListPage>(`/returns?tab=closed&limit=100&offset=${offset}`);
+      for (const item of closed.items.filter((i) => i.declinedAt !== null)) {
+        const detail = await ol.get<Detail>(`/returns/${item.id}`);
+        if (detail.decline?.comment) {
+          refused = { id: item.id, comment: detail.decline.comment };
+          break;
+        }
       }
+      if (closed.items.length < 100) break;
     }
     expect(refused, 'a refused return with a message to the buyer exists').toBeDefined();
     await page.goto(`${env.webUrl}/returns/${refused!.id}`);

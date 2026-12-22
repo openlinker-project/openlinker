@@ -55,6 +55,13 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     '282804a', // each sales channel chooses when it gets the tracking number (#4546)
     'bc0390c', // send an already-ingested order to packing (#4540)
   ],
+  // The returns page (#4625) goes first once it is on main: its squash hash does not exist before the merge.
+  '0.25': [
+    '2656917', // buyer messages from every channel in one inbox (#4584)
+    '10b6811', // courier pickup: book the courier, hand parcels over, keep the protocol (#4603)
+    'c833ce2', // a mailbox per shop, picked per connection by automation rules (#4596)
+    '3cd866b', // component and bundle stock stays right for bundles sold under their own SKU (#4573)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */
