@@ -271,8 +271,8 @@ export interface ReturnsApi {
   /** #4624 E5: settle as an exchange - the replacement order in the named shop. */
   createExchange: (
     returnId: string,
-    input: { connectionId: string; items: Array<{ variantId: string; quantity: number }> },
-  ) => Promise<{ connectionId: string; externalOrderId: string; value: number; currency: string }>;
+    input: { connectionId: string; items: Array<{ variantId: string; quantity: number }>; acknowledgeTopUp?: boolean },
+  ) => Promise<{ connectionId: string; externalOrderId: string; value: number; currency: string; topUp: number }>;
   /** #4624 E5: buy the label the buyer sends the parcel back with. */
   issueReturnLabel: (
     returnId: string,
@@ -573,7 +573,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
     },
 
     async createExchange(returnId, input) {
-      return request<{ connectionId: string; externalOrderId: string; value: number; currency: string }>(
+      return request<{ connectionId: string; externalOrderId: string; value: number; currency: string; topUp: number }>(
         `/returns/${encodeURIComponent(returnId)}/exchange`,
         { method: 'POST', body: JSON.stringify(input) },
       );

@@ -19,6 +19,7 @@ import {
   createPsOrder,
   createPsReturn,
   psOrderInOl,
+  psPhp,
   waitForPsReturn,
 } from '../../src/support/rma-ps-flow';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
@@ -106,6 +107,61 @@ test.describe('RMA E5 exchange', () => {
       status: 'ok',
       note: `return ${ret.id}: exchange created PrestaShop order ${psOrderId} (${psOrder.reference}): soap Lavender x1, paid ${psOrder.totalPaidTaxIncl}; the ${refund.amount} difference recorded as a refund`,
       channelResponse: { said, exchange: after.exchange, psOrder },
+    });
+  });
+
+  test('E5 PrestaShop: a dearer exchange goes through after the operator confirms the top-up, unpaid', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
+    const psId = await ol.connectionId('prestashop');
+    const order = await createPsOrder(Number(process.env.E2E_RMA_PS_EXCHANGE_ORDER ?? 8));
+    await psOrderInOl(ol, jobs, psId, order.reference);
+    const ps = await createPsReturn(order.id, 1);
+    const returnId = await waitForPsReturn(ol, jobs, psId, ps.id);
+    const lineId = (await ol.get<Detail>(`/returns/${returnId}`)).lines[0]?.id ?? '';
+    const received = await ol.post(`/returns/${returnId}/lines/${lineId}/receive`, { quantity: 1 });
+    expect(received.status, JSON.stringify(received.body)).toBeLessThan(300);
+
+    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+    await page.getByRole('radio', { name: 'Wymiana' }).click({ force: true });
+    await chooseShopIfAsked(page, 'PrestaShop');
+    await page.getByRole('textbox', { name: 'Dodaj produkt do wymiany' }).fill('Bosch');
+    await page.getByRole('listbox', { name: 'Produkty' }).getByRole('option').first().click();
+    const variant = page.getByRole('listbox', { name: 'Warianty' }).getByRole('option').first();
+    if (await variant.isVisible({ timeout: 5_000 }).catch(() => false)) await variant.click();
+    await expect(page.getByText(/Klient dopłaca różnicę/)).toBeVisible();
+    await page.getByRole('button', { name: /Utwórz wymianę z dopłatą/ }).click();
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+    await expect(dialog.getByText(/jako nieopłacone/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Tak, utwórz wymianę' }).click();
+    const toast = page.getByText(/czeka na dopłatę/).first();
+    await expect(toast).toBeVisible({ timeout: 90_000 });
+    const said = (await toast.textContent()) ?? '';
+
+    const after = await ol.get<Detail>(`/returns/${returnId}`);
+    const psOrderId = after.exchange?.externalOrderId ?? '';
+    expect(psOrderId).not.toBe('');
+    expect(after.refunds).toHaveLength(0);
+    const state = (
+      await psPhp(
+        `$o = new Order(${Number(psOrderId)}); $s = new OrderState((int)$o->current_state, 1); echo (int)$s->paid.'|'.$s->name;`
+      )
+    ).trim();
+    expect(state.startsWith('0|'), state).toBe(true);
+
+    await recordCell(page, testInfo, {
+      feature: 'E5-exchange-topup',
+      platform: 'prestashop',
+      status: 'ok',
+      note: `return ${returnId}: a dearer exchange confirmed in the modal created PrestaShop order ${psOrderId} in an unpaid state (${state.split('|')[1]}); no refund recorded. ${said}`,
+      channelResponse: { said, exchange: after.exchange, state },
     });
   });
 

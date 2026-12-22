@@ -12,7 +12,7 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Input, SegmentedControl, Switch } from '@openlinker/ui';
+import { Button, ConfirmDialog, Input, SegmentedControl, Switch } from '@openlinker/ui';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
@@ -322,12 +322,15 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   );
   const chosenShop = shop !== '' ? shop : shops.length === 1 ? shops[0].id : '';
   const exchange = useMutation({
-    mutationFn: () =>
+    mutationFn: (acknowledgeTopUp: boolean) =>
       api.returns.createExchange(detail.id, {
         connectionId: chosenShop,
         items: swapItems.map((i) => ({ variantId: i.variantId, quantity: i.qty })),
+        ...(acknowledgeTopUp ? { acknowledgeTopUp: true } : {}),
       }),
   });
+  // A dearer exchange goes through only after the operator confirms the buyer's top-up.
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const swap = mode === 'swap';
   const swapValue = swapItems.reduce((n, i) => n + i.price * i.qty, 0);
 
@@ -398,11 +401,19 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       },
     );
   };
-  const submit = (): void => {
+  const submit = (acknowledgeTopUp = false): void => {
     if (!swap) return refund();
-    exchange.mutate(undefined, {
+    if (pricier && !acknowledgeTopUp) return setTopUpOpen(true);
+    setTopUpOpen(false);
+    exchange.mutate(acknowledgeTopUp, {
       onSuccess: (made) => {
-        showToast({ tone: 'success', description: interpolate(copy.settle.exchangeDone, { number: made.externalOrderId }) });
+        showToast({
+          tone: 'success',
+          description:
+            made.topUp > 0
+              ? interpolate(copy.settle.exchangeTopUpDone, { number: made.externalOrderId, amount: formatAmount(made.topUp, made.currency) })
+              : interpolate(copy.settle.exchangeDone, { number: made.externalOrderId }),
+        });
         if (total !== null && total > 0) refund();
       },
       onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
@@ -538,12 +549,14 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 currency === null ||
                 settle.isPending ||
                 exchange.isPending ||
-                (swap && (swapItems.length === 0 || pricier || chosenShop === ''))
+                (swap && (swapItems.length === 0 || chosenShop === ''))
               }
-              onClick={submit}
+              onClick={() => submit()}
             >
               {settle.isPending || exchange.isPending
                 ? copy.settle.sending
+                : pricier && currency !== null && goods !== null
+                  ? interpolate(copy.settle.exchangeTopUpSubmit, { amount: formatAmount(swapValue - goods, currency) })
                 : swap && total !== null && currency !== null
                   ? interpolate(copy.settle.exchangeSubmit, { amount: formatAmount(total, currency) })
                 : props.refundsThroughChannel
@@ -553,6 +566,22 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
           </div>
         ) : null}
       </footer>
+      {pricier && currency !== null && goods !== null ? (
+        <ConfirmDialog
+          open={topUpOpen}
+          onOpenChange={setTopUpOpen}
+          title={copy.settle.exchangeTopUpTitle}
+          description={interpolate(copy.settle.exchangeTopUpBody, {
+            value: formatAmount(swapValue, currency),
+            goods: formatAmount(goods, currency),
+            shop: shops.find((c) => c.id === chosenShop)?.name ?? '',
+            amount: formatAmount(swapValue - goods, currency),
+          })}
+          confirmLabel={copy.settle.exchangeTopUpConfirm}
+          isConfirming={exchange.isPending}
+          onConfirm={() => submit(true)}
+        />
+      ) : null}
     </section>
   );
 }

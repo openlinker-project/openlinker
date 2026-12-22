@@ -51,7 +51,7 @@ describe('ReturnExchangeController (#4624 E5)', () => {
   it('should create a paid replacement order in the chosen shop and remember it', async () => {
     const { controller, returns, adapter } = setup();
     const result = await controller.exchange('ol_return_1', { connectionId: 'ps', items: [{ variantId: 'v-socks', quantity: 2 }] });
-    expect(result).toEqual({ connectionId: 'ps', externalOrderId: 'PS-77', value: 39.98, currency: 'PLN' });
+    expect(result).toEqual({ connectionId: 'ps', externalOrderId: 'PS-77', value: 39.98, currency: 'PLN', topUp: 0 });
     expect(adapter.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({
         orderNumber: '1042-WRN_1',
@@ -67,6 +67,22 @@ describe('ReturnExchangeController (#4624 E5)', () => {
     const { controller, adapter } = setup({ variantPrice: 99 });
     await expect(controller.exchange('ol_return_1', { connectionId: 'ps', items: [{ variantId: 'v-socks', quantity: 1 }] })).rejects.toBeInstanceOf(HttpException);
     expect(adapter.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('should create a dearer replacement awaiting payment once the operator confirmed the top-up', async () => {
+    const { controller, adapter } = setup({ variantPrice: 99 });
+    const result = await controller.exchange('ol_return_1', {
+      connectionId: 'ps',
+      items: [{ variantId: 'v-socks', quantity: 1 }],
+      acknowledgeTopUp: true,
+    });
+    expect(result.topUp).toBeGreaterThan(0);
+    expect(adapter.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentStatus: 'awaiting',
+        metadata: expect.objectContaining({ buyerTopUp: result.topUp }),
+      }),
+    );
   });
 
   it('should give the claim back when the shop refuses the order', async () => {

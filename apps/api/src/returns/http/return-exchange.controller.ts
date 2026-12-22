@@ -5,8 +5,10 @@
  * products is created in the shop the operator names, through that shop's
  * ordinary order create (OrderProcessorManager), addressed to the buyer of the
  * original order and marked paid - the returned goods pay for it. Any price
- * difference goes back through the normal refund confirmation; a replacement
- * dearer than what came back is refused here, as on the page.
+ * difference goes back through the normal refund confirmation. A replacement
+ * dearer than what came back is refused unless the operator confirmed the
+ * buyer's top-up; the order is then created awaiting payment, because the
+ * returned goods cover only part of it and OpenLinker does not collect the rest.
  *
  * At most one exchange per return: the claim is taken before the create and
  * given back only if the create fails.
@@ -16,7 +18,7 @@
 import { Body, Controller, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsInt, IsNotEmpty, IsString, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { INTEGRATIONS_SERVICE_TOKEN, type IIntegrationsService } from '@openlinker/core/integrations';
 import {
   ORDER_RECORD_SERVICE_TOKEN,
@@ -49,6 +51,14 @@ export class CreateReturnExchangeDto {
   @ValidateNested({ each: true })
   @Type(() => ExchangeItemDto)
   items!: ExchangeItemDto[];
+
+  @ApiProperty({
+    required: false,
+    description: 'The operator confirmed that the buyer pays the difference for a dearer replacement.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeTopUp?: boolean;
 }
 
 export class ReturnExchangeResponseDto {
@@ -56,6 +66,7 @@ export class ReturnExchangeResponseDto {
   @ApiProperty() externalOrderId!: string;
   @ApiProperty({ description: 'The replacement value, gross, in the order currency.' }) value!: number;
   @ApiProperty() currency!: string;
+  @ApiProperty({ description: 'What the buyer pays on top for a dearer replacement; 0 when the returned goods cover it.' }) topUp!: number;
 }
 
 const ORDER_PROCESSOR_MANAGER = 'OrderProcessorManager';
@@ -124,7 +135,8 @@ export class ReturnExchangeController {
         const line = record.lines.find((l) => l.resolvedOrderLineId === item.id);
         return sum + (item.unitPriceGross ?? item.price) * (line?.quantityAdvised ?? 0);
       }, 0);
-    if (returnedValue > 0 && value > returnedValue + 0.005) return refuse('replacement-dearer');
+    const topUp = returnedValue > 0 ? Math.max(0, Math.round((value - returnedValue) * 100) / 100) : 0;
+    if (topUp > 0 && dto.acknowledgeTopUp !== true) return refuse('replacement-dearer');
 
     let adapter: OrderProcessorManagerPort;
     try {
@@ -150,13 +162,13 @@ export class ReturnExchangeController {
       ...(order.shipping ? { shipping: order.shipping } : {}),
       ...(order.pickupPoint ? { pickupPoint: order.pickupPoint } : {}),
       source: { connectionId: orderRecord.sourceConnectionId, eventId: `exchange:${returnId}` },
-      paymentStatus: 'paid',
-      metadata: { exchangeForReturnId: returnId, exchangeForOrderId: order.id },
+      paymentStatus: topUp > 0 ? 'awaiting' : 'paid',
+      metadata: { exchangeForReturnId: returnId, exchangeForOrderId: order.id, ...(topUp > 0 ? { buyerTopUp: topUp } : {}) },
     };
     try {
       const ref = await adapter.createOrder(create);
       await this.returns.recordExchangeCreated(returnId, ref.orderId);
-      return { connectionId: dto.connectionId, externalOrderId: ref.orderId, value, currency };
+      return { connectionId: dto.connectionId, externalOrderId: ref.orderId, value, currency, topUp };
     } catch (error) {
       await this.returns.releaseExchange(returnId);
       throw codedHttpError(
