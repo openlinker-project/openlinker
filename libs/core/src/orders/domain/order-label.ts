@@ -48,3 +48,26 @@ export function readOrderLabel(snapshot: unknown): OrderLabel {
       readAddressName(record, 'billingAddress') ?? readAddressName(record, 'shippingAddress'),
   };
 }
+
+/** Who and where a parcel goes, as the shipments list shows it. */
+export interface ShipTo {
+  name: string | null;
+  city: string | null;
+}
+
+/**
+ * The shipping address's recipient (person, else company) and city. A redacted
+ * snapshot (`OL_STORE_PII=false`) drops the names and writes the sentinel city,
+ * so both read as `null` rather than as an invented value.
+ */
+export function readShipTo(snapshot: unknown): ShipTo {
+  if (typeof snapshot !== 'object' || snapshot === null) return { name: null, city: null };
+  const record = snapshot as Record<string, unknown>;
+  const raw = record.shippingAddress;
+  if (typeof raw !== 'object' || raw === null) return { name: null, city: null };
+  const address = raw as Record<string, unknown>;
+  return {
+    name: readAddressName(record, 'shippingAddress') ?? readSnapshotString(address, 'company'),
+    city: readSnapshotString(address, 'city'),
+  };
+}

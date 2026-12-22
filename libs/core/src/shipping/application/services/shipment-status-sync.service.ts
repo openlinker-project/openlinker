@@ -67,6 +67,7 @@ import { type ISyncCursorsService, SYNC_CURSORS_SERVICE_TOKEN } from '@openlinke
 import type { IShipmentStatusSyncService } from '../interfaces/shipment-status-sync.service.interface';
 import { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
 import { IOrderFulfillmentProjectionService } from '../interfaces/order-fulfillment-projection.service.interface';
+import { ICourierHandoverService } from '../interfaces/courier-handover.service.interface';
 import { resolveCarrierHint } from './resolve-carrier-hint';
 import { relaysToParticipants } from '../../domain/types/shipment-label-reason.types';
 import { relayWaybillUnderClaim, type WaybillRelayOutcome } from './waybill-relay';
@@ -95,6 +96,7 @@ import {
 import type { UpdateShipmentInput } from '../../domain/types/shipment.types';
 import { isTrackingWaitOver } from '../../domain/shipped-announcement';
 import {
+  COURIER_HANDOVER_SERVICE_TOKEN,
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_REPOSITORY_TOKEN,
@@ -122,6 +124,18 @@ const SCAN_STATUSES: readonly ShipmentStatus[] = [
   SHIPMENT_STATUS.Dispatched,
   SHIPMENT_STATUS.InTransit,
 ];
+
+/**
+ * What a carrier reports once it physically has the parcel (#831). InPost,
+ * DPD, DHL and Furgonetka map only a collection or drop-off scan to
+ * `dispatched`; Allegro, whose shipment resource carries no scan, says so with
+ * `scanned: false`.
+ */
+const CARRIER_HAS_PARCEL: ReadonlySet<ShipmentStatus> = new Set<ShipmentStatus>([
+  SHIPMENT_STATUS.Dispatched,
+  SHIPMENT_STATUS.InTransit,
+  SHIPMENT_STATUS.Delivered,
+]);
 
 /**
  * Statuses from which the waybill relay is allowed. At `generated` we still
@@ -167,6 +181,9 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     // #4465: the deploy-time cutoff for the carrier-pickup notice.
     @Inject(SYNC_CURSORS_SERVICE_TOKEN)
     private readonly cursors: ISyncCursorsService,
+    // #831: a carrier-reported pickup takes the parcel off the handover desk.
+    @Inject(COURIER_HANDOVER_SERVICE_TOKEN)
+    private readonly courierHandovers: ICourierHandoverService,
   ) {}
 
   async sync(
@@ -224,6 +241,7 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
           // cheap no-op once the order has announced.
           await this.fulfillmentProjection.announceShippedWithoutTracking(shipment.orderId);
         }
+        await this.recordCarrierPickup(shipment, snapshot);
         const handedOver = await this.notifyCarrierHandover(shipment, snapshot);
         if (didPush || handedOver) {
           propagated += 1;
@@ -345,7 +363,31 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
         await this.fulfillmentProjection.recompute(shipment.orderId);
       }
     }
+    await this.recordCarrierPickup(shipment, snapshot);
     await this.notifyCarrierHandover(shipment, snapshot);
+  }
+
+  /**
+   * #831: when the carrier reports it has the parcel, record the handover for
+   * the operator, so a parcel dropped in a locker or scanned by the courier
+   * leaves the "Courier pickup" desk without a click. Reads the shipment as it
+   * stood before this sync, because an earlier label-time notice can already
+   * have made it `dispatched` while it still sat on the desk.
+   *
+   * Never throws: the carrier's status is already persisted, and a failed
+   * record only leaves the parcel on the desk for the operator.
+   */
+  private async recordCarrierPickup(shipment: Shipment, snapshot: TrackingSnapshot): Promise<void> {
+    if (!CARRIER_HAS_PARCEL.has(snapshot.status) || snapshot.scanned === false) {
+      return;
+    }
+    try {
+      await this.courierHandovers.recordCarrierPickup(shipment, snapshot.dispatchedAt ?? new Date());
+    } catch (error) {
+      this.logger.warn(
+        `Could not record the carrier pickup of shipment ${shipment.id} (connection ${shipment.connectionId}): ${this.message(error)}`,
+      );
+    }
   }
 
   /**

@@ -57,6 +57,13 @@ export interface ShipmentFilters {
    * lookup and by any future read API that wants to filter by branch.
    */
   hasProviderShipmentId?: boolean;
+  /**
+   * `true` -> only parcels still waiting for "Przekaż kurierowi" (#831):
+   * outbound, carrier-issued, `generated` or `dispatched`, not replaced, and
+   * not yet in any courier handover. The same rule `CourierHandoverService`
+   * checks per parcel; this is its list form.
+   */
+  awaitingHandover?: boolean;
   /** Inclusive lower bound on `createdAt`. */
   createdFrom?: Date;
   /** Inclusive upper bound on `createdAt`. */

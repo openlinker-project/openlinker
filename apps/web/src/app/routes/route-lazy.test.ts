@@ -180,8 +180,10 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
  * the lazy analytics route, from 104 to 105.
+ *
+ * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 105;
+const EXPECTED_LAZY_ROUTE_COUNT = 106;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

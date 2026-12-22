@@ -12,7 +12,8 @@
 
 /** A party on `POST /packages` (`pickup` = sender, `receiver`). */
 export interface FurgonetkaPartyRequest {
-  readonly name: string;
+  /** Required by Furgonetka only when `company` is empty. */
+  readonly name?: string;
   readonly company?: string;
   readonly street?: string;
   readonly postcode?: string;
@@ -98,9 +99,9 @@ export interface FurgonetkaCommandError {
   readonly code?: string;
 }
 
-/** `GET /order-commands/{uuid}` and `GET /cancel-command/{uuid}`. */
+/** `GET /order-commands/{uuid}`, `GET /cancel-command/{uuid}` and `GET /pickup-commands/{uuid}`. */
 export interface FurgonetkaCommand {
-  /** `queueing`, ... then one of `successful`, `partial_success`, `error`, `cancelled`. */
+  /** `queueing`, `running`, then one of `successful`, `partial_success`, `error`, `cancelled`. */
   readonly status: string;
   readonly errors?: readonly FurgonetkaCommandError[];
   readonly successfully_ordered_packages?: readonly (string | number)[];
@@ -154,4 +155,41 @@ export interface FurgonetkaPointsMapRequest {
 
 export interface FurgonetkaPointsMapResponse {
   readonly points?: readonly FurgonetkaPoint[];
+}
+
+/**
+ * One slot of `POST /packages/pickup-date-proposals`. Shapes from the official
+ * OpenAPI (`PickupDateAvailability`); not yet probed on the sandbox.
+ */
+export interface FurgonetkaPickupDateProposal {
+  readonly date?: string | null;
+  readonly min_time?: string;
+  readonly max_time?: string;
+  readonly available?: boolean;
+  /** md5 of the date and range; sent back on the booking. */
+  readonly hash?: string;
+}
+
+export interface FurgonetkaPickupDateProposalsResponse {
+  readonly packages?: readonly {
+    readonly package_id?: string | number;
+    readonly proposals?: readonly FurgonetkaPickupDateProposal[];
+  }[];
+}
+
+/** `PUT /pickup-commands/{uuid}` `pickup_date`; only `date` is required. */
+export interface FurgonetkaPickupDate {
+  readonly date: string;
+  readonly min_time?: string;
+  readonly max_time?: string;
+  readonly hash?: string;
+}
+
+/** `GET /pickup-commands/{uuid}` (`PickupCommandGetOut`). */
+export interface FurgonetkaPickupCommand extends FurgonetkaCommand {
+  readonly pickup_details?: readonly {
+    /** The carrier's pickup number (`NR123`). */
+    readonly pickup_id?: string;
+    readonly package_ids?: readonly number[];
+  }[];
 }

@@ -40,6 +40,7 @@ import { SubiektBridgeReachabilitySweepHandler } from './subiekt-bridge-reachabi
 import { MarketplaceShipmentStatusSyncHandler } from './marketplace-shipment-status-sync.handler';
 import { MarketplaceShipmentSyncByExternalIdHandler } from './marketplace-shipment-sync-by-external-id.handler';
 import { ShippingShipmentNotifyDispatchedHandler } from './shipping-shipment-notify-dispatched.handler';
+import { ShippingCourierPickupStatusPollHandler } from './shipping-courier-pickup-status-poll.handler';
 import { MarketplaceFulfillmentStatusSyncHandler } from './marketplace-fulfillment-status-sync.handler';
 import { FulfillmentWorkStatusSyncHandler } from './fulfillment-work-status-sync.handler';
 import { MasterProductSyncHandler } from './master-product-sync.handler';
@@ -123,6 +124,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceShipmentStatusSyncHandler: MarketplaceShipmentStatusSyncHandler,
     private readonly marketplaceShipmentSyncByExternalIdHandler: MarketplaceShipmentSyncByExternalIdHandler,
     private readonly shippingShipmentNotifyDispatchedHandler: ShippingShipmentNotifyDispatchedHandler,
+    private readonly shippingCourierPickupStatusPollHandler: ShippingCourierPickupStatusPollHandler,
     private readonly marketplaceFulfillmentStatusSyncHandler: MarketplaceFulfillmentStatusSyncHandler,
     private readonly fulfillmentWorkStatusSyncHandler: FulfillmentWorkStatusSyncHandler,
     private readonly masterProductSyncHandler: MasterProductSyncHandler,
@@ -398,6 +400,12 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'shipping.shipment.notifyDispatched',
       this.shippingShipmentNotifyDispatchedHandler,
+      'realtime'
+    );
+    // #831: an operator is waiting on a same-day courier; not a paced sweep.
+    this.handlerRegistry.register(
+      'shipping.courierPickup.statusPoll',
+      this.shippingCourierPickupStatusPollHandler,
       'realtime'
     );
 

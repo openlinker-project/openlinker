@@ -93,6 +93,22 @@ describe('ShippingShipmentNotifyDispatchedHandler (#3365)', () => {
     });
   });
 
+  it('should call the notification as the handover moment when "Przekaż kurierowi" queued it (#831)', async () => {
+    notification.notifyDispatched.mockResolvedValue({
+      shipmentId: 'ol_shipment_1',
+      outcome: 'notified',
+      source: 'ok',
+      destinations: [],
+    });
+
+    await handler.execute(makeJob({ schemaVersion: 1, shipmentId: 'ol_shipment_1', moment: 'on-handover' }));
+
+    expect(notification.notifyDispatched).toHaveBeenCalledWith({
+      shipmentId: 'ol_shipment_1',
+      moment: 'on-handover',
+    });
+  });
+
   it.each([
     'skipped-not-generated',
     'shipment-not-found',
