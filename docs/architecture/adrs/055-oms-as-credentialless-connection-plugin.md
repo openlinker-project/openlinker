@@ -94,13 +94,23 @@ sourcing authority and OpenLinker executes the work, **OpenLinker is the system 
 order**. The order is not created in the product master. The master only has its stock lowered, by an
 idempotent `order_sale` adjustment (ADR-061 amendment, #3453). This is a property of the OL-OMS
 posture, not of the plugin seam: a third-party OMS reached through the same seam is a different
-system, and the destination shops it routes to still receive the order.
+system, and the destination shops it routes to are meant to still receive the order. That half is
+**intended, not implemented**: today every routed order is held whatever the holder is
+(`deriveRoutingHoldOutcome`), so the first third-party OMS adapter must add a posture check before
+the hold.
 
-Three classes of order stay outside OpenLinker's routing and keep today's path: an order from the
-operator's own shop, a product master the operator said packs its own orders (#3487, narrowed by
-#4452), an `omp_fulfilled` order (#3488), and an order already mirrored before the switch (#3455,
-unless the operator takes it over with "send to packing", #4463). The fourth case runs the other
-way: an order the router cannot place is held in OpenLinker rather than mirrored (#3485).
+Four classes of order stay outside OpenLinker's routing and keep today's path, one per
+`FulfillmentRoutingSkipReasonValues` member:
+
+- `own-shop-order` - the source is a product master the operator said packs its own orders (#3487,
+  narrowed by #4452);
+- `shipped-by-other-system` - an `omp_fulfilled` order (#3488);
+- `mirrored-before-routing` - already mirrored before the switch (#3455), unless the operator takes
+  it over with "send to packing" (#4463);
+- `source-fulfilled` - the marketplace says it ships the order itself (#3636).
+
+An order the router cannot place is not a fifth class. It was routed and refused, so it is held in
+OpenLinker (`routing-refused`) rather than mirrored (#3485).
 
 ## References
 

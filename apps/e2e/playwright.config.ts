@@ -487,7 +487,7 @@ export default defineConfig({
       // OMS onboarding mockup baselines (#3458): the repo-committed mockup over
       // `file://`, so no stack, no auth and no `setup` dependency. Read-only.
       name: 'oms-onboarding-mockup',
-      testMatch: /oms-onboarding\/mockup-baselines\.spec\.ts/,
+      testMatch: /tests\/oms-onboarding\/mockup-baselines\.spec\.ts/,
       retries: 1,
       use: { ...devices['Desktop Chrome'] },
     },
@@ -498,7 +498,7 @@ export default defineConfig({
       // Allegro and synthesizes a PrestaShop order. `retries: 0`: a retry
       // would buy or create a second time.
       name: 'oms-onboarding',
-      testMatch: /oms-onboarding\/(live-step-1|live-walk|golden-path)\.spec\.ts/,
+      testMatch: /tests\/oms-onboarding\/(live-step-1|live-walk|golden-path)\.spec\.ts/,
       retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
