@@ -47,7 +47,7 @@ const MATRIX: Row[] = [
   { f: 'Wiadomości', phase: 'E4', cells: [
     ['bug', 'Odpowiedź dochodzi. Komunikaty systemowe Allegro pokazane jako sprzedawca.'], ['no', ''], ['none', ''], ['part', 'Tylko notatka dla klienta.'], ['part', 'Tylko notatki.'], ['no', 'Brak API.'], ['blocked', ''] ] },
   { f: 'Wymiana', phase: 'E5', cells: [
-    ['none', ''], ['none', 'Natywna wymiana w Shopify (returnCreate z exchangeLineItems).'], ['none', 'Nowe zamówienie w sklepie.'], ['none', ''], ['none', ''], ['na', ''], ['blocked', ''] ] },
+    ['none', ''], ['none', 'Nowe zamówienie w Shopify. Natywna wymiana Shopify (exchangeLineItems) jest tylko przy tworzeniu zwrotu, nie do zwrotu zgłoszonego przez kupującego.'], ['none', 'Nowe zamówienie w sklepie.'], ['none', ''], ['none', ''], ['na', ''], ['blocked', ''] ] },
   { f: 'Etykieta zwrotna', phase: 'E5', cells: [
     ['na', 'Allegro wydaje etykietę kupującemu samo.'], ['none', ''], ['none', ''], ['none', ''], ['none', 'Etykieta InPost do paczkomatu sklepu.'], ['na', ''], ['blocked', ''] ] },
   { f: 'Faktura i korekta', phase: 'E6', cells: [

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T02:01:46.594Z",
+  "generatedAt": "2026-12-22T02:36:27.123Z",
   "cells": [
     {
       "rows": [
@@ -370,6 +370,48 @@
       "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: an exchange creates a paid replacement order in the shop",
       "at": "2026-12-22T01:57:33.479Z",
       "shot": "shots/evidence/E5-exchange-prestashop.png"
+    },
+    {
+      "rows": [
+        "Wymiana"
+      ],
+      "phase": "E5",
+      "title": "Wymiana w Shopify",
+      "text": "Wymiana zwrotu koszulki (82,99 zł) na inny towar: OL utworzył opłacone zamówienie #1185 w Shopify.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "return ol_return_2a1598c531cc419cb07b5ddfc1461d16: exchange created Shopify order #1185 (19127860789529), OL-BULK-0810 x1, PAID 10.99",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 Shopify: an exchange creates a paid replacement order in Shopify",
+      "at": "2026-12-22T02:10:07.207Z",
+      "shot": "shots/evidence/E5-exchange-shopify.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki"
+      ],
+      "phase": "E5",
+      "title": "Paczka bez zwrotu",
+      "text": "Paczka spoza listy dopasowana do zamówienia po numerze: OL zapisał zwrot z jego pozycjami i otworzył paczkę do sprawdzenia.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "parcel on no list matched to order ZLMHTIVAM: return ol_return_6525923aa4ce4a19a244c349b8bdce68 recorded with 1 line(s) and opened for checking",
+      "test": "rma/e5-receive-unknown.spec.ts > RMA E5 parcel on no list > E5 PrestaShop: an unannounced parcel is matched to its order and opened",
+      "at": "2026-12-22T02:21:18.724Z",
+      "shot": "shots/evidence/E5-receive-unknown-prestashop.png"
+    },
+    {
+      "rows": [
+        "Etykieta zwrotna"
+      ],
+      "phase": "E5",
+      "title": "Nowy zwrot z kodem InPost",
+      "text": "Zwrot zapisany w OL do zamówienia Shoper z opcją „Kod InPost dla klienta”: od razu powstała etykieta zwrotna do paczkomatu sklepu.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "new return on Shoper order 18 with \"Kod InPost dla klienta\": return label ol_shipment_a34bf3a00906489abfe6dc0ed7f5b431 (no number yet) to locker BAL01G",
+      "test": "rma/e5-create.spec.ts > RMA E5 new return > E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
+      "at": "2026-12-22T02:34:57.500Z",
+      "shot": "shots/evidence/E5-create-shoper.png"
     }
   ],
   "parity": [
