@@ -772,7 +772,10 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   `config.rateLimit` so that opening a list never delays orders and stock. A fetched picture is
   served from an in-process LRU for 6 hours (`OL_PRODUCT_IMAGE_CACHE_MB`, default 64) - in process
   because Redis runs `noeviction`. A picture whose turn has not come answers 503
-  `PRODUCT_IMAGE_NOT_READY`, and `useAuthenticatedImage` asks again.
+  `PRODUCT_IMAGE_NOT_READY` with `Retry-After`, and `useAuthenticatedImage` asks again. One picture
+  has 16 s in total, redirects included. The bucket is per host, not per connection
+  ([ADR-038 § Amendment (#4612)](./architecture/adrs/038-per-connection-outbound-rate-limiting.md)),
+  and one pace serves every host, public CDNs included.
 - **The box shuts on the system's own count, and there is no control that closes it (D18).** The
   last verification closes the parcel inside the same transaction that records it;
   `apps/api/src/bench/__tests__/no-parcel-commit-route.spec.ts` fails the build if a bench route

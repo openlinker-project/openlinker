@@ -7,13 +7,10 @@
  *
  * @module apps/api/src/products/application/services
  */
-export interface CachedImage {
-  readonly bytes: Buffer;
-  readonly contentType: string;
-}
+import type { ProductImage } from './product-image-proxy.service';
 
 interface Entry {
-  readonly image: CachedImage;
+  readonly image: ProductImage;
   readonly expiresAt: number;
 }
 
@@ -28,7 +25,7 @@ export class ProductImageCache {
     private readonly ttlMs: number
   ) {}
 
-  get(url: string): CachedImage | null {
+  get(url: string): ProductImage | null {
     const entry = this.entries.get(url);
     if (!entry) return null;
     this.delete(url);
@@ -37,7 +34,7 @@ export class ProductImageCache {
     return entry.image;
   }
 
-  set(url: string, image: CachedImage): void {
+  set(url: string, image: ProductImage): void {
     this.delete(url);
     if (image.bytes.byteLength > this.maxBytes) return;
     this.insert(url, { image, expiresAt: Date.now() + this.ttlMs });

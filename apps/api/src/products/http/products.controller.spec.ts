@@ -847,16 +847,19 @@ describe('ProductsController', () => {
     it.each([
       { reason: 'not-ready', status: 503, code: 'PRODUCT_IMAGE_NOT_READY' },
       { reason: 'upstream-unavailable', status: 404, code: 'PRODUCT_IMAGE_NOT_FOUND' },
-    ])('should answer $status when the picture failed as $reason', async ({ reason, status, code }) => {
+    ])('should answer $status when the picture failed as $reason', async (expected) => {
+      const { reason, status, code } = expected;
       productImages.getImage.mockResolvedValue({ kind: 'failure', reason });
+      const setHeader = jest.fn();
 
       const error = await controller
-        .getProductImage('ol_product_1', '0', {} as never)
+        .getProductImage('ol_product_1', '0', { setHeader } as never)
         .catch((e: unknown) => e as HttpException);
 
       expect(error).toBeInstanceOf(HttpException);
       expect((error as HttpException).getStatus()).toBe(status);
       expect((error as HttpException).getResponse()).toMatchObject({ code });
+      expect(setHeader.mock.calls).toEqual(status === 503 ? [['Retry-After', '5']] : []);
     });
 
     it('should declare the variant image route before the routes that would capture it', () => {
@@ -872,28 +875,26 @@ describe('ProductsController', () => {
   });
 
   describe('getVariantImage (#3586)', () => {
-    let images: { getVariantImage: jest.Mock };
     const res = {
       setHeader: jest.fn(),
       end: jest.fn(),
     };
 
     beforeEach(() => {
-      images = (controller as unknown as { productImages: { getVariantImage: jest.Mock } })
-        .productImages;
+      productImages.getVariantImage.mockReset();
       res.setHeader.mockClear();
       res.end.mockClear();
     });
 
     it('should stream the bytes with the same headers as the product route', async () => {
-      images.getVariantImage.mockResolvedValue({
+      productImages.getVariantImage.mockResolvedValue({
         kind: 'image',
         image: { bytes: Buffer.from('abc'), contentType: 'image/jpeg' },
       });
 
       await controller.getVariantImage('v1', '0', res as never);
 
-      expect(images.getVariantImage).toHaveBeenCalledWith('v1', 0);
+      expect(productImages.getVariantImage).toHaveBeenCalledWith('v1', 0);
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'image/jpeg');
       expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=3600');
       expect(res.setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
@@ -901,7 +902,7 @@ describe('ProductsController', () => {
     });
 
     it('should answer 404 for a failure and for a malformed index', async () => {
-      images.getVariantImage.mockResolvedValue({ kind: 'failure', reason: 'not-found' });
+      productImages.getVariantImage.mockResolvedValue({ kind: 'failure', reason: 'not-found' });
 
       await expect(controller.getVariantImage('v1', '5', res as never)).rejects.toThrow(
         NotFoundException
@@ -920,6 +921,15 @@ describe('ProductsController', () => {
       });
     });
 
+    it('should answer 503 with Retry-After when the picture is not fetched yet', async () => {
+      productImages.getVariantImage.mockResolvedValue({ kind: 'failure', reason: 'not-ready' });
+
+      await expect(controller.getVariantImage('v1', '0', res as never)).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'PRODUCT_IMAGE_NOT_READY', params: { index: '0' } },
+      });
+      expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '5');
+    });
   });
 
   describe('listVariantsByProduct', () => {

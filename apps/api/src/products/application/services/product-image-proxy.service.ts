@@ -76,11 +76,15 @@ import { ProductImageCache } from './product-image-cache';
 import { isProductImageUrlAllowed } from './product-image-url-safety';
 import { resolveVariantImageList } from './variant-image-list';
 
-/** Long enough for a shop under load, short enough not to hold a worker. */
-const FETCH_TIMEOUT_MS = 8_000;
-
 /** How long one request may wait for its turn in OpenLinker's own queue. */
 const QUEUE_WAIT_MS = 8_000;
+
+/**
+ * The limit for one picture: every wait for a turn, every redirect hop and the
+ * body together. It must stay below the web client's own 30 s request timeout,
+ * or the client gives up before the answer arrives.
+ */
+const PICTURE_TIMEOUT_MS = 16_000;
 
 const DEFAULT_FETCH_PER_MINUTE = 60;
 
@@ -243,21 +247,19 @@ export class ProductImageProxyService {
   }
 
   /**
-   * One paced request. The wait for a slot has its own limit, so a request that
-   * gets its slot late still has the full `FETCH_TIMEOUT_MS` to be answered.
+   * One paced request. `deadline` is the whole picture's limit, shared by its
+   * redirect hops. The priority context is set here instead of inherited: one
+   * fetch can serve several callers, so one client that disconnects must not
+   * cancel it.
    */
-  private request(url: URL): Promise<Response> {
+  private request(url: URL, deadline: AbortSignal): Promise<Response> {
     const send = this.http.forConnection(
       { id: `product-images:${url.host}` },
       { requestsPerMinute: this.requestsPerMinute, maxConcurrent: MAX_CONCURRENT_PER_HOST }
     );
     return runWithPriority(
       { priority: 'interactive', signal: AbortSignal.timeout(QUEUE_WAIT_MS) },
-      () =>
-        send(url, {
-          signal: AbortSignal.timeout(QUEUE_WAIT_MS + FETCH_TIMEOUT_MS),
-          redirect: 'manual',
-        })
+      () => send(url, { signal: deadline, redirect: 'manual' })
     );
   }
 
@@ -266,9 +268,10 @@ export class ProductImageProxyService {
     productId: string,
     index: number
   ): Promise<ProductImageResult> {
+    const deadline = AbortSignal.timeout(PICTURE_TIMEOUT_MS);
     try {
       let current = target;
-      let response = await this.request(current);
+      let response = await this.request(current, deadline);
 
       // Every hop re-checked, never `redirect: 'follow'`: that checks the url
       // the catalogue holds and then goes wherever the shop sends it, so a
@@ -299,7 +302,7 @@ export class ProductImageProxyService {
         }
 
         current = next;
-        response = await this.request(current);
+        response = await this.request(current, deadline);
       }
 
       // Still redirecting past the cap: a loop, or a chain longer than any

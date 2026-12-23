@@ -31,9 +31,12 @@
  * ## Waiting for the shop
  *
  * The API fetches a product picture from the shop at a limited pace and answers
- * 503 when its turn has not come yet. The hook then asks again after a growing
- * delay and stays `loading`. At most three pictures are asked for at a time,
- * see `createRequestGate`.
+ * `PRODUCT_IMAGE_NOT_READY` when its turn has not come yet. The hook then asks
+ * again after a growing delay and stays `loading`. At most three pictures are
+ * asked for at a time, see `createRequestGate`.
+ *
+ * A picture that OpenLinker stores itself (a return photo) has no shop to wait
+ * for. Its caller passes `source: 'openlinker'`, and it is asked for at once.
  *
  * @module apps/web/src/shared/hooks
  */
@@ -46,6 +49,9 @@ const pictureGate = createRequestGate(3);
 
 /** Waits before asking again. After the last one the picture counts as failed. */
 const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
+
+/** Where the API gets the bytes: from the shop at a limited pace, or from its own store. */
+export type AuthenticatedImageSource = 'shop' | 'openlinker';
 
 export type AuthenticatedImageState =
   /** No path was given — the thing has no picture. Not a failure. */
@@ -65,7 +71,8 @@ export type AuthenticatedImageFetcher = (path: string) => Promise<Blob>;
 
 export function useAuthenticatedImage(
   path: string | null | undefined,
-  fetchImage: AuthenticatedImageFetcher
+  fetchImage: AuthenticatedImageFetcher,
+  source: AuthenticatedImageSource = 'shop'
 ): AuthenticatedImageState {
   const [state, setState] = useState<AuthenticatedImageState>({ status: 'absent' });
 
@@ -97,7 +104,7 @@ export function useAuthenticatedImage(
           if (!live) return;
           if (
             error instanceof ApiError &&
-            error.status === 503 &&
+            error.code === 'PRODUCT_IMAGE_NOT_READY' &&
             attempt < RETRY_DELAYS_MS.length
           ) {
             retryTimer = setTimeout(() => {
@@ -117,7 +124,8 @@ export function useAuthenticatedImage(
         load(attempt);
       });
     };
-    ask(0);
+    if (source === 'shop') ask(0);
+    else load(0);
 
     return () => {
       live = false;
@@ -125,7 +133,7 @@ export function useAuthenticatedImage(
       leaveGate();
       if (created !== null) URL.revokeObjectURL(created);
     };
-  }, [fetchImage, path]);
+  }, [fetchImage, path, source]);
 
   return state;
 }

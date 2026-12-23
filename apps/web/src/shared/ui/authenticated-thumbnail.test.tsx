@@ -1,8 +1,12 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/api-error';
 import { AuthenticatedThumbnail } from './authenticated-thumbnail';
+
+const notReady = (): ApiError =>
+  new ApiError('not ready', 503, { code: 'PRODUCT_IMAGE_NOT_READY' });
 
 beforeEach(() => {
   vi.stubGlobal('URL', {
@@ -69,7 +73,7 @@ describe('AuthenticatedThumbnail', () => {
     try {
       const fetchImage = vi
         .fn()
-        .mockRejectedValueOnce(new ApiError('not ready', 503, {}))
+        .mockRejectedValueOnce(notReady())
         .mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
       render(<AuthenticatedThumbnail src="/p/1" name="x" fetchImage={fetchImage} testId="thumb" />);
       await act(() => vi.advanceTimersByTimeAsync(1_999));
@@ -87,7 +91,7 @@ describe('AuthenticatedThumbnail', () => {
   it('should not ask again after the picture left the screen', async () => {
     vi.useFakeTimers();
     try {
-      const fetchImage = vi.fn().mockRejectedValue(new ApiError('not ready', 503, {}));
+      const fetchImage = vi.fn().mockRejectedValue(notReady());
       const { unmount } = render(
         <AuthenticatedThumbnail src="/p/1" name="x" fetchImage={fetchImage} />
       );
@@ -113,6 +117,54 @@ describe('AuthenticatedThumbnail', () => {
     );
 
     expect(fetchImage).toHaveBeenCalledTimes(3);
+  });
+
+  it('should ask for the next picture when one was answered', async () => {
+    const fetchImage = vi.fn((path: string) =>
+      path === '/p/1' ? Promise.resolve(new Blob(['x'])) : new Promise<Blob>(() => undefined)
+    );
+    render(
+      <>
+        {[1, 2, 3, 4].map((n) => (
+          <AuthenticatedThumbnail key={n} src={`/p/${n}`} name="x" fetchImage={fetchImage} />
+        ))}
+      </>
+    );
+
+    await waitFor(() => {
+      expect(fetchImage).toHaveBeenCalledWith('/p/4');
+    });
+  });
+
+  it('should ask for the next picture when one left the screen', () => {
+    const fetchImage = vi.fn(() => new Promise<Blob>(() => undefined));
+    const thumbnails = (numbers: number[]): ReactElement => (
+      <>
+        {numbers.map((n) => (
+          <AuthenticatedThumbnail key={n} src={`/p/${n}`} name="x" fetchImage={fetchImage} />
+        ))}
+      </>
+    );
+    const { rerender } = render(thumbnails([1, 2, 3, 4]));
+    expect(fetchImage).not.toHaveBeenCalledWith('/p/4');
+
+    rerender(thumbnails([2, 3, 4]));
+
+    expect(fetchImage).toHaveBeenCalledWith('/p/4');
+  });
+
+  it('should not ask again when a 503 is not about a picture that must wait', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImage = vi.fn().mockRejectedValue(new ApiError('down', 503, {}));
+      render(<AuthenticatedThumbnail src="/p/1" name="x" fetchImage={fetchImage} />);
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+      expect(fetchImage).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should render the placeholder without fetching when there is no picture', () => {

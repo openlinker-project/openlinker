@@ -3,9 +3,10 @@
  *
  * @module apps/api/src/products/application/services
  */
-import { ProductImageCache, type CachedImage } from './product-image-cache';
+import { ProductImageCache } from './product-image-cache';
+import type { ProductImage } from './product-image-proxy.service';
 
-const image = (size: number): CachedImage => ({
+const image = (size: number): ProductImage => ({
   bytes: Buffer.alloc(size),
   contentType: 'image/jpeg',
 });

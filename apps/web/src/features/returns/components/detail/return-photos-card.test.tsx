@@ -23,6 +23,23 @@ describe('ReturnPhotosCard (#4624 E7)', () => {
     await vi.waitFor(() => expect(requestBlob).toHaveBeenCalledWith('/returns/r1/photos/p2'));
   });
 
+  it('should ask for every photo at once, because none of them comes from the shop', async () => {
+    const requestBlob = vi.fn(() => new Promise<Blob>(() => undefined));
+    const photos = vi.fn().mockResolvedValue(
+      ['p1', 'p2', 'p3', 'p4'].map((id) => ({
+        id,
+        returnLineId: 'l1',
+        contentType: 'image/jpeg',
+        createdAt: '2026-12-15T10:00:00Z',
+      }))
+    );
+    renderWithProviders(<ReturnPhotosCard returnId="r1" />, {
+      apiClient: createMockApiClient({ requestBlob, returnReceive: { photos } }),
+    });
+
+    await vi.waitFor(() => expect(requestBlob).toHaveBeenCalledTimes(4));
+  });
+
   it('should render nothing for a return checked without photos', async () => {
     const photos = vi.fn().mockResolvedValue([]);
     const { container } = renderWithProviders(<ReturnPhotosCard returnId="r1" />, {

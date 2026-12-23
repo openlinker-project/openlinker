@@ -81,6 +81,7 @@ import {
   productVariantImageNotFound,
   productVariantNotFound,
 } from './products-errors';
+import { RATE_LIMIT_BUSY_RETRY_AFTER_SECONDS } from '../../common/filters/rate-limit-busy.filter';
 import { ListProductVariantsQueryDto } from './dto/list-product-variants-query.dto';
 import {
   ProductResponseDto,
@@ -128,6 +129,12 @@ async function loadProductImages(
   if (ids.length === 0) return new Map();
   const products = await productsService.getProductsByIds(ids);
   return new Map(products.map((p) => [p.id, p.images]));
+}
+
+/** A picture that must wait for the shop: the client may ask again after the hint. */
+function refuseNotReady(response: Response, index: string): never {
+  response.setHeader('Retry-After', String(RATE_LIMIT_BUSY_RETRY_AFTER_SECONDS));
+  throw productImageNotReady(index);
 }
 
 /** Headers for an image streamed through the proxy routes. */
@@ -720,7 +727,7 @@ export class ProductsController {
 
     const result = await this.productImages.getVariantImage(variantId, parsed);
     if (result.kind === 'failure') {
-      if (result.reason === 'not-ready') throw productImageNotReady(index);
+      if (result.reason === 'not-ready') refuseNotReady(response, index);
       throw productVariantImageNotFound(variantId, index);
     }
 
@@ -824,7 +831,7 @@ export class ProductsController {
 
     const result = await this.productImages.getImage(productId, parsed);
     if (result.kind === 'failure') {
-      if (result.reason === 'not-ready') throw productImageNotReady(index);
+      if (result.reason === 'not-ready') refuseNotReady(response, index);
       throw productImageNotFound(productId, index);
     }
 

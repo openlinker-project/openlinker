@@ -19,7 +19,17 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 interface ShopAnswer {
   status: number;
   headers?: Record<string, string>;
+  afterMs?: number;
 }
+
+/** Runs the proxy's own time limits `factor` times faster. */
+const speedUpTimeouts = (factor: number): void => {
+  jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms): AbortSignal => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), ms / factor).unref();
+    return controller.signal;
+  });
+};
 
 describe('ProductImageProxyService load on the shop', () => {
   let shop: Server;
@@ -43,12 +53,14 @@ describe('ProductImageProxyService load on the shop', () => {
 
   beforeEach(async () => {
     hits = [];
-    respond = () => ({ status: 200, headers: { 'content-type': 'image/jpeg' } });
+    respond = (): ShopAnswer => ({ status: 200, headers: { 'content-type': 'image/jpeg' } });
     shop = createServer((req, res) => {
       const path = req.url ?? '';
       hits.push({ path, at: Date.now() });
-      const { status, headers } = respond(path);
-      res.writeHead(status, headers).end(status === 200 ? JPEG : undefined);
+      const { status, headers, afterMs = 0 } = respond(path);
+      setTimeout(() => {
+        res.writeHead(status, headers).end(status === 200 ? JPEG : undefined);
+      }, afterMs);
     });
     await new Promise<void>((resolve) => shop.listen(0, '127.0.0.1', resolve));
     origin = `http://127.0.0.1:${String((shop.address() as AddressInfo).port)}`;
@@ -57,6 +69,7 @@ describe('ProductImageProxyService load on the shop', () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     process.env = { ...env };
     shop.closeAllConnections();
     await new Promise((resolve) => shop.close(resolve));
@@ -103,12 +116,8 @@ describe('ProductImageProxyService load on the shop', () => {
   });
 
   it('should stop contacting the shop when it answered 429 with Retry-After', async () => {
-    jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-      const controller = new AbortController();
-      setTimeout(() => controller.abort(), ms / 40).unref();
-      return controller.signal;
-    });
-    respond = () => ({ status: 429, headers: { 'retry-after': '60' } });
+    speedUpTimeouts(40);
+    respond = (): ShopAnswer => ({ status: 429, headers: { 'retry-after': '60' } });
 
     const throttled = await service.getImage('a', 0);
     const paused = await service.getImage('b', 0);
@@ -116,17 +125,31 @@ describe('ProductImageProxyService load on the shop', () => {
     expect(throttled).toEqual({ kind: 'failure', reason: 'not-ready' });
     expect(paused).toEqual({ kind: 'failure', reason: 'not-ready' });
     expect(hits).toHaveLength(1);
-    jest.restoreAllMocks();
+  });
+
+  it('should give up at one shared time limit when every redirect hop is slow', async () => {
+    // The 16 s limit becomes 800 ms, so one 500 ms hop fits and two do not.
+    speedUpTimeouts(20);
+    service = createService(60_000);
+    respond = (path): ShopAnswer =>
+      path === '/a.jpg'
+        ? { status: 302, headers: { location: '/real.jpg' }, afterMs: 500 }
+        : { status: 200, headers: { 'content-type': 'image/jpeg' }, afterMs: 500 };
+
+    const result = await service.getImage('a', 0);
+
+    expect(result).toEqual({ kind: 'failure', reason: 'upstream-unavailable' });
+    expect(hits.map((hit) => hit.path)).toEqual(['/a.jpg', '/real.jpg']);
   });
 
   it('should not cache a failure', async () => {
-    respond = () => ({ status: 500 });
+    respond = (): ShopAnswer => ({ status: 500 });
     await expect(service.getImage('a', 0)).resolves.toEqual({
       kind: 'failure',
       reason: 'upstream-unavailable',
     });
 
-    respond = () => ({ status: 200, headers: { 'content-type': 'image/jpeg' } });
+    respond = (): ShopAnswer => ({ status: 200, headers: { 'content-type': 'image/jpeg' } });
     await expect(service.getImage('a', 0)).resolves.toMatchObject({ kind: 'image' });
     expect(hits).toHaveLength(2);
   });
