@@ -1,4 +1,4 @@
-# ADR-090: One Mirakl plugin, one operator profile per Mirakl marketplace
+# ADR-093: One Mirakl plugin, one operator profile per Mirakl marketplace
 
 - **Status**: Accepted
 - **Date**: 2026-11-23

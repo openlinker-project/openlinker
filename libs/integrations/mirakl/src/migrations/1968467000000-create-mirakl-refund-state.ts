@@ -5,14 +5,20 @@
  * through OR28 and the line refund ids OpenLinker created. See
  * `MiraklRefundAttemptOrmEntity` and `MiraklSentLineRefundOrmEntity`.
  *
+ * An earlier build of this branch ran it as 1967100000000, so its `migrations`
+ * row is removed and every statement is `IF NOT EXISTS`.
+ *
  * @module libs/integrations/mirakl/src/migrations
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateMiraklRefundState1967100000000 implements MigrationInterface {
-  name = 'CreateMiraklRefundState1967100000000';
+export class CreateMiraklRefundState1968467000000 implements MigrationInterface {
+  name = 'CreateMiraklRefundState1968467000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `DELETE FROM "migrations" WHERE "name" = 'CreateMiraklRefundState1967100000000'`
+    );
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "mirakl_refund_attempts" (
         "connectionId" uuid NOT NULL,

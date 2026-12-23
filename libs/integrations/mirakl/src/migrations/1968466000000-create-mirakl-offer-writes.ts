@@ -5,7 +5,8 @@
  * STO01 / PRI01, and the imports that carried them. See
  * `MiraklOfferWriteOrmEntity`.
  *
- * Earlier builds of this branch ran it as 1939960000000 and 1940500000000; the
+ * Earlier builds of this branch ran it as 1939960000000, 1940500000000 and
+ * 1967050000000; the
  * timestamp must sort after main's newest migration (#1013). A database that
  * already ran it under an old class name has the table; so the old
  * `migrations` rows are removed and every statement is `IF NOT EXISTS`, and
@@ -15,12 +16,12 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateMiraklOfferWrites1967050000000 implements MigrationInterface {
-  name = 'CreateMiraklOfferWrites1967050000000';
+export class CreateMiraklOfferWrites1968466000000 implements MigrationInterface {
+  name = 'CreateMiraklOfferWrites1968466000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `DELETE FROM "migrations" WHERE "name" IN ('CreateMiraklOfferWrites1939960000000', 'CreateMiraklOfferWrites1940500000000')`
+      `DELETE FROM "migrations" WHERE "name" IN ('CreateMiraklOfferWrites1939960000000', 'CreateMiraklOfferWrites1940500000000', 'CreateMiraklOfferWrites1967050000000')`
     );
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "mirakl_offer_writes" (

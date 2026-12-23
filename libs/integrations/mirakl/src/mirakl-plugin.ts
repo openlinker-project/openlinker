@@ -5,7 +5,7 @@
  * Seller API is the same on every Mirakl marketplace, so the plugin is built
  * from an operator profile (`createMiraklPlugin(empikOperatorProfile)`), and
  * each profile becomes its own adapter key, platform type and connection type
- * (ADR-090).
+ * (ADR-093).
  *
  * It registers what every capability depends on (config and credentials
  * validators, the connection tester, the retry and auth-failure classifiers)
