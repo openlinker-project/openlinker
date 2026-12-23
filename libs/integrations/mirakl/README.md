@@ -136,7 +136,8 @@ change, or until the inventory sweep sends the stock again.
 
 On a Mirakl operator an offer points to a catalogue card, found by EAN.
 
-- **Taxonomy**: H11 categories (`CategoryBrowser`), PM11 card attributes with
+- **Taxonomy**: H11 categories (`CategoryBrowser`, the whole tree in one
+  request), PM11 card attributes with
   VL11 values (`CategoryParametersReader`), and the tree's identity
   (`empik` / `empik:staging`), so the destination taxonomy projection,
   category mappings and attribute rules work.
@@ -302,6 +303,7 @@ reference, "Call Frequency"); a call above the maximum answers 429 with
 | OR11 orders | once per minute | every 5 min |
 | RT11 returns | every 5 minutes | feed every 15 min (follow-up reads from the cache); status sync up to 10 calls an hour |
 | A01 account | once per day | connection test only |
+| H11 categories | once per hour | one request for the whole tree per taxonomy sync run (hourly) |
 | OF21 / P31 | per page view | offers sync hourly by page; offer status up to 100 OF21 reads an hour |
 
 Empik staging refused a second STO01 file inside about 30 seconds. The hourly

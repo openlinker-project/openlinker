@@ -14,6 +14,7 @@ import { MiraklConfigException } from '../../../domain/exceptions/mirakl-config.
 import { MiraklNetworkException } from '../../../domain/exceptions/mirakl-network.exception';
 import { MiraklRateLimitException } from '../../../domain/exceptions/mirakl-rate-limit.exception';
 import { Logger } from '@openlinker/shared/logging';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { MiraklHttpClient, parseErrorBody } from '../mirakl-http-client';
 
 interface FakeResponseInit {
@@ -271,6 +272,30 @@ describe('MiraklHttpClient', () => {
         status: 200,
         data: { ok: true },
       });
+    });
+
+    it('should not retry a GET whose caller left while it waited for a rate-limit slot (#4635)', async () => {
+      const aborted = new RateLimitAbortedError();
+      fetchMock.mockRejectedValue(aborted);
+
+      await expect(makeClient(fetchMock).get('/api/products/attributes')).rejects.toBe(aborted);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should retry a GET whose own timeout ended the wait for a rate-limit slot', async () => {
+      fetchMock
+        .mockImplementationOnce(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => reject(new RateLimitAbortedError()));
+            }),
+        )
+        .mockResolvedValueOnce(fakeResponse({ status: 200, body: '{"ok":true}' }));
+
+      const result = await makeClient(fetchMock).get('/api/account', { timeoutMs: 5 });
+
+      expect(result.data).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('should retry a 5xx when the request is a GET', async () => {

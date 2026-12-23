@@ -2680,7 +2680,19 @@ function BaseParameterSection({
   }
   if (parametersQuery.error) {
     return (
-      <Alert tone="warning">
+      <Alert
+        tone="warning"
+        action={
+          <Button
+            tone="secondary"
+            type="button"
+            className="button--sm"
+            onClick={() => void parametersQuery.refetch()}
+          >
+            {copy.retry}
+          </Button>
+        }
+      >
         {copy.loadFailed}
       </Alert>
     );

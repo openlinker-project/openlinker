@@ -20,7 +20,9 @@
  * Retry policy: 429 is always retried (honouring `Retry-After`, clamped); 5xx
  * and transport failures only for idempotent requests (GET and PUT unless marked
  * `idempotent: false`, POST only when marked `idempotent: true`). The sync
- * runner is the second retry tier.
+ * runner is the second retry tier. A request whose caller left while it waited
+ * for a rate-limit slot (a closed browser request, a stopping worker) is not
+ * retried: it was never sent and nobody reads the answer.
  *
  * Constructed per connection by `MiraklAdapterFactory`; never a DI singleton,
  * because it closes over one connection's key.
@@ -31,6 +33,7 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@openlinker/shared/logging';
 import type { FetchLike } from '@openlinker/shared/http';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
 import { MiraklAuthenticationException } from '../../domain/exceptions/mirakl-authentication.exception';
 import { MiraklConfigException } from '../../domain/exceptions/mirakl-config.exception';
@@ -201,6 +204,9 @@ export class MiraklHttpClient implements IMiraklHttpClient {
         signal: controller.signal,
       });
     } catch (error) {
+      if (error instanceof RateLimitAbortedError && !controller.signal.aborted) {
+        throw error;
+      }
       const timedOut = controller.signal.aborted || (error as Error)?.name === 'AbortError';
       const message = timedOut
         ? `Mirakl ${method} ${path} timed out after ${timeoutMs}ms`

@@ -23,11 +23,16 @@ import type { Connection } from '../../../connections';
 
 // Mutable so a test can drive the category-parameters query result (#1367).
 let mockCategoryParameters: unknown[] = [];
+// Set to make that query fail (#4635).
+let mockCategoryParametersError: Error | null = null;
+const mockRefetchCategoryParameters = vi.fn();
 vi.mock('../../hooks/use-category-parameters-query', () => ({
   useCategoryParametersQuery: () => ({
-    data: mockCategoryParameters,
+    data: mockCategoryParametersError ? undefined : mockCategoryParameters,
     isLoading: false,
-    error: null,
+    isError: mockCategoryParametersError !== null,
+    error: mockCategoryParametersError,
+    refetch: mockRefetchCategoryParameters,
   }),
 }));
 // Mutable so a test can drive the schema of a category ONE sibling overrode
@@ -235,6 +240,8 @@ function savedVariantParams(
 describe('BulkEditModal', () => {
   beforeEach(() => {
     mockCategoryParameters = [];
+    mockCategoryParametersError = null;
+    mockRefetchCategoryParameters.mockClear();
     mockVariantSchemas = new Map();
     mockFailedSchemaCategories = new Set();
     mockRetryCategory.mockClear();
@@ -942,6 +949,31 @@ describe('BulkEditModal', () => {
 
   // #4494: Allegro's Review does not count missing parameters (its adapter
   // fills Stan itself), so the editor must not mark them either.
+  it('offers a retry in place when the category parameters did not load (#4635)', async () => {
+    mockCategoryParametersError = new Error('timeout');
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={onOpenChange}
+        row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
+        connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    const alert = screen.getByText(/^Could not load category parameters/).closest('.alert');
+    await userEvent.click(
+      within(alert as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+
+    expect(mockRefetchCategoryParameters).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('marks no missing parameter for a platform whose blocker does not count them (#4494)', () => {
     mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
     renderWithProviders(

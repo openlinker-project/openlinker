@@ -4,8 +4,8 @@
  * Wire shapes of the catalogue endpoints #4278 reads, as Empik staging
  * returns them (SPIKE-4268):
  *
- * - H11 `GET /api/hierarchies`: the category tree. `max_level` counts levels
- *   below `hierarchy`, and the node's ancestors come back too.
+ * - H11 `GET /api/hierarchies`: the category tree as a flat list, whole when
+ *   neither `hierarchy` nor `max_level` is sent.
  * - PM11 `GET /api/products/attributes`: card attributes for a category.
  * - VL11 `GET /api/values_lists`: the values of a LIST attribute.
  * - P31 `GET /api/products`: catalogue cards by reference (EAN).

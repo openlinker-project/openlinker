@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Check a platform's call frequency per endpoint before walking a tree with it
+
+**Context**: #4635. The taxonomy sync asks an adapter for the children of one category at a time. The Mirakl adapter sent one H11 request for each category.
+
+**Problem**: Mirakl allows H11 once an hour. The Empik tree has 1487 branches, so each hourly run sent up to 500 requests and used up the quota of the connection. The offer wizard then waited behind the pause and could not load category parameters. H11 without `max_level` returns the whole tree in one answer.
+
+**Rule**: before an adapter calls an endpoint once per node, read the documented call frequency of that endpoint and check if one call returns the whole set. If it does, read it once per adapter instance and answer from memory.
+
+**Applies to**: `CategoryBrowser` / `ShopCategoryBrowser` adapters, and each adapter method that core calls in a loop.
+
+**Source**: #4635
+
 ## Declare every date column as timestamptz
 
 **Context**: #4630. The bulk batch progress page showed "Submitted 1h ago" for a batch submitted seconds earlier.

@@ -3,10 +3,10 @@
  *
  * The read side of listing on a Mirakl operator (#4278):
  *
- * - **Categories** (`CategoryBrowser`): H11. A node's children are read with
- *   `max_level=2`, which also returns their children, so a child with none is
- *   a leaf without a second request per child. Ancestors come back too and
- *   are dropped.
+ * - **Categories** (`CategoryBrowser`): H11. Without `max_level` it returns
+ *   the whole tree, and Mirakl allows it once an hour, so the tree is read once
+ *   per instance and every node's children come from memory. An adapter is
+ *   built per call, so that is one request per taxonomy sync run (#4635).
  * - **Category parameters** (`CategoryParametersReader`): PM11 card attributes
  *   for a category, with each LIST attribute's values from VL11, read once per
  *   list per call, a few lists at a time. A list longer than
@@ -78,6 +78,10 @@ const VALUE_LIST_CONCURRENCY = 4;
 const FULL_VALUE_LIST_MAX_BYTES = 64 * 1024 * 1024;
 /** Per-attempt timeout for that read. */
 const FULL_VALUE_LIST_TIMEOUT_MS = 120_000;
+/** Body ceiling for the whole category tree in one H11 answer. */
+const CATEGORY_TREE_MAX_BYTES = 32 * 1024 * 1024;
+/** Per-attempt timeout for that read. */
+const CATEGORY_TREE_TIMEOUT_MS = 120_000;
 /** Most entries a value search returns. */
 export const MAX_VALUE_SEARCH_RESULTS = 50;
 
@@ -109,6 +113,8 @@ interface ValueListRead {
 
 export class MiraklCatalog {
   private readonly logger = new Logger(MiraklCatalog.name);
+  /** Children by parent code (`''` for the roots), once the tree was asked for. */
+  private categoryTree?: Promise<ReadonlyMap<string, readonly MiraklHierarchy[]>>;
 
   constructor(
     private readonly connectionId: string,
@@ -118,21 +124,41 @@ export class MiraklCatalog {
   ) {}
 
   async fetchCategories(parentId?: string): Promise<OfferCategory[]> {
+    const childrenByParent = await this.readCategoryTree();
+    return (childrenByParent.get(parentId ?? '') ?? []).map((node) => ({
+      id: node.code as string,
+      name: node.label?.trim() || (node.code as string),
+      parentId: parentId ?? null,
+      leaf: !childrenByParent.has(node.code as string),
+    }));
+  }
+
+  /** The whole tree, read once; a failed read is not kept. */
+  private readCategoryTree(): Promise<ReadonlyMap<string, readonly MiraklHierarchy[]>> {
+    this.categoryTree ??= this.requestCategoryTree().catch((error: unknown) => {
+      this.categoryTree = undefined;
+      throw error;
+    });
+    return this.categoryTree;
+  }
+
+  private async requestCategoryTree(): Promise<ReadonlyMap<string, readonly MiraklHierarchy[]>> {
     const { data } = await this.httpClient.get<{ hierarchies?: readonly MiraklHierarchy[] }>(
       HIERARCHIES_PATH,
-      { queryParams: { ...(parentId && { hierarchy: parentId }), max_level: 2 } }
+      { maxResponseBytes: CATEGORY_TREE_MAX_BYTES, timeoutMs: CATEGORY_TREE_TIMEOUT_MS }
     );
-    const nodes = (data?.hierarchies ?? []).filter((node) => node.code);
-    const parent = parentId ?? '';
-    const withChildren = new Set(nodes.map((node) => node.parent_code ?? ''));
-    return nodes
-      .filter((node) => (node.parent_code ?? '') === parent)
-      .map((node) => ({
-        id: node.code as string,
-        name: node.label?.trim() || (node.code as string),
-        parentId: parentId ?? null,
-        leaf: !withChildren.has(node.code as string),
-      }));
+    const childrenByParent = new Map<string, MiraklHierarchy[]>();
+    for (const node of data?.hierarchies ?? []) {
+      if (!node.code) continue;
+      const parent = node.parent_code ?? '';
+      const siblings = childrenByParent.get(parent);
+      if (siblings) {
+        siblings.push(node);
+      } else {
+        childrenByParent.set(parent, [node]);
+      }
+    }
+    return childrenByParent;
   }
 
   /** The parameters the operator fills; the ones OpenLinker fills are left out. */

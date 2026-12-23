@@ -1,8 +1,8 @@
 /**
  * Mirakl Catalogue: unit tests
  *
- * Shapes follow Empik staging (SPIKE-4268): H11 returns the asked node's
- * ancestors and `max_level` levels below it.
+ * Shapes follow Empik staging (SPIKE-4268): H11 without `max_level` returns
+ * the whole category tree as a flat list.
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
@@ -25,45 +25,71 @@ function catalog(get: jest.Mock): MiraklCatalog {
 }
 
 describe('MiraklCatalog.fetchCategories', () => {
+  const tree = {
+    status: 200,
+    data: {
+      hierarchies: [
+        { code: '8', label: 'Książki', level: 1, parent_code: '' },
+        { code: '8-853', label: 'Literatura', level: 2, parent_code: '8' },
+        { code: '8-853-1', label: 'Młodzieżowa', level: 3, parent_code: '8-853' },
+        { code: '8-900', label: 'Inne', level: 2, parent_code: '8' },
+        { code: '11', label: ' ', level: 1 },
+        { label: 'No code', level: 1, parent_code: '' },
+      ],
+    },
+  };
+
   it('should return the children of a node, a child with no children read as a leaf', async () => {
-    const get = jest.fn().mockResolvedValue({
-      status: 200,
-      data: {
-        hierarchies: [
-          { code: '8', label: 'Książki', level: 1, parent_code: '' },
-          { code: '8-853', label: 'Literatura', level: 2, parent_code: '8' },
-          { code: '8-853-1', label: 'Młodzieżowa', level: 3, parent_code: '8-853' },
-          { code: '8-900', label: 'Inne', level: 2, parent_code: '8' },
-        ],
-      },
-    });
+    const get = jest.fn().mockResolvedValue(tree);
 
-    const categories = await catalog(get).fetchCategories('8');
-
-    expect(get).toHaveBeenCalledWith('/api/hierarchies', {
-      queryParams: { hierarchy: '8', max_level: 2 },
-    });
-    expect(categories).toEqual([
+    expect(await catalog(get).fetchCategories('8')).toEqual([
       { id: '8-853', name: 'Literatura', parentId: '8', leaf: false },
       { id: '8-900', name: 'Inne', parentId: '8', leaf: true },
     ]);
   });
 
-  it('should read the roots without a hierarchy filter', async () => {
-    const get = jest.fn().mockResolvedValue({
-      status: 200,
-      data: {
-        hierarchies: [
-          { code: '11', label: 'Zdrowie', level: 1, parent_code: '' },
-          { code: '11-1', label: 'Leki', level: 2, parent_code: '11' },
-        ],
-      },
-    });
+  it('should return the roots, named by code when the label is blank', async () => {
+    const get = jest.fn().mockResolvedValue(tree);
 
     expect(await catalog(get).fetchCategories()).toEqual([
-      { id: '11', name: 'Zdrowie', parentId: null, leaf: false },
+      { id: '8', name: 'Książki', parentId: null, leaf: false },
+      { id: '11', name: '11', parentId: null, leaf: true },
     ]);
-    expect(get).toHaveBeenCalledWith('/api/hierarchies', { queryParams: { max_level: 2 } });
+  });
+
+  it('should walk the whole tree with one H11 request (#4635)', async () => {
+    const get = jest.fn().mockResolvedValue(tree);
+    const subject = catalog(get);
+
+    const seen: string[] = [];
+    const walk = async (parentId?: string): Promise<void> => {
+      for (const category of await subject.fetchCategories(parentId)) {
+        seen.push(category.id);
+        if (!category.leaf) await walk(category.id);
+      }
+    };
+    await walk();
+
+    expect(seen).toEqual(['8', '8-853', '8-853-1', '8-900', '11']);
+    expect(get).toHaveBeenCalledTimes(1);
+    const [path, options] = get.mock.calls[0] as [string, MiraklRequestOptions];
+    expect(path).toBe('/api/hierarchies');
+    // Either parameter would cut the tree and bring a request per node back.
+    expect(options.queryParams).toBeUndefined();
+  });
+
+  it('should return no children for a node the tree no longer has', async () => {
+    const get = jest.fn().mockResolvedValue(tree);
+
+    expect(await catalog(get).fetchCategories('gone')).toEqual([]);
+  });
+
+  it('should read the tree again after a failed read', async () => {
+    const get = jest.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(tree);
+    const subject = catalog(get);
+
+    await expect(subject.fetchCategories()).rejects.toThrow('timeout');
+    expect(await subject.fetchCategories()).toHaveLength(2);
   });
 });
 
