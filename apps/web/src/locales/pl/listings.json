@@ -1221,6 +1221,7 @@
         "title": "Ta partia utworzyłaby {count} ofert, więcej niż limit {limit} ofert na jedno uruchomienie."
       }
     },
+    "checkingRules": "Sprawdzamy reguły atrybutów...",
     "chips": {
       "attentionCount": {
         "few": "uwaga: {n}",
@@ -1321,6 +1322,7 @@
       "ready": "Gotowe: {count} do utworzenia",
       "waiting": {
         "checkingBundles": "Sprawdzamy skład zestawów...",
+        "checkingRules": "Sprawdzamy, co wypełnią reguły atrybutów dla {destination}...",
         "fixAbove": "Popraw problem opisany powyżej, aby kontynuować",
         "loadingParameters": "Wczytujemy parametry kategorii z {destination}...",
         "nothingIncluded": "Żaden wariant nie jest włączony"

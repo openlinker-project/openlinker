@@ -277,10 +277,20 @@ export interface ComputeBlockersInput {
    * destination accepts, never a dictionary miss. They satisfy the
    * required-parameter check exactly like an operator value: the publish sends
    * them unless the operator set the same parameter, in which case the operator
-   * value wins. Absent = no preview (not loaded, or failed), which counts as
-   * nothing filled - a preview we do not have must never clear the check.
+   * value wins. Absent with no `projectionState` = the preview answered and the
+   * rules fill nothing here. A preview we do not have never clears the check:
+   * `projectionState` then holds the check back instead.
    */
   projectedParameters?: readonly OfferParameter[];
+  /**
+   * Set when the projection preview has NOT answered for this row (#4629):
+   * `pending` while its request runs, `failed` when it errored. The rule values
+   * are then unknown, so no parameter check may run on them - an unanswered
+   * preview read as "rules fill nothing" showed a missing-parameters blocker
+   * that cleared by itself seconds later. A failed preview reports
+   * `params-not-checked` instead.
+   */
+  projectionState?: 'pending' | 'failed';
   /** Effective barcode for the row - operator override, else the master's (#2243). */
   barcode?: string | null;
   /** Whether a catalogue lookup actually ran for this batch (#2211/#2243). */
@@ -393,6 +403,7 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
   // unsupplied / card-linked / image count) and the plugin decides + names the
   // blocker - so a new marketplace adds NO host enum entry.
   if (input.platformValidate) {
+    const projectionUnknown = input.projectionState !== undefined;
     const platformBlockers = input.platformValidate({
       imageCount: input.imageCount ?? 0,
       ...(input.imageUrls ? { imageUrls: input.imageUrls } : {}),
@@ -402,11 +413,14 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
       // A set's products carry their own parameters (#3520); the offer-level
       // product-section requirement describes a single product and would
       // demand values nobody can enter for a bundle.
-      needsProductParameters: input.bundle ? false : computeNeedsProductParameters(input),
+      needsProductParameters:
+        input.bundle || projectionUnknown ? false : computeNeedsProductParameters(input),
       willLinkProductCard: input.willLinkProductCard ?? false,
       title: input.effectiveTitle ?? '',
       ...(input.hasDescription !== undefined && { hasDescription: input.hasDescription }),
-      categoryParameters: input.categoryParameters,
+      // Without the rule values a parameter check would call a rule-filled
+      // value missing, so no schema check runs until the preview answers.
+      categoryParameters: projectionUnknown ? undefined : input.categoryParameters,
       suppliedParameters: effectiveSuppliedParameters(
         input.suppliedParameters,
         input.projectedParameters,
@@ -429,7 +443,7 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
   }
 
   // A schema we could not load is reported, never assumed away (#2243).
-  if (input.categorySchemaUnavailable === true) {
+  if (input.categorySchemaUnavailable === true || input.projectionState === 'failed') {
     blockers.push('params-not-checked');
   }
 
@@ -615,6 +629,10 @@ export interface PreflightContext {
    * with values computed for the old one.
    */
   projectedByVariant?: ReadonlyMap<string, { categoryId: string; parameters: readonly OfferParameter[] }>;
+  /** Variants whose projection preview is asked for and has not answered (#4629). */
+  projectionPendingVariantIds?: ReadonlySet<string>;
+  /** Variants whose projection preview failed (#4629). */
+  projectionFailedVariantIds?: ReadonlySet<string>;
   /**
    * Variants that publish as ONE offer made of several products (#3520), from
    * the bundle preview. A bundle row's own barcode and catalogue card say
@@ -1138,6 +1156,21 @@ export function projectedFor(
 }
 
 /**
+ * Whether the projection preview has answered for a variant (#4629). Only a
+ * variant with a submit category is asked about, so one without has no state.
+ */
+export function projectionStateFor(
+  context: PreflightContext,
+  variantId: string,
+  submitCategoryId: string | null,
+): 'pending' | 'failed' | undefined {
+  if (submitCategoryId === null) return undefined;
+  if (context.projectionPendingVariantIds?.has(variantId)) return 'pending';
+  if (context.projectionFailedVariantIds?.has(variantId)) return 'failed';
+  return undefined;
+}
+
+/**
  * The stock a bundle row lists at: the whole sets sellable now (#3520), not the
  * bundle variant's own position. Falls back to the row's stock when the preview
  * could not tell, so an unknown never becomes 0.
@@ -1229,6 +1262,7 @@ export function recomputeVariantBlockers(
       : undefined,
     suppliedParameters: variant.override.overrides?.parameters,
     projectedParameters: projectedFor(context, variant.variantId, submitCategoryId),
+    projectionState: projectionStateFor(context, variant.variantId, submitCategoryId),
     barcode: effectiveVariantEan(variant),
     // The Resolve step looked up the barcode the variant had then; a barcode
     // the operator typed since counts only once its own lookup answered.

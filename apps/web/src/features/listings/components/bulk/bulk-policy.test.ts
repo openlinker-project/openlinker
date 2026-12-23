@@ -1242,7 +1242,7 @@ describe('siblingStockBlockers (#3851)', () => {
 });
 
 // ── Attribute rule preview (#3995) ───────────────────────────────────────────
-import { projectedFor } from './bulk-policy';
+import { projectedFor, projectionStateFor } from './bulk-policy';
 
 describe('attribute rule preview and the required-parameter check (#3995)', () => {
   const cardless = (id: string, over: Partial<BulkVariantRow> = {}): BulkVariantRow =>
@@ -1331,6 +1331,67 @@ describe('attribute rule preview and the required-parameter check (#3995)', () =
       ]),
     });
     expect(blockers).toContain(NEEDS_PARAMS);
+  });
+
+  describe('a preview that has not answered (#4629)', () => {
+    const filled = new Map([
+      [
+        'v1',
+        {
+          categoryId: 'cat-1',
+          parameters: [
+            { id: 'rozmiar', valuesIds: ['m'], section: 'product' as const },
+            { id: 'kolor', valuesIds: ['black'], section: 'product' as const },
+          ],
+        },
+      ],
+    ]);
+    const blockersFor = (context: Parameters<typeof recomputeVariantBlockers>[7]): string[] => {
+      const variant = cardless('v1');
+      return recomputeVariantBlockers(
+        makeWizardRow([variant]),
+        variant,
+        CONFIG,
+        required,
+        allegroValidate,
+        false,
+        false,
+        context,
+      );
+    };
+
+    it('should not show needs-product-parameters while the preview is pending', () => {
+      const blockers = blockersFor({ projectionPendingVariantIds: new Set(['v1']) });
+      expect(blockers).not.toContain(NEEDS_PARAMS);
+      expect(blockers).not.toContain('params-not-checked');
+    });
+
+    it('should show params-not-checked instead of needs-product-parameters when the preview failed', () => {
+      const blockers = blockersFor({ projectionFailedVariantIds: new Set(['v1']) });
+      expect(blockers).not.toContain(NEEDS_PARAMS);
+      expect(blockers).toContain('params-not-checked');
+    });
+
+    it('should clear the flag once the answer fills every required parameter', () => {
+      expect(blockersFor({ projectedByVariant: filled })).not.toContain(NEEDS_PARAMS);
+    });
+
+    it('should show the flag once the answer leaves a required parameter empty', () => {
+      expect(
+        blockersFor({ projectedByVariant: new Map([['v1', { categoryId: 'cat-1', parameters: [] }]]) }),
+      ).toContain(NEEDS_PARAMS);
+    });
+
+    it('projectionStateFor should report pending before failed, and nothing without a category', () => {
+      const context = {
+        projectionPendingVariantIds: new Set(['v1']),
+        projectionFailedVariantIds: new Set(['v1', 'v2']),
+      };
+      expect(projectionStateFor(context, 'v1', 'cat-1')).toBe('pending');
+      expect(projectionStateFor(context, 'v2', 'cat-1')).toBe('failed');
+      expect(projectionStateFor(context, 'v3', 'cat-1')).toBeUndefined();
+      expect(projectionStateFor(context, 'v1', null)).toBeUndefined();
+    });
   });
 
   it('projectedFor should answer only for the category the variant submits under', () => {

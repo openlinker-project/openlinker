@@ -1125,6 +1125,7 @@
         "title": "This batch would create {count} offers, over the {limit}-offer limit for one run."
       }
     },
+    "checkingRules": "Checking attribute rules...",
     "chips": {
       "attentionCount": {
         "one": "{n} attention",
@@ -1211,6 +1212,7 @@
       "ready": "Ready: {count} to create",
       "waiting": {
         "checkingBundles": "Checking bundles...",
+        "checkingRules": "Checking what the {destination} attribute rules fill...",
         "fixAbove": "Fix the problem shown above to continue",
         "loadingParameters": "Loading category parameters from {destination}...",
         "nothingIncluded": "No variant is switched on"

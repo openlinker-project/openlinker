@@ -71,7 +71,7 @@ import {
 import type { AttributeProjectionPreview } from '../../hooks/use-attribute-projection-preview';
 import type { BundleOfferPreview, BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
 import { BundleComposition } from './bundle-composition';
-import { packSizeOf, unsettledBundleVariants, type UnsettledBundles } from './bundle-kind';
+import { packSizeOf, unsettledBundleVariants } from './bundle-kind';
 import {
   listParameterNames,
   summarizeProjection,
@@ -325,8 +325,17 @@ export function BulkReviewStep({
     [rows, bundles],
   );
   // Only a running check holds rows. A check that failed is reported with a
-  // retry but does not lock the batch: ordinary products never needed it.
-  const held = unsettled.pending;
+  // retry but does not lock the batch: ordinary products never needed it. The
+  // rule preview holds a row the same way while it has not answered (#4629):
+  // judged without the rule values, the row would show a missing-parameters
+  // blocker that clears by itself a moment later.
+  const holds = useMemo(() => {
+    const map = new Map<string, RowHold>();
+    for (const variantId of projection?.pendingVariantIds ?? []) map.set(variantId, 'rules');
+    for (const variantId of unsettled.pending) map.set(variantId, 'bundle');
+    return map;
+  }, [unsettled, projection]);
+  const held = useMemo(() => new Set(holds.keys()), [holds]);
 
   const counts = useMemo(
     () => countBatch(rows, blockerChips, alreadyListedVariantIds, held),
@@ -442,9 +451,11 @@ export function BulkReviewStep({
     ? null
     : paramsResolving
       ? interpolate(copy.sticky.waiting.loadingParameters, { destination: destinationName })
-      : held.size > 0
+      : unsettled.pending.size > 0
         ? copy.sticky.waiting.checkingBundles
-        : counts.includedNeedsAttention > 0
+        : held.size > 0
+          ? interpolate(copy.sticky.waiting.checkingRules, { destination: destinationName })
+          : counts.includedNeedsAttention > 0
           ? null
           : counts.includedReady === 0
             ? copy.sticky.waiting.nothingIncluded
@@ -754,7 +765,7 @@ export function BulkReviewStep({
             }}
             category={categoryColumn}
             bundle={bundles?.bundles.get(row.variants[0]?.variantId ?? '')}
-            unsettled={unsettled}
+            holds={holds}
             onUseBundleCategory={onUseBundleCategory}
           />
         ))}
@@ -907,8 +918,8 @@ interface ProductRowProps {
   category: CategoryColumn;
   /** Set when this (single-variant) row publishes as a product-set offer (#3520). */
   bundle?: BundleOfferPreviewOk;
-  /** Variants whose bundle composition is still being checked, or could not be (#3520). */
-  unsettled: UnsettledBundles;
+  /** Variants not judged yet: bundle composition (#3520) or rule preview (#4629) still running. */
+  holds: ReadonlyMap<string, RowHold>;
   onUseBundleCategory?: (productId: string, categoryId: string) => void;
 }
 
@@ -932,7 +943,7 @@ function ProductRow({
   onZoom,
   category,
   bundle,
-  unsettled,
+  holds,
   onUseBundleCategory,
 }: ProductRowProps): ReactElement {
   const copy = useMessages('listings').bulkReviewStep;
@@ -957,13 +968,13 @@ function ProductRow({
     let off = 0;
     for (const v of row.variants) {
       const r = variantReadiness(v, chips);
-      if (unsettled.pending.has(v.variantId)) continue;
+      if (holds.has(v.variantId)) continue;
       if (!r.included || alreadyListedVariantIds.has(v.variantId)) off += 1;
       else if (r.ready) ready += 1;
       else attn += 1;
     }
     return { ready, attn, off };
-  }, [row.variants, chips, alreadyListedVariantIds, unsettled]);
+  }, [row.variants, chips, alreadyListedVariantIds, holds]);
 
   const productPrice =
     row.variants[0]?.masterPrice ?? row.masterPrice ?? null;
@@ -1165,7 +1176,7 @@ function ProductRow({
             <Chip descriptor={NEUTRAL_BLOCKER_CHIPS['no-variant']} />
           ) : isSimple ? (
             <VariantChips
-              hold={holdOf(unsettled, row.variants[0].variantId)}
+              hold={holds.get(row.variants[0].variantId)}
               variant={row.variants[0]}
               chips={chips}
               label={distinguishingLabel(row.variants[0], 0)}
@@ -1268,7 +1279,7 @@ function ProductRow({
               projection={projectionSummaries.get(variant.variantId) ?? null}
               missingParameterNames={missingParameterNames?.get(variant.variantId)}
               unlistedParameterNames={unlistedParameterNames?.get(variant.variantId)}
-              hold={holdOf(unsettled, variant.variantId)}
+              hold={holds.get(variant.variantId)}
               onSetVariantIncluded={onSetVariantIncluded}
               onEdit={(focusField) => {
                 onEdit(variant.variantId, focusField);
@@ -1380,7 +1391,7 @@ interface VariantRowProps {
   projection: ProjectionSummary | null;
   missingParameterNames?: readonly string[];
   unlistedParameterNames?: readonly string[];
-  hold?: 'pending';
+  hold?: RowHold;
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
   onEdit: (focusField?: OfferBlockerField) => void;
   category: CategoryColumn;
@@ -1506,8 +1517,8 @@ function VariantChips({
   customFix,
   hold,
 }: {
-  /** Bundle composition unknown: show a neutral state instead of judging the row. */
-  hold?: 'pending';
+  /** Row not judged yet (bundle composition or rule preview): show a neutral state. */
+  hold?: RowHold;
   /** In-place fix for a blocker that needs no editor; `undefined` falls back to opening the editor. */
   customFix?: (blocker: string) => (() => void) | undefined;
   variant: BulkVariantRow;
@@ -1535,7 +1546,7 @@ function VariantChips({
       </>
     );
   }
-  if (hold) return <HoldChip />;
+  if (hold) return <HoldChip kind={hold} />;
   const rulesChips = <ProjectionChips projection={projection} destinationName={destinationName} onFix={onFix} />;
   // The card-vs-mapping disagreement is shown on the category it is about, in
   // the Category column (#3994) - repeating it here as a status chip would say
@@ -1868,19 +1879,18 @@ interface BatchCounts {
   anyError: boolean;
 }
 
-function holdOf(unsettled: UnsettledBundles, variantId: string): 'pending' | undefined {
-  return unsettled.pending.has(variantId) ? 'pending' : undefined;
-}
+/** Why a row is not judged yet: its bundle composition or its rule preview is still running. */
+type RowHold = 'bundle' | 'rules';
 
-function HoldChip(): ReactElement {
-  const copy = useMessages('listings').bundleOffer;
+function HoldChip({ kind }: { kind: RowHold }): ReactElement {
+  const listings = useMessages('listings');
   return (
     <span
       className="bulk-chip bulk-chip--neutral bundle-checking"
-      data-testid="bundle-checking-chip"
+      data-testid={kind === 'bundle' ? 'bundle-checking-chip' : 'rules-checking-chip'}
       role="status"
     >
-      {copy.checking}
+      {kind === 'bundle' ? listings.bundleOffer.checking : listings.bulkReviewStep.checkingRules}
     </span>
   );
 }

@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Never feed an unanswered query into a check as an empty answer
+
+**Context**: #4629. The bulk offer wizard reads the attribute rule preview to decide whether required card parameters are filled.
+
+**Problem**: until the preview answered, its map was empty, so the check read "the rules fill nothing" and showed a missing-parameters blocker. The blocker cleared by itself 10 to 20 seconds later on a slow destination (Empik). A failed preview did the same.
+
+**Rule**: a check that reads a query must know three states: answered, pending, failed. While pending, hold the row in a checking state and do not run the check. When failed, say "not checked". Only an answer may produce a missing-values blocker.
+
+**Applies to**: `apps/web` readiness checks that read TanStack Query data (`bulk-policy.ts` and its `PreflightContext` inputs).
+
+**Source**: #4629
+
 ## Check a new adapter call against the HTTP client's own path contract, not against a mock
 
 **Context**: #4624 E2. The WooCommerce refund reader and executor called `orders/{id}/refunds`.

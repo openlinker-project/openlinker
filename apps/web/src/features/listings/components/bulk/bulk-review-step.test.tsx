@@ -208,6 +208,25 @@ describe('BulkReviewStep', () => {
     screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
   });
 
+  it('shows a checking state and holds Create offers while the rule preview has not answered (#4629)', () => {
+    renderWithProviders(
+      <BulkReviewStep
+        rows={[makeRow('prod_1', [variantRow('v1')])]}
+        {...baseProps()}
+        projection={{
+          byVariant: new Map(),
+          failedVariantIds: new Set(),
+          pendingVariantIds: new Set(['v1']),
+          isLoading: true,
+          retry: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByTestId('rules-checking-chip')).toBeInTheDocument();
+    expect(screen.getAllByText(/Checking what the .* attribute rules fill/).length).toBeGreaterThan(0);
+    screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
+  });
+
   it('offers a retry when the bundle check failed', () => {
     const retry = vi.fn();
     renderWithProviders(
