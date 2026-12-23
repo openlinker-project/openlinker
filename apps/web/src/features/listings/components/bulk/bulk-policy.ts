@@ -729,6 +729,22 @@ export function catalogueAnswerFor(
 }
 
 /**
+ * The image set an operator chose for a sibling: its own override, else the
+ * shared base override, else `undefined`. The submit merges the two the same
+ * way (the variant's array replaces the product's), so a check that read only
+ * the variant override judged images the offer never carries.
+ */
+function imageOverrideFor(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+): readonly string[] | undefined {
+  const own = variant.override.overrides?.imageUrls;
+  if (Array.isArray(own)) return own;
+  const base = row.override.overrides?.imageUrls;
+  return Array.isArray(base) ? base : undefined;
+}
+
+/**
  * The image addresses a sibling's submit carries, or `undefined` when they are
  * not known here: a bundle without its own images is listed with its
  * components' photos, which the wizard only counts.
@@ -738,8 +754,8 @@ export function imageUrlsForVariant(
   variant: BulkVariantRow,
   listsComponentImages: boolean,
 ): readonly string[] | undefined {
-  const override = variant.override.overrides?.imageUrls;
-  if (Array.isArray(override)) {
+  const override = imageOverrideFor(row, variant);
+  if (override !== undefined) {
     return nonBlankUrls(override);
   }
   const own = defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? []));
@@ -839,8 +855,8 @@ export function defaultImagesForVariant(
  * trips `erli:missing-image`.
  */
 export function imageCountForVariant(row: BulkWizardRow, variant: BulkVariantRow): number {
-  const override = variant.override.overrides?.imageUrls;
-  if (Array.isArray(override)) {
+  const override = imageOverrideFor(row, variant);
+  if (override !== undefined) {
     return nonBlankUrls(override).length;
   }
   return defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? [])).length;
@@ -858,7 +874,7 @@ function bundleImageCount(
   componentImages: number | undefined,
 ): number {
   const own = imageCountForVariant(row, variant);
-  if (componentImages === undefined || Array.isArray(variant.override.overrides?.imageUrls)) {
+  if (componentImages === undefined || imageOverrideFor(row, variant) !== undefined) {
     return own;
   }
   return own || componentImages;

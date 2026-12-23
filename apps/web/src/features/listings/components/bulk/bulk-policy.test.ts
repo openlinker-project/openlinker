@@ -437,6 +437,7 @@ import {
   hasExplicitNoBarcode,
   variantProductCardIdOf,
   imageCountForVariant,
+  imageUrlsForVariant,
   isValidGtin,
   operatorPickedCategory,
   recomputeRowBlockers,
@@ -648,6 +649,18 @@ describe('imageCountForVariant', () => {
       override: { overrides: { imageUrls: [] } },
     });
     expect(imageCountForVariant(makeWizardRow([withOverride]), withOverride)).toBe(0);
+  });
+
+  it('counts the shared base image set when the variant has no override of its own', () => {
+    const v = makeVariant('ol_variant_1');
+    v.variant = { ...v.variant, defaultImages: ['http://localhost/a.jpg'] };
+    const row = makeWizardRow([v]);
+    row.override = { overrides: { imageUrls: ['https://cdn.example.com/1.jpg', 'https://cdn.example.com/2.jpg'] } };
+    expect(imageCountForVariant(row, v)).toBe(2);
+    expect(imageUrlsForVariant(row, v, false)).toEqual([
+      'https://cdn.example.com/1.jpg',
+      'https://cdn.example.com/2.jpg',
+    ]);
   });
 
   it("counts the variant's resolved default images when it has no override", () => {
