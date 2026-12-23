@@ -197,6 +197,7 @@ describe('BulkReviewStep', () => {
           bundles: new Map(),
           failedVariantIds: new Set(),
           componentImageCounts: new Map(),
+          packQuantities: new Map(),
           isLoading: true,
           retry: vi.fn(),
         }}
@@ -237,6 +238,7 @@ describe('BulkReviewStep', () => {
           bundles: new Map(),
           failedVariantIds: new Set(['v1']),
           componentImageCounts: new Map(),
+          packQuantities: new Map(),
           isLoading: false,
           retry,
         }}
@@ -490,6 +492,7 @@ describe('BulkReviewStep for a bundle (#3520)', () => {
     bundles: new Map([['v1', preview]]),
     failedVariantIds: new Set<string>(),
     componentImageCounts: new Map<string, number>(),
+    packQuantities: new Map<string, number>(),
     isLoading: false,
     retry: vi.fn(),
   };

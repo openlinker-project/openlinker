@@ -38,6 +38,8 @@ export interface BundleOfferPreview {
    * photos, so they count as the bundle's own.
    */
   componentImageCounts: ReadonlyMap<string, number>;
+  /** The multipacks among those bundles, with the units of the product each holds (#4631). */
+  packQuantities: ReadonlyMap<string, number>;
   isLoading: boolean;
   retry: () => void;
 }
@@ -46,6 +48,7 @@ export const EMPTY_BUNDLE_PREVIEW: BundleOfferPreview = {
   bundles: new Map(),
   failedVariantIds: new Set(),
   componentImageCounts: new Map(),
+  packQuantities: new Map(),
   isLoading: false,
   retry: () => undefined,
 };
@@ -93,6 +96,7 @@ export function useBundleOfferPreview(
     const bundles = new Map<string, BundleOfferPreviewOk>();
     const failedVariantIds = new Set<string>();
     const componentImageCounts = new Map<string, number>();
+    const packQuantities = new Map<string, number>();
     queries.forEach((query, index) => {
       if (query.isError) {
         for (const item of chunks[index] ?? []) failedVariantIds.add(item.variantId);
@@ -104,6 +108,7 @@ export function useBundleOfferPreview(
         // retry answers the same, and the bundle is reviewed like any product.
         else if (entry.status === 'failed' && entry.reason === 'planning-unsupported') {
           componentImageCounts.set(entry.variantId, entry.componentImageCount ?? 0);
+          if (entry.packQuantity !== undefined) packQuantities.set(entry.variantId, entry.packQuantity);
         } else if (entry.status === 'failed') {
           failedVariantIds.add(entry.variantId);
         }
@@ -113,6 +118,7 @@ export function useBundleOfferPreview(
       bundles,
       failedVariantIds,
       componentImageCounts,
+      packQuantities,
       isLoading: queries.some((q) => q.isLoading),
       retry: (): void => {
         for (const q of queries) if (q.isError) void q.refetch();

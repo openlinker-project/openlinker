@@ -8,9 +8,11 @@ import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
 import type { OfferRowValidationInput } from '../../../../shared/plugins';
 import { allegroOfferValidation } from '../allegro/allegro-offer-validation';
 import {
+  EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
   EMPIK_CARD_NO_IMAGE_BLOCKER,
   EMPIK_MISSING_EAN_BLOCKER,
   EMPIK_NEW_CARD_NOTICE,
+  EMPIK_CARD_PACK_QUANTITY_NOTICE,
   empikOfferValidation,
 } from '../empik/empik-offer-validation';
 import {
@@ -997,6 +999,54 @@ describe('a bundle the destination cannot plan as a set (Empik multipack)', () =
       { catalogueConsulted: true, bundleComponentImageCountByVariant: new Map([['ol_variant_1', 2]]) },
     );
     expect(blockers).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  describe('pack quantity (#4631)', () => {
+    const inCategory = { ...multipack, resolvedCategoryId: 'cat-1' };
+    const blockersFor = (packed: boolean, required: boolean): string[] =>
+      recomputeVariantBlockers(
+        { ...row, resolvedCategoryId: 'cat-1', variants: [inCategory] },
+        inCategory,
+        CONFIG,
+        new Map([['cat-1', required ? ['2039'] : []]]),
+        empikValidate,
+        false,
+        false,
+        {
+          catalogueConsulted: true,
+          schemaByCategory: new Map([
+            [
+              'cat-1',
+              [
+                {
+                  id: '2039',
+                  name: 'Liczba sztuk w opakowaniu',
+                  type: 'integer' as const,
+                  required,
+                  restrictions: {},
+                },
+              ],
+            ],
+          ]),
+          ...(packed
+            ? {
+                packQuantityByVariant: new Map([
+                  ['ol_variant_1', { id: '2039', values: ['6'], section: 'product' as const }],
+                ]),
+              }
+            : {}),
+        },
+      );
+
+    it('should warn about an empty value on a set or a plain product', () => {
+      expect(blockersFor(false, false)).toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+    });
+
+    it('should not ask for it on a multipack, even when the category requires it', () => {
+      expect(blockersFor(true, false)).not.toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+      expect(blockersFor(true, true)).not.toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+      expect(blockersFor(false, true)).toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+    });
   });
 });
 

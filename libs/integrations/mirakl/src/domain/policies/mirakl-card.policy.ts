@@ -8,9 +8,13 @@
  *
  * - **Filled from the command, never typed in:** category, the seller's
  *   product code, title, description, EAN, images, VAT, variant group, and the
- *   set / multipack attributes. They are hidden from the wizard's parameter
- *   list (`isMiraklCardAttributeFilledByOpenLinker`), so the operator does not
- *   enter the same thing twice.
+ *   set attribute. They are hidden from the wizard's parameter list
+ *   (`isMiraklCardAttributeFilledByOpenLinker`), so the operator does not enter
+ *   the same thing twice.
+ * - **Pack quantity is filled from the command for a multipack only** (#4631),
+ *   and that value wins. For a set of different products and for a product that
+ *   is not a bundle it is the operator's parameter: what an operator counts as
+ *   the pack of a mixed set cannot be derived from the components.
  * - **Everything else comes from the offer's parameters**, the operator's or an
  *   attribute mapping rule's. A LIST value is sent as the list's code; a value
  *   the list does not contain refuses the card here rather than in the
@@ -63,7 +67,7 @@ export interface MiraklCardBuild {
   readonly errors: CreateOfferValidationError[];
 }
 
-/** The attributes OpenLinker fills itself; the wizard does not ask for them. */
+/** The attributes OpenLinker fills on every card; the wizard does not ask for them. */
 export function isMiraklCardAttributeFilledByOpenLinker(
   code: string,
   codes: MiraklCardAttributeCodes
@@ -81,7 +85,6 @@ export function isMiraklCardAttributeFilledByOpenLinker(
     codes.vat,
     codes.variantGroup,
     codes.bundle,
-    codes.packQuantity,
   ].includes(code);
 }
 
@@ -142,6 +145,10 @@ export function buildMiraklCardRow(input: MiraklCardInput): MiraklCardBuild {
   for (const parameter of input.parameters) {
     const attribute = byCode.get(parameter.id);
     if (!attribute || isMiraklCardAttributeFilledByOpenLinker(attribute.id, codes)) {
+      continue;
+    }
+    if (attribute.id === codes.packQuantity && row[codes.packQuantity]) {
+      // A multipack states its own size (`applyProductSet`).
       continue;
     }
     const value = parameterValue(attribute, parameter);
@@ -215,8 +222,8 @@ function vatDictionaryId(attribute: CategoryParameter, taxRate: string): string 
 /**
  * A set (several products) is its own card with the set attribute on; a
  * multipack (one product, N units) states N, or is marked a set where the
- * category has no pack-quantity attribute. What a set contains is left to
- * the operator: Empik's `ADRU` is a list of item types ("kubek", "2 poduszki"),
+ * category has no pack-quantity attribute. A set's own pack quantity is left to
+ * the operator (#4631). So is what it contains: Empik's `ADRU` is a list of item types ("kubek", "2 poduszki"),
  * not product names, so nothing in the command maps onto it. Neither has a structural link to
  * the component cards on Mirakl, so the components' stock and orders stay
  * OpenLinker's (ADR-083).

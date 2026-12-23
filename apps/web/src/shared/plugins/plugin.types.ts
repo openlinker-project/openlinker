@@ -724,6 +724,13 @@ export interface OfferValidationContribution {
    */
   adapterSuppliedParameterIds?: readonly string[];
   /**
+   * The category parameter that says how many items a package holds, when the
+   * platform's adapter fills it for a multipack (#4631). On a multipack the host
+   * counts the pack size as its value and hides the field; on any other row it
+   * is an ordinary parameter the operator fills. Absent = none.
+   */
+  packQuantityParameterId?: string;
+  /**
    * Names of the category parameters this platform's own missing-parameter
    * blocker counts, for a row's schema and supplied values (#4456). Lets the
    * Review step name them where the blocker is raised instead of only in the

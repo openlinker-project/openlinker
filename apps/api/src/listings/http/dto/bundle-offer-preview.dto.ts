@@ -66,7 +66,8 @@ export class BundleOfferPreviewResponseDto {
       '`externalOfferId` and `cardCategoryId`), `suggestedCategoryId` (category of the first ' +
       "component's card), `availableSets` and `limitingComponentVariantId`; `status: " +
       "'not-a-bundle'` for an ordinary variant; `status: 'failed'` carries `reason`, and with `planning-unsupported` also " +
-      "`componentImageCount` (components that have a photo).",
+      '`componentImageCount` (components that have a photo) and, for a multipack only, ' +
+      '`packQuantity` (units of its one component).',
     type: 'array',
     items: { type: 'object', additionalProperties: true },
   })

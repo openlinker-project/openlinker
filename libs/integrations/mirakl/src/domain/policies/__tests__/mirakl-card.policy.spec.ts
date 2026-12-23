@@ -64,7 +64,6 @@ describe('isMiraklCardAttributeFilledByOpenLinker', () => {
       'VAT_VALUE',
       'DODATKOWE_ZDJECIA_7',
       '650',
-      '2039',
     ]) {
       expect(isMiraklCardAttributeFilledByOpenLinker(code, CODES)).toBe(true);
     }
@@ -73,6 +72,10 @@ describe('isMiraklCardAttributeFilledByOpenLinker', () => {
 
   it('should show the set-contents attribute, which only the operator can fill', () => {
     expect(isMiraklCardAttributeFilledByOpenLinker('ADRU', CODES)).toBe(false);
+  });
+
+  it('should show the pack quantity, which OpenLinker knows only for a multipack (#4631)', () => {
+    expect(isMiraklCardAttributeFilledByOpenLinker('2039', CODES)).toBe(false);
   });
 });
 
@@ -237,6 +240,46 @@ describe('buildMiraklCardRow', () => {
     expect(row['650']).toBe('Y');
     expect(row['2039']).toBeUndefined();
     expect(single['650']).toBeUndefined();
+  });
+
+  describe('pack quantity (#4631)', () => {
+    const attributes = [VAT, attribute('2039', { type: 'integer' })];
+    const parameters = [{ id: '2039', values: ['3'], section: 'product' as const }];
+    const component = {
+      variantId: 'v',
+      productId: 'p',
+      name: 'Kubek',
+      barcode: null,
+      imageUrls: [],
+    };
+
+    it('should send the operator value for a set of different products', () => {
+      const productSet = [
+        { ...component, quantity: 1 },
+        { ...component, variantId: 'v2', productId: 'p2', quantity: 2 },
+      ];
+
+      const built = buildMiraklCardRow(input({ attributes, parameters, productSet }));
+
+      expect(built.row['2039']).toBe('3');
+      expect(built.errors).toEqual([]);
+    });
+
+    it('should send the operator value for a product that is not a bundle', () => {
+      expect(buildMiraklCardRow(input({ attributes, parameters })).row['2039']).toBe('3');
+    });
+
+    it('should keep the component quantity of a multipack over the operator value', () => {
+      const productSet = [{ ...component, quantity: 6 }];
+
+      expect(buildMiraklCardRow(input({ attributes, parameters, productSet })).row['2039']).toBe(
+        '6'
+      );
+    });
+
+    it('should send no value when the operator entered none', () => {
+      expect(buildMiraklCardRow(input({ attributes })).row['2039']).toBeUndefined();
+    });
   });
 
   it('should refuse a card whose image the operator cannot download', () => {

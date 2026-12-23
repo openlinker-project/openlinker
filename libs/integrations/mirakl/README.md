@@ -155,8 +155,12 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
     (`VARIANT_GROUP_MKPL`), and a set (`650` = Tak) or a multipack
     (`2039` = N) from the bundle definition, where the category has the
     attribute. A multipack in a category without `2039` is marked a set
-    (`650` = Tak) instead (Empik's "Wkrętarki" has no `2039`). These attributes are hidden in the wizard; the rest come from
-    the offer's parameters. A set's contents (`ADRU`) is a list of item types
+    (`650` = Tak) instead (Empik's "Wkrętarki" has no `2039`). These attributes are hidden in the wizard, except `2039`: it is hidden
+    for a multipack only. For a set of different products and for a product
+    that is not a bundle the operator fills it, and the wizard warns when a new
+    card leaves it empty (`empik:card-pack-quantity-empty`), because Empik
+    refused such a card although PM11 reports `2039` as OPTIONAL (#4631). The
+    rest come from the offer's parameters. A set's contents (`ADRU`) is a list of item types
     (for example "kubek"), not product names, so the operator picks it in the
     wizard where the category has it.
   - A required attribute left empty, a value not on the operator's list, or

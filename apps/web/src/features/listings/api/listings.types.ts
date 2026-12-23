@@ -1085,6 +1085,8 @@ export type BundleOfferPreviewEntry =
       reason: 'planning-unsupported' | 'preview-failed';
       /** Components with a photo; sent with `planning-unsupported` only. */
       componentImageCount?: number;
+      /** Units of the one component in a multipack; sent with `planning-unsupported` only. */
+      packQuantity?: number;
     };
 
 export interface BundleOfferPreviewResponse {

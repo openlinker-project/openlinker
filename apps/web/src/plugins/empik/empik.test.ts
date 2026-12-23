@@ -39,6 +39,7 @@ describe('empikPlugin', () => {
       'empik:card-no-description',
       'empik:card-value-not-in-list',
       'empik:card-missing-parameters',
+      'empik:card-pack-quantity-empty',
     ]);
     expect(empikPlugin.platform?.supportsListingEdit).toBeUndefined();
   });

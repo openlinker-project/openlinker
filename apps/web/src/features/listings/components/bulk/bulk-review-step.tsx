@@ -854,6 +854,7 @@ export function BulkReviewStep({
           onSave={onSaveEditor}
           projectionSummaries={projectionSummaries}
           bundles={bundles?.bundles}
+          packQuantities={bundles?.packQuantities}
         />
       ) : null}
 

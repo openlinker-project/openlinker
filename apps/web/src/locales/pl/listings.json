@@ -485,6 +485,10 @@
         "detail": "Dodaj co najmniej jedno zdjęcie do produktu albo do tej oferty. Pierwsze zdjęcie będzie okładką karty.",
         "title": "Nowa karta produktu w Empik wymaga zdjęcia."
       },
+      "cardPackQuantityEmpty": {
+        "detail": "Wpisz „Liczba sztuk w opakowaniu” w edytorze tej oferty. Empik oznacza to pole jako opcjonalne, ale zdarza się, że po wysłaniu odrzuca kartę bez niego.",
+        "title": "Empik może odrzucić tę nową kartę bez liczby sztuk w opakowaniu."
+      },
       "cardValueNotInList": {
         "detail": "Wybierz {names} z podpowiedzi w edytorze. Empik przyjmuje tylko wartości ze swojej listy.",
         "detailUnnamed": "Wybierz wartość z podpowiedzi w edytorze. Empik przyjmuje tylko wartości ze swojej listy.",
@@ -1758,6 +1762,7 @@
       "cardMissingParameters": "brak danych karty",
       "cardNoDescription": "karta bez opisu",
       "cardNoImage": "karta bez zdjęcia",
+      "cardPackQuantityEmpty": "brak liczby sztuk",
       "cardValueNotInList": "wartość spoza listy Empiku",
       "missingEan": "brak EAN",
       "newCard": "nowa karta Empik"

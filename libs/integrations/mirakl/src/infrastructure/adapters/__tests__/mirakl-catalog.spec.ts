@@ -7,6 +7,7 @@
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
+import { empikOperatorProfile } from '../../../operators/empik.profile';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import type { MiraklRequestOptions } from '../../http/mirakl-http-client.types';
 import {
@@ -99,6 +100,28 @@ describe('MiraklCatalog.fetchCategoryParameters', () => {
       ['2039', 'integer'],
     ]);
     expect(get.mock.calls.filter(([path]) => path === '/api/values_lists')).toHaveLength(1);
+  });
+
+  it('should leave out what OpenLinker fills but offer the pack quantity (#4631)', async () => {
+    const get = jest.fn().mockResolvedValue({
+      status: 200,
+      data: {
+        attributes: [
+          { code: 'PELNY_TYTUL', label: 'Tytuł', type: 'TEXT' },
+          { code: '650', label: 'Zestaw', type: 'TEXT' },
+          { code: '2039', label: 'Liczba sztuk w opakowaniu', type: 'INTEGER' },
+        ],
+      },
+    });
+    const reader = new MiraklCatalog(
+      'conn-1',
+      { get } as unknown as IMiraklHttpClient,
+      empikOperatorProfile.cardAttributes
+    );
+
+    const parameters = await reader.fetchCategoryParameters({ categoryId: '13-34-22-1' });
+
+    expect(parameters.map((parameter) => parameter.id)).toEqual(['2039']);
   });
 
   it('should offer an attribute whose list is too long to send as a value search', async () => {

@@ -13,6 +13,7 @@ import {
   EMPIK_CARD_NO_IMAGE_BLOCKER,
   EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER,
   EMPIK_MISSING_EAN_BLOCKER,
+  EMPIK_CARD_PACK_QUANTITY_NOTICE,
   EMPIK_NEW_CARD_NOTICE,
   empikOfferValidation,
 } from './empik-offer-validation';
@@ -117,6 +118,54 @@ describe('empikOfferValidation', () => {
     ]);
   });
 
+  describe('pack quantity (#4631)', () => {
+    const packQuantity = {
+      id: '2039',
+      name: 'Liczba sztuk w opakowaniu',
+      type: 'integer' as const,
+      required: false,
+      restrictions: {},
+    };
+
+    it('should warn when a new card leaves it empty', () => {
+      expect(
+        empikOfferValidation.validateRow(
+          row({ willLinkProductCard: false, categoryParameters: [packQuantity] })
+        )
+      ).toEqual([EMPIK_NEW_CARD_NOTICE, EMPIK_CARD_PACK_QUANTITY_NOTICE]);
+      expect(
+        empikOfferValidation.validateRow(
+          row({
+            willLinkProductCard: false,
+            categoryParameters: [packQuantity],
+            suppliedParameters: [{ id: '2039', values: [' '] }],
+          })
+        )
+      ).toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+    });
+
+    it('should not warn once it has a value, or in a category without it', () => {
+      expect(
+        empikOfferValidation.validateRow(
+          row({
+            willLinkProductCard: false,
+            categoryParameters: [packQuantity],
+            suppliedParameters: [{ id: '2039', values: ['3'] }],
+          })
+        )
+      ).toEqual([EMPIK_NEW_CARD_NOTICE]);
+      expect(
+        empikOfferValidation.validateRow(row({ willLinkProductCard: false, categoryParameters: [] }))
+      ).toEqual([EMPIK_NEW_CARD_NOTICE]);
+    });
+
+    it('should not warn on a row that links an existing card', () => {
+      expect(empikOfferValidation.validateRow(row({ categoryParameters: [packQuantity] }))).toEqual(
+        []
+      );
+    });
+  });
+
   it('should keep the new-card note advisory and the card checks blocking', () => {
     const byId = new Map(empikOfferValidation.blockers.map((blocker) => [blocker.id, blocker]));
 
@@ -128,7 +177,10 @@ describe('empikOfferValidation', () => {
       EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
       EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER,
       EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
+      EMPIK_CARD_PACK_QUANTITY_NOTICE,
     ]);
+    expect(byId.get(EMPIK_CARD_PACK_QUANTITY_NOTICE)?.advisory).toBe(true);
+    expect(byId.get(EMPIK_CARD_PACK_QUANTITY_NOTICE)?.field).toBe('parameters');
     expect(byId.get(EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER)?.field).toBe('parameters');
     expect(byId.get(EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER)?.field).toBe('images');
     expect(byId.get(EMPIK_NEW_CARD_NOTICE)?.advisory).toBe(true);

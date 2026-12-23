@@ -45,6 +45,13 @@ describe('useBundleOfferPreview', () => {
       entries: [
         { variantId: 'v1', status: 'failed', reason: 'planning-unsupported', componentImageCount: 1 },
         { variantId: 'v2', status: 'failed', reason: 'preview-failed' },
+        {
+          variantId: 'v3',
+          status: 'failed',
+          reason: 'planning-unsupported',
+          componentImageCount: 1,
+          packQuantity: 6,
+        },
       ],
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -54,11 +61,15 @@ describe('useBundleOfferPreview', () => {
       </ApiClientProvider>
     );
     const { result } = renderHook(
-      () => useBundleOfferPreview('c1', [{ variantId: 'v1' }, { variantId: 'v2' }]),
+      () => useBundleOfferPreview('c1', [{ variantId: 'v1' }, { variantId: 'v2' }, { variantId: 'v3' }]),
       { wrapper },
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect([...result.current.failedVariantIds]).toEqual(['v2']);
-    expect([...result.current.componentImageCounts]).toEqual([['v1', 1]]);
+    expect([...result.current.componentImageCounts]).toEqual([
+      ['v1', 1],
+      ['v3', 1],
+    ]);
+    expect([...result.current.packQuantities]).toEqual([['v3', 6]]);
   });
 });

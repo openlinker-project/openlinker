@@ -445,6 +445,10 @@
         "detail": "Add at least one image to the product or to this offer. The first image becomes the card cover.",
         "title": "A new Empik product card needs an image."
       },
+      "cardPackQuantityEmpty": {
+        "detail": "Enter \"Liczba sztuk w opakowaniu\" in this offer's editor. Empik lists the field as optional, but it has refused a card without it after submit.",
+        "title": "Empik can refuse this new card without a pack quantity."
+      },
       "cardValueNotInList": {
         "detail": "Pick {names} from the suggestions in the editor. Empik accepts only values from its own list.",
         "detailUnnamed": "Pick the value from the suggestions in the editor. Empik accepts only values from its own list.",
@@ -1594,6 +1598,7 @@
       "cardMissingParameters": "card details missing",
       "cardNoDescription": "card needs description",
       "cardNoImage": "card needs image",
+      "cardPackQuantityEmpty": "pack quantity empty",
       "cardValueNotInList": "value not on Empik's list",
       "missingEan": "missing EAN",
       "newCard": "new Empik card"

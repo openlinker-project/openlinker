@@ -21,7 +21,9 @@
  *   (#4616); a long list is kept in a bounded module cache, so it is
  *   downloaded once, not per keystroke. The attributes OpenLinker fills itself
  *   when it creates a card (category, title, images, VAT, ...) are left out of
- *   what the wizard is shown (`readCardAttributes` keeps them all).
+ *   what the wizard is shown (`readCardAttributes` keeps them all). The pack
+ *   quantity is shown: OpenLinker fills it for a multipack only, and this read
+ *   knows the category, not the product, so the wizard hides it there (#4631).
  * - **Card match** (`EanCategoryMatcher` for the wizard, `CategoryBarcodeMatcher`
  *   for the offer build): P31 by EAN, up to 100 EANs per request. One card is
  *   a match with its category; several are a `multi-match`; a failed request
@@ -111,7 +113,7 @@ export class MiraklCatalog {
   constructor(
     private readonly connectionId: string,
     private readonly httpClient: IMiraklHttpClient,
-    /** The attributes OpenLinker fills on a card it creates; hidden from the wizard. */
+    /** The operator's codes for the attributes OpenLinker fills on a card it creates. */
     private readonly cardAttributes?: MiraklCardAttributeCodes
   ) {}
 

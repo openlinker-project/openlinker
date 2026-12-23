@@ -78,6 +78,7 @@ export class BundleOfferPreviewService implements IBundleOfferPreviewService {
       });
       if (!components) return { ...base, status: 'not-a-bundle' };
       if (!isProductSetPlanner(destination)) {
+        const packQuantity = components.length === 1 ? components[0].quantity : 1;
         return {
           ...base,
           status: 'failed',
@@ -85,6 +86,7 @@ export class BundleOfferPreviewService implements IBundleOfferPreviewService {
           componentImageCount: components.filter((component) =>
             component.imageUrls.some((url) => url.trim() !== '')
           ).length,
+          ...(packQuantity > 1 ? { packQuantity } : {}),
         };
       }
       let plans = await destination.previewProductSet({

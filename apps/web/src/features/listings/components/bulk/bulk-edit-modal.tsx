@@ -256,6 +256,11 @@ interface BulkEditModalProps {
    */
   bundles?: ReadonlyMap<string, BundleOfferPreviewOk>;
   /**
+   * Multipacks by variant id, with their size (#4631). The destination's
+   * pack-quantity parameter is hidden on them, because OpenLinker states it.
+   */
+  packQuantities?: ReadonlyMap<string, number>;
+  /**
    * What the connection's attribute rules fill, per variant id (#3995). The
    * editor shows those values where nothing the operator set replaces them.
    */
@@ -360,6 +365,7 @@ export function BulkEditModal({
   demoReadOnly = false,
   projectionSummaries,
   bundles,
+  packQuantities,
 }: BulkEditModalProps): ReactElement | null {
   const copy = useMessages('listings').bulkEditModal;
   const [dirty, setDirty] = useState(false);
@@ -446,6 +452,7 @@ export function BulkEditModal({
           ) : (
             <BulkEditModalForm
               bundles={bundles}
+              packQuantities={packQuantities}
               projectionSummaries={projectionSummaries}
               focusField={focusField}
               row={row}
@@ -619,6 +626,7 @@ type ScopeStatusKind = 'base' | 'ok' | 'attn' | 'off';
 interface BulkEditModalFormProps {
   projectionSummaries?: ReadonlyMap<string, ProjectionSummary>;
   bundles?: ReadonlyMap<string, BundleOfferPreviewOk>;
+  packQuantities?: ReadonlyMap<string, number>;
   row: BulkWizardRow;
   connection: Connection;
   canBrowseCategories: boolean;
@@ -650,6 +658,7 @@ function BulkEditModalForm({
   demoReadOnly,
   projectionSummaries,
   bundles,
+  packQuantities,
   onDirtyChange,
   onRequestClose,
   onSave,
@@ -857,6 +866,14 @@ function BulkEditModalForm({
     () => categoryParameters.filter((p) => !isEanParameterName(p.name)),
     [categoryParameters],
   );
+  // The parameter OpenLinker fills on a multipack (#4631). The shared form hides
+  // it only when no variant is left for the operator to fill it for.
+  const packQuantityParameterId = platform?.offerValidation?.packQuantityParameterId;
+  const hiddenPackParameterId = (variantId: string): string | undefined =>
+    packQuantities?.has(variantId) === true ? packQuantityParameterId : undefined;
+  const baseHiddenParameterId = row.variants.every((v) => packQuantities?.has(v.variantId) === true)
+    ? packQuantityParameterId
+    : undefined;
 
   // Schemas of the categories individual siblings overrode (#1930). Resolved
   // HERE rather than in `VariantScopeForm` because the panel mounts only for the
@@ -1557,7 +1574,9 @@ function BulkEditModalForm({
             onStockPolicyChange={setStockPolicy}
             onCategoryPicked={setCategoryPathNames}
             categoryParametersQuery={categoryParametersQuery}
-            categoryParameters={renderableCategoryParameters}
+            categoryParameters={renderableCategoryParameters.filter(
+              (p) => p.id !== baseHiddenParameterId,
+            )}
             initialValues={initialBase}
             simpleIncluded={included[row.variants[0].variantId]}
             onSimpleIncludedChange={(next) => setIncluded((prev) => ({ ...prev, [row.variants[0].variantId]: next }))}
@@ -1606,6 +1625,7 @@ function BulkEditModalForm({
                       connection={connection}
                       baseCategoryPathNames={displayPathNames}
                       categoryParameters={renderableCategoryParameters}
+                      hiddenParameterId={hiddenPackParameterId(v.variantId)}
                       ownCategoryParameters={ownVariantSchema(v.variantId)}
                       autoFilledParams={autoFilledParams[v.variantId]}
                       ownCategoryParametersFailed={ownVariantSchemaFailed(v.variantId)}
@@ -2753,6 +2773,8 @@ interface VariantScopeFormProps {
   /** Resolved breadcrumb for the shared base's category, already computed once by the parent (#1924) - shown instead of the raw id. Null when unresolved (falls back to the id). */
   baseCategoryPathNames: string[] | null;
   categoryParameters: CategoryParameter[];
+  /** A parameter OpenLinker fills for this variant, not shown (#4631). */
+  hiddenParameterId?: string;
   /**
    * Schema of the category THIS sibling overrode (#1930), resolved by the parent
    * so the rendered fields and the serialized array share one source (#1946).
@@ -2819,6 +2841,7 @@ function VariantScopeForm({
   connection,
   baseCategoryPathNames,
   categoryParameters,
+  hiddenParameterId,
   ownCategoryParameters,
   ownCategoryParametersFailed,
   autoFilledParams,
@@ -2931,12 +2954,19 @@ function VariantScopeForm({
   );
   const effectiveCategoryParameters = useMemo(
     () =>
-      hasOwnCategory
+      (hasOwnCategory
         ? (ownCategoryParameters ?? ownCategoryParametersQuery.data ?? []).filter(
             (p) => !isEanParameterName(p.name),
           )
-        : categoryParameters,
-    [hasOwnCategory, ownCategoryParameters, ownCategoryParametersQuery.data, categoryParameters],
+        : categoryParameters
+      ).filter((p) => p.id !== hiddenParameterId),
+    [
+      hasOwnCategory,
+      ownCategoryParameters,
+      ownCategoryParametersQuery.data,
+      categoryParameters,
+      hiddenParameterId,
+    ],
   );
 
   // Category parameters mirror the base scope: filter through parameter-level

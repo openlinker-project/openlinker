@@ -442,6 +442,21 @@ export function BulkWizard({
   }, [rows, step, isShop, catalogueLookupPerformed]);
   const typedBarcodeLookup = useTypedBarcodeLookup(config?.connectionId, typedBarcodeItems);
 
+  // A multipack's size, as the value of the parameter the adapter fills (#4631).
+  const packQuantityParameterId = batchPlatform?.offerValidation?.packQuantityParameterId;
+  const packQuantityByVariant = useMemo<ReadonlyMap<string, OfferParameter>>(() => {
+    const map = new Map<string, OfferParameter>();
+    if (packQuantityParameterId === undefined) return map;
+    for (const [variantId, quantity] of bundlePreview.packQuantities) {
+      map.set(variantId, {
+        id: packQuantityParameterId,
+        values: [String(quantity)],
+        section: 'product',
+      });
+    }
+    return map;
+  }, [bundlePreview.packQuantities, packQuantityParameterId]);
+
   // Batch-wide facts the per-row checks read (#2243). `catalogueConsulted` is
   // deliberately a strict `=== true`: `null` means the Resolve stream has not
   // reported yet, and "no card found" is only meaningful once a lookup actually
@@ -456,6 +471,7 @@ export function BulkWizard({
       projectionFailedVariantIds: projectionPreview.failedVariantIds,
       bundleByVariant: bundlePreview.bundles,
       bundleComponentImageCountByVariant: bundlePreview.componentImageCounts,
+      packQuantityByVariant,
       typedBarcodeLookup,
     }),
     [
@@ -468,6 +484,7 @@ export function BulkWizard({
       projectionPreview.failedVariantIds,
       bundlePreview.bundles,
       bundlePreview.componentImageCounts,
+      packQuantityByVariant,
     ],
   );
 

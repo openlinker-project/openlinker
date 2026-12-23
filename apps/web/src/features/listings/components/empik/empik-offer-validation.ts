@@ -41,6 +41,11 @@
  *   host searches the list for each such value; only a settled "not there"
  *   counts.
  *
+ * - `empik:card-pack-quantity-empty` (advisory): the category has "Liczba sztuk
+ *   w opakowaniu" and the row sends no value (#4631). Empik's schema reports the
+ *   attribute as optional, yet Empik refused a set's card without it, so this
+ *   warns and does not block. OpenLinker fills it for a multipack only.
+ *
  * The backend checks the same card before it is sent and refuses it naming
  * the attribute, so these chips only bring that answer forward.
  *
@@ -61,6 +66,10 @@ export const EMPIK_CARD_MISSING_PARAMETERS_BLOCKER = 'empik:card-missing-paramet
 export const EMPIK_CARD_NO_DESCRIPTION_BLOCKER = 'empik:card-no-description';
 export const EMPIK_MISSING_EAN_BLOCKER = 'empik:missing-ean';
 export const EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER = 'empik:card-value-not-in-list';
+export const EMPIK_CARD_PACK_QUANTITY_NOTICE = 'empik:card-pack-quantity-empty';
+
+/** Empik's "Liczba sztuk w opakowaniu" (`packQuantity` in the adapter's `empik.profile.ts`). */
+const EMPIK_PACK_QUANTITY_PARAMETER_ID = '2039';
 
 function copyOf(
   key:
@@ -69,6 +78,7 @@ function copyOf(
     | 'cardImageNotPublic'
     | 'cardNoDescription'
     | 'cardMissingParameters'
+    | 'cardPackQuantityEmpty'
     | 'missingEan',
 ): OfferBlockerCopy {
   const copy = getMessages('listings').bulkBlockers.empik[key];
@@ -87,6 +97,21 @@ function willCreateCard(input: OfferRowValidationInput): boolean {
 /** No lookup ran for this barcode, so the create may still need a new card. */
 function mayCreateCard(input: OfferRowValidationInput): boolean {
   return input.catalogueConsulted !== true && !input.willLinkProductCard;
+}
+
+/**
+ * The category has the pack quantity and the row sends none. A category that
+ * requires it is covered by the missing-parameters blocker.
+ */
+function packQuantityEmpty(input: OfferRowValidationInput): boolean {
+  const parameter = input.categoryParameters?.find(
+    (candidate) => candidate.id === EMPIK_PACK_QUANTITY_PARAMETER_ID,
+  );
+  if (!parameter || parameter.required) return false;
+  const supplied = input.suppliedParameters?.find(
+    (candidate) => candidate.id === EMPIK_PACK_QUANTITY_PARAMETER_ID,
+  );
+  return !supplied?.values?.some((value) => value.trim() !== '');
 }
 
 export const empikOfferValidation: OfferValidationContribution = {
@@ -163,6 +188,16 @@ export const empikOfferValidation: OfferValidationContribution = {
       },
       describe: (): OfferBlockerCopy => copyOf('cardMissingParameters'),
     },
+    {
+      id: EMPIK_CARD_PACK_QUANTITY_NOTICE,
+      tone: 'warning',
+      advisory: true,
+      field: 'parameters',
+      get label(): string {
+        return getMessages('listings').empikOfferValidation.blockers.cardPackQuantityEmpty;
+      },
+      describe: (): OfferBlockerCopy => copyOf('cardPackQuantityEmpty'),
+    },
   ],
   validateRow: (input) => {
     if (!input.barcode?.trim()) {
@@ -192,9 +227,13 @@ export const empikOfferValidation: OfferValidationContribution = {
     if (input.unlistedParameterNames?.length) {
       ids.push(EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER);
     }
+    if (packQuantityEmpty(input)) {
+      ids.push(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+    }
     return ids;
   },
   // `needsProductParameters` is only computed when the host loads the
   // category's parameter schema.
   needsCategoryParameterSchema: true,
+  packQuantityParameterId: EMPIK_PACK_QUANTITY_PARAMETER_ID,
 };

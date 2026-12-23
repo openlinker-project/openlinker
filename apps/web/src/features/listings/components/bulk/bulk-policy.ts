@@ -646,6 +646,11 @@ export interface PreflightContext {
    */
   bundleComponentImageCountByVariant?: ReadonlyMap<string, number>;
   /**
+   * The pack quantity the destination's adapter fills for a multipack, per
+   * variant (#4631). Credited like a rule's value, so no check asks for it.
+   */
+  packQuantityByVariant?: ReadonlyMap<string, OfferParameter>;
+  /**
    * The card lookup for barcodes typed in the row editor after Resolve, keyed
    * by variant id. The Resolve step looked up the master barcode only, so a
    * typed one is looked up again; `card` / `no-card` is that answer for
@@ -1223,6 +1228,8 @@ export function recomputeVariantBlockers(
         chosenCategoryId: submitCategoryId,
       }
     : undefined;
+  const projected = projectedFor(context, variant.variantId, submitCategoryId);
+  const packQuantity = context.packQuantityByVariant?.get(variant.variantId);
   const blockers = computeBlockers({
     ...(bundle ? { bundle } : {}),
     ...(bundlePreview?.components.some(
@@ -1261,7 +1268,7 @@ export function recomputeVariantBlockers(
       ? context.schemaByCategory?.get(submitCategoryId)
       : undefined,
     suppliedParameters: variant.override.overrides?.parameters,
-    projectedParameters: projectedFor(context, variant.variantId, submitCategoryId),
+    projectedParameters: packQuantity ? [...(projected ?? []), packQuantity] : projected,
     projectionState: projectionStateFor(context, variant.variantId, submitCategoryId),
     barcode: effectiveVariantEan(variant),
     // The Resolve step looked up the barcode the variant had then; a barcode
