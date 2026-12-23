@@ -23,17 +23,6 @@
  * instead of resending them forever. A stock file and a price file are sent
  * independently, so a failure of one does not hold back the other.
  *
- * A stock line is resolved through the caller-supplied `resolveStockValue`
- * (`MiraklInventoryMasterAdapter.resolveStockLine`), which takes the offer's
- * per-offer lock and FREEZES the row to its resolved absolute quantity before
- * it is sent, returning the refreshed row to match on and a `release` that
- * MUST be called once this line is settled (`markSubmitted`/`failPending`, or
- * left pending on a no-import-id/timeout answer). Holding the lock across
- * that whole window is what stops a concurrent stock adjustment from merging
- * its own delta into the same row while it is still in flight to Mirakl -
- * that merge is what let an already-dispatched delta be re-applied a second
- * time once Mirakl caught up, double-decrementing the stock.
- *
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
 import type { PendingQuantityAckReconcileResult } from '@openlinker/core/listings';
@@ -68,20 +57,6 @@ const SUBMIT_PATH: Readonly<Record<MiraklBufferedWriteKind, string>> = {
   price: '/api/offers/pricing/imports',
 };
 
-/** A write the caller's resolver did not need to lock; releasing it is a no-op. */
-const NO_RELEASE = (): Promise<void> => Promise.resolve();
-
-/**
- * One line ready to send: the (possibly refreshed) row to match `markSubmitted`
- * / `failPending` against, the value to put in the file, and the lock to
- * release once this line is settled, whatever the outcome.
- */
-export interface MiraklResolvedStockWrite {
-  readonly write: MiraklOfferWrite;
-  readonly value: string;
-  release(): Promise<void>;
-}
-
 export class MiraklOfferWriteReconciler {
   private readonly logger = new Logger(MiraklOfferWriteReconciler.name);
 
@@ -90,15 +65,7 @@ export class MiraklOfferWriteReconciler {
     private readonly httpClient: IMiraklHttpClient,
     private readonly importTracker: IMiraklImportTracker,
     private readonly writes: MiraklOfferWriteRepositoryPort,
-    private readonly now: () => Date = (): Date => new Date(),
-    /**
-     * Resolves and locks a queued stock line, read fresh when the file is
-     * built; `null` leaves the line pending for the next pass (the lock could
-     * not be taken, or it could not be resolved).
-     */
-    private readonly resolveStockValue?: (
-      write: MiraklOfferWrite
-    ) => Promise<MiraklResolvedStockWrite | null>
+    private readonly now: () => Date = (): Date => new Date()
   ) {}
 
   async reconcile(limit: number): Promise<PendingQuantityAckReconcileResult> {
@@ -200,75 +167,39 @@ export class MiraklOfferWriteReconciler {
     if (pending.length === 0) {
       return 0;
     }
-    const lines = await this.resolveLines(kind, pending);
+    let importId: string;
     try {
-      if (lines.length === 0) {
+      const { data } = await this.httpClient.postFile<{ import_id?: string | number }>(
+        SUBMIT_PATH[kind],
+        {
+          fieldName: 'file',
+          fileName: `${kind}-${this.now().toISOString().replace(/[:.]/g, '-')}.csv`,
+          contentType: 'text/csv',
+          content: buildMiraklOfferFile(kind, pending),
+        }
+      );
+      if (data?.import_id === undefined || data.import_id === null || data.import_id === '') {
+        // Mirakl probably took the file but gave no id to follow. The values
+        // are absolute, so the lines stay pending and go out again next pass
+        // rather than being failed for an import that may have applied.
+        this.logger.warn(
+          `Mirakl answered the ${kind} import without an import_id; ${pending.length} line(s) stay pending [connectionId=${this.connectionId}]`
+        );
         return pending.length;
       }
-      const toSend = lines.map((line) => line.write);
-      const skipped = pending.length - toSend.length;
-      const content = buildMiraklOfferFile(
-        kind,
-        lines.map((line) => ({ offerSku: line.write.offerSku, value: line.value }))
-      );
-      let importId: string;
-      try {
-        const { data } = await this.httpClient.postFile<{ import_id?: string | number }>(
-          SUBMIT_PATH[kind],
-          {
-            fieldName: 'file',
-            fileName: `${kind}-${this.now().toISOString().replace(/[:.]/g, '-')}.csv`,
-            contentType: 'text/csv',
-            content,
-          }
-        );
-        if (data?.import_id === undefined || data.import_id === null || data.import_id === '') {
-          // Mirakl probably took the file but gave no id to follow. The values
-          // are absolute (every stock line was frozen before it was sent), so
-          // the lines stay pending and go out again, unchanged, next pass
-          // rather than being failed for an import that may have applied.
-          this.logger.warn(
-            `Mirakl answered the ${kind} import without an import_id; ${pending.length} line(s) stay pending [connectionId=${this.connectionId}]`
-          );
-          return pending.length;
-        }
-        importId = String(data.import_id);
-      } catch (error) {
-        if (error instanceof MiraklApiException) {
-          await this.failRefused(kind, toSend, error);
-          return skipped;
-        }
-        throw error;
+      importId = String(data.import_id);
+    } catch (error) {
+      if (error instanceof MiraklApiException) {
+        await this.failRefused(kind, pending, error);
+        return 0;
       }
-      const submitted = await this.writes.markSubmitted(toSend, importId);
-      this.logger.log(
-        `Sent ${submitted} ${kind} line(s) to Mirakl as import ${importId} [connectionId=${this.connectionId}]`
-      );
-      return submitted + skipped;
-    } finally {
-      // Every line that took a lock to resolve must give it back, whichever
-      // way this pass ended - otherwise a stock change stays blocked out for
-      // the lock's whole TTL for no reason once the offer is settled here.
-      await Promise.all(lines.map((line) => line.release()));
+      throw error;
     }
-  }
-
-  private async resolveLines(
-    kind: MiraklBufferedWriteKind,
-    pending: readonly MiraklOfferWrite[]
-  ): Promise<MiraklResolvedStockWrite[]> {
-    const resolve = this.resolveStockValue;
-    if (kind !== 'stock' || !resolve) {
-      return pending.map((write) => ({ write, value: write.value, release: NO_RELEASE }));
-    }
-    const lines: MiraklResolvedStockWrite[] = [];
-    for (const write of pending) {
-      const resolved = await resolve(write);
-      if (resolved !== null) {
-        lines.push(resolved);
-      }
-    }
-    return lines;
+    const submitted = await this.writes.markSubmitted(pending, importId);
+    this.logger.log(
+      `Sent ${submitted} ${kind} line(s) to Mirakl as import ${importId} [connectionId=${this.connectionId}]`
+    );
+    return submitted;
   }
 
   private async failRefused(

@@ -1,7 +1,7 @@
 /**
  * EmpikSetupForm Tests
  *
- * The two-step Empik wizard: validation, the create payload, and the
+ * The three-step Empik wizard: validation, the product catalogue choice, the create payload, and the
  * post-create connection test.
  */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -9,7 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, findToastTitle, renderWithProviders } from '../../../test/test-utils';
 import { EmpikSetupForm } from './empik-setup-form';
 
-async function fillAndReachReview(
+/** Fills the credentials step and moves on to the product catalogue step. */
+async function fillAndReachCatalogue(
   overrides: { environment?: string; shopId?: string } = {},
 ): Promise<void> {
   fireEvent.change(screen.getByLabelText('Connection name'), { target: { value: 'My Empik shop' } });
@@ -21,7 +22,19 @@ async function fillAndReachReview(
     fireEvent.change(screen.getByLabelText('Shop ID (optional)'), { target: { value: overrides.shopId } });
   }
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('radiogroup', { name: 'Product catalog' });
+}
+
+async function goToReview(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('button', { name: 'Connect Empik Marketplace' });
+}
+
+async function fillAndReachReview(
+  overrides: { environment?: string; shopId?: string } = {},
+): Promise<void> {
+  await fillAndReachCatalogue(overrides);
+  await goToReview();
 }
 
 describe('EmpikSetupForm', () => {
@@ -92,6 +105,60 @@ describe('EmpikSetupForm', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({ config: expect.objectContaining({ orderAcceptance: 'auto' }) }),
       );
+    });
+  });
+
+  describe('product catalogue (#4281)', () => {
+    it('should preselect and persist No catalog when there is no catalogue connection', async () => {
+      const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Empik shop' });
+      const apiClient = createMockApiClient({
+        connections: { create, list: vi.fn().mockResolvedValue([]) },
+      });
+      renderWithProviders(<EmpikSetupForm />, { apiClient });
+
+      await fillAndReachCatalogue();
+      await waitFor(() => expect(screen.getByRole('radio', { name: /^No catalog/ })).toBeChecked());
+      await goToReview();
+      expect(screen.getByText('No catalog (marketplace only)')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Empik Marketplace' }));
+
+      await waitFor(() => {
+        expect(create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'production', orderAcceptance: 'off', catalogueMode: 'none' },
+          }),
+        );
+      });
+    });
+
+    it('should stay on Linked and write no key when a catalogue connection exists', async () => {
+      const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Empik shop' });
+      renderWithProviders(<EmpikSetupForm />, { apiClient: createMockApiClient({ connections: { create } }) });
+
+      await fillAndReachCatalogue();
+      expect(await screen.findByRole('radio', { name: /^Linked to a catalog/ })).toBeChecked();
+      await goToReview();
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Empik Marketplace' }));
+
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0][0].config).not.toHaveProperty('catalogueMode');
+    });
+
+    it('should keep an explicit Linked choice when there is no catalogue connection', async () => {
+      const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Empik shop' });
+      const apiClient = createMockApiClient({
+        connections: { create, list: vi.fn().mockResolvedValue([]) },
+      });
+      renderWithProviders(<EmpikSetupForm />, { apiClient });
+
+      await fillAndReachCatalogue();
+      await waitFor(() => expect(screen.getByRole('radio', { name: /^No catalog/ })).toBeChecked());
+      fireEvent.click(screen.getByRole('radio', { name: /^Linked to a catalog/ }));
+      await goToReview();
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Empik Marketplace' }));
+
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0][0].config).not.toHaveProperty('catalogueMode');
     });
   });
 

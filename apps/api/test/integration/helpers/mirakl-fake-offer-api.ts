@@ -16,8 +16,6 @@
  * - `GET /api/products` (P31) by `product_references`, from cards a test adds,
  *   and `POST /api/offers` (OF24, #4278): keeps the body and answers an
  *   `import_id` whose status is read at `/api/offers/imports/{id}`.
- * - `GET /api/products/offers` (P11, #4284): no cards, so a catalogue master
- *   reads no pictures.
  *
  * Everything else rejects, so an unexpected call fails the test loudly.
  *
@@ -98,9 +96,6 @@ export class MiraklFakeOfferApi implements IMiraklHttpClient {
         .split(',')
         .map((reference) => reference.replace(/^EAN\|/, ''));
       return ok({ products: this.cards.filter((card) => eans.includes(card.product_id)) });
-    }
-    if (path === '/api/products/offers') {
-      return ok({ products: [] });
     }
     const offerImport = OFFER_IMPORT_STATUS.exec(path);
     if (offerImport) {

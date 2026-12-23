@@ -3,8 +3,8 @@
  *
  * The manifest comes from the operator profile and advertises `OrderSource`;
  * `register` wires every side-registration under the profile's adapter key;
- * `createCapabilityAdapter` builds every delivered adapter (the two masters
- * from #4284 included) and refuses the rest; the Empik module builds.
+ * `createCapabilityAdapter` builds every delivered adapter and
+ * refuses the rest; the Empik module builds.
  *
  * @module libs/integrations/mirakl/src/__tests__
  */
@@ -17,8 +17,6 @@ import {
   EmpikIntegrationModule,
   empikOperatorProfile,
 } from '../index';
-import { MiraklInventoryMasterAdapter } from '../infrastructure/adapters/catalog-master/mirakl-inventory-master.adapter';
-import { MiraklProductMasterAdapter } from '../infrastructure/adapters/catalog-master/mirakl-product-master.adapter';
 import { MiraklAuthFailureClassifierAdapter } from '../infrastructure/adapters/mirakl-auth-failure-classifier.adapter';
 import { MiraklConnectionConfigShapeValidatorAdapter } from '../infrastructure/adapters/mirakl-connection-config-shape-validator.adapter';
 import { MiraklConnectionCredentialsShapeValidatorAdapter } from '../infrastructure/adapters/mirakl-connection-credentials-shape-validator.adapter';
@@ -33,18 +31,6 @@ function registry(): { register: jest.Mock } {
 }
 
 describe('createMiraklPlugin (Empik)', () => {
-  it('should keep both masters out of the defaults, so a new connection stays a marketplace', () => {
-    const manifest = buildMiraklAdapterManifest(empikOperatorProfile);
-
-    expect(manifest.defaultEnabledCapabilities).not.toContain('ProductMaster');
-    expect(manifest.defaultEnabledCapabilities).not.toContain('InventoryMaster');
-    expect(
-      (manifest.defaultEnabledCapabilities ?? []).every((capability) =>
-        manifest.supportedCapabilities.includes(capability)
-      )
-    ).toBe(true);
-  });
-
   it('should build the manifest from the Empik profile with the order source', () => {
     const plugin = createMiraklPlugin(empikOperatorProfile);
 
@@ -52,21 +38,6 @@ describe('createMiraklPlugin (Empik)', () => {
       adapterKey: EMPIK_ADAPTER_KEY,
       platformType: 'empik',
       supportedCapabilities: [
-        'OrderSource',
-        'ReturnSourceReader',
-        'OfferManager',
-        'OfferLister',
-        'OfferStatusReader',
-        'OfferQuantityBatchUpdater',
-        'PendingQuantityAckReconciler',
-        'OfferFieldUpdater',
-        'OfferCreator',
-        'CategoryBrowser',
-        'EanCategoryMatcher',
-        'ProductMaster',
-        'InventoryMaster',
-      ],
-      defaultEnabledCapabilities: [
         'OrderSource',
         'ReturnSourceReader',
         'OfferManager',
@@ -184,25 +155,18 @@ describe('createMiraklPlugin (Empik)', () => {
     expect(adapter).toBeInstanceOf(MiraklOfferManagerAdapter);
   });
 
-  it('should build the product master', async () => {
-    const adapter = await createMiraklPlugin(empikOperatorProfile).createCapabilityAdapter(
-      empikConnection,
-      'ProductMaster',
-      capabilityHost()
-    );
-
-    expect(adapter).toBeInstanceOf(MiraklProductMasterAdapter);
-  });
-
-  it('should build the inventory master', async () => {
-    const adapter = await createMiraklPlugin(empikOperatorProfile).createCapabilityAdapter(
-      empikConnection,
-      'InventoryMaster',
-      capabilityHost()
-    );
-
-    expect(adapter).toBeInstanceOf(MiraklInventoryMasterAdapter);
-  });
+  it.each(['ProductMaster', 'InventoryMaster'])(
+    'should refuse %s: an Empik connection is a sales channel only',
+    async (capability) => {
+      await expect(
+        createMiraklPlugin(empikOperatorProfile).createCapabilityAdapter(
+          empikConnection,
+          capability,
+          capabilityHost()
+        )
+      ).rejects.toThrow(/Empik/);
+    }
+  );
 
   it('should refuse a capability no adapter delivers', async () => {
     await expect(

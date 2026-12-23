@@ -95,7 +95,7 @@ import { MiraklOrderAcceptor } from './mirakl-order-acceptor';
 import { MiraklOrderDocumentUploader } from './mirakl-order-document-uploader';
 import { MIRAKL_ORDERS_PATH, readMiraklOrder } from './mirakl-order-reader';
 import { MiraklOrderStatusWriter } from './mirakl-order-status-writer';
-import { mapMiraklOrderToIncomingOrder, type MiraklOrderLineRefKind } from './mirakl-order.mapper';
+import { mapMiraklOrderToIncomingOrder } from './mirakl-order.mapper';
 import type { MiraklRefundExecutor } from './mirakl-refunds';
 import { MiraklRefundReader } from './mirakl-refunds';
 import { MiraklReturnSource } from './mirakl-return-source';
@@ -115,11 +115,6 @@ export interface MiraklOrderSourceOptions {
   readonly carrierCodes?: Readonly<Record<string, string>>;
   /** The operator profile's OR74 invoice document type. */
   readonly invoiceTypeCode?: string;
-  /**
-   * The connection is the catalogue master (#4284): order lines name the
-   * product (keyed by `shop_sku`) instead of the offer.
-   */
-  readonly catalogMaster?: boolean;
   /**
    * Host cache, read to answer a return the returns feed just read without
    * another RT11 call (see `mirakl-return-source.ts`).
@@ -163,7 +158,6 @@ export class MiraklOrderSourceAdapter
   private readonly documentUploader: MiraklOrderDocumentUploader;
   private readonly returns: MiraklReturnSource;
   private readonly refunds: MiraklRefundReader;
-  private readonly lineRef: MiraklOrderLineRefKind;
   readonly terminalRawStatuses: readonly string[];
 
   constructor(
@@ -174,7 +168,6 @@ export class MiraklOrderSourceAdapter
   ) {
     const brand = settings.brand ?? DEFAULT_BRAND;
     this.now = settings.now ?? ((): Date => new Date());
-    this.lineRef = settings.catalogMaster === true ? 'product' : 'offer';
     this.statusWriter = new MiraklOrderStatusWriter(
       connectionId,
       httpClient,
@@ -250,7 +243,7 @@ export class MiraklOrderSourceAdapter
         'ORDER_NOT_FOUND'
       );
     }
-    return mapMiraklOrderToIncomingOrder(order, { lineRef: this.lineRef });
+    return mapMiraklOrderToIncomingOrder(order);
   }
 
   write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {

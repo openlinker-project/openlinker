@@ -86,8 +86,8 @@ export function useProductCells() {
     () =>
       (connectionsQuery.data ?? [])
         // OfferCreator advertised AND OfferManager enabled: a quantity-only
-        // OfferManager (WooCommerce stock write-back, #1498) and an Empik
-        // catalogue source with OfferManager off (#4284) must not surface in
+        // OfferManager (WooCommerce stock write-back, #1498) and an Amazon
+        // catalogue source with OfferManager off (#4182) must not surface in
         // offer-creation flows.
         .filter((c) => c.status === 'active' && isOfferPublishDestination(c))
         .slice()

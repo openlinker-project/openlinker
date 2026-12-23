@@ -39,6 +39,9 @@ operator, but the settings and behaviour are visibly shared.
    class). Stock goes through STO01 and prices through PRI01, which change only their own field.
 8. **An import's `COMPLETE` status is not success.** Every Mirakl import can finish `COMPLETE` with
    error lines; callers read the error count and the error report.
+9. **A Mirakl connection is a sales channel only.** The plugin does not advertise `ProductMaster` or
+   `InventoryMaster`. A seller with no shop or ERP uses `config.catalogueMode: 'none'`: orders are
+   read, tracked and shipped without a catalogue.
 
 ## Alternatives considered
 
@@ -48,6 +51,10 @@ operator, but the settings and behaviour are visibly shared.
   Operators think in marketplaces, capabilities differ per operator (one may lack returns or price
   imports), and a single platform type could not express that in the manifest.
 - **A per-connection base URL, as in Erli**: rejected for decision 5.
+- **The seller's offers as the catalogue and stock master**: rejected. STO01 takes only an absolute
+  quantity, so a sale on the marketplace between the read and the import is written over, and no
+  other system holds the correct number. An offer has no VAT rate and no variants, and its card
+  belongs to the operator. OF21 has no multi-SKU filter, so each sweep costs one call per product.
 
 ## Consequences
 
@@ -55,4 +62,6 @@ operator, but the settings and behaviour are visibly shared.
   not a new integration.
 - Each operator registers its own copy of the retry and auth-failure classifiers. They only
   recognise Mirakl exceptions, so the duplicates are harmless.
+- A seller who sells only on a Mirakl marketplace cannot list that assortment on other channels from
+  OpenLinker.
 - The profile is shaped by one operator until a second one arrives; expect it to change then.

@@ -11,9 +11,10 @@
  * validators, the connection tester, the retry and auth-failure classifiers)
  * and advertises `OrderSource` (#4275): the orders poll, which also accepts
  * new orders, and `OfferManager` (#4277): stock and price for offers listed
- * on the operator, offer linking and offer status. Each capability is added to
- * `supportedCapabilities` together with the adapter that delivers it, in
- * lockstep with the dispatch table below.
+ * on the operator, offer linking and offer status. A Mirakl connection is a
+ * sales channel only, never a catalogue or stock master (ADR-093). Each
+ * capability is added to `supportedCapabilities` together with the adapter that
+ * delivers it, in lockstep with the dispatch table below.
  *
  * Mirakl offers sellers no webhooks (they are operator-only), so the plugin
  * registers no webhook decoder or provisioner; capabilities poll.
@@ -42,25 +43,6 @@ import { buildMiraklSchedulerTasks } from './infrastructure/scheduler/mirakl-sch
  * number here would be invented. 429s are handled with `Retry-After` in the
  * client; an operator can still set `connection.config.rateLimit`.
  */
-/**
- * What a new connection enables when the operator picks nothing: a marketplace
- * connection, as before #4284. Enabling the whole manifest would pair
- * InventoryMaster with OfferManager, which connection create refuses.
- */
-export const MIRAKL_DEFAULT_ENABLED_CAPABILITIES = [
-  'OrderSource',
-  'ReturnSourceReader',
-  'OfferManager',
-  'OfferLister',
-  'OfferStatusReader',
-  'OfferQuantityBatchUpdater',
-  'PendingQuantityAckReconciler',
-  'OfferFieldUpdater',
-  'OfferCreator',
-  'CategoryBrowser',
-  'EanCategoryMatcher',
-] as const;
-
 export function buildMiraklAdapterManifest(profile: MiraklOperatorProfile): AdapterMetadata {
   return {
     adapterKey: profile.adapterKey,
@@ -82,13 +64,7 @@ export function buildMiraklAdapterManifest(profile: MiraklOperatorProfile): Adap
       'OfferCreator',
       'CategoryBrowser',
       'EanCategoryMatcher',
-      // Catalogue and stock master over the seller's offers (#4284). Opt-in:
-      // left out of the defaults below, and InventoryMaster cannot sit beside
-      // OfferManager on one connection (#1498).
-      'ProductMaster',
-      'InventoryMaster',
     ],
-    defaultEnabledCapabilities: [...MIRAKL_DEFAULT_ENABLED_CAPABILITIES],
     // Readable by every role: the orders UI words a refund confirmation by it.
     publicConfigKeys: ['refundsThroughMarketplace'],
     // No operator choice yet: the Empik setup form renders no start field, so a
@@ -163,8 +139,6 @@ export function createMiraklPlugin(
         {
           OrderSource: () => adapters.orderSource,
           OfferManager: () => adapters.offerManager,
-          ProductMaster: () => adapters.productMaster,
-          InventoryMaster: () => adapters.inventoryMaster,
         },
         profile.brand
       );

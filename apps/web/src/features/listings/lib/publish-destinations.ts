@@ -36,9 +36,9 @@ export const MARKETPLACE_ENABLED_CAPABILITY = 'OfferManager';
  * Whether new offers can be created on the connection. `OfferCreator` is
  * advertised but never enabled (it is a sub-capability of `OfferManager`), so
  * the advertised list says what the platform can do and `OfferManager` says
- * whether this connection does it: an Empik connection used only as a
+ * whether this connection does it: an Amazon connection used only as a
  * catalogue and stock source advertises `OfferCreator` with `OfferManager`
- * switched off (#4284), and creating an offer there would fail.
+ * switched off (#4182), and creating an offer there would fail.
  */
 export function isOfferPublishDestination(connection: Connection): boolean {
   return (

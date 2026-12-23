@@ -57,7 +57,7 @@
       "placeholder": "https://api.openlinker.example"
     },
     "defaultTaxGroup": {
-      "description": "PrestaShop tax rules group ID (Localization > Taxes > Tax rules) used when a published product has no tax rate in its source, for example a product read from Empik. Leave empty to refuse such products. A product with its own tax rate keeps it.",
+      "description": "PrestaShop tax rules group ID (Localization > Taxes > Tax rules) used when a published product has no tax rate in its source, for example a product read from Amazon. Leave empty to refuse such products. A product with its own tax rate keeps it.",
       "label": "Default tax group for products without a tax rate",
       "placeholder": "e.g. 1"
     },

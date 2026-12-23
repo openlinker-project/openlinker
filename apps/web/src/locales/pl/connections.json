@@ -1197,6 +1197,9 @@
         "description": "Klucz API sklepu z panelu sprzedawcy Empik.",
         "label": "Klucz API"
       },
+      "catalogue": {
+        "linkedHint": "Połączenie z katalogiem wybierzesz na stronie edycji tego połączenia, po jego utworzeniu."
+      },
       "environment": {
         "description": "Wybierz Testowe dla konta testowego Empik. Klucz testowy nie działa na produkcji.",
         "label": "Środowisko",
@@ -1223,7 +1226,10 @@
       "acceptanceAutomatic": "Automatyczna",
       "acceptanceManual": "W panelu sprzedawcy {platform}",
       "defaultShop": "Sklep przypisany do klucza",
-      "name": "Nazwa"
+      "linkedLater": "Powiązany (wybierzesz po utworzeniu)",
+      "name": "Nazwa",
+      "noCatalogue": "Bez katalogu (tylko marketplace)",
+      "productCatalogue": "Katalog produktów"
     },
     "shippingZone": {
       "body": "Empik pokazuje oferty tylko sklepów, które mają ustawione opłaty za wysyłkę. W panelu sprzedawcy przejdź do <strong>Ustawienia</strong>, potem <strong>Konfiguracja wysyłki</strong> i <strong>Opłaty za wysyłkę</strong>, i dodaj co najmniej jedną strefę. Bez tego każda oferta pozostaje nieaktywna.",
@@ -1231,6 +1237,7 @@
     },
     "steps": {
       "credentials": "Dane dostępowe",
+      "productCatalogue": "Katalog produktów",
       "review": "Sprawdź i połącz"
     },
     "test": "Przetestuj połączenie",
@@ -1257,7 +1264,10 @@
       "production": "Produkcja",
       "staging": "Testowe"
     },
+    "linkedLater": "Powiązany",
     "name": "Nazwa",
+    "noCatalogue": "Brak (tylko marketplace)",
+    "productCatalogue": "Katalog produktów",
     "shopId": "ID sklepu"
   },
   "enableConnectionButton": {

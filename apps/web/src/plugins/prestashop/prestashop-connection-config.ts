@@ -3,8 +3,8 @@
  *
  * The non-render half of the PrestaShop fields that are not host-level:
  * `defaultTaxRulesGroupId`, the tax-rule group a published product takes when
- * its master catalogue holds no tax rate (a marketplace master such as Empik
- * reports none). The API's product publisher uses it only then, so it never
+ * its master catalogue holds no tax rate (an Amazon listing whose tax code is
+ * not mapped, for example). The API's product publisher uses it only then, so it never
  * overrides a catalogue rate.
  *
  * CLEARING WRITES `null`, NOT A DELETED KEY: the host submit merges

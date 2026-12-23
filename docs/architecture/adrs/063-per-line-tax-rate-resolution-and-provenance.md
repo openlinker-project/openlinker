@@ -248,7 +248,7 @@ The PrestaShop rate read now passes the connection's sales country, so the proje
 
 ## Amendment (#4284, 2026-11-25): a destination's own tax group for products whose master states no rate
 
-A master can be structurally unable to state a rate: Mirakl marketplaces (Empik) give sellers no VAT rate on an offer, so a product read from an Empik master has none. Publishing such a product to a PrestaShop shop needs an `id_tax_rules_group`, and the publisher refused it with `TAX_RATE_MISSING`.
+A master can be unable to state a rate: an Amazon listing carries a `product_tax_code`, not a rate, so a product whose code the connection does not map has none. Publishing such a product to a PrestaShop shop needs an `id_tax_rules_group`, and without one the publisher refuses it with `TAX_RATE_MISSING`.
 
 `PrestashopConnectionConfig.defaultTaxRulesGroupId` names the shop's own tax-rule group for that case. It is not the OL-side rate field this ADR rejects, and three limits keep it from becoming one:
 

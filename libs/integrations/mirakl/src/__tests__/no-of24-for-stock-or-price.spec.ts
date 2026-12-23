@@ -26,10 +26,7 @@ const OF24_WRITERS = [
   'infrastructure/adapters/mirakl-card-creation-pass.ts',
 ];
 /** OF21 reads the same path with GET; they never post. */
-const OF21_READERS = [
-  'infrastructure/adapters/mirakl-offer-manager.adapter.ts',
-  'infrastructure/adapters/catalog-master/mirakl-offer-reader.ts',
-];
+const OF21_READERS = ['infrastructure/adapters/mirakl-offer-manager.adapter.ts'];
 
 function productionFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

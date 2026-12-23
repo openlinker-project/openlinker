@@ -48,7 +48,7 @@ describe('publishDestinationKind', () => {
   });
 
   it('returns null for a connection advertising OfferCreator with OfferManager switched off', () => {
-    // An Empik connection used only as catalogue and stock source (#4284).
+    // An Amazon connection used only as catalogue and stock source (#4182).
     const connection = makeConnection({
       supportedCapabilities: ['OfferCreator', 'ProductMaster', 'InventoryMaster'],
       enabledCapabilities: ['ProductMaster', 'InventoryMaster'],

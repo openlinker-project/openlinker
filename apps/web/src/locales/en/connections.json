@@ -1161,6 +1161,9 @@
         "description": "The shop API key from the Empik seller panel.",
         "label": "API key"
       },
+      "catalogue": {
+        "linkedHint": "You pick the catalog connection on this connection’s edit page after it is created."
+      },
       "environment": {
         "description": "Choose Staging for an Empik test account. A test key does not work on production.",
         "label": "Environment",
@@ -1187,7 +1190,10 @@
       "acceptanceAutomatic": "Automatic",
       "acceptanceManual": "In the {platform} seller panel",
       "defaultShop": "The key's own shop",
-      "name": "Name"
+      "linkedLater": "Linked (pick it after creating)",
+      "name": "Name",
+      "noCatalogue": "No catalog (marketplace only)",
+      "productCatalogue": "Product catalog"
     },
     "shippingZone": {
       "body": "Empik only shows offers from shops that have shipping charges. In the seller panel go to <strong>Settings</strong>, then <strong>Shipping configuration</strong>, then <strong>Shipping charges</strong>, and add at least one zone. Without it every offer stays inactive.",
@@ -1195,6 +1201,7 @@
     },
     "steps": {
       "credentials": "Credentials",
+      "productCatalogue": "Product catalogue",
       "review": "Review & connect"
     },
     "test": "Test connection",
@@ -1221,7 +1228,10 @@
       "production": "Production",
       "staging": "Staging"
     },
+    "linkedLater": "Linked",
     "name": "Name",
+    "noCatalogue": "None (marketplace only)",
+    "productCatalogue": "Product catalog",
     "shopId": "Shop ID"
   },
   "enableConnectionButton": {

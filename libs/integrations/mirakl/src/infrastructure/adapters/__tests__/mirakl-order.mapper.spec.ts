@@ -46,12 +46,6 @@ describe('mapMiraklOrderToIncomingOrder', () => {
     });
   });
 
-  it('should name the product instead of the offer when the connection is the catalogue master', () => {
-    const [item] = mapMiraklOrderToIncomingOrder(buildMiraklOrder(), { lineRef: 'product' }).items;
-
-    expect(item.productRef).toEqual({ type: 'product', externalId: 'SKU-RED-M' });
-  });
-
   it('should map gross totals that add up', () => {
     const { totals } = mapMiraklOrderToIncomingOrder(buildMiraklOrder());
 

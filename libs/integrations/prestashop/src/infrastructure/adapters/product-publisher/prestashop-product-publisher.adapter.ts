@@ -362,8 +362,8 @@ export class PrestashopProductPublisherAdapter
    * codes (`zw`, `np`, `oo`) map to PrestaShop's "No tax" group. A shop with
    * taxes switched off stores the gross figure as is.
    *
-   * A product whose catalogue holds no rate at all (a marketplace master such
-   * as Empik reports none) takes the connection's `defaultTaxRulesGroupId`:
+   * A product whose catalogue holds no rate at all (an Amazon listing
+   * whose tax code is not mapped, for example) takes the connection's `defaultTaxRulesGroupId`:
    * the operator's statement of what such products are taxed at here. It is
    * never used when the catalogue names a rate, so it cannot override one.
    *

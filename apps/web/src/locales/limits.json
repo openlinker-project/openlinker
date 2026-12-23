@@ -461,6 +461,7 @@
   "connections:empikSetupForm.connecting": 18,
   "connections:empikSetupForm.done": 10,
   "connections:empikSetupForm.steps.credentials": 18,
+  "connections:empikSetupForm.steps.productCatalogue": 28,
   "connections:empikSetupForm.steps.review": 28,
   "connections:empikSetupForm.test": 26,
   "connections:empikSetupForm.testing": 16,

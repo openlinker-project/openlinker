@@ -1,13 +1,15 @@
 /**
  * Empik Setup Form
  *
- * Two-step wizard for creating an Empik Marketplace connection:
+ * Three-step wizard for creating an Empik Marketplace connection:
  *   1. Credentials - connection name, the shop API key, the environment
  *      (Production or Staging, persisted as `config.environment`), an
  *      optional shop id for a key that reaches several shops, and whether new
  *      orders are accepted automatically (`config.orderAcceptance`, off by
  *      default because acceptance does not check stock).
- *   2. Review & connect.
+ *   2. Product catalogue - linked to a catalog connection, or none
+ *      (`config.catalogueMode`, #4281), for a seller who sells only on Empik.
+ *   3. Review & connect.
  *
  * Same shape as the Erli wizard without its sales-documents step, which is a
  * follow-up for Empik. After a successful create the form offers "Test connection", which
@@ -20,7 +22,7 @@
  *
  * @module features/connections/components
  */
-import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type Path } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -32,8 +34,10 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import type { ConnectionTestResult } from '../api/connections.types';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
+import { useProductMasterConnections } from '../hooks/use-product-master-connections';
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { describeConnectionTestFailure } from '../lib/describe-connection-test-failure';
+import { CatalogueModeFieldset } from './catalogue-mode-fieldset';
 import { EmpikSetupSummary } from './empik-setup-summary';
 import {
   EMPIK_SETUP_DEFAULT_VALUES,
@@ -52,6 +56,7 @@ const HOSTS = {
 const STEP_FIELDS: ReadonlyArray<ReadonlyArray<Path<EmpikSetupFormValues>>> = [
   ['name', 'apiKey', 'environment', 'shopId'],
   [],
+  [],
 ];
 
 function maskSecret(secret: string): string {
@@ -63,7 +68,7 @@ export function EmpikSetupForm(): ReactElement {
   const copy = useMessages('connections').empikSetupForm;
   const setupCopy = useMessages('connections').setup;
   const platform = usePlatform('empik')?.displayName ?? copy.platformFallback;
-  const stepLabels = [copy.steps.credentials, copy.steps.review];
+  const stepLabels = [copy.steps.credentials, copy.steps.productCatalogue, copy.steps.review];
   const format = useFormat();
   const createConnection = useCreateConnectionMutation();
   const testConnection = useTestConnectionMutation();
@@ -79,6 +84,20 @@ export function EmpikSetupForm(): ReactElement {
     resolver: zodResolver(empikSetupSchema),
     mode: 'onBlur',
   });
+
+  const { connectionsQuery, productMasterConnections } = useProductMasterConnections();
+  // Set once the operator picks a catalogue mode, so the "no ProductMaster yet"
+  // preselection below never overrides an explicit choice.
+  const catalogueModeTouched = useRef(false);
+
+  // An installation with no catalogue connection at all is the marketplace-only
+  // case this mode exists for, so it starts on "None" (#4281).
+  useEffect(() => {
+    if (catalogueModeTouched.current) return;
+    if (connectionsQuery.isSuccess && productMasterConnections.length === 0) {
+      form.setValue('catalogueMode', 'none');
+    }
+  }, [connectionsQuery.isSuccess, productMasterConnections.length, form]);
 
   // Abandon-prevention.
   useEffect(() => {
@@ -150,7 +169,7 @@ export function EmpikSetupForm(): ReactElement {
   return (
     <WizardLayout
       stepper={<SetupStepper steps={stepLabels} currentStep={stepIndex} completedSteps={completedSteps} />}
-      summary={<EmpikSetupSummary values={values} />}
+      summary={<EmpikSetupSummary values={values} stepIndex={stepIndex} />}
     >
       <form className="wizard-card" onSubmit={handleFormSubmit} noValidate>
         <BackLink to="/connections/new" label={setupCopy.connections} className="wizard-card__back" />
@@ -248,6 +267,19 @@ export function EmpikSetupForm(): ReactElement {
         ) : null}
 
         {stepIndex === 1 ? (
+          <CatalogueModeFieldset
+            value={values.catalogueMode}
+            disabled={false}
+            onChange={(next) => {
+              catalogueModeTouched.current = true;
+              form.setValue('catalogueMode', next, { shouldDirty: true });
+            }}
+          >
+            <p className="rate-limit-section__help">{copy.fields.catalogue.linkedHint}</p>
+          </CatalogueModeFieldset>
+        ) : null}
+
+        {stepIndex === 2 ? (
           <dl className="wizard-review-list">
             <dt>{copy.review.name}</dt>
             <dd>{values.name || '-'}</dd>
@@ -263,6 +295,8 @@ export function EmpikSetupForm(): ReactElement {
                 ? copy.review.acceptanceAutomatic
                 : interpolate(copy.review.acceptanceManual, { platform })}
             </dd>
+            <dt>{copy.review.productCatalogue}</dt>
+            <dd>{values.catalogueMode === 'none' ? copy.review.noCatalogue : copy.review.linkedLater}</dd>
           </dl>
         ) : null}
 

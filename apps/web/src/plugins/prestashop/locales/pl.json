@@ -57,7 +57,7 @@
       "placeholder": "https://api.openlinker.example"
     },
     "defaultTaxGroup": {
-      "description": "ID grupy reguł podatkowych w PrestaShop (Międzynarodowe > Podatki > Reguły podatków) używane, gdy publikowany produkt nie ma stawki VAT w źródle, np. produkt pobrany z Empiku. Puste pole: taki produkt jest odrzucany. Produkt z własną stawką ją zachowuje.",
+      "description": "ID grupy reguł podatkowych w PrestaShop (Międzynarodowe > Podatki > Reguły podatków) używane, gdy publikowany produkt nie ma stawki VAT w źródle, np. produkt pobrany z Amazona. Puste pole: taki produkt jest odrzucany. Produkt z własną stawką ją zachowuje.",
       "label": "Domyślna grupa podatkowa dla produktów bez stawki VAT",
       "placeholder": "np. 1"
     },

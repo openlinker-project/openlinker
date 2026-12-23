@@ -10,6 +10,7 @@ const base = {
   environment: 'staging' as const,
   shopId: '',
   acceptOrdersAutomatically: false,
+  catalogueMode: 'linked' as const,
 };
 
 describe('empikSetupSchema', () => {
@@ -41,6 +42,13 @@ describe('toCreateConnectionInput', () => {
     expect(
       toCreateConnectionInput({ ...base, acceptOrdersAutomatically: true }).config
     ).toMatchObject({ orderAcceptance: 'auto' });
+  });
+
+  it('should persist only an explicit choice of no catalogue', () => {
+    expect(toCreateConnectionInput({ ...base, catalogueMode: 'none' }).config).toMatchObject({
+      catalogueMode: 'none',
+    });
+    expect(toCreateConnectionInput(base).config).not.toHaveProperty('catalogueMode');
   });
 
   it('should send the shop id when one is given', () => {

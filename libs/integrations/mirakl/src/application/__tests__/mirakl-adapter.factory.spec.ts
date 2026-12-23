@@ -13,7 +13,7 @@ import { MiraklConfigException } from '../../domain/exceptions/mirakl-config.exc
 import type { MiraklOfferWriteRepositoryPort } from '../../domain/ports/mirakl-offer-write-repository.port';
 import { empikOperatorProfile } from '../../operators/empik.profile';
 import type { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
-import type { MiraklMasterServices } from '../interfaces/mirakl-adapter.factory.interface';
+import type { MiraklHostServices } from '../interfaces/mirakl-adapter.factory.interface';
 import { MiraklAdapterFactory } from '../mirakl-adapter.factory';
 
 function connection(config: Record<string, unknown>, credentialsRef = 'ref-1'): Connection {
@@ -45,8 +45,8 @@ function okFetch(): jest.Mock {
   });
 }
 
-/** Host services for the catalogue and stock masters; unused by these tests. */
-const MASTER: MiraklMasterServices = {
+/** Host services the adapters take; unused by these tests. */
+const SERVICES: MiraklHostServices = {
   identifierMapping: {} as unknown as IdentifierMappingPort,
 };
 
@@ -144,7 +144,7 @@ describe('MiraklAdapterFactory', () => {
         connection({ orderAcceptance: 'auto' }),
         resolver({ apiKey: 'k' }),
         fetchMock as unknown as typeof fetch,
-        MASTER
+        SERVICES
       );
 
       await orderSource.listOrderFeed({ fromCursor: null, limit: 100 });
@@ -160,7 +160,7 @@ describe('MiraklAdapterFactory', () => {
           connection(config),
           resolver({ apiKey: 'k' }),
           fetchMock as unknown as typeof fetch,
-          MASTER
+          SERVICES
         );
 
         await orderSource.listOrderFeed({ fromCursor: null, limit: 100 });
@@ -177,7 +177,7 @@ describe('MiraklAdapterFactory', () => {
         connection({}),
         resolver({ apiKey: 'k' }),
         ordersFetch() as unknown as typeof fetch,
-        MASTER
+        SERVICES
       );
 
       expect(isRefundSourceReader(orderSource)).toBe(true);
@@ -189,7 +189,7 @@ describe('MiraklAdapterFactory', () => {
         connection({ refundsThroughMarketplace: true }),
         resolver({ apiKey: 'k' }),
         ordersFetch() as unknown as typeof fetch,
-        MASTER
+        SERVICES
       );
 
       expect(isRefundExecutor(orderSource)).toBe(true);
@@ -207,7 +207,7 @@ describe('MiraklAdapterFactory offer manager (#4277)', () => {
       connection({}),
       resolver({ apiKey: 'k' }),
       okFetch() as unknown as typeof fetch,
-      MASTER
+      SERVICES
     );
 
     await offerManager.updateOfferQuantity({ offerId: 'SKU-1', quantity: 4 });
@@ -222,7 +222,7 @@ describe('MiraklAdapterFactory offer manager (#4277)', () => {
       connection({}),
       resolver({ apiKey: 'k' }),
       okFetch() as unknown as typeof fetch,
-      MASTER
+      SERVICES
     );
 
     await expect(

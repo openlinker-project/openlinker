@@ -18,7 +18,6 @@
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
-import type { SyncLockPort } from '@openlinker/core/sync';
 import type { FetchLike } from '@openlinker/shared/http';
 import { MiraklConfigException } from '../domain/exceptions/mirakl-config.exception';
 import {
@@ -37,11 +36,6 @@ import type { MiraklOperatorProfile } from '../domain/types/mirakl-operator-prof
 import { MiraklHttpClient } from '../infrastructure/http/mirakl-http-client';
 import type { IMiraklHttpClient } from '../infrastructure/http/mirakl-http-client.interface';
 import type { RetryConfig } from '../infrastructure/http/mirakl-http-client.types';
-import { MiraklInventoryMasterAdapter } from '../infrastructure/adapters/catalog-master/mirakl-inventory-master.adapter';
-import { MiraklMasterIdentity } from '../infrastructure/adapters/catalog-master/mirakl-master-identity';
-import { MiraklOfferReader } from '../infrastructure/adapters/catalog-master/mirakl-offer-reader';
-import { MiraklProductMediaReader } from '../infrastructure/adapters/catalog-master/mirakl-product-media-reader';
-import { MiraklProductMasterAdapter } from '../infrastructure/adapters/catalog-master/mirakl-product-master.adapter';
 import { MiraklOfferManagerAdapter } from '../infrastructure/adapters/mirakl-offer-manager.adapter';
 import {
   MiraklOrderSourceAdapter,
@@ -55,7 +49,7 @@ import type {
   IMiraklAdapterFactory,
   MiraklAdapters,
   MiraklConnectionClients,
-  MiraklMasterServices,
+  MiraklHostServices,
 } from './interfaces/mirakl-adapter.factory.interface';
 
 /** What the host provides beyond the connection: the offer write store. */
@@ -65,8 +59,6 @@ export interface MiraklAdapterFactoryDeps {
    * during DI is seen even though the plugin was described before it.
    */
   readonly offerWrites?: () => MiraklOfferWriteRepositoryPort | undefined;
-  /** Serialises stock writes per offer when Mirakl is the stock master (#4284). */
-  readonly lock?: () => SyncLockPort | undefined;
   /** Refund keys and sent line refunds, read and written by the refund halves. */
   readonly refundStore?: () => MiraklRefundStorePort | undefined;
 }
@@ -101,7 +93,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
     connection: Connection,
     credentialsResolver: CredentialsResolverPort,
     fetchImpl: FetchLike,
-    master: MiraklMasterServices
+    services: MiraklHostServices
   ): Promise<MiraklAdapters> {
     const { httpClient, importTracker } = await this.createClients(
       connection,
@@ -110,12 +102,8 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
     );
     const config = (connection.config ?? {}) as MiraklConnectionConfig;
     const offerDefaults = readMiraklOfferDefaults(config.offerDefaults);
-    // One reader for both masters, so a product read and its stock read in the
-    // same job cost one OF21 call.
-    const offerReader = new MiraklOfferReader(httpClient);
-    const identity = new MiraklMasterIdentity(connection.id, master.identifierMapping);
     return {
-      orderSource: this.createOrderSource(connection, httpClient, config, master),
+      orderSource: this.createOrderSource(connection, httpClient, config, services),
       offerManager: new MiraklOfferManagerAdapter({
         connectionId: connection.id,
         adapterKey: this.profile.adapterKey,
@@ -129,26 +117,8 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
           ],
         offerDefaults: offerDefaults.kind === 'valid' ? offerDefaults : {},
         cardAttributes: this.profile.cardAttributes,
-        identifierMapping: master.identifierMapping,
+        identifierMapping: services.identifierMapping,
         currency: this.profile.currency,
-      }),
-      productMaster: new MiraklProductMasterAdapter(
-        connection.id,
-        this.profile.brand,
-        offerReader,
-        identity,
-        new MiraklProductMediaReader(httpClient)
-      ),
-      inventoryMaster: new MiraklInventoryMasterAdapter({
-        connectionId: connection.id,
-        brand: this.profile.brand,
-        httpClient,
-        importTracker,
-        writes: this.deps.offerWrites?.(),
-        reader: offerReader,
-        identity,
-        cache: master.cache,
-        lock: this.deps.lock?.(),
       }),
     };
   }
@@ -157,7 +127,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
     connection: Connection,
     httpClient: IMiraklHttpClient,
     config: MiraklConnectionConfig,
-    master: MiraklMasterServices
+    services: MiraklHostServices
   ): MiraklOrderSourceAdapter {
     const carrierCodes = readMiraklCarrierCodes(config.carrierCodes);
     const acceptance = resolveMiraklOrderAcceptance(config.orderAcceptance);
@@ -167,8 +137,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
       // than failing every dispatch.
       carrierCodes: carrierCodes.kind === 'valid' ? carrierCodes.codes : {},
       invoiceTypeCode: this.profile.invoiceDocumentTypeCode,
-      catalogMaster: (connection.enabledCapabilities ?? []).includes('ProductMaster'),
-      cache: master.cache,
+      cache: services.cache,
       refundStore: this.deps.refundStore?.(),
     };
     // Only an explicit `true` sends refunds; anything else keeps recording them.

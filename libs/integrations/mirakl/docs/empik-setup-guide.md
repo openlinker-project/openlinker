@@ -2,8 +2,8 @@
 
 This guide walks you through connecting an Empik Marketplace (EmpikPlace) seller
 account to OpenLinker: what to set up in the Empik seller panel, how to create
-the connection, which of the two ways to use it fits you, and how to list
-offers, receive orders and keep stock in step.
+the connection, what it does in OpenLinker, and how to list offers, receive
+orders and keep stock in step.
 
 Empik runs on Mirakl, so the connection is served by the shared Mirakl plugin
 (`@openlinker/integrations-mirakl`, adapter key `empik.mirakl.v1`, platform type
@@ -63,7 +63,6 @@ variable (read by the **worker**):
 | `empik-offer-status-sync` (active / inactive and why) | hourly | `OfferManager` | `OL_EMPIK_OFFER_STATUS_SYNC_SCHEDULER_ENABLED=false` |
 | `empik-returns-poll` | 15 min | `OrderSource` | `OL_EMPIK_RETURNS_POLL_SCHEDULER_ENABLED=false` |
 | `empik-returns-status-sync` | hourly | `OrderSource` | `OL_EMPIK_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED=false` |
-| `empik-master-stock-writes` (master mode only) | 1 min | `InventoryMaster` | `OL_EMPIK_MASTER_STOCK_WRITES_SCHEDULER_ENABLED=false` |
 
 A task runs only for connections that have its capability enabled.
 
@@ -106,15 +105,27 @@ Fill in the form at `/connections/new/empik`:
 
 ![Empik setup form, credentials step](./assets/empik-02-setup-credentials.png)
 
-### Step 3: Review and connect
+### Step 3: Product catalog
 
-Check the summary and click **Connect Empik Marketplace**. The connection is
-created as a **marketplace** connection: orders, returns and offers (see
-[section 6](#6-connection-configuration) for the other mode).
+Choose where OpenLinker looks for your products:
+
+| Choice | Use it when |
+|---|---|
+| **Linked to a catalog** | You have a shop or ERP connected to OpenLinker. Orders and offers match its products. |
+| **No catalog** | You sell only on Empik. OpenLinker reads and packs orders with the lines Empik sent. |
+
+When no catalogue connection exists, the wizard selects **No catalog**. You can
+change the choice later on the connection's edit page. Without a catalog you
+cannot list offers from OpenLinker, and OpenLinker does not track stock.
+
+### Step 4: Review and connect
+
+Check the summary and click **Connect Empik Marketplace**. The connection gets
+orders, returns and offers.
 
 ![Empik setup form, review step](./assets/empik-03-setup-review.png)
 
-### Step 4: Validate the connection
+### Step 5: Validate the connection
 
 Click **Test connection**. OpenLinker calls Mirakl `A01` (`GET /api/account`)
 with your key and shows whether the credentials were accepted and the response time. A failed test
@@ -142,24 +153,11 @@ A new connection has **OrderSource** and **OfferManager** ticked.
 
 ![Empik connection detail page](./assets/empik-04-connection-detail.png)
 
-## 5. Two Ways to Use the Connection
+## 5. What the Connection Does
 
-A connection works in **one** of two modes. OpenLinker refuses a connection
-that is both the stock source and a stock write-back target, so you choose.
-
-| | Marketplace (default) | Catalogue and stock master |
-|---|---|---|
-| Who holds the catalogue | Your shop (PrestaShop, WooCommerce, ...) | Your Empik offers |
-| Who holds stock | Your shop | Empik |
-| OpenLinker lists offers on Empik | Yes | No |
-| OpenLinker sends stock and price to Empik | Yes | Only for sales and corrections made in OpenLinker |
-| Orders and returns | Yes | Yes |
-| Capabilities | `OrderSource`, `OfferManager` (+ sub-capabilities) | `OrderSource`, `ProductMaster`, `InventoryMaster` |
-
-### Marketplace mode
-
-Nothing to change after creating the connection. Your shop stays the source of
-truth, and OpenLinker:
+An Empik connection is a sales channel. Your shop or ERP stays the source of
+products and stock, so the connection cannot hold the **ProductMaster** or
+**InventoryMaster** role. OpenLinker:
 
 - **reads orders** every 5 minutes and, if you switched on **Accept new orders
   automatically** in the setup wizard, accepts them first (Mirakl `OR21`,
@@ -170,52 +168,6 @@ truth, and OpenLinker:
   (hourly), and **reads their status** with Empik's reasons (hourly);
 - **lists new offers** on existing Empik product cards (see
   [Listing offers](#listing-offers)).
-
-### Catalogue and stock master mode
-
-Use it when Empik is where you keep your catalogue and stock, and OpenLinker
-should take products and stock from there (for example to sell the same goods
-in another channel).
-
-Two things work differently from a marketplace connection:
-
-- **Empik orders are not packed in OpenLinker.** A connection that is a product
-  master is treated as the seller's own shop, so with the OMS on, its orders
-  are not sent to the pack bench (the order shows "came from your own shop").
-  Pack Empik orders the way you do today. Orders from other channels are
-  packed and routed as usual.
-- **An Empik sale lowers Empik stock only if Empik does it.** OpenLinker does
-  not lower stock in the master for a sale made in the master itself. Empik
-  normally lowers the offer quantity on its own; this was not checked on
-  staging (no test orders), so after the first real order check that the
-  quantity in the Empik panel went down.
-
-1. Open the connection. The **Overview** tab ends with **Capabilities -
-   Enabled roles**.
-2. Untick **OfferManager**. **InventoryMaster** is greyed out while
-   OfferManager is ticked, and the other way round, so it becomes available
-   only now.
-3. Tick **ProductMaster** and **InventoryMaster**. Keep **OrderSource**.
-
-![Capabilities for the catalogue and stock master mode](./assets/empik-05-master-capabilities.png)
-
-What you get:
-
-- **Products**: each Empik offer becomes one product with one variant, keyed by
-  your shop SKU: title, description, brand, EAN, gross price, category and the
-  card's picture. A card without a picture in Empik (most book cards) has no
-  image in OpenLinker either. Empik gives sellers no VAT rate, so it stays empty.
-  Two consequences: with `OL_TAX_RATE_STRICT_ENABLED=true` a sales document for
-  an order of these products waits until the rate is known, and publishing them
-  to a PrestaShop shop needs that connection's **Default tax-rule group**.
-- **Stock**: the offer quantity. A change made in OpenLinker (a routed sale, a
-  manual correction) is queued and sent every minute as one `STO01` file.
-  Empik confirms the file a few minutes later. If it refuses a line, the
-  refusal is logged and stays in the write queue, but OpenLinker has already
-  counted the change: check the offer in the Empik panel.
-- **Deletions**: an offer that disappears from Empik is treated as a product
-  deleted at the master, so its listings in other channels pause.
-- Writing the catalogue from OpenLinker is refused.
 
 ## 6. Connection Configuration
 
@@ -323,7 +275,7 @@ clears.
 
 ### Stock or price did not change on Empik
 
-Changes leave every 5 minutes (every minute in master mode) as one file. An
+Changes leave every 5 minutes as one file. An
 import Empik reads as `COMPLETE` can still refuse some lines; the offer then
 shows Empik's reason. A `429` from Empik is retried after its `Retry-After`
 without spending a job attempt.
@@ -335,11 +287,6 @@ connection has `OrderSource`. Orders still waiting for acceptance are not read
 until they are accepted; with `orderAcceptance: "off"` (the default) accept them
 in the panel.
 The first run reads the last 7 days.
-
-### Creating the connection is refused with a capability conflict
-
-`InventoryMaster` cannot sit beside `OfferManager` on one connection. Pick one
-mode (see [section 5](#5-two-ways-to-use-the-connection)).
 
 ## Security Considerations
 
@@ -359,11 +306,10 @@ Mirakl Seller API calls the plugin uses:
 | `OR23`, `OR24`, `OR29` | Tracking, shipped, cancel |
 | `OR28` | Send a confirmed refund (only with `refundsThroughMarketplace: true`) |
 | `OR72`, `OR74` | Read and upload order documents |
-| `OF21` | Read offers (linking, status, master catalogue) |
+| `OF21` | Read offers (linking, status) |
 | `OF24` | Create an offer (only here; never for stock or price) |
 | `STO01`, `PRI01` | Stock and price imports |
 | `H11`, `PM11`, `VL11`, `P31` | Categories, attributes, values, card match by EAN |
-| `P11` | Read a card's own data (pictures, in catalogue-master mode) |
 | `P41`, `P42` | Create a missing product card, then follow its import |
 | `RT11` | Returns |
 | `SH12` | Shipping types (delivery methods) |

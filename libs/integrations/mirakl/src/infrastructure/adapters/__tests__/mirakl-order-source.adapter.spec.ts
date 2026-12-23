@@ -296,17 +296,6 @@ describe('MiraklOrderSourceAdapter.getOrder', () => {
     expect(order.externalOrderId).toBe('1001-A');
   });
 
-  it('should name lines by product on a catalogue-master connection (#4284)', async () => {
-    const { client } = setup(() => page([buildMiraklOrder()]));
-
-    const order = await new MiraklOrderSourceAdapter('conn-1', client, 'off', {
-      now,
-      catalogMaster: true,
-    }).getOrder({ externalOrderId: '1001-A' });
-
-    expect(order.items[0].productRef).toEqual({ type: 'product', externalId: 'SKU-RED-M' });
-  });
-
   it('should throw a non-retryable not-found when the order is absent', async () => {
     const { client } = setup(() => page([]));
 

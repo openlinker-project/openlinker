@@ -67,24 +67,7 @@ const AWAITING_PAYMENT_STATES: readonly string[] = [
 ];
 const PAID_STATES: readonly string[] = ['SHIPPING', 'SHIPPED', 'TO_COLLECT', 'RECEIVED', 'CLOSED'];
 
-/** How a line names what was sold; see {@link MiraklOrderLineRefKind}. */
-export interface MiraklOrderMappingOptions {
-  /**
-   * `product` when the connection is the catalogue master (#4284): its offers
-   * were read in as products keyed by `shop_sku`, so there is no `Offer`
-   * mapping to resolve and the line names the product. `offer` otherwise.
-   */
-  readonly lineRef?: MiraklOrderLineRefKind;
-}
-
-/** The two ways an order line names what was sold. */
-export type MiraklOrderLineRefKind = 'offer' | 'product';
-
-export function mapMiraklOrderToIncomingOrder(
-  order: MiraklOrder,
-  options: MiraklOrderMappingOptions = {}
-): IncomingOrder {
-  const lineRef = options.lineRef ?? 'offer';
+export function mapMiraklOrderToIncomingOrder(order: MiraklOrder): IncomingOrder {
   const orderId = order.order_id ?? '';
   const state = order.order_state;
   const fields = order.order_additional_fields ?? [];
@@ -110,7 +93,7 @@ export function mapMiraklOrderToIncomingOrder(
     status: mapMiraklOrderState(state),
     ...(order.customer?.customer_id ? { customerExternalId: order.customer.customer_id } : {}),
     ...readCustomerEmail(order, fields),
-    items: lines.map((line) => mapLine(line, taxTreatment, lineRef)),
+    items: lines.map((line) => mapLine(line, taxTreatment)),
     totals,
     ...withTaxId(shippingAddress, billingAddress, buyerTaxId),
     ...optional('shipping', mapShipping(order)),
@@ -206,11 +189,7 @@ function selectActiveLines(lines: readonly MiraklOrderLine[]): readonly MiraklOr
   return active.length > 0 ? active : lines;
 }
 
-function mapLine(
-  line: MiraklOrderLine,
-  taxTreatment: PriceTaxTreatment,
-  lineRef: MiraklOrderLineRefKind
-): IncomingOrderItem {
+function mapLine(line: MiraklOrderLine, taxTreatment: PriceTaxTreatment): IncomingOrderItem {
   const quantity = line.quantity ?? 0;
   const unitPrice =
     line.price_unit ?? (line.price !== undefined && quantity > 0 ? line.price / quantity : 0);
@@ -218,7 +197,7 @@ function mapLine(
   const imageUrl = line.product_medias?.find((media) => media.media_url)?.media_url;
   return {
     id: line.order_line_id ?? '',
-    productRef: { type: lineRef, externalId: line.offer_sku ?? '' },
+    productRef: { type: 'offer', externalId: line.offer_sku ?? '' },
     quantity,
     price: unitPrice,
     ...(taxTreatment === 'inclusive' ? { unitPriceGross: unitPrice } : {}),

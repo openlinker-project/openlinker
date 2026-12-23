@@ -266,42 +266,12 @@ fixture is to be checked against the first real one.
 
 Not checked live: staging has no orders to refund.
 
-## Catalogue and stock master (#4284)
+## Sales channel only
 
-A connection can treat the seller's Mirakl offers as the catalogue and the
-stock source of truth: enable `ProductMaster` and `InventoryMaster` on it and
-turn `OfferManager` off (a stock master is never also a stock write-back
-target, #1498). Both are off on a new connection, which stays a marketplace.
-
-- **Products**: each offer (OF21) is a product with one variant, keyed by
-  `shop_sku`: title, description, brand, EAN, gross price and category.
-  Images are the catalogue card's pictures, read from P11
-  (`/api/products/offers`, up to 100 cards a call) because OF21 has none; a
-  card without a picture (most Empik book cards) gives none. No VAT rate (not
-  on the offer). A description that is only CSS, which some Empik cards
-  return instead of text, is left out. Writing the catalogue from OpenLinker
-  is refused. An
-  offer that disappears from OF21 is a product deleted at the master, so its
-  listings elsewhere pause.
-- **Stock**: the offer quantity, pooled. A change from OpenLinker (a routed
-  sale, a manual correction) reads the current quantity and queues
-  `current + delta` in `mirakl_offer_writes`, under a per-offer lock, with a
-  seven-day idempotency key. Mirakl takes one STO01 file per shop about every
-  30 seconds (a second one inside the window answers 429, measured on Empik
-  staging), so changes are never sent one by one: the `empik-master-stock-writes`
-  task (every minute, `marketplace.offerQuantity.reconcile`) resolves each
-  queued line under that SAME per-offer lock, FREEZING it to the resolved
-  absolute quantity before it leaves - so a resend after a lost acknowledgement
-  sends the same number again, and a concurrent change for that offer waits for
-  the file rather than merging into a row already on its way - then sends
-  everything queued as one file and settles it from the import report, the
-  #4277 path. Until a write is settled (sent or not), the queued number stands
-  in for OF21. Known window: a sale made on the marketplace between that read
-  and Mirakl applying the file is written over.
-- **Orders**: on such a connection order lines name the product
-  (`shop_sku`) instead of the offer.
-- The core master sweeps (every 20 / 15 minutes) drive both; OF21 has no
-  multi-sku filter, so a sweep costs one OF21 call per product.
+A Mirakl connection never holds `ProductMaster` or `InventoryMaster` (ADR-093,
+decision 9). The seller's shop or ERP stays the catalogue and stock source. A
+seller with no such system sets `config.catalogueMode: 'none'`: orders keep the
+lines the operator sent and match no product.
 
 ## Connecting
 
@@ -327,12 +297,12 @@ reference, "Call Frequency"); a call above the maximum answers 429 with
 
 | Call | Mirakl maximum | Plugin |
 |---|---|---|
-| STO01 stock import | once per minute (recommended every 5) | offer writes every 5 min; master stock writes every minute, one file |
+| STO01 stock import | once per minute (recommended every 5) | offer writes every 5 min, one file |
 | PRI01 price import | once per minute | with the offer writes, every 5 min |
 | OR11 orders | once per minute | every 5 min |
 | RT11 returns | every 5 minutes | feed every 15 min (follow-up reads from the cache); status sync up to 10 calls an hour |
 | A01 account | once per day | connection test only |
-| OF21 / P31 | per page view | master sweeps: one OF21 per product |
+| OF21 / P31 | per page view | offers sync hourly by page; offer status up to 100 OF21 reads an hour |
 
 Empik staging refused a second STO01 file inside about 30 seconds. The hourly
 total per shop is not published in the reference, so no connection rate limit
