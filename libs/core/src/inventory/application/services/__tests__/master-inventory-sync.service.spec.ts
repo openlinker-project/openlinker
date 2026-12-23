@@ -44,7 +44,9 @@ describe('MasterInventorySyncService', () => {
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let inventoryService: jest.Mocked<IInventoryService>;
   let inventoryAdapter: jest.Mocked<InventoryMasterPort>;
-  let productsService: jest.Mocked<Pick<IProductsService, 'getVariantsByProductId'>>;
+  let productsService: jest.Mocked<
+    Pick<IProductsService, 'getVariantsByProductId' | 'getExistingProductIds'>
+  >;
   let eventPublisher: jest.Mocked<EventPublisherPort>;
   let entityClaims: jest.Mocked<IEntityClaimService>;
   let jobQueue: jest.Mocked<SyncJobQueuePort>;
@@ -109,6 +111,10 @@ describe('MasterInventorySyncService', () => {
       // Default: no variants resolved ⇒ the resolveVariantId safety net yields
       // product-level (null) keying when the adapter omits a variantId.
       getVariantsByProductId: jest.fn().mockResolvedValue([]),
+      // Default: every mapped product has its catalogue row.
+      getExistingProductIds: jest
+        .fn()
+        .mockImplementation((ids: readonly string[]) => Promise.resolve(new Set(ids))),
     };
 
     eventPublisher = {
@@ -177,6 +183,22 @@ describe('MasterInventorySyncService', () => {
       expect(identifierMapping.getOrCreateInternalId).not.toHaveBeenCalled();
       expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
       expect(inventoryService.setInventory).not.toHaveBeenCalled();
+    });
+
+    it('should not read the master when the product has no catalogue row yet (#4610)', async () => {
+      productsService.getExistingProductIds.mockResolvedValue(new Set());
+
+      const result = await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(result).toMatchObject({
+        internalProductId,
+        skipped: 'product-not-synced',
+        itemsWritten: 0,
+        masterDeleted: false,
+      });
+      expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+      expect(inventoryService.pruneStaleVariants).not.toHaveBeenCalled();
     });
 
     it('should attribute every written position to the sync run when one is given (#4062)', async () => {
@@ -1671,6 +1693,69 @@ describe('MasterInventorySyncService', () => {
       expect(result.failures).toHaveLength(0);
       expect(result.results.filter((one) => one.masterDeleted)).toHaveLength(1);
       expect(masterProductSync.markProductDeletedAtMaster).toHaveBeenCalledTimes(1);
+    });
+
+    describe('products without a catalogue row (#4610)', () => {
+      it('should warm and read only the products that have a catalogue row, with one check per page', async () => {
+        productsService.getExistingProductIds.mockResolvedValue(new Set(['ol_product_a']));
+        const prefetchInventory = jest.fn().mockResolvedValue(undefined);
+        integrationsService.getCapabilityAdapter = jest
+          .fn()
+          .mockResolvedValue({ ...inventoryAdapter, prefetchInventory });
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(productsService.getExistingProductIds).toHaveBeenCalledTimes(1);
+        expect(productsService.getExistingProductIds).toHaveBeenCalledWith([
+          'ol_product_a',
+          'ol_product_b',
+        ]);
+        expect(prefetchInventory).toHaveBeenCalledWith(['ol_product_a']);
+        expect(inventoryAdapter.listInventory).toHaveBeenCalledTimes(1);
+        expect(inventoryAdapter.listInventory).toHaveBeenCalledWith('ol_product_a');
+        expect(result.results).toHaveLength(1);
+        expect(result.failures).toEqual([]);
+        expect(result.skippedExternalIds).toEqual(['b']);
+      });
+
+      it('should send no warm-up when no product on the page has a catalogue row', async () => {
+        productsService.getExistingProductIds.mockResolvedValue(new Set());
+        const prefetchInventory = jest.fn().mockResolvedValue(undefined);
+        integrationsService.getCapabilityAdapter = jest
+          .fn()
+          .mockResolvedValue({ ...inventoryAdapter, prefetchInventory });
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(prefetchInventory).not.toHaveBeenCalled();
+        expect(result.prefetched).toBe(false);
+        expect(result.skippedExternalIds).toEqual(['a', 'b']);
+      });
+
+      it('should fail the page without reading the master when the catalogue check fails', async () => {
+        productsService.getExistingProductIds.mockRejectedValue(new Error('database unavailable'));
+
+        await expect(
+          service.syncFromMasterByExternalIds(connectionId, ['a', 'b'])
+        ).rejects.toThrow('database unavailable');
+        expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      });
+
+      it('should report a product whose mapping cannot be resolved as a failure of that product only', async () => {
+        identifierMapping.getOrCreateInternalId = jest
+          .fn()
+          .mockImplementation((_type: string, id: string) =>
+            id === 'b'
+              ? Promise.reject(new Error('mapping conflict'))
+              : Promise.resolve(`ol_product_${id}`)
+          );
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(result.results).toHaveLength(1);
+        expect(result.failures).toEqual([{ externalId: 'b', message: 'mapping conflict' }]);
+        expect(result.skippedExternalIds).toEqual([]);
+      });
     });
   });
 });

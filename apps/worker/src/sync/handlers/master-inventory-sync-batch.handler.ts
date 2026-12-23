@@ -15,8 +15,8 @@
  * here, which is the point - a guard reimplemented on a fast path is a guard
  * that drifts.
  *
- * Three properties are deliberate, and carried over from the product side
- * because the reasoning is identical.
+ * Four properties are deliberate. All but the second are carried over from the
+ * product side, because the reasoning is identical.
  *
  * - **A failed product does not fail the page.** The service reports failures
  *   instead of throwing, and this handler re-enqueues each failed id as a
@@ -24,6 +24,10 @@
  *   per-product retry ladder and dead row the fan-out always had; failing the
  *   batch would let one poisonous product take its ninety-nine page-mates down
  *   with it, and would re-run the successes ten times on the way.
+ * - **A product without a catalogue row is left for the next cycle.** The
+ *   service reports it as skipped, not failed, and it is not re-enqueued: a
+ *   retry would only spend work until the catalogue sync writes the product.
+ *   The count is logged, so a product the catalogue never writes stays visible.
  * - **A deletion is logged, not reported as the job's outcome.** The
  *   per-product handler returns `business_failure`, which a mixed page cannot
  *   express. The deletion itself is not lost: the service already staled the
@@ -119,7 +123,8 @@ export class MasterInventorySyncBatchHandler implements SyncJobHandler {
     this.logger.log(
       `Master inventory batch sync done (job ${job.id}, connection: ${job.connectionId}): ` +
         `${String(result.results.length)} synced, ${String(result.failures.length)} failed ` +
-        `(${String(requeued)} re-enqueued per product), prefetched=${String(result.prefetched)}`
+        `(${String(requeued)} re-enqueued per product), ` +
+        `${String(result.skippedExternalIds.length)} skipped (no catalogue row yet), prefetched=${String(result.prefetched)}`
     );
 
     return { outcome: 'ok' };

@@ -10,6 +10,7 @@ import type {
   IMasterInventorySyncService,
   MasterInventorySyncResult,
 } from '@openlinker/core/inventory';
+import { Logger } from '@openlinker/shared/logging';
 
 const syncedInventory = (
   overrides: Partial<MasterInventorySyncResult> = {}
@@ -34,6 +35,7 @@ describe('MasterInventorySyncBatchHandler', () => {
       syncFromMasterByExternalIds: jest.fn().mockResolvedValue({
         results: [syncedInventory()],
         failures: [],
+        skippedExternalIds: [],
         prefetched: true,
       }),
     } as unknown as jest.Mocked<IMasterInventorySyncService>;
@@ -84,6 +86,7 @@ describe('MasterInventorySyncBatchHandler', () => {
     masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
       results: [syncedInventory()],
       failures: [{ externalId: '2', message: 'read timeout' }],
+      skippedExternalIds: [],
       prefetched: true,
     });
 
@@ -105,10 +108,43 @@ describe('MasterInventorySyncBatchHandler', () => {
     expect(request.idempotencyKey).toContain(':batchRetry:');
   });
 
+  it('should re-enqueue the failures but not the products without a catalogue row (#4610)', async () => {
+    masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
+      results: [syncedInventory()],
+      failures: [{ externalId: '2', message: 'read timeout' }],
+      skippedExternalIds: ['3', '4'],
+      prefetched: true,
+    });
+
+    const result = await handler.execute(
+      createJob({ schemaVersion: 1, externalIds: ['1', '2', '3', '4'] })
+    );
+
+    expect(result).toEqual({ outcome: 'ok' });
+    expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(1);
+    expect(jobEnqueue.enqueueJob.mock.calls[0][0].payload).toMatchObject({ externalId: '2' });
+  });
+
+  it('should report how many products it left out for having no catalogue row (#4610)', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
+      results: [],
+      failures: [],
+      skippedExternalIds: ['3', '4'],
+      prefetched: false,
+    });
+
+    await handler.execute(createJob({ schemaVersion: 1, externalIds: ['3', '4'] }));
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 skipped (no catalogue row yet)'));
+    log.mockRestore();
+  });
+
   it('should stay ok when the per-product re-enqueue itself fails', async () => {
     masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
       results: [],
       failures: [{ externalId: '2', message: 'read timeout' }],
+      skippedExternalIds: [],
       prefetched: false,
     });
     jobEnqueue.enqueueJob.mockRejectedValue(new Error('queue down'));
@@ -122,6 +158,7 @@ describe('MasterInventorySyncBatchHandler', () => {
     masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
       results: [syncedInventory(), syncedInventory({ masterDeleted: true })],
       failures: [],
+      skippedExternalIds: [],
       prefetched: true,
     });
 
