@@ -912,6 +912,8 @@ export type TokenKey = '…';   // ❌ move to <ctx>.types.ts
 2. **Extract to mapper module** only if mapping is reused in multiple places
 3. **Application services never touch ORM entities**
 
+**Date columns are `timestamptz`.** Declare every date column with `type: 'timestamptz'`, including `@CreateDateColumn` and `@UpdateDateColumn`. See [Database Migrations § Best Practices](./migrations.md#best-practices); `scripts/check-date-columns.mjs` enforces it.
+
 **Option A (Default): Keep mapping private in repository**
 
 ```typescript

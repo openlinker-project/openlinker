@@ -428,6 +428,41 @@
         "title": "{destination} returned a category result this version doesn't recognise."
       }
     },
+    "empik": {
+      "cardImageNotPublic": {
+        "detail": "Empik fetches card images from the internet. An image on your own computer or network (localhost, 192.168.x.x, a container name) is refused about 30 minutes after submit. Replace it with a public http(s) image address in this offer's editor.",
+        "title": "Empik cannot download this card image."
+      },
+      "cardMissingParameters": {
+        "detail": "Fill the required card attributes for the chosen category, for example the producer.",
+        "title": "A new Empik product card needs more details."
+      },
+      "cardNoDescription": {
+        "detail": "The master product has no description. Write one in this offer's editor or let AI write it.",
+        "title": "A new Empik product card needs a description."
+      },
+      "cardNoImage": {
+        "detail": "Add at least one image to the product or to this offer. The first image becomes the card cover.",
+        "title": "A new Empik product card needs an image."
+      },
+      "cardPackQuantityEmpty": {
+        "detail": "Enter \"Liczba sztuk w opakowaniu\" in this offer's editor. Empik lists the field as optional, but it has refused a card without it after submit.",
+        "title": "Empik can refuse this new card without a pack quantity."
+      },
+      "cardValueNotInList": {
+        "detail": "Pick {names} from the suggestions in the editor. Empik accepts only values from its own list.",
+        "detailUnnamed": "Pick the value from the suggestions in the editor. Empik accepts only values from its own list.",
+        "title": "A value is not on Empik's list."
+      },
+      "missingEan": {
+        "detail": "Add a valid EAN. Empik refuses an offer without one, even when a category is already set.",
+        "title": "Empik requires an EAN on every offer."
+      },
+      "newCard": {
+        "detail": "The card goes to Empik with the next card import (at most every 15 minutes). Empik reviews new cards; the offer is listed once Empik accepts the card, which can take a while.",
+        "title": "Empik has no product card for this EAN yet, so OpenLinker will create one."
+      }
+    },
     "erli": {
       "missingCategoryParameters": {
         "listDetail": "Erli accepts the category only with these filled in. Select one to go to its field.",
@@ -1071,6 +1106,10 @@
           "other": "{n} included variants share a barcode with another variant in this batch."
         }
       },
+      "loadingParameters": {
+        "detail": "Create offers unlocks when they arrive. A large category can take a moment.",
+        "title": "Loading the category parameters from {destination}."
+      },
       "needsAttention": {
         "detail": "Fix the blocker(s), or switch them off to skip - then Create offers unlocks.",
         "title": {
@@ -1090,6 +1129,7 @@
         "title": "This batch would create {count} offers, over the {limit}-offer limit for one run."
       }
     },
+    "checkingRules": "Checking attribute rules...",
     "chips": {
       "attentionCount": {
         "one": "{n} attention",
@@ -1173,7 +1213,14 @@
         "one": "{count} variant needs attention",
         "other": "{count} variants need attention"
       },
-      "ready": "Ready: {count} to create"
+      "ready": "Ready: {count} to create",
+      "waiting": {
+        "checkingBundles": "Checking bundles...",
+        "checkingRules": "Checking what the {destination} attribute rules fill...",
+        "fixAbove": "Fix the problem shown above to continue",
+        "loadingParameters": "Loading category parameters from {destination}...",
+        "nothingIncluded": "No variant is switched on"
+      }
     },
     "summary": {
       "excluded": "excluded",
@@ -1476,7 +1523,14 @@
     "rangeTo": "{name} to",
     "required": "Required",
     "selectPlaceholder": "Select…",
-    "showOptional": "Show optional fields ({count})"
+    "showOptional": "Show optional fields ({count})",
+    "valueSearch": {
+      "failed": "Could not search the list. Try again in a moment.",
+      "notOnList": "“{value}” is not on the {name} list. Pick a value from the suggestions.",
+      "placeholder": "Type to search {name}",
+      "searching": "Searching the list…",
+      "typeMore": "Type at least 2 characters to search the list."
+    }
   },
   "duplicateGuardModal": {
     "cancel": "Go back",
@@ -1521,6 +1575,33 @@
     "validation": {
       "priceInvalid": "Price must be a positive number with up to 2 decimal places",
       "titleTooLong": "Title must be {max} characters or fewer"
+    }
+  },
+  "empikBulkConfigSection": {
+    "leadTime": {
+      "description": "Days from order to shipment that {platform} shows buyers, 0 to {max}.",
+      "invalid": "Enter a whole number of days from 0 to {max}.",
+      "label": "Lead time (days)"
+    },
+    "logisticClass": {
+      "description": "The {platform} logistic class code that sets shipping rates, e.g. 1 for small items.",
+      "label": "Logistic class"
+    },
+    "note": {
+      "cards": "Offers go on an existing {platform} product card found by EAN. When there is none, OpenLinker creates the card from the title, description, images and attributes you set here and lists the offer once {platform} accepts the card. An offer on an existing card takes its title, description and images from the card, and {platform} has no draft offers.",
+      "currency": "Prices are sent in PLN."
+    }
+  },
+  "empikOfferValidation": {
+    "blockers": {
+      "cardImageNotPublic": "card image not public",
+      "cardMissingParameters": "card details missing",
+      "cardNoDescription": "card needs description",
+      "cardNoImage": "card needs image",
+      "cardPackQuantityEmpty": "pack quantity empty",
+      "cardValueNotInList": "value not on Empik's list",
+      "missingEan": "missing EAN",
+      "newCard": "new Empik card"
     }
   },
   "erliBulkConfigSection": {

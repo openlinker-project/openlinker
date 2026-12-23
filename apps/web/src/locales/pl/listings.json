@@ -468,6 +468,41 @@
         "title": "{destination} zwrócił wynik kategorii, którego ta wersja nie rozpoznaje."
       }
     },
+    "empik": {
+      "cardImageNotPublic": {
+        "detail": "Empik pobiera zdjęcia kart z internetu. Zdjęcie z Twojego komputera lub sieci lokalnej (localhost, 192.168.x.x, nazwa kontenera) zostanie odrzucone około 30 minut po wysłaniu. Zastąp je publicznym adresem http(s) w edytorze tej oferty.",
+        "title": "Empik nie pobierze tego zdjęcia karty."
+      },
+      "cardMissingParameters": {
+        "detail": "Uzupełnij wymagane atrybuty karty dla wybranej kategorii, na przykład producenta.",
+        "title": "Nowa karta produktu w Empik wymaga więcej danych."
+      },
+      "cardNoDescription": {
+        "detail": "Produkt w katalogu głównym nie ma opisu. Napisz go w edycji tej oferty albo zleć to AI.",
+        "title": "Nowa karta produktu w Empik wymaga opisu."
+      },
+      "cardNoImage": {
+        "detail": "Dodaj co najmniej jedno zdjęcie do produktu albo do tej oferty. Pierwsze zdjęcie będzie okładką karty.",
+        "title": "Nowa karta produktu w Empik wymaga zdjęcia."
+      },
+      "cardPackQuantityEmpty": {
+        "detail": "Wpisz „Liczba sztuk w opakowaniu” w edytorze tej oferty. Empik oznacza to pole jako opcjonalne, ale zdarza się, że po wysłaniu odrzuca kartę bez niego.",
+        "title": "Empik może odrzucić tę nową kartę bez liczby sztuk w opakowaniu."
+      },
+      "cardValueNotInList": {
+        "detail": "Wybierz {names} z podpowiedzi w edytorze. Empik przyjmuje tylko wartości ze swojej listy.",
+        "detailUnnamed": "Wybierz wartość z podpowiedzi w edytorze. Empik przyjmuje tylko wartości ze swojej listy.",
+        "title": "Wartości nie ma na liście Empiku."
+      },
+      "missingEan": {
+        "detail": "Dodaj prawidłowy EAN. Empik odrzuca ofertę bez niego, nawet gdy kategoria jest już ustawiona.",
+        "title": "Empik wymaga numeru EAN dla każdej oferty."
+      },
+      "newCard": {
+        "detail": "Karta trafi do Empiku z najbliższym importem kart (najwyżej co 15 minut). Empik sprawdza nowe karty; oferta zostanie wystawiona, gdy Empik przyjmie kartę, co może chwilę potrwać.",
+        "title": "Empik nie ma jeszcze karty produktu dla tego EAN, więc OpenLinker ją utworzy."
+      }
+    },
     "erli": {
       "missingCategoryParameters": {
         "listDetail": "Erli przyjmuje kategorię tylko z tymi polami. Wybierz parametr, żeby przejść do jego pola.",
@@ -1163,6 +1198,10 @@
           "other": "{n} uwzględnionego wariantu ma ten sam kod kreskowy co inny wariant w tej partii."
         }
       },
+      "loadingParameters": {
+        "detail": "Przycisk Utwórz oferty odblokuje się, gdy dotrą. Przy dużej kategorii może to chwilę potrwać.",
+        "title": "Wczytujemy parametry kategorii z {destination}."
+      },
       "needsAttention": {
         "detail": "Usuń blokady lub wyłącz warianty, aby je pominąć - wtedy przycisk Utwórz oferty zostanie odblokowany.",
         "title": {
@@ -1186,6 +1225,7 @@
         "title": "Ta partia utworzyłaby {count} ofert, więcej niż limit {limit} ofert na jedno uruchomienie."
       }
     },
+    "checkingRules": "Sprawdzamy reguły atrybutów...",
     "chips": {
       "attentionCount": {
         "few": "uwaga: {n}",
@@ -1283,7 +1323,14 @@
         "one": "{count} wariant wymaga uwagi",
         "other": "{count} wariantu wymaga uwagi"
       },
-      "ready": "Gotowe: {count} do utworzenia"
+      "ready": "Gotowe: {count} do utworzenia",
+      "waiting": {
+        "checkingBundles": "Sprawdzamy skład zestawów...",
+        "checkingRules": "Sprawdzamy, co wypełnią reguły atrybutów dla {destination}...",
+        "fixAbove": "Popraw problem opisany powyżej, aby kontynuować",
+        "loadingParameters": "Wczytujemy parametry kategorii z {destination}...",
+        "nothingIncluded": "Żaden wariant nie jest włączony"
+      }
     },
     "summary": {
       "excluded": "wykluczone",
@@ -1634,7 +1681,14 @@
     "rangeTo": "{name} do",
     "required": "Wymagane",
     "selectPlaceholder": "Wybierz…",
-    "showOptional": "Pokaż pola opcjonalne ({count})"
+    "showOptional": "Pokaż pola opcjonalne ({count})",
+    "valueSearch": {
+      "failed": "Nie udało się przeszukać listy. Spróbuj za chwilę.",
+      "notOnList": "„{value}” nie ma na liście „{name}”. Wybierz wartość z podpowiedzi.",
+      "placeholder": "Wpisz, aby wyszukać: {name}",
+      "searching": "Szukam na liście…",
+      "typeMore": "Wpisz co najmniej 2 znaki, aby przeszukać listę."
+    }
   },
   "duplicateGuardModal": {
     "cancel": "Wróć",
@@ -1685,6 +1739,33 @@
     "validation": {
       "priceInvalid": "Cena musi być liczbą dodatnią z maks. 2 miejscami po przecinku",
       "titleTooLong": "Tytuł może mieć maks. {max} znaków"
+    }
+  },
+  "empikBulkConfigSection": {
+    "leadTime": {
+      "description": "Liczba dni od zamówienia do wysyłki, którą {platform} pokazuje kupującym, od 0 do {max}.",
+      "invalid": "Podaj pełną liczbę dni od 0 do {max}.",
+      "label": "Czas wysyłki (dni)"
+    },
+    "logisticClass": {
+      "description": "Kod klasy logistycznej {platform}, od której zależą stawki dostawy, np. 1 dla drobnych produktów.",
+      "label": "Klasa logistyczna"
+    },
+    "note": {
+      "cards": "Oferty trafiają na istniejącą kartę produktu w {platform}, wyszukiwaną po EAN. Gdy jej nie ma, OpenLinker tworzy kartę z tytułu, opisu, zdjęć i atrybutów ustawionych tutaj i wystawia ofertę, gdy {platform} przyjmie kartę. Oferta na istniejącej karcie bierze tytuł, opis i zdjęcia z karty, a {platform} nie ma ofert w wersji roboczej.",
+      "currency": "Ceny są wysyłane w PLN."
+    }
+  },
+  "empikOfferValidation": {
+    "blockers": {
+      "cardImageNotPublic": "zdjęcie karty niepubliczne",
+      "cardMissingParameters": "brak danych karty",
+      "cardNoDescription": "karta bez opisu",
+      "cardNoImage": "karta bez zdjęcia",
+      "cardPackQuantityEmpty": "brak liczby sztuk",
+      "cardValueNotInList": "wartość spoza listy Empiku",
+      "missingEan": "brak EAN",
+      "newCard": "nowa karta Empik"
     }
   },
   "erliBulkConfigSection": {

@@ -39,9 +39,9 @@ export class IntegrationCredentialOrmEntity {
   @Column({ type: 'varchar' })
   credentialsCiphertext!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

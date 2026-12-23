@@ -2495,6 +2495,74 @@ describe('BulkEditModal', () => {
     });
   });
 
+  // #4631 - Empik's pack quantity is the operator's to fill, except on a
+  // multipack, whose size OpenLinker states itself.
+  describe('pack quantity on Empik (#4631)', () => {
+    const empikConnection: Connection = {
+      ...connection,
+      id: 'conn_empik',
+      name: 'My Empik',
+      platformType: 'empik',
+    };
+    const parameter = (id: string, name: string): Record<string, unknown> => ({
+      id,
+      name,
+      type: 'string',
+      required: false,
+      restrictions: {},
+      section: 'product',
+    });
+
+    beforeEach(() => {
+      mockCategoryParameters = [
+        parameter('2039', 'Liczba sztuk w opakowaniu'),
+        parameter('p_material', 'Material'),
+      ];
+    });
+
+    function renderEditor(row: BulkWizardRow, packs: string[], focusVariantId?: string): void {
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={{ ...row, resolvedCategoryId: 'cat-1' }}
+          connection={empikConnection}
+          canBrowseCategories={true}
+          currency="PLN"
+          defaults={DEFAULTS}
+          onSave={() => undefined}
+          focusVariantId={focusVariantId}
+          packQuantities={new Map(packs.map((id) => [id, 6]))}
+        />,
+      );
+    }
+
+    it('should show the field for a set or a plain product', () => {
+      renderEditor(makeRow(), []);
+      expect(screen.getByTestId('category-parameters-step')).toHaveTextContent(
+        'Liczba sztuk w opakowaniu',
+      );
+    });
+
+    it('should hide the field for a multipack and keep the others', () => {
+      renderEditor(makeRow(), ['var_1']);
+      const step = screen.getByTestId('category-parameters-step');
+      expect(step).toHaveTextContent('Material');
+      expect(step).not.toHaveTextContent('Liczba sztuk w opakowaniu');
+    });
+
+    it('should hide the field only on the sibling that is a multipack', () => {
+      renderEditor(makeMultiRow(), ['var_m'], 'var_m');
+      expect(screen.getByTestId('category-parameters-step')).toHaveTextContent(
+        'Liczba sztuk w opakowaniu',
+      );
+      expect(screen.getByLabelText('Material for Rozmiar: M')).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText('Liczba sztuk w opakowaniu for Rozmiar: M'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   // #1530 - per-row delivery-price-list override in the bulk edit modal.
   describe('delivery price list override (#1530)', () => {
     it('inherits the batch default and saves no per-row override when left unchanged', async () => {

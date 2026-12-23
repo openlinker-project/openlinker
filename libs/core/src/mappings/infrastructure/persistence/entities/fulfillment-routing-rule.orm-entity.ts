@@ -63,9 +63,9 @@ export class FulfillmentRoutingRuleOrmEntity {
   @Column({ type: 'varchar', length: PROVIDER_SERVICE_ID_MAX_LENGTH, name: 'provider_service_id', nullable: true })
   providerServiceId!: string | null;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt!: Date;
 }

@@ -464,6 +464,8 @@ export interface OfferBlockerDescriptor {
  */
 export interface OfferBlockerDescribeContext {
   missingParameterNames?: readonly string[] | null;
+  /** Searched-list parameters whose value is not on the list (#4616); absent = not computed. */
+  unlistedParameterNames?: readonly string[];
 }
 
 /** A blocker's sentence (#4003): what is wrong, then what to do about it. */
@@ -502,8 +504,21 @@ export type OfferBlockerField = (typeof OfferBlockerFieldValues)[number];
 export interface OfferRowValidationInput {
   /** Resolved master image count (Erli requires ≥1). */
   imageCount: number;
+  /**
+   * The image addresses the submit would carry, when the host knows them: the
+   * row's override, else its default images. Absent ⇒ not known (a bundle
+   * listed with its components' photos), which no rule may read as "none".
+   */
+  imageUrls?: readonly string[];
   /** Submit category needs product params the operator hasn't supplied (Allegro). */
   needsProductParameters: boolean;
+  /**
+   * Names of the searched-list parameters (`valueSearch`, #4616) whose value
+   * the list does not hold, by the search's answer. Only a settled "not on the
+   * list" counts: a search still running or failed names nothing, and the
+   * adapter checks the value again before it is sent. Absent = none known.
+   */
+  unlistedParameterNames?: readonly string[];
   /** A catalogue card will be linked, exempting product-param requirements (Allegro). */
   willLinkProductCard: boolean;
   /**
@@ -514,6 +529,13 @@ export interface OfferRowValidationInput {
    * length of the product name is the only thing there is to check (#1962).
    */
   title: string;
+  /**
+   * Whether the submit would carry a description (#4278): the row's own
+   * override, else the master product's description, or AI writes one for the
+   * batch. A destination that builds a product card from the offer needs one.
+   * Absent ⇒ the host did not compute it, which no rule may read as "none".
+   */
+  hasDescription?: boolean;
   /**
    * The submit category's parameter schema, when the host has it (#2243). Every
    * bound a value is checked against comes from here - the validator carries
@@ -598,6 +620,8 @@ export interface CategoryParameterLike {
    */
   dependsOn?: unknown;
   dictionary?: readonly { id: string; value: string }[];
+  /** The value list is too long to send and is searched instead (#4616). */
+  valueSearch?: boolean;
   restrictions: {
     min?: number;
     max?: number;
@@ -699,6 +723,13 @@ export interface OfferValidationContribution {
    * carries. Absent = none.
    */
   adapterSuppliedParameterIds?: readonly string[];
+  /**
+   * The category parameter that says how many items a package holds, when the
+   * platform's adapter fills it for a multipack (#4631). On a multipack the host
+   * counts the pack size as its value and hides the field; on any other row it
+   * is an ordinary parameter the operator fills. Absent = none.
+   */
+  packQuantityParameterId?: string;
   /**
    * Names of the category parameters this platform's own missing-parameter
    * blocker counts, for a row's schema and supplied values (#4456). Lets the

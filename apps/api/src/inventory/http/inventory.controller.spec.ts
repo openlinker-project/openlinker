@@ -197,6 +197,7 @@ describe('InventoryController', () => {
             totalAvailable: 5,
             locationCount: 1,
             positionCount: 1,
+            composedFromComponents: false,
             availableToPromise: 3,
             provenance: 'computed',
             observedAt: '2026-10-26T10:00:00.000Z',

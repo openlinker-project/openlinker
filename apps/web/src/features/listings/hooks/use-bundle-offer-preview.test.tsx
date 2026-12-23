@@ -38,4 +38,38 @@ describe('useBundleOfferPreview', () => {
     rerender({ n: 1 });
     expect(result.current.bundles).toBe(first);
   });
+
+  it('should not report a bundle as failed when the destination cannot plan sets', async () => {
+    const apiClient = createMockApiClient();
+    (apiClient.listings.previewBundleOffers as ReturnType<typeof vi.fn>) = vi.fn().mockResolvedValue({
+      entries: [
+        { variantId: 'v1', status: 'failed', reason: 'planning-unsupported', componentImageCount: 1 },
+        { variantId: 'v2', status: 'failed', reason: 'preview-failed' },
+        {
+          variantId: 'v3',
+          status: 'failed',
+          reason: 'planning-unsupported',
+          componentImageCount: 1,
+          packQuantity: 6,
+        },
+      ],
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }): React.ReactElement => (
+      <ApiClientProvider client={apiClient}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ApiClientProvider>
+    );
+    const { result } = renderHook(
+      () => useBundleOfferPreview('c1', [{ variantId: 'v1' }, { variantId: 'v2' }, { variantId: 'v3' }]),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect([...result.current.failedVariantIds]).toEqual(['v2']);
+    expect([...result.current.componentImageCounts]).toEqual([
+      ['v1', 1],
+      ['v3', 1],
+    ]);
+    expect([...result.current.packQuantities]).toEqual([['v3', 6]]);
+  });
 });

@@ -1596,6 +1596,42 @@ describe('PrestashopProductMasterAdapter', () => {
       expect(result).toHaveLength(1);
       expect(result[0].attributes).toEqual({ option_0: '20' });
     });
+
+    it('resolves a value added in PrestaShop after the dictionary was cached (#4622)', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-21T10:00:00Z') });
+      try {
+        seedIdentifierMapping();
+        mockHttpClient.getResource = jest.fn().mockResolvedValue(samplePrestashopProduct);
+        let shopValues = optionValues;
+        let shopCombinations = combinations;
+        mockHttpClient.listResources = jest.fn((resource: string) => {
+          if (resource === 'combinations') return Promise.resolve(shopCombinations);
+          if (resource === 'product_options')
+            return Promise.resolve([...options, { id: '6', name: 'RAM' }]);
+          if (resource === 'product_option_values') return Promise.resolve(shopValues);
+          return Promise.resolve([]);
+        }) as unknown as typeof mockHttpClient.listResources;
+        const adapterWithResolver = new PrestashopProductMasterAdapter(
+          mockHttpClient,
+          mockIdentifierMapping,
+          productMapper,
+          connection,
+          new PrestashopAttributeResolver()
+        );
+        await adapterWithResolver.getProductVariants(productId);
+
+        shopValues = [...optionValues, { id: '31', name: '8GB', id_attribute_group: '6' }];
+        shopCombinations = [
+          { id: '101', id_product: '42', associations: { product_option_values: [{ id: '31' }] } },
+        ];
+        jest.setSystemTime(new Date('2026-12-21T10:05:00Z'));
+        const result = await adapterWithResolver.getProductVariants(productId);
+
+        expect(result[0].attributes).toEqual({ RAM: '8GB' });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('readProductTaxRate (#2054, ADR-063 — #1985 review parity with WooCommerce)', () => {

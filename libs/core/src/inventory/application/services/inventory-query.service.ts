@@ -186,6 +186,9 @@ export class InventoryQueryService implements IInventoryQueryService {
     // `getPromisableQuantities` is zero-filled and order-preserving, so this
     // map is total over `variantIds`; the `?? null` is unreachable defence.
     const atpById = new Map(promisable.map((p) => [p.productVariantId, p.quantity]));
+    const bundleIds = new Set(
+      promisable.filter((p) => p.composedFromComponents === true).map((p) => p.productVariantId)
+    );
     // A bundle variant has no positions of its own (#3931); its observation is
     // the newest of its components', which the seam already carries.
     const observedById = new Map(promisable.map((p) => [p.productVariantId, p.observedAt]));
@@ -207,6 +210,7 @@ export class InventoryQueryService implements IInventoryQueryService {
         // #1844 master-is-authoritative-including-zero rule and #1689's
         // stale-variant pause both depend on a zero publish actually happening.
         availableToPromise: atpById.get(id) ?? null,
+        ...(bundleIds.has(id) ? { composedFromComponents: true } : {}),
       };
     });
   }

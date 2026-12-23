@@ -950,6 +950,7 @@ export function createMockApiClient(
       // #410 — default to "no parameters" so the wizard's category step
       // renders the friendly empty state in tests that don't override.
       getCategoryParameters: vi.fn().mockResolvedValue({ parameters: [] }),
+      searchCategoryParameterValues: vi.fn().mockResolvedValue({ values: [] }),
       // #1752 — default to an empty breadcrumb so the listing drawer falls back
       // to the raw category id in tests that don't exercise category resolution.
       getCategoryPath: vi.fn().mockResolvedValue({ path: [] }),

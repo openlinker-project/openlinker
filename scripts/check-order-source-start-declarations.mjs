@@ -61,6 +61,9 @@ export const WIZARDS = {
   allegro: ['apps/web/src/features/allegro/components/AllegroSetupForm.tsx'],
   amazon: ['apps/web/src/features/amazon/components/amazon-setup-form.tsx'],
   erli: ['apps/web/src/features/connections/components/erli-setup-form.tsx'],
+  mirakl: {
+    none: 'the Empik setup form has no start field yet; a new connection starts from now (headCursor)',
+  },
   prestashop: ['apps/web/src/features/connections/components/prestashop-setup-form.tsx'],
   shopify: ['apps/web/src/features/shopify/components/shopify-setup-form.tsx'],
   shoper: ['apps/web/src/features/connections/components/shoper-setup-form.tsx'],

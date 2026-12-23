@@ -928,6 +928,24 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
    * #4141: the release-center FKs and `operational_settings.release_center_enabled`,
    * exercised on the migration-built schema (the only one that has the FKs).
    */
+  /**
+   * #4630: every date column is `timestamptz`. Checked over the whole schema on
+   * both sides, so a migration that converts a column the entity still declares
+   * as `timestamp` (or the reverse) fails here.
+   */
+  it('should build no timestamp-without-time-zone column on either side (#4630)', async () => {
+    const sql = `
+      SELECT table_name, column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND data_type = 'timestamp without time zone'
+      ORDER BY table_name, column_name`;
+    const [fromEntity, fromMigration] = (await Promise.all([
+      harness.getDataSource().query(sql),
+      migrated.query(sql),
+    ])) as unknown[][];
+    expect(fromMigration).toEqual([]);
+    expect(fromEntity).toEqual([]);
+  });
+
   describe('release center (#4141)', () => {
     const USER_A = '0a000000-0000-4000-8000-00000000000a';
     const USER_B = '0b000000-0000-4000-8000-00000000000b';

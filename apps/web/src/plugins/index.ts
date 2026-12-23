@@ -45,6 +45,7 @@ import { amazonPlugin } from './amazon';
 import { assertUniquePluginInvariants } from './assert-unique-plugin-invariants';
 import { dhlPlugin } from './dhl';
 import { dpdPlugin } from './dpd';
+import { empikPlugin } from './empik';
 import { eparagonyPlugin } from './eparagony';
 import { erliPlugin } from './erli';
 import { furgonetkaPlugin } from './furgonetka';
@@ -69,6 +70,7 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   furgonetkaPlugin,
   woocommercePlugin,
   erliPlugin,
+  empikPlugin,
   amazonPlugin,
   subiektPlugin,
   subiektNexoPlugin,

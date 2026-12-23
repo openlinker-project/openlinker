@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkImageUrl, isAbsoluteHttpUrl } from './image-url';
+import { checkImageUrl, isAbsoluteHttpUrl, isPublicImageUrl } from './image-url';
 
 describe('isAbsoluteHttpUrl', () => {
   it('should accept an https address', () => {
@@ -65,5 +65,30 @@ describe('checkImageUrl', () => {
       ok: true,
       url: 'https://example.com/b.jpg',
     });
+  });
+});
+
+describe('isPublicImageUrl', () => {
+  it.each([
+    'https://cdn.example.com/img/1.jpg',
+    'http://shop.example.pl/img/p/1.jpg',
+    'https://8.8.8.8/a.png',
+  ])('should accept %s', (url) => {
+    expect(isPublicImageUrl(url)).toBe(true);
+  });
+
+  it.each([
+    'http://localhost:8080/img/p/1.jpg',
+    'http://127.0.0.1/1.jpg',
+    'http://10.0.0.5/1.jpg',
+    'http://172.20.0.3/1.jpg',
+    'http://192.168.1.20/1.jpg',
+    'http://[::1]/1.jpg',
+    'http://prestashop/img/1.jpg',
+    'http://nas.local/1.jpg',
+    'ftp://cdn.example.com/1.jpg',
+    'not a url',
+  ])('should refuse %s', (url) => {
+    expect(isPublicImageUrl(url)).toBe(false);
   });
 });

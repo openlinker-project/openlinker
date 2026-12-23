@@ -90,7 +90,7 @@ runtime gate validates a connection's request against the adapter's
 Each is an independent interface + co-located `is{Capability}` guard. Adapters
 declare what they support via `implements <BasePort>, <SubCapability>, …`.
 
-### `OfferManagerPort` (listings) - 26
+### `OfferManagerPort` (listings) - 27
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -107,6 +107,7 @@ declare what they support via `implements <BasePort>, <SubCapability>, …`.
 | `CategoryBrowser` | Browse the marketplace category tree. | `fetchCategories` | `isCategoryBrowser` |
 | `CategoryBarcodeMatcher` | Auto-detect a category from a product barcode. | `matchCategoryByBarcode` | `isCategoryBarcodeMatcher` |
 | `CategoryParametersReader` | Read the parameter schema a category requires. | `fetchCategoryParameters` | `isCategoryParametersReader` |
+| `CategoryParameterValueSearcher` | Search the value list of a parameter whose list is too long to send with the schema (`valueSearch`, #4616). | `searchParameterValues` | `isCategoryParameterValueSearcher` |
 | `EanCategoryMatcher` | Resolve categories for a batch of products by EAN. | `resolveCategoriesForBatchByEan` | `isEanCategoryMatcher` |
 | `EanCategoryMatcherStreaming` | Resolve categories for a batch of products by EAN, yielding each variant's outcome as it lands instead of one map at the end. Incremental sibling of `EanCategoryMatcher`; an adapter that ships only the batch method keeps working. | `streamCategoriesForBatchByEan` | `isEanCategoryMatcherStreaming` |
 | `CatalogProductReader` | Look up marketplace catalog products by barcode / id. | `findProductsByBarcode` · `getProduct` | `isCatalogProductReader` |

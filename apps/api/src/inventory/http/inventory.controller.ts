@@ -115,6 +115,7 @@ export class InventoryController {
           totalAvailable: i.totalAvailable,
           locationCount: i.locationCount,
           positionCount: i.positionCount,
+          composedFromComponents: i.composedFromComponents === true,
           availableToPromise: view?.availableToPromise ?? null,
           provenance: view?.provenance ?? 'unknown',
           observedAt: view?.observedAt?.toISOString() ?? null,

@@ -503,6 +503,7 @@
     },
     "description": "Record the refund you made to the buyer. OpenLinker does not move money.",
     "descriptionAmazon": "Confirming submits the refund to Amazon, which processes it and returns the money to the buyer.",
+    "descriptionEmpik": "Confirming sends the refund to Empik, which returns the money to the buyer.",
     "descriptionShopify": "Confirming sends the refund to Shopify, which returns the money to the buyer.",
     "recorded": "Refund recorded.",
     "title": "Confirm a refund"
@@ -2981,6 +2982,7 @@
     "preamble": "OpenLinker does not move money. Confirm that you have refunded the buyer, and OpenLinker will record it against this return and this order.",
     "preambleAllegro": "OpenLinker sends this refund to Allegro, which returns the money for the returned items and the delivery to the buyer. Allegro settles refunds with a delay, so the refund shows as in progress until it is confirmed. Check the amount before you confirm, because it cannot be undone from here.",
     "preambleAmazon": "OpenLinker submits this refund to Amazon, which processes it and returns the money to the buyer. Amazon accepting it for processing does not mean the money has reached the buyer yet. Check the amount before you confirm, because it cannot be undone from here.",
+    "preambleEmpik": "OpenLinker sends this refund to Empik, which returns the money to the buyer. Check the amount before you confirm, because it cannot be undone from here.",
     "preambleShopify": "OpenLinker sends this refund to Shopify, which returns the money to the buyer. Check the amount before you confirm, because it cannot be undone from here.",
     "preambleWooCommerce": "OpenLinker records this refund in WooCommerce. If the payment method can send money back, it does so itself. For bank transfer and cash on delivery you pay the buyer yourself. Check the amount before you confirm, because it cannot be undone from here.",
     "reasonLabel": "Reason",

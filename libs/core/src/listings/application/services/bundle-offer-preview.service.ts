@@ -78,7 +78,16 @@ export class BundleOfferPreviewService implements IBundleOfferPreviewService {
       });
       if (!components) return { ...base, status: 'not-a-bundle' };
       if (!isProductSetPlanner(destination)) {
-        return { ...base, status: 'failed', reason: 'planning-unsupported' };
+        const packQuantity = components.length === 1 ? components[0].quantity : 1;
+        return {
+          ...base,
+          status: 'failed',
+          reason: 'planning-unsupported',
+          componentImageCount: components.filter((component) =>
+            component.imageUrls.some((url) => url.trim() !== '')
+          ).length,
+          ...(packQuantity > 1 ? { packQuantity } : {}),
+        };
       }
       let plans = await destination.previewProductSet({
         ...(item.categoryId ? { categoryId: item.categoryId } : {}),

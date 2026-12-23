@@ -234,6 +234,23 @@ describe('ConnectionDiagnosticsPanel', () => {
       expect(within(table).getByText('The platform rejects the sign-in details')).toHaveClass('connection-job-error__title--muted');
     });
 
+    it('should not show a run that ended without doing its work as succeeded', async () => {
+      const apiClient = createMockApiClient({
+        connections: {
+          getDiagnostics: vi.fn().mockResolvedValue({
+            ...diagnostics,
+            lastFailedAt: '2026-12-07T21:58:00.000Z',
+            recentJobs: [job({ jobType: 'marketplace.orders.poll', outcome: 'business_failure' })],
+          }),
+        },
+      });
+      renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+      const table = await screen.findByRole('table', { name: 'Recent sync jobs' });
+      expect(within(table).getByText('Did not complete')).toBeInTheDocument();
+      expect(within(table).queryByText('Succeeded')).not.toBeInTheDocument();
+    });
+
     it('should keep an open failure red with its own status', async () => {
       const apiClient = createMockApiClient({
         connections: {

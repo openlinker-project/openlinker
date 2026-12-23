@@ -119,6 +119,13 @@ export interface CategoryParameter {
   unit?: string;
   /** Present when type === 'dictionary'. Entries may carry their own `dependsOnParameterValueIds`. */
   dictionary?: CategoryParameterDictionaryEntry[];
+  /**
+   * The parameter has a value list too long to send (#4616): `dictionary` is
+   * absent and the wizard searches the list through
+   * `CategoryParameterValueSearcher`. The value is sent as the entry's label,
+   * which the adapter translates to the list's code. Absent ⇒ not searchable.
+   */
+  valueSearch?: boolean;
   restrictions: CategoryParameterRestrictions;
   /** Parameter-level visibility (show/hide). Distinct from per-entry filtering. */
   dependsOn?: CategoryParameterDependsOn;

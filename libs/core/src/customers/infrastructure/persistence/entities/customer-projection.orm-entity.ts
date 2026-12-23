@@ -28,15 +28,15 @@ export class CustomerProjectionOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   lastName!: string | null;
 
-  @Column({ type: 'timestamp' })
+  @Column({ type: 'timestamptz' })
   lastSeenAt!: Date;
 
   @Column({ type: 'uuid', nullable: true })
   lastSourceConnectionId!: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

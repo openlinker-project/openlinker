@@ -61,6 +61,7 @@ import {
   CATEGORY_RESOLUTION_SERVICE_TOKEN,
   isCatalogProductReader,
   isCategoryParametersReader,
+  isCategoryParameterValueSearcher,
   isCategoryPathReader,
   isOfferReader,
   OfferNotFoundOnMarketplaceException,
@@ -142,7 +143,14 @@ import { SellerPoliciesResponseDto } from './dto/seller-policies-response.dto';
 import { ResponsibleProducersResponseDto } from './dto/responsible-producers-response.dto';
 import { DeliveryPriceListsResponseDto } from './dto/delivery-price-lists-response.dto';
 import type { CategoryParameterResponseDto } from './dto/category-parameter-response.dto';
-import { CategoryParametersListResponseDto } from './dto/category-parameter-response.dto';
+import {
+  CategoryParametersListResponseDto,
+  CategoryParameterValuesResponseDto,
+} from './dto/category-parameter-response.dto';
+import {
+  CategoryParameterValuesQueryDto,
+  PARAMETER_VALUE_SEARCH_MAX_LIMIT,
+} from './dto/category-parameter-values-query.dto';
 import { CategoryPathResponseDto } from './dto/category-path-response.dto';
 import { ResolveCategoryRequestDto, ResolveCategoryResponseDto } from './dto/resolve-category.dto';
 import {
@@ -882,6 +890,59 @@ export class ListingsController {
     return { parameters: parameters.map((p) => this.toCategoryParameterResponseDto(p)) };
   }
 
+  @Roles('admin', 'operator')
+  @Get('connections/:connectionId/categories/:categoryId/parameters/:parameterId/values')
+  @HttpCode(HttpStatus.OK)
+  @ApiParam({ name: 'connectionId', description: 'Marketplace connection ID' })
+  @ApiParam({ name: 'categoryId', description: 'Marketplace category ID.' })
+  @ApiParam({ name: 'parameterId', description: 'Category parameter ID.' })
+  @ApiOperation({
+    summary: 'Search the value list of a category parameter (#4616)',
+    description:
+      'For a parameter marked `valueSearch` (a value list too long to send in full), returns the entries whose label contains `query`, ignoring case and diacritics. Exact matches first, then labels that start with the query.',
+  })
+  @ApiResponse({ status: 200, type: CategoryParameterValuesResponseDto })
+  @ApiResponse({ status: 400, description: 'Query shorter than two characters or limit out of range.' })
+  @ApiResponse({ status: 404, description: 'Connection not found.' })
+  @ApiResponse({ status: 409, description: 'Connection disabled.' })
+  @ApiResponse({ status: 422, description: 'Adapter does not support value search.' })
+  @ApiResponse({ status: 502, description: 'The marketplace did not answer.' })
+  async searchCategoryParameterValues(
+    @Param('connectionId') connectionId: string,
+    @Param('categoryId') categoryId: string,
+    @Param('parameterId') parameterId: string,
+    @Query() query: CategoryParameterValuesQueryDto
+  ): Promise<CategoryParameterValuesResponseDto> {
+    const adapter = await this.integrationsService.getCapabilityAdapter<OfferManagerPort>(
+      connectionId,
+      'OfferManager'
+    );
+    if (!isCategoryParameterValueSearcher(adapter)) {
+      throw providerCapabilityUnsupported(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'CategoryParameterValueSearcher',
+        connectionId,
+        `Adapter for connection ${connectionId} does not support parameter value search`
+      );
+    }
+    try {
+      const values = await adapter.searchParameterValues({
+        categoryId,
+        parameterId,
+        query: query.query,
+        limit: query.limit ?? PARAMETER_VALUE_SEARCH_MAX_LIMIT,
+      });
+      return { values: values.map((entry) => ({ id: entry.id, value: entry.value })) };
+    } catch (err) {
+      // An empty answer would tell the operator the value does not exist; the
+      // marketplace failing to answer is a 502 instead.
+      this.logger.warn(
+        `Parameter value search unavailable (connection=${connectionId}, category=${categoryId}, parameter=${parameterId}): ${(err as Error).message}`
+      );
+      throw categoryParametersUnavailable(categoryId, connectionId);
+    }
+  }
+
   @Roles('admin', 'operator', 'viewer')
   @Get('connections/:connectionId/categories/:categoryId/path')
   @HttpCode(HttpStatus.OK)
@@ -1527,6 +1588,7 @@ export class ListingsController {
         value: entry.value,
         dependsOnValueIds: entry.dependsOnValueIds,
       })),
+      ...(p.valueSearch && { valueSearch: true }),
       restrictions: { ...p.restrictions },
       dependsOn: p.dependsOn ? { ...p.dependsOn } : undefined,
       section: p.section,

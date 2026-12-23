@@ -279,7 +279,7 @@ const SHIPPED_FULFILLMENT_STATES = ['dispatched', 'delivered'] as const;
  */
 const BUYER_DATA_GONE_SQL = `("order_records"."personalDataErasedAt" IS NOT NULL OR "order_records"."buyerDataRedactedAt" IS NOT NULL)`;
 
-const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."placedAt", rec."createdAt" AT TIME ZONE 'UTC')`;
+const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."placedAt", rec."createdAt")`;
 
 @Injectable()
 export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
@@ -3240,14 +3240,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .andWhere('rec."cancelledAt" IS NULL')
       // Placement time, falling back to `createdAt` when the source sent none.
       // Split into two bare-column arms so each can use its own index (a
-      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
-      // `timestamp` written in UTC, so the bound is converted to UTC instead of
-      // the column, which keeps it independent of the session TimeZone.
+      // COALESCE over both columns forces a full scan).
       .andWhere(
         `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
           OR (rec."placedAt" IS NULL
-            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
-            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+            AND rec."createdAt" >= :pipelineFrom
+            AND rec."createdAt" < :pipelineTo))`,
         { pipelineFrom: filters.from, pipelineTo: filters.to }
       );
 

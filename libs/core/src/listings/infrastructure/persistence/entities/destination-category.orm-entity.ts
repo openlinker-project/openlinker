@@ -100,9 +100,9 @@ export class DestinationCategoryOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   expandedAt!: Date | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

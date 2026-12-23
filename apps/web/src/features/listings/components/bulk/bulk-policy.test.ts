@@ -5,7 +5,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
+import type { OfferRowValidationInput } from '../../../../shared/plugins';
 import { allegroOfferValidation } from '../allegro/allegro-offer-validation';
+import {
+  EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
+  EMPIK_CARD_NO_IMAGE_BLOCKER,
+  EMPIK_MISSING_EAN_BLOCKER,
+  EMPIK_NEW_CARD_NOTICE,
+  EMPIK_CARD_PACK_QUANTITY_NOTICE,
+  empikOfferValidation,
+} from '../empik/empik-offer-validation';
 import {
   clampMarkupPercent,
   computeBlockers,
@@ -15,6 +24,7 @@ import {
   productCategoryIdOf,
   roundHalfUp,
   type ComputeBlockersInput,
+  descriptionPresentFor,
 } from './bulk-policy';
 
 // #1096 - `needs-product-parameters` is emitted by Allegro's row validator
@@ -358,17 +368,81 @@ describe('computeBlockers', () => {
   });
 });
 
+// #4273 - a row with no EAN must carry exactly one "missing EAN" chip: the
+// host's own `no-ean` when its category check ran, else Empik's own hard
+// requirement when a category override (or a destination that resolves the
+// category at submit) made the host skip that check entirely.
+describe('computeBlockers - Empik missing-EAN duplicate suppression (#4273)', () => {
+  const empikValidate = empikOfferValidation.validateRow;
+
+  function base(overrides: Partial<ComputeBlockersInput> = {}): ComputeBlockersInput {
+    return {
+      hasVariant: true,
+      categoryResult: { kind: 'no-ean' },
+      pricingPolicy: { mode: 'use-master' },
+      stockPolicy: { mode: 'use-master' },
+      masterPrice: 12,
+      masterStock: 3,
+      masterCurrency: 'PLN',
+      batchCurrency: 'PLN',
+      override: {},
+      platformValidate: empikValidate,
+      ...overrides,
+    };
+  }
+
+  it('does NOT duplicate the host no-ean chip when its category check ran', () => {
+    const result = computeBlockers(base());
+    expect(result).toContain('no-ean');
+    expect(result).not.toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+
+  it('raises its own chip when a category override skips the host check (the bug)', () => {
+    const result = computeBlockers(base({ override: { overrides: { categoryId: 'cat-1' } } }));
+    expect(result).not.toContain('no-ean');
+    expect(result).toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+
+  it('raises its own chip when a product-tier category clears the host check', () => {
+    const result = computeBlockers(base({ productCategoryId: 'cat-1' }));
+    expect(result).not.toContain('no-ean');
+    expect(result).toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+
+  it('raises its own chip when the destination resolves the category at submit', () => {
+    const result = computeBlockers(base({ destinationResolvesCategoryAtSubmit: true }));
+    expect(result).not.toContain('no-ean');
+    expect(result).toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+
+  it('raises neither chip once the row has a barcode', () => {
+    const result = computeBlockers(
+      base({
+        categoryResult: { kind: 'matched', allegroCategoryId: 'cat-1', productCardId: '' },
+        barcode: '9788380082113',
+        catalogueConsulted: true,
+        willLinkProductCard: true,
+      })
+    );
+    expect(result).not.toContain('no-ean');
+    expect(result).not.toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+});
+
 // ── Per-variant helpers (#1741) ──────────────────────────────────────────────
 import {
   defaultImagesForVariant,
   distinguishingLabel,
   duplicateEanVariantIds,
+  effectiveRowEan,
   effectiveVariantEan,
   hasExplicitNoBarcode,
   variantProductCardIdOf,
   imageCountForVariant,
+  imageUrlsForVariant,
   isValidGtin,
   operatorPickedCategory,
+  recomputeRowBlockers,
   recomputeVariantBlockers,
   siblingStockBlockers,
   submitCategoryIdOf,
@@ -454,6 +528,28 @@ describe('effectiveVariantEan', () => {
         makeVariant('ol_variant_1', { override: { overrides: { ean: '4006381333931' } } })
       )
     ).toBe('4006381333931');
+  });
+});
+
+describe('effectiveRowEan (#4273)', () => {
+  it('prefers the row override EAN, then the primary variant barcode', () => {
+    expect(effectiveRowEan(makeWizardRow([makeVariant('ol_variant_1')]))).toBe('5901234123457');
+    // `makeWizardRow` carries its OWN `override`, distinct from a variant's -
+    // the row-level override is what `effectiveRowEan` reads first.
+    expect(
+      effectiveRowEan({
+        ...makeWizardRow([makeVariant('ol_variant_1')]),
+        override: { overrides: { ean: '4006381333931' } },
+      })
+    ).toBe('4006381333931');
+  });
+
+  it('returns null when the row has no primary variant or no barcode anywhere', () => {
+    expect(effectiveRowEan(makeWizardRow([]))).toBeNull();
+    const noBarcode = makeVariant('ol_variant_1', {
+      variant: { ...makeVariant('ol_variant_1').variant, ean: null, gtin: null },
+    });
+    expect(effectiveRowEan(makeWizardRow([noBarcode]))).toBeNull();
   });
 });
 
@@ -555,6 +651,18 @@ describe('imageCountForVariant', () => {
       override: { overrides: { imageUrls: [] } },
     });
     expect(imageCountForVariant(makeWizardRow([withOverride]), withOverride)).toBe(0);
+  });
+
+  it('counts the shared base image set when the variant has no override of its own', () => {
+    const v = makeVariant('ol_variant_1');
+    v.variant = { ...v.variant, defaultImages: ['http://localhost/a.jpg'] };
+    const row = makeWizardRow([v]);
+    row.override = { overrides: { imageUrls: ['https://cdn.example.com/1.jpg', 'https://cdn.example.com/2.jpg'] } };
+    expect(imageCountForVariant(row, v)).toBe(2);
+    expect(imageUrlsForVariant(row, v, false)).toEqual([
+      'https://cdn.example.com/1.jpg',
+      'https://cdn.example.com/2.jpg',
+    ]);
   });
 
   it("counts the variant's resolved default images when it has no override", () => {
@@ -660,6 +768,34 @@ describe('recomputeVariantBlockers', () => {
     );
     expect(blockers).toContain('stock-unknown');
     expect(blockers).not.toContain('no-master-stock');
+  });
+
+  it('should not report a catalogue lookup for an EAN typed after Resolve', () => {
+    const seen: OfferRowValidationInput[] = [];
+    const capture = (input: OfferRowValidationInput): string[] => {
+      seen.push(input);
+      return [];
+    };
+    const typed = makeVariant('ol_variant_1', {
+      override: { overrides: { ean: '9788377585061' } },
+    });
+    const master = makeVariant('ol_variant_2');
+
+    for (const variant of [typed, master]) {
+      recomputeVariantBlockers(
+        makeWizardRow([variant]),
+        variant,
+        CONFIG,
+        new Map(),
+        capture,
+        false,
+        false,
+        { catalogueConsulted: true }
+      );
+    }
+
+    // The lookup answered for the master barcode, not the one typed since.
+    expect(seen.map((input) => input.catalogueConsulted)).toEqual([false, true]);
   });
 
   it('flags an invalid supplied barcode as invalid-barcode, not no-ean (#2240)', () => {
@@ -768,6 +904,149 @@ describe('recomputeVariantBlockers', () => {
     );
 
     expect(blockers).not.toContain(NEEDS_PARAMS);
+  });
+});
+
+describe('recomputeRowBlockers forwards barcode + catalogueConsulted (#4273)', () => {
+  const empikValidate = empikOfferValidation.validateRow;
+
+  function makeRowWithEan(ean: string | null): BulkWizardRow {
+    const variant = makeVariant('ol_variant_1', {
+      variant: { ...makeVariant('ol_variant_1').variant, ean, gtin: null },
+    });
+    return makeWizardRow([variant]);
+  }
+
+  it('returns no-variant when the row has no primary variant', () => {
+    expect(recomputeRowBlockers(makeWizardRow([]), CONFIG, new Map(), empikValidate)).toEqual([
+      'no-variant',
+    ]);
+  });
+
+  it("forwards the row's effective barcode, so a platform EAN check sees it", () => {
+    expect(
+      recomputeRowBlockers(makeRowWithEan('5901234123457'), CONFIG, new Map(), empikValidate)
+    ).not.toContain(EMPIK_MISSING_EAN_BLOCKER);
+    expect(
+      recomputeRowBlockers(makeRowWithEan(null), CONFIG, new Map(), empikValidate)
+    ).toContain(EMPIK_MISSING_EAN_BLOCKER);
+  });
+
+  it('forwards catalogueConsulted, so a card-related chip only fires once a lookup ran', () => {
+    const row = makeRowWithEan('5901234123457');
+
+    const withLookup = recomputeRowBlockers(
+      row,
+      CONFIG,
+      new Map(),
+      empikValidate,
+      false,
+      true // catalogueConsulted
+    );
+    expect(withLookup).toContain(EMPIK_NEW_CARD_NOTICE);
+
+    const withoutLookup = recomputeRowBlockers(
+      row,
+      CONFIG,
+      new Map(),
+      empikValidate,
+      false,
+      false
+    );
+    expect(withoutLookup).not.toContain(EMPIK_NEW_CARD_NOTICE);
+  });
+});
+
+describe('a bundle the destination cannot plan as a set (Empik multipack)', () => {
+  const empikValidate = empikOfferValidation.validateRow;
+  const multipack = makeVariant('ol_variant_1', {
+    overriddenCard: null,
+    resolvedProductCardId: null,
+  });
+  const row: BulkWizardRow = {
+    ...makeWizardRow([multipack]),
+    product: { id: 'prod_1', name: 'P', images: [] } as unknown as BulkWizardRow['product'],
+  };
+  const blockersWith = (context: Parameters<typeof recomputeVariantBlockers>[7]): string[] =>
+    recomputeVariantBlockers(row, multipack, CONFIG, new Map(), empikValidate, false, false, {
+      catalogueConsulted: true,
+      ...context,
+    });
+
+  it('should count the photos of its components, which the offer builder lists it with', () => {
+    expect(
+      blockersWith({ bundleComponentImageCountByVariant: new Map([['ol_variant_1', 1]]) }),
+    ).not.toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  it('should still block when no component has a photo, or the row is not a bundle', () => {
+    expect(
+      blockersWith({ bundleComponentImageCountByVariant: new Map([['ol_variant_1', 0]]) }),
+    ).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+    expect(blockersWith({})).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  it('should keep an emptied images override as a missing photo', () => {
+    const emptied = { ...multipack, override: { overrides: { imageUrls: [] } } };
+    const blockers = recomputeVariantBlockers(
+      { ...row, variants: [emptied] },
+      emptied,
+      CONFIG,
+      new Map(),
+      empikValidate,
+      false,
+      false,
+      { catalogueConsulted: true, bundleComponentImageCountByVariant: new Map([['ol_variant_1', 2]]) },
+    );
+    expect(blockers).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  describe('pack quantity (#4631)', () => {
+    const inCategory = { ...multipack, resolvedCategoryId: 'cat-1' };
+    const blockersFor = (packed: boolean, required: boolean): string[] =>
+      recomputeVariantBlockers(
+        { ...row, resolvedCategoryId: 'cat-1', variants: [inCategory] },
+        inCategory,
+        CONFIG,
+        new Map([['cat-1', required ? ['2039'] : []]]),
+        empikValidate,
+        false,
+        false,
+        {
+          catalogueConsulted: true,
+          schemaByCategory: new Map([
+            [
+              'cat-1',
+              [
+                {
+                  id: '2039',
+                  name: 'Liczba sztuk w opakowaniu',
+                  type: 'integer' as const,
+                  required,
+                  restrictions: {},
+                },
+              ],
+            ],
+          ]),
+          ...(packed
+            ? {
+                packQuantityByVariant: new Map([
+                  ['ol_variant_1', { id: '2039', values: ['6'], section: 'product' as const }],
+                ]),
+              }
+            : {}),
+        },
+      );
+
+    it('should warn about an empty value on a set or a plain product', () => {
+      expect(blockersFor(false, false)).toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+    });
+
+    it('should not ask for it on a multipack, even when the category requires it', () => {
+      expect(blockersFor(true, false)).not.toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
+      expect(blockersFor(true, true)).not.toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+      expect(blockersFor(false, true)).toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+    });
   });
 });
 
@@ -1013,7 +1292,7 @@ describe('siblingStockBlockers (#3851)', () => {
 });
 
 // ── Attribute rule preview (#3995) ───────────────────────────────────────────
-import { projectedFor } from './bulk-policy';
+import { projectedFor, projectionStateFor } from './bulk-policy';
 
 describe('attribute rule preview and the required-parameter check (#3995)', () => {
   const cardless = (id: string, over: Partial<BulkVariantRow> = {}): BulkVariantRow =>
@@ -1102,6 +1381,67 @@ describe('attribute rule preview and the required-parameter check (#3995)', () =
       ]),
     });
     expect(blockers).toContain(NEEDS_PARAMS);
+  });
+
+  describe('a preview that has not answered (#4629)', () => {
+    const filled = new Map([
+      [
+        'v1',
+        {
+          categoryId: 'cat-1',
+          parameters: [
+            { id: 'rozmiar', valuesIds: ['m'], section: 'product' as const },
+            { id: 'kolor', valuesIds: ['black'], section: 'product' as const },
+          ],
+        },
+      ],
+    ]);
+    const blockersFor = (context: Parameters<typeof recomputeVariantBlockers>[7]): string[] => {
+      const variant = cardless('v1');
+      return recomputeVariantBlockers(
+        makeWizardRow([variant]),
+        variant,
+        CONFIG,
+        required,
+        allegroValidate,
+        false,
+        false,
+        context,
+      );
+    };
+
+    it('should not show needs-product-parameters while the preview is pending', () => {
+      const blockers = blockersFor({ projectionPendingVariantIds: new Set(['v1']) });
+      expect(blockers).not.toContain(NEEDS_PARAMS);
+      expect(blockers).not.toContain('params-not-checked');
+    });
+
+    it('should show params-not-checked instead of needs-product-parameters when the preview failed', () => {
+      const blockers = blockersFor({ projectionFailedVariantIds: new Set(['v1']) });
+      expect(blockers).not.toContain(NEEDS_PARAMS);
+      expect(blockers).toContain('params-not-checked');
+    });
+
+    it('should clear the flag once the answer fills every required parameter', () => {
+      expect(blockersFor({ projectedByVariant: filled })).not.toContain(NEEDS_PARAMS);
+    });
+
+    it('should show the flag once the answer leaves a required parameter empty', () => {
+      expect(
+        blockersFor({ projectedByVariant: new Map([['v1', { categoryId: 'cat-1', parameters: [] }]]) }),
+      ).toContain(NEEDS_PARAMS);
+    });
+
+    it('projectionStateFor should report pending before failed, and nothing without a category', () => {
+      const context = {
+        projectionPendingVariantIds: new Set(['v1']),
+        projectionFailedVariantIds: new Set(['v1', 'v2']),
+      };
+      expect(projectionStateFor(context, 'v1', 'cat-1')).toBe('pending');
+      expect(projectionStateFor(context, 'v2', 'cat-1')).toBe('failed');
+      expect(projectionStateFor(context, 'v3', 'cat-1')).toBeUndefined();
+      expect(projectionStateFor(context, 'v1', null)).toBeUndefined();
+    });
   });
 
   it('projectedFor should answer only for the category the variant submits under', () => {
@@ -1309,5 +1649,25 @@ describe('variantMissingParameterNames (#4456)', () => {
     expect(
       variantMissingParameterNames(row, variant, { schemaByCategory: new Map([['cat-1', schema]]) }, undefined),
     ).toBeUndefined();
+  });
+});
+
+describe('descriptionPresentFor', () => {
+  const row = (description: string | null, override?: string | null): BulkWizardRow =>
+    ({
+      product: { description },
+      override: override === undefined ? {} : { overrides: { description: override } },
+    }) as unknown as BulkWizardRow;
+
+  it('should read the override first, a cleared one as none, then the master description', () => {
+    const noAi = { generateDescription: false };
+    expect(descriptionPresentFor(row('<p>Opis</p>'), null, noAi)).toBe(true);
+    expect(descriptionPresentFor(row('<p> </p>'), null, noAi)).toBe(false);
+    expect(descriptionPresentFor(row('Opis', null), null, noAi)).toBe(false);
+    expect(descriptionPresentFor(row(null, 'Nowy opis'), null, noAi)).toBe(true);
+  });
+
+  it('should count a description AI writes for the batch', () => {
+    expect(descriptionPresentFor(row(null), null, { generateDescription: true })).toBe(true);
   });
 });

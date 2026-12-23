@@ -873,7 +873,9 @@ export class BulkListingSubmitService implements IBulkListingSubmitService {
    * `unpositioned` names the variants with no live inventory position (#3851):
    * the read zero-fills them as a known 0, which is right for propagation, so
    * it stays in the map; a publishing caller that must tell "the master says 0"
-   * from "the stock sync has not reached it" reads this set.
+   * from "the stock sync has not reached it" reads this set. A bundle is never
+   * unpositioned: it has no positions of its own and its stock is computed
+   * from its components (#3931).
    */
   private async resolveMasterStock(
     variantIds: string[]
@@ -889,7 +891,9 @@ export class BulkListingSubmitService implements IBulkListingSubmitService {
           .map((row) => [row.productVariantId, row.availableToPromise])
       ),
       unpositioned: new Set(
-        rows.filter((row) => row.positionCount === 0).map((row) => row.productVariantId)
+        rows
+          .filter((row) => row.positionCount === 0 && row.composedFromComponents !== true)
+          .map((row) => row.productVariantId)
       ),
     };
   }
