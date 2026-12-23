@@ -9,6 +9,7 @@
  * @module libs/integrations/dpd-polska/src/infrastructure/http
  */
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { DpdNetworkException } from '../../../domain/exceptions/dpd-network.exception';
 import { DpdUnauthorizedException } from '../../../domain/exceptions/dpd-unauthorized.exception';
 import { DpdPackageSoapClient } from '../dpd-package-soap-client';
@@ -84,6 +85,24 @@ describe('DpdPackageSoapClient', () => {
     fetchMock.mockResolvedValue(reply('<html>Bad gateway</html>', 502));
 
     await expect(client.packagesPickupCall({ operationType: 'INSERT' })).rejects.toBeInstanceOf(DpdNetworkException);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should pass a rate-limit wait error through unchanged when a pickup call never left the queue', async () => {
+    const notSent = new RateLimitAbortedError();
+    fetchMock.mockRejectedValue(notSent);
+
+    await expect(client.packagesPickupCall({ operationType: 'INSERT' })).rejects.toBe(notSent);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should pass a rate-limit wait error through unchanged when an availability read never left the queue', async () => {
+    const notSent = new RateLimitAbortedError();
+    fetchMock.mockRejectedValue(notSent);
+
+    await expect(
+      client.getCourierOrderAvailability({ countryCode: 'PL', zipCode: '02274' }),
+    ).rejects.toBe(notSent);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
