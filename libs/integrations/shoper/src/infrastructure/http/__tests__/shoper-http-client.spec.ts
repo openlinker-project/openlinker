@@ -1,3 +1,4 @@
+import { isRequestNotSentError } from '@openlinker/shared/http';
 import { RateLimitAbortedError, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
 
 import { ShoperApiError } from '../../../domain/exceptions/shoper-api.error';
@@ -251,6 +252,31 @@ describe('ShoperHttpClient', () => {
     const fetchImpl = jest.fn().mockRejectedValue(error);
 
     await expect(build(fetchImpl).get('/products')).rejects.toBe(error);
+  });
+
+  it.each([
+    ['a rate-limit queue timeout', new RateLimitTimeoutError(30_000)],
+    ['an aborted rate-limit wait', new RateLimitAbortedError()],
+  ])('should mark %s as not sent, so a stock write is safe to send again', async (_l, error) => {
+    const fetchImpl = jest.fn().mockRejectedValue(error);
+
+    const thrown: unknown = await build(fetchImpl)
+      .put('/product-stocks/181', { stock: 5 })
+      .catch((e: unknown) => e);
+
+    expect(thrown).toBe(error);
+    expect(isRequestNotSentError(thrown)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not mark a request that timed out on the wire as not sent', async () => {
+    const fetchImpl = jest.fn().mockRejectedValue(new Error('ECONNRESET'));
+
+    const thrown: unknown = await build(fetchImpl)
+      .put('/product-stocks/181', { stock: 5 })
+      .catch((e: unknown) => e);
+
+    expect(isRequestNotSentError(thrown)).toBe(false);
   });
 
   it('should still wrap an ordinary transport failure as ShoperNetworkError', async () => {
