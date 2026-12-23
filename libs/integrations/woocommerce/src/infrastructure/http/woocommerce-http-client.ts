@@ -27,6 +27,7 @@
  * @module libs/integrations/woocommerce/src/infrastructure/http
  */
 import type { RetryConfig } from './woocommerce-http-client.types';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import type { IWooCommerceHttpClient, WooCommerceRequestOptions } from './woocommerce-http-client.interface';
 import {
   clearRequestNotSent,
@@ -261,7 +262,8 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
           err instanceof WooCommerceMissingPermissionException ||
           err instanceof WooCommerceHttpResponseException ||
           err instanceof WooCommerceNetworkException ||
-          err instanceof WooCommerceAmbiguousWriteException
+          err instanceof WooCommerceAmbiguousWriteException ||
+          isRateLimitWaitError(err)
         ) {
           throw err;
         }

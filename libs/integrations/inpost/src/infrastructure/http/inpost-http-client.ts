@@ -23,6 +23,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@openlinker/shared/logging';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import type { FetchLike } from '@openlinker/shared/http';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import type { ShipXErrorBody } from '../../domain/types/inpost-shipx.types';
@@ -179,6 +180,9 @@ export class InpostHttpClient implements IInpostHttpClient {
         signal: controller.signal,
       });
     } catch (error) {
+      if (isRateLimitWaitError(error)) {
+        throw error;
+      }
       const message = `ShipX network error: ${(error as Error).message}`;
       // A committed-but-lost response is indistinguishable from a real
       // failure here, so a non-idempotent call (an unmarked POST) must not

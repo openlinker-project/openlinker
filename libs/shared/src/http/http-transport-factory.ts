@@ -5,7 +5,10 @@
  * transport so every call acquires a rate-limit slot first and releases it
  * in a `finally`. A `429`/`503` response's `Retry-After` header feeds back
  * into the limiter's pacing — this is a pass-through wrapper, not a retry
- * engine, so the response itself is returned to the caller unmodified.
+ * engine, so the response itself is returned to the caller unmodified. When
+ * the header is missing or unparseable the bucket pauses for a doubling
+ * interval instead ({@link ThrottleStreak}, #4608): Shoper and common WAF/CDN
+ * limits send no header, and requests that keep coming can prolong the block.
  *
  * `replicas` (optional constructor dep, divides the policy — #1810) is kept
  * for callers that still want static division, but the DI wiring
@@ -40,6 +43,7 @@
  *
  * @module libs/shared/src/http
  */
+import { Logger } from '../logging';
 import type { RateLimiterRegistry } from '../rate-limit';
 import {
   getCurrentPriority,
@@ -54,6 +58,7 @@ import type {
   HttpTransportFactoryPort,
   RateLimitedConnection,
 } from './http-transport-factory.port';
+import { ThrottleStreak } from './throttle-streak';
 
 export interface HttpTransportFactoryDeps {
   registry: RateLimiterRegistry;
@@ -135,6 +140,9 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
   private readonly sharedCacheKeys = new Map<string, Set<string>>();
   /** Connection ids drawing from each shared bucket, so the last one out evicts it. */
   private readonly sharedBucketUsers = new Map<string, Set<string>>();
+  /** Keyed like the registry: the shared bucket key, else the connection id. */
+  private readonly throttleStreaks = new Map<string, ThrottleStreak>();
+  private readonly logger = new Logger(HttpTransportFactory.name);
   private readonly replicas: number;
   private readonly baseFetch: FetchLike;
   private readonly registry: RateLimiterRegistry;
@@ -202,7 +210,8 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
           ? configured ?? bucketDefault ?? {}
           : tightenRateLimit(bucketDefault, configured);
       const policy = dividePolicy(rawPolicy, this.replicas);
-      const limiter = this.registry.get(sharedBucketKey ?? connectionRef.current.id, policy);
+      const limiterKey = sharedBucketKey ?? connectionRef.current.id;
+      const limiter = this.registry.get(limiterKey, policy);
       const priority = getCurrentPriority();
       const requestSignal = init?.signal ?? undefined;
       const waitSignal = combineAbortSignals(getCurrentRateLimitSignal(), requestSignal);
@@ -221,12 +230,24 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
         throw new RateLimitAbortedError();
       }
       try {
+        const throttleStreak = this.throttleStreakFor(limiterKey);
+        const marker = throttleStreak.beginRequest();
         const response = await this.baseFetch(input, init);
         if (response.status === 429 || response.status === 503) {
           const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
           if (retryAfterMs !== null) {
             limiter.noteRetryAfter(retryAfterMs);
+          } else {
+            const pause = throttleStreak.noteThrottled(marker);
+            if (pause !== null) {
+              limiter.noteRetryAfter(pause.pauseMs);
+              this.logger.warn(
+                `outbound_throttled_without_retry_after bucket=${limiterKey} status=${response.status} streak=${pause.streak} pauseMs=${pause.pauseMs}`
+              );
+            }
           }
+        } else {
+          throttleStreak.noteAnswered(marker);
         }
         return response;
       } finally {
@@ -242,11 +263,20 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
     return fetchImpl;
   }
 
+  private throttleStreakFor(limiterKey: string): ThrottleStreak {
+    const existing = this.throttleStreaks.get(limiterKey);
+    if (existing) return existing;
+    const created = new ThrottleStreak();
+    this.throttleStreaks.set(limiterKey, created);
+    return created;
+  }
+
   evict(connectionId: string): void {
     this.cache.delete(connectionId);
     this.connectionRefs.delete(connectionId);
     this.bucketDefaults.delete(connectionId);
     this.registry.evict(connectionId);
+    this.throttleStreaks.delete(connectionId);
 
     for (const cacheKey of this.sharedCacheKeys.get(connectionId) ?? []) {
       this.cache.delete(cacheKey);
@@ -262,6 +292,7 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
       if (users.size === 0) {
         this.sharedBucketUsers.delete(bucketKey);
         this.registry.evict(bucketKey);
+        this.throttleStreaks.delete(bucketKey);
       }
     }
   }

@@ -9,6 +9,7 @@
  * @module libs/integrations/dhl-parcel/src/infrastructure/http/__tests__
  */
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { loadFixture } from '../../../__tests__/fixtures/load-fixture';
 import { DhlAmbiguousWriteException } from '../../../domain/exceptions/dhl-ambiguous-write.exception';
 import { DhlNetworkException } from '../../../domain/exceptions/dhl-network.exception';
@@ -223,6 +224,15 @@ describe('DhlSoapClient', () => {
       expect(result.item[0].result).toBe('true');
     },
   );
+
+  it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+    const { client, fetchMock } = makeClient();
+    const notSent = new RateLimitAbortedError();
+    fetchMock.mockRejectedValue(notSent);
+
+    await expect(client.call('createShipments', '')).rejects.toBe(notSent);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
   it('should retry an idempotent call after a transport failure', async () => {
     const { client, fetchMock } = makeClient();
