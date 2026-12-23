@@ -65,6 +65,12 @@ export interface ProductRepositoryPort {
   findByIds(ids: string[]): Promise<Product[]>;
 
   /**
+   * Which of these ids have a product row, in one id-only query. Empty input
+   * returns an empty set without a storage round-trip.
+   */
+  findExistingIds(ids: readonly string[]): Promise<Set<string>>;
+
+  /**
    * Find products matching filters with offset pagination.
    *
    * `sort` is optional; omitting it preserves the historical default

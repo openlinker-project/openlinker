@@ -170,6 +170,10 @@ export class ProductsService implements IProductsService {
     return this.productRepository.findByIds(ids);
   }
 
+  async getExistingProductIds(ids: readonly string[]): Promise<Set<string>> {
+    return this.productRepository.findExistingIds(ids);
+  }
+
   async getVariant(id: string): Promise<ProductVariant | null> {
     return this.variantRepository.findById(id);
   }
