@@ -31,9 +31,9 @@ export class DestinationAddressMappingOrmEntity {
   @Column({ type: 'varchar' })
   destinationAddressId!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

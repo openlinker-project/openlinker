@@ -34,9 +34,9 @@ export class OrderStateMappingOrmEntity {
   @Column({ type: 'varchar', length: 50, name: 'external_state_id' })
   externalStateId!: string;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt!: Date;
 }

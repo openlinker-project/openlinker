@@ -104,6 +104,6 @@ export class OrderLineItemOrmEntity {
   @Column({ type: 'varchar', length: 16, default: 'not-recorded' })
   costState!: 'recorded' | 'not-recorded';
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }

@@ -23,7 +23,7 @@ export class BulkBatchAdvancementOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   offerCreationRecordId!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   advancedAt!: Date;
 
   /**

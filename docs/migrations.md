@@ -428,6 +428,7 @@ Both already-migrated and fresh databases then converge on a plain `migration:ru
 5. **Document complex migrations** with inline comments
 6. **Use transactions** for data migrations (TypeORM does this by default)
 7. **Backup database** before running migrations in production
+8. **Date columns are `timestamptz`** (#4630). Write `@CreateDateColumn({ type: 'timestamptz' })`, `@UpdateDateColumn({ type: 'timestamptz' })` and `@Column({ type: 'timestamptz' })`, and `TIMESTAMP WITH TIME ZONE` in the migration. Never use a bare `@CreateDateColumn()` / `@UpdateDateColumn()`, `type: 'timestamp'`, or a `Date` column without a type: each becomes `timestamp without time zone`, which node-postgres reads as local time of the Node process, so an API process outside UTC shows database-filled times shifted by its offset. `scripts/check-date-columns.mjs` (in `pnpm check:invariants`) fails the build on a new one.
 
 ---
 

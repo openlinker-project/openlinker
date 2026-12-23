@@ -18,6 +18,6 @@ export class MiraklSentLineRefundOrmEntity {
   @PrimaryColumn({ type: 'varchar', primaryKeyConstraintName: 'PK_mirakl_sent_line_refunds' })
   lineRefundId!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }

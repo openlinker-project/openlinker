@@ -85,9 +85,9 @@ export class OfferCreationRecordOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   classificationReport!: SmartClassificationReport | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

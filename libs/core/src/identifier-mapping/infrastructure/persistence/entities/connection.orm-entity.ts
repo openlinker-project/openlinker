@@ -46,10 +46,10 @@ export class ConnectionOrmEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   enabledCapabilities!: string[];
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }
 

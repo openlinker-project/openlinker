@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Declare every date column as timestamptz
+
+**Context**: #4630. The bulk batch progress page showed "Submitted 1h ago" for a batch submitted seconds earlier.
+
+**Problem**: a bare `@CreateDateColumn()` creates `timestamp without time zone`. Postgres filled it with `now()` in the session time zone (UTC), and node-postgres read it back as local time of the Node process (CET on a developer host). A container running Node in UTC hides the defect, so it survived until someone ran the API on a host.
+
+**Rule**: declare every date column with `type: 'timestamptz'`. `scripts/check-date-columns.mjs` fails the build on a bare date decorator, `type: 'timestamp'` or an untyped `Date` column. See `docs/migrations.md` § Best Practices.
+
+**Applies to**: every `*.orm-entity.ts` and every migration that adds a date column.
+
+**Source**: #4630
+
 ## Never feed an unanswered query into a check as an empty answer
 
 **Context**: #4629. The bulk offer wizard reads the attribute rule preview to decide whether required card parameters are filled.

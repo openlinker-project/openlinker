@@ -28,9 +28,9 @@ export class MiraklRefundAttemptOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   providerRefundId!: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }
