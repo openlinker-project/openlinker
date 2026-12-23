@@ -9,7 +9,6 @@
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import type { MiraklRequestOptions } from '../../http/mirakl-http-client.types';
-import { empikOperatorProfile } from '../../../operators/empik.profile';
 import {
   MAX_DICTIONARY_VALUES,
   MiraklCatalog,
@@ -298,52 +297,6 @@ describe('MiraklCatalog.fetchCategoryParameters duplicates', () => {
     const parameters = await catalog(get).fetchCategoryParameters({ categoryId: '8-853-1' });
 
     expect(parameters).toEqual([expect.objectContaining({ id: 'PELNY_TYTUL', required: true })]);
-  });
-});
-
-describe('MiraklCatalog.fetchCategoryParameters operator requirements', () => {
-  const codes = {
-    ...empikOperatorProfile.cardAttributes,
-    requiredByHierarchy: { '21-20-1': ['2138', 'ADSC'] },
-  };
-  // PM11 on Empik staging for "Aparaty kompaktowe" (21-20-1-3): both
-  // attributes OPTIONAL at every level, yet Empik refuses a card without them.
-  const attributes = [
-    { code: '2138', label: 'Optyka', type: 'TEXT', hierarchy_code: '21-20-1', required: false, requirement_level: 'OPTIONAL' },
-    { code: 'ADSC', label: 'Złącza połączeniowe', type: 'TEXT', hierarchy_code: '21-20-1', required: false },
-    { code: 'ADSC', label: 'Złącza połączeniowe', type: 'TEXT', hierarchy_code: '21-20-1-3', required: false },
-    { code: '2140', label: 'Parametry fizyczne', type: 'TEXT', hierarchy_code: '21-20-1', required: false },
-  ];
-
-  it('should mark as required the attributes the profile requires at the level PM11 declares them', async () => {
-    const get = jest.fn().mockResolvedValue({ status: 200, data: { attributes } });
-
-    const parameters = await new MiraklCatalog(
-      'conn-1',
-      { get } as unknown as IMiraklHttpClient,
-      codes
-    ).fetchCategoryParameters({ categoryId: '21-20-1-3' });
-
-    expect(parameters.map((parameter) => [parameter.id, parameter.required])).toEqual([
-      ['2138', true],
-      ['ADSC', true],
-      ['2140', false],
-    ]);
-  });
-
-  it('should keep PM11\'s answer for an attribute declared at another level', async () => {
-    const get = jest.fn().mockResolvedValue({
-      status: 200,
-      data: { attributes: [{ ...attributes[0], hierarchy_code: '16-32' }] },
-    });
-
-    const parameters = await new MiraklCatalog(
-      'conn-1',
-      { get } as unknown as IMiraklHttpClient,
-      codes
-    ).fetchCategoryParameters({ categoryId: '16-32-3-29' });
-
-    expect(parameters).toEqual([expect.objectContaining({ id: '2138', required: false })]);
   });
 });
 

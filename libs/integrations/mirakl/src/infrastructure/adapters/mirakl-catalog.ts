@@ -163,19 +163,15 @@ export class MiraklCatalog {
     const { lists, longCodes } = await this.readValueLists(attributes, fullListsFor);
     // PM11 lists an attribute once per hierarchy level that declares it (seen
     // on staging: the title three times). One parameter per code, required if
-    // any level requires it, or if the profile knows the operator requires it
-    // at that level although PM11 says optional.
+    // any level requires it.
     const byCode = new Map<string, CategoryParameter>();
     for (const attribute of attributes) {
-      const mapped = mapMiraklAttribute(
+      const parameter = mapMiraklAttribute(
         attribute,
         attribute.values_list ? lists.get(attribute.values_list) : undefined,
         { valueSearch: Boolean(attribute.values_list && longCodes.has(attribute.values_list)) }
       );
-      if (!mapped) continue;
-      const parameter = this.isRequiredByOperator(attribute)
-        ? { ...mapped, required: true }
-        : mapped;
+      if (!parameter) continue;
       const seen = byCode.get(parameter.id);
       byCode.set(
         parameter.id,
@@ -220,14 +216,6 @@ export class MiraklCatalog {
     }
     const { list } = await this.readValueList(listCode, false);
     return searchMiraklValueList(list?.values ?? [], input.query, input.limit);
-  }
-
-  private isRequiredByOperator(attribute: MiraklProductAttribute): boolean {
-    const byHierarchy = this.cardAttributes?.requiredByHierarchy;
-    if (!byHierarchy || !attribute.code) {
-      return false;
-    }
-    return (byHierarchy[attribute.hierarchy_code ?? ''] ?? []).includes(attribute.code);
   }
 
   async resolveCategoriesForBatchByEan(

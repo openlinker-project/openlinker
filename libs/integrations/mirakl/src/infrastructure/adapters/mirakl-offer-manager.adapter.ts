@@ -71,6 +71,7 @@ import {
 import type { MiraklOfferWrite } from '../../domain/entities/mirakl-offer-write.entity';
 import { MiraklConfigException } from '../../domain/exceptions/mirakl-config.exception';
 import { MiraklUnsupportedFieldException } from '../../domain/exceptions/mirakl-unsupported-field.exception';
+import { describeMiraklCardRefusal } from '../../domain/policies/mirakl-card-refusal.policy';
 import { mapMiraklInactivityReasons } from '../../domain/policies/mirakl-inactivity-reason.policy';
 import { pickMiraklBarcode } from '../../domain/policies/mirakl-offer-reference.policy';
 import {
@@ -381,7 +382,13 @@ export class MiraklOfferManagerAdapter
       return null;
     }
     if (card.status === 'failed') {
-      return refused(card.error ?? `${this.brand} refused the product card`);
+      return {
+        publicationStatus: 'inactive',
+        validationErrors: describeMiraklCardRefusal(
+          card.error ?? `${this.brand} refused the product card`,
+          this.brand
+        ),
+      };
     }
     return { publicationStatus: 'activating', validationErrors: [], awaitingMarketplaceReview: true };
   }

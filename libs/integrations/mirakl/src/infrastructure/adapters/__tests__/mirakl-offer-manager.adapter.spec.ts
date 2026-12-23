@@ -331,6 +331,20 @@ describe('status of an offer whose card OpenLinker is creating (#4278, part 2)',
     expect(result.validationErrors).toEqual([expect.objectContaining({ message: 'Brak zdjęcia' })]);
   });
 
+  it('should name the attribute a refused card was missing', async () => {
+    const result = await withCard({
+      status: 'failed',
+      error: 'MCM-04000|422:["Pamięć wewnętrzna: Podanie wartości jest wymagane"]',
+    }).getOfferStatus('OL-1');
+
+    expect(result.validationErrors).toEqual([
+      {
+        code: 'MIRAKL_CARD_ATTRIBUTE_REQUIRED',
+        message: 'Empik needs "Pamięć wewnętrzna" to create the product card.',
+      },
+    ]);
+  });
+
   it('should still report a missing offer when no card was ever requested', async () => {
     await expect(withCard(null).getOfferStatus('OL-1')).rejects.toBeInstanceOf(
       OfferNotFoundOnMarketplaceException

@@ -167,12 +167,14 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
     `empik:card-missing-parameters`, plus the advisory `empik:new-card`. An
     EAN typed in the row editor after Resolving is looked up again (P31), so
     these checks apply to it too.
-  - Empik validates some attributes outside PM11: PM11 on staging reports
-    `Optyka` and `Złącza połączeniowe` OPTIONAL in "Aparaty kompaktowe", yet
-    Empik refuses a card without them (MCM-04000). The profile lists such
-    attributes per declaring hierarchy (`cardAttributes.requiredByHierarchy`),
-    and they are read as required. PM11's `requirement_level: REQUIRED` counts
-    as required too.
+  - An attribute is required when PM11 says so (`required` or
+    `requirement_level: REQUIRED`). Empik validates some attributes outside
+    PM11: PM11 on staging reports `Optyka` in "Aparaty kompaktowe" and
+    `Pamięć wewnętrzna` in "Smartfony" OPTIONAL, yet the card import refuses a
+    card without them (MCM-04000). The wizard cannot block such a card. The
+    refused card reads `Empik needs "<attribute>" to create the product card.`,
+    one error per missing attribute, so the operator fills it and lists the
+    product again.
   - The create answers `validating`. While the card is queued or reviewed the
     status read answers `activating` with `awaitingMarketplaceReview`, so the
     creation poller keeps waiting (every 15 minutes, up to 48 hours) instead

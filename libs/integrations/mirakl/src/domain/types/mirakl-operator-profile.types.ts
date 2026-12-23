@@ -85,11 +85,4 @@ export interface MiraklCardAttributeCodes {
   readonly bundle: string;
   /** Integer: units of one product in the pack (a multipack). */
   readonly packQuantity: string;
-  /**
-   * Attributes the operator requires although PM11 reports them optional,
-   * keyed by the hierarchy code PM11 declares them at. Such an attribute is
-   * required in every category under that hierarchy. Empik validates some
-   * attributes outside PM11 and refuses a card without them (MCM-04000).
-   */
-  readonly requiredByHierarchy?: Readonly<Record<string, readonly string[]>>;
 }
