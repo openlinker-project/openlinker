@@ -3,6 +3,7 @@
  *
  * @module libs/shared/src/http
  */
+import { Logger } from '../../logging';
 import { HttpTransportFactory } from '../http-transport-factory';
 import {
   createRateLimiterRegistry,
@@ -114,6 +115,216 @@ describe('HttpTransportFactory', () => {
     });
     await Promise.resolve();
     expect(resolved).toBe(false);
+  });
+
+  describe('a throttling answer without a usable Retry-After (#4608)', () => {
+    const SECOND = 1_000;
+    const MINUTE = 60 * SECOND;
+    const connection = { id: 'conn-1' };
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    /** A registry whose limiters record the pauses they are given and never wait. */
+    function recordingRegistry(): { registry: RateLimiterRegistry; pauses: number[] } {
+      const pauses: number[] = [];
+      const limiter: RateLimiterPort = {
+        acquire: jest.fn().mockResolvedValue(jest.fn()),
+        noteRetryAfter: (delayMs) => pauses.push(delayMs),
+        getStatus: jest.fn(),
+      };
+      return {
+        pauses,
+        registry: {
+          get: () => limiter,
+          getStatus: () => null,
+          evict: jest.fn(),
+          clear: jest.fn(),
+        },
+      };
+    }
+
+    function answering(...answers: Response[]): jest.Mock {
+      const fetchImpl = jest.fn();
+      for (const answer of answers) fetchImpl.mockResolvedValueOnce(answer);
+      return fetchImpl;
+    }
+
+    const answer = (status: number, headers?: Record<string, string>): Response =>
+      new Response(null, { status, headers });
+
+    it.each([429, 503])(
+      'should pause the bucket for 30 s when a %i has no header',
+      async (status) => {
+        const { registry: recording, pauses } = recordingRegistry();
+        const factory = new HttpTransportFactory({
+          registry: recording,
+          fetchImpl: answering(answer(status)),
+        });
+
+        const result = await factory.forConnection(connection)('https://shop');
+
+        expect(result.status).toBe(status);
+        expect(pauses).toEqual([30 * SECOND]);
+      }
+    );
+
+    it('should hold the next request back when the real limiter is paused', async () => {
+      const fetchImpl = answering(answer(429), answer(200));
+      const factory = new HttpTransportFactory({ registry, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+      await boundFetch('https://shop');
+
+      const controller = new AbortController();
+      const next = boundFetch('https://shop', { signal: controller.signal });
+      const settled = next.catch((error: unknown) => error);
+      await waitFor(() => registry.getStatus('conn-1')?.queued === 1);
+
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+      controller.abort();
+      expect(await settled).toBeInstanceOf(RateLimitAbortedError);
+    });
+
+    it('should pause when the header cannot be parsed', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = answering(answer(429, { 'Retry-After': 'soon' }));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+      await factory.forConnection(connection)('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND]);
+    });
+
+    it('should double the pause up to 15 min when the remote keeps throttling', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+
+      for (let i = 0; i < 7; i += 1) await boundFetch('https://shop');
+
+      expect(pauses).toEqual([
+        30 * SECOND,
+        1 * MINUTE,
+        2 * MINUTE,
+        4 * MINUTE,
+        8 * MINUTE,
+        15 * MINUTE,
+        15 * MINUTE,
+      ]);
+    });
+
+    it('should start again from 30 s when a non-throttled answer came in between', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = answering(answer(429), answer(429), answer(404), answer(429));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+
+      for (let i = 0; i < 4; i += 1) await boundFetch('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND, 1 * MINUTE, 30 * SECOND]);
+    });
+
+    it('should use the header alone when the remote sends one', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = answering(answer(429, { 'Retry-After': '5' }));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+      await factory.forConnection(connection)('https://shop');
+
+      expect(pauses).toEqual([5 * SECOND]);
+    });
+
+    it('should count one burst once when requests already in flight are all throttled', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+
+      await Promise.all([1, 2, 3, 4, 5].map(() => boundFetch('https://shop')));
+
+      expect(pauses).toEqual([30 * SECOND]);
+    });
+
+    it('should keep the streak when a request sent before the throttle succeeds late', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      let answerSlow: (response: Response) => void = () => undefined;
+      const slow = new Promise<Response>((resolve) => {
+        answerSlow = resolve;
+      });
+      const fetchImpl = jest
+        .fn()
+        .mockReturnValueOnce(slow)
+        .mockResolvedValueOnce(answer(429))
+        .mockResolvedValueOnce(answer(429));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+
+      const early = boundFetch('https://shop/slow');
+      await waitFor(() => fetchImpl.mock.calls.length === 1);
+      await boundFetch('https://shop');
+      answerSlow(answer(200));
+      await early;
+      await boundFetch('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND, 1 * MINUTE]);
+    });
+
+    it('should share the streak between connections that name one bucket', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const options = { bucketKey: 'shop-a' };
+
+      await factory.forConnection({ id: 'conn-1' }, undefined, options)('https://shop');
+      await factory.forConnection({ id: 'conn-2' }, undefined, options)('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND, 1 * MINUTE]);
+    });
+
+    it('should keep separate streaks for separate connections', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+      await factory.forConnection({ id: 'conn-1' })('https://shop-1');
+      await factory.forConnection({ id: 'conn-2' })('https://shop-2');
+
+      expect(pauses).toEqual([30 * SECOND, 30 * SECOND]);
+    });
+
+    it('should forget the streak when the connection is evicted', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+      await factory.forConnection(connection)('https://shop');
+      factory.evict(connection.id);
+      await factory.forConnection(connection)('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND, 30 * SECOND]);
+    });
+
+    it('should log the bucket, streak and pause when it pauses on its own', async () => {
+      const { registry: recording } = recordingRegistry();
+      const factory = new HttpTransportFactory({
+        registry: recording,
+        fetchImpl: answering(answer(429)),
+      });
+
+      await factory.forConnection(connection)('https://shop');
+
+      expect(warn).toHaveBeenCalledWith(
+        'outbound_throttled_without_retry_after bucket=conn-1 status=429 streak=1 pauseMs=30000'
+      );
+    });
   });
 
   it('treats an absent config.rateLimit as unlimited', async () => {

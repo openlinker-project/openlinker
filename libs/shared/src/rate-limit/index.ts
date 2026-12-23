@@ -16,7 +16,11 @@ export type {
   RateLimitStatus,
 } from './rate-limiter.types';
 export { RateLimitPriorityValues } from './rate-limiter.types';
-export { RateLimitTimeoutError, RateLimitAbortedError } from './rate-limiter.errors';
+export {
+  RateLimitTimeoutError,
+  RateLimitAbortedError,
+  isRateLimitWaitError,
+} from './rate-limiter.errors';
 export type { RateLimiterPort } from './rate-limiter.port';
 export { RateLimiter, MAX_TOTAL_WAIT_MS } from './rate-limiter';
 export { tightenRateLimit } from './rate-limit-policy';

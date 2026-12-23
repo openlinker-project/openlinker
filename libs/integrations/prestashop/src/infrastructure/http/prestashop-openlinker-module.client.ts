@@ -25,6 +25,7 @@
 import { createHmac } from 'crypto';
 
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import type { FetchLike } from '@openlinker/shared/http';
 import type { WebhookSecretProviderPort } from '@openlinker/core/integrations';
 
@@ -450,6 +451,9 @@ export class PrestashopOpenLinkerModuleClient
         body,
       });
     } catch (err) {
+      if (isRateLimitWaitError(err)) {
+        throw err;
+      }
       // Network-level failure (DNS, connection refused, TLS, abort).
       throw new PrestashopOlModuleException(
         this.connectionId,

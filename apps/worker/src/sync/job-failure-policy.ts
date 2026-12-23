@@ -16,7 +16,7 @@ import type {
 } from '@openlinker/core/sync';
 import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
 import { OfferCreationInvariantException } from '@openlinker/core/listings';
-import { RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
+import { RateLimitAbortedError, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
 
 export const RETRY_BASE_DELAY_SECONDS = 30;
 export const RETRY_MAX_DELAY_SECONDS = 6 * 60 * 60;
@@ -68,6 +68,16 @@ export function resolveFailureDeferral(
     return {
       delaySeconds: CONTENDED_WRITE_DEFERRAL_SECONDS,
       reason: 'Write contended by a peer',
+    };
+  }
+  // The request timed out in OpenLinker's own queue and was never sent, for
+  // example behind a paused bucket. Deferred under the budget, unlike
+  // `RateLimitTimeoutError`: a client whose timeout is always shorter than its
+  // queue must still be able to reach `dead`.
+  if (cause instanceof RateLimitAbortedError) {
+    return {
+      delaySeconds: RATE_LIMIT_TIMEOUT_REQUEUE_DELAY_SECONDS,
+      reason: 'Request cancelled while queued for a rate-limit slot',
     };
   }
   return registries.retry.resolveRetryDeferral(cause);

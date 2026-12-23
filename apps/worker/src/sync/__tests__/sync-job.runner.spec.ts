@@ -20,7 +20,11 @@ import {
   AuthFailureClassifierRegistryService,
 } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../handlers/sync-job-handler.registry';
-import { getCurrentPriority, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
+import {
+  getCurrentPriority,
+  RateLimitAbortedError,
+  RateLimitTimeoutError,
+} from '@openlinker/shared/rate-limit';
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
@@ -954,6 +958,28 @@ describe('SyncJobRunner', () => {
         expect.stringContaining('Write contended by a peer'),
         expect.any(Date),
         { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 15_000 }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    it('defers penalty-free when a request was cancelled while queued for a rate-limit slot', async () => {
+      const job = createMockJob(9, 10);
+      const wrapped = new SyncJobExecutionError(
+        'Handler failed',
+        job.id,
+        job.jobType,
+        job.connectionId,
+        new RateLimitAbortedError()
+      );
+
+      await (runner as any).handleJobFailure(job, wrapped, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        expect.stringContaining('Request cancelled while queued for a rate-limit slot'),
+        expect.any(Date),
+        { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 30_000 }
       );
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
       expect(jobRepository.markDead).not.toHaveBeenCalled();

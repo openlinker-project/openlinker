@@ -22,3 +22,15 @@ export class RateLimitAbortedError extends Error {
     Error.captureStackTrace(this, this.constructor);
   }
 }
+
+/**
+ * True when a request ended while it was still queued for a slot, so it was
+ * never sent. An HTTP client must let this error through unwrapped: reported as
+ * a network failure, a queued create reads as an ambiguous write and its job
+ * dies for good, although nothing reached the remote.
+ */
+export function isRateLimitWaitError(
+  error: unknown
+): error is RateLimitTimeoutError | RateLimitAbortedError {
+  return error instanceof RateLimitTimeoutError || error instanceof RateLimitAbortedError;
+}

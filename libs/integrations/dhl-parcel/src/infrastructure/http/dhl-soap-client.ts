@@ -22,6 +22,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import type { FetchLike } from '@openlinker/shared/http';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import { Logger } from '@openlinker/shared/logging';
 import { DhlAmbiguousWriteException } from '../../domain/exceptions/dhl-ambiguous-write.exception';
 import { DhlNetworkException } from '../../domain/exceptions/dhl-network.exception';
@@ -145,6 +146,9 @@ export class DhlSoapClient implements IDhlSoapClient {
       });
       text = await response.text();
     } catch (error) {
+      if (isRateLimitWaitError(error)) {
+        throw error;
+      }
       throw new RetryableSoapError(`network error: ${(error as Error).message}`);
     } finally {
       clearTimeout(timeout);

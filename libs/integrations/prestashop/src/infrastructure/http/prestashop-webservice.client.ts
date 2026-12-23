@@ -45,6 +45,7 @@ import { PrestashopQueryBuilder } from './prestashop-query.builder';
 import { PrestashopResponseParser } from './prestashop-response.parser';
 import { parseRetryAfterSeconds } from './prestashop-retry-after.types';
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import {
   clearRequestNotSent,
@@ -615,6 +616,9 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       try {
         return await this.request(url, options);
       } catch (error: unknown) {
+        if (isRateLimitWaitError(error)) {
+          throw error;
+        }
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- prestashop webservice response is dynamically shaped; narrowed by the surrounding mapper / parser
         lastError = error instanceof Error ? error : new Error(String(error));
         everyAttemptUnsent = everyAttemptUnsent && isRequestNotSentError(error);
@@ -808,7 +812,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       if (
         error instanceof PrestashopApiException ||
         error instanceof PrestashopAuthenticationException ||
-        error instanceof PrestashopResourceNotFoundException
+        error instanceof PrestashopResourceNotFoundException ||
+        isRateLimitWaitError(error)
       ) {
         throw error;
       }

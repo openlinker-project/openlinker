@@ -7,6 +7,7 @@
  * @module libs/integrations/woocommerce/src/infrastructure/http/__tests__
  */
 import type { FetchLike } from '@openlinker/shared/http';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { WooCommerceHttpClient } from '../woocommerce-http-client';
 import { WooCommerceUnauthorizedException } from '../../../domain/exceptions/woocommerce-unauthorized.exception';
 import { WooCommerceNetworkException } from '../../../domain/exceptions/woocommerce-network.exception';
@@ -378,6 +379,16 @@ describe('WooCommerceHttpClient', () => {
     });
 
     describe('non-idempotent retry gating (#3469 — guards duplicate creates)', () => {
+      it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+        const notSent = new RateLimitAbortedError();
+        const stub = jest.fn().mockRejectedValue(notSent);
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch);
+
+        await expect(client.post('/wp-json/wc/v3/orders', {})).rejects.toBe(notSent);
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+
       it('should NOT retry an ambiguous 5xx by default (exactly one request)', async () => {
         const stub = jest
           .fn()
