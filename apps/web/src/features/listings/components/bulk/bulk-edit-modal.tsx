@@ -81,6 +81,7 @@ import {
 import type { DescriptionFormat } from '../../../../shared/ui';
 import { useDescriptionFormatQuery } from '../../hooks/use-description-format-query';
 import {
+  getMessages,
   interpolate,
   renderRich,
   useFormat,
@@ -321,6 +322,12 @@ interface BulkEditModalProps {
    */
   focusField?: OfferBlockerField;
   /**
+   * The one category parameter inside `focusField: 'parameters'` (#4636). When
+   * the open form shows it, it is focused instead of the section, opening the
+   * collapsed optional fields first; otherwise the section is.
+   */
+  focusParameterId?: string;
+  /**
    * Which field set to render (#1830). `'marketplace'` (default) keeps the
    * legacy offer editor; `'shop'` renders the `ProductPublisher` editor
    * (category crumb + attributes + content + price/stock, no offer schema).
@@ -359,6 +366,7 @@ export function BulkEditModal({
   onSave,
   focusVariantId,
   focusField,
+  focusParameterId,
   destinationKind = 'marketplace',
   canBrowseShopCategories = false,
   canPickShopAttributes = false,
@@ -455,6 +463,7 @@ export function BulkEditModal({
               packQuantities={packQuantities}
               projectionSummaries={projectionSummaries}
               focusField={focusField}
+              focusParameterId={focusParameterId}
               row={row}
               connection={connection}
               canBrowseCategories={canBrowseCategories}
@@ -567,16 +576,27 @@ function withoutAutoFilledParams(
 
 /**
  * Focus the parameter field labelled `name` inside `root` (#4003). Parameter
- * controls carry their marketplace name as `aria-label` (a range control adds
- * " from"), which is the only handle the blocker list has on them. Returns
- * whether a field was found, so the caller can try another scope.
+ * controls carry their marketplace name as `aria-label` (a range control and a
+ * variant's own control add to it), which is the only handle the blocker list
+ * has on them. A field among the collapsed optional ones is revealed first
+ * (#4636). Returns whether a field was found, so the caller can try another
+ * scope.
  */
-function focusParameterField(root: ParentNode | null, name: string): boolean {
-  const selector = [name, `${name} from`]
+function focusParameterField(root: ParentNode | null, name: string, variantLabel?: string): boolean {
+  const copy = getMessages('listings');
+  const labels = [name, interpolate(copy.categoryParametersStep.rangeFrom, { name })];
+  if (variantLabel !== undefined) {
+    labels.push(
+      interpolate(copy.bulkEditModal.variant.fieldFor, { field: name, variant: variantLabel }),
+    );
+  }
+  const selector = labels
     .map((label) => `[aria-label="${label.replace(/"/g, '\\"')}"]`)
     .join(', ');
   const field = root?.querySelector<HTMLElement>(selector) ?? null;
   if (!field) return false;
+  const collapsed = field.closest('details');
+  if (collapsed) collapsed.open = true;
   field.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   field.focus({ preventScroll: true });
   return true;
@@ -637,6 +657,7 @@ interface BulkEditModalFormProps {
   batchDeliveryPriceList: string;
   focusVariantId?: string;
   focusField?: OfferBlockerField;
+  focusParameterId?: string;
   demoReadOnly: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onRequestClose: () => void;
@@ -655,6 +676,7 @@ function BulkEditModalForm({
   batchDeliveryPriceList,
   focusVariantId,
   focusField,
+  focusParameterId,
   demoReadOnly,
   projectionSummaries,
   bundles,
@@ -733,28 +755,6 @@ function BulkEditModalForm({
   const [scope, setScope] = useState<string>(
     () => (isMultiVariant && focusVariantId ? focusVariantId : isMultiVariant ? 'base' : 'simple'),
   );
-
-  // Land on the field the operator was sent here to fix (#2243). Anchors are
-  // `data-focus-field` wrappers, so a field that moves inside the form keeps
-  // working and a field that does not exist in the open scope simply does
-  // nothing - a chip must never leave the modal in a broken scroll position.
-  useEffect(() => {
-    if (!focusField) return;
-    const frame = requestAnimationFrame(() => {
-      const anchor = document.querySelector(`[data-focus-field="${focusField}"]`);
-      if (!anchor) return;
-      // The first field marked invalid is the one the operator came to fix
-      // (#4456); a section with none marked falls back to its first control.
-      const control =
-        anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-        anchor.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button');
-      (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
-      control?.focus({ preventScroll: true });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [focusField, scope]);
 
   // A missing-parameter token whose field lives on the shared base (#4003)
   // switches scope and asks for the field by name. An effect runs after the
@@ -894,6 +894,50 @@ function BulkEditModalForm({
     readsCategoryParameters ? connectionId : undefined,
     variantCategoryIds,
   );
+  const focusParameterName =
+    focusParameterId === undefined
+      ? undefined
+      : [categoryParameters, ...schemasByCategory.values()]
+          .flat()
+          .find((parameter) => parameter.id === focusParameterId)?.name;
+  const scopeVariantIndex = row.variants.findIndex((v) => v.variantId === scope);
+  const focusVariantLabel =
+    scopeVariantIndex === -1
+      ? undefined
+      : distinguishingLabel(row.variants[scopeVariantIndex], scopeVariantIndex);
+
+  // Land on the field the operator was sent here to fix (#2243). Anchors are
+  // `data-focus-field` wrappers, so a field that moves inside the form keeps
+  // working and a field that does not exist in the open scope simply does
+  // nothing - a chip must never leave the modal in a broken scroll position.
+  useEffect(() => {
+    if (!focusField) return;
+    const frame = requestAnimationFrame(() => {
+      if (
+        focusParameterName !== undefined &&
+        focusParameterField(
+          document.querySelector(`[data-form="${scope}"]`),
+          focusParameterName,
+          focusVariantLabel,
+        )
+      ) {
+        return;
+      }
+      const anchor = document.querySelector(`[data-focus-field="${focusField}"]`);
+      if (!anchor) return;
+      // The first field marked invalid is the one the operator came to fix
+      // (#4456); a section with none marked falls back to its first control.
+      const control =
+        anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        anchor.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button');
+      (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
+      control?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [focusField, focusParameterName, focusVariantLabel, scope]);
+
   /**
    * The schema a sibling's parameters must be serialized against: its own
    * category's when it overrode the category, else the shared base's. Returns

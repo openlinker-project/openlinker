@@ -181,6 +181,7 @@ describe('empikOfferValidation', () => {
     ]);
     expect(byId.get(EMPIK_CARD_PACK_QUANTITY_NOTICE)?.advisory).toBe(true);
     expect(byId.get(EMPIK_CARD_PACK_QUANTITY_NOTICE)?.field).toBe('parameters');
+    expect(byId.get(EMPIK_CARD_PACK_QUANTITY_NOTICE)?.parameterId).toBe('2039');
     expect(byId.get(EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER)?.field).toBe('parameters');
     expect(byId.get(EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER)?.field).toBe('images');
     expect(byId.get(EMPIK_NEW_CARD_NOTICE)?.advisory).toBe(true);

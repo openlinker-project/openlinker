@@ -193,6 +193,7 @@ export const empikOfferValidation: OfferValidationContribution = {
       tone: 'warning',
       advisory: true,
       field: 'parameters',
+      parameterId: EMPIK_PACK_QUANTITY_PARAMETER_ID,
       get label(): string {
         return getMessages('listings').empikOfferValidation.blockers.cardPackQuantityEmpty;
       },

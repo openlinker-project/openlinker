@@ -38,6 +38,13 @@ import type {
 } from '../../../../shared/plugins';
 import type { BulkRowBlocker } from './bulk-wizard.types';
 
+/** Where a Fix action opens the row editor. */
+export interface OfferFixTarget {
+  field?: OfferBlockerField;
+  /** One category parameter inside `field: 'parameters'` (#4636). */
+  parameterId?: string;
+}
+
 export type ChipDescriptor = {
   tone: StatusBadgeTone;
   label: string;
@@ -50,6 +57,8 @@ export type ChipDescriptor = {
   advisory?: boolean;
   /** Field the edit modal opens focused on when the chip is clicked (#2243). */
   field?: OfferBlockerField;
+  /** The one category parameter the chip is about (#4636) - see `OfferBlockerDescriptor.parameterId`. */
+  parameterId?: string;
   /**
    * The chip is a LINK out of the app rather than a dotted-underline button
    * that opens the row editor (#2255). Used where the fix is not in OpenLinker
@@ -177,8 +186,8 @@ export const FALLBACK_CHIP: ChipDescriptor = chip('needsAttention', {
  * The neutral chips plus the destination platform's own descriptors (#4003).
  * The ONE merge: the Review step, the wizard readiness and the edit modal all
  * read it, so a chip cannot be named on one surface and nameless on another,
- * and the descriptor's `field` and `describe` survive the merge (both were
- * previously dropped, so a plugin chip opened the editor unfocused).
+ * and the descriptor's `field`, `parameterId` and `describe` survive the merge,
+ * so a plugin chip opens the editor on the field it is about.
  */
 export function resolveBlockerChips(
   platformBlockers: readonly OfferBlockerDescriptor[],
@@ -191,6 +200,7 @@ export function resolveBlockerChips(
       fixable: true,
       advisory: chip.advisory === true,
       ...(chip.field !== undefined ? { field: chip.field } : {}),
+      ...(chip.parameterId !== undefined ? { parameterId: chip.parameterId } : {}),
       ...(chip.describe !== undefined ? { describe: chip.describe } : {}),
     };
   }

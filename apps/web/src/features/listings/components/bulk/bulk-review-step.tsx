@@ -53,7 +53,6 @@ import type {
 import { BulkEditModal } from './bulk-edit-modal';
 import { BulkImageLightbox } from './bulk-image-lightbox';
 import { AlreadyListedChip } from '../already-listed-chip';
-import type { OfferBlockerField } from '../../../../shared/plugins';
 import {
   NEUTRAL_BLOCKER_CHIPS,
   chipFor,
@@ -62,6 +61,7 @@ import {
   resolveBlockerChips,
   type BlockerCopyContext,
   type ChipDescriptor,
+  type OfferFixTarget,
 } from './bulk-blockers';
 import {
   AttributeRulesPanel,
@@ -283,7 +283,7 @@ export function BulkReviewStep({
   const [editing, setEditing] = useState<{
     productId: string;
     focusVariantId?: string;
-    focusField?: OfferBlockerField;
+    focus?: OfferFixTarget;
   } | null>(null);
   const [zoom, setZoom] = useState<{ src: string; name: string } | null>(null);
   // The card-vs-mapping comparison (#3994), keyed by the row it was opened from.
@@ -615,7 +615,7 @@ export function BulkReviewStep({
           failedVariantCount={rulesPanel.failedVariantCount}
           onRetry={projection.retry}
           onFix={(productId, variantId) => {
-            setEditing({ productId, focusVariantId: variantId, focusField: 'parameters' });
+            setEditing({ productId, focusVariantId: variantId, focus: { field: 'parameters' } });
           }}
         />
       ) : null}
@@ -757,8 +757,8 @@ export function BulkReviewStep({
             }}
             onSetVariantIncluded={onSetVariantIncluded}
             onSetProductIncluded={onSetProductIncluded}
-            onEdit={(focusVariantId, focusField) => {
-              setEditing({ productId: row.productId, focusVariantId, focusField });
+            onEdit={(focusVariantId, focus) => {
+              setEditing({ productId: row.productId, focusVariantId, focus });
             }}
             onZoom={(src, name) => {
               setZoom({ src, name });
@@ -849,7 +849,8 @@ export function BulkReviewStep({
           stockPolicy={config.stockPolicy}
           batchDeliveryPriceList={batchDeliveryPriceList}
           focusVariantId={editing?.focusVariantId}
-          focusField={editing?.focusField}
+          focusField={editing?.focus?.field}
+          focusParameterId={editing?.focus?.parameterId}
           demoReadOnly={demoReadOnly}
           onSave={onSaveEditor}
           projectionSummaries={projectionSummaries}
@@ -883,7 +884,7 @@ export function BulkReviewStep({
             onUseCardCategory?.(comparingRow.productId);
           }}
           onEditProduct={() => {
-            setEditing({ productId: comparingRow.productId, focusField: 'category' });
+            setEditing({ productId: comparingRow.productId, focus: { field: 'category' } });
           }}
         />
       ) : null}
@@ -914,7 +915,7 @@ interface ProductRowProps {
   onToggleExpand: () => void;
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
   onSetProductIncluded: (productId: string, included: boolean) => void;
-  onEdit: (focusVariantId?: string, focusField?: OfferBlockerField) => void;
+  onEdit: (focusVariantId?: string, focus?: OfferFixTarget) => void;
   onZoom: (src: string, name: string) => void;
   category: CategoryColumn;
   /** Set when this (single-variant) row publishes as a product-set offer (#3520). */
@@ -1195,8 +1196,8 @@ function ProductRow({
                 unlistedParameterNames?.get(row.variants[0].variantId),
               )}
               customFix={bundle ? bundleFix : undefined}
-              onFix={(focusField) => {
-                onEdit(row.variants[0].variantId, focusField);
+              onFix={(focus) => {
+                onEdit(row.variants[0].variantId, focus);
               }}
             />
           ) : (
@@ -1225,7 +1226,7 @@ function ProductRow({
                   className="button--sm bulk-review__edit"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onEdit(isSimple ? row.variants[0].variantId : undefined, fixTarget?.field);
+                    onEdit(isSimple ? row.variants[0].variantId : undefined, fixTarget ?? undefined);
                   }}
                 >
                   {fixTarget ? copy.row.fix : copy.row.edit}
@@ -1282,8 +1283,8 @@ function ProductRow({
               unlistedParameterNames={unlistedParameterNames?.get(variant.variantId)}
               hold={holds.get(variant.variantId)}
               onSetVariantIncluded={onSetVariantIncluded}
-              onEdit={(focusField) => {
-                onEdit(variant.variantId, focusField);
+              onEdit={(focus) => {
+                onEdit(variant.variantId, focus);
               }}
               category={category}
             />
@@ -1394,7 +1395,7 @@ interface VariantRowProps {
   unlistedParameterNames?: readonly string[];
   hold?: RowHold;
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
-  onEdit: (focusField?: OfferBlockerField) => void;
+  onEdit: (focus?: OfferFixTarget) => void;
   category: CategoryColumn;
 }
 
@@ -1496,7 +1497,7 @@ function VariantRow({
           onClick={() => {
             // Never pass the click event as a field: it would route the modal
             // nowhere. Fix names its field; plain Edit names none.
-            onEdit(fixTarget?.field);
+            onEdit(fixTarget ?? undefined);
           }}
         >
           {fixTarget ? copy.row.fix : copy.row.edit}
@@ -1524,7 +1525,7 @@ function VariantChips({
   customFix?: (blocker: string) => (() => void) | undefined;
   variant: BulkVariantRow;
   chips: Record<string, ChipDescriptor>;
-  onFix: (focusField?: OfferBlockerField) => void;
+  onFix: (focus?: OfferFixTarget) => void;
   /** Human variant label ("Colour: Red" / "Variant 2") — never the raw ol_variant id. */
   label: string;
   /** Already published on the destination (#1837) - soft warning, not a blocker. */
@@ -1592,6 +1593,11 @@ function isErrorBlocker(descriptor: ChipDescriptor): boolean {
   return descriptor.tone === 'error' && descriptor.advisory !== true;
 }
 
+/** The editor target a chip names. */
+function fixTargetOf({ field, parameterId }: ChipDescriptor): OfferFixTarget {
+  return { field, parameterId };
+}
+
 /**
  * The field the row's Fix button opens the editor on: the first gating cause
  * that names one. `null` when nothing gates the row, so the button stays Edit.
@@ -1599,12 +1605,12 @@ function isErrorBlocker(descriptor: ChipDescriptor): boolean {
 export function rowFixTarget(
   variant: BulkVariantRow,
   chips: Record<string, ChipDescriptor>,
-): { field: OfferBlockerField | undefined } | null {
+): OfferFixTarget | null {
   if (!variant.included) return null;
   const gating = variant.blockers.filter((b) => chips[b]?.advisory !== true);
   if (gating.length === 0) return null;
   const withField = gating.find((b) => chips[b]?.field !== undefined);
-  return { field: withField ? chips[withField]?.field : undefined };
+  return withField ? fixTargetOf(chips[withField]) : {};
 }
 
 /**
@@ -1627,7 +1633,7 @@ function BlockerIcons({
   chips: Record<string, ChipDescriptor>;
   label: string;
   copyContext: BlockerCopyContext;
-  onFix: (focusField?: OfferBlockerField) => void;
+  onFix: (focus?: OfferFixTarget) => void;
   customFix?: (blocker: string) => (() => void) | undefined;
 }): ReactElement {
   const copy = useMessages('listings').bulkReviewStep.status;
@@ -1659,7 +1665,7 @@ function BlockerIcons({
           const descriptor = chipFor(b, chips);
           const cause = describeBlocker(b, copyContext);
           const fix = descriptor.fixable
-            ? (customFix?.(b) ?? (() => onFix(descriptor.field)))
+            ? (customFix?.(b) ?? (() => onFix(fixTargetOf(descriptor))))
             : undefined;
           return (
             <li key={b} className="review-blockers__item">
@@ -1738,7 +1744,7 @@ function ProjectionChips({
 }: {
   projection: ProjectionSummary | null;
   destinationName: string;
-  onFix: (focusField?: OfferBlockerField) => void;
+  onFix: (focus?: OfferFixTarget) => void;
 }): ReactElement | null {
   const copy = useMessages('listings').attributeRules;
   const plural = usePlural();
@@ -1783,7 +1789,7 @@ function ProjectionChips({
             })}
             onClick={(e) => {
               e.stopPropagation();
-              onFix('parameters');
+              onFix({ field: 'parameters' });
             }}
           >
             <span className="bulk-chip__dot" aria-hidden="true" />
@@ -1841,7 +1847,7 @@ function Chip({
   /** The row's status badge itself, not one of its cause buttons. */
   head?: boolean;
   descriptor: ChipDescriptor;
-  onFix?: (focusField?: OfferBlockerField) => void;
+  onFix?: (focus?: OfferFixTarget) => void;
   fixLabel?: string;
   /** Cause sentence, shown on hover; also folded into the accessible name. */
   title?: string;
