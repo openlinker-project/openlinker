@@ -284,3 +284,32 @@ and other integrations, which OpenLinker cannot see. The per-connection default,
 per-HOST buckets, and Allegro's single-bucket-across-two-hosts shape above are unchanged: a shared key
 names the remote's quota scope, not a hostname, and is only for a remote that documents (or is measured
 to have) a quota wider than one credential.
+
+## Amendment (#4612): a per-host bucket for product pictures
+
+**Context.** The API's product image proxy fetches pictures from the shop when somebody opens a list. It
+sent every request at once and outside this mechanism, and a shop that counts requests per IP can then
+block the whole OpenLinker host. The proxy cannot use a connection's bucket. A stored picture url does not
+name a connection, and a page of thumbnails on that bucket would delay orders and stock.
+
+**Decision.**
+
+1. The proxy calls `forConnection` with the id `product-images:<host>` and its own policy: 60 requests per
+   minute (`OL_PRODUCT_IMAGE_FETCH_PER_MINUTE`) and 2 in flight. Every redirect hop draws from the bucket of
+   the host it goes to.
+2. The bucket is per host because the limit it protects against is per IP at that host, not per credential.
+   This is the only per-host bucket. "The cap is per connection" above still holds for every plugin: a
+   plugin has a connection and must use its id, or a `bucketKey` for a quota wider than a credential.
+3. `RateLimiterRegistry` keys are therefore plain connection ids, plugin bucket keys, or
+   `product-images:<host>`.
+
+**Consequences.**
+
+- The pictures and the synchronisation of one shop pace independently. Their sum can reach the connection's
+  own limit plus 60 requests per minute.
+- Nothing evicts these buckets, because no connection owns them. They stay for the life of the process, one
+  small entry per host. A redirect can name a new host, but the pace of the first host limits how fast new
+  entries appear.
+- The rate-limit status panel reads by connection, so it does not show these buckets.
+- One pace applies to every host. A public CDN (Shopify, Amazon) does not need it, and its pictures load at
+  the same pace as those of a self-hosted shop.

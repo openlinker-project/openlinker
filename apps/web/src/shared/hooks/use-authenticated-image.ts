@@ -28,9 +28,30 @@
  * `Cache-Control: private, max-age=3600`), so a re-render inside the hour
  * costs no network.
  *
+ * ## Waiting for the shop
+ *
+ * The API fetches a product picture from the shop at a limited pace and answers
+ * `PRODUCT_IMAGE_NOT_READY` when its turn has not come yet. The hook then asks
+ * again after a growing delay and stays `loading`. At most three pictures are
+ * asked for at a time, see `createRequestGate`.
+ *
+ * A picture that OpenLinker stores itself (a return photo) has no shop to wait
+ * for. Its caller passes `source: 'openlinker'`, and it is asked for at once.
+ *
  * @module apps/web/src/shared/hooks
  */
 import { useEffect, useState } from 'react';
+
+import { ApiError } from '../api/api-error';
+import { createRequestGate } from '../lib/request-gate';
+
+const pictureGate = createRequestGate(3);
+
+/** Waits before asking again. After the last one the picture counts as failed. */
+const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
+
+/** Where the API gets the bytes: from the shop at a limited pace, or from its own store. */
+export type AuthenticatedImageSource = 'shop' | 'openlinker';
 
 export type AuthenticatedImageState =
   /** No path was given — the thing has no picture. Not a failure. */
@@ -50,7 +71,8 @@ export type AuthenticatedImageFetcher = (path: string) => Promise<Blob>;
 
 export function useAuthenticatedImage(
   path: string | null | undefined,
-  fetchImage: AuthenticatedImageFetcher
+  fetchImage: AuthenticatedImageFetcher,
+  source: AuthenticatedImageSource = 'shop'
 ): AuthenticatedImageState {
   const [state, setState] = useState<AuthenticatedImageState>({ status: 'absent' });
 
@@ -65,28 +87,53 @@ export function useAuthenticatedImage(
     // in-flight request for the previous item must not paint over the new one.
     let live = true;
     let created: string | null = null;
+    let leaveGate: () => void = () => undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setState({ status: 'loading' });
 
-    void fetchImage(path).then(
-      (blob) => {
-        if (!live) return;
-        created = URL.createObjectURL(blob);
-        setState({ status: 'ready', objectUrl: created });
-      },
-      () => {
-        if (!live) return;
-        // A 404 (no such image, or the shop did not answer) and a network
-        // failure are one state to a caller painting a picture: there is
-        // nothing to show. The API log distinguishes them for an operator.
-        setState({ status: 'failed' });
-      }
-    );
+    const load = (attempt: number): void => {
+      void fetchImage(path).then(
+        (blob) => {
+          leaveGate();
+          if (!live) return;
+          created = URL.createObjectURL(blob);
+          setState({ status: 'ready', objectUrl: created });
+        },
+        (error: unknown) => {
+          leaveGate();
+          if (!live) return;
+          if (
+            error instanceof ApiError &&
+            error.code === 'PRODUCT_IMAGE_NOT_READY' &&
+            attempt < RETRY_DELAYS_MS.length
+          ) {
+            retryTimer = setTimeout(() => {
+              ask(attempt + 1);
+            }, RETRY_DELAYS_MS[attempt]);
+            return;
+          }
+          // A 404 (no such image, or the shop did not answer) and a network
+          // failure are one state to a caller painting a picture: there is
+          // nothing to show. The API log distinguishes them for an operator.
+          setState({ status: 'failed' });
+        }
+      );
+    };
+    const ask = (attempt: number): void => {
+      leaveGate = pictureGate.enter(() => {
+        load(attempt);
+      });
+    };
+    if (source === 'shop') ask(0);
+    else load(0);
 
     return () => {
       live = false;
+      clearTimeout(retryTimer);
+      leaveGate();
       if (created !== null) URL.revokeObjectURL(created);
     };
-  }, [fetchImage, path]);
+  }, [fetchImage, path, source]);
 
   return state;
 }
