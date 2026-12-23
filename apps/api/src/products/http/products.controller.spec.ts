@@ -7,7 +7,7 @@
  */
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { ProductImageProxyService } from '../application/services/product-image-proxy.service';
 import { ProductsController, VariantsController } from './products.controller';
@@ -182,6 +182,7 @@ describe('ProductsController', () => {
     findCurrentByVariantIds: jest.fn().mockResolvedValue([]),
     findCurrentContainingComponents: jest.fn().mockResolvedValue([]),
   };
+  const productImages = { getImage: jest.fn(), getVariantImage: jest.fn() };
   let controller: ProductsController;
   let productsService: jest.Mocked<IProductsService>;
   let identifierMapping: jest.Mocked<IdentifierMappingPort>;
@@ -220,7 +221,7 @@ describe('ProductsController', () => {
         // the image route it was added for.
         {
           provide: ProductImageProxyService,
-          useValue: { getImage: jest.fn(), getVariantImage: jest.fn() },
+          useValue: productImages,
         },
       ],
     }).compile();
@@ -841,6 +842,21 @@ describe('ProductsController', () => {
       await controller.listVariantsByProduct('ol_product_1', { limit: 20, offset: 0 });
 
       expect(productsService.getProductsByIds).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { reason: 'not-ready', status: 503, code: 'PRODUCT_IMAGE_NOT_READY' },
+      { reason: 'upstream-unavailable', status: 404, code: 'PRODUCT_IMAGE_NOT_FOUND' },
+    ])('should answer $status when the picture failed as $reason', async ({ reason, status, code }) => {
+      productImages.getImage.mockResolvedValue({ kind: 'failure', reason });
+
+      const error = await controller
+        .getProductImage('ol_product_1', '0', {} as never)
+        .catch((e: unknown) => e as HttpException);
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(status);
+      expect((error as HttpException).getResponse()).toMatchObject({ code });
     });
 
     it('should declare the variant image route before the routes that would capture it', () => {

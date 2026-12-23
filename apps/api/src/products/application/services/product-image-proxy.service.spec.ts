@@ -7,6 +7,8 @@
  * @module apps/api/src/products/application/services
  */
 import type { IProductsService, Product, ProductVariant } from '@openlinker/core/products';
+import { HttpTransportFactory } from '@openlinker/shared/http';
+import { createRateLimiterRegistry } from '@openlinker/shared/rate-limit';
 import { ProductImageProxyService } from './product-image-proxy.service';
 
 const variant = (images: string[] | null): ProductVariant =>
@@ -20,7 +22,10 @@ describe('ProductImageProxyService.getVariantImage', () => {
 
   beforeEach(() => {
     products = { getVariant: jest.fn(), getProduct: jest.fn() };
-    service = new ProductImageProxyService(products as unknown as IProductsService);
+    service = new ProductImageProxyService(
+      products as unknown as IProductsService,
+      new HttpTransportFactory({ registry: createRateLimiterRegistry() })
+    );
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(new Uint8Array([1, 2, 3]), {
         status: 200,

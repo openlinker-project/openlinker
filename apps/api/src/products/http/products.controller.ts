@@ -76,6 +76,7 @@ import { PaginatedTotalResponseDto } from '../../common/dto/paginated-total-resp
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import {
   productImageNotFound,
+  productImageNotReady,
   productNotFound,
   productVariantImageNotFound,
   productVariantNotFound,
@@ -706,6 +707,7 @@ export class ProductsController {
   @ApiParam({ name: 'index', description: 'Zero-based index into the resolved image list' })
   @ApiResponse({ status: 200, description: 'The image bytes' })
   @ApiResponse({ status: 404, description: 'No such variant, image, or the shop did not answer' })
+  @ApiResponse({ status: 503, description: 'Not fetched from the shop yet; ask again later' })
   async getVariantImage(
     @Param('variantId') variantId: string,
     @Param('index') index: string,
@@ -718,6 +720,7 @@ export class ProductsController {
 
     const result = await this.productImages.getVariantImage(variantId, parsed);
     if (result.kind === 'failure') {
+      if (result.reason === 'not-ready') throw productImageNotReady(index);
       throw productVariantImageNotFound(variantId, index);
     }
 
@@ -789,10 +792,11 @@ export class ProductsController {
    * thing in their hand should look like.
    *
    * The service explains why this exists rather than a plain stored url, and
-   * why `index` and never a caller-supplied url. Every failure answers 404:
-   * the distinctions between them (shop down, wrong content type, bad url)
-   * are operator diagnostics, in the log, not something a browser painting an
-   * `<img>` can act on differently.
+   * why `index` and never a caller-supplied url. A picture that is not fetched
+   * yet answers 503, which the web app asks for again. Every other failure
+   * answers 404: the distinctions between them (shop down, wrong content type,
+   * bad url) are operator diagnostics, in the log, not something a browser
+   * painting an `<img>` can act on differently.
    */
   @AnyRole()
   @Get(':productId/images/:index')
@@ -807,6 +811,7 @@ export class ProductsController {
   @ApiParam({ name: 'index', description: 'Zero-based index into the product images array' })
   @ApiResponse({ status: 200, description: 'The image bytes' })
   @ApiResponse({ status: 404, description: 'No such product, image, or the shop did not answer' })
+  @ApiResponse({ status: 503, description: 'Not fetched from the shop yet; ask again later' })
   async getProductImage(
     @Param('productId') productId: string,
     @Param('index') index: string,
@@ -819,6 +824,7 @@ export class ProductsController {
 
     const result = await this.productImages.getImage(productId, parsed);
     if (result.kind === 'failure') {
+      if (result.reason === 'not-ready') throw productImageNotReady(index);
       throw productImageNotFound(productId, index);
     }
 
