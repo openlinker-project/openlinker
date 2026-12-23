@@ -24,7 +24,6 @@ import { randomUUID } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { Logger } from '@openlinker/shared/logging';
 import type { FetchLike } from '@openlinker/shared/http';
-import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import {
   DPD_EVENTS_SELECT_ALL,
   DPD_EVENT_LANGUAGE,
@@ -141,9 +140,6 @@ export class DpdInfoSoapClient implements IDpdInfoSoapClient {
         signal: controller.signal,
       });
     } catch (error) {
-      if (isRateLimitWaitError(error)) {
-        throw error;
-      }
       // Network/timeout — retryable for this read-only call.
       throw new RetryableSoapError(`DPD InfoServices network error: ${(error as Error).message}`);
     } finally {

@@ -22,7 +22,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@openlinker/shared/logging';
 import type { FetchLike } from '@openlinker/shared/http';
-import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import type { DpdError401, DpdErrorItem, DpdErrors } from '../../domain/types/dpd-rest.types';
 import { DpdUnauthorizedException } from '../../domain/exceptions/dpd-unauthorized.exception';
@@ -161,9 +160,6 @@ export class DpdHttpClient implements IDpdHttpClient {
         signal: controller.signal,
       });
     } catch (error) {
-      if (isRateLimitWaitError(error)) {
-        throw error;
-      }
       const message = `DPDServices network error: ${(error as Error).message}`;
       // Idempotent reads may retry; the non-idempotent create must NOT
       // (double-waybill / double-COD), so it throws a terminal network error.

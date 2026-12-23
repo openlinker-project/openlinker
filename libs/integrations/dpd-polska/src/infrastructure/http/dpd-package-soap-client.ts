@@ -22,7 +22,6 @@ import { XMLParser } from 'fast-xml-parser';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import type { FetchLike } from '@openlinker/shared/http';
-import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import { DpdNetworkException } from '../../domain/exceptions/dpd-network.exception';
 import { DpdUnauthorizedException } from '../../domain/exceptions/dpd-unauthorized.exception';
 import type {
@@ -115,9 +114,6 @@ export class DpdPackageSoapClient implements IDpdPackageSoapClient {
         signal: controller.signal,
       });
     } catch (error) {
-      if (isRateLimitWaitError(error)) {
-        throw error;
-      }
       throw new RetryableSoapError(`DPD ${operation} network error: ${(error as Error).message}`);
     } finally {
       clearTimeout(timeout);

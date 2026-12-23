@@ -9,7 +9,6 @@
  * @module libs/integrations/dpd-polska/src/infrastructure/http
  */
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
-import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { DpdUnauthorizedException } from '../../../domain/exceptions/dpd-unauthorized.exception';
 import { DpdNetworkException } from '../../../domain/exceptions/dpd-network.exception';
 import { DpdHttpClient } from '../dpd-http-client';
@@ -211,14 +210,6 @@ describe('DpdHttpClient', () => {
       // idempotent omitted ⇒ false for the non-idempotent create.
       client.request({ method: 'POST', path: CREATE_PATH }),
     ).rejects.toBeInstanceOf(DpdNetworkException);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
-    const notSent = new RateLimitAbortedError();
-    fetchMock.mockRejectedValue(notSent);
-
-    await expect(client.request({ method: 'POST', path: CREATE_PATH })).rejects.toBe(notSent);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

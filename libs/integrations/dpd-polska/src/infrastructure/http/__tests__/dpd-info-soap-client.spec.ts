@@ -7,7 +7,6 @@
  *
  * @module libs/integrations/dpd-polska/src/infrastructure/http
  */
-import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { DpdUnauthorizedException } from '../../../domain/exceptions/dpd-unauthorized.exception';
 import { DpdTrackingException } from '../../../domain/exceptions/dpd-tracking.exception';
 import { DpdNetworkException } from '../../../domain/exceptions/dpd-network.exception';
@@ -122,14 +121,6 @@ describe('DpdInfoSoapClient', () => {
     const events = await client.getEventsForWaybill({ waybill: 'WB1' });
     expect(events).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('passes a rate-limit wait error through unchanged when the read never left the queue', async () => {
-    const notSent = new RateLimitAbortedError();
-    fetchMock.mockRejectedValue(notSent);
-
-    await expect(client.getEventsForWaybill({ waybill: 'WB1' })).rejects.toBe(notSent);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('exhausts retries and throws DpdNetworkException', async () => {
