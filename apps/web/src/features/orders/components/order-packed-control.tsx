@@ -143,7 +143,7 @@ export function OrderPackedControl({
   let omsBody: ReactNode = null;
   if (!packed && waiting) {
     omsBody = (
-      <p className="order-packed-control__hint">
+      <p className="order-packed-control__hint" data-testid="order-waiting-reason">
         <strong>{waiting.label}.</strong> {waiting.hint}
       </p>
     );

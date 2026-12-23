@@ -86,6 +86,32 @@ when the repo's history goes public.
 option expires when the repository's history goes public; past that date only the in-repo
 license-split remains.
 
+## Amendment (#3483, 2026-10-01): under the OL-OMS posture OpenLinker is the order's system of record
+
+Shipping the OMS as an ordinary connection-backed plugin (this ADR) is about *how* it is wired. A
+consequence for *what it owns* was left unstated and is stated here: when the OL-OMS holds the
+sourcing authority and OpenLinker executes the work, **OpenLinker is the system of record for that
+order**. The order is not created in the product master. The master only has its stock lowered, by an
+idempotent `order_sale` adjustment (ADR-061 amendment, #3453). This is a property of the OL-OMS
+posture, not of the plugin seam: a third-party OMS reached through the same seam is a different
+system, and the destination shops it routes to are meant to still receive the order. That half is
+**intended, not implemented**: today every routed order is held whatever the holder is
+(`deriveRoutingHoldOutcome`), so the first third-party OMS adapter must add a posture check before
+the hold.
+
+Four classes of order stay outside OpenLinker's routing and keep today's path, one per
+`FulfillmentRoutingSkipReasonValues` member:
+
+- `own-shop-order` - the source is a product master the operator said packs its own orders (#3487,
+  narrowed by #4452);
+- `shipped-by-other-system` - an `omp_fulfilled` order (#3488);
+- `mirrored-before-routing` - already mirrored before the switch (#3455), unless the operator takes
+  it over with "send to packing" (#4463);
+- `source-fulfilled` - the marketplace says it ships the order itself (#3636).
+
+An order the router cannot place is not a fifth class. It was routed and refused, so it is held in
+OpenLinker (`routing-refused`) rather than mirrored (#3485).
+
 ## References
 
 - Related issues: #1943, #576

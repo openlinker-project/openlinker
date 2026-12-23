@@ -1500,6 +1500,25 @@ export interface DocumentEmailDeliveryView {
   createdAt: string;
 }
 
+/** One work object on `GET /fulfillment/works` (#2406) - the fields the specs read. */
+export interface FulfillmentWorkView {
+  id: string;
+  orderId: string;
+  orderReference: string | null;
+  status: string;
+  requestStatus: string;
+  assignedToUserId: string | null;
+  lines: Array<{ productVariantId: string | null; totalQuantity: number }>;
+}
+
+/** `GET /fulfillment/works` (#2406). */
+export interface FulfillmentWorkPage {
+  works: FulfillmentWorkView[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 /** One offer's persisted live status and the channel's refusals (#2231). */
 export interface ProductOfferStatus {
   externalOfferId: string;
