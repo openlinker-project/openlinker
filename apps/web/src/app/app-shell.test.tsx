@@ -18,7 +18,7 @@ import {
   useNavigate,
   type RouteObject,
 } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activeNavTarget, AppShell } from './app-shell';
 import type { RouteCrumbHandle } from './nav-registry.types';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
@@ -38,6 +38,15 @@ vi.mock('../features/demo', async (): Promise<object> => {
     ...actual,
     captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
   };
+});
+
+// These tests cover the AI entries as they render once the assistant launches;
+// the withheld default is covered in nav-registry.test.ts (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 interface RenderShellOptions {

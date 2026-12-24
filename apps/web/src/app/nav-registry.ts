@@ -22,6 +22,7 @@
  */
 import { mergePluginNavContributions } from '../plugins/merge-nav-contributions';
 import { plugins } from '../plugins';
+import { isAiUiEnabled } from '../shared/config/ai-ui';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { getMessages, type Messages, type ResolvedCopy } from '../shared/i18n';
 import type { Permission, Session } from '../shared/auth/session.types';
@@ -254,8 +255,18 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
           { to: '/settings', page: 'settings', index: true },
           { to: '/users', page: 'users', adminArea: true },
           { to: '/settings/mcp-tokens', page: 'mcpTokens', adminArea: true },
-          { to: '/ai/prompt-templates', page: 'promptTemplates', adminArea: true },
-          { to: '/ai/provider-settings', page: 'providerSettings', adminArea: true },
+          {
+            to: '/ai/prompt-templates',
+            page: 'promptTemplates',
+            adminArea: true,
+            requiresAiUi: true,
+          },
+          {
+            to: '/ai/provider-settings',
+            page: 'providerSettings',
+            adminArea: true,
+            requiresAiUi: true,
+          },
         ],
       },
       { to: '/help', page: 'help', icon: 'help' },
@@ -451,6 +462,9 @@ export function navLeafAccess(
   if (!isNavItemVisible(item, { permissions, role }) || !isOmsNavItemVisible(item, omsRouting)) {
     return 'hidden';
   }
+  // Hidden for every role and in demo mode too: a locked row would still
+  // advertise an assistant that is not launched yet (#4549).
+  if (item.requiresAiUi === true && !isAiUiEnabled()) return 'hidden';
   if (item.adminArea === true && !isAdmin) return demoMode ? 'locked' : 'hidden';
   return 'open';
 }

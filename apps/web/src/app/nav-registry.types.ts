@@ -163,6 +163,8 @@ export interface LiveNavItem {
    * the operators who use it.
    */
   requiresOms?: true;
+  /** Hidden until the AI assistant launches (#4549): see `shared/config/ai-ui.ts`. */
+  requiresAiUi?: true;
   to: string;
   /** Top-level rows only (#4551): a submenu row is indented instead. */
   icon?: NavIconName;
@@ -272,7 +274,10 @@ export interface BaseNavGroup {
 }
 
 /** What the shared visibility gates read from an item. */
-export type NavItemGates = Pick<LiveNavItem, 'requiresPermission' | 'requiresRole' | 'requiresOms'>;
+export type NavItemGates = Pick<
+  LiveNavItem,
+  'requiresPermission' | 'requiresRole' | 'requiresOms' | 'requiresAiUi'
+>;
 
 /**
  * Route-colocated breadcrumb metadata. Each route module sets

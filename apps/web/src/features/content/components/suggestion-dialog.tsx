@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger, FormField, Input, Textarea } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
+import { isAiUiEnabled } from '../../../shared/config/ai-ui';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useDemoMode } from '../../system';
@@ -117,7 +118,8 @@ export function SuggestionDialog({
   // disabled with a read-only tooltip, so the demo advertises the capability
   // exists; a genuinely unauthorized non-demo session doesn't see the
   // affordance at all (`write.visible` false).
-  if (!write.visible) {
+  // Withheld whole until the assistant launches (#4549), demo mode included.
+  if (!isAiUiEnabled() || !write.visible) {
     return null;
   }
 
