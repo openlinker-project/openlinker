@@ -18,6 +18,8 @@ export type { DestinationOptionsReader } from './domain/ports/capabilities/desti
 export { isDestinationOptionsReader } from './domain/ports/capabilities/destination-options-reader.capability';
 export type { SourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
 export { isSourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
+export type { NativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
+export { isNativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
 export type { PlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 export { isPlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 // Destination post-create fulfillment update (#858). Retained for order
@@ -124,12 +126,52 @@ export {
   OrderImportDirectionValues,
   isOrderWindowReader,
 } from './domain/ports/capabilities/order-window-reader.capability';
+export type { OrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
+export { isOrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
+export type { EmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
+export { isEmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
 // method on the read-only `ReturnSourceReader`. See the capability's docblock.
 export type { ReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
 export { isReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
+export type {
+  CommissionRefundClaimCommand,
+  CommissionRefundClaimOutcome,
+  CommissionRefundClaimResult,
+  CommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
+export {
+  CommissionRefundClaimOutcomeValues,
+  isCommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
+export type {
+  ComplaintDecisionCommand,
+  ComplaintItemReturnCommand,
+  ComplaintResponder,
+} from './domain/ports/capabilities/complaint-responder.capability';
+export { isComplaintResponder } from './domain/ports/capabilities/complaint-responder.capability';
+export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
+export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
+// Buyer messaging (#3608, epic #3521) - advertised-without-dispatch; narrow the
+// dispatched OrderSource adapter with these guards.
+export type {
+  BuyerMessageSender,
+  BuyerMessagesElsewhere,
+  BuyerReturnCommentReader,
+  BuyerThreadReader,
+  OrderCustomerNoteWriter,
+  OrderMessageTypeSender,
+} from './domain/ports/capabilities/buyer-messaging.capability';
+export {
+  isBuyerMessageSender,
+  isBuyerReturnCommentReader,
+  isBuyerThreadReader,
+  isOrderCustomerNoteWriter,
+  isOrderMessageTypeSender,
+  readBuyerMessagesPanelName,
+} from './domain/ports/capabilities/buyer-messaging.capability';
 
 // The refund WRITE (#2371, ADR-056) — implemented by NOBODY today, deliberately.
 // UNDECLARED rather than advertised-without-dispatch: there is no adapter to
@@ -351,7 +393,13 @@ export {
   ChannelSalesAnalytics,
   SalesAndChannelAnalytics,
   DailyTrendPoint,
+  HourlyTrendPoint,
 } from './domain/types/order-sales-analytics.types';
+// Start page order pipeline (#4552).
+export type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from './domain/types/order-pipeline.types';
 
 // Data Coverage detection (epic #2452, mini-epic #2463) — shared vocabulary
 // consumed by the currency-mismatch detector (#2464) and its sibling
@@ -468,6 +516,10 @@ export {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingRefusal,
+  SendOrderToPackingResult,
+  SendOrderToPackingOptions,
+  SendOrderToPackingRefusalValues,
 } from './application/interfaces/order-ingestion.service.interface';
 
 // #2408: the fulfilment-router resolution seam moved OUT of this context and
@@ -502,6 +554,7 @@ export type {
   SalesDocumentBatchRunItemView,
   RequeueUntargetedBatchedResult,
   SalesDocumentBatchOverview,
+  SalesDocumentQueueSummary,
   SalesDocumentBatchKindOverview,
   RequestSalesDocumentBatchRunResult,
 } from './application/interfaces/sales-document-batch.service.interface';
@@ -867,6 +920,17 @@ export { NoBuyerNoteException } from './domain/exceptions/no-buyer-note.exceptio
 export { MissingOrderItemMappingError } from './domain/exceptions/missing-order-item-mapping.error';
 export { OrderDestinationNotFoundException } from './domain/exceptions/order-destination-not-found.exception';
 export { OrderDestinationNotRetryableException } from './domain/exceptions/order-destination-not-retryable.exception';
+export { SourceOrderNotFoundException } from './domain/exceptions/source-order-not-found.exception';
+export { SourceOrderLookupFailedException } from './domain/exceptions/source-order-lookup-failed.exception';
+export { SourceOrderSyncInProgressException } from './domain/exceptions/source-order-sync-in-progress.exception';
+export type {
+  ISourceOrderFetchService,
+  SourceOrderPreview,
+  SourceOrderPreviewLine,
+  SourceOrderReferenceKind,
+  SourceOrderSyncResult,
+} from './application/interfaces/source-order-fetch.service.interface';
+export { SourceOrderReferenceKindValues } from './application/interfaces/source-order-fetch.service.interface';
 export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';
@@ -896,9 +960,14 @@ export type {
   OrderAmendmentDiffOptions,
 } from './domain/order-amendment-diff';
 export { redactAddress, REDACTED_PLACEHOLDER } from './domain/order-address-redaction';
+// #4624 E3: the receive screen names the buyer the same way the export does.
+export { readOrderLabel } from './domain/order-label';
+export type { OrderLabel } from './domain/order-label';
 export type { RedactableAddress, RedactedAddress } from './domain/order-address-redaction';
 
 export { buildOrderSummary } from './domain/order-summary-projection';
+export { readShipTo } from './domain/order-label';
+export type { ShipTo } from './domain/order-label';
 export type { OrderSummary } from './domain/order-summary-projection';
 
 // Ports
@@ -1097,6 +1166,15 @@ export type { IOrderHoldProjectionReconcileService } from './application/interfa
 export type { HoldProjectionReconcileResult } from './domain/types/order-hold-projection.types';
 export { OrderHoldsModule } from './order-holds.module';
 export * from './domain/types/order-discount-split.types';
+export * from './domain/types/unmatched-line-acceptance.types';
+export type {
+  IOrderUnmatchedLinesService,
+  AcceptUnmatchedLinesInput,
+  MatchUnmatchedOfferInput,
+  MatchUnmatchedOfferResult,
+  UnmatchedLinesResumeResult,
+} from './application/interfaces/order-unmatched-lines.service.interface';
+export * from './domain/exceptions/unmatched-line.exceptions';
 
 // Automatic buyer emails, opt-in per connection (#3554).
 export { BuyerEmailDelivery } from './domain/entities/buyer-email-delivery.entity';
@@ -1118,4 +1196,7 @@ export type {
   SendBuyerEmailTestInput,
   SendBuyerEmailTestResult,
 } from './application/interfaces/buyer-email-notification.service.interface';
-export type { ObservedSourcePaymentMethod } from './domain/types/observed-source-payment-method.types';
+export type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from './domain/types/observed-source-payment-method.types';

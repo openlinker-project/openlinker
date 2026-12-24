@@ -1,10 +1,11 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { ApiError } from '../../shared/api/api-error';
 import { getMessages } from '../../shared/i18n';
 import { SyncJobsPage } from './sync-jobs-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type {
   PaginatedSyncJobs,
   SyncJobFilters,
@@ -98,7 +99,7 @@ describe('SyncJobsPage', () => {
     renderWithProviders(<SyncJobsPage />, { apiClient: mockApi });
 
     expect(await screen.findByText(/1 \/ 3/)).toBeInTheDocument();
-    expect(screen.getAllByText('Fetch new orders').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('Fetch new orders')[0]).toBeInTheDocument();
   });
 
   it('renders the Diagnostics eyebrow so the header matches the sidebar group and breadcrumb', async () => {
@@ -153,8 +154,7 @@ describe('SyncJobsPage', () => {
     });
 
     expect(await screen.findByText('No jobs match the current filters.')).toBeInTheDocument();
-    // One Clear filters control on screen, in the filter bar - not a second
-    // copy in the empty state (#4016).
+    // The filters live in the Filters panel now (#4565), so the empty state carries the one Clear.
     expect(screen.getAllByRole('button', { name: 'Clear filters' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
@@ -205,7 +205,8 @@ describe('SyncJobsPage', () => {
     expect(chip?.closest('a') ?? chip).toHaveAttribute('href', '/connections/conn_allegro_1');
   });
 
-  it('should label every filter with visible text (#4016)', async () => {
+  it('should keep every filter in the Filters panel (#4565)', async () => {
+    const user = userEvent.setup();
     const mockApi = createMockApiClient({
       syncJobs: { list: vi.fn().mockResolvedValue(sampleJobs) },
       connections: { list: vi.fn().mockResolvedValue([]) },
@@ -213,8 +214,10 @@ describe('SyncJobsPage', () => {
 
     renderWithProviders(<SyncJobsPage />, { apiClient: mockApi });
 
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    const panel = await screen.findByRole('dialog');
     for (const name of ['Status', 'Job type', 'Outcome', 'Connection']) {
-      expect(screen.getByLabelText(name, { selector: 'select' })).toBeInTheDocument();
+      expect(within(panel).getByText(name)).toBeInTheDocument();
     }
   });
 
@@ -351,6 +354,7 @@ describe('SyncJobsPage', () => {
   // `orders.export` run — which the export dialog links to — could be seen but
   // never filtered to. `scripts/check-job-type-mirror.mjs` guards the whole set.
   it('should offer orders.export in the job type filter and apply it when the URL carries it', async () => {
+    const user = userEvent.setup();
     const listMock = vi.fn().mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
     const mockApi = createMockApiClient({
       syncJobs: { list: listMock },
@@ -362,18 +366,15 @@ describe('SyncJobsPage', () => {
       route: '/sync-jobs?jobType=orders.export',
     });
 
-    const typeFilter = await screen.findByRole('combobox', { name: /^job type$/i });
-    expect(
-      await screen.findByRole('option', { name: 'Export orders' }),
-    ).toBeInTheDocument();
-    expect(typeFilter).toHaveValue('orders.export');
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    expect(await screen.findByRole('radio', { name: 'Export orders' })).toBeChecked();
     await waitFor(() => {
       const lastCall = listMock.mock.calls.at(-1) as [SyncJobFilters, SyncJobPagination];
       expect(lastCall[0].jobType).toBe('orders.export');
     });
   });
 
-  it('filters sync jobs by the selected connection when changing the dropdown', async () => {
+  it('filters sync jobs by the connection picked in the Filters panel', async () => {
     const user = userEvent.setup();
     const connection = makeConnection();
     const listMock = vi.fn().mockResolvedValue(sampleJobs);
@@ -384,11 +385,9 @@ describe('SyncJobsPage', () => {
 
     renderWithProviders(<SyncJobsPage />, { apiClient: mockApi });
 
-    await screen.findByRole('option', { name: 'Allegro Europe' });
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /^connection$/i }),
-      connection.id,
-    );
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(within(await screen.findByRole('dialog')).getByText('Connection'));
+    await user.click(await screen.findByRole('radio', { name: 'Allegro Europe' }));
 
     await waitFor(() => {
       const lastCall = listMock.mock.calls.at(-1) as [SyncJobFilters, SyncJobPagination];
@@ -430,7 +429,7 @@ describe('SyncJobsPage', () => {
     it('should open on the All jobs view', async () => {
       setup();
 
-      expect(await screen.findByRole('button', { name: 'All jobs' })).toHaveAttribute(
+      expect(await findViewItem(/^All jobs/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -440,7 +439,7 @@ describe('SyncJobsPage', () => {
       const user = userEvent.setup();
       const list = setup();
 
-      await user.click(await screen.findByRole('button', { name: 'Gave up' }));
+      await pickView(/^Failed/, user);
 
       await waitFor(() => {
         const lastCall = list.mock.calls.at(-1) as [SyncJobFilters, SyncJobPagination];
@@ -456,7 +455,7 @@ describe('SyncJobsPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: /Last error/ })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Last error/ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Last error/ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {

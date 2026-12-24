@@ -20,12 +20,31 @@
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { DHL_FAULT_CODE } from '../types/dhl-soap.types';
 
+/**
+ * DHL repeats a validation sentence once per shipment, joined by commas
+ * ("Błędy walidacji zamówienia: X,X,X,X"). Say it once: the repetition tells
+ * the operator nothing and buries the sentence (#831).
+ */
+export function collapseRepeats(text: string): string {
+  const colon = text.indexOf(': ');
+  const head = colon >= 0 ? text.slice(0, colon + 2) : '';
+  const body = colon >= 0 ? text.slice(colon + 2) : text;
+  for (let at = body.indexOf(','); at > 0; at = body.indexOf(',', at + 1)) {
+    const unit = body.slice(0, at);
+    const copies = (body.length + 1) / (unit.length + 1);
+    if (Number.isInteger(copies) && copies > 1 && Array(copies).fill(unit).join(',') === body) {
+      return head + unit.trim();
+    }
+  }
+  return text;
+}
+
 export class DhlSoapFaultException extends ShippingProviderRejectionException {
   constructor(
     public readonly faultCode: string,
     public readonly faultString: string,
   ) {
-    super('dhl', `dhl.fault.${faultCode}`, faultString, { faultCode });
+    super('dhl', `dhl.fault.${faultCode}`, collapseRepeats(faultString), { faultCode });
     this.name = 'DhlSoapFaultException';
   }
 }

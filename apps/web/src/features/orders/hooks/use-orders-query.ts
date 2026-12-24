@@ -16,6 +16,8 @@ import { useApiClient } from '../../../app/api/api-client-provider';
  */
 interface UseOrdersQueryOptions {
   staleTime?: number;
+  /** False holds the read, e.g. until a search term is long enough. */
+  enabled?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function useOrderRowsQuery(
     queryKey: ordersQueryKeys.rows(filters, pagination),
     queryFn: () => apiClient.orders.listRows(filters, pagination),
     staleTime: options?.staleTime,
+    enabled: options?.enabled,
   });
 }
 

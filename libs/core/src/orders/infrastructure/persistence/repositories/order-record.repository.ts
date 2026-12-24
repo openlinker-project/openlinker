@@ -11,7 +11,10 @@
 import { readLineExpansion, type LineExpansion } from '@openlinker/core/products';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { ObservedSourcePaymentMethod } from '../../../domain/types/observed-source-payment-method.types';
+import type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from '../../../domain/types/observed-source-payment-method.types';
 import type { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import {
   getMetadataArgsStorage,
@@ -83,7 +86,10 @@ import {
   type FulfillmentBlock,
   type FulfillmentBlockReason,
 } from '@openlinker/core/fulfillment';
-import type { DestinationRoutingBlock } from '../../../domain/types/destination-routing-block.types';
+import type {
+  DestinationRoutingBlock,
+  DestinationRoutingBlockReason,
+} from '../../../domain/types/destination-routing-block.types';
 import {
   DestinationRoutingAttentionReasonValues,
   isDestinationRoutingBlockReason,
@@ -164,8 +170,13 @@ import {
 } from './sales-document-order-scope.sql';
 import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../../domain/types/order-pipeline.types';
 import type {
   CoverageDetectionPagination,
   PaginatedCurrencyMismatchOrders,
@@ -229,6 +240,7 @@ const EMPTY_COLUMN_DEFAULTS: Record<string, (() => unknown) | undefined> = {
   syncStatus: () => [],
   syncAttempts: () => [],
   hasBuyerNote: () => false,
+  unreadBuyerMessages: () => 0,
 };
 
 /**
@@ -423,9 +435,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     }
     const qb = this.repository
       .createQueryBuilder('rec')
-      .where('rec.recordStatus = :held', { held: 'awaiting_mapping' })
+      .where('rec.recordStatus = :held', { held: 'awaiting_mapping' });
+    if (filter.reasonCode !== undefined) {
       // `[code]` is a literal marker, so the pattern's wildcards are only ours.
-      .andWhere('rec."mappingFailureReason" LIKE :marker', { marker: `%[${filter.reasonCode}]%` });
+      qb.andWhere('rec."mappingFailureReason" LIKE :marker', { marker: `%[${filter.reasonCode}]%` });
+    }
     if (page.afterId !== null) {
       qb.andWhere('rec.internalOrderId > :afterId', { afterId: page.afterId });
     }
@@ -460,12 +474,22 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   ): Promise<ObservedSourcePaymentMethod[]> {
     // Same normalisation as `normalizeSourcePaymentMethodKey` (trim + lower),
     // done in SQL so case variants group; NULLIF drops a blank id.
-    const keyExpr = `NULLIF(lower(btrim(rec."orderSnapshot"->>'sourcePaymentMethod')), '')`;
+    const keyExpr = OrderRecordRepository.PAYMENT_KEY_SQL;
+    const labelExpr = `NULLIF(btrim(rec."orderSnapshot"->>'sourcePaymentMethodLabel'), '')`;
     const rows = await this.repository
       .createQueryBuilder('rec')
       .select(keyExpr, 'source_payment_method')
       .addSelect('COUNT(*)', 'order_count')
       .addSelect(`MAX(COALESCE(rec."placedAt", rec."createdAt"))`, 'last_seen_at')
+      .addSelect(
+        `(array_agg(${labelExpr} ORDER BY COALESCE(rec."placedAt", rec."createdAt") DESC)
+          FILTER (WHERE ${labelExpr} IS NOT NULL))[1]`,
+        'label'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.PAYMENT_METHOD_FILLABLE_SQL})`,
+        'waiting_count'
+      )
       .where('rec.sourceConnectionId = :connectionId', { connectionId })
       .andWhere(`COALESCE(rec."placedAt", rec."createdAt") >= :since`, { since })
       .andWhere(`${keyExpr} IS NOT NULL`)
@@ -473,13 +497,73 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .orderBy('COUNT(*)', 'DESC')
       .addOrderBy(keyExpr, 'ASC')
       .limit(limit)
-      .getRawMany<{ source_payment_method: string; order_count: string; last_seen_at: Date }>();
+      .getRawMany<{
+        source_payment_method: string;
+        order_count: string;
+        last_seen_at: Date;
+        label: string | null;
+        waiting_count: string;
+      }>();
 
     return rows.map((row) => ({
       sourcePaymentMethod: row.source_payment_method,
       orderCount: Number(row.order_count),
       lastSeenAt: row.last_seen_at,
+      label: row.label,
+      waitingCount: Number(row.waiting_count),
     }));
+  }
+
+  async listPaymentMethodFillCandidates(
+    connectionId: string,
+    key: string,
+    limit: number
+  ): Promise<PaymentMethodFillCandidate[]> {
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internal_order_id')
+      .addSelect(`rec."orderSnapshot"#>>'{totals,total}'`, 'total')
+      .addSelect(`rec."orderSnapshot"#>>'{totals,currency}'`, 'currency')
+      .addSelect(`rec."orderSnapshot"->>'paymentStatus'`, 'payment_status')
+      .addSelect(`(rec."orderSnapshot"->'codToCollect' IS NOT NULL)`, 'has_cod_to_collect')
+      .where('rec.sourceConnectionId = :connectionId', { connectionId })
+      .andWhere(`${OrderRecordRepository.PAYMENT_KEY_SQL} = :key`, { key })
+      .andWhere(OrderRecordRepository.PAYMENT_METHOD_FILLABLE_SQL)
+      .orderBy('rec."createdAt"', 'ASC')
+      .limit(limit)
+      .getRawMany<{
+        internal_order_id: string;
+        total: string | null;
+        currency: string | null;
+        payment_status: string | null;
+        has_cod_to_collect: boolean;
+      }>();
+    return rows.map((row) => ({
+      internalOrderId: row.internal_order_id,
+      total: Number(row.total),
+      currency: row.currency ?? '',
+      paymentStatus: row.payment_status,
+      hasCodToCollect: row.has_cod_to_collect === true,
+    }));
+  }
+
+  async fillUnknownPaymentMethod(
+    internalOrderId: string,
+    method: string,
+    snapshotPatch: Record<string, unknown>
+  ): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(OrderRecordOrmEntity)
+      .set({
+        paymentMethod: method,
+        orderSnapshot: () => `"orderSnapshot" || CAST(:patch AS jsonb)`,
+      })
+      .where('"internalOrderId" = :internalOrderId', { internalOrderId })
+      .andWhere(`("paymentMethod" IS NULL OR "paymentMethod" = 'unknown')`)
+      .setParameter('patch', JSON.stringify(snapshotPatch))
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   async countOrdersByRoutingCountrySince(
@@ -1053,6 +1137,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       );
     }
 
+    if (filters.hasUnreadBuyerMessages !== undefined) {
+      // #3608 - denormalised count written by the buyer-messages service, so the
+      // list never joins another context's table. Never an OrderHealth bucket (D22).
+      qb.andWhere(
+        filters.hasUnreadBuyerMessages
+          ? OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES
+          : 'rec."unreadBuyerMessages" = 0'
+      );
+    }
+
     // #4289: hidden orders are out of the default list and search. `hidden: true`
     // is the explicit "show hidden" view. Detail reads (`findById`) do not go
     // through this builder, so a direct link to a hidden order still opens.
@@ -1132,6 +1226,15 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   ): SelectQueryBuilder<OrderRecordOrmEntity> {
     const qb = this.buildFilteredQuery(filters);
     this.applySort(qb, filters.sort, filters.dir);
+    // #4624: "18" also matches #1180-#1189, which are newer; the order whose
+    // number IS the term must not fall off the first page behind them.
+    const exact = filters.search?.trim() ?? '';
+    if (exact.length > 0) {
+      qb.orderBy({
+        [`CASE WHEN rec."orderSnapshot"->>'orderNumber' = :searchExactNumber THEN 0 ELSE 1 END`]: 'ASC',
+        ...qb.expressionMap.orderBys,
+      }).setParameter('searchExactNumber', exact);
+    }
     return qb.take(pagination.limit).skip(pagination.offset);
   }
 
@@ -1306,6 +1409,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     const toHandle = [
       OrderRecordRepository.IS_ON_PACK_BENCH,
       OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE,
+      OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES,
       hasOpenReturn,
     ]
       .map((predicate) => `(${predicate})`)
@@ -1314,6 +1418,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .addSelect(
         `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE})`,
         'has_buyer_note'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES})`,
+        'has_unread_buyer_messages'
       )
       .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_GIFT})`, 'with_gift')
       .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_BUNDLE})`, 'with_bundle')
@@ -1368,6 +1476,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         sales_document_issued_on_request: string;
         open_return: string;
         has_buyer_note: string;
+        has_unread_buyer_messages: string;
         with_gift: string;
         with_bundle: string;
         gift_not_added: string;
@@ -1403,6 +1512,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       salesDocumentIssuedOnRequest: Number(raw?.sales_document_issued_on_request ?? 0),
       openReturn: Number(raw?.open_return ?? 0),
       hasBuyerNote: Number(raw?.has_buyer_note ?? 0),
+      hasUnreadBuyerMessages: Number(raw?.has_unread_buyer_messages ?? 0),
       withGift: Number(raw?.with_gift ?? 0),
       withBundle: Number(raw?.with_bundle ?? 0),
       giftNotAdded: Number(raw?.gift_not_added ?? 0),
@@ -1681,6 +1791,38 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       netRevenue: Number(row.net_revenue),
       netExcludedCount: Number(row.net_excluded_count),
       netExcludedValue: Number(row.net_excluded_value),
+    }));
+  }
+
+  async getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]> {
+    // The `order_count` / `revenue` pair of `getDailyOrderAggregates`, verbatim,
+    // so the hourly line sums to the daily headline for the same range.
+    const stampedAndNotCancelled =
+      'rec."cancelledAt" IS NULL AND rec."reportingCurrency" = :currentReportingCurrency';
+    const grossRevenueOrderAmount = this.buildGrossRevenueOrderAmountSql();
+    // UTC hour, explicit for the same session-TimeZone reason as the daily `utcDay`.
+    const utcHour = `date_trunc('hour', rec."placedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .select(utcHour, 'hour')
+      .addSelect(`COUNT(*) FILTER (WHERE ${stampedAndNotCancelled})`, 'order_count')
+      .addSelect(
+        `COALESCE(SUM((${grossRevenueOrderAmount}) * (rec."reportingTotalAmount" / NULLIF(rec."totalAmount", 0))) FILTER (WHERE ${stampedAndNotCancelled}), 0)`,
+        'revenue'
+      )
+      .groupBy(utcHour)
+      .setParameter('currentReportingCurrency', currentReportingCurrency);
+    this.applySalesAnalyticsScope(qb, filters);
+
+    const rows = await qb.getRawMany<{ hour: Date; order_count: string; revenue: string }>();
+    return rows.map((row) => ({
+      hour: row.hour,
+      orderCount: Number(row.order_count),
+      revenue: Number(row.revenue),
     }));
   }
 
@@ -2411,6 +2553,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * count and the rows it reveals cannot disagree.
    */
   private static readonly HAS_ACTIONABLE_BUYER_NOTE = `rec."hasBuyerNote" = true AND rec."recordStatus" = 'ready'`;
+
+  /** #3608 - the `hasUnreadBuyerMessages: true` filter and its summary count share this predicate. */
+  private static readonly HAS_UNREAD_BUYER_MESSAGES = `rec."unreadBuyerMessages" > 0`;
   /**
    * #4025 - the `dueBefore` list filter (#927) and `countByHealth.dueWithin24h`
    * read this ONE predicate; the caller binds `:dueBefore`.
@@ -2459,16 +2604,24 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   private static readonly IS_HANDLED_IN_OPENLINKER =
     `EXISTS (SELECT 1 FROM "fulfillment_works" fw WHERE fw."orderId" = rec."internalOrderId" ` +
     `AND fw."status" IN (${OrderRecordRepository.sqlInList(PackingFlowFulfillmentWorkStatusValues)}))`;
+  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
+    'no-destination-configured';
+  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   /**
-   * The `synced` side of the health partition (#3482).
+   * The `synced` side of the health partition (#3482, #4578).
    *
-   * A destination row synced, OR an order OpenLinker handles itself that has
-   * SHIPPED. Before #3482 a handled order had no `syncStatus` and stayed the
-   * residual `awaiting_dispatch` for ever, even after delivery; while it is still
-   * on the bench it IS awaiting dispatch, so only shipping moves it. The handled
-   * condition is required so an order with nothing configured that a marketplace
-   * shipped keeps its old bucket. Twin of the FE `deriveOrderHealth` — change both,
+   * A destination row synced, OR an order that has SHIPPED and has no copy to
+   * wait for: OpenLinker handles it itself (#3482), or there is no other
+   * connection to copy it to (`no-destination-configured`, #3959). Such an order
+   * has no `syncStatus` row. It is `awaiting_dispatch` until it ships, and only
+   * shipping moves it to `synced`. One of the two conditions is required: an
+   * order whose destination is only switched off, or that a router sent nowhere,
+   * stays `awaiting_dispatch`. Twin of the FE `deriveOrderHealth` - change both,
    * and both are pinned to `ORDER_HEALTH_FIXTURES` (`order-health.fixtures.ts`).
+   *
+   * The reason test uses `IS NOT DISTINCT FROM` because the column is NULL on
+   * most rows: `NULL = '...'` is NULL, and a NULL here drops the order out of
+   * BOTH `synced` and `NOT (...)`, the same hole the `COALESCE` below closes.
    *
    * `fulfillmentState` is NULLABLE and stays `NULL` until the first shipment
    * mutation, which is exactly the state of an order sitting on the bench. Read
@@ -2479,7 +2632,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * case fall into the residual bucket where the FE row already shows it.
    */
   private static readonly IS_SYNCED_HEALTH =
-    `(${OrderRecordRepository.HAS_SYNCED} OR (${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `(${OrderRecordRepository.HAS_SYNCED} OR ((${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `OR ${OrderRecordRepository.HAS_NO_DESTINATION_CONFIGURED}) ` +
     `AND COALESCE(rec."fulfillmentState", 'not-shipped') IN ('dispatched', 'delivered')))`;
   /**
    * #3482 — a live pack-bench work whose box is not shut: To pack or Packing.
@@ -2733,6 +2887,27 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * configured side, so the two stay comparable without touching stored data.
    */
   private static readonly ROUTING_COUNTRY_EXPR = SALES_DOCUMENT_ROUTING_COUNTRY_SQL;
+
+  /**
+   * An order's payment identifier as a map key (#3774): the same trim +
+   * lower-case `normalizeSourcePaymentMethodKey` applies, NULL when blank.
+   */
+  private static readonly PAYMENT_KEY_SQL = `NULLIF(lower(btrim(rec."orderSnapshot"->>'sourcePaymentMethod')), '')`;
+
+  /**
+   * An order a new payment-map entry may still fill (#3775), ONE predicate for
+   * the waiting count and the fill itself. Ready only (an `awaiting_mapping`
+   * row is re-read from the source, which applies the map then); never once a
+   * live courier label or a sales document exists, because changing the
+   * method under either would contradict a document already issued.
+   */
+  private static readonly PAYMENT_METHOD_FILLABLE_SQL = `(rec."recordStatus" = 'ready'
+    AND (rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')
+    AND rec."cancelledAt" IS NULL
+    AND COALESCE(rec."orderSnapshot"->>'status', '') NOT IN ('cancelled', 'refunded')
+    AND NOT EXISTS (SELECT 1 FROM "shipments" ps WHERE ps."orderId" = rec."internalOrderId"
+      AND ps."direction" = 'outbound' AND ps."status" NOT IN ('failed', 'cancelled'))
+    AND NOT ${HAS_SALES_DOCUMENT_SQL})`;
 
   /** The order-check instant and keyset column (#4489). */
   private static readonly ORDER_CHECK_AT_EXPR = SALES_DOCUMENT_PLACED_AT_SQL;
@@ -3028,6 +3203,85 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       atRisk: Number(raw?.at_risk ?? 0),
       overdue: Number(raw?.overdue ?? 0),
       none: Number(raw?.none ?? 0),
+    };
+  }
+
+  async countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary> {
+    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const inPipeline = OrderRecordRepository.NOT_MAPPING_OR_DELETED;
+    const notFailed = `NOT (${OrderRecordRepository.IS_MAPPING})`;
+    const onBench = OrderRecordRepository.IS_ON_PACK_BENCH;
+    const notPacked = 'rec."packedAt" IS NULL';
+
+    const stepsQb = this.repository
+      .createQueryBuilder('rec')
+      .select(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND NOT (${onBench}))`,
+        'new'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND ${onBench})`,
+        'to_pack'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND rec."packedAt" IS NOT NULL)`,
+        'packed'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'dispatched')`,
+        'shipped'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'delivered')`,
+        'delivered'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.IS_MAPPING})`, 'failed')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      // Placement time, falling back to `createdAt` when the source sent none.
+      // Split into two bare-column arms so each can use its own index (a
+      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
+      // `timestamp` written in UTC, so the bound is converted to UTC instead of
+      // the column, which keeps it independent of the session TimeZone.
+      .andWhere(
+        `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
+          OR (rec."placedAt" IS NULL
+            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
+            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+        { pipelineFrom: filters.from, pipelineTo: filters.to }
+      );
+
+    // Scoped by deadline, not placement, and kept apart so the deadline bound
+    // can use its own index instead of riding on the placement scan.
+    const dueQb = this.repository
+      .createQueryBuilder('rec')
+      .select('COUNT(*)', 'due_today')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere(notShipped)
+      .andWhere('rec."dispatchByAt" >= :dueFrom', { dueFrom: filters.from })
+      .andWhere('rec."dispatchByAt" < :dueTo', { dueTo: filters.to });
+
+    const [steps, due] = await Promise.all([
+      stepsQb.getRawOne<{
+        new: string;
+        to_pack: string;
+        packed: string;
+        shipped: string;
+        delivered: string;
+        failed: string;
+      }>(),
+      dueQb.getRawOne<{ due_today: string }>(),
+    ]);
+
+    return {
+      new: Number(steps?.new ?? 0),
+      toPack: Number(steps?.to_pack ?? 0),
+      packed: Number(steps?.packed ?? 0),
+      shipped: Number(steps?.shipped ?? 0),
+      delivered: Number(steps?.delivered ?? 0),
+      failed: Number(steps?.failed ?? 0),
+      dueToday: Number(due?.due_today ?? 0),
     };
   }
 
@@ -3387,6 +3641,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       return result[1];
     }
     return result.length;
+  }
+
+  async enterDelivered(internalOrderId: string): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(OrderRecordOrmEntity)
+      .set({ fulfillmentState: 'delivered' })
+      .where('"internalOrderId" = :internalOrderId', { internalOrderId })
+      .andWhere('"fulfillmentState" IS DISTINCT FROM :delivered', { delivered: 'delivered' })
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   async claimShippedNotification(internalOrderId: string): Promise<boolean> {
@@ -3813,6 +4078,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       { packedAt, packedByUserId, updatedAt: new Date() }
     );
     return (result.affected ?? 0) > 0;
+  }
+
+  /** #3608 - sole writer of the denormalised unread buyer-message count. */
+  async setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void> {
+    await this.repository.update({ internalOrderId }, { unreadBuyerMessages: count });
   }
 
   /**
@@ -5265,7 +5535,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.buyerDataRedactedAt ?? null,
       readShippingNotice(entity.shippingNotice),
       entity.isGiftOrder ?? false,
-      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null,
+      Number(entity.unreadBuyerMessages ?? 0)
     );
   }
 

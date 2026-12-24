@@ -60,6 +60,8 @@ describe('OrderRecordService', () => {
       countOrdersByRoutingCountrySince: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      listPaymentMethodFillCandidates: jest.fn(),
+      fillUnknownPaymentMethod: jest.fn(),
       upsert: jest.fn(),
       upsertWithLineItems: jest.fn(),
       updateSyncStatus: jest.fn(),
@@ -69,6 +71,8 @@ describe('OrderRecordService', () => {
       updateOmsAttention: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
       getDailyOrderAggregates: jest.fn(),
+      getHourlyOrderAggregates: jest.fn(),
+      countPipeline: jest.fn(),
       getMedianOrderValue: jest.fn(),
       getNetMedianOrderValue: jest.fn(),
       findCurrencyMismatchOrders: jest.fn(),
@@ -1909,9 +1913,45 @@ describe('OrderRecordService', () => {
     });
   });
 
+  describe('fillUnknownPaymentMethodForKey (#3775)', () => {
+    const candidate = {
+      internalOrderId: 'ol_order_1',
+      total: 129,
+      currency: 'PLN',
+      paymentStatus: null,
+      hasCodToCollect: false,
+    };
+
+    it('should look the orders up by the normalised key and count only the rows it wrote', async () => {
+      repository.listPaymentMethodFillCandidates.mockResolvedValue([
+        candidate,
+        { ...candidate, internalOrderId: 'ol_order_2' },
+      ]);
+      repository.fillUnknownPaymentMethod.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+      const filled = await service.fillUnknownPaymentMethodForKey('conn-1', ' PayU ', 'online');
+
+      expect(filled).toBe(1);
+      expect(repository.listPaymentMethodFillCandidates).toHaveBeenCalledWith(
+        'conn-1',
+        'payu',
+        expect.any(Number)
+      );
+      expect(repository.fillUnknownPaymentMethod).toHaveBeenCalledWith('ol_order_1', 'online', {
+        paymentMethod: 'online',
+      });
+    });
+
+    it('should touch nothing for a blank key or for unknown', async () => {
+      expect(await service.fillUnknownPaymentMethodForKey('conn-1', '  ', 'online')).toBe(0);
+      expect(await service.fillUnknownPaymentMethodForKey('conn-1', 'payu', 'unknown')).toBe(0);
+      expect(repository.listPaymentMethodFillCandidates).not.toHaveBeenCalled();
+    });
+  });
+
   describe('listObservedSourcePaymentMethods (#3774)', () => {
     it('delegates to the repository as a pure passthrough', async () => {
-      const rows = [{ sourcePaymentMethod: 'payu', orderCount: 2, lastSeenAt: new Date() }];
+      const rows = [{ sourcePaymentMethod: 'payu', orderCount: 2, lastSeenAt: new Date(), label: null, waitingCount: 0 }];
       repository.listObservedSourcePaymentMethods.mockResolvedValue(rows);
       const since = new Date('2026-06-01T00:00:00.000Z');
 
@@ -2107,6 +2147,79 @@ describe('OrderRecordService', () => {
       expect(repository.findEarliestOrderDateByConnection).toHaveBeenCalledWith([]);
       expect(result.headline.revenue).toBe(0);
       expect(result.channels).toEqual([]);
+    });
+  });
+
+  describe('getHourlySalesTrend (#4552)', () => {
+    it('should zero-fill every UTC hour of the range around the stamped rows', async () => {
+      reportingCurrencySettings.resolve.mockResolvedValue('EUR');
+      repository.getHourlyOrderAggregates.mockResolvedValue([
+        { hour: new Date('2026-08-01T10:00:00.000Z'), revenue: 120, orderCount: 3 },
+      ]);
+      const filters = {
+        from: new Date('2026-08-01T09:30:00.000Z'),
+        to: new Date('2026-08-01T12:00:00.000Z'),
+      };
+
+      const trend = await service.getHourlySalesTrend(filters);
+
+      expect(repository.getHourlyOrderAggregates).toHaveBeenCalledWith(filters, 'EUR');
+      expect(trend).toEqual([
+        { hour: '2026-08-01T09:00:00.000Z', revenue: 0, orderCount: 0 },
+        { hour: '2026-08-01T10:00:00.000Z', revenue: 120, orderCount: 3 },
+        { hour: '2026-08-01T11:00:00.000Z', revenue: 0, orderCount: 0 },
+      ]);
+    });
+  });
+
+  describe('getOrderPipelineSummary (#4552)', () => {
+    const summary = {
+      new: 1,
+      toPack: 2,
+      packed: 3,
+      shipped: 4,
+      delivered: 5,
+      failed: 6,
+      dueToday: 7,
+    };
+
+    beforeEach(() => {
+      repository.countPipeline.mockResolvedValue(summary);
+    });
+
+    it('should default to the current UTC day when no bound is given', async () => {
+      const result = await service.getOrderPipelineSummary(
+        {},
+        new Date('2026-08-01T17:45:00.000Z')
+      );
+
+      expect(result).toBe(summary);
+      expect(repository.countPipeline).toHaveBeenCalledWith({
+        from: new Date('2026-08-01T00:00:00.000Z'),
+        to: new Date('2026-08-02T00:00:00.000Z'),
+      });
+    });
+
+    it('should pass an explicit window through unchanged', async () => {
+      const from = new Date('2026-07-31T22:00:00.000Z');
+      const to = new Date('2026-08-01T22:00:00.000Z');
+
+      await service.getOrderPipelineSummary({ from, to });
+
+      expect(repository.countPipeline).toHaveBeenCalledWith({ from, to });
+    });
+
+    it('should put the missing bound 24 hours from the given one', async () => {
+      const from = new Date('2026-07-31T22:00:00.000Z');
+      await service.getOrderPipelineSummary({ from });
+      expect(repository.countPipeline).toHaveBeenLastCalledWith({
+        from,
+        to: new Date('2026-08-01T22:00:00.000Z'),
+      });
+
+      const to = new Date('2026-08-01T22:00:00.000Z');
+      await service.getOrderPipelineSummary({ to });
+      expect(repository.countPipeline).toHaveBeenLastCalledWith({ from, to });
     });
   });
 

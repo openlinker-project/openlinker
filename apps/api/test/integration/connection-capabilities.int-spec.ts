@@ -61,6 +61,7 @@ describe('Connection Capabilities Integration', () => {
       'OrderSource',
       'ProductMaster',
       'ProductPublisher',
+      'ReturnSourceReader',
     ]);
     expect(created.enabledCapabilities.sort()).toEqual(
       created.supportedCapabilities.filter((c) => c !== 'ProductPublisher').sort()
@@ -87,7 +88,11 @@ describe('Connection Capabilities Integration', () => {
       enabledCapabilities: ['ProductMaster', 'OfferManager'], // Marketplace not supported by prestashop.webservice.v1
     } as Record<string, unknown>);
 
-    await http.post('/v1/connections').set('Authorization', `Bearer ${token}`).send(dto).expect(400);
+    await http
+      .post('/v1/connections')
+      .set('Authorization', `Bearer ${token}`)
+      .send(dto)
+      .expect(400);
   });
 
   it('allows PATCH to narrow enabledCapabilities', async () => {
@@ -114,6 +119,7 @@ describe('Connection Capabilities Integration', () => {
       'OrderSource',
       'ProductMaster',
       'ProductPublisher',
+      'ReturnSourceReader',
     ]);
   });
 

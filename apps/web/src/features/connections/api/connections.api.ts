@@ -1,9 +1,15 @@
 import type {
   BankAccount,
   CatalogTrust,
+  PaymentMethodMapSupport,
+  AllObservedPaymentMethods,
+  SetPaymentMethodMapEntryInput,
+  PaymentMethodMapEntryResult,
   ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
+  ConnectionJobHistory,
+  ConnectionJobHistoryParams,
   ConnectionFilters,
   ConnectionTestResult,
   CreateConnectionInput,
@@ -29,6 +35,10 @@ export interface ConnectionsApi {
   getSubiektBankAccounts: (connectionId: string) => Promise<SubiektBankAccount[]>;
   getSubiektCashRegisters: (connectionId: string) => Promise<SubiektCashRegister[]>;
   getDiagnostics: (connectionId: string) => Promise<ConnectionDiagnostics>;
+  getJobHistory: (
+    connectionId: string,
+    params: ConnectionJobHistoryParams,
+  ) => Promise<ConnectionJobHistory>;
   getById: (connectionId: string) => Promise<Connection>;
   installWebhooks: (connectionId: string) => Promise<InstallWebhooksResult>;
   restartOrderSync: (
@@ -41,6 +51,12 @@ export interface ConnectionsApi {
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
   getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
   getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
+  getPaymentMapSupport: (connectionId: string) => Promise<{ mapSupport: PaymentMethodMapSupport }>;
+  getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
+  setPaymentMethodMapEntry: (
+    connectionId: string,
+    input: SetPaymentMethodMapEntryInput,
+  ) => Promise<PaymentMethodMapEntryResult>;
   getSyncStatus: (connectionId: string) => Promise<ConnectionSyncStatus>;
   list: (filters?: ConnectionFilters) => Promise<Connection[]>;
   setDefaultBankAccount: (connectionId: string, accountId: string) => Promise<void>;
@@ -115,6 +131,17 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     getDiagnostics(connectionId): Promise<ConnectionDiagnostics> {
       return request<ConnectionDiagnostics>(`/connections/${connectionId}/diagnostics`);
     },
+    getJobHistory(connectionId, params): Promise<ConnectionJobHistory> {
+      const query = new URLSearchParams({
+        result: params.result,
+        limit: String(params.limit),
+        offset: String(params.offset),
+      });
+      if (params.jobType) query.set('jobType', params.jobType);
+      return request<ConnectionJobHistory>(
+        `/connections/${connectionId}/diagnostics/job-history?${query.toString()}`,
+      );
+    },
     getById(connectionId): Promise<Connection> {
       return request<Connection>(`/connections/${connectionId}`);
     },
@@ -152,6 +179,20 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     },
     getRateLimitStatus(connectionId): Promise<RateLimitStatus> {
       return request<RateLimitStatus>(`/connections/${connectionId}/rate-limit-status`);
+    },
+    getPaymentMapSupport(connectionId): Promise<{ mapSupport: PaymentMethodMapSupport }> {
+      return request<{ mapSupport: PaymentMethodMapSupport }>(
+        `/connections/${connectionId}/payment-methods/map-support`,
+      );
+    },
+    getAllObservedPaymentMethods(): Promise<AllObservedPaymentMethods> {
+      return request<AllObservedPaymentMethods>('/payment-methods/observed');
+    },
+    setPaymentMethodMapEntry(connectionId, input): Promise<PaymentMethodMapEntryResult> {
+      return request<PaymentMethodMapEntryResult>(`/connections/${connectionId}/payment-methods/map`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      });
     },
     getCatalogTrust(connectionId): Promise<CatalogTrust> {
       return request<CatalogTrust>(`/connections/${connectionId}/catalog-trust`);

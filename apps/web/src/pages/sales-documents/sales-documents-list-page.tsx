@@ -31,7 +31,8 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useIsAdmin } from '../../shared/auth/use-permission';
-import { Button, DataTable, DocumentKindGlyph, EmptyState, EmptyValue, ErrorState, Input, PageLayout, Select, TimeDisplay } from '@openlinker/ui';
+import { Button, DataTable, DocumentKindGlyph, EmptyState, EmptyValue, ErrorState, FilterRange, FilterSection, Input, ListToolbar, PageLayout, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, ListSearch, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import {
@@ -172,6 +173,16 @@ export function SalesDocumentsListPage(): ReactElement {
     setCursorStack([]);
   }
 
+  // Search stays in the toolbar, so clearing the panel leaves it alone.
+  function clearPanelFilters(): void {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const key of ['kind', 'status', 'connectionId', 'taxId', 'issuedFrom', 'issuedTo']) next.delete(key);
+      return next;
+    });
+    setCursorStack([]);
+  }
+
   // Syncs the debounced search value to the URL (shareable/bookmarkable,
   // like every other filter here) and resets the cursor stack for it — once
   // per debounce settle, not once per keystroke. `replace: true` so a typed
@@ -263,7 +274,6 @@ export function SalesDocumentsListPage(): ReactElement {
     <PageLayout
       eyebrow={copy.eyebrow}
       title={copy.title}
-      description={copy.description}
       actions={
         <div className="toolbar__group">
           {/* Admin-only because the routing page is (#3656): anyone else would
@@ -282,80 +292,91 @@ export function SalesDocumentsListPage(): ReactElement {
         </div>
       }
     >
-      <ViewsBar {...view.viewsBar} />
-
-      <div className="toolbar">
-        <Select
-          aria-label={copy.filters.kind}
-          value={kind ?? ''}
-          onChange={(e) => setKindFilter(e.target.value)}
-        >
-          <option value="">{copy.filters.allKinds}</option>
-          {CONCRETE_DOCUMENT_KIND_VALUES.map((k) => (
-            <option key={k} value={k}>
-              {kindLabels[k] ?? k}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          aria-label={copy.filters.status}
-          value={status ?? ''}
-          onChange={(e) => setFilter('status', e.target.value)}
-        >
-          <option value="">{copy.filters.allStatuses}</option>
-          {statusOptionsForKind(kind).map((s) => (
-            <option key={s} value={s}>
-              {statusLabels[s] ?? s}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          aria-label={copy.filters.connection}
-          value={connectionId ?? ''}
-          onChange={(e) => setFilter('connectionId', e.target.value)}
-        >
-          <option value="">{copy.filters.allConnections}</option>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          aria-label={copy.filters.taxId}
-          value={taxId ?? ''}
-          onChange={(e) => setFilter('taxId', e.target.value)}
-        >
-          <option value="">{copy.filters.allTaxIds}</option>
-          <option value="with">{copy.filters.withTaxId}</option>
-          <option value="without">{copy.filters.withoutTaxId}</option>
-        </Select>
-
-        <Input
-          type="search"
-          placeholder={copy.filters.searchPlaceholder}
-          aria-label={copy.filters.search}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-        />
-
-        <Input
-          type="date"
-          aria-label={copy.filters.issuedFrom}
-          value={issuedFrom ?? ''}
-          onChange={(e) => setFilter('issuedFrom', e.target.value)}
-        />
-        <Input
-          type="date"
-          aria-label={copy.filters.issuedTo}
-          value={issuedTo ?? ''}
-          onChange={(e) => setFilter('issuedTo', e.target.value)}
-        />
-        <ColumnsPanel {...view.columnsPanel} />
-      </div>
+      <ListToolbar
+        search={
+          <ListSearch
+            label={copy.filters.search}
+            placeholder={copy.filters.searchPlaceholder}
+            value={searchInput}
+            onChange={setSearchInput}
+          />
+        }
+        filters={
+          <ListFilters
+            activeCount={[kind, status, connectionId, taxId, issuedFrom || issuedTo].filter(Boolean).length}
+            onClearAll={clearPanelFilters}
+          >
+            <RadioFilterSection<ConcreteDocumentKind>
+              title={copy.filters.kindSection}
+              anyLabel={copy.filters.allKinds}
+              value={kind ?? null}
+              options={CONCRETE_DOCUMENT_KIND_VALUES.map((k) => ({ value: k, label: kindLabels[k] ?? k }))}
+              onChange={(value) => { setKindFilter(value ?? ''); }}
+              defaultOpen
+            />
+            <RadioFilterSection
+              title={copy.filters.statusSection}
+              anyLabel={copy.filters.allStatuses}
+              value={status ?? null}
+              options={statusOptionsForKind(kind).map((s) => ({ value: s, label: statusLabels[s] ?? s }))}
+              onChange={(value) => { setFilter('status', value ?? ''); }}
+              defaultOpen
+            />
+            <RadioFilterSection
+              title={copy.filters.connectionSection}
+              anyLabel={copy.filters.allConnections}
+              value={connectionId ?? null}
+              options={connections.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => { setFilter('connectionId', value ?? ''); }}
+            />
+            <RadioFilterSection<'with' | 'without'>
+              title={copy.filters.taxIdSection}
+              anyLabel={copy.filters.allTaxIds}
+              value={taxId ?? null}
+              options={[
+                { value: 'with', label: copy.filters.withTaxId },
+                { value: 'without', label: copy.filters.withoutTaxId },
+              ]}
+              onChange={(value) => { setFilter('taxId', value ?? ''); }}
+            />
+            <FilterSection
+              title={copy.filters.issuedSection}
+              summary={[issuedFrom, issuedTo].filter(Boolean).join(' - ') || copy.filters.issuedAny}
+              active={Boolean(issuedFrom || issuedTo)}
+              defaultOpen={Boolean(issuedFrom || issuedTo)}
+            >
+              <FilterRange
+                rows={[
+                  {
+                    label: copy.filters.from,
+                    control: (
+                      <Input
+                        type="date"
+                        aria-label={copy.filters.issuedFrom}
+                        value={issuedFrom ?? ''}
+                        onChange={(e) => setFilter('issuedFrom', e.target.value)}
+                      />
+                    ),
+                  },
+                  {
+                    label: copy.filters.to,
+                    control: (
+                      <Input
+                        type="date"
+                        aria-label={copy.filters.issuedTo}
+                        value={issuedTo ?? ''}
+                        onChange={(e) => setFilter('issuedTo', e.target.value)}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </FilterSection>
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">

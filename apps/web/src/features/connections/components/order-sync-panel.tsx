@@ -26,6 +26,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePlatform } from '../../../shared/plugins';
+import { OAuthReauthLink } from './oauth-reauth-banner';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useEnqueueSyncJobMutation, useRetryGroupedSyncJobsMutation } from '../../sync-jobs';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
@@ -298,9 +299,16 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               {pausedStatus === 'needs_reauth' ? (
                 <>
                   {' '}
-                  <Link to={reauthTo} state={CREDENTIALS_FOCUS_STATE}>
-                    {copy.paused.needs_reauth.link}
-                  </Link>
+                  {platform?.oauthReauth ? (
+                    // The same one-click login the connection banner starts (#4569).
+                    write.canWrite ? (
+                      <OAuthReauthLink connection={connection} label={copy.paused.needs_reauth.link} />
+                    ) : null
+                  ) : (
+                    <Link to={reauthTo} state={CREDENTIALS_FOCUS_STATE}>
+                      {copy.paused.needs_reauth.link}
+                    </Link>
+                  )}
                 </>
               ) : null}
             </p>

@@ -34,8 +34,8 @@ import {
 const MALFORMED: unknown[] = [null, undefined, 0, '', 'x', [], [1], true, { field: 'nope' }];
 
 describe('automation trigger vocabulary', () => {
-  it('should declare exactly the eleven triggers when read', () => {
-    expect(AutomationTriggerValues).toHaveLength(11);
+  it('should declare exactly the fourteen triggers when read', () => {
+    expect(AutomationTriggerValues).toHaveLength(14);
   });
 
   it('should classify exactly two triggers as deadline sweeps when read', () => {
@@ -93,6 +93,13 @@ describe('automation trigger config narrowing', () => {
 describe('automation condition narrowing', () => {
   it('should declare exactly the four condition fields when read', () => {
     expect(AutomationConditionFieldValues).toHaveLength(4);
+  });
+
+  it('should accept a channel list and refuse an empty one (#4472)', () => {
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: ['c-1', 'c-2'] })).toBe(true);
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: [] })).toBe(false);
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: ['c-1', ''] })).toBe(false);
+    expect(isAutomationCondition({ field: 'orderCountry', op: 'in', value: ['PL'] })).toBe(false);
   });
 
   it('should accept a well-formed condition of each field when narrowed', () => {

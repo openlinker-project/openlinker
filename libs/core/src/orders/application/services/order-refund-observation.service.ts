@@ -170,7 +170,7 @@ export class OrderRefundObservationService implements IOrderRefundObservationSer
       }
     }
     await this.relayToDestinations(internalOrderId, connectionId, record.syncStatus, toRelay);
-    return result;
+    return { ...result, internalOrderId, refunds: toRelay };
   }
 
   private async relayToDestinations(

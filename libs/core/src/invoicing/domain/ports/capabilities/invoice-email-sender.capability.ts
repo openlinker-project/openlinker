@@ -33,6 +33,12 @@ export interface SendInvoiceByEmailCommand {
   locale?: InvoiceEmailLocale;
   /** Ask the provider to also send a copy to the seller. */
   sendCopy?: boolean;
+  /**
+   * The record's neutral document type (`corrected` for a correction). A
+   * provider that keeps corrections under a separate resource routes on it;
+   * absent reads as an original document.
+   */
+  documentType?: string;
 }
 
 export interface SendInvoiceByEmailResult {

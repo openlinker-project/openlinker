@@ -25,6 +25,7 @@
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
+import { readPaymentMethodMap } from '@openlinker/core/orders';
 import type { CachePort } from '@openlinker/shared';
 import type { FetchLike } from '@openlinker/shared/http';
 import { ErliConfigException } from '../domain/exceptions/erli-config.exception';
@@ -135,6 +136,8 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
         // Shop-wide default dispatch time (#1776) backs the derived per-order
         // ship-by — same config value the offer adapter uses on create.
         config.defaultDispatchTime,
+        // The operator's payment map (#3774) fills what Erli leaves `unknown`.
+        readPaymentMethodMap(connection.config),
       ),
     };
   }

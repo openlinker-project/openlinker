@@ -16,7 +16,8 @@ import { isAiUiEnabled } from '../../shared/config/ai-ui';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { AuthenticatedAppLayout } from '../layouts/authenticated-app-layout';
 import { adaptersRoute } from './adapters.route';
-import { analyticsIndexRoute, analyticsLegacyRedirectRoute } from './analytics.route';
+import { analyticsRoute } from './analytics.route';
+import { startIndexRoute } from './start.route';
 import { giftReportRoute } from './gift-report.route';
 import { connectionDetailRoute } from './connection-detail.route';
 import { connectionCategoryMappingsRoute } from './connection-category-mappings.route';
@@ -33,7 +34,7 @@ import { inventoryLocationsRoute } from './inventory-locations.route';
 import { inventoryMovementsRoute } from './inventory-movements.route';
 import { orderTagsSettingsRoute } from './order-tags-settings.route';
 import { buyerDataRoute } from './buyer-data.route';
-import { buyerEmailsRoute, buyerEmailEditorRoute } from './buyer-emails.route';
+import { buyerEmailsLegacyRedirects } from './buyer-emails.route';
 import { listingsRoute } from './listings.route';
 import { aiProviderSettingsRoute } from './ai-provider-settings.route';
 import { mcpTokensRoute } from './mcp-tokens.route';
@@ -63,10 +64,13 @@ import { salesDocumentsChannelRoutes } from './sales-documents-channel.route';
 import { sourcingRulesRoute } from './sourcing-rules.route';
 import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
+import { mailboxesRoute } from './mailboxes.route';
 import { whoDecidesRoute } from './who-decides.route';
 import { whatsNewRoute } from './whats-new.route';
+import { helpRoute } from './help.route';
 import { settingsRoute } from './settings.route';
 import { shipmentsRoute } from './shipments.route';
+import { courierHandoverRoute } from './courier-handover.route';
 import { usersRoute } from './users.route';
 import { webhookDeliveriesRoute } from './webhook-deliveries.route';
 
@@ -81,8 +85,8 @@ export function buildCoreChildren(
   aiUiEnabled: boolean
 ): RouteObject[] {
   return [
-    analyticsIndexRoute,
-    analyticsLegacyRedirectRoute,
+    startIndexRoute,
+    analyticsRoute,
     giftReportRoute,
     insightsRoute,
     ordersRoute,
@@ -93,6 +97,7 @@ export function buildCoreChildren(
     customersRoute,
     listingsRoute,
     shipmentsRoute,
+    courierHandoverRoute,
     returnsRoute,
     fulfillmentRoute,
     assignPackingWorkLegacyRedirectRoute,
@@ -103,9 +108,8 @@ export function buildCoreChildren(
     connectionsRoute,
     ...(omsRoutingUiEnabled ? [inventoryLocationsRoute] : []),
     orderTagsSettingsRoute,
-    buyerEmailsRoute,
+    ...buyerEmailsLegacyRedirects,
     buyerDataRoute,
-    buyerEmailEditorRoute,
     adaptersRoute,
     newConnectionRoute,
     advancedNewConnectionRoute,
@@ -126,8 +130,10 @@ export function buildCoreChildren(
     ...(omsRoutingUiEnabled ? [sourcingRulesRoute] : []),
     omsOnboardingRoute,
     packingRulesRoute,
+    mailboxesRoute,
     whoDecidesRoute,
     whatsNewRoute,
+    helpRoute,
     ...(aiUiEnabled
       ? [
           promptTemplatesListRoute,

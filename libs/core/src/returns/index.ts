@@ -26,6 +26,7 @@
 export * from './domain/types/return.types';
 export * from './domain/types/return-line.types';
 export { ReturnRecord } from './domain/entities/return-record.entity';
+export type { ReturnExchangeState } from './domain/entities/return-record.entity';
 export { ReturnLine } from './domain/entities/return-line.entity';
 export type {
   ReturnRepositoryPort,
@@ -92,10 +93,20 @@ export type {
 // `return-decline-unsupported.error.ts`).
 export type {
   ReturnDeclineCommand,
+  ReturnDeclineReason,
   ReturnDeclineResult,
 } from './domain/types/return-decline.types';
+export { ReturnDeclineReasonValues } from './domain/types/return-decline.types';
 export { ReturnDeclineUnsupportedError } from './domain/exceptions/return-decline-unsupported.error';
 export { ReturnDeclineRejectedBySourceError } from './domain/exceptions/return-decline-rejected-by-source.error';
+export type {
+  ReturnAuthorizeCommand,
+  ReturnAuthorizeResult,
+  ReturnAuthorizeAvailability,
+  ReturnAuthorizeUnsupportedReason,
+} from './domain/types/return-authorize.types';
+export { ReturnAuthorizeUnsupportedReasonValues } from './domain/types/return-authorize.types';
+export { ReturnAuthorizeRejectedBySourceError } from './domain/exceptions/return-authorize-rejected-by-source.error';
 export { ReturnDeclineInvalidRequestError } from './domain/exceptions/return-decline-invalid-request.error';
 export { DeclineReturnOutcomeValues } from './application/services/return-decline.service.interface';
 export type {
@@ -169,6 +180,7 @@ export {
 } from './domain/domain-services/restock-outcome.domain-service';
 export type { RestockOutcome } from './domain/domain-services/restock-outcome.domain-service';
 export {
+  readResolvableOrderLines,
   resolveReturnLineOrderLine,
   suggestReturnLineOrderLine,
   ReturnOrderLineMatchAxisValues,
@@ -317,6 +329,7 @@ export type { ReturnAttributionMatch } from './domain/ports/return-repository.po
 // withdrawn.
 export {
   ReturnCorrectionLineStatusValues,
+  ReturnCorrectionDeliveryStatusValues,
   ReturnCorrectionNoMatchReasonValues,
   ReturnCorrectionProposalOutcomeValues,
 } from './domain/types/return-correction-proposal.types';
@@ -324,6 +337,8 @@ export type {
   ReturnCorrectionCandidate,
   ReturnCorrectionComponentCredit,
   ReturnCorrectionLineStatus,
+  ReturnCorrectionDelivery,
+  ReturnCorrectionDeliveryStatus,
   ReturnCorrectionNoMatchReason,
   ReturnCorrectionProposal,
   ReturnCorrectionProposalLine,
@@ -331,7 +346,9 @@ export type {
   ReturnCorrectionProposalResult,
 } from './domain/types/return-correction-proposal.types';
 export {
+  classifyReturnCorrectionDelivery,
   classifyReturnCorrectionLines,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   normalizeCorrectionLineName,
 } from './domain/domain-services/return-correction-matching.domain-service';
@@ -375,12 +392,42 @@ export {
   ATTENTION_WORTHY_RETURN_SEGMENTS,
   isReturnSegment,
 } from './domain/types/return-segment.types';
-export type {
-  ReturnSegment,
-  ReturnSegmentCounts,
-} from './domain/types/return-segment.types';
+export type { ReturnSegment, ReturnSegmentCounts } from './domain/types/return-segment.types';
 
 // Gift decisions on a return (#3943, gifts spec section 9).
 export * from './domain/types/return-gift-decision.types';
 export type { IReturnGiftDecisionService } from './application/services/return-gift-decision.service.interface';
 export { ReturnGiftDecisionInvalidError } from './domain/exceptions/return-gift-decision-invalid.error';
+// Return photos (#4624 E3).
+export * from './domain/types/return-photo.types';
+export type {
+  IReturnPhotoService,
+  AddReturnLinePhotoInput,
+} from './application/services/return-photo.service.interface';
+export { ReturnPhotoRefusedError } from './domain/exceptions/return-photo-refused.error';
+export * from './domain/types/return-complaint.types';
+export type {
+  AnswerComplaintItemReturnInput,
+  DecideComplaintInput,
+  IReturnComplaintService,
+} from './application/services/return-complaint.service.interface';
+export {
+  ComplaintRefusedByChannelError,
+  ComplaintRefusedError,
+  ComplaintRefusedReasonValues,
+  type ComplaintRefusedReason,
+} from './domain/exceptions/complaint-refused.error';
+// Settling a return as an exchange (#4624 E5).
+export type {
+  CreateReturnExchangeInput,
+  IReturnExchangeService,
+  ResolveReturnExchangeInput,
+  ReturnExchangeOrderReader,
+  ReturnExchangeResult,
+} from './application/services/return-exchange.service.interface';
+export {
+  ReturnExchangeInDoubtReasonValues,
+  ReturnExchangeRefusedError,
+  ReturnExchangeRefusedReasonValues,
+  type ReturnExchangeRefusedReason,
+} from './domain/exceptions/return-exchange-refused.error';

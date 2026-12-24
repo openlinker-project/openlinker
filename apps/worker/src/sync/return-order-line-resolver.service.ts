@@ -29,6 +29,7 @@ import {
 } from '@openlinker/core/orders';
 import {
   RETURNS_SERVICE_TOKEN,
+  readResolvableOrderLines,
   type IReturnsService,
   type ReturnOrderLineResolutionSummary,
 } from '@openlinker/core/returns';
@@ -116,14 +117,17 @@ export class ReturnOrderLineResolverService {
       // lines" (a malformed snapshot filtered every one out), never "the
       // order has none" — surfaced so that distinction is observable rather
       // than only documented on `orderItems` itself.
-      if (order.orderItems.length === 0) {
+      // Read leniently: a line still awaiting a catalogue mapping has no
+      // productId, which `orderItems` drops, yet the tie needs none (#4624).
+      const lines = readResolvableOrderLines(order.orderSnapshot['items']);
+      if (lines.length === 0) {
         this.logger.warn(
           `Return ${returnId} names order ${record.internalOrderId}, whose snapshot yielded no usable order lines — order lines not resolved`
         );
         return null;
       }
 
-      const summary = await this.returns.resolveOrderLinesForReturn(returnId, order.orderItems);
+      const summary = await this.returns.resolveOrderLinesForReturn(returnId, lines);
 
       // A named skip, reported at `log` rather than `warn`: nothing failed, the
       // pass simply had nothing to examine. The worker's own guards above catch

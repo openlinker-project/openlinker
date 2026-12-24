@@ -43,6 +43,8 @@ describe('createReturnsApi.list', () => {
       reason: 'defective',
       openedFrom: '2026-01-05T00:00:00.000Z',
       openedTo: '2026-01-20T00:00:00.000Z',
+      tab: 'todo',
+      search: 'A-4471',
     };
 
     await createReturnsApi(request).list(filters, { limit: 20, offset: 40 });
@@ -159,5 +161,68 @@ describe('createReturnsApi.recordCorrectionProposal', () => {
     const result = await createReturnsApi(request).recordCorrectionProposal('ol_return_1');
 
     expect(result.opened).toBe(false);
+  });
+});
+
+describe('createReturnsApi.disposeLine', () => {
+  const disposed = {
+    line: {
+      id: 'line-1',
+      quantityAdvised: 1,
+      quantityReceived: 1,
+      quantityRestocked: 1,
+      quantityScrapped: 0,
+      custodyState: 'disposed',
+      moneyState: 'not_refundable',
+      disposition: 'restock',
+      receivedAt: null,
+      disposedAt: null,
+    },
+    eventId: 'evt-1',
+    restockBlocked: null,
+  };
+
+  it('should send retryBlocked when the operator retries a refused restock (#4624)', async () => {
+    const request = vi.fn().mockResolvedValue(disposed);
+
+    await createReturnsApi(request).disposeLine('ol_return_1', 'line-1', {
+      quantity: 1,
+      disposition: 'restock',
+      retryBlocked: true,
+    });
+
+    const [, init] = request.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body)).toMatchObject({ retryBlocked: true });
+  });
+
+  it('should leave retryBlocked out of an ordinary dispose', async () => {
+    const request = vi.fn().mockResolvedValue(disposed);
+
+    await createReturnsApi(request).disposeLine('ol_return_1', 'line-1', {
+      quantity: 1,
+      disposition: 'restock',
+    });
+
+    const [, init] = request.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body)).not.toHaveProperty('retryBlocked');
+  });
+});
+
+describe('createReturnsApi.record', () => {
+  it('should send the over-return acknowledgement the operator gave (#4624)', async () => {
+    const request = vi.fn().mockResolvedValue({
+      returnId: 'r1',
+      internalOrderId: 'o1',
+      origin: 'operator_authored',
+      openedAt: '2026-12-22T00:00:00.000Z',
+    });
+    await createReturnsApi(request).record({
+      internalOrderId: 'o1',
+      sourceConnectionId: 'c1',
+      acknowledgeOverReturn: true,
+      lines: [{ sku: 'A', reason: 'withdrawal', quantityAdvised: 2 }],
+    });
+    const body = JSON.parse((request.mock.calls[0] as [string, { body: string }])[1].body) as Record<string, unknown>;
+    expect(body.acknowledgeOverReturn).toBe(true);
   });
 });

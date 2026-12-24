@@ -9,6 +9,8 @@ function values(overrides: Partial<AutomationComposerValues> = {}): AutomationCo
     name: 'x',
     trigger: 'order.packed',
     triggerConfigValue: '24',
+    channelScope: 'all',
+    channelIds: [],
     conditions: [],
     actions: [{ ...newActionDraft(), action: 'relay-status-to-source' }],
     isActive: false,

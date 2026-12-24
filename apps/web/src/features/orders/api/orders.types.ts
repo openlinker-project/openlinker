@@ -12,7 +12,8 @@
 // transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
-import type { PaymentMethod, PaymentStatus } from './order-snapshot.schema';
+import type { PaymentMethod } from '../../../shared/types/payment-method.types';
+import type { PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
 import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 
@@ -189,7 +190,7 @@ export type SalesDocumentUnresolvedReasonValue =
 // fails `pnpm check:invariants` on any drift in either direction, VALUE AND ORDER.
 //
 // `'routed-to-no-destination'` is a working router making a DECISION and
-// `'no-destination-configured'` (#3959) a shop with nothing to copy its orders
+// `'no-destination-configured'` (#3959) a source with nothing to copy its orders
 // to; both are rendered neutrally. The rest are outstanding work and are counted
 // - see `DESTINATION_ROUTING_ATTENTION_REASONS` in `../lib/destination-routing`.
 export const DestinationRoutingBlockReasonValues = [
@@ -766,6 +767,8 @@ export interface OrderRecord {
    * degradation on a pre-#3538 payload.
    */
   hasBuyerNote?: boolean;
+  /** Unread buyer-message threads on the order (#3609). Absent on a pre-#3608 payload. */
+  unreadBuyerMessages?: number;
   /** When the buyer data retention rule hid the order (#4289). `null`/absent = visible. */
   hiddenAt?: string | null;
   /** When the buyer's personal data was erased from the order (#4289). `null`/absent = still stored. */
@@ -1185,6 +1188,8 @@ export interface OrderHealthSummary {
    */
   openReturn?: number;
   hasBuyerNote?: number;
+  /** Orders with an unread buyer message (#3609); the `hasUnreadBuyerMessages` predicate. */
+  hasUnreadBuyerMessages?: number;
   /** Orders carrying a gift line / a bundle (#3935); the `withGift` / `withBundle` predicates. */
   withGift?: number;
   withBundle?: number;
@@ -1312,6 +1317,8 @@ export interface OrderFilters {
    * result set and not just the loaded page.
    */
   hasBuyerNote?: boolean;
+  /** "With a new message" filter (#3609), `?hasUnreadBuyerMessages=`. */
+  hasUnreadBuyerMessages?: boolean;
   /**
    * Buyer data retention (#4289), `?hidden=`. `true` shows ONLY orders the
    * retention rule hid; `false` or omitted excludes them, which is the default
@@ -1344,6 +1351,32 @@ export interface OrderSlaSummary {
   atRisk: number;
   overdue: number;
   none: number;
+}
+
+/**
+ * Window for `GET /orders/pipeline-summary` (#4552). ISO instants; pass the
+ * operator's local day. Both omitted means the server's current UTC day.
+ */
+export interface OrderPipelineSummaryFilters {
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Start page order pipeline from `GET /orders/pipeline-summary` (#4552).
+ * Mirrors `OrderPipelineSummaryResponseDto` (BE). The six steps count orders
+ * placed in the window and are mutually exclusive but not a partition;
+ * `dueToday` counts unshipped orders whose ship-by deadline falls in the
+ * window, whatever their placement date.
+ */
+export interface OrderPipelineSummary {
+  new: number;
+  toPack: number;
+  packed: number;
+  shipped: number;
+  delivered: number;
+  failed: number;
+  dueToday: number;
 }
 
 /**
@@ -1761,11 +1794,13 @@ export interface OrderShippingNoticeEntry {
   at: string;
   /** Platform error text; the server sends it to admins only. */
   errorDetail?: string;
+  /** `rejected` only: 401/403 when the channel refused access; sent to every role (#4464). */
+  accessDeniedStatus?: number;
   /** `ok` only: the channel took the notice but still lacks part of it (#4448). */
   warning?: ShippingNoticeWarning;
 }
 
-export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded', 'status-not-changed'] as const;
 export type ShippingNoticeWarning = (typeof ShippingNoticeWarningValues)[number];
 
 export interface OrderPaymentWritebackEntry {
@@ -1779,6 +1814,12 @@ export interface OrderPaymentWritebackEntry {
   problem: boolean;
 }
 
+/** `POST /shipments/orders/:orderId/retry-tracking` (#4464). */
+export interface RetryShippingNoticeTrackingResult {
+  /** Shipments sent again; empty when no relay was owed. The answers land in `shippingNotice`. */
+  retried: Array<{ shipmentId: string; path: 'tracking-poll' | 'waybill' }>;
+}
+
 export interface PaymentWritebackRetryResult {
   enqueued: number;
 }
@@ -1787,3 +1828,34 @@ export interface PaymentWritebackHandledResult {
   updated: number;
 }
 
+
+/** A line with no catalogue product (#4461). */
+export interface UnmatchedOrderLine {
+  lineId: string;
+  name: string | null;
+  sku: string | null;
+  quantity: number;
+  externalOfferId: string | null;
+  /** The rate the channel reported; `null` when it reported none. */
+  channelTaxRate: string | null;
+}
+
+/** An operator's decision to process a line without a product (#4461). */
+export interface UnmatchedLineAcceptance {
+  lineId: string;
+  /** The operator's rate; `null` = the channel's rate is used. */
+  taxRate: string | null;
+  acceptedByUserId: string | null;
+  acceptedAt: string;
+}
+
+export interface UnmatchedLinesResult {
+  lines: UnmatchedOrderLine[];
+  acceptances: UnmatchedLineAcceptance[];
+}
+
+export interface UnmatchedLinesWriteResult {
+  /** The re-sync of the order from its source; the decision is saved either way. */
+  resume: 'enqueued' | 'skipped' | 'failed';
+  otherOrdersEnqueued?: number;
+}

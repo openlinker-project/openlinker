@@ -10,6 +10,7 @@
  */
 import type { IOrderChangeService, OrderChange } from '@openlinker/core/orders';
 import { ReturnRecord } from '../../../domain/entities/return-record.entity';
+import { ReturnAuthorizeRejectedBySourceError } from '../../../domain/exceptions/return-authorize-rejected-by-source.error';
 import { ReturnAuthorizeRefusedError } from '../../../domain/exceptions/return-authorize-refused.error';
 import { ReturnNotAttributedError } from '../../../domain/exceptions/return-not-attributed.error';
 import { ReturnNotFoundError } from '../../../domain/exceptions/return-not-found.error';
@@ -28,12 +29,13 @@ function buildReturn(
     origin?: ReturnOrigin;
     internalOrderId?: string | null;
     authorizedAt?: Date | null;
+    externalReturnId?: string | null;
   } = {}
 ): ReturnRecord {
   return new ReturnRecord(
     RETURN_ID,
     CONNECTION_ID,
-    null,
+    overrides.externalReturnId ?? null,
     overrides.internalOrderId === undefined ? ORDER_ID : overrides.internalOrderId,
     null,
     overrides.origin ?? 'operator_authored',
@@ -57,6 +59,8 @@ describe('ReturnAuthorizeService', () => {
   let repository: jest.Mocked<Pick<ReturnRepositoryPort, 'findById' | 'claimAuthorizedAt'>>;
   let orderChanges: jest.Mocked<IOrderChangeService>;
   let service: ReturnAuthorizeService;
+  let sourceAdapter: { authorizeReturn?: jest.Mock };
+  let integrations: { getCapabilityAdapter: jest.Mock };
 
   const input = { returnId: RETURN_ID, actorUserId: 'user-1' };
 
@@ -87,13 +91,18 @@ describe('ReturnAuthorizeService', () => {
     const returns = new ReturnsService(
       repository as unknown as ReturnRepositoryPort,
       { getInternalId: jest.fn(), getExternalIds: jest.fn() } as never,
-      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never
+      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never,
+      { acquire: jest.fn(() => Promise.resolve('token')), release: jest.fn(() => Promise.resolve(true)) } as never
     );
+
+    sourceAdapter = {};
+    integrations = { getCapabilityAdapter: jest.fn(() => Promise.resolve(sourceAdapter)) };
 
     service = new ReturnAuthorizeService(
       repository as unknown as ReturnRepositoryPort,
       returns,
-      orderChanges
+      orderChanges,
+      integrations as never
     );
   });
 
@@ -127,6 +136,44 @@ describe('ReturnAuthorizeService', () => {
     // Refused BEFORE anything is written — the marketplace already decided.
     expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
     expect(repository.claimAuthorizedAt).not.toHaveBeenCalled();
+  });
+
+  describe('a source that can approve a request (#4624)', () => {
+    const shopifyReturn = (): ReturnRecord =>
+      buildReturn({ origin: 'source_ingested', externalReturnId: '42344972569' });
+
+    it('should refuse when the source publishes no approval, without opening a change', async () => {
+      repository.findById.mockResolvedValue(shopifyReturn());
+
+      const error = await service.authorize(input).catch((e: unknown) => e);
+
+      expect((error as ReturnAuthorizeRefusedError).reason).toBe('source-ingested');
+      expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
+    });
+
+    it('should approve at the source and stamp the approval', async () => {
+      sourceAdapter.authorizeReturn = jest.fn().mockResolvedValue({ rawStatus: 'OPEN' });
+      repository.findById.mockResolvedValue(shopifyReturn());
+
+      const result = await service.authorize(input);
+
+      expect(sourceAdapter.authorizeReturn).toHaveBeenCalledWith({ externalReturnId: '42344972569' });
+      expect(result.outcome).toBe('authorized');
+      expect(repository.claimAuthorizedAt).toHaveBeenCalledWith(RETURN_ID, result.authorizedAt);
+    });
+
+    it('should report the source refusal with its own words and record no approval', async () => {
+      sourceAdapter.authorizeReturn = jest
+        .fn()
+        .mockRejectedValue(new ReturnAuthorizeRejectedBySourceError('42344972569', 'Return is not requested'));
+      repository.findById.mockResolvedValue(shopifyReturn());
+
+      const error = await service.authorize(input).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ reason: 'source-refused', detail: 'Return is not requested' });
+      expect(orderChanges.decline).toHaveBeenCalled();
+      expect(repository.claimAuthorizedAt).not.toHaveBeenCalled();
+    });
   });
 
   it('should refuse an orphan return with the SAME class the trigger guard raises', async () => {

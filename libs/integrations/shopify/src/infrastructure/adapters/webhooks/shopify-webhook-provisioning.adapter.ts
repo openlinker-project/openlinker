@@ -55,6 +55,7 @@ import type { ShopifyCredentials } from '../../../domain/types/shopify-credentia
 import {
   SHOPIFY_INVENTORY_WEBHOOK_TOPICS,
   SHOPIFY_ORDER_WEBHOOK_TOPICS,
+  SHOPIFY_RETURN_WEBHOOK_TOPICS,
   SHOPIFY_PRODUCT_WEBHOOK_TOPICS,
   SHOPIFY_WEBHOOK_PROVIDER,
   SHOPIFY_WEBHOOK_TOPIC_ENUM,
@@ -115,6 +116,8 @@ interface ListSubscriptionsData {
 export function shopifyWebhookTopicsFor(enabledCapabilities: readonly string[]): string[] {
   return [
     ...(enabledCapabilities.includes(ORDER_CAPABILITY) ? SHOPIFY_ORDER_WEBHOOK_TOPICS : []),
+    // #4624: returns ride the order source (ReturnSourceReader hangs off it).
+    ...(enabledCapabilities.includes(ORDER_CAPABILITY) ? SHOPIFY_RETURN_WEBHOOK_TOPICS : []),
     ...(enabledCapabilities.includes(PRODUCT_CAPABILITY) ? SHOPIFY_PRODUCT_WEBHOOK_TOPICS : []),
     ...(enabledCapabilities.includes(INVENTORY_CAPABILITY) ? SHOPIFY_INVENTORY_WEBHOOK_TOPICS : []),
   ].map((topic) => SHOPIFY_WEBHOOK_TOPIC_ENUM[topic]);

@@ -87,7 +87,7 @@ export class ShopifyInboundWebhookDecoderAdapter implements InboundWebhookDecode
     if (resource === null) {
       // Authentic, but a topic OpenLinker does not subscribe to (added by hand):
       // 202 without a job, so it cannot become a retry storm.
-      return { action: 'ignore', reason: `not an order, product or inventory topic (${topic})` };
+      return { action: 'ignore', reason: `not an order, product, inventory or return topic (${topic})` };
     }
 
     const text = rawBody.toString('utf8');

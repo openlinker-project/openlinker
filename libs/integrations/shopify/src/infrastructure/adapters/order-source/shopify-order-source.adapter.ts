@@ -64,24 +64,38 @@ import type {
   OrderWindowPage,
   OrderWindowReader,
   OrderSourcePort,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
   RefundExecutionResult,
   RefundExecutor,
+  ReturnAuthorizer,
   ReturnDecliner,
   ReturnSourceReader,
   SourceFulfillmentReadback,
   SourceFulfillmentWaybill,
   SourceOptionsReader,
+  SourceRefundObservation,
+  RefundSourceReader,
 } from '@openlinker/core/orders';
-import { OrderSyncStartUnavailableError, unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
+import {
+  OrderSyncStartUnavailableError,
+  readPaymentMethodMap,
+  unavailableSourceFulfillmentReadback,
+} from '@openlinker/core/orders';
 import type {
   IncomingReturn,
+  ReturnAuthorizeCommand,
+  ReturnAuthorizeResult,
   ReturnDeclineCommand,
   ReturnDeclineResult,
   ReturnFeedInput,
   ReturnFeedItem,
   ReturnFeedOutput,
 } from '@openlinker/core/returns';
-import { ReturnDeclineRejectedBySourceError } from '@openlinker/core/returns';
+import {
+  ReturnAuthorizeRejectedBySourceError,
+  ReturnDeclineRejectedBySourceError,
+} from '@openlinker/core/returns';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type {
   OrderLifecycleEvent,
@@ -95,6 +109,7 @@ import { ShopifyReturnNotFoundException } from '../../../domain/exceptions/shopi
 import { ShopifyUserErrorsException } from '../../../domain/exceptions/shopify-user-errors.exception';
 import { shopifyStoreHandle } from '../../../domain/policies/shopify-config.policy';
 import { fromShopifyGid, toShopifyGid } from '../../../domain/policies/shopify-gid.policy';
+import { listShopifyRefunds } from '../../readers/shopify-refunds.reader';
 import type {
   ShopifyConnection,
   ShopifyOrder,
@@ -112,7 +127,10 @@ import {
   isAfterShopifyCursor,
   parseShopifyFeedCursor,
 } from '../../mappers/shopify-order-feed-cursor.mapper';
-import { mapShopifyOrderToIncoming } from '../../mappers/shopify-incoming-order.mapper';
+import {
+  classifyShopifyGatewayName,
+  mapShopifyOrderToIncoming,
+} from '../../mappers/shopify-incoming-order.mapper';
 import { mapShopifyReturnToIncoming } from '../../mappers/shopify-incoming-return.mapper';
 import {
   formatShopifyReturnFeedCursor,
@@ -130,10 +148,15 @@ import {
   SHOP_TIME_ZONE_QUERY,
 } from '../../readers/shopify-order.queries';
 import type { ShopifyPaymentGatewayNames } from '../../../domain/types/shopify-config.types';
-import { isKnownTimeZone, isRealCalendarDay, zonedDayEdgeToInstant } from '../../../domain/policies/shopify-zoned-time.policy';
+import {
+  isKnownTimeZone,
+  isRealCalendarDay,
+  zonedDayEdgeToInstant,
+} from '../../../domain/policies/shopify-zoned-time.policy';
 import { ShopifyOrderTooLargeException } from '../../../domain/exceptions/shopify-order-too-large.exception';
 import {
   RETURN_BY_ID_QUERY,
+  RETURN_APPROVE_MUTATION,
   RETURN_DECLINE_MUTATION,
   RETURN_FEED_QUERY,
   RETURN_STATUS_QUERY,
@@ -165,8 +188,19 @@ const MAX_EXTRA_LINE_PAGES = 20;
 const AUTH_CLASSIFIER = new ShopifyAuthFailureClassifierAdapter();
 
 export class ShopifyOrderSourceAdapter
-  implements OrderSourcePort, ReturnSourceReader, ReturnDecliner, OrderStatusWriteback, SourceOptionsReader, OrderFulfillmentReadback,
-    OrderFeedBootstrap, OrderFeedDateBootstrap, OrderWindowReader
+  implements
+    OrderSourcePort,
+    RefundSourceReader,
+    ReturnSourceReader,
+    ReturnDecliner,
+    ReturnAuthorizer,
+    OrderStatusWriteback,
+    SourceOptionsReader,
+    OrderFulfillmentReadback,
+    OrderFeedBootstrap,
+    OrderFeedDateBootstrap,
+    OrderWindowReader,
+    PlatformPaymentMethodClassifier
 {
   /** Shopify's own `ReturnDeclineReason` values; core treats them as opaque. */
   readonly declineReasonCodes: readonly string[] = ['RETURN_PERIOD_ENDED', 'FINAL_SALE', 'OTHER'];
@@ -182,9 +216,18 @@ export class ShopifyOrderSourceAdapter
     private readonly storeDomain: string,
     private readonly connection: Connection,
     private readonly writeback: OrderStatusWriteback,
-    private readonly paymentGateways: ShopifyPaymentGatewayNames = {},
+    private readonly paymentGateways: ShopifyPaymentGatewayNames = {}
   ) {
     this.options = new ShopifyMappingOptionsReader(client, connection.id);
+  }
+
+  /**
+   * What one gateway name means (#3774): Shopify's built-in manual methods and
+   * the names this connection lists in its gateway settings; every other gateway
+   * is the operator's to map.
+   */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyShopifyGatewayName(sourcePaymentMethod, this.paymentGateways);
   }
 
   listOrderStatuses(): Promise<MappingOption[]> {
@@ -229,14 +272,16 @@ export class ShopifyOrderSourceAdapter
     try {
       ({ order } = await this.client.query<{ order: ShopifyFulfillmentReadbackOrder | null }>(
         ORDER_FULFILLMENT_READBACK_QUERY,
-        { id: toShopifyGid('Order', externalOrderId) },
+        { id: toShopifyGid('Order', externalOrderId) }
       ));
     } catch (error) {
       this.logger.warn(
         `Shopify fulfillment readback failed for order ${externalOrderId} (connection: ${this.connection.id}): ` +
-          (error instanceof Error ? error.message : String(error)),
+          (error instanceof Error ? error.message : String(error))
       );
-      return unavailableSourceFulfillmentReadback(`Shopify did not answer for order ${externalOrderId}`);
+      return unavailableSourceFulfillmentReadback(
+        `Shopify did not answer for order ${externalOrderId}`
+      );
     }
     if (order === null) {
       return unavailableSourceFulfillmentReadback(`Shopify has no order ${externalOrderId}`);
@@ -244,18 +289,21 @@ export class ShopifyOrderSourceAdapter
 
     const cancelled = order.cancelledAt !== null;
     const rawStatus = cancelled ? 'CANCELLED' : order.displayFulfillmentStatus;
-    const dispatched = cancelled ? false : dispatchedFromDisplayStatus(order.displayFulfillmentStatus);
+    const dispatched = cancelled
+      ? false
+      : dispatchedFromDisplayStatus(order.displayFulfillmentStatus);
     if (dispatched === null) {
       this.logger.warn(
         `shopify_fulfillment_status_unrecognised: order ${externalOrderId} is ${order.displayFulfillmentStatus}, ` +
-          `reported as unknown (connection: ${this.connection.id})`,
+          `reported as unknown (connection: ${this.connection.id})`
       );
     }
     return {
       outcome: 'read',
       rawStatus,
       dispatched,
-      waybills: order.fulfillments.length >= FULFILLMENTS_PAGE ? null : toWaybills(order.fulfillments),
+      waybills:
+        order.fulfillments.length >= FULFILLMENTS_PAGE ? null : toWaybills(order.fulfillments),
     };
   }
 
@@ -286,7 +334,7 @@ export class ShopifyOrderSourceAdapter
           first: FEED_PAGE_SIZE,
           after,
           query: `updated_at:>='${cursor.updatedAt ?? EPOCH}'`,
-        },
+        }
       );
       for (const row of data.orders.nodes) {
         const orderId = fromShopifyGid(row.id);
@@ -332,10 +380,13 @@ export class ShopifyOrderSourceAdapter
    * resumes strictly after it.
    */
   async headCursor(): Promise<string | null> {
-    const data: { orders: ShopifyConnection<ShopifyOrderFeedRow> } = await this.client.query(ORDER_FEED_QUERY, {
-      first: 1,
-      reverse: true,
-    });
+    const data: { orders: ShopifyConnection<ShopifyOrderFeedRow> } = await this.client.query(
+      ORDER_FEED_QUERY,
+      {
+        first: 1,
+        reverse: true,
+      }
+    );
     const head = data.orders.nodes[0];
     if (head === undefined) {
       // An empty shop still gets a position (nothing older than now), never null: a null
@@ -388,12 +439,15 @@ export class ShopifyOrderSourceAdapter
     if (to !== null) {
       filters.push(`created_at:<='${to}'`);
     }
-    const data: { orders: ShopifyConnection<ShopifyOrderFeedRow> } = await this.client.query(ORDER_WINDOW_QUERY, {
-      first: Math.min(Math.max(1, input.limit), FEED_PAGE_SIZE),
-      after: input.cursor,
-      query: filters.length === 0 ? null : filters.join(' '),
-      reverse: this.isNewestFirst(input.direction),
-    });
+    const data: { orders: ShopifyConnection<ShopifyOrderFeedRow> } = await this.client.query(
+      ORDER_WINDOW_QUERY,
+      {
+        first: Math.min(Math.max(1, input.limit), FEED_PAGE_SIZE),
+        after: input.cursor,
+        query: filters.length === 0 ? null : filters.join(' '),
+        reverse: this.isNewestFirst(input.direction),
+      }
+    );
     const items = data.orders.nodes.map((row): OrderFeedItem => {
       const orderId = fromShopifyGid(row.id);
       return {
@@ -427,13 +481,13 @@ export class ShopifyOrderSourceAdapter
     }
     if (!isRealCalendarDay(date)) {
       throw new OrderSyncStartUnavailableError(
-        `"${date}" is not a real calendar day (connection: ${this.connection.id})`,
+        `"${date}" is not a real calendar day (connection: ${this.connection.id})`
       );
     }
     const instant = zonedDayEdgeToInstant(date, edge, await this.readShopTimeZone());
     if (instant === null) {
       throw new OrderSyncStartUnavailableError(
-        `"${date}" is not a date Shopify can be asked about (connection: ${this.connection.id})`,
+        `"${date}" is not a date Shopify can be asked about (connection: ${this.connection.id})`
       );
     }
     return instant;
@@ -449,7 +503,7 @@ export class ShopifyOrderSourceAdapter
     try {
       const data = await this.client.query<{ shop: { ianaTimezone: string | null } | null }>(
         SHOP_TIME_ZONE_QUERY,
-        {},
+        {}
       );
       const zone = data.shop?.ianaTimezone;
       if (typeof zone === 'string' && isKnownTimeZone(zone)) {
@@ -457,12 +511,12 @@ export class ShopifyOrderSourceAdapter
       }
       this.logger.warn(
         `shopify_time_zone_unreadable: the shop reported no usable time zone ("${String(zone)}"); a date ` +
-          `without a time is read as UTC (connection: ${this.connection.id})`,
+          `without a time is read as UTC (connection: ${this.connection.id})`
       );
     } catch (error) {
       this.logger.warn(
         `shopify_time_zone_unreadable: could not read the shop time zone; a date without a time is read as ` +
-          `UTC (connection: ${this.connection.id}): ${error instanceof Error ? error.message : String(error)}`,
+          `UTC (connection: ${this.connection.id}): ${error instanceof Error ? error.message : String(error)}`
       );
     }
     return 'UTC';
@@ -472,7 +526,7 @@ export class ShopifyOrderSourceAdapter
     const ms = Date.parse(iso);
     if (Number.isNaN(ms)) {
       throw new OrderSyncStartUnavailableError(
-        `"${original}" is not a date Shopify can be asked about (connection: ${this.connection.id})`,
+        `"${original}" is not a date Shopify can be asked about (connection: ${this.connection.id})`
       );
     }
     return new Date(ms).toISOString();
@@ -493,14 +547,14 @@ export class ShopifyOrderSourceAdapter
       // poll is retried instead of ending as a business failure.
       this.canReadAllOrders = null;
       throw new Error(
-        `Could not check the ${READ_ALL_ORDERS_SCOPE} scope for the order feed (connection: ${this.connection.id})`,
+        `Could not check the ${READ_ALL_ORDERS_SCOPE} scope for the order feed (connection: ${this.connection.id})`
       );
     }
     if (allowed === false && !this.warnedOldOrdersHidden) {
       this.warnedOldOrdersHidden = true;
       this.logger.warn(
         `shopify_feed_history_truncated: the app lacks ${READ_ALL_ORDERS_SCOPE}, so this feed ` +
-          `shows only the last 60 days (connection: ${this.connection.id})`,
+          `shows only the last 60 days (connection: ${this.connection.id})`
       );
     }
   }
@@ -523,14 +577,14 @@ export class ShopifyOrderSourceAdapter
       throw new OrderSyncStartUnavailableError(
         `Could not check whether this app may read orders older than 60 days (the ${READ_ALL_ORDERS_SCOPE} ` +
           `scope), so the import was not started. Try again; if it keeps failing, reconnect the shop ` +
-          `(connection: ${this.connection.id})`,
+          `(connection: ${this.connection.id})`
       );
     }
     if (allowed === false) {
       throw new OrderSyncStartUnavailableError(
         `Shopify shows an app only the last 60 days of orders without the ${READ_ALL_ORDERS_SCOPE} scope, ` +
           `so orders older than that cannot be imported. Grant the scope to the app and reconnect ` +
-          `(connection: ${this.connection.id})`,
+          `(connection: ${this.connection.id})`
       );
     }
   }
@@ -553,10 +607,15 @@ export class ShopifyOrderSourceAdapter
       }
       this.logger.warn(
         `Could not read the granted scopes to check ${READ_ALL_ORDERS_SCOPE}; an import reaching back more than ` +
-          `60 days is refused (connection: ${this.connection.id}): ${error instanceof Error ? error.message : String(error)}`,
+          `60 days is refused (connection: ${this.connection.id}): ${error instanceof Error ? error.message : String(error)}`
       );
       return null;
     }
+  }
+
+  /** #4624 E7: the refunds the order holds, made in OpenLinker or in the Shopify admin. */
+  listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    return listShopifyRefunds(this.client, input.externalOrderId);
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
@@ -567,7 +626,11 @@ export class ShopifyOrderSourceAdapter
       throw new ShopifyOrderNotFoundException(input.externalOrderId, this.connection.id);
     }
     if (data.order.shippingLines.pageInfo?.hasNextPage === true) {
-      throw new ShopifyOrderTooLargeException(input.externalOrderId, 'shipping lines', this.connection.id);
+      throw new ShopifyOrderTooLargeException(
+        input.externalOrderId,
+        'shipping lines',
+        this.connection.id
+      );
     }
     const order = await this.withAllLines(data.order, input.externalOrderId);
     if (order.presentmentCurrencyCode !== order.currencyCode) {
@@ -575,7 +638,7 @@ export class ShopifyOrderSourceAdapter
       // connection uses); the buyer paid in another, so the amounts differ.
       this.logger.warn(
         `Shopify order ${input.externalOrderId} was paid in ${order.presentmentCurrencyCode}; ` +
-          `it is ingested in the shop currency ${order.currencyCode} (connection: ${this.connection.id})`,
+          `it is ingested in the shop currency ${order.currencyCode} (connection: ${this.connection.id})`
       );
     }
     const incoming = mapShopifyOrderToIncoming(order, {
@@ -583,13 +646,14 @@ export class ShopifyOrderSourceAdapter
         `https://admin.shopify.com/store/${shopifyStoreHandle(this.storeDomain)}` +
         `/orders/${input.externalOrderId}`,
       paymentGateways: this.paymentGateways,
+      paymentMethodMap: readPaymentMethodMap(this.connection.config),
     });
     const unrecognised = incoming.metadata?.['unrecognisedUnpaidGateway'];
     if (typeof unrecognised === 'string') {
       this.logger.warn(
         `Shopify order ${input.externalOrderId} is unpaid and its payment method "${unrecognised}" is not ` +
           `recognised, so it is ingested without an amount to collect. If it is cash on delivery, add the name ` +
-          `to the connection's codGatewayNames (connection: ${this.connection.id})`,
+          `to the connection's codGatewayNames (connection: ${this.connection.id})`
       );
     }
     return incoming;
@@ -610,12 +674,13 @@ export class ShopifyOrderSourceAdapter
       if (page >= MAX_EXTRA_LINE_PAGES || !pageInfo.endCursor) {
         throw new ShopifyOrderTooLargeException(externalOrderId, 'lines', this.connection.id);
       }
-      const next: { order: { lineItems: ShopifyOrder['lineItems'] } | null } = await this.client.query<{
-        order: { lineItems: ShopifyOrder['lineItems'] } | null;
-      }>(
-        ORDER_LINE_ITEMS_PAGE_QUERY,
-        { id: toShopifyGid('Order', externalOrderId), after: pageInfo.endCursor },
-      );
+      const next: { order: { lineItems: ShopifyOrder['lineItems'] } | null } =
+        await this.client.query<{
+          order: { lineItems: ShopifyOrder['lineItems'] } | null;
+        }>(ORDER_LINE_ITEMS_PAGE_QUERY, {
+          id: toShopifyGid('Order', externalOrderId),
+          after: pageInfo.endCursor,
+        });
       if (next.order === null) {
         throw new ShopifyOrderNotFoundException(externalOrderId, this.connection.id);
       }
@@ -664,7 +729,7 @@ export class ShopifyOrderSourceAdapter
 
     const data: { orders: ShopifyConnection<ShopifyReturnFeedOrderRow> } = await this.client.query(
       RETURN_FEED_QUERY,
-      { first: Math.min(limit, RETURN_FEED_ORDERS_PER_PAGE), query },
+      { first: Math.min(limit, RETURN_FEED_ORDERS_PER_PAGE), query }
     );
 
     if (data.orders.nodes.length === 0) {
@@ -672,7 +737,10 @@ export class ShopifyOrderSourceAdapter
       // it and the next poll walks every returning order again from the newest.
       return {
         items: [],
-        nextCursor: formatShopifyReturnFeedCursor({ lapStartedAt: new Date().toISOString(), belowOrderId: null }),
+        nextCursor: formatShopifyReturnFeedCursor({
+          lapStartedAt: new Date().toISOString(),
+          belowOrderId: null,
+        }),
       };
     }
 
@@ -683,7 +751,7 @@ export class ShopifyOrderSourceAdapter
       if (order.returns.pageInfo?.hasNextPage === true) {
         this.logger.warn(
           `Shopify order ${orderId} has more returns than ${order.returns.nodes.length}; ` +
-            `the rest are not discovered (connection: ${this.connection.id})`,
+            `the rest are not discovered (connection: ${this.connection.id})`
         );
       }
       for (const ret of order.returns.nodes) {
@@ -706,7 +774,10 @@ export class ShopifyOrderSourceAdapter
 
     return {
       items,
-      nextCursor: formatShopifyReturnFeedCursor({ lapStartedAt: cursor.lapStartedAt, belowOrderId }),
+      nextCursor: formatShopifyReturnFeedCursor({
+        lapStartedAt: cursor.lapStartedAt,
+        belowOrderId,
+      }),
     };
   }
 
@@ -717,11 +788,15 @@ export class ShopifyOrderSourceAdapter
    */
   async declineReturn(command: ReturnDeclineCommand): Promise<ReturnDeclineResult> {
     const id = toShopifyGid('Return', command.externalReturnId);
+    // OpenLinker's own reason, when no Shopify code was typed (#4624 E4).
+    if (command.reasonCode.trim() === '' && command.reason !== undefined) {
+      command = { ...command, reasonCode: command.reason === 'late' ? 'RETURN_PERIOD_ENDED' : 'OTHER' };
+    }
     const known = this.declineReasonCodes.includes(command.reasonCode);
     if (!known) {
       this.logger.warn(
         `Decline reason "${command.reasonCode}" is not one Shopify knows; return ${command.externalReturnId} ` +
-          `is declined as OTHER (connection: ${this.connection.id})`,
+          `is declined as OTHER (connection: ${this.connection.id})`
       );
     }
     const reason = known ? command.reasonCode : 'OTHER';
@@ -730,21 +805,21 @@ export class ShopifyOrderSourceAdapter
         return: { status: string } | null;
         userErrors: ReadonlyArray<{ code: string | null; message: string }>;
       } | null;
-    }>(
-      RETURN_DECLINE_MUTATION,
-      {
-        input: {
-          id,
-          declineReason: reason,
-          notifyCustomer: false,
-          ...(command.comment ? { declineNote: command.comment.slice(0, 500) } : {}),
-        },
+    }>(RETURN_DECLINE_MUTATION, {
+      input: {
+        id,
+        declineReason: reason,
+        notifyCustomer: false,
+        ...(command.comment ? { declineNote: command.comment.slice(0, 500) } : {}),
       },
-    );
+    });
     const payload = data.returnDeclineRequest;
     const errors = payload?.userErrors ?? [];
     if (errors.length > 0) {
-      const current = await this.client.query<{ node: { status?: string } | null }>(RETURN_STATUS_QUERY, { id });
+      const current = await this.client.query<{ node: { status?: string } | null }>(
+        RETURN_STATUS_QUERY,
+        { id }
+      );
       if (current.node?.status === 'DECLINED') {
         return { declinedAt: null, rawStatus: 'DECLINED', raw: errors };
       }
@@ -758,10 +833,55 @@ export class ShopifyOrderSourceAdapter
       }
       throw new ReturnDeclineRejectedBySourceError(
         command.externalReturnId,
-        errors.map((e) => e.message).join('; ').slice(0, 500),
+        errors
+          .map((e) => e.message)
+          .join('; ')
+          .slice(0, 500)
       );
     }
     return { declinedAt: null, rawStatus: payload?.return?.status ?? null, raw: payload };
+  }
+
+  /**
+   * `returnApproveRequest` approves a return still `REQUESTED` (#4624). A return
+   * already `OPEN` (approved) or `CLOSED` is a success: the intent is satisfied.
+   * A throttle stays platform-native and in doubt; any other userErrors answer
+   * is Shopify deterministically refusing, which core records as a refusal.
+   * `notifyCustomer: true`: Shopify then e-mails the buyer the return
+   * instructions, which is what an approval is for.
+   */
+  async authorizeReturn(command: ReturnAuthorizeCommand): Promise<ReturnAuthorizeResult> {
+    const id = toShopifyGid('Return', command.externalReturnId);
+    const data = await this.client.query<{
+      returnApproveRequest: {
+        return: { status: string } | null;
+        userErrors: ReadonlyArray<{ code: string | null; message: string }>;
+      } | null;
+    }>(RETURN_APPROVE_MUTATION, { input: { id, notifyCustomer: true } });
+    const payload = data.returnApproveRequest;
+    const errors = payload?.userErrors ?? [];
+    if (errors.length > 0) {
+      const current = await this.client.query<{ node: { status?: string } | null }>(
+        RETURN_STATUS_QUERY,
+        { id }
+      );
+      const status = current.node?.status;
+      if (status === 'OPEN' || status === 'CLOSED') {
+        return { rawStatus: status, raw: errors };
+      }
+      const refusal = new ShopifyUserErrorsException('returnApproveRequest', errors);
+      if (refusal.isRateLimited()) {
+        throw refusal;
+      }
+      throw new ReturnAuthorizeRejectedBySourceError(
+        command.externalReturnId,
+        errors
+          .map((e) => e.message)
+          .join('; ')
+          .slice(0, 500)
+      );
+    }
+    return { rawStatus: payload?.return?.status ?? null, raw: payload };
   }
 
   /**
@@ -769,10 +889,9 @@ export class ShopifyOrderSourceAdapter
    * discovered return and the ONLY way a known one is seen to move.
    */
   async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
-    const data = await this.client.query<{ node: ShopifyReturnNode | { __typename: string } | null }>(
-      RETURN_BY_ID_QUERY,
-      { id: toShopifyGid('Return', input.externalReturnId) },
-    );
+    const data = await this.client.query<{
+      node: ShopifyReturnNode | { __typename: string } | null;
+    }>(RETURN_BY_ID_QUERY, { id: toShopifyGid('Return', input.externalReturnId) });
     const node = data.node;
     if (node === null || node.__typename !== 'Return') {
       throw new ShopifyReturnNotFoundException(input.externalReturnId, this.connection.id);
@@ -781,7 +900,7 @@ export class ShopifyOrderSourceAdapter
     if (ret.returnLineItems.pageInfo?.hasNextPage === true) {
       this.logger.warn(
         `Shopify return ${input.externalReturnId} has more than ${ret.returnLineItems.nodes.length} lines; ` +
-          `the rest are not ingested (connection: ${this.connection.id})`,
+          `the rest are not ingested (connection: ${this.connection.id})`
       );
     }
     return mapShopifyReturnToIncoming(ret);
@@ -803,14 +922,17 @@ export class ShopifyOrderSourceAdapter
  * recording it as made out of band. A separate class rather than a flag, because
  * core detects the capability by the method's presence (`isRefundExecutor`).
  */
-export class ShopifyRefundingOrderSourceAdapter extends ShopifyOrderSourceAdapter implements RefundExecutor {
+export class ShopifyRefundingOrderSourceAdapter
+  extends ShopifyOrderSourceAdapter
+  implements RefundExecutor
+{
   constructor(
     client: ShopifyGraphqlClient,
     storeDomain: string,
     connection: Connection,
     writeback: OrderStatusWriteback,
     private readonly refunds: ShopifyRefundExecutor,
-    paymentGateways: ShopifyPaymentGatewayNames = {},
+    paymentGateways: ShopifyPaymentGatewayNames = {}
   ) {
     super(client, storeDomain, connection, writeback, paymentGateways);
   }
@@ -825,7 +947,10 @@ interface ShopifyFulfillmentReadbackOrder {
   readonly displayFulfillmentStatus: string;
   readonly fulfillments: ReadonlyArray<{
     readonly status: string;
-    readonly trackingInfo: ReadonlyArray<{ readonly number: string | null; readonly company: string | null }>;
+    readonly trackingInfo: ReadonlyArray<{
+      readonly number: string | null;
+      readonly company: string | null;
+    }>;
   }>;
 }
 
@@ -851,7 +976,7 @@ function dispatchedFromDisplayStatus(status: string): boolean | null {
 
 /** Live fulfillments only (a CANCELLED one never shipped); a blank number is skipped; a repeat is listed once. */
 function toWaybills(
-  fulfillments: ShopifyFulfillmentReadbackOrder['fulfillments'],
+  fulfillments: ShopifyFulfillmentReadbackOrder['fulfillments']
 ): SourceFulfillmentWaybill[] {
   const seen = new Set<string>();
   const waybills: SourceFulfillmentWaybill[] = [];

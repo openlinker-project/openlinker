@@ -52,6 +52,8 @@ export type { SidePanelProps } from './components/side-panel/side-panel';
 export type { FilterSheetProps, FilterSectionProps } from './components/filter-sheet/filter-sheet';
 export { QuickFilters, QuickFiltersLabel, QuickFiltersSeparator } from './components/quick-filters/quick-filters';
 export type { QuickFiltersProps } from './components/quick-filters/quick-filters';
+export { ListToolbar } from './components/list-toolbar/list-toolbar';
+export type { ListToolbarProps } from './components/list-toolbar/list-toolbar';
 
 // ── Form composition ───────────────────────────────────────────────
 export { FormField, useFormFieldControl, type FormFieldControlProps } from './components/form-field/form-field';
@@ -117,7 +119,7 @@ export type { InlineDisclosureProps } from './components/inline-disclosure/inlin
 
 // ── Access (#1993) ───────────────────────────────────────────────────
 export { RichTextEditor } from './components/rich-text-editor/rich-text-editor';
-export type { RichTextEditorProps } from './components/rich-text-editor/rich-text-editor';
+export type { RichTextEditorHandle, RichTextEditorProps } from './components/rich-text-editor/rich-text-editor';
 export { RichTextView } from './components/rich-text-view/rich-text-view';
 export type { RichTextViewProps } from './components/rich-text-view/rich-text-view';
 export { deriveRichTextProfile, byteLength, exceedsDescriptionCap } from './components/rich-text-profiles/rich-text-profiles';
@@ -170,6 +172,8 @@ export { StageRail } from './components/stage-rail/stage-rail';
 export type { StageRailProps, StageRailStep } from './components/stage-rail/stage-rail';
 export { FactList } from './components/fact-list/fact-list';
 export type { FactListProps, FactRow } from './components/fact-list/fact-list';
+export { Accordion } from './components/accordion/accordion';
+export type { AccordionProps } from './components/accordion/accordion';
 export { Fold } from './components/fold/fold';
 export type { FoldProps } from './components/fold/fold';
 export { Callout } from './components/callout/callout';

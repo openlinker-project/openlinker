@@ -191,9 +191,34 @@ describe('ReturnRefundService', () => {
         executedBy: 'operator_out_of_band',
         recordedAt: expect.any(Date),
         providerRefundId: null,
+        sourceConnectionId: 'conn-1',
       });
     });
+  });
 
+  describe('triggerRefund - an exchange on the return (#4624 E5)', () => {
+    const exchanged = (externalOrderId: string | null): ReturnRecord =>
+      Object.assign(buildReturn(), {
+        exchange: { connectionId: 'ps', externalOrderId, requestedAt: new Date(), createdAt: null },
+      });
+
+    it('should refuse and claim nothing when the replacement order is not on record', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(exchanged(null));
+
+      await expect(service.triggerRefund(RETURN_ID, INPUT)).rejects.toMatchObject({
+        name: 'ReturnRefundBlockedError',
+        reason: 'exchange-pending',
+      });
+      expect(repository.claimRefundAttempt).not.toHaveBeenCalled();
+    });
+
+    it('should refund the price difference when the replacement order exists', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(exchanged('PS-77'));
+
+      const result = await service.triggerRefund(RETURN_ID, INPUT);
+
+      expect(result.moneyState).toBe('triggered');
+    });
   });
 
   describe('triggerRefund - order refund ceiling (#3289)', () => {
@@ -351,12 +376,9 @@ describe('ReturnRefundService', () => {
       const result = await service.triggerRefund(RETURN_ID, INPUT);
 
       expect(result.moneyState).toBe('refunded');
-      expect(repository.settleRefundState).toHaveBeenCalledWith(
-        RETURN_ID,
-        [LINE_ID],
-        'refunded',
-        ['in_doubt']
-      );
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'refunded', [
+        'in_doubt',
+      ]);
       expect(result.refundRecordIntent).toMatchObject({
         executedBy: 'refund_executor',
         recordedAt: PROVIDER_INSTANT,
@@ -436,12 +458,10 @@ describe('ReturnRefundService', () => {
 
       // The observation may resolve a line an attempt left `triggered` as well
       // as one left `in_doubt` — and must never re-open a settled `refunded`.
-      expect(repository.settleRefundState).toHaveBeenCalledWith(
-        RETURN_ID,
-        [LINE_ID],
-        'refunded',
-        ['triggered', 'in_doubt']
-      );
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'refunded', [
+        'triggered',
+        'in_doubt',
+      ]);
     });
 
     it('should refuse a contended observation rather than racing a live trigger', async () => {
@@ -472,12 +492,355 @@ describe('ReturnRefundService', () => {
     it('should clear the block on a terminal `denied` so another attempt is permitted', async () => {
       await service.recordRefundObservation(RETURN_ID, { observedState: 'denied' });
 
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'denied', [
+        'triggered',
+        'in_doubt',
+      ]);
+    });
+  });
+
+  describe('settleFromSource - the channel settled the whole return (#3449)', () => {
+    beforeEach(() => {
+      repository.findById = jest.fn().mockResolvedValue(
+        Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+          lines: [buildLine()],
+          declinedAt: null,
+        })
+      );
+    });
+
+    it('should move every line to refunded with the channel instant, including an attempt OpenLinker sent', async () => {
+      const moved = await service.settleFromSource(RETURN_ID, {
+        state: 'refunded',
+        at: '2026-12-21T16:38:30.622Z',
+      });
+
+      expect(moved).toBe(1);
       expect(repository.settleRefundState).toHaveBeenCalledWith(
         RETURN_ID,
         [LINE_ID],
-        'denied',
-        ['triggered', 'in_doubt']
+        'refunded',
+        expect.arrayContaining(['not_refundable', 'pending', 'triggered', 'in_doubt'])
       );
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should never mark a refund OpenLinker sent as refused', async () => {
+      await service.settleFromSource(RETURN_ID, {
+        state: 'denied',
+        at: '2026-12-21T16:43:40.746Z',
+      });
+
+      const fromStates = repository.settleRefundState.mock.calls[0][3] as string[];
+      expect(fromStates).not.toContain('triggered');
+      expect(fromStates).not.toContain('in_doubt');
+      expect(fromStates).not.toContain('refunded');
+    });
+
+    it('should settle nothing as refunded without the channel instant', async () => {
+      expect(await service.settleFromSource(RETURN_ID, { state: 'refunded', at: null })).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('settleChannelRefunds - the channel refunded on its own (#4624 E2)', () => {
+    function lineOf(resolvedOrderLineId: string | null): ReturnLine {
+      const base = buildLine();
+      return Object.assign(Object.create(ReturnLine.prototype), base, {
+        resolvedOrderLineId,
+      }) as ReturnLine;
+    }
+    function returnWith(lines: ReturnLine[], declinedAt: Date | null = null): ReturnRecord {
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        lines,
+        declinedAt,
+        // Opened before the refund, so the refund can be the one that answers it.
+        createdAt: new Date('2026-08-01T00:00:00.000Z'),
+      }) as ReturnRecord;
+    }
+
+    it('should move the return lines the refund names by order line to refunded, from any state but refunded', async () => {
+      const record = returnWith([lineOf('li-1')]);
+      repository.listReturns = jest.fn().mockResolvedValue([record]);
+      repository.findById = jest.fn().mockResolvedValue(record);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        {
+          externalRefundId: 'rf-1',
+          occurredAt: PROVIDER_INSTANT,
+          lines: [{ sourceOrderLineId: 'li-1' }],
+        },
+      ]);
+
+      expect(moved).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        RETURN_ID,
+        [LINE_ID],
+        'refunded',
+        expect.arrayContaining(['not_refundable', 'pending', 'denied', 'triggered', 'in_doubt'])
+      );
+      expect(repository.settleRefundState.mock.calls[0][3]).not.toContain('refunded');
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should settle nothing without the channel instant or the order lines, never by amount', async () => {
+      repository.listReturns = jest.fn();
+
+      expect(
+        await service.settleChannelRefunds(ORDER_ID, [
+          { externalRefundId: 'rf-1', occurredAt: null, lines: [{ sourceOrderLineId: 'li-1' }] },
+          { externalRefundId: 'rf-2', occurredAt: PROVIDER_INSTANT },
+        ])
+      ).toBe(0);
+      expect(repository.listReturns).not.toHaveBeenCalled();
+    });
+
+    it('should leave a declined return and lines of other order lines alone', async () => {
+      repository.listReturns = jest
+        .fn()
+        .mockResolvedValue([
+          returnWith([lineOf('li-1')], new Date()),
+          returnWith([lineOf('li-9')]),
+        ]);
+      repository.findById = jest.fn().mockResolvedValue(returnWith([lineOf('li-9')]));
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        {
+          externalRefundId: 'rf-1',
+          occurredAt: PROVIDER_INSTANT,
+          lines: [{ sourceOrderLineId: 'li-1' }],
+        },
+      ]);
+
+      expect(moved).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    function returnOf(
+      id: string,
+      createdAt: Date,
+      lines: Array<{ id: string; units: number; moneyState?: ReturnMoneyState }>
+    ): ReturnRecord {
+      const built = lines.map(
+        (line, index) =>
+          Object.assign(Object.create(ReturnLine.prototype), buildLine(line.moneyState), {
+            id: line.id,
+            returnId: id,
+            lineIndex: index,
+            resolvedOrderLineId: 'li-A',
+            quantityAdvised: line.units,
+            quantityReceived: line.units,
+          }) as ReturnLine
+      );
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        id,
+        createdAt,
+        lines: built,
+      }) as ReturnRecord;
+    }
+
+    function serve(records: ReturnRecord[]): void {
+      repository.listReturns = jest.fn().mockResolvedValue(records);
+      repository.findById = jest
+        .fn()
+        .mockImplementation((id: string) =>
+          Promise.resolve(records.find((r) => r.id === id) ?? null)
+        );
+    }
+
+    // Made after R1 (12-01) opened and before R2 (12-10) did.
+    const OLD_REFUND = {
+      externalRefundId: 'wc-77',
+      occurredAt: new Date('2026-12-05T00:00:00.000Z'),
+      lines: [{ sourceOrderLineId: 'li-A', quantity: 1 }],
+    };
+
+    it('should not settle a later return when an old refund for an earlier return is replayed', async () => {
+      // Order line A of 2: R1's unit was refunded in the shop, R2 opened later for the other.
+      serve([
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+        returnOf('ol_return_R1', new Date('2026-12-01'), [
+          { id: 'r1-l', units: 1, moneyState: 'refunded' },
+        ]),
+      ]);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND]);
+
+      expect(moved).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should settle the return the refund was for when the refund is seen for the first time', async () => {
+      serve([returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 1 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        'ol_return_R1',
+        ['r1-l'],
+        'refunded',
+        expect.any(Array)
+      );
+    });
+
+    it('should settle the later return when a second refund covers its unit', async () => {
+      serve([
+        returnOf('ol_return_R1', new Date('2026-12-01'), [
+          { id: 'r1-l', units: 1, moneyState: 'refunded' },
+        ]),
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+      ]);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        OLD_REFUND,
+        {
+          ...OLD_REFUND,
+          externalRefundId: 'wc-78',
+          occurredAt: new Date('2026-12-11T00:00:00.000Z'),
+        },
+      ]);
+
+      expect(moved).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledTimes(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        'ol_return_R2',
+        ['r2-l'],
+        'refunded',
+        expect.any(Array)
+      );
+    });
+
+    it('should not settle a return when the only refund was made before the return opened', async () => {
+      // An earlier partial cancellation refunded a unit of line A; R2 came later.
+      serve([returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should settle a return synced late when the source says it opened before the refund', async () => {
+      const lateSynced = Object.assign(
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+        { openedAt: new Date('2026-12-02') }
+      );
+      serve([lateSynced]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(1);
+    });
+
+    it('should not settle a 3-unit return line when the channel refunded 1 unit of it', async () => {
+      serve([returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 3 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should still count a contended return so its refunded units are not handed to the next one', async () => {
+      serve([
+        returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 1 }]),
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+      ]);
+      lock.acquire.mockResolvedValueOnce(null);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('claimCommissionRefunds (#4624 E2)', () => {
+    function withLines(lines: Array<Partial<ReturnLine>>): ReturnRecord {
+      const built = lines.map(
+        (patch) =>
+          Object.assign(Object.create(ReturnLine.prototype), buildLine(), patch) as ReturnLine
+      );
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        lines: built,
+      }) as ReturnRecord;
+    }
+
+    it('should claim each order-tied line once, keep going past a refusal, and record only real answers', async () => {
+      const record = withLines([
+        { id: 'a', resolvedOrderLineId: 'li-a', quantityReceived: 2 },
+        { id: 'b', resolvedOrderLineId: 'li-b', quantityReceived: 0, quantityAdvised: 1 },
+        { id: 'c', resolvedOrderLineId: null },
+        {
+          id: 'd',
+          resolvedOrderLineId: 'li-d',
+          commissionClaimedAt: new Date(),
+          commissionClaimId: 'old',
+        },
+      ]);
+      returns.assertAttributedForTrigger.mockResolvedValue(record);
+      repository.findById = jest.fn().mockResolvedValue(record);
+      repository.recordCommissionClaim = jest.fn().mockResolvedValue(undefined);
+      const claimCommissionRefund = jest
+        .fn()
+        .mockResolvedValueOnce({
+          outcome: 'filed',
+          claimId: 'cl-a',
+          status: 'IN_PROGRESS',
+          message: null,
+        })
+        .mockResolvedValueOnce({
+          outcome: 'refused',
+          claimId: null,
+          status: null,
+          message: 'Termin minął',
+        });
+      integrations.getCapabilityAdapter = jest.fn().mockResolvedValue({ claimCommissionRefund });
+
+      const result = await service.claimCommissionRefunds(RETURN_ID);
+
+      expect(result.supported).toBe(true);
+      expect(result.lines.map((l) => l.outcome)).toEqual([
+        'filed',
+        'refused',
+        'no-order-line',
+        'claimed-before',
+      ]);
+      expect(claimCommissionRefund).toHaveBeenNthCalledWith(1, {
+        externalOrderId: 'ext-order-1',
+        sourceOrderLineId: 'li-a',
+        quantity: 2,
+      });
+      expect(claimCommissionRefund).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ quantity: 1 })
+      );
+      expect(repository.recordCommissionClaim).toHaveBeenCalledTimes(1);
+      expect(repository.recordCommissionClaim).toHaveBeenCalledWith(
+        'a',
+        expect.objectContaining({ claimId: 'cl-a' })
+      );
+    });
+
+    it('should report a line with no answer as unknown and not record it, so a retry asks again', async () => {
+      const record = withLines([{ id: 'a', resolvedOrderLineId: 'li-a' }]);
+      returns.assertAttributedForTrigger.mockResolvedValue(record);
+      repository.findById = jest.fn().mockResolvedValue(record);
+      repository.recordCommissionClaim = jest.fn();
+      integrations.getCapabilityAdapter = jest.fn().mockResolvedValue({
+        claimCommissionRefund: jest
+          .fn()
+          .mockRejectedValue(new Error('HTTP 503 https://api.allegro.pl.allegrosandbox.pl/x')),
+      });
+
+      const result = await service.claimCommissionRefunds(RETURN_ID);
+
+      expect(result.lines[0]?.outcome).toBe('unknown');
+      expect(result.lines[0]?.message).not.toContain('allegrosandbox');
+      expect(repository.recordCommissionClaim).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should send nothing when the channel takes no commission claims', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(buildReturn());
+
+      expect(await service.claimCommissionRefunds(RETURN_ID)).toEqual({
+        supported: false,
+        lines: [],
+      });
+      expect(lock.acquire).not.toHaveBeenCalled();
     });
   });
 });

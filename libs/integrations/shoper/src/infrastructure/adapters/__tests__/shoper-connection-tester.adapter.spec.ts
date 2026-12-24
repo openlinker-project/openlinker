@@ -38,7 +38,31 @@ function setup(
 }
 
 function reply(status: number, body: unknown = {}): jest.Mock {
-  return jest.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  // A fresh Response per call: the area probes read a body each.
+  return jest.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+}
+
+const APP_CONFIG = { default_language_name: 'pl_PL' };
+
+/** application-config answers 200; each area resource answers from `areas` (default 200). */
+function shop(areas: Record<string, { status: number; body?: unknown }> = {}): jest.Mock {
+  return jest.fn().mockImplementation((url: string) => {
+    const resource = new URL(url).pathname.replace('/webapi/rest/', '');
+    const answer =
+      resource === 'application-config'
+        ? { status: 200, body: APP_CONFIG }
+        : areas[resource] ?? { status: 200, body: { list: [], count: 0, pages: 0 } };
+    return Promise.resolve(new Response(JSON.stringify(answer.body ?? {}), { status: answer.status }));
+  });
+}
+
+const DENIED = { status: 403, body: { error: 'insufficient_scope' } };
+
+function probedResources(fetchImpl: jest.Mock): string[] {
+  return fetchImpl.mock.calls
+    .map(([url]: [string]) => new URL(url).pathname.replace('/webapi/rest/', ''))
+    .filter((r: string) => r !== 'application-config')
+    .sort();
 }
 
 describe('ShoperConnectionTesterAdapter', () => {
@@ -69,6 +93,98 @@ describe('ShoperConnectionTesterAdapter', () => {
     expect(http.forConnection).toHaveBeenCalledWith(conn, RATE_LIMIT, {
       bucketKey: 'shoper:host:xxxxx.shoparena.pl',
     });
+  });
+
+  it('should pass with every applicable area probed read-only when all are granted', async () => {
+    const fetchImpl = shop();
+    const { tester, resolver } = setup(fetchImpl);
+
+    const result = await tester.test(
+      connection({ enabledCapabilities: ['OrderSource'] }),
+      resolver
+    );
+
+    expect(result).toMatchObject({ success: true, status: 200, message: 'OK' });
+    expect(result.permissions).toEqual({
+      missing: [],
+      optional: [],
+      unchecked: [{ kind: 'write-access', label: 'dodawanie/edycja' }],
+    });
+    expect(probedResources(fetchImpl)).toEqual([
+      'currencies',
+      'orders',
+      'parcels',
+      'payments',
+      'shippings',
+      'statuses',
+      'users',
+      'webhooks',
+    ]);
+    for (const [url, init] of fetchImpl.mock.calls as [string, RequestInit | undefined][]) {
+      expect(init?.method ?? 'GET').toBe('GET');
+      if (!url.endsWith('application-config')) expect(url).toContain('limit=1');
+    }
+  });
+
+  it('should fail naming every missing area in one run when the token lacks several', async () => {
+    const { tester, resolver } = setup(shop({ payments: DENIED, users: DENIED, currencies: DENIED }));
+
+    const result = await tester.test(
+      connection({ enabledCapabilities: ['OrderSource'] }),
+      resolver
+    );
+
+    expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+    expect(result.permissions?.missing.map((m) => m.label).sort()).toEqual([
+      'Klienci',
+      'Płatności',
+      'Waluty',
+    ]);
+    expect(result.permissions?.missing.every((m) => m.capability === 'OrderSource')).toBe(true);
+  });
+
+  it('should pass with an optional finding when only webhooks are not granted', async () => {
+    const { tester, resolver } = setup(shop({ webhooks: DENIED }));
+
+    const result = await tester.test(
+      connection({ enabledCapabilities: ['ProductMaster'] }),
+      resolver
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.permissions?.optional.map((m) => m.code)).toEqual(['webhooks']);
+  });
+
+  it('should not probe order areas when only catalogue capabilities are enabled', async () => {
+    const fetchImpl = shop({ orders: DENIED, payments: DENIED });
+    const { tester, resolver } = setup(fetchImpl);
+
+    const result = await tester.test(
+      connection({ enabledCapabilities: ['ProductMaster', 'InventoryMaster'] }),
+      resolver
+    );
+
+    expect(result.success).toBe(true);
+    expect(probedResources(fetchImpl)).toEqual([
+      'categories',
+      'product-stocks',
+      'products',
+      'taxes',
+      'webhooks',
+    ]);
+  });
+
+  it('should fail with the usual outcome, not a missing area, when a probe times out or errors', async () => {
+    const { tester, resolver } = setup(shop({ payments: { status: 503 } }));
+
+    const result = await tester.test(
+      connection({ enabledCapabilities: ['OrderSource'] }),
+      resolver
+    );
+
+    expect(result).toMatchObject({ success: false, status: 503 });
+    expect(result.outcome).not.toBe('missing-permissions');
+    expect(result.permissions).toBeUndefined();
   });
 
   it('should explain a 401 as a rejected token', async () => {

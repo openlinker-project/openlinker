@@ -3,7 +3,8 @@
     "setupCard": {
       "badge": "REST API",
       "description": "Połącz sklep WooCommerce przez REST API. Potrzebny będzie adres URL witryny oraz para Consumer Key / Secret."
-    }
+    },
+    "shippingNoticeEffect": "Status „Zrealizowane”. Numer trafia do notatki dla klienta"
   },
   "woocommerceCredentialsPanel": {
     "cancel": "Anuluj",
@@ -24,6 +25,11 @@
     "crumb": "Połącz WooCommerce"
   },
   "woocommerceStructuredSection": {
+    "refunds": {
+      "description": "Zwrot potwierdzony w OpenLinkerze trafia do sklepu. Metoda płatności, która umie zwracać pieniądze, robi to sama. Przy przelewie i pobraniu zwrot jest tylko zapisany w sklepie.",
+      "label": "Zwracaj pieniądze przez WooCommerce",
+      "warning": "Nie potwierdzaj w OpenLinkerze zwrotu, który zrobiłeś już w panelu WooCommerce. Kupujący dostanie pieniądze drugi raz."
+    },
     "siteUrl": {
       "description": "Główny adres URL sklepu WooCommerce. Musi używać HTTPS.",
       "label": "Adres URL witryny",

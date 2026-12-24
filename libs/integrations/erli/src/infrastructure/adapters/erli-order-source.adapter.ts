@@ -77,6 +77,7 @@
  */
 import type {
   DispatchCarrierHint,
+  EmbeddedReturnsReader,
   IncomingOrder,
   MappingOption,
   OrderDispatchWindow,
@@ -89,8 +90,15 @@ import type {
   OrderSourcePort,
   OrderStatusWriteback,
   OrderWritebackResult,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
+  ReturnSourceReader,
   SourceOptionsReader,
+  BuyerReturnCommentReader,
 } from '@openlinker/core/orders';
+import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
+import { erliReturnKeysOf, mapErliReturn, parseErliReturnKey } from './erli-return.mapper';
+import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type {
   OfferManagerPort,
@@ -101,6 +109,11 @@ import { Logger } from '@openlinker/shared/logging';
 import { addWorkingDays } from '@openlinker/shared/date';
 import type { ErliDispatchTime } from '../../domain/types/erli-connection.types';
 import type { ErliProductResource } from './erli-product.types';
+import {
+  classifyErliPaymentMethodCode,
+  erliPaymentPath,
+  type ErliPaymentRecord,
+} from './erli-payment-method';
 import { ERLI_PRODUCT_ID_PATTERN, erliProductPath } from '../../erli.constants';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
@@ -155,7 +168,15 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader, OrderFeedBootstrap
+  implements
+    OrderSourcePort,
+    OrderStatusWriteback,
+    SourceOptionsReader,
+    OrderFeedBootstrap,
+    ReturnSourceReader,
+    EmbeddedReturnsReader,
+    PlatformPaymentMethodClassifier,
+    BuyerReturnCommentReader
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -181,6 +202,8 @@ export class ErliOrderSourceAdapter
      * (no fabrication).
      */
     private readonly defaultDispatchTime?: ErliDispatchTime,
+    /** The operator's payment map (#3774), read once by the factory. */
+    private readonly paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
   ) {}
 
   /**
@@ -321,6 +344,53 @@ export class ErliOrderSourceAdapter
    * the sync job fails terminally without a retry-storm (no special handling
    * needed — same propagate-and-classify shape as Allegro).
    */
+  /**
+   * Erli has no returns feed (#4624): a return exists only inside its order, and
+   * the inbox that announces orders is consumed by the order poll. Returns are
+   * found by `listReturnIdsForOrder` after each order sync, so this feed is
+   * empty and keeps its cursor.
+   */
+  listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    return Promise.resolve({ items: [], nextCursor: input.fromCursor });
+  }
+
+  /** The keys of the returns Erli reports inside this order (#4624). */
+  async listReturnIdsForOrder(input: { externalOrderId: string }): Promise<string[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    return erliReturnKeysOf(assertErliOrder(response.data));
+  }
+
+  /** One return by its `erli:{orderId}:{index}` key, read from its order (#4624). */
+  async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    const key = parseErliReturnKey(input.externalReturnId);
+    if (key === null) {
+      throw new ErliApiException(`Not an Erli return key: ${input.externalReturnId}`, 404);
+    }
+    const response = await this.httpClient.get<unknown>(erliOrderPath(key.orderId));
+    const mapped = mapErliReturn(assertErliOrder(response.data), key.index);
+    if (mapped === null) {
+      throw new ErliApiException(`Erli order ${key.orderId} has no return at ${key.index}`, 404);
+    }
+    return mapped;
+  }
+
+  /**
+   * What the buyer wrote when filing a return (#3608). Erli passes no buyer
+   * messages; a return's comment and reason code are the only buyer words
+   * after the order besides the checkout comment. Read-only.
+   */
+  async getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    const order = assertErliOrder(response.data);
+    return (order.returns ?? [])
+      .filter((r) => (r.comment?.trim() ?? '') !== '' || typeof r.reason === 'string')
+      .map((r) => ({
+        text: r.comment?.trim() ?? '',
+        reason: r.reason ?? null,
+        createdAt: r.created ?? null,
+      }));
+  }
+
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
     let response;
     try {
@@ -333,13 +403,48 @@ export class ErliOrderSourceAdapter
     }
 
     const order = assertErliOrder(response.data);
-    const incoming = mapErliOrderToIncomingOrder(order);
+    const payment = await this.readPayment(order);
+    const incoming = mapErliOrderToIncomingOrder(order, payment, this.paymentMethodMap);
     // Ship-by (#1776) is derived HERE, post-mapping, because resolving the
     // authoritative per-offer handling time needs per-offer product GETs (I/O) —
     // the mapper stays pure. Absent inputs leave the window unmapped (no
     // fabrication); the derived window is marked `estimated: true`.
     const dispatchTime = await this.deriveDispatchWindow(order);
     return dispatchTime !== undefined ? { ...incoming, dispatchTime } : incoming;
+  }
+
+  /**
+   * What Erli itself says a payment `methodCode` means (#3774); see
+   * `erli-payment-method.ts`. Cash on delivery has no payment record and is
+   * read per order from `delivery.cod`.
+   */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyErliPaymentMethodCode(sourcePaymentMethod);
+  }
+
+  /**
+   * The order's payment record (#3774), which carries PayU's `methodCode`. A COD
+   * order has none. Best-effort: a failed read leaves the method `unknown` and
+   * never fails the order, which is the answer the order had before this read.
+   */
+  private async readPayment(order: ErliOrder): Promise<ErliPaymentRecord | undefined> {
+    const paymentId = order.payment?.id;
+    if (order.delivery.cod || typeof paymentId !== 'number') {
+      return undefined;
+    }
+    try {
+      const response = await this.httpClient.get<unknown>(erliPaymentPath(paymentId), {
+        queryParams: { type: 'payment' },
+      });
+      const body = response.data;
+      return typeof body === 'object' && body !== null ? (body as ErliPaymentRecord) : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `Erli payment ${String(paymentId)} of order ${order.id} could not be read; ` +
+          `its payment method stays unknown (connection: ${this.connectionId}): ${(error as Error).message}`,
+      );
+      return undefined;
+    }
   }
 
   /**

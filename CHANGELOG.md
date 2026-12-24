@@ -12,6 +12,61 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.25.0](https://github.com/openlinker-project/openlinker/compare/v0.24.0...v0.25.0) (2026-12-22)
+
+
+### Features
+
+* **buyer-messages:** buyer messages from every channel in one inbox, on the order and on the orders list ([#4584](https://github.com/openlinker-project/openlinker/issues/4584)) ([2656917](https://github.com/openlinker-project/openlinker/commit/265691763ce24fab5712433033d87b9783408d0a))
+* **mailer:** a mailbox per shop, picked per connection by automation rules ([#4596](https://github.com/openlinker-project/openlinker/issues/4596)) ([c833ce2](https://github.com/openlinker-project/openlinker/commit/c833ce2f172dd431af4515b73b92c7ca192b778e))
+* **orders:** payment kinds - say what each channel payment means, from Orders ([#4311](https://github.com/openlinker-project/openlinker/issues/4311)) ([5a5e872](https://github.com/openlinker-project/openlinker/commit/5a5e872b77443134ae256b79c82e71d83bd8d4f1))
+* **returns:** returns and complaints end to end across channels ([#4624](https://github.com/openlinker-project/openlinker/issues/4624)) ([#4625](https://github.com/openlinker-project/openlinker/issues/4625)) ([c3eda41](https://github.com/openlinker-project/openlinker/commit/c3eda41fd7658a765decda965a65d9260f9b594b))
+* **shipping:** courier pickup - book the courier, hand parcels over, keep the protocol ([#4603](https://github.com/openlinker-project/openlinker/issues/4603)) ([10b6811](https://github.com/openlinker-project/openlinker/commit/10b681119f95d09af177e664d5627de040fa8e93))
+
+
+### Bug Fixes
+
+* **erli:** lead variant groups with "thumbnail" so the seller panel can save them ([#4627](https://github.com/openlinker-project/openlinker/issues/4627)) ([1dd6e0d](https://github.com/openlinker-project/openlinker/commit/1dd6e0d6c7959b7d126d527ed528545bca3c9079))
+* **inventory:** keep component and bundle stock right for bundles sold under their own SKU ([#4573](https://github.com/openlinker-project/openlinker/issues/4573)) ([3cd866b](https://github.com/openlinker-project/openlinker/commit/3cd866bec523800c3f5d84d08a0821f36900292a))
+* **web:** sidebar scroll arrows and labels animate without shifting the menu ([#4606](https://github.com/openlinker-project/openlinker/issues/4606)) ([8ea9f86](https://github.com/openlinker-project/openlinker/commit/8ea9f8698dab748349a342183628eee4ae1db204))
+
+## [0.24.0](https://github.com/openlinker-project/openlinker/compare/v0.23.0...v0.24.0) (2026-12-16)
+
+
+### Features
+
+* **connections:** stop showing failures a later run fixed, explain errors in place ([#4534](https://github.com/openlinker-project/openlinker/issues/4534)) ([87dc561](https://github.com/openlinker-project/openlinker/commit/87dc56124ee45a6047998c99b5aadf2d99828564))
+* **integrations,web:** sign in to Allegro or Shopify again in one click ([#4572](https://github.com/openlinker-project/openlinker/issues/4572)) ([be4f1fb](https://github.com/openlinker-project/openlinker/commit/be4f1fb995740d62a1a4a630df585fdb916568f7))
+* **integrations:** connection test names every missing permission ([#4539](https://github.com/openlinker-project/openlinker/issues/4539)) ([568dfed](https://github.com/openlinker-project/openlinker/commit/568dfede4917811706e178afc01ed46a7fa6ba13))
+* **orders:** fetch one order from its source, with a preview ([#4541](https://github.com/openlinker-project/openlinker/issues/4541)) ([91e147f](https://github.com/openlinker-project/openlinker/commit/91e147fd30c437b4ad2437744a5947bcea64bc5b))
+* **orders:** match an unmatched order line to a product, or process it without one ([#4544](https://github.com/openlinker-project/openlinker/issues/4544)) ([cb7dbaf](https://github.com/openlinker-project/openlinker/commit/cb7dbaf9fca6628c4f2f10fad93dc899c4b380ba))
+* **orders:** send an already-ingested order to packing ([#4540](https://github.com/openlinker-project/openlinker/issues/4540)) ([bc0390c](https://github.com/openlinker-project/openlinker/commit/bc0390cfab90b3136eceedd88a10318acf518fa3))
+* **shipping:** add a second parcel or a replacement label to an order ([#4538](https://github.com/openlinker-project/openlinker/issues/4538)) ([fa021db](https://github.com/openlinker-project/openlinker/commit/fa021dbf7d56c8cacf8506b15d2c97ed95aaa24e))
+* **shipping:** let each sales channel choose when it gets the tracking number ([#4546](https://github.com/openlinker-project/openlinker/issues/4546)) ([282804a](https://github.com/openlinker-project/openlinker/commit/282804ad92003c2a13f9edbca07b5c9c359ab847))
+* **ui:** calm settings contents and connection pills on connection pages ([#4537](https://github.com/openlinker-project/openlinker/issues/4537)) ([b909147](https://github.com/openlinker-project/openlinker/commit/b909147a5861b7f7d2f4cef2f3d9e9fdf03bb3bc))
+* **web,api:** new sidebar with groups and submenus, and a new Start page ([#4567](https://github.com/openlinker-project/openlinker/issues/4567)) ([52a646b](https://github.com/openlinker-project/openlinker/commit/52a646b6d2aa38066e654fbdc083d5edc2630ce2))
+* **web:** catalog and orders cleanup - lists, product page, Help ([#4556](https://github.com/openlinker-project/openlinker/issues/4556)) ([#4570](https://github.com/openlinker-project/openlinker/issues/4570)) ([147762c](https://github.com/openlinker-project/openlinker/commit/147762cb5d2f75c1cf3770502af54bb390e2bd5f))
+* **web:** Start shows only what is broken, orders lead with products, products show stock as a number ([#4601](https://github.com/openlinker-project/openlinker/issues/4601)) ([acf8d05](https://github.com/openlinker-project/openlinker/commit/acf8d0563b2c885dd8624da7f6f0b540d96f2b5f))
+
+
+### Bug Fixes
+
+* **build:** make the old pnpm migration command work in the migrate image ([#4600](https://github.com/openlinker-project/openlinker/issues/4600)) ([0d8feae](https://github.com/openlinker-project/openlinker/commit/0d8feae379478c0535ccd4f9d42d42f9fff35dc0))
+* **dx:** add missing path aliases so api and worker start on a clean clone ([#4588](https://github.com/openlinker-project/openlinker/issues/4588)) ([84c30ea](https://github.com/openlinker-project/openlinker/commit/84c30ea5aa7d96b09de9c7b3e7a87aa100e78e2b))
+* **integrations:** six demo-prep rough edges - label fields, sync now, catalogue timeouts, Woo images, receipt re-check, storefront URL ([#4543](https://github.com/openlinker-project/openlinker/issues/4543)) ([4ef54df](https://github.com/openlinker-project/openlinker/commit/4ef54dff54ae756598043a9908785d720c8f3bb6))
+* **oms:** stop holding no-catalogue orders for stock that nothing tracks ([#4533](https://github.com/openlinker-project/openlinker/issues/4533)) ([b9220db](https://github.com/openlinker-project/openlinker/commit/b9220db7ed1b1bd3236bcfb4d50749855c1fe307))
+* **orders:** count a shipped order with no destination as synced ([#4591](https://github.com/openlinker-project/openlinker/issues/4591)) ([53d540c](https://github.com/openlinker-project/openlinker/commit/53d540ca45b9cbdd63d2c97b9f2095f6a3ab0c5a))
+* **orders:** the order progress line shows only the steps that apply to the order ([#4547](https://github.com/openlinker-project/openlinker/issues/4547)) ([664dd51](https://github.com/openlinker-project/openlinker/commit/664dd515413b932d158d0757b93e6bfcf1bf4d92))
+* **scheduler:** stop planning jobs for a role that is switched off ([#4535](https://github.com/openlinker-project/openlinker/issues/4535)) ([812767e](https://github.com/openlinker-project/openlinker/commit/812767e62c8ae2867f9ed85196e9e0d5d4e860f7))
+* **shipping:** resend a tracking number a sales channel refused ([#4536](https://github.com/openlinker-project/openlinker/issues/4536)) ([bef0f27](https://github.com/openlinker-project/openlinker/commit/bef0f27b788d9bee774073e6c19b6c641cb51064))
+* **web:** carrier Mappings page shows only the carrier guidance ([#4598](https://github.com/openlinker-project/openlinker/issues/4598)) ([24f6e73](https://github.com/openlinker-project/openlinker/commit/24f6e73911bc165fdbdf6ee1d7ed946e5f709159))
+* **web:** connection page contents marks every section on screen again ([#4529](https://github.com/openlinker-project/openlinker/issues/4529)) ([c2b6015](https://github.com/openlinker-project/openlinker/commit/c2b60150ce9c600a226e95445305e98a59dd8117))
+* **web:** describe a no-destination order without shop or document claims ([#4597](https://github.com/openlinker-project/openlinker/issues/4597)) ([447910b](https://github.com/openlinker-project/openlinker/commit/447910b9530ccf6731b82d8b6894591989eb750a))
+* **web:** no "Leave site?" dialog on the Allegro OAuth redirect ([#4593](https://github.com/openlinker-project/openlinker/issues/4593)) ([137c2e5](https://github.com/openlinker-project/openlinker/commit/137c2e5367039af3107e46bf34cef1bba2db9f76))
+* **web:** open the Mappings page for a "No catalog" source ([#4589](https://github.com/openlinker-project/openlinker/issues/4589)) ([1d6366c](https://github.com/openlinker-project/openlinker/commit/1d6366cdeda9cc9ed9938d06d741973ed7f6d16e))
+* **web:** refresh sidebar counts when a list page loads ([#4599](https://github.com/openlinker-project/openlinker/issues/4599)) ([199aaab](https://github.com/openlinker-project/openlinker/commit/199aaab5d59267083efadf609f0ba6ae8c642f31))
+* **web:** show a no-catalogue order line as such in the order peek ([#4594](https://github.com/openlinker-project/openlinker/issues/4594)) ([cbb38bb](https://github.com/openlinker-project/openlinker/commit/cbb38bbf7f17178edc107465683c8274a2c3860a))
+
 ## [0.23.0](https://github.com/openlinker-project/openlinker/compare/v0.22.0...v0.23.0) (2026-12-09)
 
 

@@ -1,0 +1,26 @@
+{
+ "record": {
+  "id": "50382dd1-a38d-477a-af95-8671fa082022",
+  "connectionId": "72094eb5-351c-4ddd-bb19-3a85bc92972b",
+  "externalThreadId": "issue:b1b1e036-c903-4aba-ac6b-0a8ea58d90f3",
+  "kind": "claim",
+  "internalOrderId": "ol_order_7f2741a0c9844f658701e591c05a1c14",
+  "externalOrderId": "c2ded230-fd5b-11f1-8434-f7033d6db35b",
+  "offerExternalId": null,
+  "offerTitle": null,
+  "subject": "x",
+  "buyerLabel": "x",
+  "lastMessageAt": "2026-12-22T00:26:08.107Z",
+  "lastMessageAuthor": null,
+  "lastMessagePreview": null,
+  "unread": false,
+  "awaitingReply": false,
+  "claimStatus": "CLAIM_ACCEPTED",
+  "claimReplyDeadlineAt": "2027-01-04T22:59:59.000Z",
+  "closed": true,
+  "channelUrl": "https://salescenter.allegro.pl.allegrosandbox.pl/orders/c2ded230-fd5b-11f1-8434-f7033d6db35b"
+ },
+ "messages": [],
+ "replyLimits": null,
+ "bodiesNotStored": false
+}

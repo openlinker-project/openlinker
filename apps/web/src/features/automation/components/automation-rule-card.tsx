@@ -38,6 +38,7 @@ const LABEL_CLASH_TRIGGERS: readonly string[] = [
   'order.packed',
   'order.hold.released',
   'order.dispatch_deadline_near',
+  'order.paid',
 ];
 
 export interface AutomationRuleCardProps {
@@ -90,6 +91,11 @@ export function AutomationRuleCard({
   const { conditions } = readRuleConditions(rule.conditions);
   const hours = readRuleHours(rule);
   const seeded = isSeededBuyerEmailRule(rule);
+  const emailTemplate = rule.actions
+    .map((action) => (typeof action === 'object' && action !== null ? (action as Record<string, unknown>) : {}))
+    .find((action) => typeof action.buyerEmailTemplate === 'string')?.buyerEmailTemplate as string | undefined;
+  // #4472: a buyer email's content and channels live on its own editor page.
+  const emailHref = `/automations/emails/${encodeURIComponent(emailTemplate ?? '')}`;
   const moneyAction = rule.hasIrreversibleAction
     ? (steps.find((step) => vocabulary.actions.find((entry) => entry.action === step.action)?.irreversible)
         ?.action ?? 'other')
@@ -105,7 +111,14 @@ export function AutomationRuleCard({
 
   const conditionText = useConditionText(connectionName);
 
-  const sentence = conditions.map(conditionText).join(copy.joinAnd);
+  // #4472: the channels are the rule's own scope, shown apart from its "only if" conditions.
+  const channelView = conditions.find((c) => c.field === 'sourceConnection');
+  const channelNames =
+    channelView?.field === 'sourceConnection'
+      ? channelView.connectionIds.map((id) => connectionName(id) ?? copy.cond.unknownConnection).join(', ')
+      : null;
+  const onlyIf = conditions.filter((c) => c.field !== 'sourceConnection');
+  const sentence = onlyIf.map(conditionText).join(copy.joinAnd);
 
   const last = rule.lastRun;
   const lastLabel = last
@@ -173,16 +186,21 @@ export function AutomationRuleCard({
               </>
             ) : null}
             {!showTrigger && hours !== null ? interpolate(copy.afterHours, { n: hours }) : null}
-            {conditions.length > 0 ? (
+            {channelNames !== null ? (
+              <>
+                <span className="auto-rule__k">{copy.channels}</span> {channelNames}{' '}
+              </>
+            ) : null}
+            {onlyIf.length > 0 ? (
               <>
                 <span className="auto-rule__k">
                   {hours !== null && !showTrigger ? copy.onlyIfAfter : copy.onlyIf}
                 </span>{' '}
                 {sentence}
               </>
-            ) : (
+            ) : channelNames === null ? (
               copy.everyOrderLine
-            )}
+            ) : null}
           </p>
           <AutomationStepChain steps={steps} vocabulary={vocabulary} connectionName={connectionName} />
           {rule.isActive ? <small className="auto-rule__hint">{copy.hint}</small> : null}
@@ -206,7 +224,7 @@ export function AutomationRuleCard({
               {menuItems.map((item) =>
                 item.key === 'buyer' ? (
                   <DropdownMenuItem key={item.key} asChild>
-                    <Link to="/settings/buyer-emails">{item.label}</Link>
+                    <Link to={emailHref}>{item.label}</Link>
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem key={item.key} onSelect={item.run}>
@@ -236,12 +254,13 @@ export function AutomationRuleCard({
         </AutomationNote>
       ) : null}
       {seeded ? (
-        <AutomationNote icon={<AutomationIcon.Mail size={14} />}>
-          {copy.seededNote}{' '}
-          <Link className="auto-inline-link" to="/settings/buyer-emails">
+        <div className="auto-rule__email-note">
+          <AutomationIcon.Mail size={14} />
+          <span>{copy.seededNote}</span>
+          <Link className="button button--secondary button--sm" to={emailHref} data-testid="automation-rule-edit-email">
             {copy.seededLink}
           </Link>
-        </AutomationNote>
+        </div>
       ) : null}
       {clash ? (
         <AutomationNote tone="warn" icon={<AutomationIcon.Alert size={14} />}>

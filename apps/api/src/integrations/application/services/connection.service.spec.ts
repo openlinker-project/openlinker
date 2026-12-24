@@ -1391,10 +1391,50 @@ describe('ConnectionService', () => {
           service.create(
             withEmails({
               enabled: true,
-              templates: { shipped: { enabled: true, fromAddress: 'a@b.pl\nBcc: x@y.pl' } },
+              templates: { shipped: { enabled: true, replyTo: 'a@b.pl\nBcc: x@y.pl' } },
             }) as never
           )
         ).rejects.toThrow(/single email address/);
+      });
+
+      it('should accept a default mailbox id and refuse an empty one (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: '' }) as never)
+        ).rejects.toThrow(/mailboxId must be a mailbox id/);
+        await expect(
+          service.create(
+            withEmails({
+              enabled: false,
+              templates: {},
+              mailboxId: '0b9d6c1e-7c2e-4c43-9f5b-2b5e8d7f4a11',
+            }) as never
+          )
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should accept named extra addresses and refuse a broken list (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        const emails = (addresses: unknown) =>
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: 'def', addresses }) as never);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'shipping' },
+            { mailboxId: 'books', label: 'Księgowość B2B' },
+          ])
+        ).resolves.toEqual(mockConnection);
+        await expect(emails('ship')).rejects.toThrow(/addresses must be a list/);
+        await expect(emails([{ mailboxId: 'ship', label: '' }])).rejects.toThrow(/label must be/);
+        await expect(emails([{ mailboxId: 'def', label: 'orders' }])).rejects.toThrow(/listed once/);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'a' },
+            { mailboxId: 'ship', label: 'b' },
+          ])
+        ).rejects.toThrow(/listed once/);
+        await expect(
+          emails(Array.from({ length: 21 }, (_, i) => ({ mailboxId: `m${String(i)}`, label: 'x' })))
+        ).rejects.toThrow(/at most 20/);
       });
     });
 
@@ -1772,10 +1812,82 @@ describe('ConnectionService', () => {
 
         await expect(
           service.update('connection-123', {
-            config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'card' } },
+            configPatch: { paymentMethodMap: { payu: 'card' } },
           })
         ).rejects.toThrow(BadRequestException);
         expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('payment-method map ownership on a whole-config update (#3775)', () => {
+      const withStoredMap = (paymentMethodMap?: Record<string, string>): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          'active',
+          paymentMethodMap === undefined
+            ? { baseUrl: 'https://example.com' }
+            : { baseUrl: 'https://example.com', paymentMethodMap },
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          ['OrderSource']
+        );
+
+      it('should keep the stored map when a stale settings form sends its old map', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online', cheque: 'bank_transfer' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: {
+            baseUrl: 'https://shop.example.com',
+            paymentMethodMap: { payu: 'online', cheque: 'bank_transfer' },
+          },
+        });
+      });
+
+      it('should keep the stored map when the whole config leaves the key out', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { config: { baseUrl: 'https://shop.example.com' } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+      });
+
+      it('should not let a whole config add a map when none is stored', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap());
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com' },
+        });
+      });
+
+      it('should still write the map through configPatch, the map endpoint path', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
       });
     });
 

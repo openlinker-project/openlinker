@@ -27,6 +27,9 @@ export interface OrderSummary {
    * "no adapter".
    */
   firstItemImageUrl: string | null;
+  /** The first line's catalogue variant and product, for its picture (#831). */
+  firstItemVariantId?: string | null;
+  firstItemProductId?: string | null;
   /** The order's full item count (not the number of items projected here). */
   itemCount: number;
 }

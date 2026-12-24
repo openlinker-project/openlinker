@@ -30,9 +30,12 @@ import type { WebhookSecretProviderPort } from '@openlinker/core/integrations';
 
 import type {
   IPrestashopOpenLinkerModuleClient,
+  PrestashopBuyerReplyPort,
   WriteCartShippingInput,
   ImportOrderInput,
   ImportOrderResult,
+  PrestashopModuleReturn,
+  PrestashopModuleReturnsQuery,
 } from './prestashop-openlinker-module.client.interface';
 import { PrestashopOlModuleException } from '../../domain/exceptions/prestashop-ol-module.exception';
 
@@ -52,6 +55,10 @@ const CARTSHIPPING_PATH = '/index.php?fc=module&module=openlinker&controller=car
 
 /** Order-import endpoint (validateOrder path, ADR-016 / #905). Same wire-contract shape as cartshipping. */
 const IMPORTORDER_PATH = '/index.php?fc=module&module=openlinker&controller=importorder';
+const RETURNS_PATH = '/index.php?fc=module&module=openlinker&controller=returns';
+
+/** Buyer reply endpoint (#3608, module 1.12.0). Same wire-contract shape as cartshipping. */
+const BUYERMESSAGE_PATH = '/index.php?fc=module&module=openlinker&controller=buyermessage';
 
 /**
  * How much of a rejected body reaches the log.
@@ -134,6 +141,68 @@ function bodySnippet(body: string): string {
   return formatBodyForLog(capped);
 }
 
+/** How long the reachability probe waits for the module before giving up. */
+const MODULE_PROBE_TIMEOUT_MS = 5000;
+
+/** What {@link probeOpenLinkerModule} found: whether the module answered, and the URL it asked. */
+export interface OpenLinkerModuleProbeResult {
+  readonly reachable: boolean;
+  readonly url: string;
+  /** HTTP status of the probe, when a response arrived. */
+  readonly status?: number;
+  /** Short reason the module was not recognised, for the operator's log line. */
+  readonly detail?: string;
+}
+
+/**
+ * Ask whether the OpenLinker module answers at `baseUrl`, without side effects.
+ *
+ * Sends a plain GET to the `importorder` endpoint. The module rejects any
+ * non-POST before reading a body or the secret, answering 405 with its JSON
+ * envelope (`error: 'method-not-allowed'`), so this creates nothing, needs no
+ * signature and proves the exact URL orders are sent to. Anything else - a
+ * network failure, a shop 404 page, a tunnel error page - means orders would
+ * not reach the shop.
+ */
+export async function probeOpenLinkerModule(
+  baseUrl: string,
+  fetchImpl: FetchLike
+): Promise<OpenLinkerModuleProbeResult> {
+  const url = baseUrl.replace(/\/$/, '') + IMPORTORDER_PATH;
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'GET',
+      signal: AbortSignal.timeout(MODULE_PROBE_TIMEOUT_MS),
+    });
+  } catch (err) {
+    return {
+      reachable: false,
+      url,
+      detail: `network: ${err instanceof Error ? err.message : 'unknown'}`,
+    };
+  }
+
+  let envelope: Record<string, unknown> | null = null;
+  try {
+    envelope = parseEnvelope(await response.text());
+  } catch {
+    envelope = null;
+  }
+  if (response.status === 405 && envelope?.error === 'method-not-allowed') {
+    return { reachable: true, url, status: response.status };
+  }
+  return {
+    reachable: false,
+    url,
+    status: response.status,
+    detail:
+      envelope === null
+        ? `http-${response.status}, not the module's JSON`
+        : `http-${response.status}`,
+  };
+}
+
 /**
  * Per-connection record of what the shop's module last said it supports.
  *
@@ -145,7 +214,9 @@ function bodySnippet(body: string): string {
  */
 const observedFeatures = new Map<string, Set<string>>();
 
-export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerModuleClient {
+export class PrestashopOpenLinkerModuleClient
+  implements IPrestashopOpenLinkerModuleClient, PrestashopBuyerReplyPort
+{
   private readonly logger = new Logger(PrestashopOpenLinkerModuleClient.name);
 
   /**
@@ -192,6 +263,47 @@ export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerMo
         `idCart=${input.idCart} status=${response.status} reason=${failure} body=${snippet}`
     );
     throw new PrestashopOlModuleException(this.connectionId, input.idCart, response.status, failure);
+  }
+
+  /**
+   * Answer a buyer in a customer thread (#3608): the module writes the reply as
+   * a shop employee and sends the shop's own reply email. The module answers
+   * `mail_sent: false` when the reply is saved but the mail failed.
+   *
+   * @throws PrestashopOlModuleException carrying the module's reason
+   *         (`thread-not-found`, `no-employee`, `http-404` on a module older than 1.12.0 ...)
+   */
+  async postBuyerMessage(input: {
+    idCustomerThread: number;
+    message: string;
+  }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }> {
+    const body = JSON.stringify({ id_customer_thread: input.idCustomerThread, message: input.message });
+    const response = await this.signedPost(
+      BUYERMESSAGE_PATH,
+      body,
+      input.idCustomerThread,
+      'idCustomerThread'
+    );
+    const { envelope, snippet } = await this.readEnvelope(response);
+    const failure = this.failureReason(response, envelope);
+    if (failure !== null || envelope === null) {
+      this.logger.warn(
+        `OpenLinker module: buyermessage failed connection=${this.connectionId} ` +
+          `thread=${input.idCustomerThread} status=${response.status} reason=${failure ?? 'no-envelope'} body=${snippet}`
+      );
+      throw new PrestashopOlModuleException(
+        this.connectionId,
+        input.idCustomerThread,
+        response.status,
+        failure ?? 'non-json-module-response',
+        'idCustomerThread'
+      );
+    }
+    return {
+      idCustomerMessage: Number(envelope.id_customer_message),
+      dateAdd: typeof envelope.date_add === 'string' ? envelope.date_add : null,
+      mailSent: envelope.mail_sent === true,
+    };
   }
 
   supportsLinePrices(): boolean {
@@ -302,7 +414,26 @@ export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerMo
    *
    * @throws PrestashopOlModuleException on a network-level failure (status 0).
    */
-  private async signedPost(path: string, body: string, idCartForError: number): Promise<Response> {
+  async readReturns(query: PrestashopModuleReturnsQuery): Promise<PrestashopModuleReturn[]> {
+    const response = await this.signedPost(RETURNS_PATH, JSON.stringify(query), 0);
+    const { envelope, snippet } = await this.readEnvelope(response);
+    const failure = this.failureReason(response, envelope);
+    if (failure !== null) {
+      throw new PrestashopOlModuleException(this.connectionId, 0, response.status, `returns: ${failure}: ${snippet}`);
+    }
+    const returns = envelope?.returns;
+    if (!Array.isArray(returns)) {
+      throw new PrestashopOlModuleException(this.connectionId, 0, response.status, `returns: no returns array: ${snippet}`);
+    }
+    return returns as PrestashopModuleReturn[];
+  }
+
+  private async signedPost(
+    path: string,
+    body: string,
+    idForError: number,
+    subject: 'idCart' | 'idCustomerThread' = 'idCart'
+  ): Promise<Response> {
     const timestamp = String(Date.now());
     const secret = await this.secretProvider.getSecret(PROVIDER, this.connectionId);
     const signatureHeader = 'sha256=' + createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');
@@ -322,9 +453,10 @@ export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerMo
       // Network-level failure (DNS, connection refused, TLS, abort).
       throw new PrestashopOlModuleException(
         this.connectionId,
-        idCartForError,
+        idForError,
         0,
-        `network: ${err instanceof Error ? err.message : 'unknown'}`
+        `network: ${err instanceof Error ? err.message : 'unknown'}`,
+        subject
       );
     }
   }

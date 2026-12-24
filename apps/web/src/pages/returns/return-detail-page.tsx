@@ -30,8 +30,8 @@
  * @module apps/web/src/pages/returns
  */
 import { useState, type ReactElement } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, shortenId, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, shortenId, SidePanel, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { KeyValueItem } from '@openlinker/ui';
 import { ApiError } from '../../shared/api/api-error';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -43,7 +43,8 @@ import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/conne
 // #3285, SUGGESTION).
 import { useDemoMode } from '../../features/system';
 import { GiftsGuide } from '../../features/gifts';
-import { parseOrderSnapshot, useOrderQuery } from '../../features/orders';
+import { parseOrderSnapshot, useOrderDocumentEmailsQuery, useOrderQuery, useOrderRefundsQuery, useRefundSendTarget } from '../../features/orders';
+import { useOrderInvoiceQuery } from '../../features/invoicing';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import {
   ReturnCustodyPanel,
@@ -51,7 +52,13 @@ import {
   ReturnGiftsPanel,
   CorrectionProposalPanel,
   useReturnProposalQuery,
+  useReturnReceiveViewQuery,
+  ReturnDetailView,
+  AuthorizeReturnDialog,
+  type ReturnDetailCorrectionFacts,
+  type ReturnDetailOrderFacts,
   ReturnDeclineAction,
+  ReturnApproveAction,
   ReturnRailsNote,
   ReturnActivityTimeline,
   ReturnOrphanBanner,
@@ -82,7 +89,9 @@ function buildHeaderItems(
       label: headerCopy.channelReference,
       value:
         detail.externalReturnId !== null ? (
-          <span className="mono-text">{detail.externalReturnId}</span>
+          <span className="mono-text" title={detail.externalReturnId}>
+            {detail.externalReturnId.length > 20 ? shortenId(detail.externalReturnId) : detail.externalReturnId}
+          </span>
         ) : (
           <span className="text-muted">{headerCopy.noChannelReference}</span>
         ),
@@ -100,6 +109,7 @@ function buildHeaderItems(
           connectionId={detail.sourceConnectionId}
           name={connectionName}
           linkToDetail
+          showId={false}
           showCopy={false}
         />
       ),
@@ -110,7 +120,7 @@ function buildHeaderItems(
       value:
         detail.internalOrderId !== null ? (
           <Link to={`/orders/${detail.internalOrderId}`} className="link mono-text">
-            {orderNumber ?? shortenId(detail.internalOrderId)}
+            {orderNumber !== null && orderNumber.length <= 20 ? orderNumber : shortenId(orderNumber ?? detail.internalOrderId)}
           </Link>
         ) : (
           // Never a blank: the orphan banner above carries the explanation, and
@@ -134,13 +144,13 @@ function buildHeaderItems(
       label: headerCopy.opened,
       value:
         detail.openedAt !== null ? (
-          <TimeDisplay iso={detail.openedAt} format="datetime" className="mono-text" />
+          <TimeDisplay iso={detail.openedAt} format="datetime" />
         ) : (
           // Labelled, never substituted: `createdAt` is OpenLinker's clock and
           // passing it off as the channel's would misdate the return by however
           // long ingestion lagged.
           <span className="text-muted" title={rowCopy.recordedAtFallback}>
-            <TimeDisplay iso={detail.createdAt} format="datetime" className="mono-text" />
+            <TimeDisplay iso={detail.createdAt} format="datetime" />
           </span>
         ),
     },
@@ -150,7 +160,7 @@ function buildHeaderItems(
     items.push({
       id: 'authorized',
       label: headerCopy.authorized,
-      value: <TimeDisplay iso={detail.authorizedAt} format="datetime" className="mono-text" />,
+      value: <TimeDisplay iso={detail.authorizedAt} format="datetime" />,
     });
   }
 
@@ -158,7 +168,7 @@ function buildHeaderItems(
     items.push({
       id: 'declined',
       label: headerCopy.declined,
-      value: <TimeDisplay iso={detail.declinedAt} format="datetime" className="mono-text" />,
+      value: <TimeDisplay iso={detail.declinedAt} format="datetime" />,
     });
   }
 
@@ -166,7 +176,7 @@ function buildHeaderItems(
     items.push({
       id: 'closed',
       label: headerCopy.closed,
-      value: <TimeDisplay iso={detail.closedAt} format="datetime" className="mono-text" />,
+      value: <TimeDisplay iso={detail.closedAt} format="datetime" />,
     });
   }
 
@@ -204,6 +214,8 @@ export function ReturnDetailPage(): ReactElement {
   const connectionsQuery = useConnectionsQuery();
   // The order number, not its internal id: the return already knows the order (#3935).
   const orderQuery = useOrderQuery(query.data?.internalOrderId ?? '');
+  // Refunds already recorded on the whole order: the card shows what is left before anyone clicks.
+  const orderRefunds = useOrderRefundsQuery(query.data?.internalOrderId ?? '');
   const orderNumber =
     orderQuery.data === undefined || orderQuery.data === null
       ? null
@@ -214,6 +226,21 @@ export function ReturnDetailPage(): ReactElement {
     detail === null
       ? null
       : ((connectionsQuery.data ?? []).find((c) => c.id === detail.sourceConnectionId) ?? null);
+
+  // #4624: the return page proper (mockup rma-v2). Hooks before any early return.
+  const receiveView = useReturnReceiveViewQuery(returnId);
+  const orderInvoice = useOrderInvoiceQuery(detail?.internalOrderId ?? '');
+  const documentEmails = useOrderDocumentEmailsQuery(detail?.internalOrderId ?? '');
+  const refundTarget = useRefundSendTarget(detail?.sourceConnectionId);
+  const location = useLocation();
+  // A link to a panel anchor (`#correction`) or `?details=1` opens the details,
+  // where the older panels live (#4624).
+  const [detailsOpen, setDetailsOpen] = useState(
+    location.hash !== '' || new URLSearchParams(location.search).get('details') === '1',
+  );
+  const [declineOpen, setDeclineOpen] = useState<'refuse' | 'resolve' | null>(null);
+  const [declineSummary, setDeclineSummary] = useState('');
+  const [approveOpen, setApproveOpen] = useState(false);
 
   if (query.isLoading) {
     return (
@@ -288,28 +315,45 @@ export function ReturnDetailPage(): ReactElement {
     );
   }
 
+  const snapshot = orderQuery.data ? parseOrderSnapshot(orderQuery.data.orderSnapshot) : null;
+  const orderFacts: ReturnDetailOrderFacts | null =
+    snapshot === null
+      ? null
+      : {
+          number: orderNumber,
+          total: snapshot.totals?.total ?? null,
+          refunded: orderRefunds.data ? orderRefunds.data.reduce((n, r) => n + Number(r.amount), 0) : null,
+          currency: snapshot.totals?.currency ?? null,
+          itemCount: snapshot.items.reduce((n, item) => n + (item.quantity ?? 0), 0),
+          shipping: snapshot.totals?.shippingGross ?? snapshot.totals?.shipping ?? null,
+          company:
+            orderQuery.data?.buyerTaxId && snapshot.billingAddress?.company
+              ? { name: snapshot.billingAddress.company, taxId: orderQuery.data.buyerTaxId }
+              : null,
+        };
+  const shipAddress = snapshot?.shippingAddress ?? null;
+  const shipTo =
+    shipAddress === null
+      ? null
+      : {
+          name: [shipAddress.firstName, shipAddress.lastName].filter(Boolean).join(' '),
+          address: `${shipAddress.address1}, ${shipAddress.postalCode} ${shipAddress.city}`,
+          phone: shipAddress.phone ?? null,
+        };
+  const invoice = orderInvoice.data ?? null;
+  const correctionFacts: ReturnDetailCorrectionFacts | null =
+    invoice !== null && invoice.documentType === 'corrected' && invoice.status === 'issued'
+      ? {
+          number: invoice.providerInvoiceNumber ?? null,
+          issuedAt: invoice.issuedAt ?? null,
+          emailedAt:
+            (documentEmails.data ?? []).find((e) => e.documentId === invoice.id && e.outcome === 'sent')
+              ?.createdAt ?? null,
+        }
+      : null;
+
   return (
-    <PageLayout
-      eyebrow={pageCopy.eyebrow}
-      title={detail.externalReturnId ?? pageCopy.titleFallback}
-      backTo={{ to: '/returns', label: pageCopy.backToList }}
-      actions={
-        <div className="button-group">
-          <GiftsGuide variant="returns" />
-          <ReturnDeclineAction detail={detail} writeAccess={writeAccess} placement="header" notesTarget={declineNotes} />
-          {detail.declinedAt !== null ? (
-            <StatusBadge tone="warning" compact>
-              {rowCopy.declined}
-            </StatusBadge>
-          ) : null}
-        </div>
-      }
-    >
-      {/* ONE `detail.bucket === 'orphan'` check for both the banner and its
-          dialog, folded into a single block — the two were adjacent, separate
-          conditions that could drift from each other for no reason (tech-lead
-          review on #3285, SUGGESTION). The dialog renders nothing while
-          `open` is false, so folding it in costs nothing. */}
+    <>
       {detail.bucket === 'orphan' ? (
         <>
           <ReturnOrphanBanner
@@ -344,100 +388,139 @@ export function ReturnDetailPage(): ReactElement {
           />
         </>
       ) : null}
-
-      <dl className="returns-detail__strip">
-        {buildHeaderItems(detail, connection?.name ?? null, returnsCopy, orderNumber)
-          .filter((item) => item.id !== 'openLinkerId' && item.id !== 'updated')
-          .map((item) => (
-            <div key={item.id} className="returns-detail__fact">
-              <dt className="returns-detail__fact-label">{item.label}</dt>
-              <dd className="returns-detail__fact-value">{item.value}</dd>
+      <ReturnDetailView
+        detail={detail}
+        view={receiveView.data ?? null}
+        proposal={proposalQuery.data ?? null}
+        order={orderFacts}
+        correction={correctionFacts}
+        refundsThroughChannel={refundTarget !== null}
+        shipTo={shipTo}
+        canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
+        onOpenDetails={() => setDetailsOpen(true)}
+        onDecline={(summary) => {
+          setDeclineSummary(summary);
+          setDeclineOpen('refuse');
+        }}
+        onApprove={() => setApproveOpen(true)}
+        onOtherResolution={(summary) => {
+          setDeclineSummary(summary);
+          setDeclineOpen('resolve');
+        }}
+      />
+      <ReturnDeclineAction
+        detail={detail}
+        writeAccess={writeAccess}
+        placement="header"
+        hideTrigger
+        // One dialog, two questions: why the money is refused, or what was done
+        // instead. Keyed so each opens fresh (#4624 E4).
+        key={declineOpen ?? 'closed'}
+        mode={declineOpen ?? 'refuse'}
+        summary={declineSummary}
+        open={declineOpen !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeclineOpen(null);
+        }}
+      />
+      <AuthorizeReturnDialog
+        returnId={detail.id}
+        open={approveOpen}
+        onOpenChange={setApproveOpen}
+        channelName={detail.origin === 'source_ingested' ? (connection?.name ?? null) : null}
+      />
+      <SidePanel
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        title={returnsCopy.page2.details.title}
+        description={returnsCopy.page2.details.description}
+        width={720}
+      >
+        <div className="rv-details">
+          <section className="rv-details__head" aria-label={returnsCopy.page2.details.factsLabel}>
+            <dl className="rv-details__facts">
+              {buildHeaderItems(detail, connection?.name ?? null, returnsCopy, orderNumber)
+                .filter((item) => item.id !== 'openLinkerId' && item.id !== 'updated')
+                .map((item) => (
+                  <div key={item.id} className="rv-details__fact">
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
+                ))}
+            </dl>
+            <div className="rv-details__decide">
+              {detail.declinedAt !== null ? (
+                <StatusBadge tone="warning" compact>
+                  {rowCopy.declined}
+                </StatusBadge>
+              ) : null}
+              <ReturnDeclineAction detail={detail} writeAccess={writeAccess} placement="header" notesTarget={declineNotes} />
+              <ReturnApproveAction detail={detail} writeAccess={writeAccess} channelName={connection?.name ?? null} />
             </div>
-          ))}
-      </dl>
+            <div className="rv-details__notes" ref={setDeclineNotes} data-testid="returns-decline-notes" />
+          </section>
 
-      <div className="returns-detail__notes" ref={setDeclineNotes} data-testid="returns-decline-notes" />
+          <section className="rv-details__sec returns-detail__lines">
+            <h2 className="section-title">{linesCopy.sectionTitle}</h2>
+            {/* Once, above the table: the two rails move independently, and that is
+                the single most misread thing about the model. */}
+            <ReturnRailsNote />
+            {/* The table plus its inline receive/dispose flows (#2380). The panel
+                owns the write posture, so a read-only session gets the same table
+                with no expander rather than an expander onto disabled controls. */}
+            <ReturnCustodyPanel detail={detail} sourceName={connection?.name ?? null} writeAccess={writeAccess} />
+            {detail.droppedLineCount > 0 ? (
+              <p className="text-muted">{describeUnreadableLines(detail.droppedLineCount)}</p>
+            ) : null}
+          </section>
 
-      <div className="returns-detail__cols">
-      <div className="returns-detail__main">
+          <ReturnGiftsPanel returnId={detail.id} writeAccess={writeAccess} />
 
-      <section className="returns-detail__lines">
-        <h2 className="section-title">{linesCopy.sectionTitle}</h2>
-        {/* Once, above the table: the two rails move independently, and that is
-            the single most misread thing about the model. */}
-        <ReturnRailsNote />
-        {/* The table plus its inline receive/dispose flows (#2380). The panel
-            owns the write posture, so a read-only session gets the same table
-            with no expander rather than an expander onto disabled controls. */}
-        <ReturnCustodyPanel
-          detail={detail}
-          sourceName={connection?.name ?? null}
-          writeAccess={writeAccess}
-        />
-        {detail.droppedLineCount > 0 ? (
-          <p className="text-muted">{describeUnreadableLines(detail.droppedLineCount)}</p>
-        ) : null}
-      </section>
+          <div className="rv-details__sec">
+            <ReturnMoneyPanel detail={detail} writeAccess={writeAccess} />
+          </div>
 
-      <ReturnGiftsPanel returnId={detail.id} writeAccess={writeAccess} />
-      </div>
+          {/* At the shipped #correction anchor (returns spec § 5.8). An orphan
+              still renders the section, with a fixed message, so the anchor is
+              never dead; the panel owns that shell. */}
+          <div className="rv-details__sec">
+            {detail.bucket === 'orphan' ? (
+              <CorrectionProposalPanel returnId={returnId} outcome="" proposal={null} changeId={null} writeAccess={writeAccess} orphan />
+            ) : proposalQuery.data !== undefined ? (
+              <CorrectionProposalPanel
+                returnId={returnId}
+                outcome={proposalQuery.data.outcome}
+                proposal={proposalQuery.data.proposal}
+                changeId={proposalQuery.data.changeId ?? null}
+                writeAccess={writeAccess}
+              />
+            ) : null}
+          </div>
 
-      <div className="returns-detail__side">
-      <ReturnMoneyPanel detail={detail} writeAccess={writeAccess} />
+          {/* #2646: what has actually happened, last. Keyed on the return, so it works for an orphan. */}
+          <div className="rv-details__sec">
+            <ReturnActivityTimeline returnId={detail.id} />
+          </div>
 
-      {/* Section 5 of 8, at the shipped #correction anchor, between Money and
-          "What the channel says" (returns spec § 5.8). Not FETCHED for an
-          ORPHAN — the backend answers 409 (attribute it first) — but the
-          section still renders, with a fixed message rather than silently
-          disappearing: `credit-absent-orphan` keeps the page's section count
-          stable instead of making #correction a dead anchor. The orphan
-          shell is owned by the panel itself (`orphan` prop) — see that
-          component's docblock for why the page must not rebuild it. */}
-      {detail.bucket === 'orphan' ? (
-        <CorrectionProposalPanel
-          returnId={returnId}
-          outcome=""
-          proposal={null}
-          changeId={null}
-          writeAccess={writeAccess}
-          orphan
-        />
-      ) : proposalQuery.data !== undefined ? (
-        <CorrectionProposalPanel
-          returnId={returnId}
-          outcome={proposalQuery.data.outcome}
-          proposal={proposalQuery.data.proposal}
-          changeId={proposalQuery.data.changeId ?? null}
-          writeAccess={writeAccess}
-        />
-      ) : null}
+          <details className="rv-details__sec returns-detail__source returns-detail__disclosure" data-testid="returns-source-disclosure">
+            <summary className="returns-detail__disclosure-summary">{sourcePanelCopy.sectionTitle}</summary>
+            <p className="text-muted">{sourcePanelCopy.explainer}</p>
+            <KeyValueList
+              items={[
+                {
+                  id: 'rawStatus',
+                  label: sourcePanelCopy.statusLabel,
+                  value: <ReturnSourceStatus rawStatus={detail.rawStatus} sourceName={connection?.name ?? null} />,
+                },
+              ]}
+            />
+          </details>
 
-      {/* #2646 — returns spec § 5's activity panel, last in the panel order:
-          the record, then what came back, then the money, then the channel's
-          own word, then the action, and finally what has actually happened.
-          Works for an orphan, which is why it is keyed on the return. */}
-      <ReturnActivityTimeline returnId={detail.id} />
-      <details className="returns-detail__source returns-detail__disclosure" data-testid="returns-source-disclosure">
-        <summary className="returns-detail__disclosure-summary">{sourcePanelCopy.sectionTitle}</summary>
-        <p className="text-muted">{sourcePanelCopy.explainer}</p>
-        <KeyValueList
-          items={[
-            {
-              id: 'rawStatus',
-              label: sourcePanelCopy.statusLabel,
-              value: (
-                <ReturnSourceStatus
-                  rawStatus={detail.rawStatus}
-                  sourceName={connection?.name ?? null}
-                />
-              ),
-            },
-          ]}
-        />
-      </details>
-
-      </div>
-      </div>
-    </PageLayout>
+          <div className="rv-details__help">
+            <GiftsGuide variant="returns" />
+          </div>
+        </div>
+      </SidePanel>
+    </>
   );
 }

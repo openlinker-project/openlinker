@@ -1,6 +1,6 @@
 import { createBrowserRouter, matchRoutes, type RouteObject } from 'react-router-dom';
 
-import { benchRoute } from './routes/bench.route';
+import { benchReturnsRoute, benchRoute } from './routes/bench.route';
 import { confirmEmailRoute } from './routes/confirm-email.route';
 import { changePasswordRoute } from './routes/change-password.route';
 import { consentRoute } from './routes/consent.route';
@@ -50,7 +50,12 @@ export const guestRoutes: RouteObject[] = [
  * Exported so `route-lazy.test.ts` can iterate these alongside the other
  * three groups; not a runtime API.
  */
-export const standaloneRoutes: RouteObject[] = [changePasswordRoute, consentRoute, benchRoute];
+export const standaloneRoutes: RouteObject[] = [
+  changePasswordRoute,
+  consentRoute,
+  benchRoute,
+  benchReturnsRoute,
+];
 
 /** Pages that render under neither `AppShell` nor the bench layout: no handover motion there. */
 const outsideShellRoutes: RouteObject[] = [...guestRoutes, changePasswordRoute, consentRoute];

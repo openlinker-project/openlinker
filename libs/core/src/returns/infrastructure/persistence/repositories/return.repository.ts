@@ -63,17 +63,24 @@ import type {
   ReturnStageCounts,
 } from '../../../domain/types/return-query.types';
 import { ReturnSegmentValues } from '../../../domain/types/return-segment.types';
+import {
+  ReturnListTabValues,
+  type ReturnListTab,
+  type ReturnReasonsReport,
+  type ReturnTabCounts,
+} from '../../../domain/types/return-query.types';
 import type {
   ReturnSegment,
   ReturnSegmentCounts,
 } from '../../../domain/types/return-segment.types';
 import { ReturnStageValues } from '../../../domain/types/return-stage.types';
-import type {
-  ReturnStage,
-  ReturnStageCounters,
-} from '../../../domain/types/return-stage.types';
+import type { ReturnStage, ReturnStageCounters } from '../../../domain/types/return-stage.types';
 import {
+  OPERATOR_LINE_INDEX_BASE,
+  type CreateReturnLineInput,
   REFUND_ATTEMPTABLE_MONEY_STATES,
+  isReturnItemCondition,
+  isReturnSetAsideReason,
   type ReturnCustodyState,
   type ReturnDisposition,
   type ReturnMoneyState,
@@ -134,6 +141,12 @@ import type {
   AuthorityAttentionOutcome,
   AuthorityAttentionProducer,
 } from '@openlinker/core/fulfillment-authority';
+import {
+  readComplaintDecision,
+  readComplaintDeadlineEffect,
+  readComplaintItemReturn,
+  readComplaintRemedy,
+} from '../../../domain/types/return-complaint.types';
 
 @Injectable()
 export class ReturnRepository implements ReturnRepositoryPort {
@@ -216,17 +229,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
   }
 
   /** The segment/filter scope, correlated on the list query's own alias. */
-  private static readonly RESTOCK_BLOCKED_EXISTS =
-    ReturnRepository.restockBlockedExists('r.id');
+  private static readonly RESTOCK_BLOCKED_EXISTS = ReturnRepository.restockBlockedExists('r.id');
 
   /** Units still expected — see `expectedQuantity`. LEFT JOIN, so COALESCE. */
-  private static readonly SQL_EXPECTED =
-    `(COALESCE(sc."quantityAdvised", 0) - COALESCE(sc."notReturnedQuantityAdvised", 0))`;
+  private static readonly SQL_EXPECTED = `(COALESCE(sc."quantityAdvised", 0) - COALESCE(sc."notReturnedQuantityAdvised", 0))`;
 
   private static readonly SQL_RECEIVED = `COALESCE(sc."quantityReceived", 0)`;
 
-  private static readonly SQL_UNDISPOSED =
-    `(COALESCE(sc."quantityReceived", 0) - (COALESCE(sc."quantityRestocked", 0) + COALESCE(sc."quantityScrapped", 0)))`;
+  private static readonly SQL_UNDISPOSED = `(COALESCE(sc."quantityReceived", 0) - (COALESCE(sc."quantityRestocked", 0) + COALESCE(sc."quantityScrapped", 0)))`;
 
   /**
    * The SQL twin of `deriveReturnStage` (#2377), arm for arm.
@@ -245,6 +255,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
   private static readonly RETURN_STAGE_PREDICATES: Record<ReturnStage, string> = {
     // 1. The SOURCE said it refused the return; that outranks every custody fact.
     declined: `r."declinedAt" IS NOT NULL`,
+    // 1b. The channel cancelled it and nothing arrived (#4624).
+    cancelled: `r."sourceCancelledSeenAt" IS NOT NULL AND ${ReturnRepository.SQL_RECEIVED} = 0`,
     // 2. Every line written off as never arriving. Needs the line COUNTS — no
     //    combination of quantity sums can express "every line".
     not_returned: `COALESCE(sc."lineCount", 0) > 0 AND COALESCE(sc."notReturnedLineCount", 0) = COALESCE(sc."lineCount", 0)`,
@@ -267,9 +279,16 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * once, and `all_open` deliberately overlaps almost everything. There is
    * therefore no precedence here and no `ELSE` arm; each is counted on its own.
    */
+  // A decline the source reported (`declinedAt`) or accepted without an instant
+  // of its own (`declineAcceptedAt`, Shopify): either way no parcel is expected.
+  // A return the channel cancelled is not expected to arrive either (#4624).
+  private static readonly SQL_NOT_DECLINED = `(r."declinedAt" IS NULL AND r."declineAcceptedAt" IS NULL AND r."sourceCancelledSeenAt" IS NULL)`;
+
   private static readonly SEGMENT_PREDICATES: Record<ReturnSegment, string> = {
     // Custody has not finished arriving: nothing/partly here, or units still expected.
-    needs_receiving: `(COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED})`,
+    // A return the source declined is not expected to arrive at all (#4624: both
+    // Allegro and Shopify declines stayed in "to receive" for ever).
+    needs_receiving: `(${ReturnRepository.SQL_NOT_DECLINED} AND (COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED}))`,
     // Received units neither restocked nor scrapped.
     needs_disposition: `${ReturnRepository.SQL_UNDISPOSED} > 0`,
     // A master write refused and nobody has attested.
@@ -282,7 +301,31 @@ export class ReturnRepository implements ReturnRepositoryPort {
     // Still needing something on EITHER rail. The one segment whose predicate
     // spans both, which is why the money aggregate lives in the counters
     // subquery rather than in a join of its own.
-    all_open: `(COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_UNDISPOSED} > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED} OR COALESCE(sc."moneyPendingLineCount", 0) > 0)`,
+    // The arrival arms drop for a declined return exactly as `needs_receiving`
+    // does; units that DID arrive still need a disposition, so that arm stays.
+    all_open: `((${ReturnRepository.SQL_NOT_DECLINED} AND (COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED})) OR ${ReturnRepository.SQL_UNDISPOSED} > 0 OR COALESCE(sc."moneyPendingLineCount", 0) > 0)`,
+  };
+
+  /** A dispute the channel reports, read from its own status word. */
+  private static readonly SQL_IN_DISPUTE = `(COALESCE(r."rawStatus", '') ILIKE '%DISPUT%')`;
+
+  /**
+   * Open, nothing arrived yet, and nothing for the operator to do until it
+   * does: a request still waiting for acceptance and an undecided complaint are
+   * work, so they stay in `todo`.
+   */
+  private static readonly SQL_IN_TRANSIT = `(${ReturnRepository.SQL_RECEIVED} = 0
+    AND COALESCE(sc."awaitingArrivalLineCount", 0) > 0
+    AND ${ReturnRepository.SQL_NOT_DECLINED}
+    AND NOT (r."authorizedAt" IS NULL AND COALESCE(r."rawStatus", '') = 'REQUESTED')
+    AND NOT (r."kind" = 'complaint' AND r."complaintDecision" IS NULL))`;
+
+  /** The list tabs (#4624 E7): a partition, so every arm excludes the ones above it. */
+  private static readonly TAB_PREDICATES: Record<ReturnListTab, string> = {
+    closed: `NOT ${ReturnRepository.SEGMENT_PREDICATES.all_open}`,
+    dispute: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND ${ReturnRepository.SQL_IN_DISPUTE})`,
+    transit: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND NOT ${ReturnRepository.SQL_IN_DISPUTE} AND ${ReturnRepository.SQL_IN_TRANSIT})`,
+    todo: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND NOT ${ReturnRepository.SQL_IN_DISPUTE} AND NOT ${ReturnRepository.SQL_IN_TRANSIT})`,
   };
 
   private static readonly RETURN_STAGE_EXPR = `CASE ${ReturnStageValues.map(
@@ -315,6 +358,12 @@ export class ReturnRepository implements ReturnRepositoryPort {
     header.authorizedAt = input.authorizedAt;
     header.declinedAt = input.declinedAt;
     header.closedAt = input.closedAt;
+    if (input.complaint) {
+      header.kind = 'complaint';
+      header.deadlineAt = input.complaint.deadlineAt;
+      header.deadlineEffect = input.complaint.deadlineEffect;
+      header.customerWants = input.complaint.customerWants;
+    }
 
     const lineEntities = input.lines.map((line) => {
       const entity = new ReturnLineOrmEntity();
@@ -409,8 +458,11 @@ export class ReturnRepository implements ReturnRepositoryPort {
     const rows = (await manager.query(
       `INSERT INTO "returns" (
          "id", "sourceConnectionId", "externalReturnId", "internalOrderId",
-         "externalOrderId", "origin", "rawStatus", "rawPayload", "openedAt"
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+         "externalOrderId", "origin", "rawStatus", "rawPayload", "openedAt",
+         "sourceCancelledSeenAt", "kind", "deadlineAt", "deadlineEffect", "customerWants",
+         "declineAcceptedAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, CASE WHEN $10::boolean THEN now() END,
+         $11, $12, $13, $14, CASE WHEN $15::boolean THEN now() END)
        ON CONFLICT ("sourceConnectionId", "externalReturnId")
          WHERE "externalReturnId" IS NOT NULL
        DO UPDATE SET
@@ -423,10 +475,23 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "externalOrderId" = COALESCE(EXCLUDED."externalOrderId", "returns"."externalOrderId"),
          -- The source's own words, refreshed verbatim (latest-wins): a source
          -- that stops sending a status has genuinely stopped saying it.
-         "rawStatus" = EXCLUDED."rawStatus",
+         -- A read that reports no status never blanks a known one (#4624: an
+         -- Allegro return read back with status null wiped FINISHED to '').
+         "rawStatus" = COALESCE(NULLIF(EXCLUDED."rawStatus", ''), "returns"."rawStatus"),
          "rawPayload" = EXCLUDED."rawPayload",
          -- Opening happened once. A write that omits it must not erase it.
          "openedAt" = COALESCE(EXCLUDED."openedAt", "returns"."openedAt"),
+         -- The first sighting of a cancellation sticks (#4624): a later read
+         -- never moves it and never clears it.
+         "sourceCancelledSeenAt" = COALESCE("returns"."sourceCancelledSeenAt", EXCLUDED."sourceCancelledSeenAt"),
+         -- A decline made in the channel's own admin is the same fact as one sent
+         -- from OpenLinker (#4624): first sighting sticks, never cleared.
+         "declineAcceptedAt" = COALESCE("returns"."declineAcceptedAt", EXCLUDED."declineAcceptedAt"),
+         -- A complaint's deadline and the buyer's ask are the source's words:
+         -- refreshed, never blanked by a read that omits them (#4624 E4).
+         "deadlineAt" = COALESCE(EXCLUDED."deadlineAt", "returns"."deadlineAt"),
+         "deadlineEffect" = COALESCE(EXCLUDED."deadlineEffect", "returns"."deadlineEffect"),
+         "customerWants" = COALESCE(EXCLUDED."customerWants", "returns"."customerWants"),
          -- "sourceConnectionId" / "externalReturnId" / "origin" / "createdAt"
          -- are deliberately absent: insert-only, see the method docblock.
          "updatedAt" = now()
@@ -441,6 +506,12 @@ export class ReturnRepository implements ReturnRepositoryPort {
         input.rawStatus,
         input.rawPayload === null ? null : JSON.stringify(input.rawPayload),
         input.openedAt,
+        input.cancelledAtSource === true,
+        input.kind ?? 'return',
+        input.deadlineAt ?? null,
+        input.deadlineEffect ?? null,
+        input.customerWants ?? null,
+        input.declinedAtSource === true,
       ]
     )) as unknown;
 
@@ -478,7 +549,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
       return;
     }
 
-    const columnsPerRow = 9;
+    const columnsPerRow = 11;
     const values = input.lines
       .map(
         (_line, rowIndex) =>
@@ -499,12 +570,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
       line.reason,
       line.quantityAdvised,
       line.note,
+      line.sourceReasonCode,
+      line.sourceReasonLabel,
     ]);
 
     await manager.query(
       `INSERT INTO "return_lines" (
          "returnId", "lineIndex", "externalLineId", "offerId", "sku", "name",
-         "reason", "quantityAdvised", "note"
+         "reason", "quantityAdvised", "note", "sourceReasonCode", "sourceReasonLabel"
        ) VALUES ${values}
        ON CONFLICT ("returnId", "lineIndex") DO UPDATE SET
          "externalLineId" = EXCLUDED."externalLineId",
@@ -512,8 +585,17 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "sku" = EXCLUDED."sku",
          "name" = EXCLUDED."name",
          "reason" = EXCLUDED."reason",
-         "quantityAdvised" = EXCLUDED."quantityAdvised",
+         -- #4624 E3: the source's count plus the extra units the operator
+         -- found in the parcel, and never below what was physically received -
+         -- a re-sync that lowered it would break CHK_return_lines_quantity_ordering
+         -- and stop this return syncing for good.
+         "quantityAdvised" = GREATEST(
+           EXCLUDED."quantityAdvised" + "return_lines"."quantityAdvisedExtra",
+           "return_lines"."quantityReceived"
+         ),
          "note" = EXCLUDED."note",
+         "sourceReasonCode" = EXCLUDED."sourceReasonCode",
+         "sourceReasonLabel" = EXCLUDED."sourceReasonLabel",
          -- Every Wave-2 column and the line's own id/createdAt are absent by
          -- design — see the enumeration in upsertFromSource's docblock.
          "updatedAt" = now()`,
@@ -538,7 +620,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
   ): void {
     const reported = new Set(input.lines.map((line) => line.lineIndex));
     const vanished = persisted
-      .filter((line) => !reported.has(line.lineIndex))
+      // An operator-added line (#4624 E3) was never the source's to report.
+      .filter((line) => line.lineIndex < OPERATOR_LINE_INDEX_BASE && !reported.has(line.lineIndex))
       .map((line) => line.lineIndex);
 
     if (vanished.length > 0) {
@@ -596,6 +679,109 @@ export class ReturnRepository implements ReturnRepositoryPort {
       select: { id: true },
       take: limit,
     });
+    return rows.map((row) => row.id);
+  }
+
+  async findIdsByScanCode(
+    code: string,
+    limit: number
+  ): Promise<
+    Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>
+  > {
+    const trimmed = code.trim();
+    if (trimmed.length === 0) return [];
+    // A waybill is matched as a whole JSON string value, never as a fragment,
+    // and only when long enough not to hit every short number in a payload.
+    const quoted = JSON.stringify(trimmed);
+    const rows: Array<{ id: string; matchedBy: string }> = await this.dataSource.query(
+      `SELECT r.id, CASE
+          WHEN r.id = $1 THEN 'id'
+          WHEN r."externalReturnId" = $1 THEN 'return-id'
+          WHEN r."rawPayload"->>'referenceNumber' = $1 THEN 'reference'
+          WHEN length($1) >= 6 AND strpos(r."rawPayload"::text, $2) > 0 THEN 'waybill'
+          ELSE 'sku' END AS "matchedBy"
+        FROM "returns" r
+        WHERE r.id = $1
+           OR r."externalReturnId" = $1
+           OR r."rawPayload"->>'referenceNumber' = $1
+           OR (length($1) >= 6 AND strpos(r."rawPayload"::text, $2) > 0)
+           OR EXISTS (SELECT 1 FROM "return_lines" l WHERE l."returnId" = r.id AND l.sku = $1)
+        ORDER BY r."createdAt" DESC
+        LIMIT $3`,
+      [trimmed, quoted, limit]
+    );
+    return rows.map((row) => ({
+      returnId: row.id,
+      matchedBy: row.matchedBy as 'id' | 'return-id' | 'reference' | 'waybill' | 'sku',
+    }));
+  }
+
+  async appendOperatorLine(
+    returnId: string,
+    line: Omit<CreateReturnLineInput, 'lineIndex'>,
+    actorUserId: string | null
+  ): Promise<ReturnLine> {
+    return this.dataSource.transaction(async (manager) => {
+      // The header lock serialises appends, so two cannot take one index.
+      await manager
+        .getRepository(ReturnOrmEntity)
+        .createQueryBuilder('r')
+        .setLock('pessimistic_write')
+        .where('r.id = :returnId', { returnId })
+        .getOne();
+      const top: { max: number | null } | undefined = await manager
+        .getRepository(ReturnLineOrmEntity)
+        .createQueryBuilder('l')
+        .select('MAX(l."lineIndex")', 'max')
+        .where('l."returnId" = :returnId', { returnId })
+        .getRawOne();
+      const lineIndex = Math.max(OPERATOR_LINE_INDEX_BASE, Number(top?.max ?? -1) + 1);
+      const entity = new ReturnLineOrmEntity();
+      entity.returnId = returnId;
+      entity.lineIndex = lineIndex;
+      entity.externalLineId = line.externalLineId;
+      entity.resolvedOrderLineId = line.resolvedOrderLineId;
+      entity.offerId = line.offerId;
+      entity.sku = line.sku;
+      entity.name = line.name;
+      entity.reason = line.reason;
+      entity.quantityAdvised = line.quantityAdvised;
+      entity.note = line.note;
+      const saved = await manager.save(ReturnLineOrmEntity, entity);
+      await this.appendEvent(manager, {
+        returnId,
+        returnLineId: saved.id,
+        kind: 'line_added',
+        quantity: line.quantityAdvised,
+        disposition: null,
+        restockState: 'not_applicable',
+        restockBlockedReason: null,
+        restockBlockedDetail: null,
+        restockedBy: null,
+        masterConnectionId: null,
+        note: line.note,
+        actorUserId,
+        occurredAt: new Date(),
+        attestedByEventId: null,
+      });
+      return this.toLineDomain(saved);
+    });
+  }
+
+  async findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]> {
+    if (variantIds.length === 0) return [];
+    const rows: Array<{ id: string }> = await this.dataSource.query(
+      `SELECT r.id FROM "returns" r
+        WHERE EXISTS (
+          SELECT 1 FROM "return_lines" l
+           WHERE l."returnId" = r.id
+             AND l."resolvedVariantId" = ANY($1)
+             AND l."quantityReceived" < l."quantityAdvised"
+             AND l."custodyState" <> 'not_returned')
+        ORDER BY r."createdAt" DESC
+        LIMIT $2`,
+      [[...variantIds], limit]
+    );
     return rows.map((row) => row.id);
   }
 
@@ -696,9 +882,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * `EMPTY_COUNTERS` fallback rather than `null`: on THIS read the counters were
    * loaded, and the honest answer for a return with no lines is zeroes.
    */
-  private async aggregateCounters(
-    returnIds: string[]
-  ): Promise<Map<string, ReturnRowAggregate>> {
+  private async aggregateCounters(returnIds: string[]): Promise<Map<string, ReturnRowAggregate>> {
     if (returnIds.length === 0) {
       return new Map();
     }
@@ -707,7 +891,10 @@ export class ReturnRepository implements ReturnRepositoryPort {
       .createQueryBuilder('l')
       .select('l."returnId"', 'returnId')
       .addSelect('COUNT(*)', 'lineCount')
-      .addSelect(`COUNT(*) FILTER (WHERE l."custodyState" = 'not_returned')`, 'notReturnedLineCount')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE l."custodyState" = 'not_returned')`,
+        'notReturnedLineCount'
+      )
       .addSelect('COALESCE(SUM(l."quantityAdvised"), 0)', 'quantityAdvised')
       .addSelect(
         `COALESCE(SUM(l."quantityAdvised") FILTER (WHERE l."custodyState" = 'not_returned'), 0)`,
@@ -837,6 +1024,98 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * truthful, or every card reports the count of the segment already selected.
    * That defence already survived a caller forgetting it once.
    */
+  async countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts> {
+    const scoped: ReturnListFilter = { ...filter };
+    delete scoped.tab;
+    const query = ReturnRepository.joinCountersOnce(this.buildListQuery(scoped)).select(
+      'COUNT(*)',
+      'total'
+    );
+    for (const tab of ReturnListTabValues) {
+      query.addSelect(`COUNT(*) FILTER (WHERE ${ReturnRepository.TAB_PREDICATES[tab]})`, tab);
+    }
+    const row = await query.getRawOne<Record<string, string>>();
+    // pg reports COUNT as a STRING; a stringly-typed count silently concatenates.
+    return Object.fromEntries(
+      ReturnListTabValues.map((tab) => [tab, Number(row?.[tab] ?? 0)])
+    ) as ReturnTabCounts;
+  }
+
+  async reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport> {
+    const window = `COALESCE(r."openedAt", r."createdAt") >= $1`;
+    const [totals, reasons, products, times] = await Promise.all([
+      this.dataSource.query<Array<{ returns: string; units: string }>>(
+        `SELECT COUNT(DISTINCT r.id) AS "returns", COALESCE(SUM(l."quantityAdvised"), 0) AS "units"
+           FROM returns r LEFT JOIN return_lines l ON l."returnId" = r.id WHERE ${window}`,
+        [since]
+      ),
+      this.dataSource.query<Array<{ reason: string; units: string }>>(
+        `SELECT COALESCE(l."reason", 'other') AS "reason", SUM(l."quantityAdvised") AS "units"
+           FROM return_lines l JOIN returns r ON r.id = l."returnId" WHERE ${window}
+          GROUP BY 1 ORDER BY 2 DESC`,
+        [since]
+      ),
+      this.dataSource.query<
+        Array<{ productId: string; name: string | null; units: string; reason: string | null }>
+      >(
+        `SELECT l."resolvedProductId" AS "productId", MAX(COALESCE(l."name", l."sku")) AS "name",
+                SUM(l."quantityAdvised") AS "units", mode() WITHIN GROUP (ORDER BY l."reason") AS "reason"
+           FROM return_lines l JOIN returns r ON r.id = l."returnId"
+          WHERE ${window} AND l."resolvedProductId" IS NOT NULL
+          GROUP BY 1 ORDER BY 3 DESC, 1 LIMIT $2`,
+        [since, topLimit]
+      ),
+      // refund_records.returnId is the returns context's own link (#2327).
+      this.dataSource.query<
+        Array<{ openToReceive: string | null; receiveToRefund: string | null }>
+      >(
+        `WITH arrived AS (
+           SELECT r.id, COALESCE(r."openedAt", r."createdAt") AS opened, MIN(l."receivedAt") AS received
+             FROM returns r JOIN return_lines l ON l."returnId" = r.id
+            WHERE ${window} AND l."receivedAt" IS NOT NULL GROUP BY r.id
+         ), refunded AS (
+           SELECT a.id, a.received, MIN(rr."recordedAt") AS refunded
+             FROM arrived a JOIN refund_records rr ON rr."returnId" = a.id GROUP BY a.id, a.received
+         )
+         -- A return recorded after its parcel arrived (a parcel on no list) has no
+         -- waiting time to count.
+         SELECT (SELECT AVG(EXTRACT(EPOCH FROM (received - opened))) / 3600 FROM arrived WHERE received >= opened) AS "openToReceive",
+                (SELECT AVG(EXTRACT(EPOCH FROM (refunded - received))) / 3600 FROM refunded WHERE refunded >= received) AS "receiveToRefund"`,
+        [since]
+      ),
+    ]);
+    const hours = (v: string | null | undefined): number | null =>
+      v === null || v === undefined ? null : Math.round(Number(v) * 10) / 10;
+    return {
+      returnCount: Number(totals[0]?.returns ?? 0),
+      units: Number(totals[0]?.units ?? 0),
+      byReason: reasons.map((r) => ({ reason: r.reason, units: Number(r.units) })),
+      topProducts: products.map((p) => ({
+        productId: p.productId,
+        name: p.name,
+        units: Number(p.units),
+        reason: p.reason,
+      })),
+      openToReceiveHours: hours(times[0]?.openToReceive),
+      receiveToRefundHours: hours(times[0]?.receiveToRefund),
+    };
+  }
+
+  async findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>> {
+    const byReturn = new Map<string, ReturnLine[]>();
+    if (returnIds.length === 0) return byReturn;
+    const rows = await this.lines.find({
+      where: { returnId: In([...returnIds]) },
+      order: { returnId: 'ASC', lineIndex: 'ASC' },
+    });
+    for (const row of rows) {
+      const list = byReturn.get(row.returnId) ?? [];
+      list.push(this.toLineDomain(row));
+      byReturn.set(row.returnId, list);
+    }
+    return byReturn;
+  }
+
   async countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts> {
     const scoped: ReturnListFilter = { ...filter };
     delete scoped.segment;
@@ -1011,8 +1290,25 @@ export class ReturnRepository implements ReturnRepositoryPort {
     // a card and then narrowing by stage, or counting segments while a stage
     // filter is active. Joined only when something needs it, so the plain list
     // read pays nothing.
-    if (filter.segment !== undefined || filter.stage !== undefined) {
+    if (filter.search !== undefined && filter.search.trim() !== '') {
+      // LIKE wildcards in what the operator typed are matched literally.
+      const needle = `%${filter.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      query.andWhere(
+        `(r.id ILIKE :search OR r."externalReturnId" ILIKE :search OR r."externalOrderId" ILIKE :search
+          OR r."rawPayload"->>'referenceNumber' ILIKE :search
+          OR EXISTS (SELECT 1 FROM return_lines sl WHERE sl."returnId" = r.id
+                       AND (sl."sku" ILIKE :search OR sl."name" ILIKE :search))
+          ${filter.searchOrderIds && filter.searchOrderIds.length > 0 ? 'OR r."internalOrderId" IN (:...searchOrderIds)' : ''})`,
+        { search: needle, searchOrderIds: filter.searchOrderIds ?? [] }
+      );
+    }
+
+    if (filter.segment !== undefined || filter.stage !== undefined || filter.tab !== undefined) {
       ReturnRepository.joinCountersOnce(query);
+    }
+
+    if (filter.tab !== undefined) {
+      query.andWhere(ReturnRepository.TAB_PREDICATES[filter.tab]);
     }
 
     if (filter.segment !== undefined) {
@@ -1212,6 +1508,63 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * fact once, whereas a state report is re-decided and the newest answer is the
    * truthful one.
    */
+  async recordComplaintItemReturn(id: string, itemReturn: string, at: Date): Promise<boolean> {
+    const rows: unknown = await this.dataSource.query(
+      `UPDATE "returns" SET "itemReturn" = $2, "itemReturnAt" = $3, "updatedAt" = now()
+       WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
+      [id, itemReturn, at]
+    );
+    return updatedSomething(rows);
+  }
+
+  async claimComplaintDecision(
+    id: string,
+    decision: { decision: string; message: string; at: Date }
+  ): Promise<boolean> {
+    const rows: unknown = await this.dataSource.query(
+      `UPDATE "returns" SET "complaintDecision" = $2, "complaintDecisionMessage" = $3,
+         "complaintDecisionAt" = $4, "updatedAt" = now()
+       WHERE "id" = $1 AND "kind" = 'complaint' AND "complaintDecision" IS NULL RETURNING "id"`,
+      [id, decision.decision, decision.message, decision.at]
+    );
+    return updatedSomething(rows);
+  }
+
+  async claimExchange(id: string, connectionId: string): Promise<boolean> {
+    const rows: unknown = (await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeConnectionId" = $2, "exchangeRequestedAt" = now(), "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeRequestedAt" IS NULL RETURNING "id"`,
+      [id, connectionId]
+    )) as unknown;
+    return updatedSomething(rows);
+  }
+
+  async recordExchangeCreated(id: string, externalOrderId: string): Promise<boolean> {
+    const rows: unknown = (await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeExternalOrderId" = $2, "exchangeCreatedAt" = now(), "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeRequestedAt" IS NOT NULL AND "exchangeCreatedAt" IS NULL RETURNING "id"`,
+      [id, externalOrderId]
+    )) as unknown;
+    return updatedSomething(rows);
+  }
+
+  async releaseExchange(id: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "exchangeConnectionId" = NULL, "exchangeRequestedAt" = NULL, "updatedAt" = now()
+       WHERE "id" = $1 AND "exchangeCreatedAt" IS NULL`,
+      [id]
+    );
+  }
+
+  async releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "complaintDecision" = NULL, "complaintDecisionMessage" = NULL,
+         "complaintDecisionAt" = NULL, "updatedAt" = now()
+       WHERE "id" = $1 AND "complaintDecision" = $2 AND "complaintDecisionAt" = $3`,
+      [id, decision, at]
+    );
+  }
+
   async updateOmsAttention<P extends AuthorityAttentionProducer>(
     id: string,
     producer: P,
@@ -1277,6 +1630,29 @@ export class ReturnRepository implements ReturnRepositoryPort {
 
   async countForSourceSweep(filter: ReturnSourceSweepFilter): Promise<number> {
     return this.buildSweepQuery(filter).getCount();
+  }
+
+  async sumAdvisedByOrderLine(internalOrderId: string): Promise<Map<string, number>> {
+    const rows: Array<{ orderLineId: string; advised: number }> = await this.returns.manager.query(
+      `SELECT rl."resolvedOrderLineId" AS "orderLineId", SUM(rl."quantityAdvised")::int AS "advised"
+         FROM "return_lines" rl
+         JOIN "returns" r ON r."id" = rl."returnId"
+        WHERE r."internalOrderId" = $1
+          AND ${ReturnRepository.SQL_NOT_DECLINED}
+          AND rl."resolvedOrderLineId" IS NOT NULL
+          AND rl."custodyState" <> 'not_returned'
+        GROUP BY rl."resolvedOrderLineId"`,
+      [internalOrderId]
+    );
+    return new Map(rows.map((row) => [row.orderLineId, Number(row.advised)]));
+  }
+
+  async claimDeclineAccepted(id: string, at: Date): Promise<boolean> {
+    const result = await this.returns.update(
+      { id, declineAcceptedAt: IsNull() },
+      { declineAcceptedAt: at }
+    );
+    return (result.affected ?? 0) > 0;
   }
 
   async claimDeclinedAt(id: string, at: Date): Promise<boolean> {
@@ -1347,7 +1723,29 @@ export class ReturnRepository implements ReturnRepositoryPort {
       // Coerced at the mapping boundary, so an entry written by a newer release
       // and then rolled back is ABSENT from the domain record rather than
       // present-and-unrenderable (spec §4.4 S2-5).
-      readAuthorityAttentionEntries(header.omsAttention)
+      readAuthorityAttentionEntries(header.omsAttention),
+      header.sourceCancelledSeenAt ?? null,
+      header.kind === 'complaint' ? 'complaint' : 'return',
+      header.kind === 'complaint'
+        ? {
+            deadlineAt: header.deadlineAt ?? null,
+            deadlineEffect: readComplaintDeadlineEffect(header.deadlineEffect),
+            customerWants: readComplaintRemedy(header.customerWants),
+            itemReturn: readComplaintItemReturn(header.itemReturn),
+            itemReturnAt: header.itemReturnAt ?? null,
+            decision: readComplaintDecision(header.complaintDecision),
+            decisionAt: header.complaintDecisionAt ?? null,
+            decisionMessage: header.complaintDecisionMessage ?? null,
+          }
+        : null,
+      header.exchangeRequestedAt && header.exchangeConnectionId
+        ? {
+            connectionId: header.exchangeConnectionId,
+            externalOrderId: header.exchangeExternalOrderId ?? null,
+            requestedAt: header.exchangeRequestedAt,
+            createdAt: header.exchangeCreatedAt ?? null,
+          }
+        : null
     );
   }
 
@@ -1378,7 +1776,16 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.disposedAt,
       entity.note,
       entity.createdAt,
-      entity.updatedAt
+      entity.updatedAt,
+      entity.sourceReasonCode ?? null,
+      entity.sourceReasonLabel ?? null,
+      isReturnItemCondition(entity.condition) ? entity.condition : null,
+      isReturnSetAsideReason(entity.setAsideReason) ? entity.setAsideReason : null,
+      Number(entity.quantitySetAside ?? 0),
+      Number(entity.quantityAdvisedExtra ?? 0),
+      entity.commissionClaimId ?? null,
+      entity.commissionClaimStatus ?? null,
+      entity.commissionClaimedAt ?? null
     );
   }
 
@@ -1437,10 +1844,22 @@ export class ReturnRepository implements ReturnRepositoryPort {
       const record = this.toDomain(headerEntity, [lineEntity]);
       const decision = await write({ line: this.toLineDomain(lineEntity), record });
 
+      if (decision.supersedeBlockedRestocks === true) {
+        await manager
+          .getRepository(ReturnLineEventOrmEntity)
+          .update(
+            { returnLineId: lineId, restockState: 'blocked' },
+            { restockState: 'superseded' }
+          );
+      }
+
       const saved = await this.appendEvent(manager, decision.event);
 
       if (decision.outcome !== null) {
         await this.applyCustodyOutcome(manager, lineId, decision.outcome, decision.disposition);
+      }
+      if (decision.linePatch !== undefined && Object.keys(decision.linePatch).length > 0) {
+        await manager.getRepository(ReturnLineOrmEntity).update({ id: lineId }, decision.linePatch);
       }
 
       return { event: saved, result: decision.result };
@@ -1557,7 +1976,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * not want either entity materialised. It is also the shape that cannot
    * silently drop an `addSelect` column, which `getMany` does.
    */
-  async findTimelineEntriesForOrder(internalOrderId: string): Promise<ReturnTimelineEntriesForOrder> {
+  async findTimelineEntriesForOrder(
+    internalOrderId: string
+  ): Promise<ReturnTimelineEntriesForOrder> {
     return ReturnRepository.projectTimelineRows(
       await this.timelineRowsQuery()
         .where('r."internalOrderId" = :internalOrderId', { internalOrderId })
@@ -1614,9 +2035,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * this loop is how the order timeline and the return timeline would come to
    * describe the same act in two vocabularies.
    */
-  private static projectTimelineRows(
-    rows: ReturnTimelineRawRow[]
-  ): ReturnTimelineEntriesForOrder {
+  private static projectTimelineRows(rows: ReturnTimelineRawRow[]): ReturnTimelineEntriesForOrder {
     const entries: ReturnTimelineEntry[] = [];
     const sourceConnectionIdByReturn = new Map<string, string>();
     const contexts = new Map<string, ReturnTimelineContext & { sourceConnectionId: string }>();
@@ -1797,6 +2216,30 @@ export class ReturnRepository implements ReturnRepositoryPort {
     }
   }
 
+  async recordCommissionClaim(
+    lineId: string,
+    claim: { claimId: string | null; status: string | null; at: Date }
+  ): Promise<void> {
+    try {
+      // A later answer may fill in what an earlier one lacked, never erase it,
+      // and the first filing instant stays.
+      await this.lines
+        .createQueryBuilder()
+        .update(ReturnLineOrmEntity)
+        .set({
+          commissionClaimId: () => 'COALESCE(:claimId, "commissionClaimId")',
+          commissionClaimStatus: () => 'COALESCE(:status, "commissionClaimStatus")',
+          commissionClaimedAt: () => 'COALESCE("commissionClaimedAt", :at)',
+          updatedAt: () => 'now()',
+        })
+        .where('"id" = :lineId', { lineId })
+        .setParameters({ claimId: claim.claimId, status: claim.status, at: claim.at })
+        .execute();
+    } catch (error) {
+      throw new ReturnPersistenceError('recordCommissionClaim', error);
+    }
+  }
+
   /**
    * The money states on a return's lines, for naming a refusal (#2371). Read
    * only on the refusal path — see `claimRefundAttempt`.
@@ -1847,6 +2290,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
       input.componentShareGross === undefined || input.componentShareGross === null
         ? null
         : input.componentShareGross.toFixed(2);
+    entity.condition = input.condition ?? null;
 
     const saved = await repo.save(entity);
     return this.toLineEventDomain(saved);
@@ -1878,6 +2322,20 @@ export class ReturnRepository implements ReturnRepositoryPort {
         ...(disposition !== null ? { disposition } : {}),
       }
     );
+    // #4624 E3: parked units can never outnumber the undisposed ones; a
+    // disposal of parked units shrinks the parked count with it.
+    const undisposed =
+      outcome.quantityReceived - outcome.quantityRestocked - outcome.quantityScrapped;
+    await manager
+      .createQueryBuilder()
+      .update(ReturnLineOrmEntity)
+      .set({
+        quantitySetAside: () => `LEAST("quantitySetAside", ${Math.max(0, undisposed)})`,
+        setAsideReason: () =>
+          `CASE WHEN LEAST("quantitySetAside", ${Math.max(0, undisposed)}) = 0 THEN NULL ELSE "setAsideReason" END`,
+      })
+      .where('id = :lineId', { lineId })
+      .execute();
   }
 
   private toLineEventDomain(entity: ReturnLineEventOrmEntity): ReturnLineEvent {
@@ -1901,7 +2359,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.createdAt,
       entity.componentVariantId,
       entity.componentGroup,
-      entity.componentShareGross === null ? null : Number(entity.componentShareGross)
+      entity.componentShareGross === null ? null : Number(entity.componentShareGross),
+      isReturnItemCondition(entity.condition) ? entity.condition : null
     );
   }
 
@@ -1954,4 +2413,11 @@ export class ReturnRepository implements ReturnRepositoryPort {
     this.logger.warn(`Unrecognised return reason "${rawReason}" — falling back to "other"`);
     return 'other';
   }
+}
+
+/** A raw `UPDATE ... RETURNING` answers `[rows, count]` on Postgres; either shape says whether a row changed. */
+function updatedSomething(rows: unknown): boolean {
+  if (!Array.isArray(rows)) return false;
+  const first: unknown = rows[0];
+  return Array.isArray(first) ? first.length > 0 : rows.length > 0;
 }

@@ -96,7 +96,8 @@ describe('SuggestionDialog', () => {
     // Give the session time to hydrate, so this is not the anonymous pre-render.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('button', { name: /Suggest with AI/ })).toBeNull();
-    expect(container).toBeEmptyDOMElement();
+    // The toast region belongs to the test providers, not to the dialog.
+    expect(container.querySelector(':scope > :not([role="region"])')).toBeNull();
   });
 
   it('opens the dialog when the trigger is clicked', async () => {

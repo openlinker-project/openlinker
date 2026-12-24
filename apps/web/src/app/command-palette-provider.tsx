@@ -38,10 +38,8 @@ import { useDemoMode } from '../features/system';
 import { captureDemoEvent } from '../features/demo';
 import { useOmsRoutingState } from '../features/fulfillment-authority';
 import {
-  BASE_NAV_GROUPS,
-  isNavGroupWithheld,
-  isNavItemVisible,
-  isOmsNavItemVisible,
+  baseNavLeaves,
+  navLeafAccess,
   navRoleOf,
   sessionNeedsOmsRouting,
 } from './nav-registry';
@@ -198,43 +196,34 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const navItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
-    for (const liveGroup of BASE_NAV_GROUPS) {
-      if (isNavGroupWithheld(liveGroup)) continue;
-      // In demo mode the admin areas are locked in the sidebar for non-admins —
-      // keep them out of the command palette too, so ⌘K can't bypass the lock.
-      // Admins keep full access in every mode (#1379).
-      if (demoMode && !isAdmin && liveGroup.requiresRole !== undefined) continue;
-      for (const item of liveGroup.items) {
-        // Same per-item permission AND role gates the sidebar applies
-        // (#2358 review I5, #3108) via the shared `isNavItemVisible` — two
-        // independent implementations of this check is how ⌘K became a way
-        // around whichever one drifted.
-        if (
-          !isNavItemVisible(item, {
-            permissions: session.user?.permissions,
-            role: navRoleOf(session),
-          })
-        ) {
-          continue;
-        }
-        // …and the sidebar's routing gate, so ⌘K cannot surface an entry the
-        // sidebar hides for a routing-off install.
-        if (!isOmsNavItemVisible(item, omsRouting)) {
-          continue;
-        }
-        const label = copy.pages[item.page];
-        if (
-          searchTerm.length === 0 ||
-          label.toLowerCase().includes(searchTerm) ||
-          item.to.toLowerCase().includes(searchTerm)
-        ) {
-          items.push({
-            id: 'nav:' + item.to,
-            label,
-            description: item.to,
-            onSelect: () => handleSelect({ id: 'nav:' + item.to, label, to: item.to }),
-          });
-        }
+    // Same gates as the sidebar through the shared `navLeafAccess` (#2358
+    // review I5, #3108, #3505, #1379): two independent implementations of this
+    // check is how ⌘K became a way around whichever one drifted. Only `open`
+    // entries are listed, so a locked admin area stays out of reach here too.
+    for (const { item, group } of baseNavLeaves()) {
+      const access = navLeafAccess(item, {
+        isAdmin,
+        demoMode,
+        permissions: session.user?.permissions,
+        role: navRoleOf(session),
+        omsRouting,
+      });
+      if (access !== 'open') continue;
+      const label = copy.pages[item.page];
+      // The group the entry sits under in the sidebar; the top block has no
+      // heading there, so it shows the address instead.
+      const description = group.headless ? item.to : copy.sections[group.section];
+      if (
+        searchTerm.length === 0 ||
+        label.toLowerCase().includes(searchTerm) ||
+        item.to.toLowerCase().includes(searchTerm)
+      ) {
+        items.push({
+          id: 'nav:' + item.to,
+          label,
+          description,
+          onSelect: () => handleSelect({ id: 'nav:' + item.to, label, description, to: item.to }),
+        });
       }
     }
     return items;

@@ -32,6 +32,9 @@ export type {
   CoreCapability,
   VariantGroupingModel,
   ConnectionRateLimit,
+  ObservedPaymentMethod,
+  ConnectionObservedPaymentMethods,
+  AllObservedPaymentMethods,
 } from './api/connections.types';
 export {
   CORE_PLATFORM_TYPES,
@@ -44,6 +47,19 @@ export {
 // #3457 — the packing onboarding wizard writes connections through its own
 // orchestrating mutation and invalidates this family afterwards.
 export { connectionsQueryKeys } from './api/connections.query-keys';
+
+// #3775 - payment kinds: the Orders > Payment kinds page and the order detail
+// "Set the payment kind" action read and write the map through these.
+export { useAllObservedPaymentMethodsQuery } from './hooks/use-all-observed-payment-methods-query';
+export { usePaymentMapSupportQuery } from './hooks/use-payment-map-support-query';
+export { useClassifyPayment } from './hooks/use-classify-payment';
+export { ClassifyPaymentPopover } from './components/classify-payment-popover';
+export { PaymentKindChoices } from './components/payment-kind-choices';
+export {
+  MAPPABLE_PAYMENT_METHODS,
+  PAYMENT_METHOD_LABEL_KEY,
+  type MappablePaymentMethod,
+} from './lib/payment-method-map';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
@@ -72,6 +88,8 @@ export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
 // #2118 - which connections the operator declared as packing and shipping by themselves.
 export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
 export { OWN_SHOP_PACKING_ANCHOR, readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
+export { readTrackingNoticeMoment } from './lib/shipping-notice-moment';
+export type { TrackingNoticeMoment } from './lib/shipping-notice-moment';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,

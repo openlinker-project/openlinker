@@ -32,6 +32,12 @@ export const ReturnRefundBlockReasonValues = [
    * attempt.
    */
   'outstanding-in-doubt',
+  /**
+   * An exchange was asked for and its replacement order is not on record yet:
+   * being created right now, or in doubt (#4624 E5). Refunding then could pay
+   * the buyer for goods the replacement already covers.
+   */
+  'exchange-pending',
 ] as const;
 
 export type ReturnRefundBlockReason = (typeof ReturnRefundBlockReasonValues)[number];
@@ -42,6 +48,8 @@ const REASON_DETAIL: Record<ReturnRefundBlockReason, string> = {
   'outstanding-in-doubt':
     'a previous refund attempt crossed the provider boundary and its outcome was never ' +
     'observed — confirm what the source actually did before attempting another',
+  'exchange-pending':
+    'an exchange was started and its replacement order is not on record - confirm in the shop first',
 };
 
 export class ReturnRefundBlockedError extends Error {

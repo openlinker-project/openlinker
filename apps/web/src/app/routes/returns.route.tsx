@@ -18,11 +18,19 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const returnsListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'returns' },
+  crumb: { group: 'sales', page: 'returns' },
+};
+
+const returnsReceiveCrumb: RouteCrumbHandle = {
+  crumb: { group: 'sales', page: 'returnsReceive' },
+};
+
+const returnsReportCrumb: RouteCrumbHandle = {
+  crumb: { group: 'sales', page: 'returnsReport' },
 };
 
 const returnDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'return' },
+  crumb: { group: 'sales', page: 'return' },
 };
 
 export const returnsRoute: RouteObject = {
@@ -34,6 +42,24 @@ export const returnsRoute: RouteObject = {
       lazy: async () => {
         const { ReturnsListPage } = await import('../../pages/returns/returns-list-page');
         return { Component: ReturnsListPage };
+      },
+    },
+    // #4624 E3. Declared before `:returnId`, which would otherwise match it.
+    {
+      path: 'receive',
+      handle: returnsReceiveCrumb,
+      lazy: async () => {
+        const { ReturnReceivePage } = await import('../../pages/returns/return-receive-page');
+        return { Component: ReturnReceivePage };
+      },
+    },
+    // #4624 E7. Also before `:returnId`.
+    {
+      path: 'report',
+      handle: returnsReportCrumb,
+      lazy: async () => {
+        const { ReturnsReportPage } = await import('../../pages/returns/returns-report-page');
+        return { Component: ReturnsReportPage };
       },
     },
     {

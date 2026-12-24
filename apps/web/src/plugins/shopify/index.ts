@@ -34,6 +34,10 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Shopify',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getShopifyMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Shopify',
       // Getters, not values: the card is read at render, so the copy follows
@@ -47,6 +51,14 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
+    // One click from the connection page; the server reuses the stored store and app credentials (#4568, #4569).
+    oauthReauth: {
+      callbackPath: '/integrations/shopify/connect/callback',
+      start(api, input) {
+        if (!api.shopify) throw new Error('Shopify API namespace is not registered');
+        return api.shopify.startOAuth(input);
+      },
+    },
     StructuredConfigSection: ShopifyStructuredSection,
     connectionConfig: shopifyConnectionConfig,
     ConnectionActions: ShopifyConnectionActions,

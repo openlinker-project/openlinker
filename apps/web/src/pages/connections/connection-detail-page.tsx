@@ -12,9 +12,12 @@ import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
+import { OAuthReauthBanner } from '../../features/connections/components/oauth-reauth-banner';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
+import { MissingPermissionBanner } from '../../features/connections/components/missing-permission-banner';
+import { useRecentMissingPermission } from '../../features/connections/hooks/use-recent-missing-permission';
 import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
@@ -22,6 +25,7 @@ import {
   CarrierShipsForCard,
 } from '../../features/connections/components/carrier-ships-for-card';
 import { OrderSourceShippingCard } from '../../features/connections/components/order-source-shipping-card';
+import { BuyerMailboxCard } from './buyer-mailbox-card';
 import {
   CARRIER_CAPABILITY,
   ORDER_SOURCE_CAPABILITY,
@@ -69,7 +73,7 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
-import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import {
   GiftsOnDocumentsPanel,
   useGiftDocumentsGuide,
@@ -97,8 +101,9 @@ function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
  * Re-authentication banner (#819).
  *
  * Shown when a connection has been auto-flagged `needs_reauth` after a terminal
- * credential rejection (the scheduler has paused syncing against it). For OAuth
- * platforms it links to the setup wizard in re-auth mode (`?reauth={id}`),
+ * credential rejection (the scheduler has paused syncing against it). A platform
+ * with `oauthReauth` starts its provider login in one click (#4569); another OAuth
+ * platform links to the setup wizard in re-auth mode (`?reauth={id}`),
  * which rotates credentials in place and clears the flag. Non-OAuth platforms
  * fall back to editing the connection's credentials: the link opens the
  * plugin's credentials panel with the caret in it (#4447), under the plugin's
@@ -110,6 +115,8 @@ function ReauthRequiredBanner({ connection }: { connection: Connection }): React
   const copy = useMessages('connections').connectionDetailPage;
 
   if (connection.status !== 'needs_reauth') return null;
+  // One click to the provider login, no wizard (#4569).
+  if (platform?.oauthReauth) return <OAuthReauthBanner connection={connection} />;
 
   const platformLabel = resolvePlatformLabel(platforms, connection);
   const oauthReauthTo =
@@ -193,6 +200,18 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
   const copy = useMessages('connections').connectionDetailPage;
 
   if (connection.status !== 'disabled' || !hasMissingCredentials(connection)) return null;
+  // Nothing is stored after an archive, so the button asks for the app credentials straight away (#4569).
+  if (platform?.oauthReauth) {
+    return (
+      <OAuthReauthBanner
+        connection={connection}
+        tone="info"
+        title={copy.credentialsBanner.title}
+        body={copy.credentialsBanner.body}
+        startMode="enter-credentials"
+      />
+    );
+  }
 
   const oauthReauthTo =
     platform?.requiresExternalAuthRedirect && platform.setupCard?.to
@@ -493,11 +512,15 @@ export function ConnectionDetailPage(): ReactElement {
   const connection = connectionQuery.data;
   // Same query the health panel and the summary read, so the dot costs no request.
   const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
-  const healthAttention = (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
-  const giftTabCopy = useMessages('gift-documents').settings;
+  // A job refused for a named permission also flags the connection (#4459). The
+  // banner and badge sit above the tabs, so this one read serves every tab and
+  // shares its cache with the Health tab; it waits for the connection and skips OMS.
+  const missingPermission = useRecentMissingPermission(connection && !isOms ? connectionId : undefined);
+  const healthAttention =
+    (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
   const isOrderSource = connection?.enabledCapabilities.includes(ORDER_SOURCE_CAPABILITY) ?? false;
@@ -526,6 +549,11 @@ export function ConnectionDetailPage(): ReactElement {
           <span className="connection-title">
             <span>{connection.name}</span>
             <ConnectionStatusBadge connection={connection} />
+            {missingPermission ? (
+              <StatusBadge tone="warning" withDot>
+                {copy.missingPermissionBanner.badge}
+              </StatusBadge>
+            ) : null}
           </span>
         ) : (
           interpolate(copy.fallbackTitle, { id: connectionId })
@@ -642,6 +670,13 @@ export function ConnectionDetailPage(): ReactElement {
       {connection ? <ArchivedBanner connection={connection} /> : null}
       {connection && isCarrier && !isOms && justCreated ? (
         <CarrierCreatedNotice connection={connection} />
+      ) : null}
+      {connection && !isOms ? (
+        <MissingPermissionBanner
+          missing={missingPermission}
+          platformName={resolvePlatformLabel(platforms, connection)}
+          onCheck={() => handleTabChange('actions')}
+        />
       ) : null}
       {connection && !isOms ? (
         <ConnectionSyncSummary connection={connection} onOpenActions={() => handleTabChange('actions')} />
@@ -776,6 +811,7 @@ export function ConnectionDetailPage(): ReactElement {
 
                 {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
                 {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
+                {isOrderSource && !isOms ? <BuyerMailboxCard connection={connection} /> : null}
               </div>
             </div>
           </TabsContent>
@@ -840,9 +876,6 @@ export function ConnectionDetailPage(): ReactElement {
                 sections={guideCopy.sections}
                 defaultOpen={guideCopy.defaultOpen}
               >
-                <div className="gift-tab-actions">
-                  <GuideButton label={giftTabCopy.guideButton} />
-                </div>
                 <GiftsOnDocumentsPanel
                   connectionId={connection.id}
                   overridingGifts={overridingGiftsFor(promotions.data, connection.id)}

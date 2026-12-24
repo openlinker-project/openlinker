@@ -24,7 +24,9 @@ import type {
   OrderFeedBootstrap,
   OrderFeedDateBootstrap,
   PlatformPaymentMethodClassifier,
+  OrderCustomerNoteWriter,
 } from '@openlinker/core/orders';
+import { BuyerMessageRefusedError, type OrderCustomerNotes } from '@openlinker/core/buyer-messages';
 import {
   readSourceBuyerNote,
   decodeHtmlNoteText,
@@ -42,7 +44,15 @@ import {
   readWooCommerceGatewayId,
 } from './woocommerce-payment-method';
 import type { Connection } from '@openlinker/core/identifier-mapping';
+import type {
+  ExecuteRefundCommand,
+  RefundExecutionResult,
+  RefundExecutor,
+  RefundSourceReader,
+  SourceRefundObservation,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
+import { executeWooCommerceRefund, listWooCommerceRefunds } from './order-source/woocommerce-refunds';
 import type { IWooCommerceHttpClient } from '../http/woocommerce-http-client.interface';
 import { WooCommerceHttpResponseException } from '../http/woocommerce-http-response.exception';
 import { WooCommerceResourceNotFoundException } from '../../domain/exceptions/woocommerce-resource-not-found.exception';
@@ -78,14 +88,21 @@ export class WooCommerceOrderSourceAdapter
     OrderSourcePort,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    RefundSourceReader,
+    OrderCustomerNoteWriter
 {
   private readonly logger = new Logger(WooCommerceOrderSourceAdapter.name);
 
   constructor(
-    private readonly httpClient: IWooCommerceHttpClient,
+    protected readonly httpClient: IWooCommerceHttpClient,
     private readonly connection: Connection,
   ) {}
+
+  /** #4624 E2: the refunds WooCommerce holds for one order. */
+  listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    return listWooCommerceRefunds(this.httpClient, input.externalOrderId);
+  }
 
   /**
    * Seconds the seeded cursor is moved behind the newest order's modification
@@ -230,7 +247,7 @@ export class WooCommerceOrderSourceAdapter
       const createdAt = normGmt(o.date_created_gmt, o.date_created);
       return {
         externalOrderId: String(o.id),
-        eventType: mapWooCommerceEventType(o.status, occurredAt === createdAt),
+        eventType: mapWooCommerceEventType(o.status, occurredAt === createdAt, wasCompleted(o)),
         occurredAt,
         // occurredAt is part of the key so two modifications WITHOUT a status
         // change (e.g. an address edit) still produce distinct events instead
@@ -253,6 +270,44 @@ export class WooCommerceOrderSourceAdapter
    */
   classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
     return classifyWooCommerceGateway(sourcePaymentMethod);
+  }
+
+  /**
+   * The order's notes for the customer (#3608). WooCommerce passes no buyer
+   * messages, but an order note marked `customer_note` is shown to the buyer
+   * in their account and emailed when the shop's customer-note email is on.
+   * Private notes are left out: they are the shop's own.
+   */
+  async getOrderCustomerNotes(input: { externalOrderId: string }): Promise<OrderCustomerNotes> {
+    const notes = await this.httpClient.get<WooCommerceOrderNote[]>(
+      `/wp-json/wc/v3/orders/${encodeURIComponent(input.externalOrderId)}/notes`,
+      { type: 'customer' }
+    );
+    return {
+      mode: 'append',
+      notes: notes
+        .filter((n) => n.customer_note === true)
+        .map((n) => ({
+          text: n.note ?? '',
+          createdAt: n.date_created_gmt || n.date_created ? normGmt(n.date_created_gmt ?? '', n.date_created ?? '') : null,
+        }))
+        .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
+      privateNote: null,
+    };
+  }
+
+  async writeOrderCustomerNote(input: { externalOrderId: string; text: string }): Promise<void> {
+    try {
+      await this.httpClient.post(
+        `/wp-json/wc/v3/orders/${encodeURIComponent(input.externalOrderId)}/notes`,
+        { note: input.text, customer_note: true }
+      );
+    } catch (error) {
+      if (error instanceof WooCommerceHttpResponseException && error.statusCode >= 400 && error.statusCode < 500) {
+        throw new BuyerMessageRefusedError('channel-refused', error.shopMessage ?? null);
+      }
+      throw error;
+    }
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
@@ -332,6 +387,11 @@ export class WooCommerceOrderSourceAdapter
       })(),
       paymentMethod,
       ...(gatewayId !== undefined && { sourcePaymentMethod: gatewayId }),
+      ...(gatewayId !== undefined &&
+        order.payment_method_title !== undefined &&
+        order.payment_method_title.trim() !== '' && {
+          sourcePaymentMethodLabel: order.payment_method_title.trim(),
+        }),
       // Checkout note (#3538): core reports `''` for none (asserted none), and
       // a payload without the key is unknown, never "no note".
       ...(order.customer_note === undefined
@@ -376,12 +436,23 @@ export class WooCommerceOrderSourceAdapter
 
 // ─── module-level helpers (not exported) ────────────────────────────────────
 
-function mapWooCommerceEventType(status: string, isNew: boolean): OrderFeedEventType {
+function wasCompleted(order: Pick<WooCommerceOrder, 'date_completed_gmt' | 'date_completed'>): boolean {
+  const at = order.date_completed_gmt ?? order.date_completed;
+  return typeof at === 'string' && at.trim().length > 0;
+}
+
+function mapWooCommerceEventType(status: string, isNew: boolean, completed: boolean): OrderFeedEventType {
   const s = status.toLowerCase();
   // WC `failed` is a recoverable *payment* failure (the order itself is not
   // cancelled), so it maps to `updated` rather than `cancelled` - otherwise a
   // transient payment hiccup would cancel the destination order. Only the
   // genuinely-terminal `cancelled`/`refunded` statuses map to `cancelled`.
+  //
+  // Except a refund of an order that was already completed: that is a return,
+  // and the store restocks it itself. As a cancellation OpenLinker set
+  // cancelledAt and enqueued a marketplace stock restore on top of the store's
+  // own (live run 2026-12-21, #4624).
+  if (s === 'refunded' && completed) return 'updated';
   if (s === 'cancelled' || s === 'refunded') return 'cancelled';
   if (s === 'processing') return 'paid';
   if (isNew) return 'created';
@@ -692,4 +763,28 @@ export function readShippingTaxRate(order: WooCommerceOrder): string | undefined
 
 function roundCurrency(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/**
+ * The order source on a connection with `refundsEnabled: true` (#4624 E2): also
+ * a `RefundExecutor`, so a refund confirmed in OpenLinker is sent to WooCommerce
+ * instead of only recorded. A separate class rather than a flag, because core
+ * detects the capability by the method's presence.
+ */
+export class WooCommerceRefundingOrderSourceAdapter
+  extends WooCommerceOrderSourceAdapter
+  implements RefundExecutor
+{
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeWooCommerceRefund(this.httpClient, command);
+  }
+}
+
+/** The slice of a WooCommerce order note this adapter reads. */
+interface WooCommerceOrderNote {
+  id: number;
+  note?: string;
+  customer_note?: boolean;
+  date_created?: string;
+  date_created_gmt?: string;
 }

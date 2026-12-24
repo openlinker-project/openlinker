@@ -232,6 +232,8 @@ import {
 } from './dto/payment-writeback-action.dto';
 import { OrderSlaSummaryResponseDto } from './dto/order-sla-summary-response.dto';
 import { OrderSlaSummaryQueryDto } from './dto/order-sla-summary-query.dto';
+import { OrderPipelineSummaryQueryDto } from './dto/order-pipeline-summary-query.dto';
+import { OrderPipelineSummaryResponseDto } from './dto/order-pipeline-summary-response.dto';
 import { OrderLifecyclePhaseSummaryResponseDto } from './dto/order-lifecycle-phase-summary-response.dto';
 import {
   OrderRecordResponseDto,
@@ -254,6 +256,15 @@ import type { SyncAttemptResponseDto } from './dto/sync-attempt-response.dto';
 import { PaginatedOrdersResponseDto } from './dto/paginated-orders-response.dto';
 import { RetryOrderDestinationResponseDto } from './dto/retry-order-destination-response.dto';
 import { RetryOrderRoutingResponseDto } from './dto/retry-order-routing-response.dto';
+import {
+  SendOrderToPackingRequestDto,
+  SendOrderToPackingResultDto,
+  toSendOrderToPackingResultDto,
+} from './dto/send-order-to-packing.dto';
+import {
+  SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+  type ISendOrderToPackingService,
+} from '../application/interfaces/send-order-to-packing.service.interface';
 import { PlaceOrderHoldRequestDto } from './dto/place-order-hold-request.dto';
 import { MarkPreRolloutEraResponseDto } from './dto/mark-pre-rollout-era-response.dto';
 import { ReleaseOrderHoldRequestDto } from './dto/release-order-hold-request.dto';
@@ -330,6 +341,7 @@ export function toOrderRecordFilters(
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,
+    hasUnreadBuyerMessages: query.hasUnreadBuyerMessages,
     hidden: query.hidden,
     search: query.search,
     tagId: query.tag,
@@ -447,6 +459,10 @@ export async function enrichCrossContextFilters(
 /** Ceiling on the gift-not-added id list handed to the order query (#3935). */
 const GIFT_NOT_ADDED_ID_LIMIT = 5000;
 
+/** Widest window `GET /orders/pipeline-summary` accepts; the Start page asks for one local day. */
+const MAX_PIPELINE_SUMMARY_RANGE_DAYS = 7;
+const MAX_PIPELINE_SUMMARY_RANGE_MS = MAX_PIPELINE_SUMMARY_RANGE_DAYS * 24 * 60 * 60 * 1000;
+
 /**
  * The 409 `error` code for each routing-retry refusal (#3558). Upper-snake, the
  * shape `ORDER_ALREADY_ON_HOLD` and `NO_BUYER_NOTE` already use on this
@@ -497,6 +513,8 @@ export class OrdersController {
     private readonly provisioningResume: IOrderProvisioningResumeService,
     @Inject(ORDER_ROUTING_RETRY_SERVICE_TOKEN)
     private readonly routingRetry: IOrderRoutingRetryService,
+    @Inject(SEND_ORDER_TO_PACKING_SERVICE_TOKEN)
+    private readonly sendToPackingService: ISendOrderToPackingService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
     private readonly salesDocumentView: ISalesDocumentViewService,
     // #2855 — test-fixture-only writes, never called against real order data.
@@ -858,6 +876,45 @@ export class OrdersController {
       cancelled,
       hidden,
     });
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('pipeline-summary')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Order pipeline counts for a window (Start page)',
+    description:
+      'Counts of orders placed in `[from, to)` at each step from arrival to delivery - new, to pack, packed, shipped, delivered, failed - plus `dueToday`, the unshipped orders whose ship-by deadline falls inside the window (#4552). One aggregate read. Both bounds are optional and default to the current UTC day; send the operator\'s local day for a local "today". The steps are mutually exclusive but are not a partition - see each field.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Per-step counts',
+    type: OrderPipelineSummaryResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: '`to` is not after `from`, or the window is wider than 7 days',
+  })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async pipelineSummary(
+    @Query() query: OrderPipelineSummaryQueryDto
+  ): Promise<OrderPipelineSummaryResponseDto> {
+    const from = query.from ? new Date(query.from) : undefined;
+    const to = query.to ? new Date(query.to) : undefined;
+    if (from && to && to.getTime() <= from.getTime()) {
+      throw codedHttpError(HttpStatus.BAD_REQUEST, 'ORDER_PIPELINE_RANGE_INVALID', 'to must be after from');
+    }
+    // The steps query runs an EXISTS subquery per matched order, so the window
+    // is capped; a single bound already resolves to one day in the service.
+    if (from && to && to.getTime() - from.getTime() > MAX_PIPELINE_SUMMARY_RANGE_MS) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_PIPELINE_RANGE_TOO_WIDE',
+        `Range too wide: the pipeline summary covers at most ${MAX_PIPELINE_SUMMARY_RANGE_DAYS} days`,
+        { maxDays: MAX_PIPELINE_SUMMARY_RANGE_DAYS }
+      );
+    }
+    return this.orderRecordService.getOrderPipelineSummary({ from, to });
   }
 
   @Roles('admin', 'operator', 'viewer')
@@ -1282,6 +1339,35 @@ export class OrdersController {
           { orderId: internalOrderId }
         );
     }
+  }
+
+  @Roles('admin', 'operator')
+  @Post(':internalOrderId/send-to-packing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send an already-ingested order to packing (#4463)',
+    description:
+      'Re-runs the SAME fulfilment routing path order ingestion runs - the skip rules, router ' +
+      'selection and the exactly-once routing commit - for an order that never reached the pack ' +
+      'bench, typically one that arrived before packing in OpenLinker was turned on. Never mirrors ' +
+      'the order to destinations. Idempotent: an order that already has work answers ' +
+      '`already-routed`. Every modelled outcome is a 200 carrying `outcome` and, where relevant, ' +
+      '`reason`; only an unknown order is an error.',
+  })
+  @ApiResponse({ status: 200, type: SendOrderToPackingResultDto })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async sendToPacking(
+    @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: SendOrderToPackingRequestDto = {}
+  ): Promise<SendOrderToPackingResultDto> {
+    const result = await this.sendToPackingService.send(internalOrderId, {
+      takeOverFromShop: body?.takeOverFromShop === true,
+      actorUserId: user.id,
+    });
+    if (result.status === 'order-not-found') throw orderNotFound(internalOrderId);
+    return toSendOrderToPackingResultDto(internalOrderId, result);
   }
 
   @Roles('admin', 'operator')
@@ -2346,6 +2432,7 @@ export class OrdersController {
       // read the list widens who may read the start of the buyer's note: decide
       // a list audience as if it were the note's audience.
       hasBuyerNote: order.hasBuyerNote,
+      unreadBuyerMessages: order.unreadBuyerMessages,
       isGiftOrder: order.isGiftOrder,
       hasBundle: (order.lineExpansion?.definitions.length ?? 0) > 0,
       buyerNoteState: classifyBuyerNoteForList(order.hasBuyerNote, order.buyerNoteState),

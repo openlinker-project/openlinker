@@ -18,6 +18,7 @@ import { z } from 'zod/v4';
 import { getMessages } from '../../../shared/i18n';
 import type {
   AuthorizeReturnResult,
+  CommissionClaimResult,
   MatchReturnToOrderResult,
   RecordReturnResult,
 } from './returns.types';
@@ -87,5 +88,36 @@ export function parseRecordReturnResult(raw: unknown): RecordReturnResult {
     internalOrderId: orNull(parsed.data.internalOrderId),
     origin: parsed.data.origin,
     openedAt: parsed.data.openedAt,
+  };
+}
+
+const commissionClaimSchema = z.object({
+  supported: z.boolean(),
+  lines: z.array(
+    z.object({
+      lineId: z.string(),
+      outcome: z.string(),
+      claimId: z.string().nullish(),
+      status: z.string().nullish(),
+      message: z.string().nullish(),
+    })
+  ),
+});
+
+/** #4624 E2: the commission claim answer, per line. */
+export function parseCommissionClaimResult(raw: unknown): CommissionClaimResult {
+  const parsed = commissionClaimSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ReturnWriteResultUnreadableError();
+  }
+  return {
+    supported: parsed.data.supported,
+    lines: parsed.data.lines.map((line) => ({
+      lineId: line.lineId,
+      outcome: line.outcome,
+      claimId: orNull(line.claimId),
+      status: orNull(line.status),
+      message: orNull(line.message),
+    })),
   };
 }

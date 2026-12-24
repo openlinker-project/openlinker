@@ -8,11 +8,15 @@
  * @module libs/core/src/returns/application/services
  */
 
+import type { ReturnDeclineReason } from '../../domain/types/return-decline.types';
+
 /** What an operator asked for. */
 export interface DeclineReturnInput {
   returnId: string;
   /** Adapter-native and opaque to core — see `ReturnDeclineCommand`. */
   reasonCode: string;
+  /** OpenLinker's own reason; the adapter maps it when `reasonCode` is empty. */
+  reason?: ReturnDeclineReason;
   comment: string | null;
   /** The OL user who asked; null for a system-initiated decline. */
   requestedBy: string | null;

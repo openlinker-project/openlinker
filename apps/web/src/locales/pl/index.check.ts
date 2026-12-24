@@ -27,6 +27,7 @@ import bundleReturns from './bundle-returns.json';
 import bundles from './bundles.json';
 import buyerData from './buyer-data.json';
 import buyerEmails from './buyer-emails.json';
+import buyerMessages from './buyer-messages.json';
 import connections from './connections.json';
 import content from './content.json';
 import currencySettings from './currency-settings.json';
@@ -48,7 +49,7 @@ import invoicing from './invoicing.json';
 import listings from './listings.json';
 import login from './login.json';
 import loginPageSettings from './login-page-settings.json';
-import mailerSettings from './mailer-settings.json';
+import mailboxes from './mailboxes.json';
 import mappings from './mappings.json';
 import mcpTokens from './mcp-tokens.json';
 import omsCore from './oms-core.json';
@@ -62,12 +63,14 @@ import promotions from './promotions.json';
 import promptTemplates from './prompt-templates.json';
 import releaseCenter from './release-center.json';
 import returnGifts from './return-gifts.json';
+import returnReceive from './return-receive.json';
 import returns from './returns.json';
 import salesDocuments from './sales-documents.json';
 import savedViews from './saved-views.json';
 import settings from './settings.json';
 import shipments from './shipments.json';
 import shopify from './shopify.json';
+import start from './start.json';
 import syncJobs from './sync-jobs.json';
 import ui from './ui.json';
 import users from './users.json';
@@ -87,6 +90,7 @@ const polish: PolishCopy<Messages> = {
   bundles,
   'buyer-data': buyerData,
   'buyer-emails': buyerEmails,
+  'buyer-messages': buyerMessages,
   connections,
   content,
   'currency-settings': currencySettings,
@@ -109,7 +113,7 @@ const polish: PolishCopy<Messages> = {
   listings,
   login,
   'login-page-settings': loginPageSettings,
-  'mailer-settings': mailerSettings,
+  mailboxes,
   mappings,
   'mcp-tokens': mcpTokens,
   'oms-core': omsCore,
@@ -122,12 +126,14 @@ const polish: PolishCopy<Messages> = {
   'prompt-templates': promptTemplates,
   'release-center': releaseCenter,
   'return-gifts': returnGifts,
+  'return-receive': returnReceive,
   returns,
   'sales-documents': salesDocuments,
   'saved-views': savedViews,
   settings,
   shipments,
   shopify,
+  start,
   'sync-jobs': syncJobs,
   ui,
   users,

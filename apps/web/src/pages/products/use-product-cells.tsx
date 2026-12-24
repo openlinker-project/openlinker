@@ -10,21 +10,13 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import {
-  ArchiveIcon,
-  ErrorPopoverTooltip,
-  PopoverCard,
-  PopoverOnHover,
-  StatusBadge,
-  WarningPopoverTooltip,
-} from '@openlinker/ui';
+import { ErrorPopoverTooltip, StatusBadge, WarningPopoverTooltip } from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';
 import type { Product } from '../../features/products/api/products.types';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
 } from '../../features/connections';
 import type { Connection, ConnectionChipChannel } from '../../features/connections';
@@ -38,8 +30,8 @@ import { deriveAtpStatus } from '../../features/inventory';
 import { deriveProductStaleness } from '../../features/products/lib/product-staleness';
 import { interpolate, useFormat, useMessages, usePlural, type Formatters } from '../../shared/i18n';
 import { ListingsCoveragePills } from './listings-coverage-pills';
-import { ProductRowDetail } from './product-row-detail';
-import { ProductTaxRateBadge, type ProductPeekView } from './product-peek';
+import { ProductStockNumber } from './product-stock-number';
+import type { ProductPeekView } from './product-peek';
 
 // When currency is missing, the raw amount is shown muted with a hover-reveal
 // rather than silently emitting a bare decimal — explicit ambiguity is safer.
@@ -62,10 +54,23 @@ export function formatPrice(
   );
 }
 
+/**
+ * Whether the row's "+ Publish" CTA shows (#4558): only for a product with no
+ * offer on any channel yet. One offer anywhere means the product is already
+ * out, and further channels are added from the product page. Needs the
+ * BE-enriched `variantCount` (older payloads render no CTA) and at least one
+ * publish destination of any kind: a marketplace (OfferCreator) or a shop
+ * (ProductPublisher), so a shop-only install can publish too.
+ */
+export function needsFirstOffer(product: Product, publishDestinationCount: number): boolean {
+  if ((product.variantCount ?? 0) === 0 || publishDestinationCount === 0) return false;
+  return !(product.listingsCoverage ?? []).some((c) => c.listedVariants > 0);
+}
+
 export interface BuildProductPeekViewOptions {
   /** Present only when the operator may publish; the view decides when a gap exists. */
   onPublish?: (productId: string) => void;
-  /** Whether the peek's "+ Create offer" CTAs render (write access, incl. demo read-only). */
+  /** Write access, incl. demo read-only; kept on the contract, the peek gates on `onPublish`. */
   canCreateOffers: boolean;
 }
 
@@ -91,9 +96,10 @@ export function useProductCells() {
 
   // Unified publish targets (#1828): offer marketplaces (OfferCreator) OR
   // online shops (ProductPublisher), capability-driven. Drives the publish
-  // CTAs + picker. The gaps KPI / "Unlisted on" chips / per-row gap detection
-  // stay keyed to the marketplace `offerManagerConnections` subset above -
-  // "gap" is a narrower, offer-specific concept. The coverage PILLS, however,
+  // CTAs + picker, and the row's first-publish CTA (#4558): with no listing
+  // anywhere, a shop counts as a place to publish just like a marketplace. The
+  // gaps KPI / "Unlisted on" chips stay keyed to the marketplace
+  // `offerManagerConnections` subset above. The coverage PILLS, however,
   // answer "is this published anywhere" and must include shop destinations
   // too (#1838 follow-up fix - a product published to a WooCommerce
   // connection previously rendered no pill at all).
@@ -134,28 +140,13 @@ export function useProductCells() {
       platformType: origin.platformType,
       label: resolvePlatformLabel(platforms, origin.platformType),
       shortLabel: resolvePlatformShortLabel(platforms, origin.platformType),
-      environment: readConnectionEnvironment(connectionById.get(origin.connectionId)?.config),
     }),
     [platforms, connectionById]
   );
 
-  /**
-   * Row gap detection for the per-row CTA: any active OfferCreator connection
-   * covering fewer variants than the product has. Requires the BE-enriched
-   * `variantCount`; rows without it (older payloads) render no CTA.
-   */
   const hasListingGap = useCallback(
-    (product: Product): boolean => {
-      const variantCount = product.variantCount ?? 0;
-      if (variantCount === 0 || offerManagerConnections.length === 0) return false;
-      const listedByConnection = new Map(
-        (product.listingsCoverage ?? []).map((c) => [c.connectionId, c.listedVariants])
-      );
-      return offerManagerConnections.some(
-        (c) => (listedByConnection.get(c.id) ?? 0) < variantCount
-      );
-    },
-    [offerManagerConnections]
+    (product: Product): boolean => needsFirstOffer(product, publishDestinations.length),
+    [publishDestinations]
   );
 
   const renderStockCell = useCallback(
@@ -182,77 +173,29 @@ export function useProductCells() {
               <span className="av-unknown" title={copy.stock.notKnownTitle}>
                 {copy.stock.notKnown}
               </span>
-            ) : (
-              <span>
-                <span
-                  className="products-stock-value mono tabular"
-                  data-testid={
-                    product.bundle ? `bundle-list-available-${product.sku ?? product.id}` : undefined
-                  }
-                  style={
-                    product.bundle && product.availableToPromise <= 0
-                      ? { color: 'var(--status-error-strong)' }
-                      : undefined
-                  }
-                >
-                  {product.bundle
-                    ? product.availableToPromise <= 0
-                      ? copy.stock.bundleNone
-                      : plural(product.availableToPromise, copy.stock.bundleSets)
-                    : product.availableToPromise}
-                </span>
-                {product.bundle ? null : (
-                  <>
-                    {' '}
-                    <span className="text-muted" style={{ fontSize: '0.75rem' }}>
-                      {copy.stock.toSell}
-                    </span>
-                    {/* #4526 - the master's own count beside it, explained on hover, instead of
-                        a second "master N" line under the badge. */}
-                    {product.totalAvailable !== undefined &&
-                    product.totalAvailable !== product.availableToPromise ? (
-                      <>
-                        {' '}
-                        <PopoverOnHover
-                          width={300}
-                          ariaLabel={interpolate(copy.stock.masterAria, { n: format.number(product.totalAvailable) })}
-                          trigger={(props) => (
-                            <button
-                              type="button"
-                              className="products-stock-master tabular"
-                              aria-label={interpolate(copy.stock.masterAria, {
-                                n: format.number(product.totalAvailable ?? 0),
-                              })}
-                              {...props}
-                            >
-                              ({format.number(product.totalAvailable ?? 0)})
-                            </button>
-                          )}
-                        >
-                          <PopoverCard
-                            tone="info"
-                            icon={<ArchiveIcon />}
-                            title={copy.stock.masterTitle}
-                            summary={interpolate(copy.stock.masterHint, {
-                              n: format.number(product.totalAvailable ?? 0),
-                            })}
-                          />
-                        </PopoverOnHover>
-                      </>
-                    ) : null}
-                  </>
-                )}
+            ) : product.bundle ? (
+              <span
+                className="products-stock-value mono tabular"
+                data-testid={`bundle-list-available-${product.sku ?? product.id}`}
+                style={product.availableToPromise <= 0 ? { color: 'var(--status-error-strong)' } : undefined}
+              >
+                {product.availableToPromise <= 0
+                  ? copy.stock.bundleNone
+                  : plural(product.availableToPromise, copy.stock.bundleSets)}
               </span>
+            ) : (
+              // #4526 - the master's own count is folded into the number's one hover card.
+              <ProductStockNumber quantity={product.availableToPromise} master={product.totalAvailable} />
             )}
-            {atpStatus === 'unknown' ? (
+            {!product.bundle ? null : atpStatus === 'unknown' ? (
               <StatusBadge tone="neutral" withDot compact>
                 {copy.stock.notKnown}
               </StatusBadge>
-            ) : product.bundle && atpStatus !== 'out-of-stock' && atpStatus !== 'oversold' ? null : (
+            ) : atpStatus === 'out-of-stock' || atpStatus === 'oversold' ? (
               <StatusBadge tone={STOCK_STATUS_BADGE_TONE[atpStatus]} withDot compact>
                 {STOCK_STATUS_LABEL[atpStatus]}
               </StatusBadge>
-            )}
+            ) : null}
             {product.availableToPromise === null && product.bundle ? (
               <span
                 className="text-muted products-cell-sub"
@@ -292,22 +235,13 @@ export function useProductCells() {
       if (product.totalAvailable === undefined) {
         return <span className="text-muted">-</span>;
       }
-      const status = deriveStockStatus(product.totalAvailable);
       return (
         <span className="products-cell-stack">
-          <span className="products-stock-value mono tabular">{product.totalAvailable}</span>
-          <StatusBadge tone={STOCK_STATUS_BADGE_TONE[status]} withDot compact>
-            {STOCK_STATUS_LABEL[status]}
-          </StatusBadge>
-          {(product.totalReserved ?? 0) > 0 ? (
-            <span className="text-muted products-cell-sub tabular">
-              {interpolate(copy.stock.reserved, { n: format.number(product.totalReserved ?? 0) })}
-            </span>
-          ) : null}
+          <ProductStockNumber quantity={product.totalAvailable} reserved={product.totalReserved} />
         </span>
       );
     },
-    [bundleCopy, copy, format, plural]
+    [bundleCopy, copy, plural]
   );
 
   /** The product's stock state as one badge (the peek header). */
@@ -355,7 +289,7 @@ export function useProductCells() {
   const renderStalenessBadge = useCallback((product: Product): ReactNode => {
     const staleness = deriveProductStaleness(product);
     if (!staleness) return null;
-    // #4526 - a triangle beside the name; the words open on hover instead of crowding the row.
+    // #4526 - a triangle on the thumbnail's corner; the words open on hover instead of crowding the row.
     const Tip = staleness.isFullyStale ? ErrorPopoverTooltip : WarningPopoverTooltip;
     return (
       <Tip label={staleness.label} title={staleness.label} width={280}>
@@ -369,7 +303,7 @@ export function useProductCells() {
   const buildPeekView = useCallback(
     (
       product: Product,
-      { onPublish, canCreateOffers }: BuildProductPeekViewOptions
+      { onPublish }: BuildProductPeekViewOptions
     ): ProductPeekView => ({
       product,
       source: product.externalIds?.[0] ? (
@@ -385,31 +319,12 @@ export function useProductCells() {
           ? plural(product.variantCount ?? 0, copy.row.variantsBadge)
           : null,
       price: formatPrice(product.price, product.currency, copy.price.currencyUnknown, format),
-      stockBadge: renderStockBadge(product),
-      stock: renderStockCell(product),
-      listings: renderCoveragePills(product, 'accordion'),
-      taxRate: (
-        <>
-          <ProductTaxRateBadge product={product} />
-          {renderStalenessBadge(product)}
-        </>
-      ),
       onPublish:
-        onPublish && (hasListingGap(product) || hasShopDestination)
+        onPublish && hasListingGap(product)
           ? () => {
               onPublish(product.id);
             }
           : undefined,
-      detail: (
-        <ProductRowDetail
-          product={product}
-          connections={offerManagerConnections}
-          canCreateOffers={canCreateOffers}
-          onCreateOffers={(productId) => {
-            onPublish?.(productId);
-          }}
-        />
-      ),
     }),
     [
       connectionById,
@@ -418,13 +333,7 @@ export function useProductCells() {
       plural,
       copy,
       format,
-      renderStockBadge,
-      renderStockCell,
-      renderCoveragePills,
-      renderStalenessBadge,
       hasListingGap,
-      hasShopDestination,
-      offerManagerConnections,
     ]
   );
 

@@ -23,6 +23,66 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Check a new adapter call against the HTTP client's own path contract, not against a mock
+
+**Context**: #4624 E2. The WooCommerce refund reader and executor called `orders/{id}/refunds`.
+
+**Problem**: `WooCommerceHttpClient` prefixes only the site URL, so its callers pass the full REST path (`/wp-json/wc/v3/...`). The new code built a host-less URL (`https://wc-tlsorders/...`) and every refund ended in doubt with a network error. The unit tests mocked the client and asserted the same wrong path, so they passed; only the live e2e run found it.
+
+**Rule**: before writing the first call to an adapter's HTTP client, copy the path shape from an existing call in the same package. A unit test that mocks the client proves nothing about the path, so a new endpoint needs one live or contract-level call before it is trusted.
+
+**Applies to**: `libs/integrations/*/src/infrastructure/adapters/**` (new endpoints on an existing client).
+
+**Source**: #4624
+
+## Store the provider's task reference before giving up on an async document
+
+**Context**: #4624 live run (2026-12-21). inFakt creates a correction through an `async/*` task and OpenLinker polls its status for a bounded time.
+
+**Problem**: when the poll timed out, the record was marked failed `in-doubt` with nothing that pointed at the task. inFakt then finished the correction anyway. The operator saw a rejected-looking state, and the next return proposal diffed against the ORIGINAL invoice, so the obvious next click issued a second correction of the same goods.
+
+**Rule**: when a provider call can finish after OpenLinker stops waiting, persist the provider's own task reference (and the lines the request carried) on the record BEFORE treating the call as failed, and resolve an in-doubt record by reading that task, never by sending the request again. Anything that builds on the document (a correction proposal) must treat an in-doubt one as present, not absent.
+
+**Applies to**: `libs/core/src/invoicing` (`providerTaskRef`, `PendingDocumentResolver`), any adapter that polls an async provider task.
+
+**Source**: #4624
+
+## Do not let one alarm sentence assert a single cause for a reason that covers many
+
+**Context**: #4624 live run. A Shopify restock was refused because the location held no stock record for the variant.
+
+**Problem**: the restock-blocked notice said the connection "does not accept stock corrections from OpenLinker". That was true of one adapter once and false here: the operator was told the setup could never work while the fix was one click in Shopify, and the only way forward offered was attesting the stock by hand.
+
+**Rule**: copy for a closed failure reason states only what is certain (the write failed) and shows the master's own refusal text, or a per-reason sentence when there is none. Offer a retry when the refusal was definite and the cause is something the operator can fix.
+
+**Applies to**: `apps/web/src/features/returns/components/return-restock-blocked-notice.tsx` and any notice keyed on a reason union with a free-text detail.
+
+**Source**: #4624
+
+## Keep the old server override working when an image stops carrying what it ran
+
+**Context**: #4587 slimmed the `openlinker-migrate` image to compiled output only (no bash, ts-node or source tree).
+
+**Problem**: the staging and production compose files live on the servers, not in this repo, and the deploy workflow does not sync them. They override the `migrate` service with `pnpm --filter @openlinker/api migration:run`, which needed exactly what the slim image dropped. `migrate` exited 1, `api` and `worker` stayed Created, and staging was down on main. No CI job built the `migrate` target, so nothing caught it before staging did.
+
+**Rule**: before changing what a deployed image contains, assume a server compose file may override its `command:` or `entrypoint:` with the old one. Either keep that old command working in the new image, or change the server first and then the image. Build every image target the deploy workflows ship in CI (`docker-migrate-smoke` does this for `migrate`).
+
+**Applies to**: `Dockerfile` stages shipped by `.github/workflows/staging.yml` and `cd.yml`, server-side compose files.
+
+**Source**: PR #4600, follow-up #4602
+
+## Run a migration path from the image that ships, and count what it applied
+
+**Context**: plugin-owned migrations (Allegro, OMS) are found through globs built in `apps/api/src/plugin-migrations.ts` from `__dirname` (#4585).
+
+**Problem**: `__dirname` is `apps/api/src` under ts-node but `apps/api/dist/apps/api/src` in compiled output, so the compiled globs pointed at folders that do not exist in the production image. A glob that matches nothing is not an error for TypeORM: `migration:run` exited 0 and skipped three migrations. The workaround was a separate 3.5 GB migration image built from the dev `base` stage and shipped to every server.
+
+**Rule**: when a path is derived from `__dirname`, resolve it separately for ts-node and compiled output. Prove a migration path by running it in the image that ships against an empty database and comparing the `migrations` table and `pg_dump -s` with the ts-node path; an exit code of 0 proves nothing.
+
+**Applies to**: `apps/api/src/plugin-migrations.ts`, `apps/api/src/database/data-source.ts`, the `migrate` stage in `Dockerfile`, any glob or path anchored on `__dirname`.
+
+**Source**: #4585
+
 ## Read a label by the NEWEST shipment's status, never by "does a labelled shipment exist"
 
 **Context**: the pack bench decides what to tell a packer about a parcel's label (#4334). The first read took any shipment of the work that had a label reference and showed it as ready.

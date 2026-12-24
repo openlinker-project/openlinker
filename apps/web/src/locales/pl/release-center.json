@@ -249,6 +249,20 @@
       "title": "Nowości i powiadomienia",
       "why": "Zobacz, gdzie znajdziesz zmiany w każdym wydaniu i rzeczy do ustawienia."
     },
+    "returns-page": {
+      "stops": {
+        "0": {
+          "body": "Zwroty są podzielone na widoki: Do zrobienia, W drodze, W sporze i Zamknięte. Kolumny, sortowanie i zapisane widoki działają jak na liście zamówień.",
+          "title": "Widoki zwrotów"
+        },
+        "1": {
+          "body": "„Przyjmij paczki” otwiera ekran, na którym sprawdzasz każdą sztukę i decydujesz, co wraca na stan. Obok dodasz zwrot ręcznie, ustawisz reguły i otworzysz raport powodów.",
+          "title": "Przyjmowanie paczek"
+        }
+      },
+      "title": "Nowa strona zwrotów",
+      "why": "Zwroty i reklamacje ze wszystkich kanałów są na jednej liście. Z niej przyjmiesz paczkę, przywrócisz towar na stan, oddasz pieniądze i wystawisz korektę."
+    },
     "sales-documents-per-channel": {
       "details": {
         "0": "Połączenie oznaczone jako główne przed tą wersją wystawia teraz dokument dla Pozostałych krajów, więc te zamówienia dostają ten sam dokument co wcześniej."
@@ -269,16 +283,23 @@
       },
       "title": "Dokumenty sprzedaży według kanału",
       "why": "Reguły dla kraju dostawy i kanału sprzedaży, ostatni wiersz dla zamówień bez pasującej reguły i sprawdzenie, co dostanie każde zamówienie."
+    },
+    "sidebar-and-start": {
+      "stops": {
+        "0": {
+          "body": "Strony są w grupach: Zamówienia, Katalog, Magazyn i wysyłka, Połączenia i inne. Najedź na pozycję i kliknij gwiazdkę, żeby przypiąć ją na górze.",
+          "title": "Menu według obszarów"
+        },
+        "1": {
+          "body": "Dzisiejsze zamówienia idą od Nowych do Doręczonych, a każda liczba otwiera zamówienia, które za nią stoją. Niżej Start pokazuje tylko to, co nie działa: połączenie, które stanęło, albo zadania w tle, które nie przeszły, z powodem po najechaniu. Pomoc prowadzi do poradników.",
+          "title": "Strona Start"
+        }
+      },
+      "title": "Nowe menu i strona Start",
+      "why": "Menu jest podzielone na obszary, a najczęściej używane strony możesz przypiąć. Po zalogowaniu trafiasz na Start, który pokazuje dzisiejsze zamówienia i to, co przestało działać."
     }
   },
   "steps": {
-    "inpost-notify-buyer": {
-      "title": "Ustaw, kiedy marketplace dostaje „wysłano”",
-      "tourBody": "Marketplace dostaje „wysłano” krótko po kupnie etykiety albo dopiero po kliknięciu „Oznacz jako nadane”. Ustawienie dotyczy tego konta InPost.",
-      "tourTitle": "Kiedy marketplace dostaje „wysłano”?",
-      "viewBody": "Tu ustawia się, kiedy marketplace dostaje informację „wysłane\" po zakupie etykiety InPost.",
-      "why": "Zakup etykiety nie znaczy jeszcze, że paczka została nadana, dlatego domyślnie marketplace dostaje „wysłano” dopiero po kliknięciu „Oznacz jako nadane”. Jeśli wolisz, dostanie je krótko po kupnie etykiety."
-    },
     "own-shop-packing": {
       "title": "Wskaż, gdzie pakujesz zamówienia z tego sklepu",
       "tourBody": "Wybierz, gdzie pakujesz zamówienia z tego sklepu: w OpenLinker czy w samym sklepie.",
@@ -307,8 +328,6 @@
     "backToTarget": "Wróć do zaznaczonego elementu",
     "choices": {
       "externalPacking": "Pakuje inny system",
-      "notifyLater": "Dopiero po kliknięciu „Oznacz jako nadane”",
-      "notifyNow": "Od razu po zakupie etykiety",
       "ownPacking": "Pakujemy w OpenLinker"
     },
     "close": "Zamknij przewodnik",

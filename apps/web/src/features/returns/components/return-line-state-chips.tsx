@@ -53,6 +53,8 @@ interface ReturnLineStateChipProps {
   tracked?: boolean;
   /** The source's display name, for the `refunded` attribution. */
   sourceName?: string | null;
+  /** Off where a column header already names the axis, so the cell does not say it twice. */
+  showRailLabel?: boolean;
 }
 
 export function ReturnLineStateChip({
@@ -60,6 +62,7 @@ export function ReturnLineStateChip({
   axis,
   tracked = true,
   sourceName = null,
+  showRailLabel = true,
 }: ReturnLineStateChipProps): ReactElement {
   const returnsCopy = useMessages('returns');
   const railCopy = returnsCopy.detail.rail;
@@ -87,7 +90,7 @@ export function ReturnLineStateChip({
 
   return (
     <span className="returns-line-state">
-      <span className="returns-rail__label">{railLabel}</span>{' '}
+      {showRailLabel ? <><span className="returns-rail__label">{railLabel}</span>{' '}</> : null}
       <StatusBadge tone={isInDoubt ? 'warning' : 'neutral'} compact>
         {label}
       </StatusBadge>

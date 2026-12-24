@@ -8,7 +8,9 @@
  * @module libs/core/src/returns/domain/domain-services/__tests__
  */
 import {
+  classifyReturnCorrectionDelivery,
   classifyReturnCorrectionLines,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   normalizeCorrectionLineName,
 } from '../return-correction-matching.domain-service';
@@ -16,7 +18,10 @@ import type {
   CorrectionReturnLineInput,
   CorrectionSnapshotLine,
 } from '../return-correction-matching.domain-service';
-import { ReturnCorrectionNoMatchReasonValues } from '../../types/return-correction-proposal.types';
+import {
+  ReturnCorrectionDeliveryStatusValues,
+  ReturnCorrectionNoMatchReasonValues,
+} from '../../types/return-correction-proposal.types';
 
 function line(overrides: Partial<CorrectionReturnLineInput> = {}): CorrectionReturnLineInput {
   return {
@@ -31,9 +36,7 @@ function line(overrides: Partial<CorrectionReturnLineInput> = {}): CorrectionRet
   };
 }
 
-function snapshotLine(
-  overrides: Partial<CorrectionSnapshotLine> = {}
-): CorrectionSnapshotLine {
+function snapshotLine(overrides: Partial<CorrectionSnapshotLine> = {}): CorrectionSnapshotLine {
   return { name: 'Widget', quantity: 3, unitPriceGross: 123.45, taxRate: '23', ...overrides };
 }
 
@@ -142,11 +145,15 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
         ]
       );
 
-      expect(results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])).toEqual([
+      expect(
+        results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])
+      ).toEqual([
         [2, 1, 0],
         [1, 1, 1],
       ]);
-      expect(results.every((r) => r.status === 'matched' && r.returnLineId === 'line-1')).toBe(true);
+      expect(results.every((r) => r.status === 'matched' && r.returnLineId === 'line-1')).toBe(
+        true
+      );
     });
 
     it('should match by name across split parts sharing one orderLineId and credit the remainder part first when the return has no resolved id (E-45 split, by name)', () => {
@@ -158,7 +165,9 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
         ]
       );
 
-      expect(results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])).toEqual([
+      expect(
+        results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])
+      ).toEqual([
         [2, 1, 0],
         [1, 1, 1],
       ]);
@@ -261,10 +270,7 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
     });
 
     it('should stay unresolved even when every candidate would credit the same amount', () => {
-      const [result] = classifyReturnCorrectionLines(
-        [line()],
-        [snapshotLine(), snapshotLine()]
-      );
+      const [result] = classifyReturnCorrectionLines([line()], [snapshotLine(), snapshotLine()]);
 
       // Reporting the coincidence is allowed; acting on it is not.
       expect(result.status).toBe('no-match');
@@ -378,10 +384,7 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
     });
 
     it('should carry the unit through only when the snapshot declared one', () => {
-      const [withUnit] = classifyReturnCorrectionLines(
-        [line()],
-        [snapshotLine({ unit: 'szt' })]
-      );
+      const [withUnit] = classifyReturnCorrectionLines([line()], [snapshotLine({ unit: 'szt' })]);
       const [withoutUnit] = classifyReturnCorrectionLines([line()], [snapshotLine()]);
 
       expect(withUnit.candidates[0].unit).toBe('szt');
@@ -443,8 +446,20 @@ describe('describeCorrectionNoMatchReason (#2374)', () => {
 describe('classifyReturnCorrectionLines - a set presented as its components', () => {
   // Set line `set` of 2 units: component a (2 per set) at 23, component b (1 per set) at 8.
   const componentLines = (): CorrectionSnapshotLine[] => [
-    snapshotLine({ name: 'Soap', quantity: 4, taxRate: '23', orderLineId: 'set~c:a', bundleSetQuantity: 2 }),
-    snapshotLine({ name: 'Book', quantity: 2, taxRate: '8', orderLineId: 'set~c:b', bundleSetQuantity: 2 }),
+    snapshotLine({
+      name: 'Soap',
+      quantity: 4,
+      taxRate: '23',
+      orderLineId: 'set~c:a',
+      bundleSetQuantity: 2,
+    }),
+    snapshotLine({
+      name: 'Book',
+      quantity: 2,
+      taxRate: '8',
+      orderLineId: 'set~c:b',
+      bundleSetQuantity: 2,
+    }),
   ];
 
   it('should credit EVERY component line when a whole set comes back', () => {
@@ -453,7 +468,9 @@ describe('classifyReturnCorrectionLines - a set presented as its components', ()
       componentLines()
     );
 
-    expect(results.map((r) => [r.componentVariantId, r.selectedOriginalLineNumber, r.newQuantity])).toEqual([
+    expect(
+      results.map((r) => [r.componentVariantId, r.selectedOriginalLineNumber, r.newQuantity])
+    ).toEqual([
       ['a', 1, 2],
       ['b', 2, 1],
     ]);
@@ -490,5 +507,66 @@ describe('classifyReturnCorrectionLines - a set presented as its components', ()
 
     expect(result.status).toBe('no-match');
     expect(result.noMatchReason).toBe('ambiguous-invoice-line');
+  });
+});
+
+describe('classifyReturnCorrectionDelivery (#3290)', () => {
+  const product = (name: string): CorrectionSnapshotLine => ({
+    name,
+    quantity: 2,
+    unitPriceGross: 50,
+    taxRate: '23',
+    lineKind: 'product',
+  });
+  const delivery = (
+    quantity: number,
+    unitPriceGross: number,
+    taxRate = '23'
+  ): CorrectionSnapshotLine => ({
+    name: 'Dostawa',
+    quantity,
+    unitPriceGross,
+    taxRate,
+    lineKind: 'delivery',
+  });
+
+  it('should offer every paid delivery line when a mixed-rate basket split it', () => {
+    const result = classifyReturnCorrectionDelivery([
+      product('Kubek'),
+      delivery(1, 9.2),
+      delivery(1, 3.1, '8'),
+    ]);
+    expect(result.status).toBe('creditable');
+    expect(result.candidates.map((c) => c.originalLineNumber)).toEqual([2, 3]);
+  });
+
+  it('should refuse to guess on a snapshot issued before lines were marked, even with a line named like delivery', () => {
+    const unmarked = [
+      { name: 'Kubek', quantity: 1, unitPriceGross: 10, taxRate: '23' },
+      { name: 'Shipping', quantity: 1, unitPriceGross: 9, taxRate: '23' },
+    ];
+    expect(classifyReturnCorrectionDelivery(unmarked)).toEqual({
+      status: 'unidentifiable',
+      candidates: [],
+    });
+  });
+
+  it('should report no delivery when the invoice printed free delivery or none at all', () => {
+    expect(classifyReturnCorrectionDelivery([product('Kubek'), delivery(1, 0)]).status).toBe(
+      'no-delivery'
+    );
+    expect(classifyReturnCorrectionDelivery([product('Kubek')]).status).toBe('no-delivery');
+  });
+
+  it('should report a delivery an earlier correction brought to zero as already credited', () => {
+    expect(classifyReturnCorrectionDelivery([product('Kubek'), delivery(0, 9.2)]).status).toBe(
+      'already-credited'
+    );
+  });
+
+  it('should describe every status', () => {
+    for (const status of ReturnCorrectionDeliveryStatusValues) {
+      expect(describeCorrectionDeliveryStatus(status).length).toBeGreaterThan(0);
+    }
   });
 });

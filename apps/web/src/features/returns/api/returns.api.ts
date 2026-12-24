@@ -28,11 +28,15 @@ import {
 } from './return-custody.schema';
 import {
   parseAuthorizeReturnResult,
+  parseCommissionClaimResult,
   parseMatchReturnToOrderResult,
   parseRecordReturnResult,
 } from './return-write.schema';
 import { RETURNS_MAX_LIMIT } from './returns.types';
 import type {
+  CommissionClaimResult,
+  ComplaintItemReturn,
+  DecideComplaintInput,
   BundleRefundHint,
   BundleReturnPreview,
   ReturnOrderLineSuggestion,
@@ -54,6 +58,7 @@ import type {
   ReceiveReturnLineResult,
   RecordReturnInput,
   RecordReturnResult,
+  ReturnReport,
   PaginatedReturns,
   ReturnDetail,
   ReturnFilters,
@@ -164,10 +169,7 @@ export interface ReturnsApi {
   getBundleRefundHint: (returnId: string) => Promise<BundleRefundHint>;
 
   /** `GET .../lines/:lineId/order-line-suggestion` - candidates and a suggestion; a read (#3933). */
-  getOrderLineSuggestion: (
-    returnId: string,
-    lineId: string
-  ) => Promise<ReturnOrderLineSuggestion>;
+  getOrderLineSuggestion: (returnId: string, lineId: string) => Promise<ReturnOrderLineSuggestion>;
 
   /** `POST .../lines/:lineId/confirm-order-line` - the operator confirms a suggestion (#3933). */
   confirmOrderLine: (
@@ -241,16 +243,63 @@ export interface ReturnsApi {
   recordCorrectionProposal: (returnId: string) => Promise<ReturnCorrectionProposalResult>;
 
   /**
-   * `POST /returns/:returnId/authorize` — authorize an operator-authored
-   * return (#2372/#2376).
+   * `POST /returns/:returnId/authorize` — authorize a return (#2372/#2376).
    *
-   * Restricted to `origin: 'operator_authored'` — a source-ingested return is
-   * refused 409 with `reason: 'source-ingested'`, which the caller gates
-   * against at the worklist level rather than discover here.
+   * An operator-authored return is OpenLinker's own approval. A channel return
+   * is approved AT the channel when it declares the capability (#4624, Shopify);
+   * otherwise it is refused 409 `reason: 'source-ingested'`, and a channel that
+   * refuses is 409 `reason: 'source-refused'` with its words in `providerMessage`.
+   * Read `authorizeAvailability` on the detail before offering the action.
    * `already-authorized` is a SUCCESS outcome, not a refusal — the act is
    * idempotent.
    */
   authorize: (returnId: string) => Promise<AuthorizeReturnResult>;
+
+  /**
+   * `POST /returns/:returnId/commission-claim` (#4624 E2): file the marketplace
+   * commission claim (Allegro) for the return's lines. Per line; read
+   * `commissionClaimSupported` on the detail before offering it.
+   */
+  claimCommission: (returnId: string) => Promise<CommissionClaimResult>;
+  /** #4624 E4: whether the complaint item must come back. */
+  answerComplaintItemReturn: (
+    returnId: string,
+    input: { itemReturn: ComplaintItemReturn; message: string }
+  ) => Promise<void>;
+  decideComplaint: (returnId: string, input: DecideComplaintInput) => Promise<void>;
+  complaintRejectReasons: (returnId: string) => Promise<string[]>;
+  /** #4624 E5: settle as an exchange - the replacement order in the named shop. */
+  createExchange: (
+    returnId: string,
+    input: {
+      connectionId: string;
+      items: Array<{ variantId: string; quantity: number }>;
+      acknowledgeTopUp?: boolean;
+    }
+  ) => Promise<{
+    connectionId: string;
+    externalOrderId: string;
+    value: number;
+    currency: string;
+    topUp: number;
+  }>;
+  /**
+   * #4624 E5: settle an exchange that ended in doubt - the order found in the
+   * shop, or `notCreated` to give the claim back. Answers the recorded order, or null.
+   */
+  resolveExchange: (
+    returnId: string,
+    input: { externalOrderId: string } | { notCreated: true }
+  ) => Promise<{ externalOrderId: string | null }>;
+  /** #4624 E5: buy the label the buyer sends the parcel back with. */
+  issueReturnLabel: (
+    returnId: string,
+    input: {
+      connectionId: string;
+      receivingPointId: string;
+      template: 'small' | 'medium' | 'large';
+    }
+  ) => Promise<{ shipmentId: string; status: string; trackingNumber: string | null }>;
 
   /**
    * `POST /returns/:returnId/match-order` — attribute an orphan return to an
@@ -279,6 +328,8 @@ export interface ReturnsApi {
    * request, not a conflict with a resource's state.
    */
   record: (input: RecordReturnInput) => Promise<RecordReturnResult>;
+  /** `GET /returns/report` - why goods come back over the last 30 or 90 days (#4624 E7). */
+  report: (days: 30 | 90) => Promise<ReturnReport>;
 
   /**
    * One order's return activity, oldest first (#2383) — the order timeline's
@@ -312,6 +363,8 @@ function buildQuery(filters?: ReturnFilters, pagination?: ReturnPagination): str
   // the page re-rendered with it, but the request sent to the server never
   // carried it, so the list looked unfiltered no matter what was clicked.
   if (filters?.segment) params.set('segment', filters.segment);
+  if (filters?.tab) params.set('tab', filters.tab);
+  if (filters?.search?.trim()) params.set('search', filters.search.trim());
   if (filters?.stage) params.set('stage', filters.stage);
   if (filters?.money) params.set('money', filters.money);
   if (filters?.reason) params.set('reason', filters.reason);
@@ -362,6 +415,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         offset: parsed.offset ?? pagination?.offset ?? 0,
         stageCounts: parsed.stageCounts,
         segmentCounts: parsed.segmentCounts,
+        tabCounts: parsed.tabCounts,
         counts: parsed.counts,
         droppedCount: parsed.droppedCount,
         envelopeUnreadable: parsed.envelopeUnreadable,
@@ -379,22 +433,19 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
     },
 
     async decline(returnId, input): Promise<DeclineReturnResult> {
-      const raw = await request<unknown>(
-        `/returns/${encodeURIComponent(returnId)}/decline`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            reasonCode: input.reasonCode,
-            // Omitted rather than sent as an empty string: the backend treats
-            // the field as optional and the adapter decides whether a code
-            // requires one, so an empty string would be a comment the operator
-            // did not write.
-            ...(input.comment !== undefined && input.comment !== ''
-              ? { comment: input.comment }
-              : {}),
-          }),
-        },
-      );
+      const raw = await request<unknown>(`/returns/${encodeURIComponent(returnId)}/decline`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: input.reason,
+          // Omitted rather than sent as an empty string: the backend treats
+          // the field as optional and the adapter decides whether a code
+          // requires one, so an empty string would be a comment the operator
+          // did not write.
+          ...(input.comment !== undefined && input.comment !== ''
+            ? { comment: input.comment }
+            : {}),
+        }),
+      });
       return parseDeclineReturnResult(raw);
     },
 
@@ -416,6 +467,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
           ...(input.returnedVariantIds === undefined
             ? {}
             : { returnedVariantIds: input.returnedVariantIds }),
+          ...(input.retryBlocked === true ? { retryBlocked: true } : {}),
         }),
       });
       return parseDisposeReturnLineResult(raw);
@@ -454,11 +506,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
       return { claimed: raw.claimed === true };
     },
 
-    async markLineNotReturned(
-      returnId,
-      lineId,
-      input
-    ): Promise<MarkReturnLineNotReturnedResult> {
+    async markLineNotReturned(returnId, lineId, input): Promise<MarkReturnLineNotReturnedResult> {
       const raw = await request<unknown>(linePath(returnId, lineId, 'mark-not-returned'), {
         method: 'POST',
         body: JSON.stringify({ ...noteBody(input.note) }),
@@ -489,9 +537,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
     },
 
     async listReturnEventsForReturn(returnId): Promise<ReturnTimelineEntry[]> {
-      const raw = await request<unknown>(
-        `/returns/${encodeURIComponent(returnId)}/events`
-      );
+      const raw = await request<unknown>(`/returns/${encodeURIComponent(returnId)}/events`);
       return parseReturnTimeline(raw);
     },
 
@@ -517,6 +563,64 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
       return parseCorrectionProposal(raw);
     },
 
+    async claimCommission(returnId): Promise<CommissionClaimResult> {
+      const raw = await request<unknown>(
+        `/returns/${encodeURIComponent(returnId)}/commission-claim`,
+        { method: 'POST' }
+      );
+      return parseCommissionClaimResult(raw);
+    },
+
+    async answerComplaintItemReturn(returnId, input): Promise<void> {
+      await request<unknown>(`/returns/${encodeURIComponent(returnId)}/complaint/item-return`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    async decideComplaint(returnId, input): Promise<void> {
+      await request<unknown>(`/returns/${encodeURIComponent(returnId)}/complaint/decision`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    async createExchange(returnId, input) {
+      return request<{
+        connectionId: string;
+        externalOrderId: string;
+        value: number;
+        currency: string;
+        topUp: number;
+      }>(`/returns/${encodeURIComponent(returnId)}/exchange`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    async resolveExchange(returnId, input) {
+      return request<{ externalOrderId: string | null }>(
+        `/returns/${encodeURIComponent(returnId)}/exchange/resolve`,
+        { method: 'POST', body: JSON.stringify(input) }
+      );
+    },
+
+    async issueReturnLabel(returnId, input) {
+      return request<{ shipmentId: string; status: string; trackingNumber: string | null }>(
+        `/returns/${encodeURIComponent(returnId)}/return-label`,
+        { method: 'POST', body: JSON.stringify(input) }
+      );
+    },
+
+    async complaintRejectReasons(returnId): Promise<string[]> {
+      const raw = await request<{ reasons?: unknown }>(
+        `/returns/${encodeURIComponent(returnId)}/complaint/reject-reasons`
+      );
+      return Array.isArray(raw.reasons)
+        ? raw.reasons.filter((r): r is string => typeof r === 'string')
+        : [];
+    },
+
     async authorize(returnId): Promise<AuthorizeReturnResult> {
       const raw = await request<unknown>(`/returns/${encodeURIComponent(returnId)}/authorize`, {
         method: 'POST',
@@ -532,12 +636,17 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
       return parseMatchReturnToOrderResult(raw);
     },
 
+    async report(days): Promise<ReturnReport> {
+      return request<ReturnReport>(`/returns/report?days=${days}`);
+    },
     async record(input): Promise<RecordReturnResult> {
       const raw = await request<unknown>('/returns/record', {
         method: 'POST',
         body: JSON.stringify({
           internalOrderId: input.internalOrderId,
           sourceConnectionId: input.sourceConnectionId,
+          ...(input.kind ? { kind: input.kind } : {}),
+          ...(input.acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
           lines: input.lines.map((line) => ({
             // Omitted rather than sent as `null`/`""`: an absent optional field
             // is the server's own "not supplied", matching `noteBody`'s rule

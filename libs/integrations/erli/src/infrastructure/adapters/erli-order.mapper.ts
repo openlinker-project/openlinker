@@ -51,6 +51,7 @@ import type {
 import {
   PAYMENT_METHOD,
   readSourceBuyerNote,
+  resolveSourcePaymentMethod,
   readSourceBuyerTaxId,
   toCodToCollect,
 } from '@openlinker/core/orders';
@@ -63,6 +64,7 @@ import type {
   ErliOrderPickupPlace,
   ErliOrderStatus,
 } from './erli-order.types';
+import { classifyErliPaymentMethodCode, type ErliPaymentRecord } from './erli-payment-method';
 import { toNeutralTaxRate } from './erli-tax-rate.mapper';
 
 /** Erli prices are integer minor units (grosze); the neutral DTO is decimal PLN. */
@@ -75,7 +77,11 @@ function toMajorUnits(minor: number | undefined): number {
  *
  * Raw passthrough only — no identifier mapping (#995). Pure + total.
  */
-export function mapErliOrderToIncomingOrder(order: ErliOrder): IncomingOrder {
+export function mapErliOrderToIncomingOrder(
+  order: ErliOrder,
+  payment?: ErliPaymentRecord,
+  paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
+): IncomingOrder {
   const items = order.items.map(mapItem);
   const nowIso = new Date().toISOString();
   const totals = mapTotals(order);
@@ -103,7 +109,7 @@ export function mapErliOrderToIncomingOrder(order: ErliOrder): IncomingOrder {
     shipping: mapShipping(order.delivery),
     pickupPoint: mapPickupPoint(order.delivery.pickupPlace),
     paymentStatus,
-    paymentMethod: derivePaymentMethod(order.delivery.cod),
+    ...derivePaymentMethod(order.delivery.cod, payment, paymentMethodMap),
     // The buyer's checkout comment (#3538). The mapper reads the whole order
     // resource, so an absent or blank `comment` means the buyer left none.
     buyerNote: readSourceBuyerNote(order.comment) ?? null,
@@ -148,17 +154,37 @@ function mapStatus(status: ErliOrderStatus): OrderStatus {
 }
 
 /**
- * Derives the neutral payment method from `delivery.cod` (#3294).
+ * Derives the neutral payment method (#3294, #3774).
  *
- * Erli carries no payment-method string - only the cash-on-delivery boolean
- * (see `erli-order.types.ts`). `cod: true` is evidence of cash on delivery.
- * `cod: false` is evidence of "not COD" and nothing more: Erli does not say
- * whether a prepaid order was settled by card or by transfer, so it is `unknown`
- * rather than `online`. `unknown` never selects an invoice payment form, which
- * is exactly what a wrong `online` on a transfer order would have done.
+ * `delivery.cod: true` is cash on delivery and nothing overrides it. Otherwise
+ * the payment record's `methodCode` (fetched by the adapter) is the answer and
+ * the identifier reported for the operator's map; without a record the method
+ * stays `unknown` rather than a guess, since a wrong `online` on a transfer
+ * order would select a wrong invoice payment form.
  */
-function derivePaymentMethod(cod: boolean): PaymentMethod {
-  return cod ? PAYMENT_METHOD.CashOnDelivery : PAYMENT_METHOD.Unknown;
+function derivePaymentMethod(
+  cod: boolean,
+  payment: ErliPaymentRecord | undefined,
+  map: ReadonlyMap<string, PaymentMethod>,
+): { paymentMethod: PaymentMethod; sourcePaymentMethod?: string; sourcePaymentMethodLabel?: string } {
+  if (cod) {
+    return { paymentMethod: PAYMENT_METHOD.CashOnDelivery };
+  }
+  const code = payment?.methodCode?.trim();
+  if (code === undefined || code === '') {
+    return { paymentMethod: PAYMENT_METHOD.Unknown };
+  }
+  const { method } = resolveSourcePaymentMethod({
+    platformMethod: classifyErliPaymentMethodCode(code),
+    sourcePaymentMethod: code,
+    map,
+  });
+  const label = payment?.methodName?.trim();
+  return {
+    paymentMethod: method,
+    sourcePaymentMethod: code,
+    ...(label !== undefined && label !== '' && { sourcePaymentMethodLabel: label }),
+  };
 }
 
 /**

@@ -5,7 +5,9 @@
      overflow: hidden cannot clip it. */
   position: fixed;
   width: 200px;
-  z-index: 40;
+  /* The same layer as DropdownMenu and Popover, above a side panel (41): a
+     DescribedSelect inside a SidePanel otherwise opened behind it (#4472). */
+  z-index: 50;
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-surface);

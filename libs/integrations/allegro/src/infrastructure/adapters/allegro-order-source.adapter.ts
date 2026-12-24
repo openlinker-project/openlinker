@@ -12,6 +12,7 @@
 
 import type {
   OrderFeedBootstrap,
+  OrderReferenceResolver,
   OrderWindowReader,
   OrderWindowInput,
   OrderWindowPage,
@@ -27,6 +28,12 @@ import type {
   MappingOption,
   ReturnSourceReader,
   RefundSourceReader,
+  RefundExecutor,
+  CommissionRefundClaimCommand,
+  CommissionRefundClaimResult,
+  CommissionRefundClaimer,
+  ExecuteRefundCommand,
+  RefundExecutionResult,
   SourceRefundObservation,
   ReturnDecliner,
   OrderBillingDocumentUploader,
@@ -34,7 +41,20 @@ import type {
   AttachBillingDocumentLinkInput,
   UploadBillingDocumentInput,
   UploadBillingDocumentResult,
+  BuyerThreadReader,
+  BuyerMessageSender,
 } from '@openlinker/core/orders';
+import type {
+  BuyerReplyCommand,
+  BuyerReplyLimits,
+  BuyerReplyResult,
+  BuyerThreadContents,
+  BuyerThreadFeedInput,
+  BuyerThreadFeedOutput,
+  BuyerThreadKind,
+  BuyerThreadRef,
+} from '@openlinker/core/buyer-messages';
+import { AllegroBuyerMessaging } from './allegro-buyer-messaging';
 import type {
   IncomingReturn,
   ReturnDeclineCommand,
@@ -64,6 +84,8 @@ import { unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { getAllegroSalesCenterOrderUrl } from '../http/allegro-hosts';
 import { Logger } from '@openlinker/shared/logging';
+import { claimAllegroCommissionRefund } from './allegro-commission-claim';
+import { executeAllegroRefund } from './allegro-refund-executor';
 import type { IAllegroHttpClient } from '../http/allegro-http-client.interface';
 import type {
   AllegroCheckoutForm,
@@ -106,6 +128,7 @@ import { deriveAllegroPaymentStatus, isAllegroCheckoutSettled } from './allegro-
 import {
   ALLEGRO_CUSTOMER_RETURN_MEDIA_TYPE,
   ALLEGRO_CUSTOMER_RETURN_TERMINAL_STATUSES,
+  ALLEGRO_REJECTION_CODE_BY_REASON,
   ALLEGRO_RETURN_REJECTION_CODES,
   ALLEGRO_RETURN_REJECTION_REASON_MAX_LENGTH,
   ALLEGRO_RETURN_REJECTION_REASON_REQUIRED_FOR,
@@ -121,6 +144,19 @@ import {
   attachBillingDocumentLinkToAllegro,
   uploadBillingDocumentToAllegro,
 } from '../util/upload-billing-document-to-allegro';
+import type {
+  ComplaintDecisionCommand,
+  ComplaintItemReturnCommand,
+  ComplaintResponder,
+} from '@openlinker/core/orders';
+import {
+  ALLEGRO_CLAIM_REJECT_REASONS,
+  answerAllegroClaimItemReturn,
+  decideAllegroClaim,
+  getAllegroClaim,
+  isAllegroClaimId,
+  listAllegroClaimFeedItems,
+} from './allegro-claims';
 
 type OrderFeedItem = OrderFeedOutput['items'][number];
 
@@ -138,6 +174,17 @@ type OrderFeedItem = OrderFeedOutput['items'][number];
  */
 const DETERMINISTIC_DECLINE_REFUSAL_STATUSES: readonly number[] = [400, 404, 409];
 
+/** Allegro's answer for a value that names no order: absent (404) or not a valid id (400/422). */
+function isAllegroRejectedReference(error: unknown): boolean {
+  return (
+    error instanceof AllegroApiException &&
+    (error.statusCode === 404 || error.statusCode === 400 || error.statusCode === 422)
+  );
+}
+
+/** Allegro checkout-form and payment ids are both RFC 4122 UUIDs. */
+const ALLEGRO_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Allegro Order Source Adapter
  *
@@ -151,16 +198,21 @@ const DETERMINISTIC_DECLINE_REFUSAL_STATUSES: readonly number[] = [400, 404, 409
 export class AllegroOrderSourceAdapter
   implements
     OrderSourcePort,
+    BuyerThreadReader,
+    BuyerMessageSender,
     SourceOptionsReader,
     OrderStatusWriteback,
     OrderFulfillmentReadback,
     ReturnSourceReader,
     RefundSourceReader,
     ReturnDecliner,
+    CommissionRefundClaimer,
+    ComplaintResponder,
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
     OrderFeedBootstrap,
-    OrderWindowReader
+    OrderWindowReader,
+    OrderReferenceResolver
 {
   private readonly logger = new Logger(AllegroOrderSourceAdapter.name);
 
@@ -173,11 +225,36 @@ export class AllegroOrderSourceAdapter
 
   constructor(
     private readonly connectionId: string,
-    private readonly httpClient: IAllegroHttpClient,
+    protected readonly httpClient: IAllegroHttpClient,
     connection: Connection
   ) {
     const env = connection.config?.environment;
     this.environment = typeof env === 'string' ? env : '';
+    this.buyerMessaging = new AllegroBuyerMessaging(connectionId, httpClient, this.environment);
+  }
+
+  // Buyer messages (#3608): Message Center threads and claims, delegated to
+  // AllegroBuyerMessaging so this adapter does not grow another 400 lines.
+  private readonly buyerMessaging: AllegroBuyerMessaging;
+
+  listBuyerThreads(input: BuyerThreadFeedInput): Promise<BuyerThreadFeedOutput> {
+    return this.buyerMessaging.listBuyerThreads(input);
+  }
+
+  getBuyerThread(ref: BuyerThreadRef): Promise<BuyerThreadContents> {
+    return this.buyerMessaging.getBuyerThread(ref);
+  }
+
+  markBuyerThreadRead(ref: BuyerThreadRef): Promise<void> {
+    return this.buyerMessaging.markBuyerThreadRead(ref);
+  }
+
+  buyerReplyLimits(kind: BuyerThreadKind): BuyerReplyLimits {
+    return this.buyerMessaging.buyerReplyLimits(kind);
+  }
+
+  replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
+    return this.buyerMessaging.replyToBuyer(command);
   }
 
   /**
@@ -527,6 +604,50 @@ export class AllegroOrderSourceAdapter
   }
 
   /**
+   * Resolve what an operator pasted to a checkout-form id (#4458). The number a
+   * buyer sees on Allegro's "Dziękujemy" page is the PAYMENT id, while every
+   * order read is addressed by the checkout-form id; both are UUIDs, so the
+   * value is tried as an order first and then looked up by `payment.id`.
+   *
+   * Returns null only on Allegro's own "no such order": 404, or 400/422 for a
+   * value it refuses as an id (checkout forms are time-based UUIDs, so a
+   * random v4 UUID answers 422), and an empty list on the payment lookup.
+   * Anything else propagates, so core reports "could not check" rather than "not found". One payment that
+   * covers several checkout forms is also null: the reference does not name
+   * one order, and guessing would fetch the wrong one.
+   *
+   * The direct read is repeated by `getOrder` right after; one extra GET on an
+   * operator click is cheaper than a second, cache-shaped seam.
+   */
+  async resolveExternalOrderId(reference: string): Promise<string | null> {
+    const id = reference.trim();
+    if (!ALLEGRO_UUID_PATTERN.test(id)) {
+      return null;
+    }
+    try {
+      await this.httpClient.get(`/order/checkout-forms/${id}`);
+      return id;
+    } catch (error) {
+      if (!isAllegroRejectedReference(error)) {
+        throw error;
+      }
+    }
+    try {
+      const response = await this.httpClient.get<AllegroCheckoutFormsResponse>(
+        '/order/checkout-forms',
+        { queryParams: { 'payment.id': id, limit: 2 } }
+      );
+      const forms = response.data.checkoutForms ?? [];
+      return forms.length === 1 ? forms[0].id : null;
+    } catch (error) {
+      if (isAllegroRejectedReference(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Window read (#4228): the orders PLACED inside a date range, in a chosen
    * direction, without touching the live feed.
    *
@@ -770,6 +891,18 @@ export class AllegroOrderSourceAdapter
     const lastItem = items[items.length - 1];
     const nextCursor = lastItem ? lastItem.externalReturnId : input.fromCursor;
 
+    // Claims ride along on every call (#4624 E4): the issue list is short and
+    // has no stable id order to page by, and job dedup keys each claim by its
+    // status, so a claim is synced once per status it reaches. The returns
+    // cursor stays the customer-returns one.
+    try {
+      items.push(...(await listAllegroClaimFeedItems(this.httpClient)));
+    } catch (error) {
+      this.logger.warn(
+        `Allegro claims not read for connection ${this.connectionId}: ${(error as Error).message}`
+      );
+    }
+
     this.logger.debug(
       `Fetched ${items.length} customer return(s) (connection: ${this.connectionId}, nextCursor: ${nextCursor ?? 'none'})`
     );
@@ -786,6 +919,9 @@ export class AllegroOrderSourceAdapter
    * Identifier mapping happens downstream in core, never here.
    */
   async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    if (isAllegroClaimId(input.externalReturnId)) {
+      return getAllegroClaim(this.httpClient, input.externalReturnId);
+    }
     const response = await this.httpClient.get<AllegroCustomerReturnWire>(
       `/order/customer-returns/${input.externalReturnId}`,
       { headers: { Accept: ALLEGRO_CUSTOMER_RETURN_MEDIA_TYPE } }
@@ -811,6 +947,17 @@ export class AllegroOrderSourceAdapter
    * language stays adapter-side.
    */
   readonly declineReasonCodes: readonly string[] = ALLEGRO_RETURN_REJECTION_CODES;
+
+  /** ComplaintResponder (#4624 E4): Allegro's reject statuses, opaque to core. */
+  readonly complaintRejectReasons: readonly string[] = ALLEGRO_CLAIM_REJECT_REASONS;
+
+  answerComplaintItemReturn(command: ComplaintItemReturnCommand): Promise<void> {
+    return answerAllegroClaimItemReturn(this.httpClient, command);
+  }
+
+  decideComplaint(command: ComplaintDecisionCommand): Promise<void> {
+    return decideAllegroClaim(this.httpClient, command);
+  }
 
   /** OrderBillingDocumentUploader (#3549): attach an issued document to the order. */
   uploadBillingDocument(input: UploadBillingDocumentInput): Promise<UploadBillingDocumentResult> {
@@ -891,7 +1038,9 @@ export class AllegroOrderSourceAdapter
    * Allegro's would attribute a local validation fault to the marketplace.
    */
   private requireRejectionCode(command: ReturnDeclineCommand): string {
-    const code = command.reasonCode?.trim() ?? '';
+    const typed = command.reasonCode?.trim() ?? '';
+    const code =
+      typed === '' && command.reason !== undefined ? ALLEGRO_REJECTION_CODE_BY_REASON[command.reason] : typed;
     if (!(ALLEGRO_RETURN_REJECTION_CODES as readonly string[]).includes(code)) {
       throw new ReturnDeclineInvalidRequestError(
         command.externalReturnId,
@@ -1031,6 +1180,11 @@ export class AllegroOrderSourceAdapter
    * is returned - a pending or failed refund moved no money. `totalValue` is the
    * whole refund (lines plus delivery), which is what the record needs.
    */
+  /** #4624 E2: claim the commission of a returned item back from Allegro. */
+  claimCommissionRefund(command: CommissionRefundClaimCommand): Promise<CommissionRefundClaimResult> {
+    return claimAllegroCommissionRefund(this.httpClient, command);
+  }
+
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     const wires: AllegroPaymentRefundWire[] = [];
     for (let page = 0; page < ALLEGRO_REFUND_MAX_PAGES; page += 1) {
@@ -1647,4 +1801,19 @@ function mapAllegroEventType(type: string): OrderFeedEventType {
  */
 function roundCurrency(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/**
+ * The order source on a connection with `refundsEnabled: true` (#4624 E2): also
+ * a `RefundExecutor`, so a refund confirmed in OpenLinker is sent to Allegro
+ * (`POST /payments/refunds`) instead of only recorded. A separate class rather
+ * than a flag, because core detects the capability by the method's presence.
+ */
+export class AllegroRefundingOrderSourceAdapter
+  extends AllegroOrderSourceAdapter
+  implements RefundExecutor
+{
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeAllegroRefund(this.httpClient, command);
+  }
 }

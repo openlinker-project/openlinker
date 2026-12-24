@@ -3,6 +3,8 @@
  *
  * @module application/interfaces
  */
+import type { SourceRefundObservation } from '../../domain/types/source-refund-observation.types';
+
 export interface RefundObservationResult {
   /** Settled refunds the channel reported. */
   observed: number;
@@ -12,6 +14,10 @@ export interface RefundObservationResult {
   alreadyRecorded: number;
   /** Refunds that could not be recorded (currency mismatch, precision), logged. */
   rejected: number;
+  /** The order the refunds belong to, when one was resolved (#4624 E2). */
+  internalOrderId?: string;
+  /** The refunds now on record (new or earlier), for settling returns (#4624 E2). */
+  refunds?: readonly SourceRefundObservation[];
 }
 
 export interface IOrderRefundObservationService {

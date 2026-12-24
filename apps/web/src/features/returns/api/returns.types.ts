@@ -94,6 +94,13 @@ export interface ReturnListItem {
   authorizedAt: string | null;
   declinedAt: string | null;
   closedAt: string | null;
+  /** #4624: when OpenLinker first saw the channel report the return cancelled. */
+  sourceCancelledAt: string | null;
+  /** `complaint` for a defect claim (#4624 E4). Absent from an older API reads as `return`. */
+  kind?: 'return' | 'complaint';
+  complaint?: ReturnComplaint | null;
+  /** #4624 E5: the replacement order of an exchange. */
+  exchange?: { connectionId: string; externalOrderId: string | null; requestedAt: string; createdAt: string | null } | null;
   createdAt: string;
   updatedAt: string;
   /** The rollup `deriveReturnStage` reads. See {@link ReturnCounters}. */
@@ -109,6 +116,8 @@ export interface ReturnListItem {
    * badge and is counted through the list's `droppedCount`.
    */
   restockBlocked: boolean | null;
+  /** What the row shows (#4624 E7); absent when the server did not send it. */
+  summary?: ReturnListSummary;
 }
 
 /**
@@ -146,6 +155,27 @@ export interface PaginatedReturns {
   counts: ReturnBucketCounts;
   stageCounts: ReturnStageCounts | null;
   segmentCounts: ReturnSegmentCounts | null;
+  /** The list tabs (#4624): scoped with `tab` removed; null when not sent. */
+  tabCounts: ReturnTabCounts | null;
+}
+
+export const RETURN_LIST_TAB_VALUES = ['todo', 'dispute', 'transit', 'closed'] as const;
+export type ReturnListTab = (typeof RETURN_LIST_TAB_VALUES)[number];
+export type ReturnTabCounts = Record<ReturnListTab, number>;
+
+/** What a list row shows about a return (#4624 E7), read from its lines and order. */
+export interface ReturnListSummary {
+  /** The number the operator knows the return by. */
+  number: string;
+  product: string | null;
+  more: number;
+  imageUrl: string | null;
+  /** Gross, for the announced units; null when a line has no price. */
+  amount: number | null;
+  currency: string | null;
+  buyer: string | null;
+  /** ISO. Refund due by; null for a complaint, before arrival, and once money moved. */
+  refundDueAt: string | null;
 }
 
 /**
@@ -179,6 +209,10 @@ export interface ReturnFilters {
   /** The SOURCE's own opened instant — never OpenLinker's ingestion clock. */
   openedFrom?: string;
   openedTo?: string;
+  /** #4624 E7: one list tab. */
+  tab?: ReturnListTab;
+  /** #4624 E7: number, reference, SKU or product name. */
+  search?: string;
 }
 
 /** Coercion for an UNTRUSTED money-state param. */
@@ -290,6 +324,13 @@ export interface ReturnLine {
   receivedAt: string | null;
   disposedAt: string | null;
   note: string | null;
+  /** The source's own reason code and label (#4624). Optional so older fixtures still type-check. */
+  sourceReasonCode?: string | null;
+  sourceReasonLabel?: string | null;
+  /** #4624 E2: the marketplace commission claim, verbatim. Optional for older fixtures. */
+  commissionClaimId?: string | null;
+  commissionClaimStatus?: string | null;
+  commissionClaimedAt?: string | null;
 }
 
 /**
@@ -322,6 +363,16 @@ export interface ReturnDeclineAvailability {
   reason: ReturnDeclineUnsupportedReason | string | null;
 }
 
+/**
+ * Whether OpenLinker can approve this return (#4624): always for one an
+ * operator recorded, and for a channel return only when the channel takes an
+ * approval (Shopify `returnApproveRequest`). Resolved server-side.
+ */
+export interface ReturnAuthorizeAvailability {
+  supported: boolean;
+  reason: 'no-source-return-id' | 'source-declares-no-authorize' | string | null;
+}
+
 /** The hydrated aggregate: the list header, its lines, and the decline fact. */
 /**
  * Where a restock WOULD land, mirror of core's `ReturnRestockTargetStatus`.
@@ -349,6 +400,11 @@ export interface ReturnRestockTarget {
   connectionName: string | null;
   /** Set only on `ambiguous-inventory-master` (connections) or `ambiguous-owner` (owners). */
   candidateCount: number | null;
+  /**
+   * #4624: the master is this return's own source and can restock a return
+   * handled in its own admin, so the dispose form warns before restocking.
+   */
+  sourceRestocksOnReturn?: boolean;
 }
 
 /** A refused restock, keyed to its LINE — see `returnLineId`. */
@@ -437,6 +493,12 @@ export interface ReturnCorrectionProposal {
   invoiceDocumentNumber: string | null;
   currency: string;
   lines: ReturnCorrectionProposalLine[];
+  /**
+   * The invoice's delivery charge (#3290). `creditable` lists the line(s) an
+   * operator may choose to credit; any other status says why there is none.
+   * An absent field (older API) reads as `unidentifiable`.
+   */
+  delivery: { status: string; candidates: ReturnCorrectionCandidate[] };
 }
 
 export interface ReturnCorrectionProposalResult {
@@ -457,7 +519,15 @@ export interface ReturnCorrectionProposalResult {
 
 export interface ReturnDetail extends ReturnListItem {
   lines: ReturnLine[];
+  /**
+   * #4624: the refusal OpenLinker sent, with its reason and the message to the
+   * buyer. `null` when OpenLinker sent none; optional for older fixtures.
+   */
+  decline?: { reasonCode: string; reason: string | null; comment: string | null } | null;
   declineAvailability: ReturnDeclineAvailability;
+  authorizeAvailability: ReturnAuthorizeAvailability;
+  /** #4624 E2: whether the channel takes a commission claim. Optional for older fixtures. */
+  commissionClaimSupported?: boolean;
   /**
    * Where a restock would land, PER LINE (#2380, widened #3486/#3498 review).
    * Keyed by return-line id — never one shared answer for the whole return,
@@ -525,6 +595,8 @@ export interface DisposeReturnLineInput {
   note?: string;
   /** Bundle lines only (#3933): the component variants that came back. Absent means all. */
   returnedVariantIds?: string[];
+  /** Retry a restock the master definitely refused, after fixing the cause (#4624). */
+  retryBlocked?: boolean;
 }
 
 export interface BundleReturnComponent {
@@ -594,6 +666,8 @@ export interface ConfirmReturnRefundResult {
    */
   refundRecordWritten: boolean;
   refundRecordId: string | null;
+  /** The channel's own words about the refund, verbatim (#4624 E2). */
+  providerMessage: string | null;
 }
 
 export interface AttestReturnLineStockInput {
@@ -663,13 +737,21 @@ export const DECLINE_RETURN_OUTCOME_VALUES = [
 ] as const;
 export type DeclineReturnOutcome = (typeof DECLINE_RETURN_OUTCOME_VALUES)[number];
 
+export const ReturnDeclineReasonValues = [
+  'damaged',
+  'wrong_item',
+  'business_buyer',
+  'late',
+  'other',
+  'replacement_sent',
+  'repaired',
+  'part_sent',
+] as const;
+/** OpenLinker's own reason; the channel's adapter turns it into its code (#4624 E4). */
+export type ReturnDeclineReason = (typeof ReturnDeclineReasonValues)[number];
+
 export interface DeclineReturnInput {
-  /**
-   * The SOURCE's own rejection code, opaque to OpenLinker. No endpoint
-   * publishes the accepted vocabulary, so this is operator-entered and the
-   * adapter's refusal — which names what it accepts — is the feedback loop.
-   */
-  reasonCode: string;
+  reason: ReturnDeclineReason;
   comment?: string;
 }
 
@@ -763,6 +845,10 @@ export interface RecordReturnInput {
    */
   sourceConnectionId: string;
   lines: RecordReturnLineInput[];
+  /** Record it even when more units of a line would come back than were sold (#4624). */
+  acknowledgeOverReturn?: boolean;
+  /** #4624 E4: record a complaint (answer due in 14 days) instead of a return. */
+  kind?: 'complaint';
 }
 
 export interface RecordReturnResult {
@@ -800,4 +886,55 @@ export interface ReturnTimelineEntry {
   refundExecutedBy: string | null;
   amount: string | null;
   currency: string | null;
+}
+
+/** One line's commission claim answer (#4624 E2). */
+export interface CommissionClaimLineResult {
+  lineId: string;
+  outcome: string;
+  claimId: string | null;
+  status: string | null;
+  message: string | null;
+}
+
+export interface CommissionClaimResult {
+  supported: boolean;
+  lines: CommissionClaimLineResult[];
+}
+
+/** A complaint's state (#4624 E4). Vocabulary mirrors core's return-complaint.types. */
+export interface ReturnComplaint {
+  deadlineAt: string | null;
+  deadlineEffect: 'deemed-accepted' | 'channel-decides' | string | null;
+  customerWants: ComplaintRemedy | string | null;
+  itemReturn: ComplaintItemReturn | string | null;
+  itemReturnAt: string | null;
+  decision: ComplaintDecision | string | null;
+  decisionAt: string | null;
+  decisionMessage: string | null;
+}
+
+export type ComplaintRemedy = 'repair' | 'exchange' | 'refund' | 'partial_refund';
+export type ComplaintDecision = ComplaintRemedy | 'reject';
+export type ComplaintItemReturn = 'free_label' | 'seller_label' | 'custom' | 'not_required';
+
+export interface DecideComplaintInput {
+  decision: ComplaintDecision;
+  message: string;
+  partialRefundAmount?: string;
+  partialRefundCurrency?: string;
+  rejectReason?: string;
+}
+
+/** `GET /returns/report` (#4624 E7). */
+export interface ReturnReport {
+  days: number;
+  returnCount: number;
+  units: number;
+  /** Returned over sold units, percent; null when sales could not be read. */
+  returnRate: number | null;
+  byReason: Array<{ reason: string; units: number; share: number }>;
+  topProducts: Array<{ productId: string; name: string | null; imageUrl: string | null; units: number; returnRate: number | null; reason: string | null }>;
+  openToReceiveHours: number | null;
+  receiveToRefundHours: number | null;
 }

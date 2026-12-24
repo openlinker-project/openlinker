@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Connection } from '../api/connections.types';
 import { canArchive, hasMissingCredentials } from '../api/connections.types';
@@ -28,7 +28,7 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { captureDemoEvent } from '../../demo';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { describeConnectionTestFailure } from '../lib/describe-connection-test-failure';
+import { ConnectionTestResultLine, type ConnectionTestLineState } from './connection-test-result-line';
 import { GUIDED_DIALOG_FALLBACK_MS, onGuidedLanded, readLiveLocation } from '../lib/guided-jump';
 import { prefersMotion } from '../../../shared/ui/prefers-motion';
 
@@ -46,7 +46,6 @@ interface ConnectionActionsPanelProps {
 
 export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionActionsPanelProps): ReactElement {
   const copy = useMessages('connections').connectionActionsPanel;
-  const format = useFormat();
   const disableConnection = useDisableConnectionMutation();
   const testConnection = useTestConnectionMutation();
   const { showToast } = useToast();
@@ -60,6 +59,8 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
   const location = useLocation();
   const guided = (location.state as { guided?: boolean } | null)?.guided === true;
   const plugin = usePlatform(connection.platformType);
+  // The last test result stays on the page until the next test (#4459), in place of a toast.
+  const [testLine, setTestLine] = useState<ConnectionTestLineState | null>(null);
   const PluginActions = plugin?.ConnectionActions;
 
   const demoMode = useDemoMode();
@@ -128,33 +129,12 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
   const isArchived = connection.status === 'archived';
 
   async function handleTest(): Promise<void> {
+    setTestLine({ kind: 'checking' });
     try {
       const result = await testConnection.mutateAsync(connection.id);
-      if (result.success) {
-        showToast({
-          tone: 'success',
-          description: interpolate(copy.test.ok, { ms: format.number(result.latencyMs) }),
-        });
-        return;
-      }
-      const details = describeConnectionTestFailure(result);
-      showToast({
-        tone: 'error',
-        title: copy.test.failed,
-        description:
-          result.status === undefined
-            ? details
-            : interpolate(copy.test.failedWithStatus, {
-                message: details,
-                status: result.status,
-              }),
-      });
+      setTestLine({ kind: 'result', result });
     } catch (error) {
-      showToast({
-        tone: 'error',
-        title: copy.test.failed,
-        description: describeApiError(error, 'connections'),
-      });
+      setTestLine({ kind: 'error', message: describeApiError(error, 'connections') });
     }
   }
 
@@ -205,6 +185,13 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
               <p className="muted-text">
                 {copy.test.help}
               </p>
+              {testLine ? (
+                <ConnectionTestResultLine
+                  state={testLine}
+                  platformName={plugin?.displayName ?? connection.name}
+                  onRecheck={() => void handleTest()}
+                />
+              ) : null}
             </div>
             <ReadOnlyLock
               active={write.demoReadOnly}

@@ -170,7 +170,11 @@ export function RefundConfirmationForm({
           ? copy.preambleShopify
           : sendTarget === 'amazon'
             ? copy.preambleAmazon
-            : copy.preamble}
+            : sendTarget === 'allegro'
+              ? copy.preambleAllegro
+              : sendTarget === 'woocommerce'
+                ? copy.preambleWooCommerce
+                : copy.preamble}
       </p>
 
       <FormErrorSummary errors={messages} title={copy.heading} />

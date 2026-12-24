@@ -17,7 +17,6 @@ import { useMessages } from '../../../shared/i18n';
 import { Alert, Button, PageLayout } from '@openlinker/ui';
 import { SaveButton, useSaveButtonState } from '../../../shared/ui/save-button';
 import { StickyActionBar } from '../../../shared/ui/sticky-action-bar';
-import { GuideButton } from '../../../shared/ui/guide-drawer';
 import type { Promotion } from '../api/promotions.types';
 import {
   emptyPromotionForm,
@@ -135,9 +134,6 @@ export function PromotionNew({
     backTo: { to: '/promotions', label: copy.page.back, 'data-testid': 'promotion-back' },
     title: <span data-testid="promotion-new-title">{copy.new.title}</span>,
     description: copy.new.description,
-    actions: (
-      <GuideButton label={copy.page.guideButton} />
-    ),
   };
 
   if (template === null) {

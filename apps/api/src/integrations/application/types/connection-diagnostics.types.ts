@@ -14,7 +14,12 @@
  * @module apps/api/src/integrations/application/types
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
+import type {
+  ConnectionJobHistoryPage,
+  ConnectionJobHistoryResult,
+  JobType,
+  SyncJobEntity as SyncJob,
+} from '@openlinker/core/sync';
 import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
 import type { InvoiceRecord } from '@openlinker/core/invoicing';
 
@@ -44,4 +49,27 @@ export interface ConnectionDiagnosticsReads {
   recentFiscalRegistrations: FiscalRegistrationRecord[];
   recentInvoices: InvoiceRecord[];
   unreadableSources: ConnectionDiagnosticsSource[];
+  /**
+   * When each job type last succeeded on the connection (#4530), read together
+   * with `recentJobs` so a failure a later run fixed is not reported as open.
+   */
+  latestSuccessByJobType: ReadonlyMap<string, Date>;
+}
+
+/** How far back the Health tab's job history reaches (#4530). */
+export const CONNECTION_JOB_HISTORY_WINDOW_DAYS = 7;
+
+/** One request for a page of a connection's job history (#4530). */
+export interface ConnectionJobHistoryRequest {
+  result: ConnectionJobHistoryResult;
+  jobType?: JobType;
+  limit: number;
+  offset: number;
+}
+
+/** One page of a connection's job history plus what it takes to mark fixed failures (#4530). */
+export interface ConnectionJobHistory {
+  since: Date;
+  page: ConnectionJobHistoryPage;
+  latestSuccessByJobType: ReadonlyMap<string, Date>;
 }

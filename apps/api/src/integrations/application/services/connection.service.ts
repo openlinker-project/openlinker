@@ -16,6 +16,7 @@ import {
 } from '@openlinker/core/sales-documents';
 import {
   PAYMENT_METHOD,
+  PAYMENT_METHOD_MAP_CONFIG_KEY,
   findPaymentMethodMapKeyCollisions,
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
@@ -75,6 +76,8 @@ import {
   PaymentWritebackModeValues,
   ConnectionInUseException,
   BUYER_EMAILS_CONFIG_KEY,
+  BUYER_EMAIL_ADDRESSES_MAX,
+  BUYER_EMAIL_ADDRESS_LABEL_MAX,
   buyerEmailChannelKindOf,
   MarketplaceBuyerEmailTemplateValues,
   isBuyerEmailTemplate,
@@ -370,6 +373,50 @@ export class ConnectionService implements IConnectionService {
     if (typeof body.enabled !== 'boolean') {
       return fail(`${root}.enabled`, 'boolean', 'enabled must be true or false');
     }
+    // #4472: the connection's default mailbox. Its existence is not checked here
+    // (integrations does not depend on mailer); a stale id resolves to "not sent".
+    if (
+      body.mailboxId !== undefined &&
+      body.mailboxId !== null &&
+      (typeof body.mailboxId !== 'string' || body.mailboxId.length === 0)
+    ) {
+      return fail(`${root}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+    }
+    // #4472: the connection's extra sender addresses, each a mailbox and a name.
+    if (body.addresses !== undefined && body.addresses !== null) {
+      if (!Array.isArray(body.addresses)) {
+        return fail(`${root}.addresses`, 'array', 'addresses must be a list');
+      }
+      if (body.addresses.length > BUYER_EMAIL_ADDRESSES_MAX) {
+        return fail(`${root}.addresses`, 'max-items', `at most ${BUYER_EMAIL_ADDRESSES_MAX} addresses`, {
+          max: BUYER_EMAIL_ADDRESSES_MAX,
+        });
+      }
+      const seen = new Set<string>();
+      for (const [index, entry] of (body.addresses as unknown[]).entries()) {
+        const at = `${root}.addresses.${index}`;
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+          return fail(at, 'object', 'each address must be an object');
+        }
+        const { mailboxId, label } = entry as Record<string, unknown>;
+        if (typeof mailboxId !== 'string' || mailboxId.length === 0) {
+          return fail(`${at}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+        }
+        if (seen.has(mailboxId) || mailboxId === body.mailboxId) {
+          return fail(`${at}.mailboxId`, 'unique', 'each mailbox may be listed once per connection');
+        }
+        seen.add(mailboxId);
+        if (
+          typeof label !== 'string' ||
+          label.trim().length === 0 ||
+          label.trim().length > BUYER_EMAIL_ADDRESS_LABEL_MAX
+        ) {
+          return fail(`${at}.label`, 'string', `label must be 1 to ${BUYER_EMAIL_ADDRESS_LABEL_MAX} characters`, {
+            max: BUYER_EMAIL_ADDRESS_LABEL_MAX,
+          });
+        }
+      }
+    }
     const templates = body.templates ?? {};
     if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
       return fail(`${root}.templates`, 'object', 'templates must be an object');
@@ -386,7 +433,7 @@ export class ConnectionService implements IConnectionService {
         return fail(`${root}.templates.${key}`, 'object', `template "${key}" must be an object`);
       }
       const template = value as Record<string, unknown>;
-      for (const field of ['fromAddress', 'replyTo'] as const) {
+      for (const field of ['replyTo'] as const) {
         const address = template[field];
         if (address !== undefined && address !== null && !isSingleEmailAddress(address)) {
           return fail(
@@ -2040,6 +2087,15 @@ export class ConnectionService implements IConnectionService {
       // check below sees the same shape a full replacement would give it.
       if (configPatch !== undefined) {
         patch.config = { ...existing.config, ...configPatch };
+      } else if (patch.config !== undefined) {
+        // #3775 - the payment map is owned by PUT .../payment-methods/map (a
+        // configPatch). A whole config is a settings form that may have been
+        // loaded before an answer there, so it keeps the stored map, never its own.
+        const config = { ...patch.config };
+        delete config[PAYMENT_METHOD_MAP_CONFIG_KEY];
+        const storedMap = existing.config?.[PAYMENT_METHOD_MAP_CONFIG_KEY];
+        patch.config =
+          storedMap === undefined ? config : { ...config, [PAYMENT_METHOD_MAP_CONFIG_KEY]: storedMap };
       }
 
       // #3657 — `archived` is reachable only through archive(), which also

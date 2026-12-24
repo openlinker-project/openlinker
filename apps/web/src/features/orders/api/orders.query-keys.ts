@@ -1,4 +1,10 @@
-import type { OrderFilters, OrderPagination, OrderHealthSummaryFilters } from './orders.types';
+import type {
+  OrderFilters,
+  OrderPagination,
+  OrderHealthSummaryFilters,
+  OrderPipelineSummaryFilters,
+} from './orders.types';
+import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
 
 export const ordersQueryKeys = {
   all: ['orders'] as const,
@@ -26,6 +32,8 @@ export const ordersQueryKeys = {
     ['orders', 'sla-summary', filters ?? {}] as const,
   lifecycleSummary: (filters?: OrderHealthSummaryFilters) =>
     ['orders', 'lifecycle-summary', filters ?? {}] as const,
+  pipelineSummary: (filters?: OrderPipelineSummaryFilters) =>
+    ['orders', 'pipeline-summary', filters ?? {}] as const,
   detail: (internalOrderId: string) => ['orders', 'detail', internalOrderId] as const,
   /** An order's operator changes: cancel requests and credit proposals (#3541). */
   changes: (internalOrderId: string) => ['orders', 'changes', internalOrderId] as const,
@@ -33,6 +41,8 @@ export const ordersQueryKeys = {
   refunds: (internalOrderId: string) => ['orders', 'refunds', internalOrderId] as const,
   /** Cost at order time per line (#3588). */
   lineCosts: (internalOrderId: string) => ['orders', 'line-costs', internalOrderId] as const,
+  unmatchedLines: (internalOrderId: string) =>
+    ['orders', 'unmatched-lines', internalOrderId] as const,
   /** Document-email attempts for the Activity timeline (#3551). */
   documentEmails: (internalOrderId: string) =>
     ['orders', 'document-emails', internalOrderId] as const,
@@ -73,4 +83,20 @@ export function orderMembershipFilters(filters?: OrderFilters): Omit<OrderFilter
   delete (membership as Partial<OrderFilters>).sort;
   delete (membership as Partial<OrderFilters>).dir;
   return membership;
+}
+
+/**
+ * True for a read the orders list makes when it opens unfiltered: the first
+ * page of `rows`, or the `count`, with no membership filter (#4577).
+ *
+ * The sidebar badge resyncs its probe on this. A later page, a filtered or
+ * searched read, and a scoped `list` lookup cannot change the unfiltered
+ * total, so they are left out. Lives beside the factory so the key layout is
+ * read in one place.
+ */
+export function isUnfilteredOrdersListLoad(queryKey: readonly unknown[]): boolean {
+  const [resource, read, filters, pagination] = queryKey;
+  if (resource !== ordersQueryKeys.all[0]) return false;
+  if (read !== 'rows' && read !== 'count') return false;
+  return isFirstPage(pagination) && hasNoFilter(filters, ['sort', 'dir']);
 }

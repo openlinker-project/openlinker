@@ -92,8 +92,12 @@ export type TaxRateResolution = ResolvedTaxRate | UnknownTaxRate | InheritedTaxR
  * per-line tax-rate epic and was never asked at order time. It is best-effort
  * provenance for internal reporting, never a confirmed read — an operator
  * surface must render it as "estimated from catalogue", not "shop confirmed".
+ *
+ * `'operator'` (#4461) is a rate an operator picked for ONE order line that
+ * matches no catalogue product and whose channel reported no rate. It is a
+ * statement about that line only, never journalled against a product.
  */
-export const TaxRateSourceValues = ['shop', 'channel', 'backfill'] as const;
+export const TaxRateSourceValues = ['shop', 'channel', 'backfill', 'operator'] as const;
 export type TaxRateSource = (typeof TaxRateSourceValues)[number];
 
 /**

@@ -239,6 +239,15 @@ describe('evaluateAutomationRules', () => {
     });
   });
 
+  it('should match an order from one of the listed channels and not from another (#4472)', () => {
+    const listed = evaluateOne(
+      rule({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['conn-shop', 'conn-allegro'] }] }),
+    );
+    expect(listed.conditionTraces.map((t) => t.outcome)).toEqual(['true']);
+    const other = evaluateOne(rule({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['conn-shop'] }] }));
+    expect(other.conditionTraces.map((t) => t.outcome)).toEqual(['false']);
+  });
+
   describe('the trace is built for every IN-SCOPE rule (review finding 1)', () => {
     const CONDITIONS: readonly AutomationCondition[] = [
       { field: 'orderCountry', op: 'eq', value: 'PL' },

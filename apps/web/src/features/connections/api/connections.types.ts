@@ -1,3 +1,4 @@
+import type { PaymentMethod } from '../../../shared/types/payment-method.types';
 /**
  * Well-known platform types shipped in-tree. Mirrors `CORE_CAPABILITY_VALUES`
  * below — open at the boundary: plugin authors can register additional
@@ -244,6 +245,40 @@ export interface RecentJobSummary {
   createdAt: string;
   updatedAt: string;
   lastError: string | null;
+  /**
+   * When a newer run of the same job type succeeded, making this job's failure
+   * no longer current (#4530); null when it did not fail or nothing succeeded
+   * after it. Optional: an API predating #4530 omits it, read as "still open".
+   */
+  supersededAt?: string | null;
+}
+
+/** Which jobs the Health tab's history shows (#4530). */
+export type ConnectionJobHistoryResult = 'all' | 'clean' | 'error';
+
+export interface ConnectionJobHistoryParams {
+  result: ConnectionJobHistoryResult;
+  jobType?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's last-7-days job history (#4530). The counts and
+ * the type list are read once, for the first page; later pages carry null, so
+ * read them from `pages[0]`.
+ */
+export interface ConnectionJobHistory {
+  items: RecentJobSummary[];
+  /** Jobs matching the filter. */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran in the window. */
+  jobTypes: string[] | null;
+  since: string;
 }
 
 /**
@@ -257,7 +292,9 @@ export const ConnectionTestOutcomeValues = [
   'timeout',
   'not-found',
   'misconfigured',
+  'missing-permissions',
   'unexpected-status',
+  'module-unreachable',
   'unsupported',
   'failed',
 ] as const;
@@ -272,6 +309,48 @@ export interface ConnectionTestResult {
   latencyMs: number;
   /** What the test found (#3866). Optional for an API that predates it. */
   outcome?: ConnectionTestOutcome;
+  /** What the platform granted (#4459). Absent when the tester does not check permissions. */
+  permissions?: ConnectionPermissionReport;
+}
+
+/** Mirror of core's `PermissionAccessValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const PermissionAccessValues = ['read', 'write'] as const;
+export type PermissionAccess = (typeof PermissionAccessValues)[number];
+
+/** Mirror of core's `UncheckedPermissionKindValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const UncheckedPermissionKindValues = [
+  'write-access',
+  'account-balance',
+  'contract-services',
+  'operator-rights',
+  'payer-id',
+  'terms-acceptance',
+  'document-lane',
+  'module-secret',
+  'buyer-data-role',
+  'key-permissions',
+] as const;
+export type UncheckedPermissionKind = (typeof UncheckedPermissionKindValues)[number];
+
+export interface PermissionFinding {
+  /** The platform's identifier for the permission. */
+  code: string;
+  /** The platform's own name for it, as its panel shows it. */
+  label: string;
+  access: PermissionAccess;
+  /** The OpenLinker capability that needs it. */
+  capability?: string;
+}
+
+export interface UncheckedPermission {
+  kind: UncheckedPermissionKind;
+  label?: string;
+}
+
+export interface ConnectionPermissionReport {
+  missing: PermissionFinding[];
+  optional: PermissionFinding[];
+  unchecked: UncheckedPermission[];
 }
 
 /**
@@ -425,6 +504,65 @@ export interface CatalogTrust {
 }
 
 /**
+ * Observed payment methods (#3775) - the gateway ids a connection's recent
+ * orders carried, one block of `GET /payment-methods/observed`.
+ *
+ * `mapSupport` is three states on purpose: `unsupported` (the integration
+ * ignores the map) and `unknown` (the connection could not be asked) call for
+ * different UI. The platform / operator / resolved fields are null unless
+ * `mapSupport` is `supported`.
+ */
+export type PaymentMethodMapSupport = 'supported' | 'unsupported' | 'unknown';
+export type PaymentMethodResolvedBy = 'platform' | 'operator' | 'none';
+
+export interface ObservedPaymentMethod {
+  /** Trimmed, lower-cased native gateway id. */
+  sourcePaymentMethod: string;
+  orderCount: number;
+  lastSeenAt: string;
+  /** The source's own name for it (#3775); null when it has none, then the id is the name. */
+  label: string | null;
+  /** Orders still `unknown` that mapping it would fill now (#3775). */
+  waitingCount: number;
+  platformMethod: PaymentMethod | null;
+  operatorMethod: PaymentMethod | null;
+  resolvedMethod: PaymentMethod | null;
+  resolvedBy: PaymentMethodResolvedBy | null;
+}
+
+export interface ObservedPaymentMethods {
+  mapSupport: PaymentMethodMapSupport;
+  /** Look-back window in days; present in every state. */
+  windowDays: number;
+  items: ObservedPaymentMethod[];
+}
+
+/** One connection's block of `GET /payment-methods/observed` (#3775). */
+export interface ConnectionObservedPaymentMethods extends ObservedPaymentMethods {
+  connectionId: string;
+  connectionName: string;
+  platformType: string;
+}
+
+export interface AllObservedPaymentMethods {
+  windowDays: number;
+  connections: ConnectionObservedPaymentMethods[];
+}
+
+/** `PUT /connections/:id/payment-methods/map` (#3775); `method: null` removes the entry. */
+export interface SetPaymentMethodMapEntryInput {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+}
+
+export interface PaymentMethodMapEntryResult {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+  /** Waiting orders the entry filled now. */
+  filledOrders: number;
+}
+
+/**
  * Sync status (#2615) - the per-connection sync queue view.
  *
  * The status list mirrors the backend `ConnectionBacklogStatusValues`
@@ -539,7 +677,12 @@ export interface ConnectionDiagnostics {
   connectionStatus: string;
   lastSucceededAt: string | null;
   lastFailedAt: string | null;
-  /** Newest-first across all three sources, not grouped by source. */
+  /**
+   * Newest failure a later run of the same job type fixed (#4530). Optional:
+   * an API predating it omits the field.
+   */
+  lastSupersededFailureAt?: string | null;
+  /** Open failures only, newest-first across all three sources. */
   recentErrors: string[];
   recentJobs: RecentJobSummary[];
   /**

@@ -31,12 +31,8 @@ import {
 } from '@openlinker/core/returns';
 
 import { createTestConnection } from './helpers/test-connection.helper';
-import {
-  getTestHarness,
-  IntegrationTestHarness,
-  resetTestHarness,
-  teardownTestHarness,
-} from './setup';
+import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
+import type { IntegrationTestHarness } from './setup';
 
 describe('Return Stage Projection Integration', () => {
   let harness: IntegrationTestHarness;
@@ -47,8 +43,10 @@ describe('Return Stage Projection Integration', () => {
   const returns = (): IReturnsService =>
     harness.getApp().get<IReturnsService>(RETURNS_SERVICE_TOKEN, { strict: false });
 
-  const query = async <T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> =>
-    (await harness.getDataSource().query(sql, params)) as T[];
+  const query = async <T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> => {
+    const rows: T[] = await harness.getDataSource().query(sql, params);
+    return rows;
+  };
 
   beforeAll(async () => {
     harness = await getTestHarness();
@@ -83,9 +81,15 @@ describe('Return Stage Projection Integration', () => {
     const id = `ol_return_stage_${String(index).padStart(4, '0')}`;
 
     await query(
-      `INSERT INTO "returns" ("id", "sourceConnectionId", "externalReturnId", "internalOrderId", "origin", "declinedAt")
-       VALUES ($1, $2, $3, 'ol_order_stage', 'source_ingested', $4)`,
-      [id, connectionId, `RET-STAGE-${index}`, fixture.declined ? new Date() : null]
+      `INSERT INTO "returns" ("id", "sourceConnectionId", "externalReturnId", "internalOrderId", "origin", "declinedAt", "sourceCancelledSeenAt")
+       VALUES ($1, $2, $3, 'ol_order_stage', 'source_ingested', $4, $5)`,
+      [
+        id,
+        connectionId,
+        `RET-STAGE-${index}`,
+        fixture.declined ? new Date() : null,
+        fixture.cancelledAtSource === true ? new Date() : null,
+      ]
     );
 
     let lineIndex = 0;
@@ -148,6 +152,7 @@ describe('Return Stage Projection Integration', () => {
       expect(
         deriveReturnStage(fixture.counters, {
           declinedAt: fixture.declined ? new Date() : null,
+          sourceCancelledAt: fixture.cancelledAtSource === true ? new Date() : null,
         })
       ).toBe(fixture.expected);
 

@@ -454,6 +454,7 @@ describe('deriveOrderHealth - shared health fixtures (#3482)', () => {
     syncStatuses: OrderSyncStatus['status'][];
     fulfillmentState: OrderRecord['fulfillmentState'];
     liveWork: boolean;
+    destinationRoutingBlockReason?: OrderRecord['destinationRoutingBlockReason'];
     expected: ReturnType<typeof deriveOrderHealth>['key'];
   }
 
@@ -562,6 +563,64 @@ describe('deriveOrderHealth - shared health fixtures (#3482)', () => {
       liveWork: true,
       expected: 'needs_attention',
     },
+
+    // --- shipped with nothing to copy it to (#4578) --------------------------
+    {
+      name: 'kept in the source shop and dispatched (nothing to copy it to)',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: 'dispatched',
+      liveWork: false,
+      destinationRoutingBlockReason: 'no-destination-configured',
+      expected: 'synced',
+    },
+    {
+      name: 'kept in the source shop and delivered',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: 'delivered',
+      liveWork: false,
+      destinationRoutingBlockReason: 'no-destination-configured',
+      expected: 'synced',
+    },
+    {
+      name: 'kept in the source shop with no shipment yet (fulfillmentState NULL)',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: undefined,
+      liveWork: false,
+      destinationRoutingBlockReason: 'no-destination-configured',
+      expected: 'awaiting_dispatch',
+    },
+    {
+      name: 'kept in the source shop, shipment state not-shipped',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: 'not-shipped',
+      liveWork: false,
+      destinationRoutingBlockReason: 'no-destination-configured',
+      expected: 'awaiting_dispatch',
+    },
+    // Only the "nothing to copy it to" fact counts: an order that still owes a
+    // copy, or that a router decided about, keeps its old bucket.
+    {
+      name: 'a destination exists but is switched off, order dispatched',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: 'dispatched',
+      liveWork: false,
+      destinationRoutingBlockReason: 'no-active-destination',
+      expected: 'awaiting_dispatch',
+    },
+    {
+      name: 'a router sent the order nowhere, order delivered',
+      recordStatus: 'ready',
+      syncStatuses: [],
+      fulfillmentState: 'delivered',
+      liveWork: false,
+      destinationRoutingBlockReason: 'routed-to-no-destination',
+      expected: 'awaiting_dispatch',
+    },
   ];
 
   it('should hold at least one fixture, or the loop below asserts nothing', () => {
@@ -576,6 +635,9 @@ describe('deriveOrderHealth - shared health fixtures (#3482)', () => {
         syncEntry({ destinationConnectionId: `conn_${i}`, status })
       ),
       ...(fixture.liveWork && { handledInOpenLinker: { stage: 'to-pack', workCount: 1 } }),
+      ...(fixture.destinationRoutingBlockReason !== undefined && {
+        destinationRoutingBlockReason: fixture.destinationRoutingBlockReason,
+      }),
     });
 
     expect(deriveOrderHealth(record).key).toBe(fixture.expected);

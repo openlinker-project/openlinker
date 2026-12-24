@@ -59,6 +59,8 @@ import { ShoperConnectionTesterAdapter } from './infrastructure/adapters/shoper-
  */
 export const shoperAdapterManifest: AdapterMetadata = {
   adapterKey: SHOPER_ADAPTER_KEY,
+  // The shop can restock a return handled in its own admin (#4624).
+  restocksOnSourceReturn: true,
   platformType: SHOPER_PLATFORM_TYPE,
   // A capability name enters this list together with the adapter that delivers it.
   supportedCapabilities: [

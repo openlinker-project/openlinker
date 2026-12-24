@@ -26,6 +26,7 @@ import { OrderFxStampService } from './application/services/order-fx-stamp.servi
 import { OrderFxRestatementService } from './application/services/order-fx-restatement.service';
 import { OrderFxReadService } from './application/services/order-fx-read.service';
 import { OrderDestinationRetryService } from './application/services/order-destination-retry.service';
+import { SourceOrderFetchService } from './application/services/source-order-fetch.service';
 import { OrderProvisioningResumeService } from './application/services/order-provisioning-resume.service';
 import { OrderRoutingRetryService } from './application/services/order-routing-retry.service';
 import { InvoiceMarketplaceUploadService } from './application/services/invoice-marketplace-upload.service';
@@ -48,6 +49,9 @@ import { RefundRecordOrmEntity } from './infrastructure/persistence/entities/ref
 import { OrderLineItemOrmEntity } from './infrastructure/persistence/entities/order-line-item.orm-entity';
 import { OrderCancellationSignalRepository } from './infrastructure/persistence/repositories/order-cancellation-signal.repository';
 import { OrderCancellationSignalOrmEntity } from './infrastructure/persistence/entities/order-cancellation-signal.orm-entity';
+import { OrderUnmatchedLineAcceptanceOrmEntity } from './infrastructure/persistence/entities/order-unmatched-line-acceptance.orm-entity';
+import { OrderUnmatchedLineAcceptanceRepository } from './infrastructure/persistence/repositories/order-unmatched-line-acceptance.repository';
+import { OrderUnmatchedLinesService } from './application/services/order-unmatched-lines.service';
 import { OrderColumnPresetRepository } from './infrastructure/persistence/repositories/order-column-preset.repository';
 import { OrderColumnPresetOrmEntity } from './infrastructure/persistence/entities/order-column-preset.orm-entity';
 import { OrderColumnPresetService } from './application/services/order-column-preset.service';
@@ -87,6 +91,7 @@ import {
   ORDER_FX_RESTATEMENT_SERVICE_TOKEN,
   ORDER_FX_STAMP_SERVICE_TOKEN,
   ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
+  SOURCE_ORDER_FETCH_SERVICE_TOKEN,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   ORDER_ROUTING_RETRY_SERVICE_TOKEN,
   INVOICE_MARKETPLACE_UPLOAD_REPOSITORY_TOKEN,
@@ -123,6 +128,8 @@ import {
   TAX_COVERAGE_DETECTION_SERVICE_TOKEN,
   DISPLAY_CURRENCY_CONVERSION_SERVICE_TOKEN,
   ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN,
+  UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN,
+  ORDER_UNMATCHED_LINES_SERVICE_TOKEN,
   ORDER_COLUMN_PRESET_REPOSITORY_TOKEN,
   ORDER_COLUMN_PRESET_SERVICE_TOKEN,
   ORDER_NOTE_REPOSITORY_TOKEN,
@@ -177,6 +184,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
       RefundRecordOrmEntity,
       OrderLineItemOrmEntity,
       OrderCancellationSignalOrmEntity,
+      OrderUnmatchedLineAcceptanceOrmEntity,
       OrderColumnPresetOrmEntity,
       OrderNoteOrmEntity,
       BuyerEmailDeliveryOrmEntity,
@@ -246,6 +254,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderFxStampService,
     OrderFxRestatementService,
     OrderDestinationRetryService,
+    SourceOrderFetchService,
     OrderProvisioningResumeService,
     OrderLifecycleRelayService,
     PaymentWritebackService,
@@ -271,6 +280,13 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     { provide: ORDER_GIFT_SERVICE_TOKEN, useExisting: OrderGiftService },
     DisplayCurrencyConversionService,
     OrderCancellationSignalRepository,
+    OrderUnmatchedLineAcceptanceRepository,
+    {
+      provide: UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN,
+      useExisting: OrderUnmatchedLineAcceptanceRepository,
+    },
+    OrderUnmatchedLinesService,
+    { provide: ORDER_UNMATCHED_LINES_SERVICE_TOKEN, useExisting: OrderUnmatchedLinesService },
     OrderColumnPresetRepository,
     OrderColumnPresetService,
     OrderNoteRepository,
@@ -309,6 +325,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
       useExisting: OrderDestinationRetryService,
+    },
+    {
+      provide: SOURCE_ORDER_FETCH_SERVICE_TOKEN,
+      useExisting: SourceOrderFetchService,
     },
     {
       // #2341 — beside the retry service because it takes the same seams
@@ -528,7 +548,9 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     ORDER_FX_STAMP_SERVICE_TOKEN,
     ORDER_FX_RESTATEMENT_SERVICE_TOKEN,
     ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
+    SOURCE_ORDER_FETCH_SERVICE_TOKEN,
     ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
+    ORDER_UNMATCHED_LINES_SERVICE_TOKEN,
     // Exported for the worker's inventory propagation handler (#3558).
     ORDER_ROUTING_RETRY_SERVICE_TOKEN,
     // Exported so the worker's upload handler and the API's status/retry routes

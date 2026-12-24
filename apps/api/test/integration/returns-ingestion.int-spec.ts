@@ -63,7 +63,7 @@ import { ReturnObservationMissingExternalIdError } from '@openlinker/core/return
 import { createTestConnection } from './helpers/test-connection.helper';
 import {
   getTestHarness,
-  IntegrationTestHarness,
+  type IntegrationTestHarness,
   resetTestHarness,
   teardownTestHarness,
 } from './setup';
@@ -96,7 +96,10 @@ describe('Returns Ingestion Integration', () => {
   const query = async <T = Record<string, unknown>>(
     sql: string,
     params: unknown[] = []
-  ): Promise<T[]> => (await harness.getDataSource().query(sql, params)) as T[];
+  ): Promise<T[]> => {
+    const rows: T[] = await harness.getDataSource().query(sql, params);
+    return rows;
+  };
 
   const countReturns = async (): Promise<number> => {
     const rows = await query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM "returns"`);
@@ -149,6 +152,57 @@ describe('Returns Ingestion Integration', () => {
       expect(row.rawStatus).toBe('PARCEL_RECEIVED');
       // Opening happened once — COALESCE keeps it.
       expect(new Date(row.openedAt).toISOString()).toBe('2026-08-01T10:00:00.000Z');
+    });
+
+    it('should stamp the first sighting of a channel cancellation and never move or clear it (#4624)', async () => {
+      await service().upsertFromObservation(connectionA, observation());
+      const before = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
+      expect(before[0]?.seen).toBeNull();
+
+      await service().upsertFromObservation(
+        connectionA,
+        observation({ isCancelledAtSource: true })
+      );
+      const [first] = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
+      expect(first?.seen).not.toBeNull();
+
+      await service().upsertFromObservation(
+        connectionA,
+        observation({ isCancelledAtSource: true })
+      );
+      await service().upsertFromObservation(connectionA, observation());
+      const [last] = await query<{ seen: Date | null }>(
+        `SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`
+      );
+      expect(new Date(last?.seen ?? 0).toISOString()).toBe(
+        new Date(first?.seen ?? 0).toISOString()
+      );
+    });
+
+    it('should stamp a decline made in the channel admin and keep it when a later read omits it (#4624)', async () => {
+      await service().upsertFromObservation(connectionA, observation());
+      const before = await query<{ at: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at FROM "returns"`
+      );
+      expect(before[0]?.at).toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation({ isDeclinedAtSource: true }));
+      const [first] = await query<{ at: Date | null; declinedAt: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at, "declinedAt" AS "declinedAt" FROM "returns"`
+      );
+      expect(first?.at).not.toBeNull();
+      // `declinedAt` stays the source-instant column; the channel gave no instant.
+      expect(first?.declinedAt).toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation());
+      const [last] = await query<{ at: Date | null }>(
+        `SELECT "declineAcceptedAt" AS at FROM "returns"`
+      );
+      expect(new Date(last?.at ?? 0).toISOString()).toBe(new Date(first?.at ?? 0).toISOString());
     });
 
     it('should keep two rows when two connections report the same external id', async () => {
@@ -235,6 +289,44 @@ describe('Returns Ingestion Integration', () => {
       // The row itself is untouched; the caller re-reads for the true value.
       const reread = await service().getReturn(record.id);
       expect(reread?.authorizedAt).not.toBeNull();
+    });
+  });
+
+  describe('the source reason and the buyer comment (#4624)', () => {
+    it('should store the source code, label and comment, and refresh them on a re-read', async () => {
+      const { record } = await service().upsertFromObservation(
+        connectionA,
+        observation({
+          lines: [
+            {
+              quantity: 1,
+              reasonRaw: 'other',
+              reasonCode: 'size-too-small',
+              reasonLabel: 'Za mały rozmiar',
+              buyerComment: 'M jest za małe',
+            },
+          ],
+        })
+      );
+
+      const stored = await service().getReturn(record.id);
+      expect(stored?.lines[0]).toMatchObject({
+        reason: 'other',
+        sourceReasonCode: 'size-too-small',
+        sourceReasonLabel: 'Za mały rozmiar',
+        note: 'M jest za małe',
+      });
+    });
+
+    it('should never blank a known raw status with a read that reports none', async () => {
+      const { record } = await service().upsertFromObservation(
+        connectionA,
+        observation({ rawStatus: 'FINISHED' })
+      );
+      await service().upsertFromObservation(connectionA, observation({ rawStatus: '' }));
+
+      const stored = await service().getReturn(record.id);
+      expect(stored?.rawStatus).toBe('FINISHED');
     });
   });
 
@@ -674,7 +766,10 @@ describe('Returns Ingestion Integration', () => {
       const summary = await service().resolveOrderLinesForReturn(created.record.id, [orderLine()]);
 
       expect(summary.resolved).toBe(1);
-      const [row] = await query<{ resolvedProductId: string | null; resolvedVariantId: string | null }>(
+      const [row] = await query<{
+        resolvedProductId: string | null;
+        resolvedVariantId: string | null;
+      }>(
         `SELECT "resolvedProductId", "resolvedVariantId" FROM "return_lines" WHERE "returnId" = $1`,
         [created.record.id]
       );
@@ -688,10 +783,10 @@ describe('Returns Ingestion Integration', () => {
 
       // Simulate a line resolved before #3450 shipped: resolvedOrderLineId set,
       // catalogue identity columns still NULL.
-      await query(
-        `UPDATE "return_lines" SET "resolvedOrderLineId" = $2 WHERE "id" = $1`,
-        [lineId, 'oi_1']
-      );
+      await query(`UPDATE "return_lines" SET "resolvedOrderLineId" = $2 WHERE "id" = $1`, [
+        lineId,
+        'oi_1',
+      ]);
 
       const summary = await service().resolveOrderLinesForReturn(created.record.id, [orderLine()]);
 

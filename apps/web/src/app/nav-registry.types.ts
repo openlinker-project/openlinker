@@ -16,12 +16,16 @@
 import type { Permission } from '../shared/auth/session.types';
 import type { Messages } from '../shared/i18n';
 import type { NavCounts } from './hooks/use-nav-counts';
+import type { NavIconName } from './nav-icons';
 
 /** A section of the app (nav group heading, breadcrumb group): a key of `app.sections`. */
 export type AppSectionKey = keyof Messages['app']['sections'];
 
 /** A page of the app (nav item, breadcrumb title): a key of `app.pages`. */
 export type AppPageKey = keyof Messages['app']['pages'];
+
+/** A short sidebar label for a submenu row whose page title is longer: a key of `app.navLabels`. */
+export type AppNavLabelKey = keyof Messages['app']['navLabels'];
 
 /**
  * Roles that the FE chrome gates against. Runtime array + derived union
@@ -39,22 +43,19 @@ export type AppPageKey = keyof Messages['app']['pages'];
  *
  * An earlier version of this docblock said `'operator'` was included "so nav
  * groups can declare `requiresRole: 'operator'` … without any further type
- * changes". That was false, and falsest in the worst direction: both gates that
- * read a declared role compare for EQUALITY against `'admin'` and nothing else
- * —
- *
- * - `nav-registry.ts` — `group.requiresRole === 'admin' && !isAdmin`
- * - `plugins/merge-nav-contributions.ts` — `contribution.requiresRole === 'admin' && !isAdmin`
- *
- * — so a group or contribution declaring any OTHER member of this union was an
- * inert gate that stayed visible to everyone. On a field whose only purpose is
+ * changes". That was false, and falsest in the worst direction: the contribution
+ * gate compares for EQUALITY against `'admin'` and nothing else
+ * (`plugins/merge-nav-contributions.ts` - `contribution.requiresRole === 'admin' && !isAdmin`),
+ * as did the group gate base groups carried until #4551 moved the admin-only
+ * entries onto {@link BaseNavItem.adminArea} - so a contribution declaring any
+ * OTHER member of this union was an inert gate that stayed visible to everyone. On a field whose only purpose is
  * access gating, that fails **open**. `docs/frontend-architecture.md §
  * Access Control And UI Visibility` names the inverse hazard ("a typo
  * type-checks and silently evaluates false") as the reason a role is never
  * compared inline; this is the same defect pointing the other way.
  *
  * Rather than restate the limit in prose and leave the wider type standing, the
- * two gate fields are typed {@link GroupRoleGate} — so the state the comment
+ * gate field is typed {@link GroupRoleGate} - so the state the comment
  * used to describe wrongly is now one the compiler refuses. See that type for
  * what to do when a second role genuinely needs group-level gating.
  *
@@ -82,17 +83,17 @@ export const RoleValues = ['admin', 'operator', 'viewer', 'packer'] as const;
 export type Role = (typeof RoleValues)[number];
 
 /**
- * The only role a GROUP-level or CONTRIBUTION-level gate actually honours.
+ * The only role a CONTRIBUTION-level gate actually honours.
  *
- * Deliberately narrower than {@link Role}: both consumers test
- * `requiresRole === 'admin'`, so `'admin'` is the whole of what those two
- * fields can mean. Typing them as the full union let a declaration type-check
+ * Deliberately narrower than {@link Role}: the consumer tests
+ * `requiresRole === 'admin'`, so `'admin'` is the whole of what the field can
+ * mean. Typing them as the full union let a declaration type-check
  * and then silently do nothing — see the {@link RoleValues} docblock.
  *
  * **Widening this is a two-file change, never a one-file one.** Add the value
- * here only together with the gate that reads it, in `nav-registry.ts` and
- * `plugins/merge-nav-contributions.ts` — both of which must then compare
- * against the SESSION role rather than the `isAdmin` boolean they take today.
+ * here only together with the gate that reads it, in
+ * `plugins/merge-nav-contributions.ts`, which must then compare against the
+ * SESSION role rather than the `isAdmin` boolean it takes today.
  * The item-level `LiveNavItem.requiresRole` (#3108) is the worked example of
  * that shape and is typed `readonly Role[]`, because it really is honoured for
  * every member.
@@ -142,8 +143,8 @@ export interface LiveNavItem {
    * Deliberately narrower than nothing else needs to be true here any more:
    * `isNavItemVisible` (`nav-registry.ts`) tests membership against this
    * array directly, so a value that type-checks is honoured for every
-   * session it names — unlike `LiveNavGroup.requiresRole` below, which stays
-   * an equality test against `'admin'` and is typed {@link GroupRoleGate}
+   * session it names - unlike `NavContribution.requiresRole`, which stays an
+   * equality test against `'admin'` and is typed {@link GroupRoleGate}
    * accordingly.
    *
    * An item declaring nothing is visible to every authenticated session
@@ -162,7 +163,47 @@ export interface LiveNavItem {
    * the operators who use it.
    */
   requiresOms?: true;
+  /** Hidden until the AI assistant launches (#4549): see `shared/config/ai-ui.ts`. */
+  requiresAiUi?: true;
   to: string;
+  /** Top-level rows only (#4551): a submenu row is indented instead. */
+  icon?: NavIconName;
+  /**
+   * The full page name, where `label` is a submenu's short one ("Failed" under
+   * Orders). The pinned list and ⌘K show this, because the submenu that gave
+   * the short label its meaning is not next to them.
+   */
+  title?: string;
+  /**
+   * The submenu's own landing page (#4551). Its parent's name links here, so
+   * the row is not repeated inside the open submenu.
+   */
+  index?: true;
+  /**
+   * Set when the entry is shown but not usable: an admin area for a non-admin
+   * in demo mode (#1379). The value is the tooltip saying why.
+   */
+  locked?: string;
+}
+
+/**
+ * A submenu (#4551): a row that opens its children in place. At most one level
+ * deep, so a child is always a {@link LiveNavItem}.
+ */
+export interface LiveNavParent {
+  kind: 'parent';
+  id: string;
+  label: string;
+  icon?: NavIconName;
+  children: LiveNavItem[];
+}
+
+export type LiveNavEntry = LiveNavItem | LiveNavParent;
+
+export function isNavParent(entry: BaseNavEntry): entry is BaseNavParent;
+export function isNavParent(entry: LiveNavEntry): entry is LiveNavParent;
+export function isNavParent(entry: BaseNavEntry | LiveNavEntry): boolean {
+  return 'children' in entry;
 }
 
 export interface PlannedNavItem {
@@ -177,16 +218,11 @@ export interface LiveNavGroup {
    * active language. Absent on a group a plugin contributed.
    */
   id?: AppSectionKey;
-  items: LiveNavItem[];
+  items: LiveNavEntry[];
   kind: 'live';
   label: string;
-  /**
-   * Declarative role gate — admin-only groups are filtered out for non-admin
-   * sessions. {@link GroupRoleGate}, not {@link Role}: `nav-registry.ts`
-   * compares this for equality against `'admin'`, so any other value would be
-   * an inert, fail-open gate rather than a narrower one.
-   */
-  requiresRole?: GroupRoleGate;
+  /** The block at the top of the menu, rendered without its heading. */
+  headless?: true;
 }
 
 export interface PlannedNavGroup {
@@ -195,27 +231,7 @@ export interface PlannedNavGroup {
   label: string;
 }
 
-/**
- * A group that exists but is not usable in the current runtime context —
- * today, an admin area locked while the deployment runs in demo mode (#1379).
- * Rendered greyed-out and non-clickable with a group-level tooltip `reason`
- * (distinct from `planned`, whose items carry their own "coming soon" reason).
- * Produced only at build time by `buildNavGroups`; never authored directly in
- * `BASE_NAV_GROUPS`.
- */
-export interface RestrictedNavItem {
-  label: string;
-}
-
-export interface RestrictedNavGroup {
-  items: RestrictedNavItem[];
-  kind: 'restricted';
-  label: string;
-  /** Tooltip explaining why the whole group is locked. */
-  reason: string;
-}
-
-export type NavGroup = LiveNavGroup | PlannedNavGroup | RestrictedNavGroup;
+export type NavGroup = LiveNavGroup | PlannedNavGroup;
 
 /**
  * A base nav item as the registry declares it: a page key instead of a label.
@@ -223,22 +239,45 @@ export type NavGroup = LiveNavGroup | PlannedNavGroup | RestrictedNavGroup;
  * a language switch reaches it (a module-level label would stay in the
  * language the module was first loaded in).
  */
-export type BaseNavItem = Omit<LiveNavItem, 'label'> & { page: AppPageKey };
+export type BaseNavItem = Omit<LiveNavItem, 'label' | 'title' | 'locked'> & {
+  page: AppPageKey;
+  /** A shorter label for the row inside a submenu; the page name is the default. */
+  navLabel?: AppNavLabelKey;
+  /**
+   * An administrators' area (users, MCP tokens, AI settings). Hidden from a
+   * non-admin, except in demo mode, where it shows locked so the demo still
+   * advertises that it exists (#1379). Applied by `buildNavGroups`.
+   */
+  adminArea?: true;
+};
+
+/** A submenu as the registry declares it: its name is a section key. */
+export interface BaseNavParent {
+  kind: 'parent';
+  section: AppSectionKey;
+  icon?: NavIconName;
+  children: BaseNavItem[];
+}
+
+export type BaseNavEntry = BaseNavItem | BaseNavParent;
 
 /**
  * A base nav group as the registry declares it: a section key instead of a
- * label. Carries the optional `requiresRole` gate, applied during
- * `buildNavGroups` and stripped before reaching the shell.
+ * label. A `headless` group (the top block) renders no heading; its entries
+ * name their breadcrumb group themselves (see `crumbSectionOf`).
  */
 export interface BaseNavGroup {
-  items: BaseNavItem[];
+  items: BaseNavEntry[];
   kind: 'live';
-  requiresRole?: GroupRoleGate;
+  headless?: true;
   section: AppSectionKey;
 }
 
 /** What the shared visibility gates read from an item. */
-export type NavItemGates = Pick<LiveNavItem, 'requiresPermission' | 'requiresRole' | 'requiresOms'>;
+export type NavItemGates = Pick<
+  LiveNavItem,
+  'requiresPermission' | 'requiresRole' | 'requiresOms' | 'requiresAiUi'
+>;
 
 /**
  * Route-colocated breadcrumb metadata. Each route module sets

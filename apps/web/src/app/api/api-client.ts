@@ -37,6 +37,7 @@ import {
 import { createGiftReportApi, type GiftReportApi } from '../../features/gift-report/api/gift-report.api';
 import { createReleaseStateApi, type ReleaseStateApi } from '../../features/release-center/api/release-state.api';
 import { createReturnGiftsApi, type ReturnGiftsApi } from '../../features/returns/api/return-gifts.api';
+import { createReturnReceiveApi, type ReturnReceiveApi } from '../../features/returns/api/return-receive.api';
 import { createAnalyticsApi, type AnalyticsApi } from '../../features/analytics/api/sales-analytics.api';
 import {
   createAnalyticsCoverageApi,
@@ -102,10 +103,7 @@ import {
   createPricingSyncApi,
   type PricingSyncApi,
 } from '../../features/price-changes/api/pricing-sync.api';
-import {
-  createMailerSettingsApi,
-  type MailerSettingsApi,
-} from '../../features/mailer-settings/api/mailer-settings.api';
+import { createMailboxesApi, type MailboxesApi } from '../../features/mailboxes/api/mailboxes.api';
 import { createMcpTokensApi, type McpTokensApi } from '../../features/mcp-tokens';
 import { createSavedViewsApi, type SavedViewsApi } from '../../features/saved-views';
 import { createOrdersApi, type OrdersApi } from '../../features/orders/api/orders.api';
@@ -156,6 +154,7 @@ import { createProductsApi, type ProductsApi } from '../../features/products/api
 import { createAutomationsApi, type AutomationsApi } from '../../features/automation';
 import { createBuyerDataApi, type BuyerDataApi } from '../../features/buyer-data/api/buyer-data.api';
 import { createBuyerEmailsApi, type BuyerEmailsApi } from '../../features/buyer-emails/api/buyer-emails.api';
+import { createBuyerMessagesApi, type BuyerMessagesApi } from '../../features/buyer-messages/api/buyer-messages.api';
 import { createReturnsApi, type ReturnsApi } from '../../features/returns';
 import { createShipmentsApi, type ShipmentsApi } from '../../features/shipments/api/shipments.api';
 import {
@@ -292,10 +291,11 @@ export interface CoreApiClient {
   listings: ListingsApi;
   priceChanges: PriceChangesApi;
   pricingSync: PricingSyncApi;
-  mailerSettings: MailerSettingsApi;
+  mailboxes: MailboxesApi;
   automations: AutomationsApi;
   buyerData: BuyerDataApi;
   buyerEmails: BuyerEmailsApi;
+  buyerMessages: BuyerMessagesApi;
   mcpTokens: McpTokensApi;
   savedViews: SavedViewsApi;
   operationalSettings: OperationalSettingsApi;
@@ -313,6 +313,7 @@ export interface CoreApiClient {
   requestStream: ApiStreamRequest;
   returns: ReturnsApi;
   returnGifts: ReturnGiftsApi;
+  returnReceive: ReturnReceiveApi;
   salesDocumentList: SalesDocumentListApi;
   salesDocumentBatch: SalesDocumentBatchApi;
   salesDocumentRules: SalesDocumentRulesApi;
@@ -564,7 +565,7 @@ export function createApiClient({
     listings: createListingsApi(request, requestStream),
     priceChanges: createPriceChangesApi(request),
     pricingSync: createPricingSyncApi(request),
-    mailerSettings: createMailerSettingsApi(request),
+    mailboxes: createMailboxesApi(request),
     mcpTokens: createMcpTokensApi(request),
     savedViews: createSavedViewsApi(request),
     mappings: createMappingsApi(request),
@@ -590,11 +591,13 @@ export function createApiClient({
     automations: createAutomationsApi(request),
     buyerData: createBuyerDataApi(request),
     buyerEmails: createBuyerEmailsApi(request),
+    buyerMessages: createBuyerMessagesApi(request),
     fulfillmentAuthority: createFulfillmentAuthorityApi(request),
     fulfillment: createFulfillmentApi(request),
     bench: createBenchApi(request, requestBlob),
     returns: createReturnsApi(request),
     returnGifts: createReturnGiftsApi(request),
+    returnReceive: createReturnReceiveApi(request),
     shipments: createShipmentsApi(request, requestBlob),
     syncJobs: createSyncJobsApi(request),
     streamDeadLetters: createStreamDeadLettersApi(request),

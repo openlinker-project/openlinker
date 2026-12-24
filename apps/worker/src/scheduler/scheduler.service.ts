@@ -66,6 +66,12 @@ const OFFLINE_RESUBMIT_DEFAULT_LIMIT = 100;
 const PENDING_RECOVERY_DEFAULT_LIMIT = 100;
 
 /**
+ * Default page size for the in-doubt fiscal registration reconcile fan-out. The
+ * worker handler clamps a payload-supplied `limit` to its own MAX_LIMIT.
+ */
+const FISCAL_RECONCILE_DEFAULT_LIMIT = 50;
+
+/**
  * Default page size for the stale-offer-pause reconcile sweep (#1689). Bounds
  * the per-connection, per-tick query on `OfferMappingRepositoryPort.findStaleMappedVariants`.
  */
@@ -190,6 +196,19 @@ export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     defaultCron: '*/15 * * * *',
     idempotencyKey: (connectionId, timestamp) =>
       `automation:${connectionId}:deadlineSweep:${timestamp}`,
+  },
+  {
+    // Buyer messages (#3608): one bounded sweep of recently changed threads per
+    // OrderSource connection. A connection whose adapter reads no threads
+    // resolves to a no-op in the handler, so the task needs no per-platform gate.
+    taskId: 'buyer-messages-poll',
+    jobType: 'marketplace.buyerMessages.poll',
+    capability: 'OrderSource',
+    enabledEnvVar: 'OL_BUYER_MESSAGES_POLL_ENABLED',
+    cronEnvVar: 'OL_BUYER_MESSAGES_POLL_CRON',
+    defaultCron: '*/5 * * * *',
+    idempotencyKey: (connectionId, timestamp) => `buyerMessages:poll:${connectionId}:${timestamp}`,
+    extraPayload: { schemaVersion: 1 },
   },
   {
     taskId: 'master-inventory-sync',
@@ -335,6 +354,20 @@ export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     idempotencyKey: (connectionId, timestamp) =>
       `invoicing:${connectionId}:pendingRecovery:sweep:${timestamp}`,
     extraPayload: { limit: PENDING_RECOVERY_DEFAULT_LIMIT },
+  },
+  {
+    // Re-checks in-doubt fiscal receipts with the provider (the operator's own
+    // reconcile, never a resend - ADR-042 decision 7), for records younger than
+    // `OL_FISCAL_RECONCILE_MAX_AGE_MS` (default 2 h). Default ON: it only reads.
+    taskId: 'fiscal-registration-reconcile',
+    jobType: 'fiscalization.registration.reconcile',
+    capability: 'Fiscalization',
+    enabledEnvVar: 'OL_FISCAL_RECONCILE_ENABLED',
+    cronEnvVar: 'OL_FISCAL_RECONCILE_CRON',
+    defaultCron: '*/15 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `fiscalization:${connectionId}:registration:reconcile:${timestamp}`,
+    extraPayload: { limit: FISCAL_RECONCILE_DEFAULT_LIMIT },
   },
   {
     taskId: 'stale-offer-pause-sweep',

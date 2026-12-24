@@ -148,8 +148,6 @@ export function createListingsListRegistry(input: ListingsListConfigInput): List
     sorts: [],
     defaultSort: { key: 'updated', dir: 'desc' },
     systemViews: listingsSystemViews(input.viewNames),
-    pinned: LIFECYCLE_TABS.map((def) => def.key),
-    lockedViewIds: LIFECYCLE_TABS.map((def) => def.key),
     extraNonViewParams: LISTINGS_NON_VIEW_PARAMS,
     viewParam: LISTINGS_SAVED_VIEW_PARAM,
   };

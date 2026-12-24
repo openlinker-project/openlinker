@@ -26,12 +26,20 @@ export type { ReturnListResult, ReturnsApi } from './api/returns.api';
 // a second place that decides what an unreadable row means.
 export { returnsQueryKeys } from './api/returns.query-keys';
 export { useReturnsQuery } from './hooks/use-returns-query';
+export { ReturnsListView } from './components/list/returns-list-view';
+export { ReturnsReportView } from './components/list/returns-report-view';
 export { useReturnIngestionAvailabilityQuery } from './hooks/use-return-ingestion-availability-query';
 export { ReturnCustodyPanel } from './components/return-custody-panel';
 export { ReturnMoneyPanel } from './components/return-money-panel';
 export { ReturnGiftsPanel } from './components/return-gifts-panel';
 export { CorrectionProposalPanel } from './components/correction-proposal-panel';
 export { useReturnProposalQuery } from './hooks/use-return-proposal-query';
+export { useReturnReceiveViewQuery } from './hooks/use-return-receive-view-query';
+export {
+  ReturnDetailView,
+  type ReturnDetailCorrectionFacts,
+  type ReturnDetailOrderFacts,
+} from './components/detail/return-detail-view';
 export { ReturnIdentityCell, returnIdentitySummary } from './components/return-identity-cell';
 export { ReturnOrderCell, ReturnOrphanBadge, returnOrderSummary } from './components/return-order-cell';
 export { ReturnOpenedCell } from './components/return-opened-cell';
@@ -111,6 +119,7 @@ export { AuthorizeReturnDialog } from './components/authorize-return-dialog';
 // sub-issues has it opened from the returns list, not from a row).
 export { RecordReturnDialog } from './components/record-return-dialog';
 export { ReturnDeclineAction } from './components/return-decline-action';
+export { ReturnApproveAction } from './components/return-approve-action';
 export { ReturnLineStateChip } from './components/return-line-state-chips';
 export { ReturnLinesTable } from './components/return-lines-table';
 export { ReturnOrphanBanner } from './components/return-orphan-banner';
@@ -163,3 +172,4 @@ export { useReturnEventsQuery } from './hooks/use-return-events-query';
 export { ReturnActivityTimeline } from './components/return-activity-timeline';
 export { mapReturnEventsToTimeline } from './lib/return-timeline-events';
 export type { ReturnTimelineEntry } from './api/returns.types';
+export { ReturnReceiveScreen } from './components/receive/return-receive-screen';

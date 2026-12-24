@@ -90,6 +90,14 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.waybillRelayFailure ?? null,
     // #3506 delivered-relay bookkeeping — nothing owed by default.
     overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
+    overrides.voidInDoubtAt ?? null,
+    overrides.parcel ?? null,
+    overrides.serviceCode ?? null,
+    overrides.cod ?? null,
+    overrides.labelReason ?? null,
+    overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
+    overrides.providerFieldErrors ?? null,
   );
 }
 
@@ -112,6 +120,7 @@ describe('ShipmentController', () => {
   let notification: jest.Mocked<IShipmentDispatchNotificationService>;
   let labelService: jest.Mocked<IShipmentLabelService>;
   let orders: jest.Mocked<IOrderRecordService>;
+  let waybillRetry: { retryForOrder: jest.Mock };
   let controller: ShipmentController;
 
   beforeEach(() => {
@@ -159,6 +168,8 @@ describe('ShipmentController', () => {
       recordAmendment: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
+      getHourlySalesTrend: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
       getTopProducts: jest.fn(),
       findDispatchDeadlineCandidates: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
@@ -170,13 +181,17 @@ describe('ShipmentController', () => {
       getCurrencyMismatchOrdersByConnection: jest.fn(),
       getProductMatchingErrorOrders: jest.fn(),
       notifyOrderReceived: jest.fn(),
+      notifyIngestionTransitions: jest.fn().mockResolvedValue(undefined),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      fillUnknownPaymentMethodForKey: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
+    waybillRetry = { retryForOrder: jest.fn() };
     controller = new ShipmentController(
       query,
       dispatch,
@@ -185,7 +200,21 @@ describe('ShipmentController', () => {
       notification,
       labelService,
       orders,
+      waybillRetry,
     );
+  });
+
+  describe('retryTracking (#4464)', () => {
+    it('should return the shipments the retry sent again', async () => {
+      waybillRetry.retryForOrder.mockResolvedValue({
+        retried: [{ shipmentId: 'ol_shipment_1', path: 'waybill' }],
+      });
+
+      const result = await controller.retryTracking('ol_order_1');
+
+      expect(waybillRetry.retryForOrder).toHaveBeenCalledWith('ol_order_1');
+      expect(result.retried).toEqual([{ shipmentId: 'ol_shipment_1', path: 'waybill' }]);
+    });
   });
 
   describe('summary (#4043)', () => {
@@ -365,6 +394,58 @@ describe('ShipmentController', () => {
       });
     });
 
+    it('should give a writer the recipient and city from the order shipping address', async () => {
+      query.list.mockResolvedValue({ items: [makeShipment({ orderId: 'ol_order_1' })], total: 1 });
+      orders.findByIds.mockResolvedValue([
+        {
+          internalOrderId: 'ol_order_1',
+          customerId: null,
+          orderSnapshot: {
+            shippingAddress: { firstName: 'Norbert', lastName: 'Kulus', city: 'Gietrzwałd' },
+          },
+        } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, ADMIN_USER);
+
+      expect(result.items[0].shipTo).toEqual({ name: 'Norbert Kulus', city: 'Gietrzwałd' });
+    });
+
+    it('should give a viewer no address data (shipTo null)', async () => {
+      query.list.mockResolvedValue({ items: [makeShipment({ orderId: 'ol_order_1' })], total: 1 });
+      orders.findByIds.mockResolvedValue([
+        {
+          internalOrderId: 'ol_order_1',
+          customerId: null,
+          orderSnapshot: {
+            shippingAddress: { firstName: 'Norbert', lastName: 'Kulus', city: 'Gietrzwałd' },
+          },
+        } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, VIEWER_USER);
+
+      expect(result.items[0].shipTo).toBeNull();
+    });
+
+    it('should answer null fields when the order has no shipping address, and null when no order resolves', async () => {
+      query.list.mockResolvedValue({
+        items: [
+          makeShipment({ id: 'ol_shipment_1', orderId: 'ol_order_1' }),
+          makeShipment({ id: 'ol_shipment_2', orderId: 'ol_order_missing' }),
+        ],
+        total: 2,
+      });
+      orders.findByIds.mockResolvedValue([
+        { internalOrderId: 'ol_order_1', customerId: null, orderSnapshot: {} } as unknown as OrderRecord,
+      ]);
+
+      const result = await controller.list({}, ADMIN_USER);
+
+      expect(result.items[0].shipTo).toEqual({ name: null, city: null });
+      expect(result.items[1].shipTo).toBeNull();
+    });
+
     it('should not call findByIds at all for an empty page', async () => {
       query.list.mockResolvedValue({ items: [], total: 0 });
 
@@ -418,6 +499,20 @@ describe('ShipmentController', () => {
   });
 
   describe('errorMessage redaction (#1826)', () => {
+    it('should return the carrier field errors to a writer and hide them from a viewer (#4462)', async () => {
+      const fieldErrors = { 'custom_attributes.target_point': ['does_not_exist'] };
+      query.list.mockResolvedValue({
+        items: [makeShipment({ status: 'failed', errorMessage: 'validation errors', providerFieldErrors: fieldErrors })],
+        total: 1,
+      });
+
+      const asAdmin = await controller.list({}, ADMIN_USER);
+      const asViewer = await controller.list({}, VIEWER_USER);
+
+      expect(asAdmin.items[0].providerFieldErrors).toEqual(fieldErrors);
+      expect(asViewer.items[0].providerFieldErrors).toBeNull();
+    });
+
     it('should return the raw errorMessage on GET /shipments for an admin/operator session', async () => {
       query.list.mockResolvedValue({
         items: [

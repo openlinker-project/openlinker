@@ -52,7 +52,10 @@ describe('OrderRefundObservationService', () => {
   it('should record an observed refund out of band under a connection-scoped key', async () => {
     const result = await service.observeSourceRefunds('c1', 'ext-1');
 
-    expect(result).toEqual({ observed: 1, recorded: 1, alreadyRecorded: 0, rejected: 0 });
+    expect(result).toMatchObject({ observed: 1, recorded: 1, alreadyRecorded: 0, rejected: 0 });
+    // #4624 E2: what was recorded is handed on, so the order's returns can be settled.
+    expect(result.internalOrderId).toEqual(expect.any(String));
+    expect(result.refunds).toHaveLength(1);
     expect(refunds.recordRefund).toHaveBeenCalledWith(
       expect.objectContaining({
         internalOrderId: 'ol_order_1',
@@ -69,7 +72,7 @@ describe('OrderRefundObservationService', () => {
 
     const result = await service.observeSourceRefunds('c1', 'ext-1');
 
-    expect(result).toEqual({ observed: 1, recorded: 0, alreadyRecorded: 1, rejected: 0 });
+    expect(result).toMatchObject({ observed: 1, recorded: 0, alreadyRecorded: 1, rejected: 0 });
   });
 
   it('should keep going and count a rejection when one refund cannot be recorded', async () => {
@@ -78,7 +81,8 @@ describe('OrderRefundObservationService', () => {
 
     const result = await service.observeSourceRefunds('c1', 'ext-1');
 
-    expect(result).toEqual({ observed: 2, recorded: 1, alreadyRecorded: 0, rejected: 1 });
+    expect(result).toMatchObject({ observed: 2, recorded: 1, alreadyRecorded: 0, rejected: 1 });
+    expect(result.refunds).toHaveLength(1);
   });
 
   it('should not call the channel when the order is unknown, unpaid or from another source', async () => {

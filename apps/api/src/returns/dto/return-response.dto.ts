@@ -22,10 +22,11 @@
  *
  * @module apps/api/src/returns/dto
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ReturnBucketValues,
   ReturnCustodyStateValues,
+  ReturnAuthorizeUnsupportedReasonValues,
   ReturnDeclineUnsupportedReasonValues,
   ReturnDispositionValues,
   ReturnMoneyStateValues,
@@ -36,6 +37,7 @@ import {
   ReturnTimelineSourceValues,
   type ReturnBucket,
   type ReturnCustodyState,
+  type ReturnAuthorizeUnsupportedReason,
   type ReturnDeclineUnsupportedReason,
   type ReturnDisposition,
   type ReturnMoneyState,
@@ -47,6 +49,13 @@ import {
 } from '@openlinker/core/returns';
 import type { ReturnSegment, ReturnStage } from '@openlinker/core/returns';
 import { RefundReasonValues, type RefundReason } from '@openlinker/core/orders/types';
+import {
+  ComplaintDeadlineEffectValues,
+  ComplaintDecisionValues,
+  ComplaintItemReturnValues,
+  ComplaintRemedyValues,
+  ReturnKindValues,
+} from '@openlinker/core/returns';
 
 export class ReturnLineResponseDto {
   @ApiProperty()
@@ -121,6 +130,33 @@ export class ReturnLineResponseDto {
 
   @ApiProperty({ nullable: true })
   note!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: "The source's own reason code, verbatim. `reason` stays the five-value reporting axis.",
+  })
+  sourceReasonCode!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The source's own label for that reason, when it sends one." })
+  sourceReasonLabel!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624: the latest condition recorded on a receipt (new / opened / used / damaged).' })
+  condition!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624: why units are parked without a disposition (repair / hold / send_back).' })
+  setAsideReason!: string | null;
+
+  @ApiProperty({ description: '#4624: how many received units are parked.' })
+  quantitySetAside!: number;
+
+  @ApiProperty({ nullable: true, description: "#4624 E2: the marketplace's commission claim id, when one was filed." })
+  commissionClaimId!: string | null;
+
+  @ApiProperty({ nullable: true, description: "#4624 E2: the commission claim's status, verbatim." })
+  commissionClaimStatus!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624 E2: when OpenLinker filed the commission claim.' })
+  commissionClaimedAt!: string | null;
 }
 
 /**
@@ -174,6 +210,73 @@ export class ReturnCountersDto {
  * array the query never fills would be a lie a consumer renders as "this return
  * has no lines".
  */
+/** A complaint's state (#4624 E4). */
+export class ReturnComplaintDto {
+  @ApiProperty({ nullable: true, description: 'ISO 8601. The decision deadline the channel reports, or null.' })
+  deadlineAt!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintDeadlineEffectValues, description: 'What passing the deadline does.' })
+  deadlineEffect!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintRemedyValues, description: 'The remedy the buyer asks for.' })
+  customerWants!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintItemReturnValues, description: "Whether the item must come back, as the operator answered." })
+  itemReturn!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'ISO 8601.' })
+  itemReturnAt!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ComplaintDecisionValues })
+  decision!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'ISO 8601.' })
+  decisionAt!: string | null;
+
+  @ApiProperty({ nullable: true })
+  decisionMessage!: string | null;
+}
+
+/** What a list row shows about a return (#4624 E7): read from its lines and its order. */
+export class ReturnListSummaryDto {
+  @ApiProperty({ description: "The number the operator knows the return by: the channel's own reference, else its id, else the order's number." })
+  number!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The first line: its own name, else the order line it came from, else its SKU.' })
+  product!: string | null;
+
+  @ApiProperty({ description: 'How many more lines the return holds beyond the first.' })
+  more!: number;
+
+  @ApiProperty({ type: String, nullable: true, description: "The first line's catalogue photo, when OpenLinker knows the product." })
+  imageUrl!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'What the buyer paid for the announced units, gross. Null when a line has no price.' })
+  amount!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  currency!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: "The buyer's name from the order's delivery address." })
+  buyer!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO-8601. When a return of goods must be refunded by: 14 days after the first unit arrived. Null for a complaint, before anything arrived, and once money moved.',
+  })
+  refundDueAt!: string | null;
+}
+
+/** How many returns sit in each list tab, over this request's filters with `tab` removed. */
+export class ReturnTabCountsDto {
+  @ApiProperty() todo!: number;
+  @ApiProperty() dispute!: number;
+  @ApiProperty() transit!: number;
+  @ApiProperty() closed!: number;
+}
+
 export class ReturnListItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -203,6 +306,9 @@ export class ReturnListItemResponseDto {
       'which is a claim OpenLinker cannot make about a read that did not ask.',
   })
   restockBlocked!: boolean | null;
+
+  @ApiPropertyOptional({ type: ReturnListSummaryDto, description: 'Set on the list read only (#4624 E7).' })
+  summary?: ReturnListSummaryDto;
 
   @ApiProperty({
     nullable: true,
@@ -249,6 +355,25 @@ export class ReturnListItemResponseDto {
   @ApiProperty({ nullable: true, description: 'ISO 8601.' })
   closedAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    description:
+      "ISO 8601 (#4624). When OpenLinker first saw the channel report the return cancelled; OpenLinker's own observation instant, because no channel reports one.",
+  })
+  sourceCancelledAt!: string | null;
+
+  @ApiProperty({ enum: ReturnKindValues, description: '`complaint` for a defect claim (#4624 E4).' })
+  kind!: string;
+
+  @ApiProperty({ type: ReturnComplaintDto, nullable: true, description: 'Null on a plain return.' })
+  complaint!: ReturnComplaintDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: '#4624 E5: the replacement order of an exchange; externalOrderId null while it is being created.',
+  })
+  exchange!: { connectionId: string; externalOrderId: string | null; requestedAt: string; createdAt: string | null } | null;
+
   @ApiProperty({ description: 'ISO 8601.' })
   createdAt!: string;
 
@@ -270,6 +395,17 @@ export class ReturnDeclineAvailabilityDto {
       'Why not, when supported is false. Does NOT include the orphan case — that is `bucket`, and a second spelling of it here would be a second definition of orphan.',
   })
   reason!: ReturnDeclineUnsupportedReason | null;
+}
+
+export class ReturnAuthorizeAvailabilityDto {
+  @ApiProperty({
+    description:
+      'Whether the authorize (approve) action may be offered (#4624). An operator-authored return always may; a source-ingested one only when its source can approve a request. True is a declaration, as for declineAvailability.',
+  })
+  supported!: boolean;
+
+  @ApiProperty({ enum: ReturnAuthorizeUnsupportedReasonValues, nullable: true })
+  reason!: ReturnAuthorizeUnsupportedReason | null;
 }
 
 /**
@@ -312,6 +448,14 @@ export class ReturnRestockTargetDto {
     description: 'How many connections claim the capability. Set only on `ambiguous-inventory-master`.',
   })
   candidateCount!: number | null;
+
+  @ApiProperty({
+    description:
+      'True when the restock master is the connection this return came from and it can restock a ' +
+      'return handled in its own admin, so an OpenLinker restock may add the units twice (#4624). ' +
+      'A warning only; false on every status but `resolved`.',
+  })
+  sourceRestocksOnReturn!: boolean;
 }
 
 /**
@@ -397,12 +541,37 @@ export class ReturnRefundDto {
 }
 
 /** The hydrated aggregate: the header above, plus its lines and the decline fact. */
+/** What OpenLinker sent the channel when it refused this return (#4624): the reason and the buyer's message. */
+export class ReturnDeclineNoteDto {
+  @ApiProperty({ description: 'The reason code sent to the channel.' })
+  reasonCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The operator-picked reason, when the dialog offered one.' })
+  reason!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The message sent to the buyer, verbatim.' })
+  comment!: string | null;
+}
+
 export class ReturnResponseDto extends ReturnListItemResponseDto {
+  @ApiProperty({
+    type: ReturnDeclineNoteDto,
+    nullable: true,
+    description: "The refusal OpenLinker sent, read from its decline request; null when OpenLinker sent none (the channel's own refusal, or none at all).",
+  })
+  decline!: ReturnDeclineNoteDto | null;
+
   @ApiProperty({ type: [ReturnLineResponseDto], description: 'Ordered by lineIndex.' })
   lines!: ReturnLineResponseDto[];
 
   @ApiProperty({ type: ReturnDeclineAvailabilityDto })
   declineAvailability!: ReturnDeclineAvailabilityDto;
+
+  @ApiProperty({ type: ReturnAuthorizeAvailabilityDto })
+  authorizeAvailability!: ReturnAuthorizeAvailabilityDto;
+
+  @ApiProperty({ description: "#4624 E2: whether the return's channel takes a commission claim (Allegro)." })
+  commissionClaimSupported!: boolean;
 
   @ApiProperty({
     type: ReturnRestockTargetDto,
@@ -518,6 +687,9 @@ export class PaginatedReturnsResponseDto {
       "The worklist-strip partition — scoped with `segment` REMOVED from this request's filters. Segments overlap; these do not sum to `total`.",
   })
   segmentCounts!: ReturnSegmentCountsDto;
+
+  @ApiProperty({ type: ReturnTabCountsDto, description: "The list tabs (#4624) - scoped with `tab` REMOVED. Tabs partition the returns." })
+  tabCounts!: ReturnTabCountsDto;
 
   @ApiProperty({
     type: ReturnStageCountsDto,

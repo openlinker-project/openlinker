@@ -62,7 +62,7 @@ export function ReturnActivityTimeline({ returnId }: ReturnActivityTimelineProps
     () => {
       // Referenced so a language change re-runs the mapper, which reads copy at call time.
       void timelineCopy;
-      return entries === null ? [] : mapReturnEventsToTimeline(entries, sessionUserId);
+      return entries === null ? [] : mapReturnEventsToTimeline(entries, sessionUserId, false);
     },
     [entries, sessionUserId, timelineCopy],
   );

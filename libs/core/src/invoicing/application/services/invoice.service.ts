@@ -21,10 +21,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Logger } from '@openlinker/shared/logging';
-import {
-  IIntegrationsService,
-  INTEGRATIONS_SERVICE_TOKEN,
-} from '@openlinker/core/integrations';
+import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { type SyncLockPort, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
 import type { SalesDocumentInFlight } from '@openlinker/core/sales-documents';
 import type { IFiscalRegistrationService } from '@openlinker/core/fiscalization';
@@ -63,13 +60,12 @@ import { InvoiceRecordNotFoundException } from '../../domain/exceptions/invoice-
 import { OrderAlreadyInvoicedException } from '../../domain/exceptions/order-already-invoiced.exception';
 import { OrderAlreadyHasFiscalReceiptException } from '../../domain/exceptions/order-already-has-fiscal-receipt.exception';
 import { InvoiceIssueContendedException } from '../../domain/exceptions/invoice-issue-contended.exception';
-import {
-  INVOICE_ISSUE_LOCK_TTL_MS,
-  invoiceIssueLockKey,
-} from './invoice-issue-lock';
+import { INVOICE_ISSUE_LOCK_TTL_MS, invoiceIssueLockKey } from './invoice-issue-lock';
 import { MissingNumberingSeriesException } from '../../domain/exceptions/missing-numbering-series.exception';
 import { deriveCorrectionFallbackKey } from '../../domain/idempotency/correction-fallback-key';
-import { taxRatePercentToFraction } from '../../domain/types/tax-rate-notation.types';
+import { readProviderTaskRef } from '../../domain/types/pending-document.types';
+import { isResolvableInDoubt, resolveInDoubtRecord } from './pending-document-resolution';
+import { buildIssuedDocumentContent } from './issued-document-content';
 import { findMissingTaxRate } from '../../domain/types/order-tax-rate-gate.types';
 import {
   isTaxRateEnforced,
@@ -91,17 +87,12 @@ import type {
   InvoiceRecordPagination,
   InvoiceLine,
   IssueCorrectionCommand,
-  IssuedDocumentContent,
-  IssuedDocumentLine,
-  IssuedDocumentLineAmounts,
-  IssuedDocumentSeller,
   IssuedDocumentDates,
   IssuedLineSnapshot,
   IssueInvoiceCommand,
   IssueInvoiceResult,
   PaginatedInvoiceRecords,
   RegulatoryClearanceResult,
-  TaxBreakdownEntry,
 } from '../../domain/types/invoicing.types';
 
 /**
@@ -117,8 +108,6 @@ const INVOICING_CAPABILITY = 'Invoicing';
  * operator-facing diagnostic rather than an unbounded PII sink.
  */
 const MAX_ERROR_MESSAGE_LENGTH = 500;
-
-
 
 /**
  * Lifetime of an `issuing` CAS lease (#1200). Bounds how long a crashed
@@ -158,27 +147,8 @@ if (ISSUING_LEASE_MS <= MAX_SUPPORTED_PROVIDER_TIMEOUT_MS) {
   throw new Error(
     `Fiscal-safety invariant violated: ISSUING_LEASE_MS (${ISSUING_LEASE_MS}ms) must strictly exceed ` +
       `MAX_SUPPORTED_PROVIDER_TIMEOUT_MS (${MAX_SUPPORTED_PROVIDER_TIMEOUT_MS}ms) so an expired CAS lease ` +
-      `can never be re-claimed mid-flight and double-issue a fiscal document.`,
+      `can never be re-claimed mid-flight and double-issue a fiscal document.`
   );
-}
-
-
-/** Money is kept to 2 decimal places (the minor-unit precision of ISO-4217 currencies used here). */
-function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
-
-/**
- * Resolve a neutral `taxRate` string code to a fractional rate. Numeric codes
- * (`'23'`, `'8'`, `'0'`) are read as a percentage; non-numeric exemption codes
- * (`zw`/`np`/…) carry no tax (0). The adapter owns the authoritative regime
- * mapping; this is only for the non-authoritative content projection.
- *
- * Notation is settled once, in `taxRatePercentToFraction` (#2247) - fractional
- * input throws there rather than being read as a hundredth of itself here.
- */
-function rateFraction(taxRate: string): number {
-  return taxRatePercentToFraction(taxRate) ?? 0;
 }
 
 /**
@@ -194,7 +164,7 @@ function rateFraction(taxRate: string): number {
  */
 function applyCorrectionDeltas(
   originalLines: readonly InvoiceLine[],
-  deltas: readonly CorrectionLine[],
+  deltas: readonly CorrectionLine[]
 ): InvoiceLine[] {
   const byLineNumber = new Map<number, CorrectionLine>();
   for (const delta of deltas) {
@@ -226,7 +196,7 @@ function applyCorrectionDeltas(
  */
 function scaleStockComponents(
   line: InvoiceLine,
-  newQuantity: number,
+  newQuantity: number
 ): Pick<InvoiceLine, 'stockComponents'> | Record<string, never> {
   const components = line.stockComponents;
   if (!components?.length || newQuantity === line.quantity || !(line.quantity > 0)) {
@@ -259,7 +229,7 @@ export class InvoiceService implements IInvoiceService {
     private readonly issueLock: SyncLockPort,
     // Resolved LAZILY via ModuleRef, never via a static `InvoicingModule.imports`
     // edge to `FiscalizationModule` — see `resolveFiscalRegistrationService`.
-    private readonly moduleRef: ModuleRef,
+    private readonly moduleRef: ModuleRef
   ) {}
 
   /**
@@ -321,7 +291,7 @@ export class InvoiceService implements IInvoiceService {
       } catch (releaseError) {
         this.logger.warn(
           `Failed to release invoice-issue lock ${lockKey}: ` +
-            `${releaseError instanceof Error ? releaseError.message : String(releaseError)}`,
+            `${releaseError instanceof Error ? releaseError.message : String(releaseError)}`
         );
       }
     }
@@ -347,7 +317,7 @@ export class InvoiceService implements IInvoiceService {
       return;
     }
     const finding = findMissingTaxRate(
-      cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate })),
+      cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate }))
     );
     if (finding) {
       throw new MissingTaxRateException(cmd.orderId, finding);
@@ -384,7 +354,7 @@ export class InvoiceService implements IInvoiceService {
 
     this.logger.warn(
       `Issuance for order ${cmd.orderId} is contended and no blocking record is persisted ` +
-        `yet; refusing to race a concurrent issuance on connection ${cmd.connectionId}`,
+        `yet; refusing to race a concurrent issuance on connection ${cmd.connectionId}`
     );
     throw new InvoiceIssueContendedException(cmd.orderId);
   }
@@ -518,26 +488,25 @@ export class InvoiceService implements IInvoiceService {
    */
   private async assertNotInvoicedElsewhere(
     orderId: string,
-    requestedConnectionId: string,
+    requestedConnectionId: string
   ): Promise<void> {
     const records = await this.repo.findAllByOrderId(orderId);
     const blocking = records.find(
-      (record) =>
-        record.connectionId !== requestedConnectionId && record.blocksIssuanceElsewhere,
+      (record) => record.connectionId !== requestedConnectionId && record.blocksIssuanceElsewhere
     );
     if (blocking) {
       this.logger.warn(
         `Refusing to issue a second document for order ${orderId} on connection ` +
           `${requestedConnectionId}: invoice ${blocking.id} on connection ` +
           `${blocking.connectionId} is ${blocking.status}` +
-          `${blocking.status === 'failed' ? ` (failureMode=${blocking.failureMode ?? 'unknown'})` : ''}`,
+          `${blocking.status === 'failed' ? ` (failureMode=${blocking.failureMode ?? 'unknown'})` : ''}`
       );
       throw new OrderAlreadyInvoicedException(
         orderId,
         blocking.connectionId,
         requestedConnectionId,
         blocking.status,
-        blocking.id,
+        blocking.id
       );
     }
 
@@ -596,7 +565,7 @@ export class InvoiceService implements IInvoiceService {
    */
   private async assertNoBlockingFiscalReceipt(
     orderId: string,
-    requestedConnectionId: string,
+    requestedConnectionId: string
   ): Promise<void> {
     const fiscalRegistrationService = this.resolveFiscalRegistrationService();
     if (!fiscalRegistrationService) {
@@ -613,14 +582,14 @@ export class InvoiceService implements IInvoiceService {
       `Refusing to issue a document for order ${orderId} on connection ` +
         `${requestedConnectionId}: fiscal registration ${blocking.id} on connection ` +
         `${blocking.connectionId} is ${blocking.status}` +
-        `${blocking.status === 'failed' ? ` (failureMode=${blocking.failureMode ?? 'unknown'})` : ''}`,
+        `${blocking.status === 'failed' ? ` (failureMode=${blocking.failureMode ?? 'unknown'})` : ''}`
     );
     throw new OrderAlreadyHasFiscalReceiptException(
       orderId,
       blocking.connectionId,
       requestedConnectionId,
       blocking.status,
-      blocking.id,
+      blocking.id
     );
   }
 
@@ -638,7 +607,7 @@ export class InvoiceService implements IInvoiceService {
       };
       return this.moduleRef.get<IFiscalRegistrationService>(
         fiscalization.FISCAL_REGISTRATION_SERVICE_TOKEN,
-        { strict: false },
+        { strict: false }
       );
     } catch (error) {
       // Expected on every process that never imports `FiscalizationModule`
@@ -654,7 +623,7 @@ export class InvoiceService implements IInvoiceService {
       // and failing closed would also break the fully-expected not-wired case.
       this.logger.warn(
         `Could not resolve IFiscalRegistrationService (treating fiscalization as not wired ` +
-          `into this process): ${error instanceof Error ? error.message : String(error)}`,
+          `into this process): ${error instanceof Error ? error.message : String(error)}`
       );
       return null;
     }
@@ -687,17 +656,13 @@ export class InvoiceService implements IInvoiceService {
    */
   private async resolveRetryAttempt(
     cmd: IssueInvoiceCommand,
-    retryOf: string,
+    retryOf: string
   ): Promise<
     | { kind: 'resume'; record: InvoiceRecord }
     | { kind: 'next'; key: string; attempt: number; previousAttemptId: string }
   > {
     const refused = await this.repo.findById(retryOf);
-    if (
-      !refused ||
-      refused.connectionId !== cmd.connectionId ||
-      refused.orderId !== cmd.orderId
-    ) {
+    if (!refused || refused.connectionId !== cmd.connectionId || refused.orderId !== cmd.orderId) {
       throw new InvoiceRecordNotFoundException(retryOf);
     }
     if (!refused.isReattemptableFailure) {
@@ -719,7 +684,7 @@ export class InvoiceService implements IInvoiceService {
 
   private async resumeExisting(
     cmd: IssueInvoiceCommand,
-    existing: InvoiceRecord,
+    existing: InvoiceRecord
   ): Promise<InvoiceRecord> {
     if (existing.status === 'issued') {
       return existing;
@@ -730,7 +695,7 @@ export class InvoiceService implements IInvoiceService {
       // R2/R3: an original attempt is still in flight under a live lease. Surface
       // the in-flight row; NEVER race a second provider call alongside it.
       this.logger.warn(
-        `Invoice record ${existing.id} is claimed by a live in-flight attempt; not re-attempting`,
+        `Invoice record ${existing.id} is claimed by a live in-flight attempt; not re-attempting`
       );
       return existing;
     }
@@ -740,7 +705,7 @@ export class InvoiceService implements IInvoiceService {
       // the auto-re-attempt and surface for manual reconciliation.
       this.logger.warn(
         `Invoice record ${existing.id} failed in-doubt (failureMode=${existing.failureMode ?? 'unknown'}); ` +
-          `not auto-re-attempting — surfaced for manual reconciliation`,
+          `not auto-re-attempting — surfaced for manual reconciliation`
       );
       return existing;
     }
@@ -764,7 +729,7 @@ export class InvoiceService implements IInvoiceService {
    */
   private async issueWithAdapter(
     cmd: IssueInvoiceCommand,
-    recordId: string,
+    recordId: string
   ): Promise<InvoiceRecord> {
     // (3a) Atomic claim. A null return means a live attempt already holds the
     // slot (or the row went terminal): back off WITHOUT crossing the boundary.
@@ -773,7 +738,7 @@ export class InvoiceService implements IInvoiceService {
     if (claimed === null) {
       this.logger.warn(
         `Could not claim invoice record ${recordId} for issuance ` +
-          `(held by a live attempt or already terminal); not re-attempting`,
+          `(held by a live attempt or already terminal); not re-attempting`
       );
       const current = await this.repo.findById(recordId);
       if (current) {
@@ -785,7 +750,7 @@ export class InvoiceService implements IInvoiceService {
 
     const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
       cmd.connectionId,
-      INVOICING_CAPABILITY,
+      INVOICING_CAPABILITY
     );
 
     // (3a′) Single issuance instant (#1692). Compute ONE `issuedAt` here and
@@ -829,7 +794,7 @@ export class InvoiceService implements IInvoiceService {
       // Log the BOUNDED diagnostic + record id only — never the raw (unbounded,
       // possibly buyer-echoing) provider message to an external sink.
       this.logger.warn(
-        `Invoice issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`,
+        `Invoice issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`
       );
       const patch: InvoiceOutcomePatch = {
         status: 'failed',
@@ -853,13 +818,18 @@ export class InvoiceService implements IInvoiceService {
       documentDates,
       unlinkedCatalogueLines,
       warehouseRelease,
-    } =
-      issueResult;
+    } = issueResult;
     // #2251: prefer the document's OWN per-line amounts over core's
     // recomputation, so the stored figure matches the paper to the grosz.
-    const documentContent = this.buildContent(cmd, issued, seller ?? null, documentLines, {
-      saleDate: documentDates?.saleDate ?? cmd.saleDate ?? null,
-    });
+    const documentContent = buildIssuedDocumentContent(
+      cmd,
+      issued.issuedAt,
+      seller ?? null,
+      documentLines,
+      {
+        saleDate: documentDates?.saleDate ?? cmd.saleDate ?? null,
+      }
+    );
     // #1297: snapshot the exact issue-command inputs (buyer/currency/lines) so a
     // later correction diffs against the lines AS ISSUED, not the order's current
     // state. Verbatim from the command — no recomputation.
@@ -974,7 +944,7 @@ export class InvoiceService implements IInvoiceService {
       currency?: string | null;
       /** Neutral order-origin axis for numbering routing (#1694); `null` = wildcard. */
       source?: string | null;
-    },
+    }
   ): Promise<string | undefined> {
     if (!isDocumentNumberConsumer(adapter)) {
       return undefined;
@@ -999,7 +969,7 @@ export class InvoiceService implements IInvoiceService {
     let seriesId = await this.numberingRepo.findSeriesIdForDocument(
       cmd.connectionId,
       routingType,
-      axes,
+      axes
     );
     if (seriesId === null && opts.correction) {
       // A correction with no dedicated correction route falls back to the base
@@ -1007,7 +977,7 @@ export class InvoiceService implements IInvoiceService {
       seriesId = await this.numberingRepo.findSeriesIdForDocument(
         cmd.connectionId,
         DEFAULT_NUMBERING_DOCUMENT_TYPE,
-        axes,
+        axes
       );
     }
     if (seriesId === null) {
@@ -1158,7 +1128,7 @@ export class InvoiceService implements IInvoiceService {
    */
   private async resumeExistingCorrection(
     cmd: IssueCorrectionCommand,
-    existing: InvoiceRecord,
+    existing: InvoiceRecord
   ): Promise<InvoiceRecord> {
     if (existing.status === 'issued') {
       return existing;
@@ -1167,15 +1137,29 @@ export class InvoiceService implements IInvoiceService {
     const now = new Date();
     if (existing.isLeaseLive(now)) {
       this.logger.warn(
-        `Correction record ${existing.id} is claimed by a live in-flight attempt; not re-attempting`,
+        `Correction record ${existing.id} is claimed by a live in-flight attempt; not re-attempting`
       );
       return existing;
+    }
+
+    if (isResolvableInDoubt(existing)) {
+      // The same correction requested again while the provider may still be
+      // creating it (#4624): ask the provider, never send it twice.
+      const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
+        cmd.connectionId,
+        INVOICING_CAPABILITY
+      );
+      const resolved = await resolveInDoubtRecord(this.repo, adapter, existing, this.logger);
+      if (resolved.status !== 'failed' || !resolved.isReattemptableFailure) {
+        return resolved;
+      }
+      return this.issueCorrectionWithAdapter(cmd, resolved.id);
     }
 
     if (existing.status === 'failed' && !existing.isReattemptableFailure) {
       this.logger.warn(
         `Correction record ${existing.id} failed in-doubt (failureMode=${existing.failureMode ?? 'unknown'}); ` +
-          `not auto-re-attempting — surfaced for manual reconciliation`,
+          `not auto-re-attempting — surfaced for manual reconciliation`
       );
       return existing;
     }
@@ -1185,7 +1169,7 @@ export class InvoiceService implements IInvoiceService {
 
   private async issueCorrectionWithAdapter(
     cmd: IssueCorrectionCommand,
-    recordId: string,
+    recordId: string
   ): Promise<InvoiceRecord> {
     // Atomic claim — the R2 single-flight guard: a concurrent same-key retry
     // that fails to claim backs off WITHOUT calling the provider, exactly as
@@ -1195,7 +1179,7 @@ export class InvoiceService implements IInvoiceService {
     if (claimed === null) {
       this.logger.warn(
         `Could not claim correction record ${recordId} for issuance ` +
-          `(held by a live attempt or already terminal); not re-attempting`,
+          `(held by a live attempt or already terminal); not re-attempting`
       );
       const current = await this.repo.findById(recordId);
       if (current) {
@@ -1208,7 +1192,7 @@ export class InvoiceService implements IInvoiceService {
 
     const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
       cmd.connectionId,
-      INVOICING_CAPABILITY,
+      INVOICING_CAPABILITY
     );
 
     if (!isCorrectionIssuer(adapter)) {
@@ -1269,29 +1253,6 @@ export class InvoiceService implements IInvoiceService {
       throw error;
     }
 
-    let issueResult: IssueInvoiceResult;
-    try {
-      issueResult = await adapter.issueCorrection(cmd);
-    } catch (error) {
-      const sanitized = this.sanitizeError(error);
-      const { failureMode, failureCode, failureReason } = classifyInvoiceFailure(error);
-      this.logger.warn(
-        `Correction issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`,
-      );
-      await this.repo.updateOutcome(recordId, {
-        status: 'failed',
-        errorMessage: sanitized,
-        failureMode,
-        failureCode,
-        failureReason,
-        // Release the lease: the attempt is over (terminal rejection or in-doubt).
-        leaseExpiresAt: null,
-      });
-      throw error;
-    }
-
-    const { record: issued, seller, sourceDocument, documentLines, documentDates } = issueResult;
-
     // #1582: the buyer captured on the correction's own snapshot is the OVERRIDE
     // buyer when one was supplied (a buyer-identity correction), else the original
     // document's buyer - so a correction-of-correction diffs against the buyer as
@@ -1307,7 +1268,9 @@ export class InvoiceService implements IInvoiceService {
     const correctedLines = cmd.originalDocument
       ? applyCorrectionDeltas(cmd.originalDocument.lines, cmd.lines)
       : null;
-    const issuedLineSnapshot: IssuedLineSnapshot | null =
+    const snapshotFor = (
+      documentDates: IssueInvoiceResult['documentDates']
+    ): IssuedLineSnapshot | null =>
       cmd.originalDocument && correctedLines && correctionBuyer
         ? {
             buyer: correctionBuyer,
@@ -1315,12 +1278,50 @@ export class InvoiceService implements IInvoiceService {
             lines: correctedLines,
             // A correction does not move the sale date: it stays the original's.
             ...snapshotDates(documentDates, cmd.originalDocument.saleDate),
-            ...(cmd.originalDocument.annotations ? { annotations: cmd.originalDocument.annotations } : {}),
+            ...(cmd.originalDocument.annotations
+              ? { annotations: cmd.originalDocument.annotations }
+              : {}),
             ...(cmd.originalDocument.additionalParties?.length
               ? { additionalParties: cmd.originalDocument.additionalParties }
               : {}),
           }
         : null;
+    // What was requested, stored with an in-doubt failure; the issued record
+    // stores the same lines with the dates the provider printed.
+    const requestedLineSnapshot = snapshotFor(undefined);
+
+    let issueResult: IssueInvoiceResult;
+    try {
+      issueResult = await adapter.issueCorrection(cmd);
+    } catch (error) {
+      const sanitized = this.sanitizeError(error);
+      const { failureMode, failureCode, failureReason } = classifyInvoiceFailure(error);
+      this.logger.warn(
+        `Correction issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`
+      );
+      // An asynchronous provider that stopped being waited on hands back its task
+      // reference (#4624). Stored with the requested lines, it lets the same
+      // request or the recovery sweep ask what became of the task instead of
+      // sending the correction again.
+      const providerTaskRef = failureMode === 'in-doubt' ? readProviderTaskRef(error) : null;
+      await this.repo.updateOutcome(recordId, {
+        status: 'failed',
+        errorMessage: sanitized,
+        failureMode,
+        failureCode,
+        failureReason,
+        // Release the lease: the attempt is over (terminal rejection or in-doubt).
+        leaseExpiresAt: null,
+        ...(providerTaskRef !== null
+          ? { providerTaskRef, issuedLineSnapshot: requestedLineSnapshot }
+          : {}),
+      });
+      throw error;
+    }
+
+    const { record: issued, seller, sourceDocument, documentLines, documentDates } = issueResult;
+    const issuedLineSnapshot = snapshotFor(documentDates);
+
     // W2/W3 (#1229 follow-up): a correction's displayed content and source
     // document were previously never persisted at all - every corrected
     // invoice's "View"/"Preview" 409'd with "no source document available"
@@ -1329,19 +1330,19 @@ export class InvoiceService implements IInvoiceService {
     // ("after") lines rather than the original ones.
     const documentContent =
       correctedLines && cmd.originalDocument && correctionBuyer
-        ? this.buildContent(
+        ? buildIssuedDocumentContent(
             {
               lines: correctedLines,
               buyer: correctionBuyer,
               currency: cmd.originalDocument.currency,
             },
-            issued,
+            issued.issuedAt,
             seller ?? null,
             // #2251: a correction is the LATEST EFFECTIVE document, so its own
             // amounts overwrite the stored ones. Without this the record would
             // keep the pre-correction figures while the paper says otherwise.
             documentLines,
-            { saleDate: documentDates?.saleDate ?? cmd.originalDocument.saleDate ?? null },
+            { saleDate: documentDates?.saleDate ?? cmd.originalDocument.saleDate ?? null }
           )
         : null;
 
@@ -1376,8 +1377,7 @@ export class InvoiceService implements IInvoiceService {
       // catalogue. An adapter that DOES report its own count overrides it,
       // which is why this is a `??` and not an override.
       unlinkedCatalogueLines:
-        issueResult.unlinkedCatalogueLines ??
-        (await this.readOriginalUnlinkedCatalogueLines(cmd)),
+        issueResult.unlinkedCatalogueLines ?? (await this.readOriginalUnlinkedCatalogueLines(cmd)),
     });
   }
 
@@ -1391,19 +1391,19 @@ export class InvoiceService implements IInvoiceService {
    * pre-#3445 row says.
    */
   private async readOriginalUnlinkedCatalogueLines(
-    cmd: IssueCorrectionCommand,
+    cmd: IssueCorrectionCommand
   ): Promise<number | null> {
     try {
       const original = await this.repo.findByProviderInvoiceId(
         cmd.connectionId,
-        cmd.originalProviderInvoiceId,
+        cmd.originalProviderInvoiceId
       );
       return original?.unlinkedCatalogueLines ?? null;
     } catch (error) {
       this.logger.warn(
         `Could not read the corrected document's unlinked-catalogue-line count for order ${cmd.orderId}: ${
           error instanceof Error ? error.name : 'unknown error'
-        }. The correction is unaffected; the count is reported as not available.`,
+        }. The correction is unaffected; the count is reported as not available.`
       );
       return null;
     }
@@ -1442,7 +1442,7 @@ export class InvoiceService implements IInvoiceService {
     // Same predicate the write path claims against, so the operator-facing
     // reading and the one a second attempt would hit cannot drift.
     const claimed = (await this.repo.findAllByOrderId(orderId)).find((record) =>
-      record.isLeaseLive(now),
+      record.isLeaseLive(now)
     );
     if (!claimed) {
       return null;
@@ -1492,7 +1492,7 @@ export class InvoiceService implements IInvoiceService {
 
   async listInvoices(
     filter: InvoiceRecordFilters,
-    pagination: InvoiceRecordPagination,
+    pagination: InvoiceRecordPagination
   ): Promise<PaginatedInvoiceRecords> {
     // Cross-context list seam (#1119): the HTTP layer reaches the invoice
     // projection through here, never the repository port. Pure projection read.
@@ -1501,7 +1501,7 @@ export class InvoiceService implements IInvoiceService {
 
   async listInvoicesKeyset(
     filter: InvoiceRecordFilters,
-    opts: { limit: number; cursor?: InvoiceRecordKeysetCursor },
+    opts: { limit: number; cursor?: InvoiceRecordKeysetCursor }
   ): Promise<InvoiceRecordKeysetPage> {
     // Cross-context list seam (#3306): the HTTP layer reaches the invoice
     // projection through here, never the repository port. Pure projection read.
@@ -1510,7 +1510,7 @@ export class InvoiceService implements IInvoiceService {
 
   async applyRegulatoryClearance(
     invoiceId: string,
-    result: RegulatoryClearanceResult,
+    result: RegulatoryClearanceResult
   ): Promise<InvoiceRecord> {
     // Write-back of a refreshed clearance outcome (#1356). ONLY the two
     // regulatory fields are patched — the issuance lifecycle (status, provider
@@ -1545,110 +1545,7 @@ export class InvoiceService implements IInvoiceService {
     const marker = '…[truncated]';
     return raw.slice(0, MAX_ERROR_MESSAGE_LENGTH - marker.length) + marker;
   }
-
-  /**
-   * Snapshot the issued-document content (§7.3) from the command + the adapter's
-   * neutral result. Per-line `net`/`tax`/`gross` are derived from the command's
-   * gross unit price + neutral tax-rate code; the tax breakdown buckets lines by
-   * rate and the totals sum across lines. `seller` is `null` when the adapter did
-   * not surface one (graceful degradation — see {@link IssuedDocumentContent}).
-   *
-   * AUTHORITATIVE WHERE THE ADAPTER REPORTS IT (#2251). `documentLines` carries
-   * the amounts the issued document actually states, matched by 1-based line
-   * number, and those win. Core computes no net and rounds nothing, so a copy
-   * is the only way a stored figure can agree with the paper to the grosz.
-   *
-   * A line with no reported amounts falls back to the pre-#2251 recomputation
-   * from the neutral `taxRate` code, which is a display projection and can
-   * diverge under rounding or regime-specific rules. The fallback is per LINE
-   * rather than per document, so a provider that reports some lines and not
-   * others still contributes what it has.
-   */
-  private buildContent(
-    cmd: Pick<IssueInvoiceCommand, 'lines' | 'buyer' | 'currency'>,
-    record: InvoiceRecord,
-    seller: IssuedDocumentSeller | null,
-    documentLines?: IssuedDocumentLineAmounts[],
-    dates: { saleDate: string | null } = { saleDate: null },
-  ): IssuedDocumentContent {
-    const reported = new Map<number, IssuedDocumentLineAmounts>(
-      (documentLines ?? []).map((entry) => [entry.lineNumber, entry]),
-    );
-
-    const lines = cmd.lines.map((line, index): IssuedDocumentLine => {
-      // 1-based, matching the document's own numbering. Shipping lines are part
-      // of it - they are real document lines - so they never shift the mapping.
-      const stated = reported.get(index + 1);
-      if (stated) {
-        return {
-          name: line.name,
-          quantity: line.quantity,
-          unitNet: stated.unitNet,
-          taxRate: line.taxRate,
-          net: stated.net,
-          tax: stated.tax,
-          gross: stated.gross,
-        };
-      }
-      const fraction = rateFraction(line.taxRate);
-      const gross = round2(line.quantity * line.unitPriceGross);
-      const net = round2(gross / (1 + fraction));
-      const tax = round2(gross - net);
-      const unitNet = round2(line.unitPriceGross / (1 + fraction));
-      return {
-        name: line.name,
-        quantity: line.quantity,
-        unitNet,
-        taxRate: line.taxRate,
-        net,
-        tax,
-        gross,
-      };
-    });
-
-    const taxBreakdown = this.buildTaxBreakdown(lines);
-    const totals = {
-      net: round2(lines.reduce((sum, l) => sum + l.net, 0)),
-      tax: round2(lines.reduce((sum, l) => sum + l.tax, 0)),
-      gross: round2(lines.reduce((sum, l) => sum + l.gross, 0)),
-    };
-
-    return {
-      seller,
-      buyer: {
-        name: cmd.buyer.name,
-        taxId: cmd.buyer.taxId,
-        address: cmd.buyer.address,
-      },
-      lines,
-      taxBreakdown,
-      totals,
-      currency: cmd.currency,
-      issueDate: record.issuedAt ? record.issuedAt.toISOString() : null,
-      saleDate: dates.saleDate,
-      payment: null,
-    };
-  }
-
-  /** Group lines by their neutral `taxRate` code, summing net/tax/gross per bucket. */
-  private buildTaxBreakdown(lines: IssuedDocumentLine[]): TaxBreakdownEntry[] {
-    const byRate = new Map<string, TaxBreakdownEntry>();
-    for (const line of lines) {
-      const bucket = byRate.get(line.taxRate) ?? {
-        rate: line.taxRate,
-        net: 0,
-        tax: 0,
-        gross: 0,
-      };
-      bucket.net = round2(bucket.net + line.net);
-      bucket.tax = round2(bucket.tax + line.tax);
-      bucket.gross = round2(bucket.gross + line.gross);
-      byRate.set(line.taxRate, bucket);
-    }
-    return [...byRate.values()];
-  }
 }
-
 
 /**
  * The buyer tax identity to freeze onto a newly-created `InvoiceRecord`
@@ -1683,7 +1580,7 @@ export function freezeBuyerTaxIdAtIssue(cmd: IssueInvoiceCommand): string | null
  */
 function snapshotDates(
   documentDates: IssuedDocumentDates | undefined,
-  fallbackSaleDate: string | undefined,
+  fallbackSaleDate: string | undefined
 ): Pick<IssuedLineSnapshot, 'issueDate' | 'saleDate'> {
   const out: Pick<IssuedLineSnapshot, 'issueDate' | 'saleDate'> = {};
   if (documentDates?.issueDate !== undefined) {

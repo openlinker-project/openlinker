@@ -7,8 +7,8 @@ const A = '3f2a1c9e-0000-4000-8000-00000000000a';
 const B = '3f2a1c9e-0000-4000-8000-00000000000b';
 const UPDATE_KEY = ['connections', 'update'];
 
-function inpost(id: string, config: Record<string, unknown>) {
-  return { id, platformType: 'inpost', capabilities: [], config };
+function shop(id: string, config: Record<string, unknown>) {
+  return { id, platformType: 'prestashop', capabilities: ['OrderProcessorManager'], config };
 }
 
 describe('completedStepItemKeys', () => {
@@ -18,26 +18,26 @@ describe('completedStepItemKeys', () => {
         mutationKey: UPDATE_KEY,
         variables: {
           connectionId: A,
-          input: { config: { shipping: { notifyMarketplaceOnLabelPurchase: true } } },
+          input: { config: { fulfilmentOwnedByDestination: true } },
         },
         meta: undefined,
-        before: inpost(A, { shipping: { notifyMarketplaceOnLabelPurchase: false } }),
+        before: shop(A, { fulfilmentOwnedByDestination: false }),
       },
       RELEASE_STEPS,
       '0.21.0'
     );
-    expect(keys).toEqual([releaseStepItemKey('inpost-notify-buyer', A)]);
-    expect(keys).not.toContain(releaseStepItemKey('inpost-notify-buyer', B));
+    expect(keys).toEqual([releaseStepItemKey('packing-owner', A)]);
+    expect(keys).not.toContain(releaseStepItemKey('packing-owner', B));
   });
 
   it('should not complete after an unrelated save of a connection that already has the key', () => {
-    const config = { shipping: { notifyMarketplaceOnLabelPurchase: true }, other: 1 };
+    const config = { fulfilmentOwnedByDestination: true, other: 1 };
     const keys = completedStepItemKeys(
       {
         mutationKey: UPDATE_KEY,
         variables: { connectionId: A, input: { config: { ...config, other: 2 } } },
         meta: undefined,
-        before: inpost(A, config),
+        before: shop(A, config),
       },
       RELEASE_STEPS,
       '0.21.0'
@@ -51,10 +51,10 @@ describe('completedStepItemKeys', () => {
         mutationKey: UPDATE_KEY,
         variables: {
           connectionId: A,
-          input: { config: { shipping: { notifyMarketplaceOnLabelPurchase: true } } },
+          input: { config: { fulfilmentOwnedByDestination: true } },
         },
         meta: undefined,
-        before: inpost(A, {}),
+        before: shop(A, {}),
       },
       RELEASE_STEPS,
       '0.20.0'

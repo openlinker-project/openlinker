@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { returnsQueryKeys } from '../api/returns.query-keys';
 import type { ReturnListResult } from '../api/returns.api';
 import type { ReturnFilters, ReturnPagination } from '../api/returns.types';
@@ -17,6 +17,8 @@ export function useReturnsQuery(
   filters?: ReturnFilters,
   pagination?: ReturnPagination,
   enabled = true,
+  /** Keep the last page on screen while the next filter loads, so a search box is not unmounted mid-word. */
+  keepPrevious = false,
 ): UseQueryResult<ReturnListResult> {
   const apiClient = useApiClient();
 
@@ -24,5 +26,6 @@ export function useReturnsQuery(
     queryKey: returnsQueryKeys.list(filters, pagination),
     queryFn: () => apiClient.returns.list(filters, pagination),
     enabled,
+    ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }

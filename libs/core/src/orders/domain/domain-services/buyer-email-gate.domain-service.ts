@@ -10,14 +10,17 @@
  * after them, every marketplace order told the operator to enable an email they
  * cannot enable.
  *
+ * Since #4472 the connection's own switches (`config.buyerEmails.enabled` and the
+ * per-template flags) are no longer read: an email is on when its automation rule
+ * is active, and off for a connection when the rule's sender for it is "none".
+ * The two old reasons stay in the vocabulary so older delivery rows still render.
+ *
  * @module libs/core/src/orders/domain/domain-services
  */
 import {
   MarketplaceBuyerEmailTemplateValues,
-  readBuyerEmailsConfig,
   type BuyerEmailChannelKind,
   type BuyerEmailTemplate,
-  type ConnectionConfig,
 } from '@openlinker/core/identifier-mapping';
 
 import type { BuyerEmailSuppressionReason } from '../types/buyer-email-delivery.types';
@@ -30,19 +33,20 @@ export const BUYER_EMAIL_SUPPRESSION_MESSAGE = {
     'A marketplace connection does not send this email; the shop sends it.',
   'no-buyer-address': 'No buyer email address is stored for this order.',
   'already-sent': 'This email was already sent, or is being sent, for this subject.',
+  'no-mailbox': "No mailbox is set for this order's connection in this rule, so nothing was sent.",
+  'mailbox-off': "This rule is set not to send this email for this order's connection.",
 } as const satisfies Record<BuyerEmailSuppressionReason, string>;
 
 export type { BuyerEmailChannelKind };
 
 export interface BuyerEmailGateInput {
-  connectionConfig: ConnectionConfig | null | undefined;
   templateKey: BuyerEmailTemplate;
   buyerAddress: string | null | undefined;
   channelKind: BuyerEmailChannelKind;
 }
 
 export type BuyerEmailGateDecision =
-  | { decision: 'send'; fromAddress?: string; replyTo?: string }
+  | { decision: 'send' }
   | { decision: 'suppressed'; reason: BuyerEmailSuppressionReason };
 
 export function decideBuyerEmail(input: BuyerEmailGateInput): BuyerEmailGateDecision {
@@ -52,20 +56,8 @@ export function decideBuyerEmail(input: BuyerEmailGateInput): BuyerEmailGateDeci
   ) {
     return { decision: 'suppressed', reason: 'template-not-allowed-on-channel' };
   }
-  const config = readBuyerEmailsConfig(input.connectionConfig);
-  if (!config.enabled) {
-    return { decision: 'suppressed', reason: 'emails-off-for-connection' };
-  }
-  const template = config.templates[input.templateKey];
-  if (!template?.enabled) {
-    return { decision: 'suppressed', reason: 'template-not-enabled' };
-  }
   if (!input.buyerAddress || input.buyerAddress.trim() === '') {
     return { decision: 'suppressed', reason: 'no-buyer-address' };
   }
-  return {
-    decision: 'send',
-    ...(template.fromAddress ? { fromAddress: template.fromAddress } : {}),
-    ...(template.replyTo ? { replyTo: template.replyTo } : {}),
-  };
+  return { decision: 'send' };
 }

@@ -11,6 +11,7 @@ import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
+import type { PaymentMethod } from '../../domain/types/payment-method.types';
 import type { Order } from '../../domain/types/order.types';
 import type { OrderRecord, OrderSyncStatus } from '../../domain/entities/order-record.entity';
 import type { IncomingOrder } from '../../domain/types/incoming-order.types';
@@ -39,9 +40,14 @@ import type {
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import type {
   TopProductFilters,
   TopProductsResult,
@@ -190,6 +196,20 @@ export interface IOrderRecordService {
   ): Promise<ObservedSourcePaymentMethod[]>;
 
   /**
+   * Apply a new payment-map entry to the orders already waiting on it (#3775):
+   * every order of the connection carrying `sourcePaymentMethod` (compared
+   * normalised) that still reads `unknown` and has no courier label and no
+   * sales document gets `method`, plus the COD facts ingestion would have
+   * written. Returns how many orders were filled. Never touches an order the
+   * platform classified, and never re-fills an order already filled.
+   */
+  fillUnknownPaymentMethodForKey(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod
+  ): Promise<number>;
+
+  /**
    * How many orders carry at least one COUNTED OMS inert state (#2352/#2353)?
    *
    * The cross-context seam for the `Needs attention (N)` count on the
@@ -272,6 +292,18 @@ export interface IOrderRecordService {
    * `receivedAt` is only the evaluation clock.
    */
   notifyOrderReceived(record: OrderRecord, receivedAt: Date): Promise<void>;
+
+  /**
+   * Fire `order.paid` and `order.cancelled` (#4472) when an ingestion moved the
+   * order into either state: `previous` is the record read before the write,
+   * `record` the one after. Runs under the ingestion lock, so a re-poll that
+   * finds the order already paid or cancelled fires nothing. Best-effort.
+   */
+  notifyIngestionTransitions(
+    previous: OrderRecord | null,
+    record: OrderRecord,
+    now: Date
+  ): Promise<void>;
 
   /**
    * Fire the `order.document_issued` automation trigger (#3554) once the
@@ -476,6 +508,8 @@ export interface IOrderRecordService {
    * unknown order.
    */
   markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord>;
+  /** #3608 - set how many unread buyer-message threads an order has (written by the buyer-messages service). */
+  setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void>;
 
   /**
    * Mark or unmark this order as a present (#4368). Throws
@@ -556,6 +590,27 @@ export interface IOrderRecordService {
     filters: SalesAnalyticsFilters,
     includeBackfilledPreRollout?: boolean
   ): Promise<SalesAndChannelAnalytics>;
+
+  /**
+   * Zero-filled hourly revenue + order count over `[from, to)` (#4552), not
+   * broken down per connection but filtered by `sourceConnectionId` when given -
+   * the `granularity=hour` companion of the headline `trend`. Same population
+   * and current-era reporting currency as {@link getSalesAndChannelAnalytics}.
+   * Buckets are whole UTC hours, so in a half-hour offset zone (+05:30) the
+   * first bucket starts before local midnight. The caller bounds the range.
+   */
+  getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]>;
+
+  /**
+   * The Start page's order pipeline (#4552). A bound left out defaults to the
+   * current UTC day (`from` = today 00:00 UTC, `to` = `from` + 24 h; one bound
+   * given, the other is 24 h away). A caller that knows the operator's time
+   * zone passes the local day.
+   */
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now?: Date
+  ): Promise<OrderPipelineSummary>;
 
   /**
    * Products ranked by revenue or units for a date range, each carrying its

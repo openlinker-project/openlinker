@@ -31,10 +31,13 @@ const SPEC_MATRIX: Record<string, readonly boolean[]> = {
   'order.received': [false, false, false, true, true, false],
   'order.shipped': [false, false, false, true, false, false],
   'order.document_issued': [false, false, false, true, false, false],
+  'order.paid': [true, true, false, true, false, true],
+  'order.cancelled': [false, false, false, true, false, false],
+  'order.delivered': [false, false, false, true, false, false],
 };
 
 describe('automation legality matrix', () => {
-  it('should cover exactly the eleven triggers and six actions (66 cells)', () => {
+  it('should cover exactly the fourteen triggers and six actions (84 cells)', () => {
     expect(Object.keys(AUTOMATION_LEGAL_ACTIONS).sort()).toEqual([...AutomationTriggerValues].sort());
     let cells = 0;
     for (const trigger of AutomationTriggerValues) {
@@ -43,7 +46,7 @@ describe('automation legality matrix', () => {
       );
       cells += Object.keys(AUTOMATION_LEGAL_ACTIONS[trigger]).length;
     }
-    expect(cells).toBe(66);
+    expect(cells).toBe(84);
   });
 
   describe.each(AutomationTriggerValues)('trigger %s', (trigger) => {

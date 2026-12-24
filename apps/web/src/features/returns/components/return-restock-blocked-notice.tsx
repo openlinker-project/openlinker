@@ -48,6 +48,11 @@ interface ReturnRestockBlockedNoticeProps {
   sessionUserId: string | null;
   pending: boolean;
   onAttest: () => void;
+  /**
+   * Retry the restock after fixing the cause (#4624). Absent when a retry is not
+   * possible: an attempt is still in doubt, or the line restocks as components.
+   */
+  onRetry?: () => void;
 }
 
 function AttestedRow({
@@ -82,6 +87,7 @@ export function ReturnRestockBlockedNotice({
   sessionUserId,
   pending,
   onAttest,
+  onRetry,
 }: ReturnRestockBlockedNoticeProps): ReactElement | null {
   if (blocks.length === 0) {
     // Disjoint by construction: attesting flips the act out of the blocked set,
@@ -121,6 +127,7 @@ export function ReturnRestockBlockedNotice({
           key={group.connectionId ?? 'unknown'}
           lineSku={lineSku}
           onAttest={onAttest}
+          onRetry={onRetry}
           pending={pending}
         />
       ))}
@@ -134,6 +141,9 @@ interface BlockGroup {
   connectionName: string | null;
   quantity: number;
   sku: string | null;
+  /** The newest attempt's cause: the closed reason and the master's own words. */
+  reason: string;
+  detail: string | null;
 }
 
 function groupBlocksByConnection(blocks: ReturnRestockBlock[]): BlockGroup[] {
@@ -152,11 +162,15 @@ function groupBlocksByConnection(blocks: ReturnRestockBlock[]): BlockGroup[] {
         connectionName: block.connectionName,
         quantity: block.quantity,
         sku: block.sku,
+        reason: block.reason,
+        detail: block.detail,
       });
       continue;
     }
 
     existing.quantity += block.quantity;
+    existing.reason = block.reason;
+    existing.detail = block.detail ?? existing.detail;
     existing.connectionName = existing.connectionName ?? block.connectionName;
     existing.sku = existing.sku ?? block.sku;
   }
@@ -169,11 +183,13 @@ function RestockBlockedAlarm({
   lineSku,
   pending,
   onAttest,
+  onRetry,
 }: {
   group: BlockGroup;
   lineSku: string | null;
   pending: boolean;
   onAttest: () => void;
+  onRetry?: () => void;
 }): ReactElement {
   const [explainerOpen, setExplainerOpen] = useState(false);
   const copy = useMessages('returns').restockBlocked;
@@ -207,10 +223,25 @@ function RestockBlockedAlarm({
       <p className="returns-restock-blocked__body">
         <strong>{copy.title}</strong> {body}
       </p>
+      {/* #4624: the master's own refusal, verbatim, so a fixable cause (a
+          Shopify location without the variant) is named instead of implied. */}
+      <p className="returns-restock-blocked__cause">
+        {interpolate(copy.cause, { cause: group.detail ?? reasonCopy(copy.reasons, group.reason) })}
+      </p>
       <p className="returns-restock-blocked__remedy">{remedy}</p>
 
       <div className="returns-restock-blocked__actions">
-        <Button disabled={pending} onClick={onAttest} type="button">
+        {onRetry !== undefined ? (
+          <Button disabled={pending} onClick={onRetry} type="button">
+            {copy.retry}
+          </Button>
+        ) : null}
+        <Button
+          disabled={pending}
+          onClick={onAttest}
+          tone={onRetry !== undefined ? 'secondary' : undefined}
+          type="button"
+        >
           {copy.attest}
         </Button>
         {/* Absent, not disabled, when no connection resolved: a link that
@@ -247,4 +278,9 @@ function RestockBlockedAlarm({
       ) : null}
     </Alert>
   );
+}
+
+/** The copy for a closed block reason, falling back to the generic one for a reason this build does not know. */
+function reasonCopy(reasons: Record<string, string>, reason: string): string {
+  return reasons[reason] ?? reasons.unknown ?? reason;
 }

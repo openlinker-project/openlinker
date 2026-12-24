@@ -5,10 +5,11 @@
  * usually truncated name link: the large recognisable element did nothing and
  * the clickable one was a fragment. The chip is now the link.
  *
- * At rest it shows the connection name the operator chose (`e-box`) - plus a
- * `sandbox` tag for a sandbox connection, so it never reads the same as its
- * production twin - and the integration (`Shoper`, `Allegro (sandbox)`) slides
- * out to the right on hover or keyboard focus (#4232). A surface that already
+ * At rest it shows the connection name the operator chose (`e-box`) and the
+ * integration (`Shoper`) slides out to the right on hover or keyboard focus
+ * (#4232). It carries no sandbox mark (#4564): the environment belongs to the
+ * connection, so its own page shows it, and repeating it on every row of a list
+ * pushed the name off. A surface that already
  * prints the name beside the chip (the Insights health tables) passes
  * `lead="platform"` to keep the platform on the face instead.
  * The slide-out is absolutely positioned so the row never reflows, and on a
@@ -30,7 +31,6 @@ import { useContext, type FocusEvent, type PointerEvent, type ReactElement } fro
 import { Link, useLocation } from 'react-router-dom';
 import { resolveSessionSurface } from '../../../shared/auth/session-surface';
 import { SessionContext } from '../../../shared/auth/session-provider';
-import type { ConnectionEnvironment } from '../lib/connection-environment';
 import { resolveConnectionLinkTarget } from '../lib/connection-link-target';
 
 export interface ConnectionChipChannel {
@@ -43,13 +43,6 @@ export interface ConnectionChipChannel {
    * falls back to `label`. The full `label` stays in the tooltip and accessible name.
    */
   shortLabel?: string | null;
-  /**
-   * The connection's environment (`readConnectionEnvironment`). A sandbox
-   * connection says so on the face: the chip is what an operator scans, and a
-   * sandbox and a production connection of one platform share both the label
-   * and the dot hue.
-   */
-  environment?: ConnectionEnvironment | null;
 }
 
 export interface ConnectionChipProps {
@@ -152,20 +145,9 @@ export function ConnectionChip({
   const linked =
     !staticFace && !expanded && (to !== undefined ? !target.system && !target.loading && !unknown : target.linked);
 
-  // Only sandbox is marked: production is the norm, and a suffix on every
-  // production row would be noise that hides the one row that differs.
-  const sandbox = channel.environment === 'sandbox';
-  const platformLabel = channel.label || null;
-  const label =
-    platformLabel && sandbox
-      ? interpolate(copy.sandboxLabel, { platform: platformLabel })
-      : platformLabel;
-  const shortPlatform = channel.shortLabel || platformLabel;
-  const faceLabel = platformLabel
-    ? sandbox
-      ? interpolate(copy.sandboxFace, { platform: shortPlatform ?? platformLabel })
-      : shortPlatform
-    : null;
+  const label = channel.label || null;
+  const shortPlatform = channel.shortLabel || label;
+  const faceLabel = label ? shortPlatform : null;
 
   // System and an unresolved connection carry the resolver's own tooltip (the
   // latter its raw id, for a support ticket); otherwise name and full platform.
@@ -217,7 +199,6 @@ export function ConnectionChip({
       <span className="connection-chip__label" aria-busy={target.loading ? true : undefined}>
         {nameText}
       </span>
-      {sandbox ? <span className="connection-chip__env">{copy.sandboxTag}</span> : null}
     </span>
   ) : nameFirst ? (
     <>
@@ -226,17 +207,11 @@ export function ConnectionChip({
         <span className="connection-chip__label" aria-busy={target.loading ? true : undefined}>
           {nameText}
         </span>
-        {sandbox ? <span className="connection-chip__env">{copy.sandboxTag}</span> : null}
       </span>
       {/* The integration is always in the DOM - only its visibility is animated -
           so the link's text, and a screen reader's reading of it, never depend on hover. */}
       <span className="connection-chip__reveal">
-        <span className="connection-chip__name">
-          {/* Expanded, the face already carries the sandbox tag right beside it. */}
-          {sandbox && !expanded
-            ? interpolate(copy.sandboxLabel, { platform: shortPlatform ?? '' })
-            : shortPlatform}
-        </span>
+        <span className="connection-chip__name">{shortPlatform}</span>
         {chevron}
       </span>
     </>

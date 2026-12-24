@@ -47,6 +47,7 @@ function item(c: Partial<ReturnCounters>, declined = false): ReturnListItem {
     authorizedAt: null,
     declinedAt: declined ? '2026-08-01T00:00:00.000Z' : null,
     closedAt: null,
+    sourceCancelledAt: null,
     createdAt: '2026-08-01T00:00:00.000Z',
     updatedAt: '2026-08-01T00:00:00.000Z',
     counters: counters(c),
@@ -137,6 +138,16 @@ const CASES: ReadonlyArray<[string, ReturnListItem, ReturnStage]> = [
     'declined outranks a completed disposition',
     item({ quantityReceived: 5, quantityRestocked: 5 }, true),
     'declined',
+  ],
+  [
+    'the channel cancelled it and nothing arrived (#4624)',
+    { ...item({}), sourceCancelledAt: '2026-08-02T00:00:00.000Z' },
+    'cancelled',
+  ],
+  [
+    'goods that arrived after a cancellation are handled as goods',
+    { ...item({ quantityReceived: 5 }), sourceCancelledAt: '2026-08-02T00:00:00.000Z' },
+    'received_awaiting_disposition',
   ],
 ];
 

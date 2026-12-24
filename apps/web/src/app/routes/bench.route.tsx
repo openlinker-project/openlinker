@@ -60,7 +60,7 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const benchCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'packBench' },
+  crumb: { group: 'warehouse', page: 'packBench' },
 };
 
 export const benchRoute: RouteObject = {
@@ -80,5 +80,31 @@ export const benchRoute: RouteObject = {
       );
     }
     return { Component: BenchRouteComponent };
+  },
+};
+
+/**
+ * `/bench/returns` - receiving returned parcels at the bench (#4624 E3). The
+ * same screen as `/returns/receive`, inside the bench's own topbar, so a packer
+ * (who never gets the app shell) can receive returns too.
+ */
+export const benchReturnsRoute: RouteObject = {
+  path: '/bench/returns',
+  handle: { crumb: { group: 'warehouse', page: 'returnsReceive' } } satisfies RouteCrumbHandle,
+  lazy: async () => {
+    const [{ ReturnReceivePage }, { BenchAppLayout }] = await Promise.all([
+      import('../../pages/returns/return-receive-page'),
+      import('../layouts/bench-app-layout'),
+    ]);
+    function BenchReturnsRouteComponent(): ReactElement {
+      return (
+        <BenchAppLayout>
+          <div className="bench-returns">
+            <ReturnReceivePage />
+          </div>
+        </BenchAppLayout>
+      );
+    }
+    return { Component: BenchReturnsRouteComponent };
   },
 };

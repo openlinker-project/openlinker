@@ -55,9 +55,18 @@
  * @implements {IReturnAuthorizeService}
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { ORDER_CHANGE_SERVICE_TOKEN, type IOrderChangeService } from '@openlinker/core/orders';
+import {
+  ORDER_CHANGE_SERVICE_TOKEN,
+  isReturnAuthorizer,
+  type IOrderChangeService,
+  type OrderSourcePort,
+  type ReturnAuthorizer,
+} from '@openlinker/core/orders';
+import { INTEGRATIONS_SERVICE_TOKEN, type IIntegrationsService } from '@openlinker/core/integrations';
 import { Logger } from '@openlinker/shared/logging';
+import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import { ReturnAuthorizeRefusedError } from '../../domain/exceptions/return-authorize-refused.error';
+import { ReturnAuthorizeRejectedBySourceError } from '../../domain/exceptions/return-authorize-rejected-by-source.error';
 import { ReturnNotAttributedError } from '../../domain/exceptions/return-not-attributed.error';
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
 import type { ReturnDownstreamTrigger } from '../../domain/types/return-trigger.types';
@@ -85,7 +94,9 @@ export class ReturnAuthorizeService implements IReturnAuthorizeService {
     @Inject(RETURNS_SERVICE_TOKEN)
     private readonly returns: IReturnsService,
     @Inject(ORDER_CHANGE_SERVICE_TOKEN)
-    private readonly orderChanges: IOrderChangeService
+    private readonly orderChanges: IOrderChangeService,
+    @Inject(INTEGRATIONS_SERVICE_TOKEN)
+    private readonly integrationsService: IIntegrationsService
   ) {}
 
   async authorize(input: AuthorizeReturnInput): Promise<AuthorizeReturnResult> {
@@ -95,11 +106,9 @@ export class ReturnAuthorizeService implements IReturnAuthorizeService {
     );
 
     if (record.origin !== 'operator_authored') {
-      this.logger.warn(
-        `Refusing to authorize return ${record.id}: it was ingested from connection ` +
-          `${record.sourceConnectionId}, which already decided it`
-      );
-      throw new ReturnAuthorizeRefusedError(record.id, 'source-ingested');
+      // #4624: a source that lets the seller approve a request (Shopify
+      // REQUESTED) is asked; one that does not keeps the decision.
+      return this.authorizeAtSource(record, input);
     }
 
     // The guard is what makes this non-null. Re-asserted rather than `!`-ed: if a
@@ -172,5 +181,101 @@ export class ReturnAuthorizeService implements IReturnAuthorizeService {
     );
 
     return { outcome: 'authorized', changeId: change.id, authorizedAt };
+  }
+
+  /**
+   * Approve a source-ingested return at its source (#4624). The approval is the
+   * operator's act through OpenLinker, so `authorizedAt` takes OpenLinker's
+   * clock, as for an operator-authored return. Asking twice is safe: the source
+   * answers an already-approved return as a success.
+   */
+  private async authorizeAtSource(
+    record: ReturnRecord,
+    input: AuthorizeReturnInput
+  ): Promise<AuthorizeReturnResult> {
+    const internalOrderId = record.internalOrderId;
+    if (internalOrderId === null) {
+      throw new ReturnNotAttributedError(record.id, RETURN_AUTHORIZE_TRIGGER);
+    }
+
+    if (record.authorizedAt !== null) {
+      const previous = await this.orderChanges.findLatestByTarget(
+        internalOrderId,
+        record.id,
+        RETURN_AUTHORIZE_KIND
+      );
+      return {
+        outcome: 'already-authorized',
+        changeId: previous?.id ?? null,
+        authorizedAt: record.authorizedAt,
+      };
+    }
+
+    const externalReturnId = record.externalReturnId?.trim() ?? '';
+    const authorizer = externalReturnId === '' ? null : await this.resolveAuthorizer(record);
+    if (authorizer === null) {
+      this.logger.warn(
+        `Refusing to authorize return ${record.id}: connection ${record.sourceConnectionId} ` +
+          `publishes no way to approve it, so the source decides it`
+      );
+      throw new ReturnAuthorizeRefusedError(record.id, 'source-ingested');
+    }
+
+    const { change } = await this.orderChanges.openOrReuse({
+      internalOrderId,
+      kind: RETURN_AUTHORIZE_KIND,
+      targetRef: record.id,
+      payload: null,
+      requestedBy: input.actorUserId,
+      requestedAt: new Date(),
+    });
+
+    try {
+      await authorizer.authorizeReturn({ externalReturnId });
+    } catch (error) {
+      if (error instanceof ReturnAuthorizeRejectedBySourceError) {
+        await this.orderChanges.decline(change.id, error.reason);
+        this.logger.warn(
+          `Source refused to approve return ${record.id} (change ${change.id}): ${error.reason}`
+        );
+        throw new ReturnAuthorizeRefusedError(record.id, 'source-refused', error.reason);
+      }
+      this.logger.error(
+        `Approving return ${record.id} at source ${record.sourceConnectionId} failed in doubt ` +
+          `(change ${change.id}): ${(error as Error).message}`,
+        (error as Error).stack
+      );
+      throw error;
+    }
+
+    const authorizedAt = new Date();
+    await this.orderChanges.confirm(change.id, `source:${record.sourceConnectionId}`);
+    if (await this.orderChanges.claimApplied(change.id)) {
+      await this.repository.claimAuthorizedAt(record.id, authorizedAt);
+    }
+    this.logger.log(
+      `Return ${record.id} approved at source ${record.sourceConnectionId} by ` +
+        `${input.actorUserId ?? 'system'} (change ${change.id})`
+    );
+    return { outcome: 'authorized', changeId: change.id, authorizedAt };
+  }
+
+  /** The source's adapter narrowed to `ReturnAuthorizer`, or null when it has none. */
+  private async resolveAuthorizer(
+    record: ReturnRecord
+  ): Promise<(OrderSourcePort & ReturnAuthorizer) | null> {
+    try {
+      const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
+        record.sourceConnectionId,
+        'OrderSource'
+      );
+      return isReturnAuthorizer(adapter) ? adapter : null;
+    } catch (error) {
+      this.logger.warn(
+        `Cannot authorize return ${record.id}: no OrderSource adapter for connection ` +
+          `${record.sourceConnectionId}: ${(error as Error).message}`
+      );
+      return null;
+    }
   }
 }

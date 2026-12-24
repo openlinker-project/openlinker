@@ -58,9 +58,11 @@ export class PrestashopOlModuleException extends Error {
     public readonly idCart: number,
     public readonly status: number,
     public readonly reason?: string,
+    /** What `idCart` names: a cart for the cart/order endpoints, a customer thread for buyer replies. */
+    public readonly subject: 'idCart' | 'idCustomerThread' = 'idCart',
   ) {
     super(
-      `OpenLinker module call failed for connection=${connectionId} idCart=${idCart}: ` +
+      `OpenLinker module call failed for connection=${connectionId} ${subject}=${idCart}: ` +
         `HTTP ${status}` +
         (reason ? ` (reason: ${reason})` : ''),
     );

@@ -78,7 +78,12 @@ import { ReturnCorrectionProposalService } from './application/services/return-c
 import { ReturnDeclineService } from './application/services/return-decline.service';
 import { ReturnCustodyService } from './application/services/return-custody.service';
 import { ReturnGiftDecisionService } from './application/services/return-gift-decision.service';
+import { ReturnPhotoService } from './application/services/return-photo.service';
+import { ReturnLinePhotoOrmEntity } from './infrastructure/persistence/entities/return-line-photo.orm-entity';
+import { ReturnPhotoRepository } from './infrastructure/persistence/repositories/return-photo.repository';
 import { ReturnRefundService } from './application/services/return-refund.service';
+import { ReturnComplaintService } from './application/services/return-complaint.service';
+import { ReturnExchangeService } from './application/services/return-exchange.service';
 import { ReturnsService } from './application/services/returns.service';
 import { ReturnOrmEntity } from './infrastructure/persistence/entities/return.orm-entity';
 import { ReturnLineOrmEntity } from './infrastructure/persistence/entities/return-line.orm-entity';
@@ -92,6 +97,8 @@ import {
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURN_DECLINE_SERVICE_TOKEN,
   RETURN_REFUND_SERVICE_TOKEN,
+  RETURN_COMPLAINT_SERVICE_TOKEN,
+  RETURN_EXCHANGE_SERVICE_TOKEN,
   RETURN_INGESTION_SERVICE_TOKEN,
   RETURN_REATTRIBUTION_SERVICE_TOKEN,
   RETURN_REPOSITORY_TOKEN,
@@ -99,6 +106,8 @@ import {
   RETURNS_SERVICE_TOKEN,
   RETURN_GIFT_DECISION_REPOSITORY_TOKEN,
   RETURN_GIFT_DECISION_SERVICE_TOKEN,
+  RETURN_PHOTO_REPOSITORY_TOKEN,
+  RETURN_PHOTO_SERVICE_TOKEN,
 } from './returns.tokens';
 
 import { AutomationModule } from '@openlinker/core/automation';
@@ -110,6 +119,7 @@ import { AutomationModule } from '@openlinker/core/automation';
       ReturnLineOrmEntity,
       ReturnLineEventOrmEntity,
       ReturnGiftDecisionOrmEntity,
+      ReturnLinePhotoOrmEntity,
     ]),
     // #2328 order attribution: `IIdentifierMappingService.getInternalId`.
     // Acyclic — IdentifierMappingModule does not import ReturnsModule.
@@ -159,6 +169,10 @@ import { AutomationModule } from '@openlinker/core/automation';
     },
     ReturnGiftDecisionService,
     { provide: RETURN_GIFT_DECISION_SERVICE_TOKEN, useExisting: ReturnGiftDecisionService },
+    ReturnPhotoRepository,
+    { provide: RETURN_PHOTO_REPOSITORY_TOKEN, useExisting: ReturnPhotoRepository },
+    ReturnPhotoService,
+    { provide: RETURN_PHOTO_SERVICE_TOKEN, useExisting: ReturnPhotoService },
     ReturnRepository,
     { provide: RETURN_REPOSITORY_TOKEN, useExisting: ReturnRepository },
     ReturnsService,
@@ -185,6 +199,12 @@ import { AutomationModule } from '@openlinker/core/automation';
     // of this graph and the `returns -> orders` edge one-way.
     ReturnRefundService,
     { provide: RETURN_REFUND_SERVICE_TOKEN, useExisting: ReturnRefundService },
+    ReturnComplaintService,
+    { provide: RETURN_COMPLAINT_SERVICE_TOKEN, useExisting: ReturnComplaintService },
+    // #4624 E5 the exchange. Adds NO module edge: products, integrations and the
+    // retry classifiers are already imported; the order read is passed by the caller.
+    ReturnExchangeService,
+    { provide: RETURN_EXCHANGE_SERVICE_TOKEN, useExisting: ReturnExchangeService },
     // #2372 the authorize WRITE. Adds NO module edge: it reaches only the
     // repository, `IReturnsService` and `IOrderChangeService`, all already imported
     // above — and it resolves no adapter at all, because an operator-authored
@@ -203,6 +223,7 @@ import { AutomationModule } from '@openlinker/core/automation';
   ],
   exports: [
     RETURN_GIFT_DECISION_SERVICE_TOKEN,
+    RETURN_PHOTO_SERVICE_TOKEN,
     RETURN_REPOSITORY_TOKEN,
     RETURNS_SERVICE_TOKEN,
     RETURN_INGESTION_SERVICE_TOKEN,
@@ -210,6 +231,8 @@ import { AutomationModule } from '@openlinker/core/automation';
     RETURN_DECLINE_SERVICE_TOKEN,
     RETURN_REATTRIBUTION_SERVICE_TOKEN,
     RETURN_CUSTODY_SERVICE_TOKEN,
+    RETURN_COMPLAINT_SERVICE_TOKEN,
+    RETURN_EXCHANGE_SERVICE_TOKEN,
     RETURN_REFUND_SERVICE_TOKEN,
     RETURN_AUTHORIZE_SERVICE_TOKEN,
     RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN,

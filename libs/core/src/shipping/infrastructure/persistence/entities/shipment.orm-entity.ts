@@ -219,6 +219,10 @@ export class ShipmentOrmEntity {
   @Column({ type: 'text', nullable: true })
   providerCode!: string | null;
 
+  // The carrier's per-field rejection reasons (#4462) - see the domain entity.
+  @Column({ type: 'jsonb', nullable: true })
+  providerFieldErrors!: Record<string, string[]> | null;
+
   // Source-relay claim marker for the waybill (#1947) — see the domain entity
   // for why this is a dedicated column and not inferred from `trackingNumber`.
   // Claimed conditionally (`WHERE waybill_relayed_at IS NULL`), so it is the
@@ -296,6 +300,21 @@ export class ShipmentOrmEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   deliveredRelayLastFailureAt!: Date | null;
+
+  // Why this label was added after the order's first one (#4467); NULL for an
+  // ordinary label. Plain varchar, not a PG enum: the harness builds schema by
+  // `synchronize`, and `toDomain` narrows an unknown value to NULL.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  labelReason!: string | null;
+
+  // The shipment a replacement took over from (#4467). By value, no FK.
+  @Column({ type: 'text', nullable: true })
+  replacesShipmentId!: string | null;
+
+  // When a replacement took over from this label while the carrier refused to
+  // cancel it (#4467). Plain `timestamp`, like every timestamp on this table.
+  @Column({ type: 'timestamp', nullable: true })
+  supersededAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

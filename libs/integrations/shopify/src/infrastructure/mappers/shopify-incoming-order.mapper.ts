@@ -43,6 +43,7 @@ import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
   readSourceBuyerTaxId,
+  resolveSourcePaymentMethod,
   toCodToCollect,
 } from '@openlinker/core/orders';
 
@@ -56,6 +57,15 @@ import type {
   ShopifyTaxLine,
 } from '../../domain/types/shopify-api.types';
 import { parseShopifyAmount } from './shopify-product.mapper';
+import { PICKUP_POINT_NOTE_PREFIX } from './shopify-order-input.mapper';
+
+function withoutPickupPointLine(note: string | null | undefined): string | null | undefined {
+  if (typeof note !== 'string') return note;
+  return note
+    .split('\n')
+    .filter((line) => !line.trim().startsWith(PICKUP_POINT_NOTE_PREFIX))
+    .join('\n');
+}
 
 function nonEmpty(raw: string | null | undefined): string | undefined {
   return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : undefined;
@@ -111,9 +121,52 @@ export function mapShopifyOrderStatus(order: ShopifyOrder): string {
 }
 
 /** Gateway names compare trimmed and case-insensitively, so "cash on delivery" matches the built-in. */
+function matchesGatewayName(name: string, builtIn: string, extra: readonly string[] | undefined): boolean {
+  const wanted = new Set([builtIn, ...(extra ?? [])].map((n) => n.trim().toLowerCase()));
+  return wanted.has(name.trim().toLowerCase());
+}
+
 function matchesGateway(order: ShopifyOrder, builtIn: string, extra: readonly string[] | undefined): boolean {
-  const wanted = new Set([builtIn, ...(extra ?? [])].map((name) => name.trim().toLowerCase()));
-  return order.paymentGatewayNames.some((name) => wanted.has(name.trim().toLowerCase()));
+  return order.paymentGatewayNames.some((name) => matchesGatewayName(name, builtIn, extra));
+}
+
+/**
+ * What one gateway name means (#3774): Shopify's built-in manual methods plus
+ * the names the connection's `codGatewayNames` / `bankDepositGatewayNames` add,
+ * `unknown` for every other name.
+ */
+export function classifyShopifyGatewayName(
+  name: string,
+  gateways?: ShopifyPaymentGatewayNames,
+): PaymentMethod {
+  if (matchesGatewayName(name, SHOPIFY_COD_GATEWAY, gateways?.cod)) {
+    return PAYMENT_METHOD.CashOnDelivery;
+  }
+  if (matchesGatewayName(name, SHOPIFY_BANK_DEPOSIT_GATEWAY, gateways?.bankDeposit)) {
+    return PAYMENT_METHOD.BankTransfer;
+  }
+  return PAYMENT_METHOD.Unknown;
+}
+
+/**
+ * The connection's gateway names with the operator's payment map (#3774) folded
+ * in: a gateway mapped to cash on delivery or bank transfer is then read exactly
+ * like one listed in `codGatewayNames` / `bankDepositGatewayNames`, so its payment
+ * status and COD amount follow the same rules.
+ */
+function withPaymentMethodMap(
+  gateways: ShopifyPaymentGatewayNames | undefined,
+  map: ReadonlyMap<string, PaymentMethod> | undefined,
+): ShopifyPaymentGatewayNames | undefined {
+  if (map === undefined || map.size === 0) {
+    return gateways;
+  }
+  const mapped = (method: PaymentMethod): string[] =>
+    [...map.entries()].filter(([, m]) => m === method).map(([key]) => key);
+  return {
+    cod: [...(gateways?.cod ?? []), ...mapped(PAYMENT_METHOD.CashOnDelivery)],
+    bankDeposit: [...(gateways?.bankDeposit ?? []), ...mapped(PAYMENT_METHOD.BankTransfer)],
+  };
 }
 
 function isCod(order: ShopifyOrder, gateways: ShopifyPaymentGatewayNames | undefined): boolean {
@@ -256,6 +309,8 @@ export interface ShopifyIncomingOrderContext {
   readonly adminOrderUrl: string;
   /** Payment method names the connection adds to the built-in ones. */
   readonly paymentGateways?: ShopifyPaymentGatewayNames;
+  /** The operator's payment map (#3774), keyed by normalised gateway name. */
+  readonly paymentMethodMap?: ReadonlyMap<string, PaymentMethod>;
 }
 
 export function mapShopifyOrderToIncoming(
@@ -265,7 +320,8 @@ export function mapShopifyOrderToIncoming(
   const currency = order.currentTotalPriceSet.shopMoney.currencyCode ?? order.currencyCode;
   const total = amount(order.currentTotalPriceSet.shopMoney.amount);
   const shipping = amount(order.currentShippingPriceSet.shopMoney.amount);
-  const paymentStatus = mapShopifyPaymentStatus(order, ctx.paymentGateways);
+  const gateways = withPaymentMethodMap(ctx.paymentGateways, ctx.paymentMethodMap);
+  const paymentStatus = mapShopifyPaymentStatus(order, gateways);
   const taxId = buyerTaxId(order);
   // The tax id belongs to the invoicing party; with no billing address it rides
   // on the shipping one so the fact is not lost.
@@ -274,9 +330,17 @@ export function mapShopifyOrderToIncoming(
   const shippingLine = order.shippingLines.nodes[0];
   const shippingTaxRate = shippingRateAcross(order.shippingLines.nodes);
   const email = nonEmpty(order.email);
-  const codToCollect = isCod(order, ctx.paymentGateways) ? toCodToCollect(total, currency) : undefined;
+  const codToCollect = isCod(order, gateways) ? toCodToCollect(total, currency) : undefined;
   const gateway = nonEmpty(order.paymentGatewayNames[0]);
-  const unrecognisedGateway = unrecognisedUnpaidGateway(order, ctx.paymentGateways);
+  // A gateway the operator mapped to `online` is resolved here; COD and transfer
+  // were already folded into `gateways` above.
+  const { method: paymentMethod } = resolveSourcePaymentMethod({
+    platformMethod: mapShopifyPaymentMethod(order, gateways),
+    sourcePaymentMethod: gateway,
+    map: ctx.paymentMethodMap ?? new Map<string, PaymentMethod>(),
+  });
+  const unrecognisedGateway =
+    paymentMethod === PAYMENT_METHOD.Unknown ? unrecognisedUnpaidGateway(order, gateways) : undefined;
   const placedAt = order.processedAt ?? order.createdAt;
 
   return {
@@ -288,7 +352,7 @@ export function mapShopifyOrderToIncoming(
       : {}),
     status: mapShopifyOrderStatus(order),
     ...(paymentStatus === undefined ? {} : { paymentStatus }),
-    paymentMethod: mapShopifyPaymentMethod(order, ctx.paymentGateways),
+    paymentMethod,
     ...(gateway === undefined ? {} : { sourcePaymentMethod: gateway }),
     ...(order.customer === null ? {} : { customerExternalId: fromShopifyGid(order.customer.id) }),
     ...(email === undefined ? {} : { customerEmail: email }),
@@ -317,7 +381,9 @@ export function mapShopifyOrderToIncoming(
         }),
     // `note` is part of the complete order resource, so an empty one is the
     // buyer leaving none, not the field being unreadable.
-    buyerNote: nonEmpty(order.note) ?? null,
+    // The `Pickup point:` line is OpenLinker's own (written when it created
+    // the order in this shop), never the buyer's words (#3608).
+    buyerNote: nonEmpty(withoutPickupPointLine(order.note)) ?? null,
     ...(codToCollect === undefined ? {} : { codToCollect }),
     placedAt,
     createdAt: order.createdAt,

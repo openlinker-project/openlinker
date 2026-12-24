@@ -18,8 +18,8 @@ import {
   useNavigate,
   type RouteObject,
 } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
-import { AppShell } from './app-shell';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activeNavTarget, AppShell } from './app-shell';
 import type { RouteCrumbHandle } from './nav-registry.types';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { SessionProvider } from '../shared/auth/session-provider';
@@ -29,20 +29,19 @@ import { ApiClientProvider } from './api/api-client-provider';
 import type { ApiClient } from './api/api-client';
 import { ThemeProvider } from '../shared/theme/theme-provider';
 import { LocaleProvider } from '../shared/i18n';
-import {
-  createAuthenticatedSessionAdapter,
-  createMockApiClient,
-} from '../test/test-utils';
+import { createAuthenticatedSessionAdapter, createMockApiClient } from '../test/test-utils';
 
 const captureDemoEvent = vi.fn();
 vi.mock('../features/demo', async (): Promise<object> => {
   const actual = await vi.importActual<object>('../features/demo');
-
-  return { ...actual, captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args) };
+  return {
+    ...actual,
+    captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+  };
 });
 
-// These tests cover the AI surfaces as they render once the assistant launches;
-// the withheld default has its own cases (#4549).
+// These tests cover the AI entries as they render once the assistant launches;
+// the withheld default is covered in nav-registry.test.ts (#4549).
 beforeEach(() => {
   vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
 });
@@ -59,10 +58,10 @@ interface RenderShellOptions {
 const PAGE_CONTENT = <div data-testid="page-content">Page content</div>;
 
 const dashboardCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', title: 'Dashboard' },
+  crumb: { group: 'start', title: 'Dashboard' },
 };
 const connectionsCrumb: RouteCrumbHandle = {
-  crumb: { group: 'platform', page: 'connections' },
+  crumb: { group: 'administration', page: 'connections' },
 };
 
 function ShellLayout({ children }: { children: ReactNode }): ReactElement {
@@ -119,7 +118,7 @@ function renderShell({
           </ToastProvider>
         </SessionProvider>
       </LocaleProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
 }
 
@@ -131,6 +130,28 @@ function getDrawer(): HTMLDialogElement {
   return drawer;
 }
 
+describe('activeNavTarget', () => {
+  it('should light the longest parent, and an end entry only on its own path', () => {
+    const targets = [
+      { to: '/' },
+      { to: '/orders' },
+      { to: '/orders/failed' },
+      { to: '/plugin', end: true },
+    ];
+    expect(activeNavTarget('/orders/123', targets)).toBe('/orders');
+    expect(activeNavTarget('/orders/failed', targets)).toBe('/orders/failed');
+    expect(activeNavTarget('/plugin', targets)).toBe('/plugin');
+    expect(activeNavTarget('/plugin/sub', targets)).toBeUndefined();
+    expect(activeNavTarget('/', targets)).toBe('/');
+  });
+
+  it('should light Bundles, not Products, on a bundle detail page (#4559)', () => {
+    const targets = [{ to: '/products' }, { to: '/products/bundles' }];
+    expect(activeNavTarget('/products/bundles/123', targets)).toBe('/products/bundles');
+    expect(activeNavTarget('/products/123', targets)).toBe('/products');
+  });
+});
+
 describe('AppShell', () => {
   afterEach(() => {
     cleanup();
@@ -138,23 +159,28 @@ describe('AppShell', () => {
     window.localStorage.clear();
   });
 
-  it('renders the three live nav groups and no Planned footer (#2364)', () => {
+  it('renders the variant-F group headings and no Planned footer (#4551, #2364)', () => {
     renderShell({ pathname: '/' });
 
     const primary = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(primary).getByText('Operations')).toBeInTheDocument();
-    expect(within(primary).getByText('Diagnostics')).toBeInTheDocument();
-    expect(within(primary).getByText('Platform')).toBeInTheDocument();
+    for (const heading of ['Sales', 'Catalog', 'Warehouse & shipping', 'Administration']) {
+      expect(within(primary).getByText(heading)).toBeInTheDocument();
+    }
+    // The top block carries no heading of its own.
+    expect(within(primary).queryByText('Start', { selector: '.shell-nav__label-text' })).toBeNull();
     // `Automations` was the group's only item; promoting it emptied the group,
     // and an empty group heading is worse than no group.
     expect(within(primary).queryByText('Planned')).toBeNull();
 
-    expect(within(primary).getByText('Sync progress').closest('a')).toHaveAttribute('href', '/cursors');
+    expect(within(primary).getByText('Sync progress').closest('a')).toHaveAttribute(
+      'href',
+      '/cursors'
+    );
 
     expect(within(primary).queryByText('Add connection')).toBeNull();
   });
 
-  it('links Automations into Operations rather than disabling it (#2364)', async () => {
+  it('links Automations to its rules page rather than disabling it (#2364)', async () => {
     renderShell({ pathname: '/' });
 
     const primary = screen.getByRole('navigation', { name: 'Primary' });
@@ -190,21 +216,20 @@ describe('AppShell', () => {
     await screen.findAllByText('viewer');
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primary).queryByText('Automations')).toBeNull();
-    // The rest of Operations is untouched — the gate is per-item, not per-group.
+    // The rest of the menu is untouched - the gate is per-item, not per-group.
     expect(within(primary).getByText('Orders')).toBeInTheDocument();
-    expect(within(primary).getByText('Operations')).toBeInTheDocument();
+    expect(within(primary).getByText('Sales')).toBeInTheDocument();
   });
 
-  it('renders the AI group with a Prompt templates link for admin sessions (#377)', async () => {
+  it('lists Prompt templates under Settings for admin sessions (#377)', async () => {
     renderShell({ pathname: '/' });
     const primary = screen.getByRole('navigation', { name: 'Primary' });
-    // AI group renders only once the session resolves to admin, so use `find`.
+    // Admin areas render only once the session resolves to admin, so use `find`.
     const promptTemplates = await within(primary).findByText('Prompt templates');
-    expect(within(primary).getByText('AI')).toBeInTheDocument();
     expect(promptTemplates.closest('a')).toHaveAttribute('href', '/ai/prompt-templates');
   });
 
-  it('hides the AI nav group from non-admin sessions (#377)', async () => {
+  it('hides the AI entries from non-admin sessions (#377)', async () => {
     const viewerAdapter = createAuthenticatedSessionAdapter({
       id: 'u2',
       username: 'viewer',
@@ -220,11 +245,11 @@ describe('AppShell', () => {
     // meaningful.
     await screen.findAllByText('viewer');
     const primary = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(primary).queryByText('AI')).toBeNull();
     expect(within(primary).queryByText('Prompt templates')).toBeNull();
+    expect(within(primary).queryByText('Provider settings')).toBeNull();
   });
 
-  it('locks AI and Administration for a non-admin in demo mode (#1379)', async () => {
+  it('locks the admin areas for a non-admin in demo mode (#1379)', async () => {
     const viewerAdapter = createAuthenticatedSessionAdapter({
       id: 'u2',
       username: 'viewer',
@@ -250,16 +275,16 @@ describe('AppShell', () => {
     // A lock glyph reads the state at a glance (no hover required).
     expect(usersLink?.querySelector('.shell-nav__link-lock')).not.toBeNull();
 
-    // AI group is locked the same way — its item is present but not a link.
+    // The AI entries are locked the same way - present but not links.
     const promptTemplates = within(primary).getByText('Prompt templates');
     expect(promptTemplates.closest('a')).toBeNull();
     expect(promptTemplates.closest('.shell-nav__link')).toHaveAttribute(
       'title',
-      navDemoRestrictedMessage(),
+      navDemoRestrictedMessage()
     );
   });
 
-  it('keeps AI and Administration live for an admin in demo mode (#1379)', async () => {
+  it('keeps the admin areas live for an admin in demo mode (#1379)', async () => {
     const demoApiClient = createMockApiClient({
       system: { getConfig: vi.fn().mockResolvedValue({ demoMode: true }) },
     });
@@ -337,6 +362,29 @@ describe('AppShell', () => {
     expect(within(primary).queryByText('Integrations')).toBeNull();
   });
 
+  it('should mark Bundles, not Products, active on a bundles page (#4559)', () => {
+    renderShell({ pathname: '/products/bundles/new' });
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    const bundles = within(primary).getByText('Bundles').closest('a');
+    const products = within(primary).getByText('Products').closest('a');
+    expect(bundles).toHaveAttribute('href', '/products/bundles');
+    expect(bundles).toHaveClass('shell-nav__link--active');
+    expect(products).toHaveAttribute('href', '/products');
+    expect(products).not.toHaveClass('shell-nav__link--active');
+    expect(products).not.toHaveAttribute('aria-current');
+  });
+
+  it('should keep Products active on a product page (#4559)', () => {
+    renderShell({ pathname: '/products/p-1' });
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(primary).getByText('Products').closest('a')).toHaveClass(
+      'shell-nav__link--active'
+    );
+    expect(within(primary).getByText('Bundles').closest('a')).not.toHaveClass(
+      'shell-nav__link--active'
+    );
+  });
+
   it('does not render any "Live" pill on live nav items', () => {
     renderShell({ pathname: '/' });
     const primary = screen.getByRole('navigation', { name: 'Primary' });
@@ -346,7 +394,7 @@ describe('AppShell', () => {
   it('shows a breadcrumb reflecting the current route', () => {
     renderShell({ pathname: '/connections' });
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumbs).getByText('Platform')).toBeInTheDocument();
+    expect(within(crumbs).getByText('Administration')).toBeInTheDocument();
     expect(within(crumbs).getByText('Connections')).toBeInTheDocument();
   });
 
@@ -469,7 +517,10 @@ describe('AppShell', () => {
     await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
 
     const language = await screen.findByRole('listbox', { name: 'Language' });
-    expect(within(language).getByRole('option', { name: /English/ })).toHaveAttribute('aria-selected', 'true');
+    expect(within(language).getByRole('option', { name: /English/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     // First section of the menu, above the appearance panel's row.
     const appearance = screen.getByRole('menuitem', { name: /^Appearance/ });
     expect(
@@ -495,7 +546,7 @@ describe('AppShell', () => {
     expect(await within(mobileNav).findByText('Orders')).toBeInTheDocument();
   });
 
-  it('closes the drawer when the Close button is clicked', () => {
+  it('closes the drawer when the Close button is clicked', async () => {
     renderShell({ pathname: '/' });
 
     const drawer = getDrawer();
@@ -503,10 +554,26 @@ describe('AppShell', () => {
     expect(drawer.open).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
-    expect(drawer.open).toBe(false);
+    // The drawer stays open while it slides out (#4554), then closes.
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
   });
 
-  it('should close the drawer when the backdrop is pressed and released', () => {
+  it('should close the drawer with the same exit when Escape is pressed', async () => {
+    renderShell({ pathname: '/' });
+
+    const drawer = getDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    const cancel = new Event('cancel', { cancelable: true });
+    fireEvent(drawer, cancel);
+
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
+  });
+
+  it('should close the drawer when the backdrop is pressed and released', async () => {
     renderShell({ pathname: '/' });
     const drawer = getDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
@@ -515,7 +582,8 @@ describe('AppShell', () => {
     fireEvent.pointerDown(drawer, { clientX: 9999, clientY: 9999 });
     fireEvent.click(drawer, { clientX: 9999, clientY: 9999 });
 
-    expect(drawer.open).toBe(false);
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
   });
 
   it('should keep the drawer open when a click lands inside the panel', () => {
@@ -566,7 +634,7 @@ describe('AppShell', () => {
     expect(wrapper).not.toHaveAttribute('data-scroll-up');
   });
 
-  it('closes the drawer when the route changes externally', () => {
+  it('closes the drawer when the route changes externally', async () => {
     function Redirector({ to }: { to: string }): ReactElement {
       const navigate = useNavigate();
       return (
@@ -601,7 +669,7 @@ describe('AppShell', () => {
           ],
         },
       ],
-      { initialEntries: ['/'] },
+      { initialEntries: ['/'] }
     );
 
     render(
@@ -617,7 +685,7 @@ describe('AppShell', () => {
             </ToastProvider>
           </SessionProvider>
         </LocaleProvider>
-      </ThemeProvider>,
+      </ThemeProvider>
     );
 
     const drawer = getDrawer();
@@ -628,7 +696,182 @@ describe('AppShell', () => {
       fireEvent.click(screen.getByTestId('go'));
     });
 
-    expect(drawer.open).toBe(false);
+    await waitFor(() => expect(drawer.open).toBe(false));
+  });
+
+  describe('variant F submenus and pins (#4551)', () => {
+    function attentionApi(): ApiClient {
+      return createMockApiClient({
+        orders: {
+          list: vi.fn().mockResolvedValue({ items: [], total: 37, limit: 1, offset: 0 }),
+          statusSummary: vi.fn().mockResolvedValue({
+            total: 40,
+            awaitingMapping: 3,
+            needsAttention: 0,
+            synced: 37,
+            awaitingDispatch: 0,
+          }),
+          slaSummary: vi
+            .fn()
+            .mockResolvedValue({ total: 40, onTrack: 37, atRisk: 2, overdue: 1, none: 0 }),
+        },
+      });
+    }
+
+    function primaryNav(): HTMLElement {
+      return screen.getByRole('navigation', { name: 'Primary' });
+    }
+
+    // Queried afresh each time: the section moves once the session resolves
+    // and the top block appears above it.
+    function pinnedSection(): HTMLElement {
+      const section = within(primaryNav()).getByText('Pinned').closest('section');
+      if (!section) throw new Error('pinned section not found');
+      return section;
+    }
+
+    it('should navigate and open the submenu when the parent name is clicked', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      const toggle = await within(primaryNav()).findByRole('button', { name: 'Expand: Orders' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      const name = toggle.previousElementSibling as HTMLElement;
+      expect(name).toHaveAttribute('href', '/orders');
+      await user.click(name);
+
+      expect(
+        within(primaryNav()).getByRole('button', { name: 'Collapse: Orders' })
+      ).toHaveAttribute('aria-expanded', 'true');
+      expect(name).toHaveAttribute('aria-current', 'page');
+      expect(name).toHaveClass('shell-nav__link--active');
+    });
+
+    it('should toggle the submenu from the chevron without navigating', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      const toggle = await within(primaryNav()).findByRole('button', { name: 'Expand: Orders' });
+      const body = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(body).not.toHaveAttribute('inert');
+      // Still on Connections: the chevron only opens.
+      expect(within(primaryNav()).getByText('Connections').closest('a')).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(body).toHaveAttribute('inert');
+    });
+
+    it('should open the submenu holding the current page, marking only that page', async () => {
+      renderShell({ pathname: '/orders/failed' });
+      const toggle = await within(primaryNav()).findByRole('button', { name: 'Collapse: Orders' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const failed = within(primaryNav()).getByText('Failed').closest('a');
+      expect(failed).toHaveClass('shell-nav__link--active');
+      expect(toggle.previousElementSibling).not.toHaveClass('shell-nav__link--active');
+    });
+
+    it('should roll the children’s attention counts up into a closed parent, never totals', async () => {
+      const user = userEvent.setup();
+      renderShell({ apiClient: attentionApi(), pathname: '/connections' });
+      const toggle = await within(primaryNav()).findByRole('button', { name: 'Expand: Orders' });
+      const name = toggle.previousElementSibling as HTMLElement;
+
+      // Closed: failed 3 + dispatch risk 1 + 2 = 6, and the 37 total stays out.
+      await waitFor(() => expect(name).toHaveTextContent('6'));
+      expect(name).not.toHaveTextContent('37');
+
+      await user.click(toggle);
+      // Open: the children show their own counts and the parent its total.
+      expect(name).toHaveTextContent('37');
+      const failed = within(primaryNav()).getByText('Failed').closest('a');
+      const atRisk = within(primaryNav()).getByText('At risk').closest('a');
+      expect(failed).toHaveTextContent('3');
+      expect(atRisk).toHaveTextContent('3');
+      expect(failed?.querySelector('.shell-nav__link-count--alert')).not.toBeNull();
+    });
+
+    it('should list the default pins the session can open, and skip the ones it cannot', async () => {
+      // A viewer holds no `bench:read`, so the default Pack bench pin is not shown.
+      const viewerAdapter = createAuthenticatedSessionAdapter({
+        id: 'u2',
+        username: 'viewer',
+        email: 'viewer@example.com',
+        role: 'viewer',
+        permissions: ['orders:read', 'fulfillment:read'],
+        analyticsConsent: true,
+      });
+      renderShell({ pathname: '/connections', sessionAdapter: viewerAdapter });
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument()
+      );
+      expect(within(pinnedSection()).queryByText('Pack bench')).toBeNull();
+    });
+
+    it('should pin an entry and keep it across a reload', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      // Customers: a top-level leaf, so its pin shows without opening a submenu.
+      await user.click(await within(primaryNav()).findByRole('button', { name: 'Pin: Customers' }));
+
+      const stored = JSON.parse(window.localStorage.getItem('ol.nav.pins.v1') ?? '[]') as string[];
+      expect(stored).toContain('/customers');
+
+      cleanup();
+      renderShell({ pathname: '/connections' });
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Customers')).toBeInTheDocument()
+      );
+      expect(
+        within(primaryNav()).getAllByRole('button', { name: 'Unpin: Customers' })
+      ).toHaveLength(2);
+    });
+
+    it('should remember an opened submenu across a reload', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      await user.click(
+        await within(primaryNav()).findByRole('button', { name: 'Expand: Products' })
+      );
+      expect(JSON.parse(window.localStorage.getItem('ol.nav.open.v1') ?? '[]')).toContain(
+        'products'
+      );
+
+      cleanup();
+      renderShell({ pathname: '/connections' });
+      expect(
+        await within(primaryNav()).findByRole('button', { name: 'Collapse: Products' })
+      ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('should not store the submenu it opened for the current page', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/orders/failed' });
+      await within(primaryNav()).findByRole('button', { name: 'Collapse: Orders' });
+      await user.click(within(primaryNav()).getByRole('button', { name: 'Expand: Products' }));
+
+      const stored = JSON.parse(window.localStorage.getItem('ol.nav.open.v1') ?? '[]') as string[];
+      expect(stored).toContain('products');
+      expect(stored).not.toContain('orders');
+    });
+
+    it('should mark only the row in its own place as current when that page is pinned', async () => {
+      renderShell({ pathname: '/orders/failed' });
+      await waitFor(() =>
+        expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument()
+      );
+
+      const current = primaryNav().querySelectorAll('[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(within(pinnedSection()).getByText('Failed orders').closest('a')).not.toHaveClass(
+        'shell-nav__link--active'
+      );
+    });
   });
 
   describe('open-source link demo events (#1790)', () => {
@@ -658,6 +901,5 @@ describe('AppShell', () => {
       await within(primary).findByText('Prompt templates');
       expect(screen.queryByRole('link', { name: /View on GitHub/ })).toBeNull();
     });
-
   });
 });

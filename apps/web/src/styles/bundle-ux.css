@@ -1633,33 +1633,6 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .ux-removed-banner p {
   margin: var(--space-1) 0 0;
 }
-.ux-restock-chip {
-  display: inline-flex;
-  align-items: center;
-  margin: 0 0 var(--space-3);
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--status-warning-border);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  transition: background var(--ux-dur) var(--ux-ease), transform var(--ux-dur) var(--ux-ease);
-}
-.ux-restock-chip:hover {
-  background: var(--status-warning-soft);
-}
-.ux-restock-chip:active {
-  transform: scale(var(--press-scale));
-}
-.ux-restock-chip[aria-pressed='true'] {
-  background: var(--status-warning-soft);
-  font-weight: 600;
-}
-.ux-restock-chip:focus-visible {
-  outline: 2px solid var(--focus-ring, currentColor);
-  outline-offset: 2px;
-}
 
 /* ===== Round 6, lane D: bulk multipack creator ===== */
 .bulk-pack { display: grid; gap: 16px; }

@@ -95,7 +95,6 @@ const lazyRoutes = collectLazyRoutes([
  * Routes that are intentionally eager (no page module to defer):
  *   - login (first-paint optimization — see `login.route.tsx`)
  *   - prompt-templates-legacy-redirects (inline `<Navigate>` element)
- *   - `/analytics` legacy alias (inline `<Navigate>` to `/`, #2740)
  *
  * #3307 (review fix): `/invoices` (the list) was briefly an inline
  * `<Navigate>` to `/sales-documents`; it is lazy again (`InvoicesListPage`
@@ -174,8 +173,31 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
  * a connection's batches, gifts), from 96 to 102.
+ *
+ * #4563 adds the Help page (`help`), from 102 to 103.
+ *
+ * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
+ *
+ * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
+ * the lazy analytics route, from 104 to 105.
+ *
+ * #4624 adds the returns receive screen (`returns/receive`) and its bench twin
+ * (`/bench/returns`), from 105 to 107.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), one more, to 108 with #4624.
+ * #4624 E7 adds the returns reasons report (`returns/report`), one more, to 109.
+ *
+ * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
+ *
+ * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
+ * "Mail" settings dialog, from 106 to 107. Buyer emails then move into
+ * Automations: the two `settings/buyer-emails` routes become redirects and the
+ * email editor (`automations/emails/:template`) is added, from 107 to 106.
+ *
+ * Merged with main: 109 (this branch) + 1 (#831 courier handover, net of #4472) = 110.
+ * Merged with main again: + 1 (#3775 payment kinds, `orders/payments`) = 111.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 102;
+const EXPECTED_LAZY_ROUTE_COUNT = 111;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

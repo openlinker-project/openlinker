@@ -32,6 +32,7 @@ import type { ShipmentDirection } from '../types/shipment-direction.types';
 import type { ShipmentStatus } from '../types/shipment-status.types';
 import type { ShippingMethod } from '../types/shipping-method.types';
 import type { DeliveryIntent } from '../types/delivery-intent.types';
+import type { ShipmentLabelReason } from '../types/shipment-label-reason.types';
 
 export class Shipment {
   constructor(
@@ -208,5 +209,21 @@ export class Shipment {
     // Cash on delivery the label was bought with (#4337); `null` = none. The
     // amount is a decimal string, like the command it came from.
     public readonly cod: ShipmentCod | null = null,
+    // Why this label was added after the order's first one (#4467); `null` for
+    // an ordinary first label. Decides whether its events reach the channel.
+    public readonly labelReason: ShipmentLabelReason | null = null,
+    // The shipment this one replaced (#4467), set only for a `replacement`.
+    // Reference by value, like `fulfillmentWorkId`: the cancelled row stays.
+    public readonly replacesShipmentId: string | null = null,
+    // When a replacement took over from this label although the carrier did not
+    // cancel it (#4467). The label still exists at the carrier, but it no
+    // longer counts for the order: not active, not relayed, not in the rollup.
+    public readonly supersededAt: Date | null = null,
+    // The carrier's per-field rejection reasons (#4462) from the same
+    // `ShippingProviderRejectionException` that produced `errorMessage`, e.g.
+    // `{ 'custom_attributes.target_point': ['does_not_exist'] }`. Persisted so a
+    // reload, or a label dispatched from outside the order form, still says
+    // which field to fix. `null` = none reported.
+    public readonly providerFieldErrors: Record<string, string[]> | null = null,
   ) {}
 }

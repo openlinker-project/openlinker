@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/sync/domain/types
  */
+import type { SyncJob as SyncJobEntity } from '../entities/sync-job.entity';
 
 /**
  * Job Type Values
@@ -38,6 +39,10 @@ export const JobTypeValues = [
   'marketplace.returns.poll',
   'marketplace.return.sync',
   'marketplace.returns.statusSync',
+  // Buyer messages (#3608): one bounded sweep of a connection's recently changed
+  // threads. One job per connection, no child per thread: the thread list carries
+  // the metadata, bodies are fetched only when a thread is opened.
+  'marketplace.buyerMessages.poll',
   // Orphan re-attribution reconcile (#2332). Namespaced `returns.*` rather than
   // `marketplace.*` because, unlike the three above, it contacts NO marketplace: it
   // re-checks OL's own orphan returns against `identifier_mappings` and writes a local
@@ -160,6 +165,12 @@ export const JobTypeValues = [
    * running.
    */
   'shipping.shipment.notifyDispatched',
+  /**
+   * Re-read a courier pickup the carrier has not answered yet (#831), on a
+   * short self-rescheduling ladder. `realtime`: the operator is waiting for
+   * a same-day courier.
+   */
+  'shipping.courierPickup.statusPoll',
 
   // Invoicing (core-owned; capability-scoped, executed by worker)
   // KSeF regulatory-status reconciliation sweep (#1121).
@@ -257,6 +268,9 @@ export const JobTypeValues = [
 
   // Fiscalization (core-owned policy; executed by worker — #2156, ADR-041 decision 7)
   'fiscalization.register',
+  // Automatic re-check of in-doubt fiscal registrations: re-runs the operator's
+  // reconcile (never a resend) for records younger than a max age. `bulk`.
+  'fiscalization.registration.reconcile',
 
   // Batch issuing (#3583). `tick` is the scheduler's 5-minute pass under the
   // nil-UUID system connection: it reads every batched connection's schedule
@@ -415,6 +429,63 @@ export const JobTypeValues = [
  * without runtime overhead.
  */
 export type JobType = (typeof JobTypeValues)[number];
+
+/**
+ * Recurring, connection-wide job types (#4530): each run covers the whole
+ * connection (a poll, a full sweep, a status reconcile), so a newer success of
+ * the same type means the condition behind an older failure is gone.
+ *
+ * Deliberately an allow-list. Most job types act on ONE order, offer, product
+ * or document, and a success for another entity says nothing about the one
+ * that failed - showing that failure as fixed would hide work that never
+ * happened. A new job type therefore stays "open until its own run succeeds"
+ * unless someone opts it in here.
+ */
+export const ConnectionWideJobTypeValues = [
+  'marketplace.orders.poll',
+  'marketplace.notifications.drain',
+  'marketplace.order.fxStampSweep',
+  'marketplace.returns.poll',
+  'marketplace.returns.statusSync',
+  'marketplace.buyerMessages.poll',
+  'returns.orphan.reconcile',
+  'automation.trigger.deadlineSweep',
+  'marketplace.offers.sync',
+  'marketplace.offerQuantity.reconcile',
+  'marketplace.offer.statusSync',
+  'marketplace.offer.pauseStaleSweep',
+  'marketplace.shipment.statusSync',
+  'marketplace.fulfillment.statusSync',
+  'marketplace.sourceFulfillment.statusSync',
+  'fulfillment.work.statusPoll',
+  'fulfillment.work.timeoutSweep',
+  'fulfillment.work.relaySweep',
+  'fulfillment.work.rerouteSweep',
+  'fulfillment.routing.reapSweep',
+  'master.product.syncAll',
+  'master.product.syncDelta',
+  'master.product.reconcile',
+  'master.inventory.syncAll',
+  'shop.product.statusSync',
+  'shipping.pickupPoint.refreshFrequent',
+  'invoicing.regulatoryStatus.reconcile',
+  'invoicing.offlineSubmission.resubmit',
+  'invoicing.pendingRecovery.sweep',
+  'destination.taxonomy.sync',
+  'inventory.provenance.backfill',
+  'inventory.reservations.expire',
+  'inventory.reservations.consume',
+  'inventory.reservations.shortfall',
+  'inventory.saleDecrement.reconcileSweep',
+  'orders.holds.reconcile',
+  'salesDocument.batch.tick',
+  'subiekt.bridge.reachabilitySweep',
+] as const satisfies readonly JobType[];
+
+/** Whether a newer success of this job type fixes an older failure of it (#4530). */
+export function isConnectionWideJobType(jobType: string): boolean {
+  return (ConnectionWideJobTypeValues as readonly string[]).includes(jobType);
+}
 
 /**
  * Job Status Values
@@ -674,6 +745,43 @@ export interface SyncJobGroupsResult {
 export interface SyncJobGroupFilters {
   status: JobStatus;
   connectionId?: string;
+}
+
+/**
+ * Which jobs a connection's job history shows (#4530): all of them, only
+ * those that finished without an error, or only those that recorded one.
+ * Keyed on `lastError` rather than `status`, because a job that failed and is
+ * being retried is `queued` with an error, which a status filter would miss.
+ */
+export const ConnectionJobHistoryResultValues = ['all', 'clean', 'error'] as const;
+export type ConnectionJobHistoryResult = (typeof ConnectionJobHistoryResultValues)[number];
+
+/** Filter for `SyncJobRepositoryPort.findConnectionHistory`. */
+export interface ConnectionJobHistoryFilter {
+  /** Only jobs created at or after this instant. */
+  since: Date;
+  result: ConnectionJobHistoryResult;
+  jobType?: JobType;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's job history, newest first. The counts and the
+ * job-type list come from one aggregate over the window that runs only for
+ * the first page (`offset = 0`); later pages carry `null` and the client keeps
+ * the first page's values.
+ */
+export interface ConnectionJobHistoryPage {
+  items: SyncJobEntity[];
+  /** Jobs matching the filter, for "show older (N)". */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran since `since`, whatever the other filters. */
+  jobTypes: JobType[] | null;
 }
 
 /**

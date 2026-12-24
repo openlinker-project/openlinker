@@ -226,6 +226,18 @@ export interface AdapterMetadata {
   requiresCredentials?: boolean;
 
   /**
+   * #4624: the platform can put returned goods back on stock by itself when a
+   * return or refund is handled in its own admin (Shopify "Restock items",
+   * WooCommerce "Restock refunded items", PrestaShop "Re-stock products",
+   * Shoper's return module). Live run 2026-12-21: a Shopify return was
+   * restocked in Shopify and again through OpenLinker. The returns form warns
+   * before an OpenLinker restock of a return from this same connection; core
+   * cannot see the checkbox, so it never refuses. Declared statically so the
+   * page read constructs no adapter. Absent means `false`.
+   */
+  restocksOnSourceReturn?: boolean;
+
+  /**
    * Where an operator may start this adapter's ORDER feed when creating a
    * connection (#4228): `now` (only orders from here on), `from` (from a date,
    * needs the adapter's `OrderFeedDateBootstrap`) or `all` (the whole history).

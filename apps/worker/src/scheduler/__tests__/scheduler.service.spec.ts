@@ -122,6 +122,8 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -334,9 +336,13 @@ describe('SchedulerService', () => {
         // Capability-scoped to OrderSource and platform-free: automation v1's
         // only time-based firing mode (#2360).
         'automation-deadline-sweep',
+        // Capability-scoped to OrderSource and platform-free: buyer messages (#3608).
+        'buyer-messages-poll',
         // Capability-scoped like the rest — it drains OfferManager /
         // ProductPublisher connections and names no platform (#1979).
         'destination-taxonomy-sync',
+        // Capability-scoped to Fiscalization: re-checks in-doubt receipts.
+        'fiscal-registration-reconcile',
         // #2712 — global scope and platform-free like the reservation sweeps
         // below: `IDX_fulfillment_works_request_status` carries no connection
         // axis, and a dispatch nobody answered is stalled whoever holds it.
@@ -589,6 +595,8 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -691,6 +699,8 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -790,6 +800,8 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -1002,6 +1014,8 @@ describe('SchedulerService', () => {
       // Same alphabetical list + fallthrough contract as the sibling blocks.
       const cronKeys = [
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',

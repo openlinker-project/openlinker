@@ -22,6 +22,12 @@ import {
   ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
   type IOrderRefundObservationService,
 } from '@openlinker/core/orders';
+import {
+  RETURN_INGESTION_SERVICE_TOKEN,
+  RETURN_REFUND_SERVICE_TOKEN,
+  type IReturnIngestionService,
+  type IReturnRefundService,
+} from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
 import { parseMaxDeferredTotalSeconds } from '../deferral-budget';
 
@@ -36,7 +42,11 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
     private readonly orderIngestion: IOrderIngestionService,
     @Inject(ORDER_REFUND_OBSERVATION_SERVICE_TOKEN)
     private readonly refundObservation: IOrderRefundObservationService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Inject(RETURN_INGESTION_SERVICE_TOKEN)
+    private readonly returnIngestion: IReturnIngestionService,
+    @Inject(RETURN_REFUND_SERVICE_TOKEN)
+    private readonly returnRefunds: IReturnRefundService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -64,6 +74,7 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
       );
 
       await this.observeSourceRefunds(job.connectionId, payload.externalOrderId);
+      await this.discoverEmbeddedReturns(job.connectionId, payload.externalOrderId);
 
       return { outcome: 'ok' };
     } catch (error) {
@@ -87,10 +98,32 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
    */
   private async observeSourceRefunds(connectionId: string, externalOrderId: string): Promise<void> {
     try {
-      await this.refundObservation.observeSourceRefunds(connectionId, externalOrderId);
+      const observed = await this.refundObservation.observeSourceRefunds(connectionId, externalOrderId);
+      // #4624 E2: a refund the channel made on its own settles the return lines
+      // it names, so OpenLinker never offers to refund them a second time.
+      if (observed.internalOrderId !== undefined && (observed.refunds ?? []).length > 0) {
+        await this.returnRefunds.settleChannelRefunds(observed.internalOrderId, observed.refunds ?? []);
+      }
     } catch (error) {
       this.logger.warn(
         `Source refund observation failed for order ${externalOrderId} on connection ${connectionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  /**
+   * #4624: a source with no returns feed (Erli) reports returns only inside the
+   * order, so the order sync is where they are found. Best-effort for the same
+   * reason as the refund observation: the order is already synced.
+   */
+  private async discoverEmbeddedReturns(connectionId: string, externalOrderId: string): Promise<void> {
+    try {
+      await this.returnIngestion.discoverReturnsForOrder(connectionId, externalOrderId);
+    } catch (error) {
+      this.logger.warn(
+        `Return discovery failed for order ${externalOrderId} on connection ${connectionId}: ${
           error instanceof Error ? error.message : String(error)
         }`
       );

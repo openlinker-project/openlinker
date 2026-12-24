@@ -56,6 +56,8 @@ const COMMERCIAL = {
 
 /** file (repo-relative, posix) -> why it may read the commercial lines. */
 export const ALLOWED = new Map([
+  ['apps/api/src/returns/http/return-line-price.ts', 'prices the returned lines at what the buyer paid, for the returns list, the receive screen and the settle card (#4624 E3, E7); a display read, no stock is touched'],
+  ['libs/core/src/returns/application/services/return-exchange.service.ts', 'prices the returned lines at what the buyer paid to cap the replacement order value (#4624 E5); a money read, the replacement order is created by the shop and no stock is touched here'],
   ['apps/api/src/bench/application/services/bench-work.service.ts', 'reads which commercial lines are gifts to show a gift mark on a pack-bench row (#3935); display only, the picking quantities come from the frozen expansion'],
   ['apps/api/src/inventory/http/inventory-movements.controller.ts', 'reads the order\'s gift lines to label a stock movement as a gift (#3935); a display read, no stock is touched'],
   ['apps/api/src/bench/application/services/bench-parcel.service.ts', 'reads the bundle line NAME the buyer saw to head a bundle group at the bench (#3624); the grouping itself comes from the frozen expansion'],
@@ -68,6 +70,8 @@ export const ALLOWED = new Map([
   ['libs/core/src/fiscalization/application/mappers/order-to-register-transaction-command.mapper.ts', COMMERCIAL.document],
   ['libs/core/src/invoicing/application/mappers/order-to-issue-invoice-command.mapper.ts', COMMERCIAL.document],
   ['libs/core/src/invoicing/application/services/auto-issue-trigger.service.ts', COMMERCIAL.document],
+  ['libs/core/src/orders/application/services/source-order-fetch.service.ts', 'projects the lines the SOURCE reports into a preview before an operator fetches one order (#4458); a read of the incoming order, nothing is stored and no stock is touched'],
+  ['libs/core/src/orders/application/services/order-unmatched-lines.service.ts', 'reads the raw channel lines of an awaiting_mapping order to list the ones that resolve to no catalogue product (#4461); no stock is touched'],
   ['libs/core/src/listings/application/services/offer-stock-restore.service.ts', 'cancellation restore: commercial variants stay, physical ones are added (#3931 owns bundle offers)'],
   ['libs/core/src/orders/application/services/gift-report.service.ts', 'reports the gift lines and bundle lines as sold (units, cost, margin); a reporting read, not a stock site (#3943)'],
   ['libs/core/src/orders/application/services/order-ingestion.service.ts', 'ingestion: resolves the commercial lines, freezes the expansion, mirrors to destinations, snapshots cost'],
@@ -75,7 +79,8 @@ export const ALLOWED = new Map([
   ['libs/core/src/orders/application/services/order-line-cost.service.ts', 'the cost snapshot at ingestion (decision 8)'],
   ['libs/core/src/orders/application/services/order-record.service.ts', COMMERCIAL.entity],
   ['libs/core/src/orders/application/services/order-source-amendment-effects.service.ts', 'compares the source\'s commercial lines with the work; bundle lines are folded to commercial grain by assessForEdit and fanned out to components by componentsOfLine (ADR-083)'],
-  ['libs/core/src/orders/application/services/order-sync.service.ts', 'the destination mirror sends order.items as they are (decision 8); stock steps use physicalProductIds'],
+  ['libs/core/src/orders/application/services/order-sync.service.ts', 'the destination mirror sends order.items as they are (decision 8); stock steps use physicalProductIds, and a component line reads its parent commercial line only to name the bundle product the shop lowered'],
+  ['apps/worker/src/sync/handlers/inventory-sale-decrement.handler.ts', 'decrements from physicalItems; reads the parent commercial line of a component only to name the bundle product the selling shop lowered, so a composition known only to OpenLinker is not skipped as already lowered'],
   ['libs/core/src/orders/domain/entities/order-record.entity.ts', COMMERCIAL.entity],
   ['libs/core/src/orders/domain/order-amendment-diff.ts', 'the amendment diff compares commercial lines (decision 8)'],
   ['libs/core/src/orders/domain/order-analytics-projection.ts', COMMERCIAL.analytics],

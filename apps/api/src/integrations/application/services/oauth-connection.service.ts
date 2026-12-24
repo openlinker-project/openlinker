@@ -25,6 +25,8 @@ import type { Connection, ConnectionConfig } from '@openlinker/core/identifier-m
 import type { CoreCapability } from '@openlinker/core/integrations';
 import {
   CREDENTIALS_SERVICE_TOKEN,
+  CredentialNotFoundException,
+  CredentialUnreadableException,
   ICredentialsService,
   INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
   OAuthCompletionRegistryService,
@@ -68,17 +70,18 @@ export class OAuthConnectionService implements IOAuthConnectionService {
     input: GenerateAuthorizationUrlInput
   ): Promise<OAuthAuthorizationResponse> {
     const adapter = this.resolveAdapter(input.adapterKey);
+    const { clientId, clientSecret, initialConfig } = await this.resolveAppCredentials(input);
     const state = input.state || randomBytes(32).toString('hex');
 
     const stateData: OAuthStateData = {
       adapterKey: input.adapterKey,
       platformType: input.platformType,
-      clientId: input.clientId,
-      clientSecret: input.clientSecret, // held transiently; folded into the persisted blob
+      clientId,
+      clientSecret, // held transiently; folded into the persisted blob
       redirectUri: input.redirectUri,
       connectionName: input.connectionName,
       connectionId: input.connectionId,
-      initialConfig: input.initialConfig,
+      initialConfig,
       orderSyncStart: input.orderSyncStart,
       enabledCapabilities: input.enabledCapabilities,
     };
@@ -89,10 +92,10 @@ export class OAuthConnectionService implements IOAuthConnectionService {
     );
 
     const authorizationUrl = adapter.buildAuthorizationUrl({
-      clientId: input.clientId,
+      clientId,
       redirectUri: input.redirectUri,
       state,
-      config: input.initialConfig,
+      config: initialConfig,
     });
 
     this.logger.debug(
@@ -220,6 +223,95 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       this.logger.error(`Failed to parse OAuth completed state data: ${message}`, stack);
       // Self-heal: drop the poisoned marker so a subsequent write can succeed cleanly.
       await this.redisClient.del(key);
+      return null;
+    }
+  }
+
+  /**
+   * The app credentials and config the flow runs with (#4568).
+   *
+   * A new connection must bring both credentials. A re-authentication may bring
+   * none: the pair stored on the connection is reused, so a routine token
+   * expiry asks the operator to log in and nothing else. Its stored config sits
+   * under the caller's seed for the same reason: without it a production
+   * connection would be sent to the sandbox login. Nothing here is persisted;
+   * the re-auth path still rotates only credentials (#3911).
+   */
+  private async resolveAppCredentials(input: GenerateAuthorizationUrlInput): Promise<{
+    clientId: string;
+    clientSecret: string;
+    initialConfig: Record<string, unknown> | undefined;
+  }> {
+    const supplied = Boolean(input.clientId) || Boolean(input.clientSecret);
+    if (supplied && !(input.clientId && input.clientSecret)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'clientId and clientSecret must be supplied together'
+      );
+    }
+
+    if (!input.connectionId) {
+      if (!input.clientId || !input.clientSecret) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'VALIDATION_FAILED',
+          'clientId and clientSecret are required to create a connection'
+        );
+      }
+      return { clientId: input.clientId, clientSecret: input.clientSecret, initialConfig: input.initialConfig };
+    }
+
+    const existing = await this.connectionService.get(input.connectionId);
+    if (existing.platformType !== input.platformType) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'OAUTH_CONNECTION_PLATFORM_MISMATCH',
+        `Connection ${input.connectionId} is not a ${input.platformType} connection (platformType: ${existing.platformType})`,
+        {
+          connectionId: input.connectionId,
+          expectedPlatformType: input.platformType,
+          platformType: existing.platformType,
+        }
+      );
+    }
+    const initialConfig = {
+      ...((existing.config as Record<string, unknown> | undefined) ?? {}),
+      ...(input.initialConfig ?? {}),
+    };
+    if (input.clientId && input.clientSecret) {
+      return { clientId: input.clientId, clientSecret: input.clientSecret, initialConfig };
+    }
+
+    const stored = await this.readStoredAppCredentials(existing);
+    if (!stored) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'REAUTH_APP_CREDENTIALS_MISSING',
+        `Connection ${input.connectionId} has no stored app credentials; supply clientId and clientSecret`,
+        { connectionId: input.connectionId }
+      );
+    }
+    return { ...stored, initialConfig };
+  }
+
+  /** The stored pair, or null when there is none to reuse (a legacy row, a missing or unreadable credential). */
+  private async readStoredAppCredentials(
+    connection: Connection
+  ): Promise<{ clientId: string; clientSecret: string } | null> {
+    if (!connection.credentialsRef.startsWith('db:')) return null;
+    try {
+      const stored = await this.credentials.getByRef(connection.credentialsRef.slice('db:'.length));
+      const { clientId, clientSecret } = stored.credentialsJson;
+      return typeof clientId === 'string' && clientId && typeof clientSecret === 'string' && clientSecret
+        ? { clientId, clientSecret }
+        : null;
+    } catch (error) {
+      // Only a missing or undecryptable row means "ask for them again"; anything else is a server fault.
+      if (!(error instanceof CredentialNotFoundException || error instanceof CredentialUnreadableException)) {
+        throw error;
+      }
+      this.logger.warn(`Stored app credentials unreadable for connection ${connection.id}: ${error.message}`);
       return null;
     }
   }

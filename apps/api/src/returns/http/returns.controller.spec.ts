@@ -78,15 +78,20 @@ describe('ReturnsController', () => {
     listRestockAttestations: jest.Mock;
   };
   let refunds: { getRefundsForReturn: jest.Mock };
-  let orderRecords: { getOrderRecord: jest.Mock };
+  let orderChanges: { findLatestByTarget: jest.Mock };
+  let orderRecords: { getOrderRecord: jest.Mock; findByIds: jest.Mock; findMany: jest.Mock };
   let returnsService: {
     listReturns: jest.Mock;
     countReturnsByBucket: jest.Mock;
     countReturnsByStage: jest.Mock;
     countReturnsBySegment: jest.Mock;
+    countReturnsByTab: jest.Mock;
+    listLinesForReturns: jest.Mock;
     getReturn: jest.Mock;
     getReturnIngestionAvailability: jest.Mock;
     getDeclineAvailability: jest.Mock;
+    getAuthorizeAvailability: jest.Mock;
+    isCommissionClaimSupported: jest.Mock;
   };
 
   beforeEach(() => {
@@ -120,11 +125,15 @@ describe('ReturnsController', () => {
           all_open: 8,
         },
       }),
+      countReturnsByTab: jest.fn().mockResolvedValue({ todo: 6, dispute: 0, transit: 2, closed: 2 }),
+      listLinesForReturns: jest.fn().mockResolvedValue(new Map()),
       getReturn: jest.fn().mockResolvedValue(null),
       getReturnIngestionAvailability: jest
         .fn()
         .mockResolvedValue({ configured: false, connectionIds: [] }),
       getDeclineAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
+      getAuthorizeAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
+      isCommissionClaimSupported: jest.fn().mockResolvedValue(false),
     };
 
     custody = {
@@ -142,15 +151,20 @@ describe('ReturnsController', () => {
     };
 
     refunds = { getRefundsForReturn: jest.fn().mockResolvedValue([]) };
+    orderChanges = { findLatestByTarget: jest.fn().mockResolvedValue(null) };
     orderRecords = {
       getOrderRecord: jest.fn().mockResolvedValue({ currency: 'PLN' }),
+      findByIds: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     };
 
     controller = new ReturnsController(
       returnsService as never,
       custody as never,
       refunds as never,
-      orderRecords as never
+      orderRecords as never,
+      { getProductsByIds: jest.fn().mockResolvedValue([]) } as never,
+      orderChanges as never
     );
   });
 
@@ -158,6 +172,57 @@ describe('ReturnsController', () => {
     ({ limit: 20, offset: 0, ...overrides }) as ListReturnsQueryDto;
 
   describe('GET /returns', () => {
+    it('should summarise a row from its lines and its order (#4624 E7)', async () => {
+      returnsService.listReturns.mockResolvedValue([buildRecord()]);
+      returnsService.listLinesForReturns.mockResolvedValue(
+        new Map([
+          [
+            'ol_return_abc',
+            [
+              buildLine({ resolvedOrderLineId: 'i1', name: null, quantityAdvised: 2, receivedAt: new Date('2026-08-03T10:00:00.000Z') }),
+              buildLine({ id: 'line-2', resolvedOrderLineId: 'i2', quantityAdvised: 1 }),
+            ],
+          ],
+        ])
+      );
+      orderRecords.findByIds.mockResolvedValue([{
+        internalOrderId: 'ol_order_xyz',
+        taxTreatment: null,
+        orderSnapshot: { totals: { currency: 'PLN' }, shippingAddress: { firstName: 'Anna', lastName: 'Kowalska' } },
+        orderItems: [
+          { id: 'i1', name: 'Koszulka', price: 49.5, quantity: 2 },
+          { id: 'i2', name: 'Mydło', price: 10, quantity: 1 },
+        ],
+      }]);
+
+      const result = await controller.listReturns(query({}));
+
+      expect(result.items[0]?.summary).toEqual({
+        number: 'RET-1',
+        product: 'Koszulka',
+        more: 1,
+        imageUrl: null,
+        amount: 109,
+        currency: 'PLN',
+        buyer: 'Anna Kowalska',
+        refundDueAt: '2026-08-17T10:00:00.000Z',
+      });
+      expect(result.tabCounts).toEqual({ todo: 6, dispute: 0, transit: 2, closed: 2 });
+    });
+
+    it('should match a buyer through the orders the same text finds (#4624 E7)', async () => {
+      orderRecords.findMany.mockResolvedValue({ items: [{ internalOrderId: 'ol_order_7' }], total: 1 });
+
+      await controller.listReturns(query({ search: 'Kowalska' }));
+
+      expect(orderRecords.findMany).toHaveBeenCalledWith({ search: 'Kowalska' }, { limit: 100, offset: 0 });
+      expect(returnsService.listReturns).toHaveBeenCalledWith(
+        expect.objectContaining({ search: 'Kowalska', searchOrderIds: ['ol_order_7'] }),
+        20,
+        0
+      );
+    });
+
     it('should count the chips over the filter scope WITHOUT the requested bucket', async () => {
       await controller.listReturns(query({ sourceConnectionId: CONNECTION, bucket: 'orphan' }));
 
@@ -238,11 +303,19 @@ describe('ReturnsController', () => {
           'externalReturnId',
           'id',
           'internalOrderId',
+          'kind',
+          'complaint',
+          'exchange',
           'openedAt',
           'origin',
           'rawStatus',
           'restockBlocked',
+          'sourceCancelledAt',
           'sourceConnectionId',
+          // #4624 E7 - what the list row shows: first product, amount, refund
+          // date, and the buyer's name, the same name the receive view already
+          // shows the packer at the bench.
+          'summary',
           'updatedAt',
         ].sort()
       );
@@ -307,17 +380,23 @@ describe('ReturnsController', () => {
       const result = await controller.getReturn('ol_return_1');
 
       expect(Object.keys(result).sort()).toEqual([
+        'authorizeAvailability',
         'authorizedAt',
         'bucket',
         'closedAt',
+        'commissionClaimSupported',
+        'complaint',
         'counters',
         'createdAt',
+        'decline',
         'declineAvailability',
         'declinedAt',
+        'exchange',
         'externalOrderId',
         'externalReturnId',
         'id',
         'internalOrderId',
+        'kind',
         'lines',
         'openedAt',
         'orderCurrency',
@@ -328,6 +407,7 @@ describe('ReturnsController', () => {
         'restockBlocked',
         'restockBlocks',
         'restockTargets',
+        'sourceCancelledAt',
         'sourceConnectionId',
         'updatedAt',
       ]);
@@ -386,6 +466,14 @@ describe('ReturnsController', () => {
           'receivedAt',
           'resolvedOrderLineId',
           'sku',
+          'sourceReasonCode',
+          'sourceReasonLabel',
+          'condition',
+          'setAsideReason',
+          'quantitySetAside',
+          'commissionClaimId',
+          'commissionClaimStatus',
+          'commissionClaimedAt',
         ].sort()
       );
       // Null is a real state ("could not be matched to a line"), never a blank.
@@ -410,6 +498,28 @@ describe('ReturnsController', () => {
       returnsService.getReturnIngestionAvailability.mockRejectedValue(new Error('registry down'));
 
       await expect(controller.getIngestionAvailability()).rejects.toThrow('registry down');
+    });
+  });
+
+  describe('the refusal sent (#4624)', () => {
+    it('should carry the reason and the message OpenLinker sent with a confirmed refusal', async () => {
+      returnsService.getReturn.mockResolvedValue(buildRecord({ declinedAt: new Date('2026-12-22T10:35:14Z') }));
+      orderChanges.findLatestByTarget.mockResolvedValue({
+        status: 'confirmed',
+        payload: { reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' },
+      });
+
+      const result = await controller.getReturn(buildRecord().id);
+
+      expect(orderChanges.findLatestByTarget).toHaveBeenCalledWith(buildRecord().internalOrderId, buildRecord().id, 'return.decline');
+      expect(result.decline).toEqual({ reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' });
+    });
+
+    it('should report no refusal when the channel turned the request down', async () => {
+      returnsService.getReturn.mockResolvedValue(buildRecord({ declinedAt: new Date('2026-12-22T10:35:14Z') }));
+      orderChanges.findLatestByTarget.mockResolvedValue({ status: 'declined', payload: { reasonCode: 'X', comment: 'y' } });
+
+      expect((await controller.getReturn(buildRecord().id)).decline).toBeNull();
     });
   });
 });

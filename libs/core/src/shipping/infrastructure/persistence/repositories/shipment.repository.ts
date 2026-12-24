@@ -23,11 +23,13 @@ import {
   MoreThan,
   MoreThanOrEqual,
   Not,
+  Raw,
   Repository,
 } from 'typeorm';
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
 import {
   toShipmentParcelRecord,
@@ -39,6 +41,7 @@ import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-n
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
   ReservationConsumeCandidateStatusValues,
+  SHIPMENT_STATUS,
   TerminalShipmentStatusValues,
 } from '../../../domain/types/shipment-status.types';
 import type {
@@ -47,6 +50,7 @@ import type {
   ShipmentPagination,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
+import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
 import type {
   DeliveredRelayState,
   FindDeliveredRelayPendingOptions,
@@ -106,6 +110,12 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     return entity ? this.toDomain(entity) : null;
   }
 
+  async findByIds(ids: readonly string[]): Promise<Shipment[]> {
+    if (ids.length === 0) return [];
+    const entities = await this.repository.find({ where: { id: In([...ids]) } });
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
   async findByOrderId(
     orderId: string,
     direction: ShipmentDirection,
@@ -121,14 +131,19 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     orderId: string,
     direction: ShipmentDirection,
   ): Promise<Shipment | null> {
-    const entity = await this.repository.findOne({
+    // #4467: a superseded label no longer counts for the order, and a second
+    // parcel is never the order's label while a label the channel knows is live.
+    // An order has a handful of rows, so the preference is applied here.
+    const entities = await this.repository.find({
       where: {
         orderId,
         direction,
         status: Not(In([...TerminalShipmentStatusValues])),
+        supersededAt: IsNull(),
       },
       order: { createdAt: 'DESC' },
     });
+    const entity = entities.find((e) => e.labelReason !== 'second-parcel') ?? entities[0];
     return entity ? this.toDomain(entity) : null;
   }
 
@@ -293,6 +308,28 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     );
   }
 
+  async reopenGivenUpWaybillRelay(id: string): Promise<boolean> {
+    // The give-up bound, not `> 0`: the claim does not reset the count, so a
+    // relay IN FLIGHT after earlier failures, or a success whose best-effort
+    // reset did not land, is also "claimed with failures". Reopening either
+    // would release the claim and send the number twice (#1947).
+    // The bound alone is not enough either: the reopen leaves the count at the
+    // bound, so an operator retry still IN FLIGHT also reads "claimed, count at
+    // the bound". Only a give-up stamps a failure after its own claim; a live
+    // relay or a success holds a claim newer than its last failure.
+    const result = (await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayedAt" = NULL,
+              "updatedAt" = now()
+        WHERE "id" = $1
+          AND "waybillRelayedAt" IS NOT NULL
+          AND "waybillRelayFailureCount" >= $2
+          AND "waybillRelayLastFailedAt" >= "waybillRelayedAt"`,
+      [id, WAYBILL_RELAY_MAX_FAILURES],
+    )) as [unknown, number];
+    return result[1] > 0;
+  }
+
   async clearWaybillRelayFailures(id: string): Promise<void> {
     // Guarded on `> 0` so the healthy case - every relay that has never failed
     // - matches zero rows and writes nothing. Idempotent either way.
@@ -401,6 +438,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.errorMessage = null;
     entity.carrier = null;
     entity.providerCode = null;
+    entity.providerFieldErrors = null;
     // Unclaimed at birth (#1947) — even on the atomic-terminal branch-1 path,
     // which is born with a `trackingNumber` but has told no source yet.
     entity.waybillRelayedAt = null;
@@ -412,6 +450,11 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // `save` would simply write NULL on every row, silently. That is why the
     // spec asserts the PERSISTED value rather than the call argument.
     entity.fulfillmentWorkId = input.fulfillmentWorkId ?? null;
+    // #4467: assigned explicitly for the same reason as `fulfillmentWorkId` -
+    // a fully-populated `save` would otherwise write NULL with no complaint.
+    entity.labelReason = input.labelReason ?? null;
+    entity.replacesShipmentId = input.replacesShipmentId ?? null;
+    entity.supersededAt = null;
     // No relay failures at birth (#2073). The count is assigned EXPLICITLY
     // rather than left to the column default: `save` on a fully-populated
     // entity would otherwise emit `DEFAULT` for it, making the insert depend on
@@ -464,6 +507,26 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (filters.waybillRelayFailureCountAtLeast !== undefined) {
       where.waybillRelayFailureCount = MoreThanOrEqual(filters.waybillRelayFailureCountAtLeast);
     }
+    if (filters.awaitingHandover === true) {
+      // Narrows the caller's own status and direction filters, never replaces them:
+      // `status=delivered&awaitingHandover=true` is empty, not the waiting parcels.
+      const waiting = [SHIPMENT_STATUS.Generated, SHIPMENT_STATUS.Dispatched];
+      const asked: readonly string[] | null =
+        filters.statuses !== undefined && filters.statuses.length > 0
+          ? filters.statuses
+          : filters.status !== undefined
+            ? [filters.status]
+            : null;
+      const outboundAsked = filters.direction === undefined || filters.direction === 'outbound';
+      where.direction = 'outbound';
+      where.status = In(outboundAsked ? waiting.filter((s) => asked === null || asked.includes(s)) : []);
+      where.providerShipmentId = Not(IsNull());
+      where.supersededAt = IsNull();
+      where.id = Raw(
+        (alias) =>
+          `NOT EXISTS (SELECT 1 FROM "courier_handover_shipments" h WHERE h."shipmentId" = ${alias})`,
+      );
+    }
     const { createdFrom, createdTo } = filters;
     if (createdFrom !== undefined && createdTo !== undefined) {
       where.createdAt = Between(createdFrom, createdTo);
@@ -500,6 +563,14 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.labelReason !== undefined) payload.labelReason = patch.labelReason;
+    if (patch.replacesShipmentId !== undefined) {
+      payload.replacesShipmentId = patch.replacesShipmentId;
+    }
+    if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
+    if (patch.providerFieldErrors !== undefined) {
+      payload.providerFieldErrors = patch.providerFieldErrors;
+    }
     return payload;
   }
 
@@ -535,6 +606,10 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toParcelRecord(entity),
       entity.serviceCode ?? null,
       this.toCod(entity),
+      isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
+      entity.replacesShipmentId ?? null,
+      entity.supersededAt ?? null,
+      entity.providerFieldErrors ?? null,
     );
   }
 

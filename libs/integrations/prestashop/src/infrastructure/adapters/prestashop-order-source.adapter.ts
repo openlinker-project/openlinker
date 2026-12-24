@@ -25,6 +25,22 @@
  * @implements {OrderSourcePort}
  */
 import type {
+  BuyerMessageSender,
+  BuyerThreadReader,
+  RefundSourceReader,
+  SourceRefundObservation,
+} from '@openlinker/core/orders';
+import type {
+  BuyerReplyCommand,
+  BuyerReplyLimits,
+  BuyerReplyResult,
+  BuyerThreadContents,
+  BuyerThreadFeedInput,
+  BuyerThreadFeedOutput,
+  BuyerThreadRef,
+} from '@openlinker/core/buyer-messages';
+import { PrestashopBuyerMessaging } from './prestashop-buyer-messaging';
+import type {
   OrderSourcePort,
   PlatformPaymentMethodClassifier,
   OrderFeedInput,
@@ -41,7 +57,14 @@ import type {
   OrderWindowInput,
   OrderWindowPage,
   PaymentMethod,
+  ReturnSourceReader,
 } from '@openlinker/core/orders';
+import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
+import type { IPrestashopOpenLinkerModuleClient } from '../http/prestashop-openlinker-module.client.interface';
+import {
+  mapPrestashopReturn,
+  PRESTASHOP_TERMINAL_RETURN_STATUSES,
+} from '../mappers/prestashop-return.mapper';
 import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
@@ -68,6 +91,7 @@ import type {
 } from '../mappers/prestashop.mapper.interface';
 import {
   classifyPrestashopPaymentModule,
+  readPrestashopPaymentLabel,
   readPrestashopPaymentModule,
   withCashOnDeliveryPaymentStatus,
 } from '../mappers/prestashop-payment-method';
@@ -78,14 +102,16 @@ import { PrestashopOrderFeedCapabilityCache } from '../provisioners/prestashop-o
 import {
   PrestashopApiException,
   PrestashopAuthenticationException,
+  PrestashopPermissionDeniedException,
   PrestashopResourceNotFoundException,
 } from '@openlinker/integrations-prestashop';
 import { minorUnitExponentFor } from '@openlinker/core/sales-documents';
 import { readAllPrestashopResourcePages } from '../http/prestashop-paged-read';
 import {
-  sourceRowIdOfLineId,
-  type PrestashopGiftCartRule,
-} from '../mappers/prestashop-gift-split';
+  toPrestashopRefundObservations,
+  type PrestashopOrderSlip,
+} from '../mappers/prestashop-order-slip.mapper';
+import { sourceRowIdOfLineId, type PrestashopGiftCartRule } from '../mappers/prestashop-gift-split';
 import type { PrestashopOrderFeedCursor } from '../../domain/types/prestashop-order-feed-cursor.types';
 import {
   formatOrderFeedCursor,
@@ -111,10 +137,14 @@ import { Logger } from '@openlinker/shared/logging';
 export class PrestashopOrderSourceAdapter
   implements
     OrderSourcePort,
+    RefundSourceReader,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
     OrderWindowReader,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    ReturnSourceReader,
+    BuyerThreadReader,
+    BuyerMessageSender
 {
   private readonly logger = new Logger(PrestashopOrderSourceAdapter.name);
 
@@ -143,9 +173,39 @@ export class PrestashopOrderSourceAdapter
      * keeps working; the factory supplies its own process-singleton instance
      * so the answer actually survives across the adapters it builds.
      */
-    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache()
+    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache(),
+    /**
+     * Reads merchandise returns through the OpenLinker module (#4624). Absent
+     * when the host cannot sign module requests; returns then read as none.
+     */
+    private readonly moduleClient: IPrestashopOpenLinkerModuleClient | null = null
   ) {
     this.orderStates = new PrestashopOrderStateCatalog(httpClient, connection.id);
+    this.buyerMessaging = new PrestashopBuyerMessaging(connection.id, httpClient, moduleClient);
+  }
+
+  private readonly buyerMessaging: PrestashopBuyerMessaging;
+
+  // ---- Buyer messages (#3608): delegated to PrestashopBuyerMessaging ----
+
+  listBuyerThreads(input: BuyerThreadFeedInput): Promise<BuyerThreadFeedOutput> {
+    return this.buyerMessaging.listBuyerThreads(input);
+  }
+
+  getBuyerThread(ref: BuyerThreadRef): Promise<BuyerThreadContents> {
+    return this.buyerMessaging.getBuyerThread(ref);
+  }
+
+  markBuyerThreadRead(ref: BuyerThreadRef): Promise<void> {
+    return this.buyerMessaging.markBuyerThreadRead(ref);
+  }
+
+  buyerReplyLimits(): BuyerReplyLimits {
+    return this.buyerMessaging.buyerReplyLimits();
+  }
+
+  replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
+    return this.buyerMessaging.replyToBuyer(command);
   }
 
   /**
@@ -340,7 +400,11 @@ export class PrestashopOrderSourceAdapter
       const rawId = Number.parseInt(String(row.id), 10);
       if (Number.isFinite(rawId)) {
         position =
-          position === null ? rawId : newestFirst ? Math.min(position, rawId) : Math.max(position, rawId);
+          position === null
+            ? rawId
+            : newestFirst
+              ? Math.min(position, rawId)
+              : Math.max(position, rawId);
       }
       const item = this.toFeedItem(row, orderStates);
       if (item !== null) {
@@ -362,7 +426,9 @@ export class PrestashopOrderSourceAdapter
     }
     const match = /^id:(\d+)$/.exec(cursor);
     if (match === null) {
-      throw new Error(`Invalid PrestaShop order window cursor "${cursor}" (connection: ${this.connection.id})`);
+      throw new Error(
+        `Invalid PrestaShop order window cursor "${cursor}" (connection: ${this.connection.id})`
+      );
     }
     return Number(match[1]);
   }
@@ -438,7 +504,11 @@ export class PrestashopOrderSourceAdapter
     pageSize: number,
     fromCursor: PrestashopOrderFeedCursor | null,
     orderStates: PrestashopOrderStateSnapshot
-  ): Promise<{ items: OrderFeedItem[]; cursor: PrestashopOrderFeedCursor | null; rowsRead: number }> {
+  ): Promise<{
+    items: OrderFeedItem[];
+    cursor: PrestashopOrderFeedCursor | null;
+    rowsRead: number;
+  }> {
     const items: OrderFeedItem[] = [];
     let cursor: PrestashopOrderFeedCursor | null = fromCursor;
     let rowsRead = 0;
@@ -557,7 +627,11 @@ export class PrestashopOrderSourceAdapter
     pageSize: number,
     fromCursor: PrestashopOrderFeedCursor | null,
     orderStates: PrestashopOrderStateSnapshot
-  ): Promise<{ items: OrderFeedItem[]; cursor: PrestashopOrderFeedCursor | null; rowsRead: number }> {
+  ): Promise<{
+    items: OrderFeedItem[];
+    cursor: PrestashopOrderFeedCursor | null;
+    rowsRead: number;
+  }> {
     const rows = await this.httpClient.listResources<PrestashopOrder>(
       'orders',
       {
@@ -601,7 +675,11 @@ export class PrestashopOrderSourceAdapter
       cursor = { updatedAt: item.updatedAt, lastOrderId: item.orderId };
     }
 
-    if (items.length === 0 && rows.length >= pageSize && (cursor === null || cursor === fromCursor)) {
+    if (
+      items.length === 0 &&
+      rows.length >= pageSize &&
+      (cursor === null || cursor === fromCursor)
+    ) {
       this.logger.warn(
         `PrestaShop id-ordered order feed made no progress after ${rows.length} row(s) on ` +
           `connection ${this.connection.id}: a full page returned nothing usable. Nothing was ` +
@@ -737,6 +815,50 @@ export class PrestashopOrderSourceAdapter
     return createdAt === occurredAt ? 'created' : 'updated';
   }
 
+  /** Return states after which PrestaShop does nothing more (#4624). */
+  readonly terminalRawStatuses: readonly string[] = PRESTASHOP_TERMINAL_RETURN_STATUSES;
+
+  /**
+   * Merchandise returns in id order (#4624). The cursor is the last return id
+   * read. A shop whose module predates 1.12.0 has no `returns` endpoint, so the
+   * read fails and the poll retries; updating the module fixes it.
+   */
+  async listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    if (this.moduleClient === null) {
+      return { items: [], nextCursor: input.fromCursor };
+    }
+    const sinceId = Number(input.fromCursor ?? '0');
+    const returns = await this.moduleClient.readReturns({
+      sinceId: Number.isFinite(sinceId) ? sinceId : 0,
+      limit: input.limit,
+    });
+    const last = returns[returns.length - 1];
+    return {
+      items: returns.map((ret) => ({
+        externalReturnId: String(ret.id),
+        externalOrderId: ret.idOrder > 0 ? String(ret.idOrder) : null,
+        occurredAt: mapPrestashopReturn(ret).createdAt,
+        eventKey: String(ret.id),
+      })),
+      nextCursor: last === undefined ? input.fromCursor : String(last.id),
+    };
+  }
+
+  async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    if (this.moduleClient === null) {
+      throw new Error(
+        `PrestaShop connection ${this.connection.id} cannot read returns: module client unavailable`
+      );
+    }
+    const [ret] = await this.moduleClient.readReturns({ id: Number(input.externalReturnId) });
+    if (ret === undefined) {
+      throw Object.assign(new Error(`PrestaShop return ${input.externalReturnId} not found`), {
+        statusCode: 404,
+      });
+    }
+    return mapPrestashopReturn(ret);
+  }
+
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
     const { externalOrderId } = input;
     this.logger.debug(
@@ -802,6 +924,7 @@ export class PrestashopOrderSourceAdapter
     // PrestaShop defines is never overridden by it. The module name is also
     // reported verbatim as the identifier an operator maps.
     const sourcePaymentMethod = readPrestashopPaymentModule(prestashopOrder);
+    const sourcePaymentMethodLabel = readPrestashopPaymentLabel(prestashopOrder);
     const { method: paymentMethod } = resolveSourcePaymentMethod({
       platformMethod:
         sourcePaymentMethod === undefined
@@ -844,7 +967,8 @@ export class PrestashopOrderSourceAdapter
     const items: IncomingOrderItem[] = mapped.items.map((item, index) => {
       // By row id, not position: a split gift line sits beside its source row.
       const sourceRowId = sourceRowIdOfLineId(item.id);
-      const row = orderRows.find((candidate) => String(candidate.id) === sourceRowId) ?? orderRows[index];
+      const row =
+        orderRows.find((candidate) => String(candidate.id) === sourceRowId) ?? orderRows[index];
       const externalId =
         row?.product_attribute_id && String(row.product_attribute_id) !== '0'
           ? String(row.product_attribute_id)
@@ -905,6 +1029,7 @@ export class PrestashopOrderSourceAdapter
       // not be read (unknown), `null` = read and the buyer wrote nothing.
       ...(buyerNote !== undefined && { buyerNote }),
       ...(sourcePaymentMethod !== undefined && { sourcePaymentMethod }),
+      ...(sourcePaymentMethodLabel !== undefined && { sourcePaymentMethodLabel }),
       // The courier collects the whole order on delivery: nothing is paid in
       // advance on a COD order and PrestaShop states no separate amount, so it
       // is the order's gross total. Only while the order is reported `cod`.
@@ -1197,7 +1322,9 @@ export class PrestashopOrderSourceAdapter
         if (id === '' || id === '0' || byId.has(id)) continue;
         const value = Number(row.value);
         byId.set(id, {
-          ...(row.value !== undefined && row.value !== '' && Number.isFinite(value) ? { value } : {}),
+          ...(row.value !== undefined && row.value !== '' && Number.isFinite(value)
+            ? { value }
+            : {}),
           freeShipping: String(row.free_shipping ?? '0') === '1' || row.free_shipping === true,
         });
       }
@@ -1236,6 +1363,31 @@ export class PrestashopOrderSourceAdapter
       );
       return [];
     }
+  }
+
+  /**
+   * #4624 E7: the credit slips the order holds - a refund made on the
+   * PrestaShop order page writes one. The webservice key needs read access to
+   * `order_slip`; without it the read fails and the observation is skipped.
+   */
+  async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    const order = await this.httpClient.getResource<PrestashopOrder>(
+      'orders',
+      input.externalOrderId
+    );
+    const currency = await this.orderCurrencyResolver.resolveOrderCurrencyIso({
+      connectionId: this.connection.id,
+      client: this.httpClient,
+      idCurrency: order.id_currency,
+      orderRef: String(order.reference ?? '') || input.externalOrderId,
+    });
+    const slips = await readAllPrestashopResourcePages<PrestashopOrderSlip>(
+      this.httpClient,
+      'order_slip',
+      { custom: { id_order: input.externalOrderId } },
+      { connectionId: this.connection.id, detail: `id_order=${input.externalOrderId}` }
+    );
+    return toPrestashopRefundObservations(slips, currency);
   }
 
   /**
@@ -1288,7 +1440,10 @@ function parseShopTimestamp(value: string | undefined): number | undefined {
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-function isWithinCheckoutWindow(messageDateAdd: string | undefined, orderDateAdd: string | undefined): boolean {
+function isWithinCheckoutWindow(
+  messageDateAdd: string | undefined,
+  orderDateAdd: string | undefined
+): boolean {
   const orderAt = parseShopTimestamp(orderDateAdd);
   if (orderAt === undefined) {
     return true;
@@ -1316,11 +1471,14 @@ interface PrestashopCustomerMessage {
 /**
  * Is this failure "the webservice key may not read the thread resources"?
  * PrestaShop answers a resource a key has no permission for with 401 (surfaced
- * as an authentication exception) or 403; a shop without the resource answers
+ * as a permission-denied exception since #4459) or 403; a shop without the resource answers
  * 404. All three mean "cannot say", not "no note".
  */
 function isThreadResourceInaccessible(error: unknown): boolean {
-  if (error instanceof PrestashopAuthenticationException) {
+  if (
+    error instanceof PrestashopAuthenticationException ||
+    error instanceof PrestashopPermissionDeniedException
+  ) {
     return true;
   }
   if (error instanceof PrestashopResourceNotFoundException) {

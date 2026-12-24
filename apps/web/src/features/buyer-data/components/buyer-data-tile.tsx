@@ -1,7 +1,7 @@
 /**
  * Buyer Data Settings Tile (#4289)
  *
- * The settings-index row that opens `/settings/buyer-data`, like `BuyerEmailsTile`.
+ * The settings-index row that opens `/settings/buyer-data`.
  * Admin only: the rules are an operational setting, so a non-admin sees the row
  * locked rather than missing.
  *

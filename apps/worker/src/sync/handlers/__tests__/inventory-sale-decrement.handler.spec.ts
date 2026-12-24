@@ -76,6 +76,7 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
     isCancelled: false,
     orderItems,
     physicalItems: orderItems,
+    syncStatus: [] as { destinationConnectionId: string; status: string }[],
   };
 
   const decremented = (overrides: Partial<DecrementForWorkResult> = {}): DecrementForWorkResult => ({
@@ -108,6 +109,7 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
       orderId: 'ol_order_1',
       workId: 'w-1',
       orderSourceConnectionId: 'conn-allegro',
+      ownersHoldingOrder: [],
       locationId: 'loc-main',
       lines: [
         { orderLineId: 'line-1', productId: 'ol_product_1', productVariantId: 'ol_variant_1', quantity: 2 },
@@ -115,6 +117,22 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
         { orderLineId: 'line-2', productId: 'ol_product_2', productVariantId: null, quantity: 1 },
       ],
     });
+  });
+
+  it('should name the masters the order was already created in (#4540)', async () => {
+    orderRecords.getOrderRecord.mockResolvedValue({
+      ...record,
+      syncStatus: [
+        { destinationConnectionId: 'conn-shop', status: 'synced' },
+        { destinationConnectionId: 'conn-subiekt', status: 'failed' },
+      ],
+    });
+
+    await handler.execute(job());
+
+    expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+      expect.objectContaining({ ownersHoldingOrder: ['conn-shop'] })
+    );
   });
 
   it('should tag a gift line so its decrement is recorded as a gift (#3939)', async () => {
@@ -152,6 +170,30 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
     expect(call.lines.find((l) => l.orderLineId === 'line-1')).not.toHaveProperty('movementReason');
     expect(call.lines.find((l) => l.orderLineId === 'line-2')).toMatchObject({
       movementReason: 'gift',
+    });
+  });
+
+  it('should name the bundle product on a component line, but not on a multipack of the same product', async () => {
+    const bundle = { id: 'bundle-1', productId: 'ol_product_bundle', quantity: 1, price: 30 };
+    const pack = { id: 'pack-1', productId: 'ol_product_1', quantity: 1, price: 30 };
+    orderRecords.getOrderRecord.mockResolvedValue({
+      ...record,
+      orderItems: [bundle, pack, orderItems[2]],
+      physicalItems: [
+        { ...orderItems[0], parentLineId: 'pack-1' },
+        { ...orderItems[1], parentLineId: 'bundle-1' },
+        orderItems[2],
+      ],
+    });
+
+    await handler.execute(job());
+
+    const call = (
+      saleDecrements.decrementForWork.mock.calls as [{ lines: { orderLineId: string; bundleProductId?: string }[] }][]
+    )[0][0];
+    expect(call.lines.find((l) => l.orderLineId === 'line-1')).not.toHaveProperty('bundleProductId');
+    expect(call.lines.find((l) => l.orderLineId === 'line-2')).toMatchObject({
+      bundleProductId: 'ol_product_bundle',
     });
   });
 

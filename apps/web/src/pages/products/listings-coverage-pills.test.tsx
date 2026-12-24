@@ -45,24 +45,26 @@ describe('ListingsCoveragePills', () => {
     expect(pills[0]).toHaveClass('coverage-pill--full');
   });
 
-  it('renders a muted 0/N pill for a connection with no coverage row', () => {
+  it('renders no pill for a connection with nothing listed (#4558)', () => {
     const { container } = renderWithProviders(
       <ListingsCoveragePills coverage={[]} variantCount={3} connections={[makeConnection({})]} />,
     );
 
-    const pill = container.querySelector('.coverage-pill');
-    expect(pill).toHaveClass('coverage-pill--none');
-    expect(screen.getByText('0/3')).toBeInTheDocument();
+    expect(container.querySelector('.coverage-pill')).toBeNull();
   });
 
   it('marks partial coverage and labels by connection name with two connections of one platform', () => {
     const { container } = renderWithProviders(
       <ListingsCoveragePills
-        coverage={[{ connectionId: 'conn_a', platformType: 'allegro', listedVariants: 1 }]}
+        coverage={[
+          { connectionId: 'conn_a', platformType: 'allegro', listedVariants: 1 },
+          { connectionId: 'conn_b', platformType: 'allegro', listedVariants: 2 },
+        ]}
         variantCount={2}
         connections={[
           makeConnection({ id: 'conn_a', name: 'Allegro PL' }),
           makeConnection({ id: 'conn_b', name: 'Allegro CZ' }),
+          makeConnection({ id: 'conn_c', name: 'Allegro SK' }),
         ]}
       />,
     );
@@ -70,9 +72,10 @@ describe('ListingsCoveragePills', () => {
     const pills = container.querySelectorAll('.coverage-pill');
     expect(pills).toHaveLength(2);
     expect(pills[0]).toHaveClass('coverage-pill--partial');
-    expect(pills[1]).toHaveClass('coverage-pill--none');
+    expect(pills[1]).toHaveClass('coverage-pill--full');
     expect(screen.getByText('Allegro PL')).toBeInTheDocument();
     expect(screen.getByText('Allegro CZ')).toBeInTheDocument();
+    expect(screen.queryByText('Allegro SK')).toBeNull();
   });
 
   it('renders nothing with zero connections', () => {
@@ -91,14 +94,15 @@ describe('ListingsCoveragePills', () => {
 describe('ListingsCoveragePills overflow', () => {
   afterEach(cleanup);
 
-  it('shows three pills and folds the rest behind a +N more trigger', () => {
+  it('shows two pills and folds the rest behind a +N more trigger', () => {
     const connections = Array.from({ length: 6 }, (_, i) =>
       makeConnection({ id: `conn_${i}`, name: `Shop ${i}` }),
     );
+    const coverage = connections.map((c) => ({ connectionId: c.id, platformType: 'allegro', listedVariants: 1 }));
     const { container } = renderWithProviders(
-      <ListingsCoveragePills coverage={[]} variantCount={2} connections={connections} />,
+      <ListingsCoveragePills coverage={coverage} variantCount={2} connections={connections} />,
     );
-    expect(container.querySelectorAll('.coverage-pill')).toHaveLength(3);
+    expect(container.querySelectorAll('.coverage-pill')).toHaveLength(2);
     expect(container.querySelector('.overflow-chips__more')).not.toBeNull();
   });
 });

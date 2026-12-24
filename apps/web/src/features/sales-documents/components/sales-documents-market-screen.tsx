@@ -21,7 +21,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Button, LoadingState, PageLayout } from '@openlinker/ui';
-import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
+import { PageGuide } from '../../../shared/ui/guide-drawer';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { useDemoMode } from '../../system';
 import {
@@ -340,7 +340,6 @@ export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreen
             <Button tone="secondary" onClick={() => toCheck(checkSearch())}>
               {mk.checkOrders}
             </Button>
-            <GuideButton label={copy.common.help} />
           </span>
         }
       >

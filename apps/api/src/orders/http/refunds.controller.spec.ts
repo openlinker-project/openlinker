@@ -64,6 +64,8 @@ describe('RefundsController', () => {
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
+      getHourlySalesTrend: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
       getTopProducts: jest.fn(),
       findDispatchDeadlineCandidates: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
@@ -75,12 +77,15 @@ describe('RefundsController', () => {
       getCurrencyMismatchOrdersByConnection: jest.fn(),
       getProductMatchingErrorOrders: jest.fn(),
       notifyOrderReceived: jest.fn(),
+      notifyIngestionTransitions: jest.fn().mockResolvedValue(undefined),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      fillUnknownPaymentMethodForKey: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

@@ -18,6 +18,7 @@
 import type { DatedTimelineEvent, TimelineEvent } from '../../orders';
 import type { ReturnTimelineEntry } from '../api/returns.types';
 import { formatPlural, getLocale, getMessages, interpolate } from '../../../shared/i18n';
+import { formatAmount } from '../../../shared/format/format-amount';
 
 type TimelineCopy = ReturnType<typeof getMessages<'returns'>>['timeline'];
 
@@ -117,31 +118,36 @@ function resolveTone(entry: ReturnTimelineEntry): TimelineEvent['tone'] {
   return 'default';
 }
 
-function resolveDescription(COPY: TimelineCopy, entry: ReturnTimelineEntry): string | undefined {
-  const parts: string[] = [];
-
-  if (entry.externalReturnId !== null) {
-    parts.push(interpolate(COPY.returnReference, { externalReturnId: entry.externalReturnId }));
+function resolveDescription(
+  COPY: TimelineCopy,
+  entry: ReturnTimelineEntry,
+  withReturnReference: boolean
+): string | undefined {
+  // Facts read as one comma-separated line; the notes after them are sentences.
+  const facts: string[] = [];
+  if (withReturnReference && entry.externalReturnId !== null) {
+    facts.push(interpolate(COPY.returnReference, { externalReturnId: entry.externalReturnId }));
   }
   if (entry.quantity !== null) {
-    parts.push(formatPlural(entry.quantity, COPY.quantityUnits, getLocale()));
+    facts.push(formatPlural(entry.quantity, COPY.quantityUnits, getLocale()));
   }
   if (entry.disposition !== null) {
-    parts.push(interpolate(COPY.disposedAs, { disposition: entry.disposition }));
+    const known = (COPY.dispositions as Record<string, string>)[entry.disposition];
+    facts.push(known ?? interpolate(COPY.disposedAs, { disposition: entry.disposition }));
   }
   if (entry.amount !== null && entry.currency !== null) {
-    parts.push(interpolate(COPY.refundAmount, { amount: entry.amount, currency: entry.currency }));
+    const amount = Number(entry.amount);
+    facts.push(Number.isFinite(amount) ? formatAmount(amount, entry.currency) : `${entry.amount} ${entry.currency}`);
   }
+  const notes: string[] = [];
   if (entry.source === 'refund') {
-    parts.push(
-      entry.refundExecutedBy === 'refund_executor' ? COPY.refundExecuted : COPY.refundRecordedOnly
-    );
+    notes.push(entry.refundExecutedBy === 'refund_executor' ? COPY.refundExecuted : COPY.refundRecordedOnly);
   }
   if (entry.restockState === 'blocked' || entry.restockState === 'in_doubt') {
-    parts.push(COPY.restockBlocked);
+    notes.push(COPY.restockBlocked);
   }
-
-  return parts.length === 0 ? undefined : parts.join(' · ');
+  const text = [facts.length > 0 ? `${facts.join(', ')}.` : '', ...notes].filter(Boolean).join(' ');
+  return text === '' ? undefined : text;
 }
 
 /**
@@ -150,7 +156,9 @@ function resolveDescription(COPY: TimelineCopy, entry: ReturnTimelineEntry): str
  */
 export function mapReturnEventsToTimeline(
   entries: ReturnTimelineEntry[],
-  sessionUserId: string | null
+  sessionUserId: string | null,
+  /** Off on the return's own page, where every entry is about that one return. */
+  withReturnReference = true
 ): DatedTimelineEvent[] {
   const COPY = getMessages('returns').timeline;
   return entries.map((entry) => ({
@@ -158,7 +166,7 @@ export function mapReturnEventsToTimeline(
     timestamp: entry.occurredAt,
     title: resolveTitle(COPY, entry),
     by: resolveBy(COPY, entry, sessionUserId),
-    description: resolveDescription(COPY, entry),
+    description: resolveDescription(COPY, entry, withReturnReference),
     tone: resolveTone(entry),
   }));
 }

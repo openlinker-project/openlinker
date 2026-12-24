@@ -816,6 +816,28 @@ describe('DataTable', () => {
     expect(wrap?.querySelector('.data-table__container')).not.toBeNull();
   });
 
+  it('should reserve the footer rail height below the table when a footer is shown (#4570)', () => {
+    const offsetHeight = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockReturnValue(48);
+    try {
+      const { container } = renderWithRouter(
+        <DataTable<TestRow>
+          columns={FREEZE_COLUMNS}
+          rowKey={(row): string => row.id}
+          rows={ROWS}
+          footer={<div data-testid="bulk-bar">Bulk actions</div>}
+        />,
+      );
+
+      const wrap = container.querySelector<HTMLElement>('.data-table__wrap');
+      // Bar height + the 12 px rest gap, so the resting bar sits under the last row.
+      expect(wrap?.style.getPropertyValue('--data-table-footer-rail-reserve')).toBe('60px');
+    } finally {
+      offsetHeight.mockRestore();
+    }
+  });
+
   it('does not wrap the table when no footer is provided (#1755)', () => {
     const { container } = renderWithRouter(
       <DataTable<TestRow>

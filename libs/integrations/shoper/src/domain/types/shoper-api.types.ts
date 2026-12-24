@@ -160,6 +160,24 @@ export interface ShoperProduct {
    * live product payload: an answer without it means "not reported".
    */
   readonly safety_information?: ShoperProductSafetyInformation | null;
+  /**
+   * `"1"` for a native bundle ("zestaw"), `"0"` for an ordinary product
+   * (live, shop 898736, 2026-12-14). Optional: older payloads may omit it.
+   */
+  readonly type?: string | number | null;
+  /** A native bundle's components; absent or empty on an ordinary product. */
+  readonly children?: readonly ShoperBundleChild[] | null;
+}
+
+/**
+ * One component of a native Shoper bundle, as `GET /products/{id}` returns it
+ * (live: `{"stock_id":"213","product_id":"125","stock":"1",...}`). `stock` is
+ * the units of the component in ONE bundle, not the component's stock level.
+ */
+export interface ShoperBundleChild {
+  readonly product_id: string | number;
+  readonly stock_id: string | number;
+  readonly stock: string | number;
 }
 
 /**
@@ -556,6 +574,10 @@ export interface ShoperOrderRow {
   readonly currency_id?: string | number | null;
   readonly email?: string | null;
   readonly notes_priv?: string | null;
+  /** The buyer's own remarks from checkout (#3608). Absent when the response does not carry the field. */
+  readonly notes?: string | null;
+  /** The shop's public note, shown to the buyer on the order page (#3608, verified by the spike, not live). */
+  readonly notes_pub?: string | null;
   readonly is_paid?: boolean | null;
   readonly is_cash_on_delivery?: boolean | null;
   readonly order_url?: string | null;

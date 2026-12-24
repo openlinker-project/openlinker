@@ -127,6 +127,11 @@ const harness = createIntegrationTestHarness({
     'destination_address_mappings',
     'customer_projections',
     'order_records',
+    // buyer_message_threads (#3608) - buyer-message thread metadata. No ORM
+    // foreign key (a thread outlives its order and connection by value), so the
+    // CASCADE walk cannot reach it; truncate explicitly or a thread leaks into
+    // the next case and collides on UQ_buyer_message_threads_external.
+    'buyer_message_threads',
     // order_line_items (#1985) — the per-line analytics projection. No
     // ORM/migration FK to order_records (plain indexed text column, same
     // choice as invoice_records/refund_records), so nothing cascades from
@@ -181,6 +186,9 @@ const harness = createIntegrationTestHarness({
     // buyer_email_deliveries (#3554) — one row per automatic buyer email. No FK
     // by design, so truncate explicitly for the same reason.
     'buyer_email_deliveries',
+    // mailboxes (#4472) — no FK either; a leftover mailbox would also change
+    // what "no account mailbox" means for the next case.
+    'mailboxes',
     // refund_records (#2036) — order-scoped refund-capture projection. No
     // ORM/migration FK to order_records (plain indexed text column, matching
     // the invoice_records precedent); truncate explicitly so each refund case
@@ -199,6 +207,9 @@ const harness = createIntegrationTestHarness({
     // otherwise acts leak between cases and collide on
     // UQ_return_line_events_line_seq.
     'return_line_events',
+    // return_line_photos (#4624 E3) - the migration's FK to return_lines does
+    // not exist under `synchronize`, so it is listed in its own right.
+    'return_line_photos',
     'return_lines',
     'returns',
     // order_changes (#2333) — the ADR-044 change-proposal record. No FK to
@@ -223,6 +234,8 @@ const harness = createIntegrationTestHarness({
     // Truncate explicitly or a signal from one case still holds the
     // (sourceConnectionId, externalOrderId) slot in the next.
     'order_cancellation_signals',
+    // order_unmatched_line_acceptances (#4461) - same no-FK shape as above.
+    'order_unmatched_line_acceptances',
     // order_column_presets (#3530), order_notes / order_note_revisions
     // (#3531), order_tags / order_tag_assignments (#3532), order_exports
     // (#3534) — no FK to order_records or users (the same
@@ -333,6 +346,11 @@ const harness = createIntegrationTestHarness({
     // found the hard way.
     'shipment_line_events',
     'shipment_lines',
+    // courier handovers (#831): the claim's FK to its handover is migration-only.
+    'courier_handover_shipments',
+    'courier_handovers',
+    'courier_pickup_shipments',
+    'courier_pickups',
     // shipments (#763 / #835) — order- + connection-scoped; truncate before
     // connections so the dispatch int-spec starts each case with no rows.
     'shipments',

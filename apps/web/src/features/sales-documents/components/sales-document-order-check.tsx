@@ -20,7 +20,7 @@ import { PaymentMethodValues, type PaymentMethod } from '../../orders';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { interpolate, useFormat, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { Button, ErrorState, LoadingState, PageLayout, Select } from '@openlinker/ui';
-import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
+import { PageGuide } from '../../../shared/ui/guide-drawer';
 import type {
   SalesDocumentDecision,
   SalesDocumentFactFilter,
@@ -337,7 +337,6 @@ export function SalesDocumentOrderCheck(): ReactElement {
         eyebrow={copy.common.settings}
         title={c.title}
         description={c.lead}
-        actions={<GuideButton label={copy.common.help} />}
       >
         <div className="sd-root">
           <div className="sd-view">

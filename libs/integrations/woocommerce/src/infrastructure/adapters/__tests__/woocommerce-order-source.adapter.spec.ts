@@ -300,6 +300,23 @@ describe('WooCommerceOrderSourceAdapter', () => {
       }
     });
 
+    it('should map a refund of an already completed order to updated, never a cancellation (#4624)', async () => {
+      const httpClient = makeHttpClient({
+        get: jest.fn().mockResolvedValue([
+          makeOrder({
+            id: 16,
+            status: 'refunded',
+            date_completed_gmt: '2024-01-12T09:00:00',
+            date_modified_gmt: '2024-01-15T11:00:00',
+            date_created_gmt: '2024-01-10T08:00:00',
+          }),
+        ]),
+      });
+      const adapter = new WooCommerceOrderSourceAdapter(httpClient, makeConnection());
+      const result = await adapter.listOrderFeed({ fromCursor: null, limit: 10 });
+      expect(result.items[0].eventType).toBe('updated');
+    });
+
     it('should map recoverable failed payment status to updated, not cancelled', async () => {
       // WC `failed` is a recoverable payment failure - mapping it to cancelled
       // would wrongly cancel the destination order on a transient payment hiccup.

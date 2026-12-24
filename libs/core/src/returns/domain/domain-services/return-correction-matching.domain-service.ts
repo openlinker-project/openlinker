@@ -89,6 +89,8 @@ import { assertNever } from '@openlinker/shared/types';
 import type {
   ReturnCorrectionComponentCredit,
   ReturnCorrectionCandidate,
+  ReturnCorrectionDelivery,
+  ReturnCorrectionDeliveryStatus,
   ReturnCorrectionNoMatchReason,
   ReturnCorrectionProposalLine,
 } from '../types/return-correction-proposal.types';
@@ -116,6 +118,8 @@ export interface CorrectionSnapshotLine {
    * set units the whole line covers.
    */
   bundleSetQuantity?: number;
+  /** Mirrors `InvoiceLine.lineKind` (#3290). */
+  lineKind?: 'product' | 'delivery';
 }
 
 /** The projection of one disposed return line these rules read. */
@@ -497,6 +501,55 @@ function noMatch(
     noMatchReason: reason,
     candidatesPriceOrRateDiffer: hasDivergentPriceOrRate(candidates),
   };
+}
+
+/**
+ * What the invoice says about its delivery charge (#3290). Reads only the
+ * `lineKind` marker, never a line's name.
+ */
+export function classifyReturnCorrectionDelivery(
+  snapshotLines: readonly CorrectionSnapshotLine[],
+): ReturnCorrectionDelivery {
+  if (!snapshotLines.some((line) => line.lineKind !== undefined)) {
+    return { status: 'unidentifiable', candidates: [] };
+  }
+  const delivery = snapshotLines
+    .map((line, position) => ({ line, position }))
+    .filter(({ line }) => line.lineKind === 'delivery' && line.unitPriceGross > 0);
+  if (delivery.length === 0) {
+    return { status: 'no-delivery', candidates: [] };
+  }
+  const open = delivery.filter(({ line }) => line.quantity > 0);
+  if (open.length === 0) {
+    return { status: 'already-credited', candidates: [] };
+  }
+  return {
+    status: 'creditable',
+    candidates: open.map(({ line, position }) => ({
+      originalLineNumber: position + 1,
+      name: line.name,
+      quantity: line.quantity,
+      unitPriceGross: line.unitPriceGross,
+      taxRate: line.taxRate,
+      ...(line.unit === undefined ? {} : { unit: line.unit }),
+    })),
+  };
+}
+
+/** Operator-facing sentence for a delivery status (#3290). */
+export function describeCorrectionDeliveryStatus(status: ReturnCorrectionDeliveryStatus): string {
+  switch (status) {
+    case 'creditable':
+      return 'The invoice charged for delivery. Credit it too only when the buyer is owed it back.';
+    case 'no-delivery':
+      return 'The invoice carries no separate delivery charge.';
+    case 'already-credited':
+      return 'An earlier correction already credited the delivery charge.';
+    case 'unidentifiable':
+      return 'This invoice was issued before delivery lines were marked, so its delivery line cannot be told apart. Correct it by hand if needed.';
+    default:
+      return assertNever(status, 'ReturnCorrectionDeliveryStatus');
+  }
 }
 
 /**

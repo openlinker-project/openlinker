@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/domain/types
  */
 import {
+  buildPaymentMethodFillPatch,
   PAYMENT_METHOD_MAP_CONFIG_KEY,
   findPaymentMethodMapKeyCollisions,
   normalizeSourcePaymentMethodKey,
@@ -154,4 +155,38 @@ describe('resolveSourcePaymentMethod', () => {
       ).toEqual({ method: 'unknown', resolvedBy: 'none' });
     }
   );
+});
+
+describe('buildPaymentMethodFillPatch (#3775)', () => {
+  const candidate = {
+    internalOrderId: 'ol_order_1',
+    total: 129,
+    currency: 'PLN',
+    paymentStatus: null,
+    hasCodToCollect: false,
+  };
+
+  it('should write only the method when the entry is not cash on delivery', () => {
+    expect(buildPaymentMethodFillPatch(candidate, 'online')).toEqual({ paymentMethod: 'online' });
+  });
+
+  it('should add the cod status and the order total when the source said nothing about payment', () => {
+    expect(buildPaymentMethodFillPatch(candidate, 'cash_on_delivery')).toEqual({
+      paymentMethod: 'cash_on_delivery',
+      paymentStatus: 'cod',
+      codToCollect: { amount: '129.00', currency: 'PLN' },
+    });
+  });
+
+  it('should keep a payment status the source reported and add no amount when it is not cod', () => {
+    expect(
+      buildPaymentMethodFillPatch({ ...candidate, paymentStatus: 'paid' }, 'cash_on_delivery')
+    ).toEqual({ paymentMethod: 'cash_on_delivery', paymentStatus: 'paid' });
+  });
+
+  it('should not overwrite an amount the source already stated', () => {
+    expect(
+      buildPaymentMethodFillPatch({ ...candidate, hasCodToCollect: true }, 'cash_on_delivery')
+    ).toEqual({ paymentMethod: 'cash_on_delivery', paymentStatus: 'cod' });
+  });
 });

@@ -14,9 +14,8 @@ import type {
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
-  AutomationConditionDraft,
 } from './automation-composer.schema';
-import { toActionInput, toConditionInput } from './automation-composer.schema';
+import { toActionInput, toConditionsInput } from './automation-composer.schema';
 
 /** Label one per-condition outcome. Exhaustive; a fifth value fails the build. */
 export function describeConditionOutcome(outcome: AutomationConditionOutcome): string {
@@ -106,13 +105,13 @@ export function draftNeedsDryRun(
 export function fingerprintDraft(
   values: Pick<
     AutomationComposerValues,
-    'trigger' | 'triggerConfigValue' | 'conditions' | 'actions'
+    'trigger' | 'triggerConfigValue' | 'conditions' | 'actions' | 'channelScope' | 'channelIds'
   >,
 ): string {
   return JSON.stringify({
     trigger: values.trigger,
     triggerConfigValue: values.triggerConfigValue,
-    conditions: values.conditions.map((c: AutomationConditionDraft) => toConditionInput(c)),
+    conditions: toConditionsInput(values),
     actions: values.actions.map((a: AutomationActionDraft) => toActionInput(a)),
   });
 }

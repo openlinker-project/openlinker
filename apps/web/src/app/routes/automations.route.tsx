@@ -20,15 +20,19 @@ import type { RouteCrumbHandle } from '../nav-registry.types';
 import { giftRulesLegacyRedirects } from './promotions.route';
 
 const automationsIndexCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'automations' },
+  crumb: { group: 'administration', page: 'automations' },
 };
 
 const automationActivityCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'runLog' },
+  crumb: { group: 'administration', page: 'runLog' },
+};
+
+const buyerEmailCrumb: RouteCrumbHandle = {
+  crumb: { group: 'administration', page: 'buyerEmail' },
 };
 
 const automationTriggerCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'automationRules' },
+  crumb: { group: 'administration', page: 'automationRules' },
 };
 
 export const automationsRoute: RouteObject = {
@@ -50,6 +54,15 @@ export const automationsRoute: RouteObject = {
           '../../pages/automations/automation-activity-page'
         );
         return { Component: AutomationActivityPage };
+      },
+    },
+    {
+      // #4472: one buyer email (one automation rule): content and channels.
+      path: 'emails/:template',
+      handle: buyerEmailCrumb,
+      lazy: async () => {
+        const { BuyerEmailEditorPage } = await import('../../pages/automations/buyer-email-editor-page');
+        return { Component: BuyerEmailEditorPage };
       },
     },
     // Gift rules moved to Promotions (#3935); the old addresses redirect.

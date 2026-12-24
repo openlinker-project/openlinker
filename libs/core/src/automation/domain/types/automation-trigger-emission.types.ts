@@ -28,6 +28,9 @@ export const AUTOMATION_TRIGGER_EMITTED = {
   'order.received': true,
   'order.shipped': true,
   'order.document_issued': true,
+  'order.paid': true,
+  'order.cancelled': true,
+  'order.delivered': true,
 } as const satisfies Record<AutomationTrigger, boolean>;
 
 /** Whether this build emits the trigger. An unrecognised trigger is "not emitted". */

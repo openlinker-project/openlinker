@@ -2,8 +2,9 @@
  * Orders list config (#4241)
  *
  * What the Orders list declares to the saved-views engine: the filters a view
- * may carry, the built-in views (the five health buckets plus "All"), the sorts
- * and the column registry.
+ * may carry, the built-in views ("All", the health buckets that signal a problem
+ * and the shortcuts that replaced the "Needs a look" row, #4562), the sorts and
+ * the column registry.
  *
  * Column ids are `ORDER_LIST_COLUMN_IDS` verbatim (customer, channel, status,
  * shipment, money): migration 1940100000000 copied every stored column preset
@@ -34,7 +35,6 @@ import {
   OrderSortDirectionValues,
   OrderSortValues,
   SlaStateValues,
-  type OrderHealthValue,
   type OrderRecord,
   type OrderSortDirection,
   type OrderSortValue,
@@ -44,11 +44,10 @@ import { isOrderLifecyclePhase } from './order-lifecycle-phase';
 import { parsePaymentStatusParam } from './order-filter-descriptors';
 
 /**
- * Default ordering (#4026): most recently synced into OpenLinker first. Placed
- * date (#4025) and ship-by soonest stay one click away in the Sort menu and on
- * their column headers.
+ * Default ordering (#4562): most recently placed first - the placed date is the
+ * one date the row shows. The other sorts live in the Columns & sort panel.
  */
-export const DEFAULT_ORDER_SORT: OrderSortValue = 'createdAt';
+export const DEFAULT_ORDER_SORT: OrderSortValue = 'placedAt';
 
 /**
  * First-click direction per sort key (#944): the operator-intuitive default
@@ -74,10 +73,10 @@ export function isOrderDir(value: string | null): value is OrderSortDirection {
   return value !== null && (OrderSortDirectionValues as readonly string[]).includes(value);
 }
 
-/** Sort menu entries in menu order; `createdAt` (recently synced) is the default. */
+/** Sort menu entries in menu order; `placedAt` is the default. */
 export const ORDER_SORT_KEYS = [
-  'createdAt',
   'placedAt',
+  'createdAt',
   'dispatchBy',
   'customer',
   'status',
@@ -147,15 +146,23 @@ export const ORDER_STORED_QUERY_CODEC: StoredQueryCodec = {
 /** Params that belong to the moment or to the page, never to a view. */
 const ORDERS_NON_VIEW_PARAMS: string[] = ['dir', 'peek', 'due'];
 
-/** Ids of the built-in views: "All" plus the health bucket each one filters to. */
+/**
+ * Ids of the built-in views: "All", the health buckets that signal a problem (a
+ * successful sync gets no view, #4562), and the shortcuts that replaced the
+ * "Needs a look" row.
+ */
 export const ORDER_VIEW_IDS = {
   all: 'all',
   needsAttention: 'needs_attention',
   awaitingMapping: 'awaiting_mapping',
   awaitingDispatch: 'awaiting_dispatch',
   sourceDeleted: 'source_deleted',
-  synced: 'synced',
-} as const satisfies Record<string, 'all' | OrderHealthValue>;
+  late: 'late',
+  blocked: 'blocked',
+  packBench: 'pack_bench',
+  buyerNote: 'buyer_note',
+  openReturn: 'open_return',
+} as const;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TOGGLE = (raw: string): boolean => raw === 'true';
@@ -184,6 +191,7 @@ const ORDER_VIEW_FILTERS: ListRegistry<OrderRecord>['filters'] = [
   { key: 'packBench', parse: TOGGLE },
   { key: 'openReturn', parse: TOGGLE },
   { key: 'hasBuyerNote', parse: TOGGLE },
+  { key: 'hasUnreadBuyerMessages', parse: TOGGLE },
   { key: 'hidden', parse: TOGGLE },
   { key: 'withGift', parse: TOGGLE },
   { key: 'withBundle', parse: TOGGLE },
@@ -209,7 +217,6 @@ export interface OrdersListConfigInput {
     shipment: string;
     shipmentState: string;
     shipmentCarrier: string;
-    shipBy: string;
     money: string;
     total: string;
     payment: string;
@@ -249,7 +256,11 @@ export function ordersSystemViews(names: OrdersListConfigInput['viewNames']): Sy
       sort: { key: 'dispatchBy', dir: 'asc' },
     },
     { id: ORDER_VIEW_IDS.sourceDeleted, name: names.source_deleted, query: 'health=source_deleted', tone: 'error' },
-    { id: ORDER_VIEW_IDS.synced, name: names.synced, query: 'health=synced' },
+    { id: ORDER_VIEW_IDS.late, name: names.late, query: 'slaState=overdue', tone: 'error' },
+    { id: ORDER_VIEW_IDS.blocked, name: names.blocked, query: 'phase=blocked', tone: 'error' },
+    { id: ORDER_VIEW_IDS.packBench, name: names.pack_bench, query: 'packBench=true' },
+    { id: ORDER_VIEW_IDS.buyerNote, name: names.buyer_note, query: 'hasBuyerNote=true' },
+    { id: ORDER_VIEW_IDS.openReturn, name: names.open_return, query: 'openReturn=true' },
   ];
 }
 
@@ -289,7 +300,8 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         header: labels.channel,
         parts: [
           { id: 'source', label: labels.channelSource, render: cells.channelSource },
-          { id: 'destination', label: labels.channelDestination, render: cells.channelDestination },
+          // The row names the sales channel only; where it goes is one switch away.
+          { id: 'destination', label: labels.channelDestination, defaultHidden: true, render: cells.channelDestination },
         ],
       },
       {
@@ -311,8 +323,6 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
           { id: 'state', label: labels.shipmentState, sort: 'fulfillment', headerLabel: labels.shipment, render: cells.shipmentState },
           { id: 'carrier', label: labels.shipmentCarrier, render: cells.shipmentCarrier },
         ],
-        // Ship-by sorts a value the state field shows, so its button stays when the field is hidden.
-        headerControls: [{ id: 'shipBy', label: labels.shipBy, sort: 'dispatchBy' }],
       },
       {
         id: 'money',
@@ -320,14 +330,24 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         defaultVisible: true,
         width: '17%',
         align: 'right',
-        // #2538/#2555 - Total, payment, the document line, the dates.
+        // #2538/#2555 - Total (carrying the payment state), the document line, the dates.
         lines: 5,
         parts: [
           { id: 'amount', label: labels.total, sort: 'total', headerLabel: labels.total, render: cells.moneyTotal },
-          { id: 'payment', label: labels.payment, sort: 'payment', headerLabel: labels.payment, render: cells.moneyPayment },
+          // The amount carries the payment state now; the badge stays one switch away
+          // so a stored view that lists this part keeps working.
+          {
+            id: 'payment',
+            label: labels.payment,
+            sort: 'payment',
+            headerLabel: labels.payment,
+            defaultHidden: true,
+            render: cells.moneyPayment,
+          },
           { id: 'document', label: labels.document, render: cells.moneyDocument },
           { id: 'placed', label: labels.placed, sort: 'placedAt', headerLabel: labels.placed, render: cells.moneyPlaced },
-          { id: 'created', label: labels.created, sort: 'createdAt', headerLabel: labels.created, render: cells.moneyCreated },
+          // One date per row - when the buyer placed it; the sync date is one switch away.
+          { id: 'created', label: labels.created, sort: 'createdAt', defaultHidden: true, render: cells.moneyCreated },
         ],
       },
     ],
@@ -339,8 +359,6 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
     })),
     defaultSort: { key: DEFAULT_ORDER_SORT, dir: DEFAULT_ORDER_SORT_DIR[DEFAULT_ORDER_SORT] },
     systemViews: ordersSystemViews(input.viewNames),
-    pinned: Object.values(ORDER_VIEW_IDS),
-    lockedViewIds: [ORDER_VIEW_IDS.all, ORDER_VIEW_IDS.needsAttention],
     extraNonViewParams: ORDERS_NON_VIEW_PARAMS,
     sortCodec: ORDER_SORT_CODEC,
     storedQuery: ORDER_STORED_QUERY_CODEC,

@@ -30,8 +30,15 @@ import type {
   FailedSyncValueSummary,
   SalesDocumentMatchedRuleWrite,
 } from '../types/order-record.types';
-import type { ObservedSourcePaymentMethod } from '../types/observed-source-payment-method.types';
+import type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from '../types/observed-source-payment-method.types';
 import type { OrderSlaSummary } from '../types/order-sla.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../types/order-pipeline.types';
 import type { FulfillmentRollupState } from '../types/order-fulfillment.types';
 import type { SyncAttempt } from '../types/order-sync.types';
 import type { FulfillmentBlock, FulfillmentBlockReason } from '@openlinker/core/fulfillment';
@@ -48,6 +55,7 @@ import type { OrderAmendmentChange } from '../order-amendment-diff';
 import type { DeliveryCountryFact } from '../types/delivery-country-facts.types';
 import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../types/order-sales-analytics.types';
 import type { ApplyOrderEditInput } from '../types/order-edits.types';
@@ -78,8 +86,11 @@ import type {
 
 /** Filter of {@link OrderRecordRepositoryPort.findHeldByReasonCode}. */
 export interface HeldOrdersFilter {
-  /** The bracketless reason code stored as `[code]` inside `mappingFailureReason`. */
-  reasonCode: string;
+  /**
+   * The bracketless reason code stored as `[code]` inside `mappingFailureReason`.
+   * Absent: every `awaiting_mapping` order, whatever the reason (#4461).
+   */
+  reasonCode?: string;
   /** Only orders with a raw line sold as exactly this many units. */
   packQuantity?: number;
   /** Only orders with a raw line referencing one of these offers on the order's source connection. */
@@ -167,6 +178,30 @@ export interface OrderRecordRepositoryPort {
     since: Date,
     limit: number
   ): Promise<ObservedSourcePaymentMethod[]>;
+
+  /**
+   * The orders of one connection whose normalised `sourcePaymentMethod` is
+   * `key` and that a new payment-map entry may fill now (#3775): ready, still
+   * `unknown`, not cancelled, no live courier label, no sales document. Oldest
+   * first, capped at `limit`. The same predicate counts `waitingCount` above.
+   */
+  listPaymentMethodFillCandidates(
+    connectionId: string,
+    key: string,
+    limit: number
+  ): Promise<PaymentMethodFillCandidate[]>;
+
+  /**
+   * Fill one order's payment method (#3775): writes the column and merges
+   * `snapshotPatch` into the snapshot, only while the order still reads
+   * `unknown` (a concurrent re-ingestion that settled it wins). `true` when
+   * the row was written.
+   */
+  fillUnknownPaymentMethod(
+    internalOrderId: string,
+    method: string,
+    snapshotPatch: Record<string, unknown>
+  ): Promise<boolean>;
 
   /**
    * Orders per routing country since `since`, most orders first (#2518,
@@ -384,6 +419,14 @@ export interface OrderRecordRepositoryPort {
   countBySla(filters: OrderHealthSummaryFilters): Promise<OrderSlaSummary>;
 
   /**
+   * The Start page's order pipeline (#4552) - see {@link OrderPipelineSummary}
+   * for each step's definition. Steps are scoped to orders placed (`placedAt`,
+   * falling back to `createdAt`) in `[from, to)`, not cancelled, not hidden;
+   * `dueToday` is scoped by ship-by deadline instead. Aggregate SQL only.
+   */
+  countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary>;
+
+  /**
    * Count order records per derived lifecycle phase (#2309, ADR-059) — the
    * lifecycle twin of {@link countByHealth}. One aggregate query testing the
    * single `CASE` expression `applyLifecyclePhaseFilter` also tests, so the
@@ -468,6 +511,17 @@ export interface OrderRecordRepositoryPort {
     currentReportingCurrency: string,
     includeBackfilledPreRollout?: boolean
   ): Promise<DailyOrderAggregateRow[]>;
+
+  /**
+   * Revenue + order count per UTC hour (#4552, `granularity=hour`) - the same
+   * population and revenue expression as {@link getDailyOrderAggregates}'
+   * `revenue` / `order_count`, grouped by hour across every connection. Only
+   * hours with at least one order in scope are returned.
+   */
+  getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]>;
 
   /**
    * Data Coverage 'currency' category drill-down (#2464) — the paginated
@@ -637,6 +691,13 @@ export interface OrderRecordRepositoryPort {
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState
   ): Promise<boolean>;
+
+  /**
+   * Move the order into `delivered` (#4472). A single guarded UPDATE on
+   * `fulfillmentState IS DISTINCT FROM 'delivered'`, so of racing recomputes
+   * exactly one gets `true` - the one that fires `order.delivered`.
+   */
+  enterDelivered(internalOrderId: string): Promise<boolean>;
 
   /**
    * Claim the one-time `order.shipped` announcement (#3554). A single guarded
@@ -941,6 +1002,8 @@ export interface OrderRecordRepositoryPort {
    * the caller re-reads to tell them apart, as with {@link markPacked}).
    */
   markBuyerNoteRead(internalOrderId: string, readAt: Date, readByUserId: string): Promise<boolean>;
+  /** #3608 - sole writer of the denormalised unread buyer-message count. */
+  setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void>;
 
   /**
    * Narrow absolute-set on `isGiftOrder` only (#4368). `false` means no such

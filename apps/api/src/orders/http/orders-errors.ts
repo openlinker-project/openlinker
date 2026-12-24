@@ -16,6 +16,7 @@ import type {
   OrderEditNotFoundError,
 } from '../application/errors/order-edit.errors';
 import type { OrderCancellationNotFoundError } from '../application/errors/order-cancellation.errors';
+import type { PaymentMethodMapUnsupportedError } from '../application/errors/payment-method-map.errors';
 
 export function orderNotFound(
   orderId: string,
@@ -73,5 +74,12 @@ export function refundAmountPrecision(error: RefundAmountPrecisionException): Ht
     amount: error.amount,
     currency: error.currency,
     allowedFractionDigits: error.allowedFractionDigits,
+  });
+}
+
+/** The connection's source sets the payment kind itself, so a map entry would do nothing. */
+export function paymentMethodMapUnsupported(error: PaymentMethodMapUnsupportedError): HttpException {
+  return codedHttpError(HttpStatus.CONFLICT, 'PAYMENT_METHOD_MAP_UNSUPPORTED', error.message, {
+    connectionId: error.connectionId,
   });
 }

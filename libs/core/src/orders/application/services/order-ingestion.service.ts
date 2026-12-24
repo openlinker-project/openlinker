@@ -70,6 +70,8 @@ import type {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingOptions,
+  SendOrderToPackingResult,
 } from '../interfaces/order-ingestion.service.interface';
 import {
   ORDER_SYNC_SERVICE_TOKEN,
@@ -77,6 +79,7 @@ import {
   ORDER_BUNDLE_DOCUMENT_SERVICE_TOKEN,
   ORDER_GIFT_SERVICE_TOKEN,
   ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN,
+  UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
   ORDER_CHANGE_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
@@ -92,6 +95,8 @@ import { IOrderChangeService } from './order-change.service.interface';
 import type { OrderChange } from '../../domain/entities/order-change.entity';
 import { IOrderRecordService } from '../interfaces/order-record.service.interface';
 import { IOrderItemRefResolverService } from '../interfaces/order-item-ref-resolver.service.interface';
+import { UnmatchedLineAcceptanceRepositoryPort } from '../../domain/ports/unmatched-line-acceptance-repository.port';
+import type { UnmatchedLineAcceptance } from '../../domain/types/unmatched-line-acceptance.types';
 import { resolveLineExpansionDefinitions } from './order-line-expansion';
 import { IOrderLifecycleRelayService } from '../interfaces/order-lifecycle-relay.service.interface';
 import type { IncomingOrder, IncomingOrderItem } from '../../domain/types/incoming-order.types';
@@ -157,6 +162,7 @@ import {
   type FulfillmentRoutingSkipReason,
 } from '../../domain/types/fulfillment-routing-eligibility.types';
 import type { OrderRecord } from '../../domain/entities/order-record.entity';
+import { orderFromReadySnapshot } from '../../domain/order-from-ready-snapshot';
 import { splitBundleLineTotal } from '@openlinker/core/sales-documents';
 import type { SalesDocumentBlockOutcome } from '@openlinker/core/sales-documents';
 import type { OrderRecordStatus } from '../../domain/types/order-record.types';
@@ -200,6 +206,13 @@ interface FulfillmentInterceptOutcome {
    * routes nothing pays no extra statement.
    */
   readonly lineAttention: AuthorityAttentionOutcome<'routing'>;
+  /**
+   * What `route()` answered, when it was called. Ingestion reads only the
+   * derived fields above; the operator "send to packing" action (#4463) reads
+   * this to tell `already-routed` apart from `routed`, which are both held with
+   * no block.
+   */
+  readonly commit?: RoutingCommitOutcome;
 }
 
 const LINE_ATTENTION_UNTOUCHED: AuthorityAttentionOutcome<'routing'> = { kind: 'indeterminate' };
@@ -344,7 +357,11 @@ export class OrderIngestionService implements IOrderIngestionService {
     private readonly paymentWriteback: IPaymentWritebackService,
     // #3938: the gift rules applied at ingestion. Same module, no cycle.
     @Inject(ORDER_GIFT_SERVICE_TOKEN)
-    private readonly orderGifts: IOrderGiftService
+    private readonly orderGifts: IOrderGiftService,
+    // #4461: operator decisions to process a line without a product. Same
+    // module, no cycle. Appended last.
+    @Inject(UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN)
+    private readonly lineAcceptances: UnmatchedLineAcceptanceRepositoryPort
   ) {}
 
   /**
@@ -1001,6 +1018,13 @@ export class OrderIngestionService implements IOrderIngestionService {
     let unmatchedAccepted: boolean | undefined;
     const acceptsUnmatchedItems = async (): Promise<boolean> =>
       (unmatchedAccepted ??= await this.readAcceptsUnmatchedItems(connectionId));
+    // #4461: an operator may accept ONE order's line without a product. Read
+    // lazily for the same reason, and only for an order that already exists.
+    let lineAcceptances: Map<string, UnmatchedLineAcceptance> | undefined;
+    const acceptanceFor = async (lineId: string): Promise<UnmatchedLineAcceptance | undefined> => {
+      lineAcceptances ??= await this.readLineAcceptances(existing ? internalOrderId : null);
+      return lineAcceptances.get(lineId);
+    };
 
     for (const item of incoming.items) {
       const result = await this.orderItemRefResolver.tryResolve(connectionId, item.productRef);
@@ -1069,7 +1093,7 @@ export class OrderIngestionService implements IOrderIngestionService {
         });
       } else if (
         result.kind === 'missing_mapping' &&
-        (await acceptsUnmatchedItems())
+        ((await acceptsUnmatchedItems()) || (await acceptanceFor(item.id)) !== undefined)
       ) {
         // #4280: this source has no catalogue to map against (`catalogueMode:
         // 'none'`), so a mapping gap is not a transient state waiting for a
@@ -1077,7 +1101,10 @@ export class OrderIngestionService implements IOrderIngestionService {
         // unmatched one so the order can reach `ready`. Only `missing_mapping`:
         // a `source_deleted` ref names a variant that EXISTS and was removed at
         // its master, which is a different fact and stays a hold.
-        resolvedItems.push(this.buildUnmatchedItem(connectionId, item));
+        // #4461: the same acceptance, decided by an operator for this order only.
+        resolvedItems.push(
+          this.buildUnmatchedItem(connectionId, item, (await acceptanceFor(item.id))?.taxRate ?? null)
+        );
       } else {
         unresolvedRefs.push({ itemId: item.id, reason: result.reason, kind: result.kind });
       }
@@ -1205,6 +1232,9 @@ export class OrderIngestionService implements IOrderIngestionService {
     if (!existing) {
       await this.orderRecordService.notifyOrderReceived(persisted, new Date());
     }
+    // #4472: T12 `order.paid` / T13 `order.cancelled`, on the transition this
+    // ingestion made - the pre-persist read is the "before", under the same lock.
+    await this.orderRecordService.notifyIngestionTransitions(existing, persisted, new Date());
 
     // The order's ADR-012 fulfilment routing, resolved at most once and only if
     // asked for: the reservation's `atpEffect` (#2344) and the #3488 routing
@@ -1696,6 +1726,125 @@ export class OrderIngestionService implements IOrderIngestionService {
    * answers `indeterminate`, which follows today's path, stamps the hold the way
    * it was stamped before #3480, and leaves a persisted skip reason untouched.
    */
+  async sendOrderToPacking(
+    internalOrderId: string,
+    options: SendOrderToPackingOptions = {}
+  ): Promise<SendOrderToPackingResult> {
+    const record = await this.orderRecordService.getOrderRecord(internalOrderId);
+    if (record === null) return { status: 'order-not-found' };
+    if (record.isCancelled) return { status: 'refused', reason: 'order-cancelled' };
+    if (record.fulfillmentState === 'dispatched' || record.fulfillmentState === 'delivered') {
+      return { status: 'refused', reason: 'order-shipped' };
+    }
+    if (record.recordStatus !== 'ready') return { status: 'refused', reason: 'order-not-ready' };
+
+    // Routing never needs the buyer, and a PII-redacted snapshot must still route.
+    const order = orderFromReadySnapshot(record, { requireBuyer: false });
+    const connectionId = record.sourceConnectionId;
+    // The same inputs ingestion resolves the target from, read from the stored
+    // record instead of the incoming order: `syncStatus` says whether a product
+    // master already has the order, which is what keeps this from shipping it twice.
+    const fulfillmentRouting = this.memoizeFulfillmentRouting(order, connectionId);
+    const mirroredBeforeRouting = isOrderMirroredBeforeRouting(record.syncStatus);
+    // The operator's explicit take-over lifts this one guard and no other.
+    const takenOverFromShop = mirroredBeforeRouting && options.takeOverFromShop === true;
+    const target = await this.resolveRoutingTarget(
+      order.id,
+      connectionId,
+      fulfillmentRouting,
+      mirroredBeforeRouting && !takenOverFromShop,
+      isOrderFulfilledBySource(order)
+    );
+
+    switch (target.kind) {
+      case 'pass':
+        return { status: 'refused', reason: 'no-router' };
+      case 'indeterminate':
+        return { status: 'refused', reason: 'routing-unknown' };
+      case 'skip':
+        // Persisted: it is the current answer to "why is this not on the bench?".
+        await this.persistFulfillmentOutcome(order.id, {
+          held: false,
+          block: null,
+          skip: { kind: 'skipped', reason: target.reason },
+          lineAttention: LINE_ATTENTION_UNTOUCHED,
+        });
+        return { status: 'skipped', reason: target.reason };
+      case 'route':
+        break;
+      default: {
+        const unreachable: never = target;
+        throw new Error(`Unrecognised routing target: ${JSON.stringify(unreachable)}`);
+      }
+    }
+
+    if (takenOverFromShop) {
+      // A deliberate override of the guard against shipping twice: keep who did it.
+      this.logger.warn(
+        `Order ${order.id} taken over from the shop it was mirrored to, by user ` +
+          `${options.actorUserId ?? 'unknown'}: OpenLinker packs it, the shop must not.`
+      );
+    }
+
+    // OpenLinker now executes this order, so its holds must promise its units -
+    // BEFORE the intercept, for ingestion's reason: the intercept enqueues the
+    // sale decrement, and a hold created after it could outlive its own consume.
+    // Holds recorded at ingestion as `diagnostic` are promoted, and only lines
+    // that hold NOTHING get a new `published` hold: the reserve keys on the
+    // position, so a line held on a position that has since gone stale would
+    // otherwise be held twice. Both best-effort, as on ingestion.
+    // A taken-over order is already in the shop, whose own order flow lowered its
+    // stock: a published hold would subtract those units from what we promise a
+    // second time, so its holds stay as ingestion recorded them.
+    if (!takenOverFromShop) {
+      let heldLineIds: ReadonlySet<string> | null = null;
+      try {
+        const promotion = await this.reservationService.promoteToPublishedForOrder(order.id);
+        heldLineIds = new Set(promotion.heldOrderLineIds);
+      } catch (error) {
+        this.logger.warn(
+          `Could not count the holds of order ${order.id} as promised after sending it to ` +
+            `packing: ${error instanceof Error ? error.name : 'UnknownError'}`
+        );
+      }
+      // Unknown which lines already hold: reserve nothing rather than risk a double hold.
+      if (heldLineIds !== null) {
+        const known = heldLineIds;
+        await this.reserveOrderInventory(
+          order,
+          record.physicalItems.filter((item) => !known.has(item.id)),
+          connectionId,
+          fulfillmentRouting,
+          false,
+          true,
+          false
+        );
+      }
+    }
+
+    const routing = await this.interceptFulfillmentRouting(
+      order,
+      connectionId,
+      record.shippingAddressHash ?? null,
+      target,
+      // A take-over still enqueues the sale decrement: the job skips the lines of
+      // a master the order was already created in, which lowered its own stock.
+      record.physicalItems
+    );
+    await this.persistFulfillmentOutcome(order.id, routing);
+
+    if (routing.commit?.status === 'routed') {
+      return { status: 'routed', workIds: routing.commit.works.map((work) => work.workId) };
+    }
+    if (routing.commit?.status === 'skipped' && routing.commit.reason === 'already-routed') {
+      return { status: 'already-routed' };
+    }
+    if (routing.block !== null) return { status: 'held', block: routing.block };
+    // `route()` refusing on a cancellation it saw inside its lock: the record
+    // changed between the read above and the commit.
+    return { status: 'refused', reason: 'order-cancelled' };
+  }
+
   private async resolveRoutingTarget(
     orderId: string,
     orderSourceConnectionId: string,
@@ -1963,7 +2112,11 @@ export class OrderIngestionService implements IOrderIngestionService {
       // stock must be lowered there by OpenLinker. Same never-throws contract.
       await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
 
-      return { ...this.toInterceptOutcome(order.id, outcome), skip: ROUTING_NOT_SKIPPED };
+      return {
+        ...this.toInterceptOutcome(order.id, outcome),
+        skip: ROUTING_NOT_SKIPPED,
+        commit: outcome,
+      };
     } catch (error) {
       const errorName = error instanceof Error ? error.name : 'UnknownError';
 
@@ -3042,6 +3195,26 @@ export class OrderIngestionService implements IOrderIngestionService {
   }
 
   /**
+   * The operator's accept decisions for one order, keyed by line id (#4461).
+   * Fails SAFE like {@link readAcceptsUnmatchedItems}: a read failure answers
+   * "nothing accepted", i.e. the order stays `awaiting_mapping`.
+   */
+  private async readLineAcceptances(
+    internalOrderId: string | null
+  ): Promise<Map<string, UnmatchedLineAcceptance>> {
+    if (internalOrderId === null) return new Map();
+    try {
+      const rows = await this.lineAcceptances.findByOrderId(internalOrderId);
+      return new Map(rows.map((row) => [row.lineId, row]));
+    } catch (error) {
+      this.logger.warn(
+        `Could not read line acceptances for order ${internalOrderId}; treating unmapped lines as awaiting_mapping: ${(error as Error).message}`
+      );
+      return new Map();
+    }
+  }
+
+  /**
    * Build an order line that carries no catalogue match (#4280).
    *
    * `productId` is the deterministic synthetic id (`unmatched:<connection>:<offer>`),
@@ -3052,9 +3225,16 @@ export class OrderIngestionService implements IOrderIngestionService {
    */
   private buildUnmatchedItem(
     connectionId: string,
-    item: IncomingOrderItem
+    item: IncomingOrderItem,
+    operatorTaxRate: string | null = null
   ): Order['items'][number] {
     const channelCode = item.taxRate?.trim();
+    // #4461: an operator's rate only fills a gap the channel left.
+    const rate: { code: string; source: 'channel' | 'operator' } | null = channelCode
+      ? { code: channelCode, source: 'channel' }
+      : operatorTaxRate
+        ? { code: operatorTaxRate, source: 'operator' }
+        : null;
     return {
       id: item.id,
       // An adapter may report a blank external id (Erli's wire type only demands a
@@ -3072,11 +3252,13 @@ export class OrderIngestionService implements IOrderIngestionService {
       ...(item.unitPriceGross !== undefined && Number.isFinite(item.unitPriceGross)
         ? { unitPriceGross: item.unitPriceGross }
         : {}),
-      ...(channelCode
+      ...(rate
         ? {
-            taxRate: channelCode,
-            ...(item.taxRateCountry ? { taxRateCountry: item.taxRateCountry } : {}),
-            taxSource: 'channel' as const,
+            taxRate: rate.code,
+            ...(rate.source === 'channel' && item.taxRateCountry
+              ? { taxRateCountry: item.taxRateCountry }
+              : {}),
+            taxSource: rate.source,
             taxRateReadAt: new Date().toISOString(),
           }
         : {}),
@@ -3356,6 +3538,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       ...(incoming.buyerWantsInvoice !== undefined && { buyerWantsInvoice: incoming.buyerWantsInvoice }),
       buyerNote: incoming.buyerNote,
       sourcePaymentMethod: incoming.sourcePaymentMethod,
+      sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
       codToCollect: incoming.codToCollect,
       dispatchTime: incoming.dispatchTime,
       placedAt: incoming.placedAt ? new Date(incoming.placedAt) : undefined,

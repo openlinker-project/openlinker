@@ -113,6 +113,7 @@ describe('PendingRecoveryService', () => {
       findByIdempotencyKey: jest.fn(),
       updateOutcome: jest.fn().mockImplementation((id: string) => Promise.resolve(makeRecord({ id }))),
       findStuckPending: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+      findResolvableInDoubt: jest.fn().mockResolvedValue([]),
       findPendingSubmission: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     } as unknown as jest.Mocked<InvoiceRecordRepositoryPort>;
 
@@ -130,6 +131,56 @@ describe('PendingRecoveryService', () => {
     } as unknown as jest.Mocked<ISyncJobsService>;
 
     service = new PendingRecoveryService(repo, integrations, syncJobs);
+  });
+
+  describe('in-doubt asynchronous attempt with a provider task ref (#4624)', () => {
+    function inDoubt(): InvoiceRecord {
+      return new InvoiceRecord(
+        'rec-doubt', CONNECTION_ID, 'order-1', 'infakt', 'corrected', 'failed', null, null,
+        'not-applicable', null, 'idem-1', null, null, null,
+        new Date('2026-06-01T10:00:00Z'), new Date('2026-06-01T10:00:00Z'),
+        'in-doubt', null, null, null, false, null, null, null, 'unknown', null, null, null,
+        null, null, null, null, null, null, 0, null, 'task-9',
+      );
+    }
+
+    it('records a task the provider finished as issued and counts it', async () => {
+      const resolvePendingDocument = jest.fn().mockResolvedValue({
+        state: 'created',
+        providerInvoiceId: 'KOR-1',
+        providerInvoiceNumber: '10/12/2026/K',
+        regulatoryStatus: 'submitted',
+        clearanceReference: null,
+        issuedAt: null,
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        ...baseAdapter(),
+        resolvePendingDocument,
+      } as unknown as InvoicingPort);
+      repo.findResolvableInDoubt.mockResolvedValue([inDoubt()]);
+
+      const result = await service.recover(CONNECTION_ID, { limit: 50 });
+
+      expect(resolvePendingDocument).toHaveBeenCalledWith('task-9');
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-doubt',
+        expect.objectContaining({ status: 'issued', providerInvoiceId: 'KOR-1' }),
+      );
+      expect(result.resolvedInDoubt).toBe(1);
+    });
+
+    it('leaves a task still processing untouched', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        ...baseAdapter(),
+        resolvePendingDocument: jest.fn().mockResolvedValue({ state: 'processing' }),
+      } as unknown as InvoicingPort);
+      repo.findResolvableInDoubt.mockResolvedValue([inDoubt()]);
+
+      const result = await service.recover(CONNECTION_ID, { limit: 50 });
+
+      expect(repo.updateOutcome).not.toHaveBeenCalled();
+      expect(result.resolvedInDoubt).toBe(0);
+    });
   });
 
   describe('never-claimed pending -> re-drive (#1585 I3)', () => {

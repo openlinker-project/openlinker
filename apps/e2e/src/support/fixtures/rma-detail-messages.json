@@ -1,0 +1,51 @@
+{
+ "internalOrderId": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+ "capabilities": {
+  "connectionId": "72094eb5-351c-4ddd-bb19-3a85bc92972b",
+  "connectionName": "x",
+  "platformType": "allegro",
+  "readsThreads": true,
+  "reply": "message",
+  "replyLimits": {
+   "conversation": {
+    "maxTextLength": 2000,
+    "attachments": {
+     "maxCount": 5,
+     "maxBytes": 5242880,
+     "mimeTypes": [
+      "application/pdf",
+      "image/png",
+      "image/gif",
+      "image/bmp",
+      "image/tiff",
+      "image/jpeg"
+     ]
+    }
+   },
+   "claim": {
+    "maxTextLength": 20000,
+    "attachments": {
+     "maxCount": 5,
+     "maxBytes": 2097152,
+     "mimeTypes": [
+      "application/pdf",
+      "image/png",
+      "image/gif",
+      "image/bmp",
+      "image/tiff",
+      "image/jpeg"
+     ]
+    }
+   }
+  },
+  "messagesPanelName": null,
+  "readsReturnComments": false,
+  "accessMissing": false,
+  "lastCheckedAt": "2026-12-22T04:25:12.928Z"
+ },
+ "threads": [],
+ "customerNotes": null,
+ "messageTypes": null,
+ "returnComments": null,
+ "failedParts": []
+}

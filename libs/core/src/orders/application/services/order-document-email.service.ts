@@ -40,6 +40,11 @@ import type {
   DocumentEmailFailureReason,
   DocumentEmailSentVia,
 } from '@openlinker/core/sales-documents';
+import {
+  CONNECTION_PORT_TOKEN,
+  readBuyerEmailsDefaultMailbox,
+  type ConnectionPort,
+} from '@openlinker/core/identifier-mapping';
 import { MAILER_TOKEN } from '@openlinker/core/users';
 import type { MailerPort } from '@openlinker/core/users';
 import {
@@ -81,6 +86,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     @Inject(INTEGRATIONS_SERVICE_TOKEN) private readonly integrations: IIntegrationsService,
     @Inject(DOCUMENT_EMAIL_DELIVERY_SERVICE_TOKEN)
     private readonly deliveries: IDocumentEmailDeliveryService,
+    @Inject(CONNECTION_PORT_TOKEN) private readonly connections: ConnectionPort,
     private readonly moduleRef: ModuleRef
   ) {}
 
@@ -157,6 +163,10 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
 
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, recipient.address, 'mailer-unavailable');
+    const mailbox = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailbox === null) return this.fail(ctx, null, recipient.address, 'send-failed');
+    const { mailboxId } = mailbox;
+    if (mailboxId === null) return this.fail(ctx, null, recipient.address, 'no-mailbox');
 
     const composed = composeReceiptEmail({
       locale: input.locale ?? DEFAULT_LOCALE,
@@ -168,6 +178,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     });
     return this.deliver(ctx, mailer, 'openlinker', recipient.address, {
       to: recipient.address,
+      mailboxId,
       ...composed,
     });
   }
@@ -216,6 +227,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
         externalInvoiceId: record.providerInvoiceId,
         locale: input.locale,
         sendCopy: input.sendCopy,
+        documentType: record.documentType,
       });
       if (!result.delivered) return this.fail(ctx, 'provider', address, 'send-failed');
       const recipient = result.recipient ?? address;
@@ -239,6 +251,11 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
   ): Promise<OrderDocumentEmailResult> {
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, address, 'mailer-unavailable');
+    const order = await this.orderRecords.getOrderRecord(ctx.internalOrderId);
+    const mailbox = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailbox === null) return this.fail(ctx, null, address, 'send-failed');
+    const { mailboxId } = mailbox;
+    if (mailboxId === null) return this.fail(ctx, null, address, 'no-mailbox');
 
     const attachment = await this.attachments.resolveAttachment(record.id);
     if (attachment === null) return this.fail(ctx, null, address, 'no-document');
@@ -253,6 +270,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     });
     return this.deliver(ctx, mailer, 'openlinker', address, {
       to: address,
+      mailboxId,
       ...composed,
       ...(attachment.state === 'pdf'
         ? {
@@ -289,6 +307,26 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
 
   private describeError(error: unknown): string {
     return scrubEmailAddresses(error instanceof Error ? error.message : String(error));
+  }
+
+  /**
+   * #4472: a document email leaves from the order connection's default mailbox.
+   * `null` means the connection could not be read: that is a failure to retry,
+   * not "no mailbox", which would point the operator at a setting that is fine.
+   */
+  private async defaultMailbox(
+    connectionId: string | null
+  ): Promise<{ mailboxId: string | null } | null> {
+    if (connectionId === null) return { mailboxId: null };
+    try {
+      const config = (await this.connections.get(connectionId)).config;
+      return { mailboxId: readBuyerEmailsDefaultMailbox(config) };
+    } catch (error) {
+      this.logger.warn(
+        `Could not read connection ${connectionId} for the mailbox: ${this.describeError(error)}`
+      );
+      return null;
+    }
   }
 
   private resolveMailer(): MailerPort | null {

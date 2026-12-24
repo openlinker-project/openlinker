@@ -2,16 +2,22 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const ordersListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'orders' },
+  crumb: { group: 'sales', page: 'orders' },
 };
 const failedOrdersCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'failedOrders' },
+  crumb: { group: 'sales', page: 'failedOrders' },
 };
 const dispatchRiskCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'dispatchRisk' },
+  crumb: { group: 'sales', page: 'dispatchRisk' },
+};
+const paymentKindsCrumb: RouteCrumbHandle = {
+  crumb: { group: 'sales', page: 'paymentKinds' },
+};
+const buyerMessagesCrumb: RouteCrumbHandle = {
+  crumb: { group: 'sales', page: 'buyerMessages' },
 };
 const orderDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'order' },
+  crumb: { group: 'sales', page: 'order' },
 };
 
 export const ordersRoute: RouteObject = {
@@ -41,6 +47,24 @@ export const ordersRoute: RouteObject = {
       lazy: async () => {
         const { DispatchRiskPage } = await import('../../pages/orders/dispatch-risk-page');
         return { Component: DispatchRiskPage };
+      },
+    },
+    {
+      // #3775 - static path, so it must stay AHEAD of `:internalOrderId` too.
+      path: 'payments',
+      handle: paymentKindsCrumb,
+      lazy: async () => {
+        const { PaymentKindsPage } = await import('../../pages/orders/payment-kinds-page');
+        return { Component: PaymentKindsPage };
+      },
+    },
+    {
+      // Ahead of `:internalOrderId` for the same reason as `dispatch-risk`.
+      path: 'messages',
+      handle: buyerMessagesCrumb,
+      lazy: async () => {
+        const { BuyerMessagesPage } = await import('../../pages/orders/buyer-messages-page');
+        return { Component: BuyerMessagesPage };
       },
     },
     {

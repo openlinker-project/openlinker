@@ -19,6 +19,7 @@ const detail = {
   bucket: 'attributed',
   orderCurrency: 'PLN',
   refunds: [],
+  lines: [{ moneyState: 'pending' }],
 } as unknown as ReturnDetail;
 
 const ceilingError = new ApiError('Conflict', 409, {
@@ -29,13 +30,13 @@ const ceilingError = new ApiError('Conflict', 409, {
   currency: 'PLN',
 });
 
-function renderPanel(confirmRefund: ReturnType<typeof vi.fn>): void {
+function renderPanel(confirmRefund: ReturnType<typeof vi.fn>, forDetail: ReturnDetail = detail): void {
   const apiClient = createMockApiClient();
   apiClient.returns.confirmRefund =
     confirmRefund as unknown as typeof apiClient.returns.confirmRefund;
   renderWithProviders(
     <ReturnMoneyPanel
-      detail={detail}
+      detail={forDetail}
       writeAccess={{ canWrite: true, demoReadOnly: false, visible: true }}
     />,
     { apiClient }
@@ -75,5 +76,30 @@ describe('ReturnMoneyPanel refund ceiling (B-4)', () => {
 
     await waitFor(() => expect(confirmRefund).toHaveBeenCalledTimes(2));
     expect(confirmRefund.mock.calls[1][1]).toMatchObject({ acknowledgeAboveCeiling: true });
+  });
+
+  it('should say the channel refused, in its words, instead of reporting a failed record', async () => {
+    const confirmRefund = vi.fn().mockResolvedValue({
+      moneyState: 'denied',
+      claimedLineIds: ['a'],
+      moneyMoved: false,
+      refundRecordWritten: false,
+      refundRecordId: null,
+      providerMessage: 'Amount too high',
+    });
+    renderPanel(confirmRefund);
+
+    await submit();
+
+    expect(
+      (await screen.findAllByText(/The channel refused the refund: Amount too high/)).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(RETURN_MONEY_COPY.recordNotWritten)).not.toBeInTheDocument();
+  });
+
+  it('should offer no refund once every line is past refunding', async () => {
+    renderPanel(vi.fn(), { ...detail, lines: [{ moneyState: 'triggered' }] } as unknown as ReturnDetail);
+    expect(await screen.findByText(RETURN_MONEY_COPY.none)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: RETURN_MONEY_COPY.action })).toBeNull();
   });
 });

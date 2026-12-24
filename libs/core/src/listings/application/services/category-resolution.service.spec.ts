@@ -715,7 +715,7 @@ describe('CategoryResolutionService', () => {
 
       expect(events).toEqual([
         { kind: 'result', variantId: 'v1', result: { kind: 'no-match' } },
-        { kind: 'result', variantId: 'v2', result: { kind: 'no-match' } },
+        { kind: 'result', variantId: 'v2', result: { kind: 'unavailable' } },
         { kind: 'done', resolvedCount: 0, unresolvedCount: 2, completion: 'complete', catalogueLookupPerformed: true },
       ]);
     });

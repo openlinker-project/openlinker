@@ -209,7 +209,7 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |
-| Returns pulled in from the channel | ⚠️ | Allegro, Amazon and Shopify, each off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
+| Returns pulled in from the channel | ⚠️ | Allegro on by default, Amazon and Shopify off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
 | Refunds | ⚠️ | Recorded by default: you refund on the channel, OpenLinker records it. Shopify and Amazon connections can opt in to have a return refund sent to the channel. Capped at what the order was worth unless you override. |
 | Payment provider integrations *(Stripe, P24, …)* | 🛣️ | `PaymentProcessorPort` planned |
 | **Operations** | | |
@@ -362,12 +362,26 @@ cp apps/api/.env.example apps/api/.env.local
 cp apps/worker/.env.example apps/worker/.env.local
 # apps/web/.env.example ships safe defaults; copy only if you need to override VITE_API_BASE_URL
 
-pnpm dev:stack:up                                    # PostgreSQL · Redis · MySQL · PrestaShop · WooCommerce in Docker
+pnpm dev:stack:up                                    # PostgreSQL · Redis · MySQL · PrestaShop in Docker
+pnpm build                                           # Build the workspace packages
 pnpm --filter @openlinker/api migration:run          # Create database tables
+```
+
+The next three commands run until you stop them. Start each one in its own terminal:
+
+```bash
 pnpm start:dev:api                                   # NestJS API on :3000
 pnpm start:dev:worker                                # Background job worker
 pnpm start:dev:web                                   # React admin UI on :4173
 ```
+
+`pnpm dev:stack:up` also starts the demo PrestaShop shop. To start only the infrastructure (PostgreSQL and Redis), for example for a marketplace-only setup, use this command:
+
+```bash
+docker compose up -d postgres redis
+```
+
+WooCommerce has its own command: `pnpm dev:stack:wc:up`.
 
 Then follow [`docs/getting-started.md`](./docs/getting-started.md) — a walkthrough from a clean machine to a working PrestaShop + Allegro setup with categories mapped.
 
@@ -390,7 +404,7 @@ The exact versions the Docker images and Compose files are built/tested against:
 | Redis | 8.4 (`redis:8.4-alpine`) |
 | MySQL | 8.4.7 (`mysql:8.4.7-oraclelinux9`) |
 
-The dev stack starts PostgreSQL, Redis, MySQL, PrestaShop, and WooCommerce in containers — you do not need any of those installed locally.
+The dev stack starts PostgreSQL, Redis, MySQL, and PrestaShop in containers. `pnpm dev:stack:wc:up` adds WooCommerce. You do not need any of those installed locally.
 
 > ⚠️ **Upgrading an existing checkout (one-time, #1411).**
 >

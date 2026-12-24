@@ -162,6 +162,7 @@ describe('AutoIssueTriggerService', () => {
       pruneTerminalJobs: jest.fn().mockResolvedValue(0),
       discardQueuedJobs: jest.fn().mockResolvedValue(0),
       findLastSucceededJob: jest.fn().mockResolvedValue(null),
+      findActiveJobByPayloadValue: jest.fn().mockResolvedValue(null),
       findEnabledPollTask: jest.fn().mockReturnValue(null),
       findEnabledTaskByJobType: jest.fn().mockReturnValue(null),
     };
@@ -519,6 +520,72 @@ describe('AutoIssueTriggerService', () => {
         makeOrder({ status: 'shipped', paymentStatus: 'paid' }),
         'src-1',
       );
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+    });
+  });
+
+  // #4472: an automation step is the instruction to issue now, so `explicit`
+  // skips the trigger model - and nothing else.
+  describe('explicit issue from an automation step (#4472)', () => {
+    const explicit = (order: Order): Promise<unknown> =>
+      service.onOrderTransition(order, 'src-1', undefined, null, null, undefined, { explicit: true });
+
+    it.each([
+      ['manual', makeOrder({ paymentStatus: 'paid' })],
+      ['auto-on-paid', makeOrder({ paymentStatus: 'awaiting' })],
+      ['batched', makeOrder({ paymentStatus: 'paid' })],
+      ['auto-on-shipped', makeOrder({ status: 'processing' })],
+    ])('%s: issues when explicit and waits when not', async (model, order) => {
+      connectionPort.list.mockResolvedValue([makeConnection(model)]);
+
+      await service.onOrderTransition(order, 'src-1');
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+
+      await explicit(order);
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].jobType).toBe('invoicing.issue');
+    });
+
+    it('still refuses when routing cannot decide', async () => {
+      connectionPort.list.mockResolvedValue([
+        makeConnection('manual', { id: 'conn-a' }),
+        makeConnection('manual', { id: 'conn-b' }),
+      ]);
+      salesDocumentRules.resolveRouting.mockResolvedValue({
+        kind: 'unresolved',
+        reason: 'ambiguous-connection-no-primary',
+      });
+
+      const outcome = await explicit(makeOrder({ paymentStatus: 'paid' }));
+
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ kind: 'blocked', block: { reason: 'unresolved-routing' } });
+    });
+
+    it('still refuses an order that already carries a document', async () => {
+      connectionPort.list.mockResolvedValue([makeConnection('manual')]);
+      invoices.getLatestInvoiceForOrder.mockResolvedValue({ blocksIssuanceElsewhere: true } as never);
+
+      const outcome = await explicit(makeOrder({ paymentStatus: 'paid' }));
+
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      expect(outcome).toEqual({ kind: 'none', alreadyDocumented: true });
+    });
+
+    it('fiscal receipt: issues when explicit, and refuses an order already registered elsewhere', async () => {
+      connectionPort.list.mockResolvedValue([makeFiscalConnection('manual')]);
+      const order = makeOrder({ paymentStatus: 'paid' });
+      const getByOrderId = jest.fn().mockResolvedValue([{ blocksFurtherRegistration: false }]);
+      moduleRef.get.mockReturnValue({ getByOrderId });
+
+      await explicit(order);
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].jobType).toBe('fiscalization.register');
+
+      syncJobs.schedule.mockClear();
+      getByOrderId.mockResolvedValue([{ blocksFurtherRegistration: true }]);
+
+      expect(await explicit(order)).toEqual({ kind: 'none', alreadyDocumented: true });
       expect(syncJobs.schedule).not.toHaveBeenCalled();
     });
   });

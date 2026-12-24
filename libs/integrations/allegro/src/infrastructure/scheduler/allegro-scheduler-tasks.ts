@@ -264,7 +264,9 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
   // it here would pass the manifest gate and then throw inside
   // `dispatchCapability`. The service narrows with `isReturnSourceReader` and
   // no-ops on a connection whose adapter cannot read returns.
-  if (isEnabled(configService, 'OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED', 'false')) {
+  // Default ON since #4624: the live run of 2026-12-21 ingested real buyer
+  // returns end to end, which is the field evidence the opt-in waited for.
+  if (isEnabled(configService, 'OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED', 'true')) {
     const cronExpression = configService.get<string>(
       'OL_ALLEGRO_RETURNS_POLL_INTERVAL_CRON',
       '*/15 * * * *'
@@ -294,7 +296,7 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
   // #2330 pass 2 — lifecycle. Separate task, separate cadence and separate
   // cursor namespace from pass 1, because the two answer different questions and
   // sharing either would let discovery starve status (or the reverse).
-  if (isEnabled(configService, 'OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED', 'false')) {
+  if (isEnabled(configService, 'OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED', 'true')) {
     const cronExpression = configService.get<string>(
       'OL_ALLEGRO_RETURNS_STATUS_SYNC_INTERVAL_CRON',
       '0 * * * *'

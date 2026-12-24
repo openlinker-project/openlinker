@@ -85,6 +85,15 @@ describe('ShopifyInboundWebhookDecoderAdapter', () => {
       expect(result).toMatchObject({ action: 'route', envelope: { objectType: 'product', externalId: '9007199254740993' } });
     });
 
+    it('should route a returns/request by the return id (#4624)', () => {
+      const body = '{"id":42357653785,"admin_graphql_api_id":"gid://shopify/Return/42357653785","status":"requested"}';
+
+      expect(decoder.extractEnvelope(Buffer.from(body), headers('returns/request'))).toMatchObject({
+        action: 'route',
+        envelope: { objectType: 'return', externalId: '42357653785', eventType: 'returns/request' },
+      });
+    });
+
     it('should pack the inventory item and location of an inventory_levels/update into the id, exactly', () => {
       const level =
         '{"inventory_item_id":9007199254740993,"location_id":905684977,"available":6,' +

@@ -31,7 +31,7 @@
  * @see docs/architecture/adrs/060-returns-aggregate-above-source-projection.md
  * @see docs/specs/product-spec-oms-returns-operator-ux.md § 5.2, § 5.3, § 5.4
  */
-import type { ReturnDisposition } from './return-line.types';
+import type { ReturnDisposition, ReturnItemCondition } from './return-line.types';
 
 /**
  * What kind of act this row records.
@@ -58,6 +58,13 @@ export const ReturnLineEventKindValues = [
   'dispose',
   'stock_attestation',
   'not_returned',
+  // #4624 E3: received units parked without a disposition (repair, hold, send back).
+  'set_aside',
+  // #4624 E3: more units arrived than the source announced; the line's
+  // announced count grows by this act, never silently.
+  'advise_extra',
+  // #4624 E3: an operator added a product to the return at the bench.
+  'line_added',
 ] as const;
 
 export type ReturnLineEventKind = (typeof ReturnLineEventKindValues)[number];
@@ -93,6 +100,13 @@ export const ReturnRestockStateValues = [
   'deduplicated',
   'blocked',
   'handled_manually',
+  /**
+   * A `blocked` act an operator replaced by retrying the same restock after
+   * fixing what the master refused (#4624: a Shopify location without the
+   * variant). Only a definite refusal can be superseded; an `in_doubt` act
+   * never is, because its units may already be in the master's book.
+   */
+  'superseded',
 ] as const;
 
 export type ReturnRestockState = (typeof ReturnRestockStateValues)[number];
@@ -204,6 +218,8 @@ export interface CreateReturnLineEventInput {
   componentVariantId?: string | null;
   componentGroup?: string | null;
   componentShareGross?: number | null;
+  /** #4624 E3: the condition grade recorded on a receipt; null on every other act. */
+  condition?: ReturnItemCondition | null;
   /**
    * WHICH inventory master this attempt was made against.
    *

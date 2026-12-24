@@ -14,6 +14,7 @@ export const ORDER_INGESTION_SERVICE_TOKEN = Symbol('IOrderIngestionService');
 export const ORDER_RECORD_REPOSITORY_TOKEN = Symbol('OrderRecordRepositoryPort');
 export const ORDER_RECORD_SERVICE_TOKEN = Symbol('IOrderRecordService');
 export const ORDER_DESTINATION_RETRY_SERVICE_TOKEN = Symbol('IOrderDestinationRetryService');
+export const SOURCE_ORDER_FETCH_SERVICE_TOKEN = Symbol('ISourceOrderFetchService');
 // Re-enqueues the source-side provisioning run a released hold had suppressed (#2341).
 export const ORDER_PROVISIONING_RESUME_SERVICE_TOKEN = Symbol('IOrderProvisioningResumeService');
 // Re-routes a held order on an operator retry or a stock change (#3558).
@@ -43,6 +44,11 @@ export const TAX_RATE_BACKFILL_SERVICE_TOKEN = Symbol('ITaxRateBackfillService')
 export const ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN = Symbol(
   'OrderCancellationSignalRepositoryPort'
 );
+// Operator decisions to process an order line without a catalogue product (#4461).
+export const UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN = Symbol(
+  'UnmatchedLineAcceptanceRepositoryPort'
+);
+export const ORDER_UNMATCHED_LINES_SERVICE_TOKEN = Symbol('IOrderUnmatchedLinesService');
 // Personal orders-list column presets + the D32 workspace default (#3530).
 export const ORDER_COLUMN_PRESET_REPOSITORY_TOKEN = Symbol('OrderColumnPresetRepositoryPort');
 export const ORDER_COLUMN_PRESET_SERVICE_TOKEN = Symbol('IOrderColumnPresetService');

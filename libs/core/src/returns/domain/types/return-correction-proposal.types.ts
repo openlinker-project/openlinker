@@ -101,6 +101,10 @@ export type ReturnCorrectionNoMatchReason =
  *   prevent.
  * - `no-disposed-lines` — nothing has been disposed yet, so there is nothing to
  *   credit.
+ * - `awaiting-provider` — an earlier correction for this order ended in doubt
+ *   (the provider may have created it after OpenLinker stopped waiting). No
+ *   proposal until it is resolved: diffing against the document before it
+ *   would credit the same units twice (#4624 live run).
  */
 export const ReturnCorrectionProposalOutcomeValues = [
   'proposed',
@@ -108,6 +112,7 @@ export const ReturnCorrectionProposalOutcomeValues = [
   'no-invoice',
   'no-line-snapshot',
   'no-disposed-lines',
+  'awaiting-provider',
 ] as const;
 
 export type ReturnCorrectionProposalOutcome =
@@ -186,6 +191,36 @@ export interface ReturnCorrectionComponentCredit {
 }
 
 /**
+ * Whether the invoice's delivery charge can be credited too (#3290).
+ *
+ * - `creditable` - the invoice carries a paid delivery charge; `candidates`
+ *   lists its line(s) (a mixed-rate basket prints one per rate). Crediting it is
+ *   the operator's choice: OpenLinker knows what was charged, not which delivery
+ *   option was the cheapest one offered, so it never adds it on its own.
+ * - `no-delivery` - the invoice carries no separate paid delivery charge (free
+ *   delivery, or delivery folded into the product prices).
+ * - `already-credited` - the delivery line is on the document but an earlier
+ *   correction already brought it to zero.
+ * - `unidentifiable` - the invoice was issued before OpenLinker marked its
+ *   delivery lines, so which line is delivery cannot be said; never guessed
+ *   from a line's name.
+ */
+export const ReturnCorrectionDeliveryStatusValues = [
+  'creditable',
+  'no-delivery',
+  'already-credited',
+  'unidentifiable',
+] as const;
+
+export type ReturnCorrectionDeliveryStatus = (typeof ReturnCorrectionDeliveryStatusValues)[number];
+
+export interface ReturnCorrectionDelivery {
+  status: ReturnCorrectionDeliveryStatus;
+  /** The delivery line(s) to bring to zero; empty unless `creditable`. */
+  candidates: ReturnCorrectionCandidate[];
+}
+
+/**
  * The proposal itself — DATA. Nothing in this shape issues anything, and holding
  * one confers no authority to issue.
  */
@@ -200,6 +235,8 @@ export interface ReturnCorrectionProposal {
   /** ISO 4217, echoed from the snapshot. Core neither converts nor rounds. */
   currency: string;
   lines: ReturnCorrectionProposalLine[];
+  /** Kept apart from `lines`: a delivery credit has no return line behind it. */
+  delivery: ReturnCorrectionDelivery;
 }
 
 /** What {@link IReturnCorrectionProposalService.buildProposal} answers. */

@@ -32,18 +32,19 @@ export { useProductsQuery, useProductRowsQuery } from './hooks/use-products-quer
 // #4027 - the products cockpit (pages/products) reads these through the barrel
 // rather than reaching into the feature's internals.
 export { useProductsTotal } from './hooks/use-products-total';
+export { useProductsCountQuery } from './hooks/use-products-count-query';
 export {
   useProductCountProbes,
   PRODUCT_COUNT_PROBE_STALE_TIME_MS,
   type ProductCountProbe,
 } from './hooks/use-product-count-probes';
-export {
-  ProductAttentionSummary,
-  type ProductAttentionSummaryProps,
-  type ProductCostGap,
-  type ProductGapConnection,
-} from './components/product-attention-summary';
 export { deriveProductStaleness, type ProductStalenessView } from './lib/product-staleness';
+export {
+  computeProductMargin,
+  resolveProductMargin,
+  type ProductMargin,
+  type ResolvedProductMargin,
+} from './lib/product-margin';
 export { useProductsBatchQuery } from './hooks/use-products-batch-query';
 export {
   ProductDetailFields,

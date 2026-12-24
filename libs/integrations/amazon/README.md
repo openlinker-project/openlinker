@@ -72,8 +72,22 @@ Mints an access token and calls `GET /sellers/v1/marketplaceParticipations`.
 - On `sandbox` that check is skipped, because the static sandbox answers one canned US marketplace.
 - A refused refresh token or client credentials (`invalid_grant`, `invalid_client`,
   `unauthorized_client`) reports `unauthorized`.
-- A `403 Unauthorized` from SP-API is reported as that error and **not** as bad credentials: Amazon
-  answers it for a missing role too, and re-authorizing would not help.
+- Roles (#4459): SP-API has no call listing an app's roles, so on `production` the test also sends
+  one read-only GET per role an enabled capability uses, in parallel: `GET /orders/2026-01-01/orders`
+  (Inventory and Order Tracking), `GET /definitions/2020-09-01/productTypes` (Product Listing),
+  `GET /fba/inventory/v1/summaries` (Amazon Fulfillment, for FulfillmentExecutor or FBA stock). The
+  participations call itself needs Selling Partner Insights. The list is
+  `AMAZON_REQUIRED_PERMISSIONS`, scoped by capability.
+- A `403` on a probe is reported as a probably missing role (`missing-permissions`, naming each) only
+  when at least one other probe answered 200: Amazon answers the same 403 for about a dozen causes,
+  a refresh token minted before the roles were added among them (authorize the app again). When every
+  probe is refused the test reports `misconfigured`, **not** bad credentials. Any other error (429,
+  5xx, network) fails the test as before and names no role.
+- Not checkable before first use, listed as `unchecked`: **Direct-to-Consumer Shipping** (Amazon omits
+  the buyer's address instead of refusing) when orders are on, and **Payment Initiation** (the refund
+  feed is a write) when `refundsEnabled` is on.
+- Requests: one LWA token call, then up to four GETs; each refused probe costs one more token call and
+  one retry (the client renews the token once on a 403).
 
 ## Offers
 

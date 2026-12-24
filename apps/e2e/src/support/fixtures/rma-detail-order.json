@@ -1,0 +1,204 @@
+{
+ "internalOrderId": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+ "customerId": "ol_customer_a8c79b93dd5e4d20ba8bad5376dc5e7b",
+ "sourceConnectionId": "72094eb5-351c-4ddd-bb19-3a85bc92972b",
+ "sourceEventId": "rma-al-c1797872451",
+ "orderSnapshot": {
+  "id": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+  "items": [
+   {
+    "id": "157d0750-fd5c-11f1-8434-f7033d6db35b",
+    "sku": "7782641298",
+    "name": "x",
+    "price": 39.9,
+    "taxRate": "23",
+    "quantity": 4,
+    "productId": "ol_product_c69f5ed15c6f41b2bc08a745a8e14946",
+    "taxSource": "shop",
+    "variantId": "ol_variant_8cc67aa85812446cb10ace61d0e4f500",
+    "taxRateReadAt": "2026-12-21T17:00:18.936Z",
+    "taxRateCountry": "PL"
+   }
+  ],
+  "status": "processing",
+  "totals": {
+   "tax": 0,
+   "total": 170.55,
+   "currency": "PLN",
+   "shipping": 10.95,
+   "subtotal": 159.6,
+   "taxTreatment": "inclusive"
+  },
+  "placedAt": "2026-12-21T16:32:33.480Z",
+  "shipping": {
+   "methodId": "2488f7b7-5d1c-4d65-b85c-4cbcf253fd93",
+   "methodName": "x"
+  },
+  "createdAt": "2026-12-21T17:00:52.000Z",
+  "updatedAt": "2026-12-21T16:32:49.026Z",
+  "customerId": "ol_customer_a8c79b93dd5e4d20ba8bad5376dc5e7b",
+  "orderNumber": "158803d0-fd5c-11f1-8434-f7033d6db35b",
+  "pickupPoint": {
+   "id": "OPO05A",
+   "name": "x",
+   "description": "Przy pawilonie handlowym"
+  },
+  "dispatchTime": {
+   "to": "2026-12-22T22:59:59.999Z",
+   "from": "2026-12-22T22:59:59.999Z"
+  },
+  "customerEmail": "x",
+  "deliverySmart": false,
+  "paymentMethod": "online",
+  "paymentStatus": "paid",
+  "shippingAddress": {
+   "city": "x",
+   "phone": "x",
+   "company": "Nowakos S.A.",
+   "country": "PL",
+   "address1": "x",
+   "lastName": "x",
+   "firstName": "x",
+   "postalCode": "x"
+  },
+  "buyerWantsInvoice": false,
+  "sourceExternalUrl": "https://salescenter.allegro.pl.allegrosandbox.pl/orders/158803d0-fd5c-11f1-8434-f7033d6db35b",
+  "sourcePaymentMethod": "ONLINE",
+  "invoice": {
+   "invoiceId": "61b8dc48-66d2-4b46-8bd0-d42213e0c928",
+   "documentType": "corrected",
+   "status": "failed",
+   "regulatoryStatus": "not-applicable",
+   "clearanceReference": null,
+   "confirmationDocumentAvailable": false,
+   "blocksIssuanceElsewhere": true,
+   "unlinkedCatalogueLines": null,
+   "warehouseReleaseOutcome": null,
+   "warehouseReleaseNumber": null
+  }
+ },
+ "editedInOpenLinker": false,
+ "editsNeedAttention": false,
+ "syncStatus": [],
+ "syncAttempts": [],
+ "recordStatus": "ready",
+ "mappingFailureReason": null,
+ "salesDocumentBlockReason": null,
+ "salesDocumentUnresolvedReason": null,
+ "salesDocumentBlockDetail": null,
+ "salesDocumentBlockParams": null,
+ "destinationRoutingBlockReason": "no-destination-configured",
+ "destinationRoutingBlockDetail": null,
+ "salesDocumentBlockedAt": "2026-12-21T17:00:52.065Z",
+ "salesDocumentBlockReleasedAt": "2026-12-21T17:06:27.464Z",
+ "paymentWriteback": [],
+ "omsAttention": [],
+ "createdAt": "2026-12-21T16:33:01.680Z",
+ "updatedAt": "2026-12-21T17:06:27.464Z",
+ "dispatchByAt": "2026-12-22T22:59:59.999Z",
+ "cancelledAt": null,
+ "hiddenAt": null,
+ "personalDataErasedAt": null,
+ "packedAt": null,
+ "packedByUserId": null,
+ "hasBuyerNote": false,
+ "unreadBuyerMessages": 0,
+ "isGiftOrder": false,
+ "hasBundle": false,
+ "buyerNoteState": "none",
+ "buyerNotePreview": null,
+ "buyerNoteReadAt": null,
+ "shippingCountry": "PL",
+ "billingCountry": null,
+ "buyerOrderCount": 75,
+ "lastAmendedAt": null,
+ "lastAmendmentChanges": null,
+ "dispatchByEstimated": false,
+ "fulfillmentState": "not-shipped",
+ "slaState": "at_risk",
+ "lifecyclePhase": "ready",
+ "sourceDeliveryMethodId": "2488f7b7-5d1c-4d65-b85c-4cbcf253fd93",
+ "sourceDeliveryMethodName": "x",
+ "activeHoldReason": null,
+ "fulfillmentRoutingSkipReason": null,
+ "fulfillmentBlockReason": null,
+ "fulfillmentBlockDetail": null,
+ "paymentMethod": "online",
+ "buyerNote": null,
+ "shippingNotice": [],
+ "buyerNoteReadByUserId": null,
+ "buyerNoteChangedAt": null,
+ "buyerNoteAcknowledgements": [],
+ "edits": null,
+ "deliveryResolution": {
+  "source": "default",
+  "processorKind": "omp_fulfilled",
+  "processorConnectionId": null,
+  "processorAvailable": true,
+  "parcelProfile": null
+ },
+ "deliveryRider": {
+  "rider": "unmapped",
+  "candidateCarrier": {
+   "platformType": "inpost",
+   "displayName": "x"
+  }
+ },
+ "reservationShortfalls": [],
+ "refundState": {
+  "state": "partial",
+  "refundedAmount": "79.80",
+  "currency": "PLN"
+ },
+ "holdHistory": [],
+ "activeHold": null,
+ "salesDocument": {
+  "orderId": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+  "documentKind": "invoice",
+  "document": {
+   "kind": "invoice",
+   "documentType": "corrected",
+   "status": "failed",
+   "failureMode": "in-doubt",
+   "failureCode": "transport-timeout",
+   "failureReason": "The invoicing request timed out; the document may or may not have been created.",
+   "regulatoryStatus": "not-applicable",
+   "clearanceReference": null,
+   "identity": {
+    "recordId": "61b8dc48-66d2-4b46-8bd0-d42213e0c928",
+    "connectionId": "ae8e29cf-b8bd-42f2-b79c-835608ac946c",
+    "providerType": null,
+    "documentNumber": null,
+    "createdAt": "2026-12-21T17:06:39.095Z",
+    "completedAt": null,
+    "inFlightUntil": null
+   }
+  },
+  "blockReason": null,
+  "unresolvedReason": null,
+  "blockDetail": null,
+  "blockParams": null,
+  "otherRecords": [],
+  "matchedRule": null,
+  "afterIssueAttention": "order-partially-refunded-after-issue",
+  "trace": {
+   "decision": {
+    "kind": "unresolved",
+    "reason": "no-configuration-for-country"
+   },
+   "tier": "held-none",
+   "restOfWorldSkipped": false,
+   "rules": []
+  },
+  "traceFacts": {
+   "country": "PL",
+   "sourceConnectionId": "72094eb5-351c-4ddd-bb19-3a85bc92972b",
+   "buyerWantsInvoice": false,
+   "totalGross": "170.55",
+   "currency": "PLN",
+   "paymentMethod": "online",
+   "placedAt": "2026-12-21T16:32:33.480Z"
+  }
+ },
+ "tagIds": []
+}

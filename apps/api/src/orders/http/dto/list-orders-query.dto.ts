@@ -112,7 +112,7 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @ApiPropertyOptional({
     enum: OrderHealthValues,
     description:
-      'Filter by derived health bucket (#929) — partitions the set: source_deleted | awaiting_mapping | needs_attention | synced | awaiting_dispatch. An order OpenLinker handles itself (#3482) is `synced` once it has shipped and `awaiting_dispatch` while still on the pack bench.',
+      'Filter by derived health bucket (#929) — partitions the set: source_deleted | awaiting_mapping | needs_attention | synced | awaiting_dispatch. An order OpenLinker handles itself (#3482) is `synced` once it has shipped and `awaiting_dispatch` while still on the pack bench. An order with no other connection to copy it to (#3959) is also `synced` once it has shipped.',
   })
   @IsOptional()
   @IsEnum(OrderHealthValues)
@@ -205,7 +205,7 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
       'narrowed the destination fan-out in an ATTENTION-WORTHY way, false keeps only the rest, ' +
       'omitted does not filter. Attention-worthy EXCLUDES "routed-to-no-destination" (a working ' +
       'router deciding an order goes nowhere is a decision, not a fault) and ' +
-      '"no-destination-configured" (#3959, a shop with nothing to copy its orders to), so true ' +
+      '"no-destination-configured" (#3959, a source with nothing to copy its orders to), so true ' +
       'does not return those and false does. Same subset the destinationRoutingBlocked count ' +
       'reports, so the two always agree. An INDEPENDENT axis that composes with `health`: such ' +
       'an order is usually also needs_attention, so folding them would hide one behind the other.',
@@ -433,6 +433,17 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   hasBuyerNote?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Has an unread buyer message" filter (#3608): true keeps only orders with at least one unread buyer-message ' +
+      'thread, false only those with none, omitted does not filter. Reads a denormalised count, never a health bucket (D22).',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hasUnreadBuyerMessages?: boolean;
 
   @ApiPropertyOptional({
     type: Boolean,

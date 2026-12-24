@@ -6,9 +6,14 @@
  *
  * @module application/services
  */
+import type { ResolvableOrderLine } from '../../domain/domain-services/return-order-line-resolution.domain-service';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnLineEvent } from '../../domain/entities/return-line-event.entity';
-import type { ReturnDisposition } from '../../domain/types/return-line.types';
+import type {
+  ReturnDisposition,
+  ReturnItemCondition,
+  ReturnSetAsideReason,
+} from '../../domain/types/return-line.types';
 import type {
   ReturnRestockBlockReason,
   ReturnRestockState,
@@ -16,6 +21,62 @@ import type {
 
 export interface ReceiveLineInput {
   quantity: number;
+  note?: string | null;
+  actorUserId?: string | null;
+  /** #4624 E3: the condition the operator saw when the units came out of the parcel. */
+  condition?: ReturnItemCondition | null;
+}
+
+/**
+ * #4624 E3: park received units without disposing of them - to repair, to
+ * decide later, or (surplus) to send back to the buyer. Stock does not move.
+ */
+/** #4624 E3: more units of a line arrived than the source announced. */
+export interface AdviseExtraInput {
+  quantity: number;
+  note?: string | null;
+  actorUserId?: string | null;
+  /**
+   * The return's order lines, read by the caller that holds the order
+   * (`returns` takes no orders-module edge). They carry the units sold the
+   * over-return cap checks against; absent, a resolved line is not capped.
+   */
+  orderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  /** The operator means to advise more units than were sold. */
+  acknowledgeOverReturn?: boolean;
+}
+
+/** #4624 E3: a product in the parcel that was not in the return. */
+export interface AddReturnLineInput {
+  quantity: number;
+  sku?: string | null;
+  name?: string | null;
+  /**
+   * The order line it came from, when the operator picked one. Must be a line
+   * of the return's order (checked against `orderLines`).
+   */
+  orderLineId?: string | null;
+  note?: string | null;
+  actorUserId?: string | null;
+  /** The return's order lines, as on {@link AdviseExtraInput.orderLines}. */
+  orderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  acknowledgeOverReturn?: boolean;
+}
+
+export interface ReturnParcelLookupMatch {
+  returnId: string;
+  matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' | 'ean';
+}
+
+export interface SetAsideLineInput {
+  /**
+   * Units to park NOW, added to the units already parked. With `relabel`, the
+   * already-parked units to move to `reason` instead; the count stays.
+   */
+  quantity: number;
+  reason: ReturnSetAsideReason;
+  /** Change the reason of units already parked (a surplus decision) without parking more. */
+  relabel?: boolean;
   note?: string | null;
   actorUserId?: string | null;
 }
@@ -85,6 +146,12 @@ export interface DisposeLineInput {
   bundle?: BundleReturnInput;
   note?: string | null;
   actorUserId?: string | null;
+  /**
+   * Retry a restock the master definitely refused (#4624), after the operator
+   * fixed the cause. The outstanding `blocked` acts become `superseded` and the
+   * restock runs again. Refused while any act is `in_doubt`, and for a bundle.
+   */
+  retryBlocked?: boolean;
 }
 
 /**
@@ -165,7 +232,18 @@ export const ReturnRestockTargetStatusValues = [
 export type ReturnRestockTargetStatus = (typeof ReturnRestockTargetStatusValues)[number];
 
 export type ReturnRestockTarget =
-  | { status: 'resolved'; connectionId: string; connectionName: string }
+  | {
+      status: 'resolved';
+      connectionId: string;
+      connectionName: string;
+      /**
+       * #4624: the master is the connection this return came from, and it can
+       * restock a return handled in its own admin. A restock through OpenLinker
+       * would then add the units a second time, so the form warns first. Core
+       * cannot see whether that happened, so this never refuses anything.
+       */
+      sourceRestocksOnReturn: boolean;
+    }
   | { status: 'ambiguous-inventory-master'; candidateCount: number }
   | { status: 'no-inventory-master' }
   | { status: 'adapter-unresolved' }
@@ -229,6 +307,17 @@ export interface IReturnCustodyService {
   receiveLine(lineId: string, input: ReceiveLineInput): Promise<ReceiveLineResult>;
 
   /**
+   * Park received units without disposing of them (#4624 E3): repair, decide
+   * later, or send back. Appends a `set_aside` act; stock and the custody
+   * counters do not move, so the return keeps showing work left.
+   *
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity` /
+   *   `over-set-aside` (more than the received, undisposed units not already
+   *   parked; with `relabel`, more than the units parked).
+   */
+  setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult>;
+
+  /**
    * Record what became of `quantity` received units (spec § 5.3).
    *
    * On `restock` this writes the INVENTORY MASTER. On `scrap` it writes nothing
@@ -282,10 +371,7 @@ export interface IReturnCustodyService {
    * @throws {ReturnCustodyTransitionError} `partially-received` /
    *   `nothing-advised` / `illegal-transition` — branch on `error.reason`.
    */
-  markLineNotReturned(
-    lineId: string,
-    input: MarkNotReturnedInput
-  ): Promise<MarkNotReturnedResult>;
+  markLineNotReturned(lineId: string, input: MarkNotReturnedInput): Promise<MarkNotReturnedResult>;
 
   /**
    * The operator attestation (spec § 5.4): *"Mark stock handled manually"*.
@@ -327,6 +413,37 @@ export interface IReturnCustodyService {
    * Never throws: every failure is one of the three non-resolved arms.
    */
   getRestockTarget(lineId: string): Promise<ReturnRestockTarget>;
+
+  /**
+   * #4624 E3: the returns a scanned label names - by return id, the source's
+   * return id or reference number, a waybill, a line SKU, or (for a barcode)
+   * a catalogue EAN whose variant is still expected back. Newest first, each
+   * return once. An empty answer means nothing matched, never an error.
+   */
+  lookupParcel(code: string): Promise<ReturnParcelLookupMatch[]>;
+
+  /**
+   * #4624 E3: more units of a line came in the parcel than were announced.
+   * Grows the line's announced count with an `advise_extra` act; the units are
+   * then received, and restocked or set aside, like any other.
+   *
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity`, or
+   *   `illegal-transition` on a line written off as never coming.
+   * @throws {ReturnRecordRefusedError} `over-returned` (unless acknowledged) or
+   *   `contended`, when the line is tied to an order line.
+   */
+  adviseExtra(lineId: string, input: AdviseExtraInput): Promise<ReceiveLineResult>;
+
+  /**
+   * #4624 E3: add a product that came in the parcel to the return as an
+   * operator line, announced at `quantity`.
+   *
+   * @throws {ReturnNotFoundError}
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity`.
+   * @throws {ReturnRecordRefusedError} `unknown-order-line` (not a line of the
+   *   return's order), `over-returned` (unless acknowledged) or `contended`.
+   */
+  addLine(returnId: string, input: AddReturnLineInput): Promise<ReturnLine>;
 
   /**
    * Every unresolved restock block on a return — the derivation behind the

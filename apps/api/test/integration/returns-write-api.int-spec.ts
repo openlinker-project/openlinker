@@ -243,9 +243,7 @@ describe('Returns Write API Integration', () => {
         .get('/v1/returns')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
-      const blockedRow = blockedList.body.items.find(
-        (row: { id: string }) => row.id === returnId
-      );
+      const blockedRow = blockedList.body.items.find((row: { id: string }) => row.id === returnId);
       expect(blockedRow.restockBlocked).toBe(true);
 
       await http()
@@ -274,9 +272,7 @@ describe('Returns Write API Integration', () => {
         .get('/v1/returns')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
-      const clearedRow = clearedList.body.items.find(
-        (row: { id: string }) => row.id === returnId
-      );
+      const clearedRow = clearedList.body.items.find((row: { id: string }) => row.id === returnId);
       // The badge and the #2378 segment read through ONE predicate, so this
       // clearing and the segment's clearing cannot diverge.
       expect(clearedRow.restockBlocked).toBe(false);
@@ -285,9 +281,7 @@ describe('Returns Write API Integration', () => {
         .get('/v1/returns?segment=restock_blocked')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
-      expect(
-        segment.body.items.some((row: { id: string }) => row.id === returnId)
-      ).toBe(false);
+      expect(segment.body.items.some((row: { id: string }) => row.id === returnId)).toBe(false);
     });
 
     it('should report false, not undefined, for a return with nothing blocked', async () => {
@@ -322,6 +316,7 @@ describe('Returns Write API Integration', () => {
         connectionId: null,
         connectionName: null,
         candidateCount: null,
+        sourceRestocksOnReturn: false,
       });
     });
   });
@@ -396,7 +391,10 @@ describe('Returns Write API Integration', () => {
   it('should refuse every write without a token', async () => {
     const { returnId, lineId } = await seedAttributedReturn('RET-WRITE-4');
 
-    await http().post(`/v1/returns/${returnId}/lines/${lineId}/receive`).send({ quantity: 1 }).expect(401);
+    await http()
+      .post(`/v1/returns/${returnId}/lines/${lineId}/receive`)
+      .send({ quantity: 1 })
+      .expect(401);
     await http().post(`/v1/returns/${returnId}/authorize`).send({}).expect(401);
     await http().post(`/v1/returns/${returnId}/correction-proposal`).send({}).expect(401);
   });

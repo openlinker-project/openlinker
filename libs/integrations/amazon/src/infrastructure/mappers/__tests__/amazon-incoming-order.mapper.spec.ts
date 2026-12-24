@@ -76,6 +76,28 @@ describe('mapAmazonOrderToIncomingOrder', () => {
   });
 
   it.each([
+    ['CreditCard', 'online'],
+    ['Invoice', 'unknown'],
+    ['ConvenienceStore', 'unknown'],
+    ['Pix', 'unknown'],
+  ])('should read %s as Amazon states it: %s (#3774)', (amazonMethod, expected) => {
+    const order = mapAmazonOrderToIncomingOrder(
+      amazonFbmOrder({ payment: { paymentExecutions: [{ paymentMethod: amazonMethod }] } }),
+    );
+    expect(order.paymentMethod).toBe(expected);
+    expect(order.sourcePaymentMethod).toBe(amazonMethod);
+  });
+
+  it('should fill a method Amazon leaves unknown from the operator map (#3774)', () => {
+    const order = mapAmazonOrderToIncomingOrder(
+      amazonFbmOrder({ payment: { paymentExecutions: [{ paymentMethod: 'Invoice' }] } }),
+      'offer',
+      new Map([['invoice', 'bank_transfer' as const]]),
+    );
+    expect(order.paymentMethod).toBe('bank_transfer');
+  });
+
+  it.each([
     ['PENDING', 'pending', 'awaiting'],
     ['CANCELLED', 'cancelled', 'paid'],
     ['SHIPPED', 'shipped', 'paid'],

@@ -543,6 +543,24 @@ export interface ShippingShipmentNotifyDispatchedPayloadV1 {
   schemaVersion: 1;
   /** Internal Shipment id (`ol_shipment_*`) that just reached `generated`. */
   shipmentId: string;
+  /**
+   * Absent means the label-time call. `'on-handover'` is the operator's
+   * "Przekaż kurierowi" (#831), which tells the channels waiting for it.
+   */
+  moment?: 'on-label' | 'on-handover';
+}
+
+/**
+ * shipping.courierPickup.statusPoll (#831)
+ *
+ * One rung of the status ladder for a `requested` courier pickup. The row id
+ * scopes the chain, so a rebook (a new row) never dedups against an old one.
+ */
+export interface ShippingCourierPickupStatusPollPayloadV1 {
+  schemaVersion: 1;
+  courierPickupId: string;
+  /** 1-based rung; the delay before it is `COURIER_PICKUP_POLL_DELAYS_SECONDS[attempt - 1]`. */
+  attempt: number;
 }
 
 /**

@@ -63,11 +63,15 @@ function requestBody(call: unknown[]): { query: string; variables: Record<string
 }
 
 describe('shopifyWebhookTopicsFor', () => {
+  // #4624: returns ride the order source.
+  const RETURN_TOPICS = ['RETURNS_REQUEST', 'RETURNS_APPROVE', 'RETURNS_DECLINE', 'RETURNS_CANCEL', 'RETURNS_CLOSE'];
+
   it('should follow the enabled capabilities, orders first', () => {
     expect(shopifyWebhookTopicsFor(['ProductMaster', 'OrderSource'])).toEqual([
       'ORDERS_CREATE',
       'ORDERS_UPDATED',
       'ORDERS_CANCELLED',
+      ...RETURN_TOPICS,
       'PRODUCTS_CREATE',
       'PRODUCTS_UPDATE',
       'PRODUCTS_DELETE',
@@ -78,6 +82,7 @@ describe('shopifyWebhookTopicsFor', () => {
       'ORDERS_CREATE',
       'ORDERS_UPDATED',
       'ORDERS_CANCELLED',
+      ...RETURN_TOPICS,
       'INVENTORY_LEVELS_UPDATE',
     ]);
   });
@@ -125,6 +130,12 @@ describe('ShopifyWebhookProvisioningAdapter', () => {
           { id: 'old', topic: 'ORDERS_UPDATED', uri: `https://old.example.com${PATH}` },
         ]),
       )
+      // ORDERS_UPDATED, ORDERS_CANCELLED and the five return topics.
+      .mockResolvedValueOnce(created())
+      .mockResolvedValueOnce(created())
+      .mockResolvedValueOnce(created())
+      .mockResolvedValueOnce(created())
+      .mockResolvedValueOnce(created())
       .mockResolvedValueOnce(created())
       .mockResolvedValueOnce(created())
       .mockResolvedValueOnce(deleted());
@@ -138,7 +149,8 @@ describe('ShopifyWebhookProvisioningAdapter', () => {
     const sent = h.fetchImpl.mock.calls.map((call: unknown[]) => requestBody(call));
     expect(sent[1].variables).toEqual({ topic: 'ORDERS_UPDATED', webhookSubscription: { uri: URI, format: 'JSON' } });
     expect(sent[2].variables).toMatchObject({ topic: 'ORDERS_CANCELLED' });
-    expect(sent[3].variables).toEqual({ id: 'old' });
+    expect(sent[3].variables).toMatchObject({ topic: 'RETURNS_REQUEST' });
+    expect(sent[8].variables).toEqual({ id: 'old' });
     expect(h.connections.update).toHaveBeenCalledWith('conn-1', {
       config: expect.objectContaining({ webhooksConfigured: true }),
     });
@@ -190,6 +202,11 @@ describe('ShopifyWebhookProvisioningAdapter', () => {
         { id: '1', topic: 'ORDERS_CREATE', uri: URI },
         { id: '2', topic: 'ORDERS_UPDATED', uri: URI },
         { id: '3', topic: 'ORDERS_CANCELLED', uri: URI },
+        { id: '4', topic: 'RETURNS_REQUEST', uri: URI },
+        { id: '5', topic: 'RETURNS_APPROVE', uri: URI },
+        { id: '6', topic: 'RETURNS_DECLINE', uri: URI },
+        { id: '7', topic: 'RETURNS_CANCEL', uri: URI },
+        { id: '8', topic: 'RETURNS_CLOSE', uri: URI },
       ]),
     );
     h.connections.update.mockRejectedValueOnce(new Error('db down'));

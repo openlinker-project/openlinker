@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  readResolvableOrderLines,
   ReturnOrderLineMatchAxisValues,
   ReturnOrderLineUnresolvedReasonValues,
   resolveReturnLineOrderLine,
@@ -107,6 +108,21 @@ describe('resolveReturnLineOrderLine', () => {
       );
 
       expect(result).toEqual({ status: 'resolved', orderLineId: 'oi_1', matchedOn: 'offerId' });
+    });
+
+    it('should resolve on offerId against the line variant when the order line carries no sku (Erli)', () => {
+      const result = resolveReturnLineOrderLine(line({ sku: null, offerId: 'ol_variant_rose', unitPrice: null }), [
+        order({ id: '864825', sku: undefined, variantId: 'ol_variant_rose' }),
+        order({ id: '864824', sku: undefined, variantId: 'ol_variant_lavender' }),
+      ]);
+      expect(result).toMatchObject({ status: 'resolved', orderLineId: '864825', matchedOn: 'offerId' });
+    });
+
+    it('should not match a sku against the line variant', () => {
+      const result = resolveReturnLineOrderLine(line({ sku: 'ol_variant_rose', offerId: null, unitPrice: null }), [
+        order({ id: '864825', sku: undefined, variantId: 'ol_variant_rose' }),
+      ]);
+      expect(result).toEqual({ status: 'unresolved', reason: 'no-candidate' });
     });
 
     it('should resolve a same-offerId tie on the reported unit price', () => {
@@ -274,5 +290,26 @@ describe('resolveReturnLineOrderLine', () => {
       expect(source).not.toMatch(/\basync\b|\bawait\b|Promise</);
       expect(source).not.toMatch(/@Inject|@Injectable/);
     });
+  });
+});
+
+describe('readResolvableOrderLines (#4624)', () => {
+  it('should keep a line still awaiting a catalogue mapping, which has no productId', () => {
+    expect(
+      readResolvableOrderLines([
+        { id: '8', sku: 'OL-MUG-LIN-300', price: 49, quantity: 3, productRef: { externalId: '21' } },
+        { id: '9', price: 10, quantity: 1, productId: 'ol_product_1', variantId: 'ol_variant_1' },
+        { id: '', price: 1, quantity: 1 },
+        { id: '10', quantity: 1 },
+        'not a line',
+      ]),
+    ).toEqual([
+      { id: '8', sku: 'OL-MUG-LIN-300', price: 49, quantity: 3 },
+      { id: '9', price: 10, quantity: 1, productId: 'ol_product_1', variantId: 'ol_variant_1' },
+    ]);
+  });
+
+  it('should read nothing from a snapshot with no items array', () => {
+    expect(readResolvableOrderLines(undefined)).toEqual([]);
   });
 });

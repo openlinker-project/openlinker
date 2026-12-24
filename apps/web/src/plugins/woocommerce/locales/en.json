@@ -3,7 +3,8 @@
     "setupCard": {
       "badge": "REST API",
       "description": "Connect a WooCommerce store via the REST API. You will need the site URL and a Consumer Key / Secret pair."
-    }
+    },
+    "shippingNoticeEffect": "Status \"Completed\". The number goes into a note for the customer"
   },
   "woocommerceCredentialsPanel": {
     "cancel": "Cancel",
@@ -24,6 +25,11 @@
     "crumb": "Connect WooCommerce"
   },
   "woocommerceStructuredSection": {
+    "refunds": {
+      "description": "A refund confirmed in OpenLinker goes to the shop. A payment method that can send money back does so itself. For bank transfer and cash on delivery the refund is only recorded in the shop.",
+      "label": "Refund through WooCommerce",
+      "warning": "Do not confirm a refund in OpenLinker that you already made in the WooCommerce admin. The buyer would be paid twice."
+    },
     "siteUrl": {
       "description": "The root URL of the WooCommerce store. Must use HTTPS.",
       "label": "Site URL",

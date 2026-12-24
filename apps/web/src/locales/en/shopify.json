@@ -80,7 +80,8 @@
     "callbackCrumb": "Shopify callback",
     "setupCardBadge": "Admin API",
     "setupCardDescription": "Connect a Shopify store with app credentials, an access token or an OAuth install.",
-    "setupCrumb": "Connect Shopify"
+    "setupCrumb": "Connect Shopify",
+    "shippingNoticeEffect": "Order fulfilled, with the tracking number"
   },
   "setup": {
     "accessToken": "Admin API access token",

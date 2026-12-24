@@ -82,10 +82,11 @@ export class ShipmentQueryService implements IShipmentQueryService {
         Promise.all(ShippingMethodValues.map((shippingMethod) => count({ ...withoutMethod, shippingMethod }))),
         Promise.all(connectionIds.map((connectionId) => count({ ...withoutConnection, connectionId }))),
         count({ ...filters, waybillRelayFailureCountAtLeast: options.waybillRelayStuckFloor }),
-        count({ ...withoutStatus, statuses: TO_SEND_STATUSES }),
+        // A return label is the buyer's to send, so only parcels going out are "to send" (#4624).
+        count({ ...withoutStatus, statuses: TO_SEND_STATUSES, direction: 'outbound' }),
         // `ShipmentFilters` has no "method is not" axis, so the marketplace-fulfilled
         // share is counted and subtracted rather than given a second predicate.
-        count({ ...withoutStatus, statuses: TO_SEND_STATUSES, shippingMethod: 'omp' }),
+        count({ ...withoutStatus, statuses: TO_SEND_STATUSES, shippingMethod: 'omp', direction: 'outbound' }),
         this.shipments.findMany({ ...withoutStatus, status: 'failed' }, FAILED_CAUSE_SAMPLE),
       ]);
 
@@ -104,7 +105,7 @@ export class ShipmentQueryService implements IShipmentQueryService {
         connectionIds.map((id, i) => [id, connectionCounts[i] ?? 0]).filter(([, n]) => n !== 0),
       ) as Record<string, number>,
       waybillRelayStuck: stuck,
-      toSend: Math.max(toSendAll - toSendOmp, 0),
+      toSend: filters.direction === 'return' ? 0 : Math.max(toSendAll - toSendOmp, 0),
       failedCauseGroups: groupFailedShipmentCauses(failed.items),
     };
   }

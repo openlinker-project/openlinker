@@ -13,7 +13,7 @@
 import type { AutomationRule } from '../api/automation.types';
 
 export type RuleConditionView =
-  | { field: 'sourceConnection'; connectionId: string }
+  | { field: 'sourceConnection'; connectionIds: string[] }
   | { field: 'orderCountry'; country: string }
   | { field: 'holdReason'; reason: string }
   | { field: 'orderTotalGross'; op: 'gte' | 'lt'; amount: string; currency: string };
@@ -49,7 +49,14 @@ export function readRuleConditions(conditions: readonly unknown[]): {
     if (c === null) {
       unreadable += 1;
     } else if (field === 'sourceConnection' && text(c.value) !== null) {
-      read.push({ field, connectionId: c.value as string });
+      read.push({ field, connectionIds: [c.value as string] });
+    } else if (
+      field === 'sourceConnection' &&
+      Array.isArray(c.value) &&
+      c.value.length > 0 &&
+      c.value.every((id) => text(id) !== null)
+    ) {
+      read.push({ field, connectionIds: c.value as string[] });
     } else if (field === 'orderCountry' && text(c.value) !== null) {
       read.push({ field, country: c.value as string });
     } else if (field === 'holdReason' && text(c.value) !== null) {

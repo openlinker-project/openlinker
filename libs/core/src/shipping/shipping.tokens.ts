@@ -13,6 +13,7 @@
 export const SHIPMENT_REPOSITORY_TOKEN = Symbol('ShipmentRepositoryPort');
 export const PICKUP_POINT_CACHE_TOKEN = Symbol('PickupPointCachePort');
 export const SHIPMENT_DISPATCH_SERVICE_TOKEN = Symbol('IShipmentDispatchService');
+export const RETURN_LABEL_SERVICE_TOKEN = Symbol('IReturnLabelService');
 export const BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN = Symbol('IBulkShipmentDispatchService');
 export const SHIPMENT_QUERY_SERVICE_TOKEN = Symbol('IShipmentQueryService');
 export const SHIPMENT_CANCELLATION_SERVICE_TOKEN = Symbol('IShipmentCancellationService');
@@ -40,3 +41,8 @@ export const SHIPMENT_LINE_SERVICE_TOKEN = Symbol('IShipmentLineService');
 export const FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN = Symbol(
   'IFulfillmentWorkDispatchRouterService'
 );
+export const WAYBILL_RELAY_RETRY_SERVICE_TOKEN = Symbol('IWaybillRelayRetryService');
+export const COURIER_HANDOVER_REPOSITORY_TOKEN = Symbol('CourierHandoverRepositoryPort');
+export const COURIER_HANDOVER_SERVICE_TOKEN = Symbol('ICourierHandoverService');
+export const COURIER_PICKUP_REPOSITORY_TOKEN = Symbol('CourierPickupRepositoryPort');
+export const COURIER_PICKUP_SERVICE_TOKEN = Symbol('ICourierPickupService');

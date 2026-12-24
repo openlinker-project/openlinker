@@ -68,6 +68,12 @@ describe('deriveSeverityLabel', () => {
     ).toBe('Send');
   });
 
+  it('should read View for a generated return label - the buyer sends it, not the shop', () => {
+    expect(
+      deriveSeverityLabel(makeShipment({ status: 'generated', errorMessage: null, direction: 'return' }), true)
+    ).toBe('View');
+  });
+
   it('should read View for the carrier-tracked statuses with nothing to action', () => {
     for (const status of ['dispatched', 'in-transit', 'delivered'] as const) {
       expect(deriveSeverityLabel(makeShipment({ status, errorMessage: null }), true)).toBe('View');

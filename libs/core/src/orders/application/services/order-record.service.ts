@@ -11,6 +11,11 @@
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
+import {
+  buildPaymentMethodFillPatch,
+  normalizeSourcePaymentMethodKey,
+} from '../../domain/types/payment-method-map.types';
+import { PAYMENT_METHOD, type PaymentMethod } from '../../domain/types/payment-method.types';
 import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import { checkPaymentFactsConsistency } from '../../domain/types/payment-facts-consistency.types';
@@ -58,9 +63,14 @@ import type {
   SalesDocumentMarketDiscovery,
 } from '@openlinker/core/sales-documents';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import { getPiiConfig, hashAddress, normalizeAddress } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -77,7 +87,10 @@ import {
 import { deriveOrderAnalyticsScalars, deriveOrderLineItems } from '../../domain/order-analytics-projection';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
-import { buildSalesAndChannelAnalytics } from '../../domain/order-sales-aggregation';
+import {
+  buildHourlyTrend,
+  buildSalesAndChannelAnalytics,
+} from '../../domain/order-sales-aggregation';
 import { buildTopProducts } from '../../domain/top-products-aggregation';
 import { buildVariantSales } from '../../domain/variant-sales-aggregation';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -98,6 +111,8 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** Cap on remembered contradictory-payment-facts warnings per process (#3294). */
 const PAYMENT_FACTS_WARNED_ORDERS_MAX = 5000;
+/** Orders one map entry fills per save (#3775); the rest fill on their next sync. */
+const PAYMENT_METHOD_FILL_LIMIT = 1000;
 
 @Injectable()
 export class OrderRecordService implements IOrderRecordService {
@@ -292,6 +307,10 @@ export class OrderRecordService implements IOrderRecordService {
       // module/gateway name); the discovery read groups on it.
       ...(order.sourcePaymentMethod !== undefined && {
         sourcePaymentMethod: order.sourcePaymentMethod,
+      }),
+      // Its display name (#3775) - same present-only, non-PII treatment.
+      ...(order.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: order.sourcePaymentMethodLabel,
       }),
       // Whether the buyer asked for an invoice (#4437) - present-only, not PII.
       ...(order.buyerWantsInvoice !== undefined && { buyerWantsInvoice: order.buyerWantsInvoice }),
@@ -625,6 +644,9 @@ export class OrderRecordService implements IOrderRecordService {
       ...(incoming.sourcePaymentMethod !== undefined && {
         sourcePaymentMethod: incoming.sourcePaymentMethod,
       }),
+      ...(incoming.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
+      }),
       ...(incoming.buyerWantsInvoice !== undefined && {
         buyerWantsInvoice: incoming.buyerWantsInvoice,
       }),
@@ -876,13 +898,21 @@ export class OrderRecordService implements IOrderRecordService {
     fulfillmentState: FulfillmentRollupState,
     options?: { trackingKnown?: boolean }
   ): Promise<void> {
+    const enteredDelivered =
+      fulfillmentState === 'delivered' && (await this.repository.enterDelivered(internalOrderId));
     await this.repository.updateFulfillmentState(internalOrderId, fulfillmentState);
+    if (enteredDelivered) await this.notifyDelivered(internalOrderId);
     if (fulfillmentState !== 'dispatched' && fulfillmentState !== 'delivered') return;
     // A buyer told "your order shipped" with no tracking number gets no second
     // email once the number arrives, so a dispatched order waits for it. A
     // delivered parcel has nothing left to wait for.
     if (fulfillmentState === 'dispatched' && options?.trackingKnown === false) return;
     await this.notifyShippedIfPending(internalOrderId);
+  }
+
+  private async notifyDelivered(internalOrderId: string): Promise<void> {
+    const record = await this.repository.findById(internalOrderId);
+    if (record) await this.emitOrderTrigger('order.delivered', record, new Date());
   }
 
   async notifyShippedIfPending(internalOrderId: string): Promise<void> {
@@ -910,6 +940,23 @@ export class OrderRecordService implements IOrderRecordService {
       record.placedAt ?? record.createdAt,
       receivedAt
     );
+  }
+
+  async notifyIngestionTransitions(
+    previous: OrderRecord | null,
+    record: OrderRecord,
+    now: Date
+  ): Promise<void> {
+    // On a first ingestion the fact's instant is the order's own, like
+    // `order.received`: a back catalogue synced for the first time must not
+    // read as fresh payments or cancellations and email every past buyer.
+    const firstSeenAt = previous ? null : (record.placedAt ?? record.createdAt);
+    if (record.paymentStatus === 'paid' && previous?.paymentStatus !== 'paid') {
+      await this.emitOrderTrigger('order.paid', record, firstSeenAt ?? now, now);
+    }
+    if (record.cancelledAt && !previous?.cancelledAt) {
+      await this.emitOrderTrigger('order.cancelled', record, firstSeenAt ?? record.cancelledAt, now);
+    }
   }
 
   async notifyDocumentIssued(internalOrderId: string, issuedAt: Date): Promise<void> {
@@ -946,6 +993,35 @@ export class OrderRecordService implements IOrderRecordService {
     limit: number
   ): Promise<ObservedSourcePaymentMethod[]> {
     return this.repository.listObservedSourcePaymentMethods(connectionId, since, limit);
+  }
+
+  async fillUnknownPaymentMethodForKey(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod
+  ): Promise<number> {
+    const key = normalizeSourcePaymentMethodKey(sourcePaymentMethod);
+    if (key === '' || method === PAYMENT_METHOD.Unknown) {
+      return 0;
+    }
+    const candidates = await this.repository.listPaymentMethodFillCandidates(
+      connectionId,
+      key,
+      PAYMENT_METHOD_FILL_LIMIT
+    );
+    let filled = 0;
+    for (const candidate of candidates) {
+      const patch = buildPaymentMethodFillPatch(candidate, method);
+      if (await this.repository.fillUnknownPaymentMethod(candidate.internalOrderId, method, patch)) {
+        filled += 1;
+      }
+    }
+    if (candidates.length === PAYMENT_METHOD_FILL_LIMIT) {
+      this.logger.warn(
+        `payment_method_fill_capped: ${connectionId}/${key}: filled ${filled} of the first ${PAYMENT_METHOD_FILL_LIMIT}; the rest fill on their next sync`
+      );
+    }
+    return filled;
   }
 
   async countOrdersWithOmsAttention(): Promise<number> {
@@ -986,7 +1062,14 @@ export class OrderRecordService implements IOrderRecordService {
    * {@link OrderRecordRepositoryPort.markCancelled}.
    */
   async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
-    return this.repository.markCancelled(internalOrderId, cancelledAt);
+    const transitioned = await this.repository.markCancelled(internalOrderId, cancelledAt);
+    if (transitioned) {
+      // The repository answers true only for the call that stamped the column,
+      // so a redelivered cancel never fires the rule twice.
+      const record = await this.repository.findById(internalOrderId);
+      if (record) await this.emitOrderTrigger('order.cancelled', record, cancelledAt);
+    }
+    return transitioned;
   }
 
   async recordEarlyCancellationSignal(
@@ -1040,6 +1123,25 @@ export class OrderRecordService implements IOrderRecordService {
       unitsByConnection,
       earliestOrderDateByConnection,
     });
+  }
+
+  async getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]> {
+    const currentReportingCurrency = await this.reportingCurrencySettings.resolve();
+    const rows = await this.repository.getHourlyOrderAggregates(filters, currentReportingCurrency);
+    return buildHourlyTrend(filters.from, filters.to, rows);
+  }
+
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now: Date = new Date()
+  ): Promise<OrderPipelineSummary> {
+    const from =
+      filters.from ??
+      (filters.to
+        ? new Date(filters.to.getTime() - MILLISECONDS_PER_DAY)
+        : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    const to = filters.to ?? new Date(from.getTime() + MILLISECONDS_PER_DAY);
+    return this.repository.countPipeline({ from, to });
   }
 
   /**
@@ -1312,6 +1414,10 @@ export class OrderRecordService implements IOrderRecordService {
     return record;
   }
 
+  async setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void> {
+    await this.repository.setUnreadBuyerMessages(internalOrderId, Math.max(0, Math.trunc(count)));
+  }
+
   async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
     const current = await this.repository.findById(internalOrderId);
     if (!current) {
@@ -1354,7 +1460,13 @@ export class OrderRecordService implements IOrderRecordService {
    * projection or a document issue - the safe direction, as for `order.packed`.
    */
   private async emitOrderTrigger(
-    trigger: 'order.received' | 'order.shipped' | 'order.document_issued',
+    trigger:
+      | 'order.received'
+      | 'order.shipped'
+      | 'order.document_issued'
+      | 'order.paid'
+      | 'order.cancelled'
+      | 'order.delivered',
     record: OrderRecord,
     occurredAt: Date,
     now: Date = occurredAt

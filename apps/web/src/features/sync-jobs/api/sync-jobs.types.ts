@@ -85,6 +85,7 @@ export const JOB_TYPE_VALUES = [
   'marketplace.order.fxStamp', // Internal job — the bounded per-order reporting-currency stamp retry (#2125).
   'marketplace.order.fxStampSweep', // Internal job — the hourly reporting-currency stamp reconcile (#2125).
   'marketplace.returns.poll', // Returns discovery fan-out over the source feed (#2330).
+  'marketplace.buyerMessages.poll', // Buyer messages sweep per connection (#3608).
   'marketplace.return.sync', // Internal job — the per-return hydrate child of the returns poll (#2330).
   'marketplace.returns.statusSync', // Internal job — re-reads OL's own non-terminal returns (#2330).
   'returns.orphan.reconcile', // Internal job — re-attributes orphan returns; no marketplace call (#2332).
@@ -134,6 +135,7 @@ export const JOB_TYPE_VALUES = [
   'invoicing.offlineSubmission.resubmit', // Internal job — degraded-mode offline resubmission sweep (#1702).
   'invoicing.pendingRecovery.sweep', // Internal job — recovers invoices stuck mid-issuance (#1703).
   'fiscalization.register', // Internal job — fiscal registration of one sales document (#2156).
+  'fiscalization.registration.reconcile', // Internal job - automatic re-check of in-doubt fiscal receipts.
   'destination.taxonomy.sync', // Internal job — destination taxonomy projection refresh (#1979).
   'inventory.propagateToMarketplaces',
   'pricing.propagateToMarketplaces', // Internal job — propagates one accepted/automatic price change (#3144).
@@ -146,6 +148,7 @@ export const JOB_TYPE_VALUES = [
   'orders.export', // Orders CSV/XLSX export run (#3534) — the export dialog links here.
   'analytics.currency.recalculate', // Internal job — Data Coverage currency restatement (#2468).
   'shipping.shipment.notifyDispatched', // Tells the source marketplace a parcel left, with its waybill.
+  'shipping.courierPickup.statusPoll', // Re-reads a courier pickup the carrier has not answered yet (#831).
   'subiekt.bridge.reachabilitySweep', // Internal job — periodic Subiekt bridge probe (#3358).
   'order.paymentWriteback.push', // Tells one shop an order it holds as unpaid has been paid (#3963).
   'inventory.saleDecrement', // Internal job — lowers master stock once per routed order line.

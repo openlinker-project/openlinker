@@ -5,6 +5,7 @@
  */
 import { ErliApiException } from '../../../domain/exceptions/erli-api.exception';
 import { ErliAuthenticationException } from '../../../domain/exceptions/erli-authentication.exception';
+import { ErliMissingScopeException } from '../../../domain/exceptions/erli-missing-scope.exception';
 import { ErliNetworkException } from '../../../domain/exceptions/erli-network.exception';
 import { ErliAuthFailureClassifierAdapter } from '../erli-auth-failure-classifier.adapter';
 
@@ -21,5 +22,11 @@ describe('ErliAuthFailureClassifierAdapter', () => {
 
   it('should not flag a network error as a credential rejection', () => {
     expect(classifier.isCredentialRejected(new ErliNetworkException('boom'))).toBe(false);
+  });
+
+  it('should not flag a missing key scope as a credential rejection', () => {
+    expect(
+      classifier.isCredentialRejected(new ErliMissingScopeException('no scope', 'order', 403))
+    ).toBe(false);
   });
 });

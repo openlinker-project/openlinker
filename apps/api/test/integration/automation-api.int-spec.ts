@@ -178,7 +178,7 @@ describe('Automation API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
-      expect(res.body).toHaveLength(11);
+      expect(res.body).toHaveLength(14);
       expect(res.body.find((r: { trigger: string }) => r.trigger === 'order.packed').ruleCount).toBe(
         1,
       );
@@ -373,7 +373,7 @@ describe('Automation API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
-      expect(res.body.triggers).toHaveLength(11);
+      expect(res.body.triggers).toHaveLength(14);
       // #4410: every trigger says whether anything emits it.
       expect(
         res.body.triggers.every((t: { emitted: unknown }) => typeof t.emitted === 'boolean'),
@@ -387,14 +387,13 @@ describe('Automation API Integration', () => {
       expect(res.body.stepBounds).toEqual({ min: 1, max: 3 });
       expect(res.body.legalActions['order.packed']['dispatch-shipment']).toBe(true);
       expect(res.body.legalActions['return.received']['dispatch-shipment']).toBe(false);
-      // The four that cannot fully run — the API is where an operator learns what
-      // they can actually arm.
-      const notReady = res.body.actions.filter(
-        (a: { availability: string }) => a.availability !== 'available',
-      );
-      expect(notReady).toHaveLength(4);
+      // #4472: every action now runs, so none carries a reason - the API is
+      // still where an operator learns what they can actually arm.
       expect(
-        notReady.every((a: { reason: string | null }) => typeof a.reason === 'string'),
+        res.body.actions.every(
+          (a: { availability: string; reason: string | null }) =>
+            a.availability === 'available' && a.reason === null,
+        ),
       ).toBe(true);
     });
   });

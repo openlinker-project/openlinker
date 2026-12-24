@@ -330,6 +330,8 @@ describe('ReturnRepository.upsertFromSource', () => {
         reason: 'withdrawal',
         quantityAdvised: 2,
         note: null,
+        sourceReasonCode: null,
+        sourceReasonLabel: null,
       },
     ],
     ...overrides,
@@ -412,8 +414,18 @@ describe('ReturnRepository.upsertFromSource', () => {
     }
   );
 
+  // #4624 E3: the line upsert READS `quantityReceived` as the floor of the
+  // announced count (a re-sync must not break CHK_return_lines_quantity_ordering),
+  // so for that one column the guard is "never written", not "never named".
+  it('should read quantityReceived only as a floor, never write it', async () => {
+    await repository.upsertFromSource(buildUpsertInput());
+
+    const sql = lineSql() ?? '';
+    expect(sql).not.toContain('"quantityReceived" =');
+    expect(sql.slice(0, sql.indexOf('VALUES'))).not.toContain('"quantityReceived"');
+  });
+
   it.each([
-    'quantityReceived',
     'quantityRestocked',
     'quantityScrapped',
     'custodyState',
@@ -475,6 +487,8 @@ describe('ReturnRepository.upsertFromSource', () => {
             reason: 'withdrawal',
             quantityAdvised: 1,
             note: null,
+            sourceReasonCode: null,
+            sourceReasonLabel: null,
           },
           {
             lineIndex: 1,
@@ -485,14 +499,16 @@ describe('ReturnRepository.upsertFromSource', () => {
             reason: 'defective',
             quantityAdvised: 3,
             note: null,
+            sourceReasonCode: null,
+            sourceReasonLabel: null,
           },
         ],
       })
     );
 
-    expect(lineSql()).toContain('($1, $2, $3, $4, $5, $6, $7, $8, $9)');
-    expect(lineSql()).toContain('($10, $11, $12, $13, $14, $15, $16, $17, $18)');
-    expect((calls()[1][1] as unknown[]).length).toBe(18);
+    expect(lineSql()).toContain('($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)');
+    expect(lineSql()).toContain('($12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)');
+    expect((calls()[1][1] as unknown[]).length).toBe(22);
   });
 
   it('should keep a line the source stopped reporting, and warn about it', async () => {

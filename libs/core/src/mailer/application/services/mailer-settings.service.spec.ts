@@ -158,42 +158,6 @@ describe('MailerSettingsService', () => {
     });
   });
 
-  describe('setSmtpPassword / clearSmtpPassword', () => {
-    it('updates the existing credential when present', async () => {
-      credentials.update.mockResolvedValue(buildCredential('new-pass'));
-
-      await buildService().setSmtpPassword('new-pass', 'admin');
-
-      expect(credentials.update).toHaveBeenCalledWith(MAILER_SMTP_CREDENTIALS_REF, {
-        credentialsJson: { password: 'new-pass' },
-      });
-      expect(credentials.create).not.toHaveBeenCalled();
-    });
-
-    it('creates the credential when the ref does not exist yet', async () => {
-      credentials.update.mockRejectedValue(
-        new CredentialNotFoundException(MAILER_SMTP_CREDENTIALS_REF)
-      );
-      credentials.create.mockResolvedValue(buildCredential('new-pass'));
-
-      await buildService().setSmtpPassword('new-pass', 'admin');
-
-      expect(credentials.create).toHaveBeenCalledWith({
-        ref: MAILER_SMTP_CREDENTIALS_REF,
-        platformType: 'mailer',
-        credentialsJson: { password: 'new-pass' },
-      });
-    });
-
-    it('clears the credential', async () => {
-      credentials.delete.mockResolvedValue(true);
-
-      await buildService().clearSmtpPassword('admin');
-
-      expect(credentials.delete).toHaveBeenCalledWith(MAILER_SMTP_CREDENTIALS_REF);
-    });
-  });
-
   describe('resolveTransportConfig', () => {
     it('resolves console default when no DB row and no env are set', async () => {
       repository.findSettings.mockResolvedValue(null);

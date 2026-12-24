@@ -61,10 +61,30 @@ describe('allegroPlugin', () => {
       expect(allegroPlugin.platform?.supportsListingEdit).toBe(true);
     });
 
-    it('does NOT contribute structured-config / credentials / connection-actions slots', () => {
-      expect(allegroPlugin.platform?.StructuredConfigSection).toBeUndefined();
+    it('contributes the refunds opt-in as its only structured config (#4624 E2)', () => {
+      expect(allegroPlugin.platform?.StructuredConfigSection).toBeDefined();
+      expect(
+        allegroPlugin.platform?.connectionConfig?.applyToConfig(
+          { environment: 'sandbox' },
+          { allegroRefundsEnabled: 'true' }
+        )
+      ).toEqual({
+        environment: 'sandbox',
+        refundsEnabled: true,
+      });
+      expect(
+        allegroPlugin.platform?.connectionConfig?.readConfigToForm({ refundsEnabled: true })
+      ).toEqual({
+        allegroRefundsEnabled: 'true',
+      });
+    });
+
+    it('does NOT contribute a credentials slot', () => {
       expect(allegroPlugin.platform?.CredentialsPanel).toBeUndefined();
-      expect(allegroPlugin.platform?.ConnectionActions).toBeUndefined();
+    });
+
+    it('contributes the handover protocol as a connection action (#831)', () => {
+      expect(allegroPlugin.platform?.ConnectionActions).toBeDefined();
     });
 
     it('does NOT contribute a callback-URL default (PS-only affordance)', () => {

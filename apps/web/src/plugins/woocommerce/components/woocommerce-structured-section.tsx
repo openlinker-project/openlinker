@@ -7,11 +7,12 @@
  *   - Site URL (editable, propagated to config via syncStructuredToJson)
  *   - Unmanaged stock quantity (#969 §7.3) — `config.inventory.unmanagedStockQuantity`,
  *     the quantity reported for products with stock management disabled but in stock
+ *   - Refunds through WooCommerce (#4624 E2) — `config.refundsEnabled`
  *
  * @module plugins/woocommerce/components
  */
 import type { ReactElement } from 'react';
-import { FormField, Input } from '@openlinker/ui';
+import { Alert, FormField, Input } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useWoocommerceMessages } from '../messages';
 
@@ -21,6 +22,7 @@ export function WoocommerceStructuredSection({
   syncStructuredToJson,
 }: StructuredConfigSectionProps): ReactElement {
   const copy = useWoocommerceMessages().woocommerceStructuredSection;
+  const refundsOn = form.watch('wooRefundsEnabled') === 'true';
   return (
     <>
       <FormField
@@ -52,6 +54,27 @@ export function WoocommerceStructuredSection({
           invalid={Boolean(form.formState.errors.unmanagedStockQuantity)}
         />
       </FormField>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={refundsOn}
+          disabled={!configIsParseable}
+          onChange={(event) =>
+            syncStructuredToJson('wooRefundsEnabled', event.target.checked ? 'true' : '')
+          }
+        />
+        <span>
+          {copy.refunds.label}
+          <small className="text-muted" style={{ display: 'block' }}>
+            {copy.refunds.description}
+          </small>
+        </span>
+      </label>
+      {refundsOn ? (
+        <Alert tone="warning" density="compact">
+          {copy.refunds.warning}
+        </Alert>
+      ) : null}
     </>
   );
 }

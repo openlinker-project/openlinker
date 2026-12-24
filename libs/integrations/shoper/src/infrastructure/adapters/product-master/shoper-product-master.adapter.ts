@@ -65,6 +65,8 @@ import type {
   ModifiedProductLister,
   ListExternalIdsModifiedSinceInput,
   BulkProductReader,
+  BundleReader,
+  ExternalBundleComposition,
 } from '@openlinker/core/products';
 import type { IdentifierMappingPort, Connection } from '@openlinker/core/identifier-mapping';
 import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
@@ -102,6 +104,7 @@ import {
   shoperStockOptionPairs,
   shoperVariantImages,
 } from '../../mappers/shoper-product.mapper';
+import { readShoperBundleComposition } from '../../mappers/shoper-bundle.mapper';
 import { resolveShoperExternalProductId } from '../../readers/shoper-product-id';
 import { ShoperGpsrReader } from '../../readers/shoper-gpsr.reader';
 import type { ShoperProductReader } from '../../readers/shoper-product.reader';
@@ -117,7 +120,12 @@ const DEFAULT_WINDOW = SHOPER_MAX_PAGE_SIZE;
 const SHOPER_ID = /^\d+$/;
 
 export class ShoperProductMasterAdapter
-  implements ProductMasterPort, ProductTaxRateReader, ModifiedProductLister, BulkProductReader
+  implements
+    ProductMasterPort,
+    ProductTaxRateReader,
+    ModifiedProductLister,
+    BulkProductReader,
+    BundleReader
 {
   private readonly logger = new Logger(ShoperProductMasterAdapter.name);
   private categoryDirectory: Promise<Category[]> | null = null;
@@ -608,6 +616,15 @@ export class ShoperProductMasterAdapter
   }
 
   // ─── Internals ─────────────────────────────────────────────────────────────
+
+  /**
+   * The composition of a native Shoper bundle ("zestaw"), or `null` for an
+   * ordinary product (#3932). Takes the SHOPER product id, as `BundleReader`
+   * requires; component variants are `stock_id`s, the key the product sync maps.
+   */
+  async readBundleComposition(externalProductId: string): Promise<ExternalBundleComposition | null> {
+    return readShoperBundleComposition(await this.readProduct(externalProductId, externalProductId));
+  }
 
   /**
    * `GET /products/:id` through the shared `ShoperProductReader`: one request

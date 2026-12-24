@@ -51,12 +51,20 @@ function LineItemCell({ line }: { line: ReturnLine }): ReactElement {
     <span className="returns-line-item">
       <span>{line.name ?? copy.unnamedItem}</span>
       {line.sku !== null ? <span className="mono-text text-muted">{line.sku}</span> : null}
-      <span className="text-muted returns-line-item__reason">
-        {copy.orderLineLabel}: <OrderLineCell line={line} />
-      </span>
+      {/* A matched line says nothing: the operator cannot use an order-line id. Only a gap is worth a word. */}
+      {line.resolvedOrderLineId === null ? (
+        <span className="text-muted returns-line-item__reason" title={copy.unmatchedLineHint}>
+          {copy.unmatchedLine}
+        </span>
+      ) : null}
       {line.reason !== '' ? (
         <span className="text-muted returns-line-item__reason">
-          {copy.reasonLabel}: {line.reason}
+          {copy.reasonLabel}: {describeReturnLineReason(line, copy.reasons)}
+        </span>
+      ) : null}
+      {line.note !== null && line.note !== '' ? (
+        <span className="text-muted returns-line-item__reason">
+          {copy.lineNoteLabel}: {line.note}
         </span>
       ) : null}
     </span>
@@ -73,7 +81,7 @@ function OrderLineCell({ line }: { line: ReturnLine }): ReactElement {
     );
   }
 
-  return <span className="mono-text">{line.resolvedOrderLineId}</span>;
+  return <span title={line.resolvedOrderLineId}>{copy.matchedLine}</span>;
 }
 
 export function ReturnLinesTable({
@@ -102,12 +110,12 @@ export function ReturnLinesTable({
         header: copy.custodyLabel,
         cell: (line) => (
           <span className="returns-line-goods">
-            <ReturnLineStateChip axis="custody" value={line.custodyState} />
+            <ReturnLineStateChip axis="custody" value={line.custodyState} showRailLabel={false} />
             {line.quantityReceived > 0 ? (
               <span className="text-muted tabular returns-line-goods__counts">
                 {copy.receivedLabel} {line.quantityReceived}
-                {line.quantityRestocked > 0 ? ` · ${copy.restockedLabel} ${line.quantityRestocked}` : ''}
-                {line.quantityScrapped > 0 ? ` · ${copy.scrappedLabel} ${line.quantityScrapped}` : ''}
+                {line.quantityRestocked > 0 ? `, ${copy.restockedLabel} ${line.quantityRestocked}` : ''}
+                {line.quantityScrapped > 0 ? `, ${copy.scrappedLabel} ${line.quantityScrapped}` : ''}
               </span>
             ) : null}
           </span>
@@ -116,7 +124,7 @@ export function ReturnLinesTable({
       {
         id: 'money',
         header: copy.moneyLabel,
-        cell: (line) => <ReturnLineStateChip axis="money" value={line.moneyState} sourceName={sourceName} />,
+        cell: (line) => <ReturnLineStateChip axis="money" value={line.moneyState} sourceName={sourceName} showRailLabel={false} />,
       },
     ],
     [copy, sourceName, renderCustody],
@@ -151,7 +159,7 @@ export function ReturnLinesTable({
         detail: (line) => (
           <KeyValueList
             items={[
-              { id: 'reason', label: copy.reasonLabel, value: line.reason },
+              { id: 'reason', label: copy.reasonLabel, value: describeReturnLineReason(line, copy.reasons) },
               {
                 id: 'custody',
                 label: copy.custodyLabel,
@@ -178,4 +186,22 @@ export function ReturnLinesTable({
       }}
     />
   );
+}
+
+/**
+ * The reason as the operator reads it (#4624): the source's own label when it
+ * sent one, otherwise the reporting category, with the source's code beside it
+ * so `DONT_LIKE_IT` and `SIZE_TOO_SMALL` are not both just "other".
+ */
+export function describeReturnLineReason(
+  line: Pick<ReturnLine, 'reason' | 'sourceReasonCode' | 'sourceReasonLabel'>,
+  reasons: Record<string, string>
+): string {
+  if (line.sourceReasonLabel) {
+    return line.sourceReasonLabel;
+  }
+  const category = reasons[line.reason] ?? line.reason;
+  return line.sourceReasonCode && line.sourceReasonCode !== line.reason
+    ? `${category} (${line.sourceReasonCode})`
+    : category;
 }

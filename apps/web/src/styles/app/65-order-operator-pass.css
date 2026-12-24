@@ -165,6 +165,12 @@
   border-color: var(--status-success);
   background: var(--status-success);
 }
+/* A cancelled order ends on a neutral cross: it stopped, nothing failed (#4542). */
+.order-detail__progress-card .order-progress__step--stopped .order-progress__dot {
+  border-color: var(--text-secondary);
+  background: var(--bg-shell);
+  color: var(--text-secondary);
+}
 /* The current step: an accent ring around a hollow centre - here, not there yet. */
 .order-detail__progress-card .order-progress__step--current .order-progress__dot {
   border: 5px solid var(--accent-primary);
@@ -498,22 +504,73 @@
 .ship-pop__fact-value { text-align: right; color: var(--text-primary); }
 .sales-doc-popover .sales-doc-fact__value { font-family: var(--font-sans); font-size: 13px; color: var(--text-primary); }
 
-/* Products list (#4526): the master count in brackets is a hover target, quiet until asked;
-   the SKU label and its mono value share one baseline. */
-.products-stock-master {
-  padding: 0 2px;
+/* Products list: the stock cell is the number alone, tinted when low or gone; its one
+   hover card explains the colour and carries the master count (#4526). */
+.products-stock-num {
+  display: inline-block;
+  padding: 1px 6px;
   border: 0;
   border-radius: var(--radius-inner);
   background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.75rem;
+  color: var(--text-primary);
+  font-weight: 600;
   cursor: help;
-  text-decoration: underline dotted;
+}
+button.products-stock-num--ok {
+  border-radius: 0;
+  padding-inline: 0;
+  text-decoration: underline dotted var(--border-strong);
   text-underline-offset: 3px;
 }
-.products-stock-master:hover { color: var(--text-primary); }
-.products-stock-master:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.products-stock-num--low { background: var(--status-warning-soft); color: var(--status-warning-fg); }
+.products-stock-num--zero { background: var(--status-error-soft); color: var(--status-error-fg); }
+button.products-stock-num:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.products-stock-pop { display: grid; gap: var(--space-2); font-size: 13px; line-height: 1.45; }
+.products-stock-pop__row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.products-stock-pop__row > span { color: var(--text-secondary); }
+.products-stock-pop__note { margin: 0; color: var(--text-secondary); }
+.products-stock-pop__legend {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.products-stock-pop__legend li { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 6px; }
+.products-stock-pop__legend li .products-stock-num { justify-self: start; cursor: default; }
+.products-stock-pop__legend li .products-stock-num--ok { padding-inline: 0; }
+.products-stock-pop__legend li[data-current] { color: var(--text-primary); font-weight: 600; }
+
+/* Products list: the deleted-at-source mark pinned to the thumbnail's corner, like
+   the orders list's fault mark (#4531). */
+.products-thumb {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.products-thumb__badge {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: inline-flex;
+}
+.products-thumb__badge .icon-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 0 0 1.5px var(--bg-surface-elevated), 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.products-thumb__badge .icon-tip svg {
+  width: 12px;
+  height: 12px;
+}
 .products-stale-hint { margin: 0; font-size: 13px; line-height: 1.45; }
 .products-cell-sub:has(> .mono-text) {
   display: inline-flex;
@@ -546,6 +603,90 @@
 
 /* The customer card keeps a left rule of its own elsewhere; inside an order page card it is the card. */
 .order-detail__card > .order-customer-card { padding: 0; border-left: 0; }
+
+/* ── One more label for an order (#4467) ─────────────────────────────────
+   Under the label card: a single prompt row while the order has one label,
+   then the list of every label it had. Rows use the card's hairline rhythm. */
+.order-labels-more,
+.order-labels {
+  /* The label card's own panel, so the list reads as its sibling card. */
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4) var(--space-5);
+}
+.order-labels-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.order-labels-more p { margin: 0; }
+.order-labels {
+  display: grid;
+  gap: var(--space-2);
+}
+.order-labels__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.order-labels__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.order-labels__count {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.order-labels__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.order-labels__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-labels__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.order-labels__number {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.order-labels__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.generate-label-form__additional {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (max-width: 640px) {
+  .order-labels__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .order-labels__main { grid-row: span 2; }
+  .order-labels__row .button { min-height: 44px; }
+}
+.generate-label-form__buy-anyway {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+.generate-label-form__buy-anyway p { margin: 0; }
 
 /* Line-item gift tag and the no-catalogue note under a product name (#4531). */
 .order-line-item__product-info .gift-tag {
