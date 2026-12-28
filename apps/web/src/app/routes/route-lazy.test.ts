@@ -39,7 +39,7 @@ function collectLazyRoutes(routes: RouteObject[]): RouteObject[] {
 const lazyRoutes = collectLazyRoutes([
   // Flag ON (#3634): the contract covers every route the build can register,
   // including the OMS routing pages the default build withholds.
-  ...buildCoreChildren(true),
+  ...buildCoreChildren(true, true),
   ...guestRoutes,
   // #2413: `/bench` renders outside `AuthenticatedAppLayout` (its idle lock
   // clears the session, which that layout answers with a redirect), so it is
