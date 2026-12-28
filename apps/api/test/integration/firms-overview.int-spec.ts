@@ -126,6 +126,15 @@ describe('Firms overview', () => {
     });
   });
 
+  it('should keep the order handling of OpenLinker apart from the accounts', async () => {
+    const shop = await accounts.add('shop', 'Shop');
+    expect((await read()).oms).toBeNull();
+    const oms = await accounts.add('shop', 'OMS', { platformType: 'openlinker' });
+    const overview = await read();
+    expect(overview.oms).toEqual({ id: oms.id, name: 'OMS' });
+    expect(overview.connections.map(({ id }) => id)).toEqual([shop.id]);
+  });
+
   it('should count the orders of today and say when the last one came', async () => {
     const allegro = await accounts.add('channel', 'Allegro');
     const quiet = await accounts.add('channel', 'Quiet');

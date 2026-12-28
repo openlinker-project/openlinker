@@ -123,6 +123,14 @@ export class OverviewConnectionDto {
   }
 }
 
+export class OverviewOmsDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class FirmsOverviewDto {
   @ApiProperty({ type: FirmResponseDto, isArray: true })
   firms!: FirmResponseDto[];
@@ -130,8 +138,16 @@ export class FirmsOverviewDto {
   @ApiProperty({ type: OverviewConnectionDto, isArray: true })
   connections!: OverviewConnectionDto[];
 
-  static fromDomain({ firms, connections }: FirmsOverview): FirmsOverviewDto {
+  @ApiProperty({
+    type: OverviewOmsDto,
+    nullable: true,
+    description: "OpenLinker's own order handling, which belongs to no firm",
+  })
+  oms!: OverviewOmsDto | null;
+
+  static fromDomain({ firms, connections, oms }: FirmsOverview): FirmsOverviewDto {
     return {
+      oms,
       firms: firms.map((firm) => FirmResponseDto.fromDomain(firm)),
       connections: connections.map((connection) => OverviewConnectionDto.fromDomain(connection)),
     };

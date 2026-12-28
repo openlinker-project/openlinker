@@ -67,6 +67,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
+import { useFirmName } from '../features/firms/hooks/use-firm-name';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
 interface SidebarNavProps {
@@ -508,10 +509,11 @@ function WorkspaceFooter({
   demoMode,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
+  const firmName = useFirmName();
   return (
     <div className="shell-workspace">
       <div className="shell-workspace__header">
-        <strong className="shell-workspace__name">{copy.shell.organization}</strong>
+        <strong className="shell-workspace__name">{firmName ?? copy.shell.organization}</strong>
       </div>
       {demoMode ? (
         <a

@@ -196,6 +196,8 @@ export interface PlatformTile {
   jobs: Partial<Record<PlatformJob, string>>;
   /** It can import orders, but a new connection starts with that switched off. */
   ordersStartOff?: boolean;
+  /** Its pick-up points are parcel lockers, called so by the operator. */
+  parcelLockers?: boolean;
   /** One connection does either sales or products, so products are ticked as a connection of their own. */
   separateProducts?: boolean;
 }

@@ -1,0 +1,387 @@
+/**
+ * Firms Page
+ *
+ * `/connections`: every firm with the way its orders go. An open firm unfolds
+ * in place; nothing here opens another page.
+ *
+ * In the address: `firm` (the open one, empty when all are folded) and `view`.
+ * `platformType`, `status` and `search` come from links on other pages and limit
+ * the list to the matching accounts.
+ *
+ * @module features/firms/components
+ */
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, EmptyState, ErrorState, Input, LoadingState, PageLayout } from '@openlinker/ui';
+import { describeApiError } from '../../../shared/api/describe-api-error';
+import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import { usePlatforms } from '../../../shared/plugins';
+import { OmsAttentionBadges, useOmsAttentionQuery } from '../../fulfillment-authority';
+import { useDemoMode } from '../../system';
+import type { FirmsOverview } from '../api/firms.types';
+import { useFirmCopy, type FirmCopy } from '../hooks/use-firm-copy';
+import { useFirmActions, useFirmsOverview } from '../hooks/use-firms-overview';
+import {
+  accountsOf,
+  activityOf,
+  fold,
+  isSharedWith,
+  missingPlaces,
+  tilePlatforms,
+  toAccount,
+  toFirmView,
+  troublesOf,
+  undecidedAccounts,
+  waitingItems,
+  type Account,
+  type FirmView,
+} from '../lib/firm-view';
+import '../firms.css';
+import { ArchivedConnections } from './archived-connections';
+import { cx, reducedMotion } from './bits';
+import { FirmBody } from './firm-body';
+import { FirmsPageContext, type FirmsPageValue, type FirmsView } from './firms-page-context';
+import { useRepair } from './use-repair';
+
+const SEARCH_FROM = 4;
+const FILTERS = ['platformType', 'status', 'search'] as const;
+
+export function FirmsPage(): ReactElement {
+  const overview = useFirmsOverview();
+  const { page } = useMessages('firms');
+  const list = useMessages('connections').connectionsListPage;
+  const { common } = useMessages('ui');
+  if (overview.data) return <Firms overview={overview.data} />;
+  return (
+    <PageLayout title={page.title}>
+      {overview.error ? (
+        <ErrorState
+          title={list.error.title}
+          message={describeApiError(overview.error, 'connections')}
+          action={<Button onClick={() => void overview.refetch()}>{common.retry}</Button>}
+        />
+      ) : (
+        <LoadingState title={list.loading.title} message={list.loading.message} />
+      )}
+    </PageLayout>
+  );
+}
+
+/** What the firm needs, in a few words. Nothing when it simply works. */
+function needs(
+  { copy, plural, platformName }: FirmCopy,
+  firm: FirmView,
+  accounts: readonly Account[]
+): { text: string; bad: boolean } {
+  const own = troublesOf(accountsOf(accounts, firm.id));
+  const trouble = own.find(({ account }) => !isSharedWith(account, firm.id)) ?? own[0];
+  if (trouble) {
+    const { account, kind } = trouble;
+    const words = isSharedWith(account, firm.id)
+      ? copy.page.needsRepair
+      : kind === 'login'
+        ? copy.page.needsLogin
+        : copy.page.needsData;
+    const said = interpolate(words, {
+      name: account.name,
+      platform: platformName(account.platformType),
+    });
+    const more = own.length > 1 ? ` ${interpolate(copy.page.andMore, { n: own.length - 1 })}` : '';
+    return { text: said + more, bad: true };
+  }
+  const missing = missingPlaces(firm, accounts);
+  if (missing.length > 0) {
+    const left = missing.map((place) => copy.places[place].left).join(', ');
+    return { text: interpolate(copy.page.missing, { list: left }), bad: false };
+  }
+  const waiting = waitingItems(firm).length;
+  if (waiting > 0) return { text: interpolate(copy.page.toConnect, { n: waiting }), bad: false };
+  const open = undecidedAccounts(firm, accounts).length;
+  return { text: open > 0 ? plural(open, copy.page.toChoose) : '', bad: false };
+}
+
+function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
+  const texts = useFirmCopy();
+  const { copy, plural, when, firmName, platformName, fault } = texts;
+  const listCopy = useMessages('connections').connectionsListPage;
+  const navigate = useNavigate();
+  const write = useWriteAccess('connections:write', useDemoMode());
+  const actions = useFirmActions();
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string>();
+  const [detailsOf, setDetailsOf] = useState<string>();
+  const attention = useOmsAttentionQuery();
+  const allPlatforms = usePlatforms();
+  const platforms = useMemo(() => tilePlatforms(allPlatforms), [allPlatforms]);
+
+  const firms = useMemo(() => overview.firms.map(toFirmView), [overview]);
+  const accounts = useMemo(() => overview.connections.map(toAccount), [overview]);
+  const repair = useRepair(firms, actions);
+
+  /* ---------------------------------------- a link that asks for some accounts */
+  const [platformType, status, search] = FILTERS.map((name) => params.get(name) ?? '');
+  const archived = status === 'archived';
+  const filtered = platformType !== '' || status !== '' || search !== '';
+  const matches = useMemo(() => {
+    if (!filtered) return null;
+    const wanted = fold(search.trim());
+    return new Set(
+      overview.connections
+        .filter(
+          (c) =>
+            (platformType === '' || c.platformType === platformType) &&
+            (status === '' || c.status === status) &&
+            fold(`${c.name} ${c.id} ${c.platformType}`).includes(wanted)
+        )
+        .map((c) => c.id)
+    );
+  }, [overview, filtered, platformType, status, search]);
+  const clearFilters = (): void =>
+    setParams((old) => {
+      const next = new URLSearchParams(old);
+      for (const name of FILTERS) next.delete(name);
+      return next;
+    });
+
+  /* ---------------------------------------- which firm is open */
+  const asked = params.get('firm');
+  const openId =
+    asked ??
+    (matches
+      ? firms.find((f) => accountsOf(accounts, f.id).some((a) => matches.has(a.id)))?.id
+      : firms.length === 1
+        ? firms[0].id
+        : undefined);
+  const firm = firms.find((f) => f.id === openId);
+  const view: FirmsView =
+    (params.get('view') ?? (matches ? 'list' : 'map')) === 'list' ? 'list' : 'map';
+  const set = (name: string, value: string): void =>
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        next.set(name, value);
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
+    );
+  const openFirm = (id: string): void => {
+    setSelected(undefined);
+    setDetailsOf(undefined);
+    set('firm', id);
+    scrollTo.current = id;
+  };
+  // Once the firm has unfolded: before that there may be nothing to scroll to.
+  const scrollTo = useRef('');
+  useEffect(() => {
+    if (!openId || scrollTo.current !== openId) return;
+    scrollTo.current = '';
+    document
+      .querySelector(`[data-f="${openId}"]`)
+      ?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }, [openId]);
+
+  /* ---------------------------------------- the order of the firms */
+  // Decided when a firm comes or goes, never while somebody works in the list.
+  const order = useRef<string[]>([]);
+  if (order.current.length !== firms.length || firms.some((f) => !order.current.includes(f.id))) {
+    const rank = (f: FirmView): number => {
+      const need = needs(texts, f, accounts);
+      return f.plan.guide ? -1 : need.bad ? 0 : need.text ? 1 : 2;
+    };
+    const today = (f: FirmView): number => activityOf(accountsOf(accounts, f.id)).today;
+    order.current = [...firms]
+      .sort((a, b) => rank(a) - rank(b) || today(b) - today(a))
+      .map((f) => f.id);
+  }
+  const wanted = fold(query.trim());
+  const rows = order.current
+    .map((id) => firms.find((f) => f.id === id))
+    .filter((f): f is FirmView => f !== undefined)
+    .map((f) => {
+      const list = accountsOf(accounts, f.id);
+      return {
+        firm: f,
+        need: needs(texts, f, accounts),
+        activity: activityOf(list),
+        hits: wanted ? list.filter((a) => fold(a.name).includes(wanted)) : [],
+      };
+    })
+    .filter(
+      (row) =>
+        !wanted ||
+        row.firm.id === openId ||
+        row.hits.length > 0 ||
+        fold(firmName(row.firm)).includes(wanted)
+    );
+
+  const elsewhere = troublesOf(accounts).filter(
+    ({ account }) => account.firmId === null || account.firmId !== openId
+  );
+  const sum = activityOf(accounts);
+  const description = [
+    `${plural(firms.length, copy.page.firms)}.`,
+    sum.today > 0 && sum.lastAt
+      ? plural(sum.today, copy.page.today, { at: when(sum.lastAt) })
+      : sum.lastAt
+        ? interpolate(copy.page.lastOrder, { at: when(sum.lastAt) })
+        : accounts.length > 0
+          ? copy.page.waiting
+          : copy.page.start,
+  ].join(' ');
+
+  const value: FirmsPageValue | null = firm
+    ? {
+        accounts,
+        firms,
+        firm,
+        list: accountsOf(accounts, firm.id),
+        platforms,
+        view,
+        selected,
+        matches,
+        canWrite: write.canWrite,
+        canAdd: write.visible,
+        actions,
+        repairing: repair.repairing,
+        select: setSelected,
+        showDetails: setDetailsOf,
+        add: () => void navigate('/connections/new'),
+        connect: () => void navigate('/connections/new'),
+        repair: repair.start,
+      }
+    : null;
+
+  const filterNames = [
+    platformType && platformName(platformType),
+    status in listCopy.statusOptions &&
+      listCopy.statusOptions[status as keyof typeof listCopy.statusOptions],
+    search,
+  ].filter(Boolean);
+
+  return (
+    <div className="c-page">
+      <PageLayout title={copy.page.title} description={description}>
+        {elsewhere.length > 0 && !archived && (
+          <section className="c-bad" aria-labelledby="firms-faults">
+            <h3 id="firms-faults">{copy.faults.title}</h3>
+            {elsewhere.map((trouble) => {
+              const said = fault(trouble, firms, false);
+              const busy = repair.repairing === trouble.account.id;
+              return (
+                <div key={trouble.account.id} className="c-bad__row">
+                  <p>
+                    <b>{said.title}</b>
+                    <span>{said.text}</span>
+                  </p>
+                  {write.canWrite && (
+                    <Button tone="secondary" disabled={busy} onClick={() => repair.start(trouble)}>
+                      {busy ? copy.faults.waiting : said.fix}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+        {filtered && (
+          <p className="c-lead">
+            {filterNames.join(', ')}{' '}
+            <button type="button" className="c-link" onClick={clearFilters}>
+              {copy.page.clear}
+            </button>
+          </p>
+        )}
+        {archived ? (
+          <ArchivedConnections platformType={platformType || undefined} canWrite={write.canWrite} />
+        ) : (
+          <>
+            {matches?.size === 0 && (
+              <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
+            )}
+            {firms.length >= SEARCH_FROM && (
+              <Input
+                className="f-find"
+                type="search"
+                aria-label={copy.page.search}
+                placeholder={copy.page.search}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            )}
+            <div className="f-list">
+              {rows.map(({ firm: f, need, activity, hits }) => {
+                const open = f.id === openId;
+                return (
+                  <section key={f.id} className={cx('f-item', open && 'is-open')} data-f={f.id}>
+                    <button
+                      type="button"
+                      className="c-firm"
+                      aria-expanded={open}
+                      onClick={() => openFirm(open ? '' : f.id)}
+                    >
+                      <span className="c-chev" aria-hidden="true" />
+                      <b>
+                        {firmName(f)}
+                        {hits.length > 0 && !open && (
+                          <small>
+                            {hits
+                              .slice(0, 3)
+                              .map((a) => a.name)
+                              .join(', ')}
+                            {hits.length > 3 &&
+                              ` ${interpolate(copy.page.andMore, { n: hits.length - 3 })}`}
+                          </small>
+                        )}
+                      </b>
+                      <span className={cx('c-firm__s', need.bad && 'is-bad')}>
+                        {open ? '' : need.text}
+                      </span>
+                      <span className="c-firm__n">
+                        {activity.today > 0 && interpolate(copy.page.nToday, { n: activity.today })}
+                      </span>
+                      <span className="c-firm__at">
+                        {activity.lastAt &&
+                          interpolate(copy.page.lastAt, { at: when(activity.lastAt) })}
+                      </span>
+                    </button>
+                    {open && value && (
+                      <FirmsPageContext.Provider value={value}>
+                        <FirmBody
+                          detailsOf={detailsOf}
+                          onView={(next) => {
+                            setSelected(undefined);
+                            set('view', next);
+                          }}
+                        />
+                      </FirmsPageContext.Provider>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+            {rows.length === 0 && wanted && (
+              <p className="c-lead">
+                {interpolate(copy.page.noMatch, { q: query })}{' '}
+                <button type="button" className="c-link" onClick={() => setQuery('')}>
+                  {copy.page.clear}
+                </button>
+              </p>
+            )}
+            {overview.oms && (
+              <p className="r-idle">
+                <Link to={`/connections/${overview.oms.id}`}>{overview.oms.name}</Link>
+                <OmsAttentionBadges
+                  entries={attention.byConnectionId.get(overview.oms.id) ?? []}
+                  compact
+                />
+              </p>
+            )}
+          </>
+        )}
+      </PageLayout>
+      {repair.panel}
+    </div>
+  );
+}

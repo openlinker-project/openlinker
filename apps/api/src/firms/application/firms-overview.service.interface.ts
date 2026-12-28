@@ -75,6 +75,8 @@ export interface OverviewConnection {
 export interface FirmsOverview {
   readonly firms: readonly Firm[];
   readonly connections: readonly OverviewConnection[];
+  /** OpenLinker's own order handling. It belongs to no firm and to no account. */
+  readonly oms: Pick<Connection, 'id' | 'name'> | null;
 }
 
 export interface IFirmsOverviewService {

@@ -10,6 +10,7 @@ interface ApiRequest {
 }
 
 export interface FirmsApi {
+  list: () => Promise<Firm[]>;
   getOverview: () => Promise<FirmsOverview>;
   create: (input: FirmPatch & { name: string }) => Promise<Firm>;
   update: (firmId: string, patch: FirmPatch) => Promise<Firm>;
@@ -23,6 +24,7 @@ export function createFirmsApi(request: ApiRequest): FirmsApi {
   const send = <T>(path: string, method: string, body?: unknown): Promise<T> =>
     request<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return {
+    list: () => request('/firms'),
     getOverview: () => request('/firms/overview'),
     create: (input) => send('/firms', 'POST', input),
     update: (firmId, patch) => send(`/firms/${firmId}`, 'PATCH', patch),

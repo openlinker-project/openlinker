@@ -115,7 +115,8 @@ export const isSharedWith = (account: Account, firmId: string): boolean =>
 export const inPlace = (list: readonly Account[], place: Place): Account[] =>
   list.filter((a) => a.places.includes(place));
 /** Accounts that bring orders. */
-export const channelsOf = (list: readonly Account[]): Account[] => list.filter((a) => a.way !== null);
+export const channelsOf = (list: readonly Account[]): Account[] =>
+  list.filter((a) => a.way !== null);
 /** What a step of the guide already has; a shop that brings orders is a place of sale too. */
 export const connectedIn = (list: readonly Account[], place: Place): Account[] =>
   place === 'sales' ? channelsOf(list) : inPlace(list, place);
@@ -149,7 +150,8 @@ export function helpersOf(account: Account): string[] {
     if (fixedBy(account, cell) !== null) continue;
     for (const choice of CHOICES_OF[cell]) {
       const answer = answerTo(account, choice);
-      if (answer !== undefined && answer !== 'none' && answer !== 'rules') out.add(`${cell}:${answer}`);
+      if (answer !== undefined && answer !== 'none' && answer !== 'rules')
+        out.add(`${cell}:${answer}`);
     }
   }
   return [...out];
@@ -188,7 +190,8 @@ export function missingPlaces(firm: FirmView, accounts: readonly Account[]): Pla
 export function undecidedAccounts(firm: FirmView, accounts: readonly Account[]): Account[] {
   const list = accountsOf(accounts, firm.id);
   return channelsOf(list).filter(
-    (a) => a.live !== 'off' && CELLS.some((cell) => choosable(list, cell) && !isDecided(firm, a, cell))
+    (a) =>
+      a.live !== 'off' && CELLS.some((cell) => choosable(list, cell) && !isDecided(firm, a, cell))
   );
 }
 /** With nothing to choose from, the question is "connect one", not "choose one". */
@@ -213,7 +216,9 @@ export function routesOf(list: readonly Account[]): Route[] {
   for (const a of channelsOf(list)) {
     const key =
       a.live === 'ok'
-        ? JSON.stringify(CELLS.map((c) => fixedBy(a, c) ?? CHOICES_OF[c].map((x) => answerTo(a, x) ?? '')))
+        ? JSON.stringify(
+            CELLS.map((c) => fixedBy(a, c) ?? CHOICES_OF[c].map((x) => answerTo(a, x) ?? ''))
+          )
         : a.id;
     // Each shop is its own source of products.
     const own = a.live === 'ok' && fixedBy(a, 'products') !== null ? `${key}${a.id}` : key;
@@ -222,7 +227,15 @@ export function routesOf(list: readonly Account[]): Route[] {
   const carrierBroken = (a: Account): boolean =>
     CHOICES_OF.shipping.some((x) => isBroken(list.find((b) => b.id === answerTo(a, x))));
   const rank = ([a]: Account[]): number =>
-    isBroken(a) ? 0 : carrierBroken(a) ? 1 : a.live === 'off' ? 9 : a.places.includes('products') ? 5 : 2;
+    isBroken(a)
+      ? 0
+      : carrierBroken(a)
+        ? 1
+        : a.live === 'off'
+          ? 9
+          : a.places.includes('products')
+            ? 5
+            : 2;
   return [...rows]
     .map(([key, accounts]) => ({
       key,
@@ -247,7 +260,12 @@ export const servedBy = (list: readonly Account[], helperId: string): Account[] 
 export function activityOf(list: readonly Account[]): { today: number; lastAt: string | null } {
   return {
     today: list.reduce((sum, a) => sum + a.ordersToday, 0),
-    lastAt: list.map((a) => a.lastOrderAt).filter((at): at is string => at !== null).sort().at(-1) ?? null,
+    lastAt:
+      list
+        .map((a) => a.lastOrderAt)
+        .filter((at): at is string => at !== null)
+        .sort()
+        .at(-1) ?? null,
   };
 }
 
@@ -287,13 +305,18 @@ export const JOB_OF: Record<Place, PlatformJob> = {
 };
 
 /** Platforms that do a job; those whose main job it is come first. */
-export function platformsFor(all: readonly TilePlatform[], job: PlatformJob | null): TilePlatform[] {
+export function platformsFor(
+  all: readonly TilePlatform[],
+  job: PlatformJob | null
+): TilePlatform[] {
   if (job === null) {
     return [...all].sort((a, b) => PLACES.indexOf(a.tile.place) - PLACES.indexOf(b.tile.place));
   }
   const home = (p: TilePlatform): number => (JOB_OF[p.tile.place] === job ? 0 : 1);
   return all
-    .filter((p) => p.tile.jobs[job] !== undefined && !(job === 'labels' && p.tile.place === 'sales'))
+    .filter(
+      (p) => p.tile.jobs[job] !== undefined && !(job === 'labels' && p.tile.place === 'sales')
+    )
     .sort((a, b) => home(a) - home(b));
 }
 
@@ -309,7 +332,9 @@ export function rolesOf({ tile }: TilePlatform, productsOnly = false): Place[] {
 }
 /** A connection of its own for products, next to the one that sells (Amazon). */
 export const isProductsOnly = (item: SetupPlanItem, platform: TilePlatform | undefined): boolean =>
-  platform?.tile.separateProducts === true && item.roles.length === 1 && item.roles[0] === 'products';
+  platform?.tile.separateProducts === true &&
+  item.roles.length === 1 &&
+  item.roles[0] === 'products';
 
 /**
  * Change how many of a platform are ticked. In a step only that step's answer
@@ -353,10 +378,13 @@ export function tick(
   // The shop goes first: the wizards after it can point at its products.
   const turn = (item: SetupPlanItem): number => {
     const of = order.find((p) => p.platformType === item.platformType);
-    const place = isProductsOnly(item, of) ? 'products' : (of?.tile.place ?? 'invoices');
+    const place = isProductsOnly(item, of) ? 'products' : of?.tile.place ?? 'invoices';
     return (['products', 'sales', 'shipping', 'invoices'] as Place[]).indexOf(place);
   };
-  const items = [...before.filter((item) => !same(item) || item.connectionId !== undefined), ...next]
+  const items = [
+    ...before.filter((item) => !same(item) || item.connectionId !== undefined),
+    ...next,
+  ]
     .map((item, at) => ({ item, at }))
     .sort((a, b) => turn(a.item) - turn(b.item) || a.at - b.at)
     .map(({ item }) => item);
@@ -377,7 +405,11 @@ export function nextItem(firm: FirmView, currentId: string | undefined): SetupPl
 }
 
 /** "Allegro", or "Allegro 2" when several were ticked. */
-export function itemName(firm: FirmView, item: SetupPlanItem, platforms: readonly TilePlatform[]): string {
+export function itemName(
+  firm: FirmView,
+  item: SetupPlanItem,
+  platforms: readonly TilePlatform[]
+): string {
   const platform = platforms.find((p) => p.platformType === item.platformType);
   const name = platform?.name ?? item.platformType;
   const same = firm.plan.items.filter((x) => x.platformType === item.platformType);

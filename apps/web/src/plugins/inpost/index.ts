@@ -47,6 +47,7 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
         code: 'IP',
         place: 'shipping',
         counts: 'accounts',
+        parcelLockers: true,
         jobs: {
           get labels(): string {
             return getInpostMessages().plugin.tile.labels;

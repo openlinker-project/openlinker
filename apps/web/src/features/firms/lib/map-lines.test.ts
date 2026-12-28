@@ -20,7 +20,9 @@ describe('mapLines', () => {
 
   it('should keep the lines apart on the hub when there are several accounts', () => {
     const ins = [0, 1, 2].map((i) => ({ id: `a${i}`, box: box(20, i * 80, 300, 60) }));
-    const ends = mapLines({ width: 1100, hub, ins, outs: [] }).map((l) => Number(l.d.split(' ').at(-1)));
+    const ends = mapLines({ width: 1100, hub, ins, outs: [] }).map((l) =>
+      Number(l.d.split(' ').at(-1))
+    );
     expect(new Set(ends).size).toBe(3);
     expect(Math.min(...ends)).toBeGreaterThan(hub.y);
     expect(Math.max(...ends)).toBeLessThan(hub.y + hub.h);
@@ -29,8 +31,16 @@ describe('mapLines', () => {
   it('should give each account its own lane when the hub is a bar across a phone', () => {
     const bar = box(12, 300, 348, 48);
     expect(isUpright({ width: 360, hub: bar })).toBe(true);
-    const ins = Array.from({ length: 8 }, (_, i) => ({ id: `a${i}`, box: box(54, i * 60, 348, 54) }));
-    const lines = mapLines({ width: 360, hub: bar, ins, outs: [{ id: 'o', box: box(30, 380, 120, 56) }] });
+    const ins = Array.from({ length: 8 }, (_, i) => ({
+      id: `a${i}`,
+      box: box(54, i * 60, 348, 54),
+    }));
+    const lines = mapLines({
+      width: 360,
+      hub: bar,
+      ins,
+      outs: [{ id: 'o', box: box(30, 380, 120, 56) }],
+    });
     const lanes = lines.slice(0, 8).map((l) => Number(/L([\d.]+) 300\.0$/.exec(l.d)?.[1]));
     expect(new Set(lanes).size).toBe(8);
     expect(Math.max(...lanes)).toBeLessThan(54);

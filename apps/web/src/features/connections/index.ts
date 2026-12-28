@@ -60,6 +60,7 @@ export {
   PAYMENT_METHOD_LABEL_KEY,
   type MappablePaymentMethod,
 } from './lib/payment-method-map';
+export { RestoreConnectionButton } from './components/restore-connection-button';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';

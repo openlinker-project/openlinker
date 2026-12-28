@@ -86,6 +86,8 @@ export interface OverviewConnection {
 export interface FirmsOverview {
   firms: Firm[];
   connections: OverviewConnection[];
+  /** OpenLinker's own order handling. It belongs to no firm. */
+  oms: { id: string; name: string } | null;
 }
 
 export interface FirmPatch {

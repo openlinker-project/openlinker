@@ -52,7 +52,12 @@ const connection = (id: string, over: Partial<OverviewConnection> = {}): Overvie
 });
 const shop = connection('shop', {
   enabledCapabilities: ['ProductMaster', 'OrderSource'],
-  way: way({ shop: { connectionId: 'shop', by: 'shop' }, locker: by('box'), courier: by('box'), invoice: by('inv') }),
+  way: way({
+    shop: { connectionId: 'shop', by: 'shop' },
+    locker: by('box'),
+    courier: by('box'),
+    invoice: by('inv'),
+  }),
 });
 const box = connection('box', { enabledCapabilities: ['ShippingProviderManager'] });
 const inv = connection('inv', { enabledCapabilities: ['Invoicing'], issues: 'manual' });
@@ -110,12 +115,12 @@ describe('firm view', () => {
         }),
       })
     );
-    expect([answerTo(a, 'locker'), answerTo(a, 'courier'), answerTo(a, 'invoice'), answerTo(a, 'shop')]).toEqual([
-      'self',
-      'rules',
-      'none',
-      undefined,
-    ]);
+    expect([
+      answerTo(a, 'locker'),
+      answerTo(a, 'courier'),
+      answerTo(a, 'invoice'),
+      answerTo(a, 'shop'),
+    ]).toEqual(['self', 'rules', 'none', undefined]);
   });
 
   it('should group accounts served the same way and put a broken one alone, first', () => {
@@ -124,8 +129,19 @@ describe('firm view', () => {
       status: 'needs_reauth',
       trouble: { kind: 'login', effects: ['orders-not-fetched'], firmIds: ['f'] },
     });
-    const accounts = list(shop, box, inv, connection('b', { way: served }), connection('a', { way: served }), broken);
-    expect(routesOf(accounts).map((r) => r.accounts.map((a) => a.id))).toEqual([['broken'], ['a', 'b'], ['shop']]);
+    const accounts = list(
+      shop,
+      box,
+      inv,
+      connection('b', { way: served }),
+      connection('a', { way: served }),
+      broken
+    );
+    expect(routesOf(accounts).map((r) => r.accounts.map((a) => a.id))).toEqual([
+      ['broken'],
+      ['a', 'b'],
+      ['shop'],
+    ]);
     expect(troublesOf(accounts).map((t) => t.account.id)).toEqual(['broken']);
   });
 
@@ -137,13 +153,22 @@ describe('firm view', () => {
   });
 
   it('should show a shared contract in both firms and nothing else of the other firm', () => {
-    const accounts = list({ ...box, firmId: 'g', sharedWithFirmIds: ['f'] }, connection('x', { firmId: 'g' }));
+    const accounts = list(
+      { ...box, firmId: 'g', sharedWithFirmIds: ['f'] },
+      connection('x', { firmId: 'g' })
+    );
     expect(accountsOf(accounts, 'f').map((a) => a.id)).toEqual(['box']);
     expect(accountsOf(accounts, 'g').map((a) => a.id)).toEqual(['box', 'x']);
   });
 
   it('should keep the first firm unnamed so the page can name it in the reader’s language', () => {
-    const view = toFirmView({ id: 'f', name: null, isDefault: true, skippedSteps: [], setupPlan: null });
+    const view = toFirmView({
+      id: 'f',
+      name: null,
+      isDefault: true,
+      skippedSteps: [],
+      setupPlan: null,
+    });
     expect(view).toMatchObject({ name: null, draft: false, plan: EMPTY_PLAN });
   });
 
@@ -153,14 +178,22 @@ describe('firm view', () => {
 });
 
 describe('ticking platforms', () => {
-  const tile = (place: PlatformTile['place'], jobs: PlatformTile['jobs'], over: Partial<PlatformTile> = {}): PlatformTile => ({
+  const tile = (
+    place: PlatformTile['place'],
+    jobs: PlatformTile['jobs'],
+    over: Partial<PlatformTile> = {}
+  ): PlatformTile => ({
     code: 'X',
     place,
     counts: 'accounts',
     jobs,
     ...over,
   });
-  const store: TilePlatform = { platformType: 'store', name: 'Store', tile: tile('products', { products: 'p', orders: 'o' }) };
+  const store: TilePlatform = {
+    platformType: 'store',
+    name: 'Store',
+    tile: tile('products', { products: 'p', orders: 'o' }),
+  };
   const market: TilePlatform = {
     platformType: 'market',
     name: 'Market',
@@ -176,7 +209,9 @@ describe('ticking platforms', () => {
     const id = ids();
     const sold = { ...firm(), ...tick(firm(), store, 1, 'sales', all, id) };
     const both = { ...sold, ...tick(sold, store, 1, 'products', all, id) };
-    expect(both.plan.items).toEqual([{ id: 'i1', platformType: 'store', roles: ['sales', 'products'] }]);
+    expect(both.plan.items).toEqual([
+      { id: 'i1', platformType: 'store', roles: ['sales', 'products'] },
+    ]);
     const less = tick(both, store, 0, 'sales', all, id);
     expect(less.plan.items).toEqual([{ id: 'i1', platformType: 'store', roles: ['products'] }]);
   });

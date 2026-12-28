@@ -112,6 +112,7 @@ export class FirmsOverviewService implements IFirmsOverviewService {
       this.connections.list(),
     ]);
     const connections = listed.filter((c) => c.platformType !== INSTALL_WIDE_PLATFORM_TYPE);
+    const oms = listed.find((c) => c.platformType === INSTALL_WIDE_PLATFORM_TYPE);
     const accountIds = connections.filter((c) => isSalesAccount(c.enabledCapabilities)).map(({ id }) => id);
 
     const [scopes, adapters, activity, shipping, issuing] = await Promise.all([
@@ -124,6 +125,7 @@ export class FirmsOverviewService implements IFirmsOverviewService {
 
     return {
       firms,
+      oms: oms ? { id: oms.id, name: oms.name } : null,
       connections: connections.map((connection): OverviewConnection => {
         const sharedWithFirmIds = shares
           .filter((share) => share.connectionId === connection.id)

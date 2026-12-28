@@ -1152,7 +1152,8 @@ export function createMockApiClient(
       ...overrides.mappings,
     } as ApiClient['mappings'],
     firms: {
-      getOverview: vi.fn().mockResolvedValue({ firms: [], connections: [] }),
+      getOverview: vi.fn().mockResolvedValue({ firms: [], connections: [], oms: null }),
+      list: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
       update: vi.fn(),
       assignConnection: vi.fn().mockResolvedValue(undefined),
