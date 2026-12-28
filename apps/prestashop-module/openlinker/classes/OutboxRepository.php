@@ -275,9 +275,9 @@ class OutboxRepository
                 return $insertId;
             }
 
+            // No LIMIT here: PrestaShop's getRow() appends its own.
             $existingSql = 'SELECT `id` FROM `' . $this->tableName . '`
-                           WHERE `dedup_key` = "' . pSQL($dedupKey) . '"
-                           LIMIT 1';
+                           WHERE `dedup_key` = "' . pSQL($dedupKey) . '"';
             $existingRow = Db::getInstance()->getRow($existingSql);
             if ($existingRow && isset($existingRow['id'])) {
                 return (int)$existingRow['id'];
@@ -285,6 +285,70 @@ class OutboxRepository
         }
 
         return $insertId;
+    }
+
+    /**
+     * Is an event for this subject still waiting to be sent?
+     *
+     * Only a row that no delivery run has claimed yet holds its `dedup_key`.
+     * Such a row makes OpenLinker read the object after this call, so it covers
+     * every change made to that object up to now.
+     *
+     * @param string $connectionId
+     * @param string $eventType
+     * @param string $objectType
+     * @param string $externalId
+     * @return bool False also when the coalescing column is missing
+     */
+    public function isEventQueued($connectionId, $eventType, $objectType, $externalId)
+    {
+        if (!$this->hasDedupKeyColumn()) {
+            return false;
+        }
+
+        // No LIMIT here: PrestaShop's getRow() appends its own.
+        $row = Db::getInstance()->getRow(
+            'SELECT `id` FROM `' . $this->tableName . '`
+             WHERE `dedup_key` = "' . pSQL(EventIdGenerator::generateDedupKey(
+                'prestashop',
+                $connectionId,
+                $eventType,
+                $objectType,
+                $externalId
+            )) . '"',
+            false
+        );
+
+        return !empty($row);
+    }
+
+    /**
+     * Remove an event for this subject that no delivery run has claimed yet
+     *
+     * An event that is being sent, or was sent, holds no `dedup_key` and stays.
+     *
+     * @param string $connectionId
+     * @param string $eventType
+     * @param string $objectType
+     * @param string $externalId
+     * @return void
+     */
+    public function discardQueuedEvent($connectionId, $eventType, $objectType, $externalId)
+    {
+        if (!$this->hasDedupKeyColumn()) {
+            return;
+        }
+
+        Db::getInstance()->execute(
+            'DELETE FROM `' . $this->tableName . '`
+             WHERE `dedup_key` = "' . pSQL(EventIdGenerator::generateDedupKey(
+                'prestashop',
+                $connectionId,
+                $eventType,
+                $objectType,
+                $externalId
+            )) . '"'
+        );
     }
 
     /**

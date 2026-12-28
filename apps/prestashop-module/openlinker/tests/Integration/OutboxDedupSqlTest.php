@@ -169,6 +169,46 @@ final class OutboxDedupSqlTest extends TestCase
         $this->assertSame(2, $this->countRows());
     }
 
+    // A queued order.created covers the order's status changes (#4645)
+
+    public function testQueuedOrderCreatedIsFoundUntilItIsClaimed(): void
+    {
+        $this->assertFalse($this->isOrderCreatedQueued('7'));
+
+        $this->enqueueProductSaved('7', 'order.created', 'order');
+
+        $this->assertTrue($this->isOrderCreatedQueued('7'));
+        $this->assertFalse($this->isOrderCreatedQueued('8'), 'another order is not covered');
+
+        $this->repository->claimBatchDueForDelivery(10, 'run-1');
+
+        // The claimed event may already have been read by OpenLinker, so a
+        // status change from here on needs an event of its own.
+        $this->assertFalse($this->isOrderCreatedQueued('7'));
+    }
+
+    public function testDiscardQueuedEventRemovesOnlyThatSubject(): void
+    {
+        $created = $this->enqueueProductSaved('7', 'order.created', 'order');
+        $this->enqueueProductSaved('7', 'order.status_changed', 'order');
+        $otherOrder = $this->enqueueProductSaved('8', 'order.status_changed', 'order');
+
+        $this->repository->discardQueuedEvent(self::CONNECTION_ID, 'order.status_changed', 'order', '7');
+
+        $this->assertSame([$created, $otherOrder], $this->allIds());
+    }
+
+    public function testDiscardQueuedEventLeavesAnEventThatIsBeingSent(): void
+    {
+        $statusChanged = $this->enqueueProductSaved('7', 'order.status_changed', 'order');
+        $this->repository->claimBatchDueForDelivery(10, 'run-1');
+
+        $this->repository->discardQueuedEvent(self::CONNECTION_ID, 'order.status_changed', 'order', '7');
+
+        $this->assertSame([$statusChanged], $this->allIds());
+        $this->assertSame('processing', $this->statusOf($statusChanged));
+    }
+
     // Degradation when the upgrade never ran
 
     public function testEnqueueStillWorksWithoutTheDedupKeyColumn(): void
@@ -183,6 +223,20 @@ final class OutboxDedupSqlTest extends TestCase
         $this->assertGreaterThan(0, $first);
         $this->assertNotSame($first, $second);
         $this->assertNotEmpty(PrestaShopLogger::$logs);
+    }
+
+    public function testCoverageChecksFindNothingWithoutTheDedupKeyColumn(): void
+    {
+        self::$pdo->exec('ALTER TABLE `' . self::TABLE . '` DROP INDEX `dedup_key`');
+        self::$pdo->exec('ALTER TABLE `' . self::TABLE . '` DROP COLUMN `dedup_key`');
+
+        $this->repository = new OutboxRepository();
+        $this->enqueueProductSaved('7', 'order.created', 'order');
+        $this->enqueueProductSaved('7', 'order.status_changed', 'order');
+
+        $this->assertFalse($this->isOrderCreatedQueued('7'));
+        $this->repository->discardQueuedEvent(self::CONNECTION_ID, 'order.status_changed', 'order', '7');
+        $this->assertSame(2, $this->countRows());
     }
 
     public function testDeliveryLegStillReachesATerminalStateWithoutTheDedupKeyColumn(): void
@@ -236,6 +290,20 @@ final class OutboxDedupSqlTest extends TestCase
             'externalId' => $externalId,
             'payloadJson' => null,
         ];
+    }
+
+    private function isOrderCreatedQueued(string $orderId): bool
+    {
+        return $this->repository->isEventQueued(self::CONNECTION_ID, 'order.created', 'order', $orderId);
+    }
+
+    /** @return int[] */
+    private function allIds(): array
+    {
+        return array_map(
+            'intval',
+            self::$pdo->query('SELECT `id` FROM `' . self::TABLE . '` ORDER BY `id`')->fetchAll(PDO::FETCH_COLUMN)
+        );
     }
 
     private function countRows(): int
