@@ -1,0 +1,121 @@
+/**
+ * Firm Types
+ *
+ * Vocabulary of the `firms` context, and the rule that reads a setup plan. A
+ * plan comes from the browser and is stored as jsonb, so it is parsed strictly:
+ * an unknown field is refused, which is what keeps login data out of it.
+ *
+ * @module libs/core/src/firms/domain/types
+ */
+import { InvalidSetupPlanError } from '../exceptions/firm.exceptions';
+
+/** What the setup guide asks about, in this order. */
+export const SetupStepValues = ['sales', 'products', 'shipping', 'invoices'] as const;
+export type SetupStep = (typeof SetupStepValues)[number];
+
+/** The OMS connection serves the whole install, so it belongs to no firm (ADR-093). */
+export const INSTALL_WIDE_PLATFORM_TYPE = 'openlinker';
+
+/** One connection to make, and what it was ticked for. */
+export interface SetupPlanItem {
+  readonly id: string;
+  readonly platformType: string;
+  readonly roles: readonly SetupStep[];
+  /** Set once the connection exists. */
+  readonly connectionId?: string;
+}
+
+/** What the operator ticked. Survives a reload and a login on the platform's own page. */
+export interface SetupPlan {
+  /** The guide has not been finished yet. */
+  readonly guide: boolean;
+  /** The step of the guide that is open. */
+  readonly step?: SetupStep;
+  readonly items: readonly SetupPlanItem[];
+  /** Labels come from the marketplace's own service ("Wysyłam z Allegro"). */
+  readonly marketplaceLabels: boolean;
+}
+
+export interface FirmCreateInput {
+  readonly name: string;
+  readonly skippedSteps?: readonly SetupStep[];
+  readonly setupPlan?: SetupPlan | null;
+}
+
+export interface FirmUpdateInput {
+  readonly name?: string;
+  readonly skippedSteps?: readonly SetupStep[];
+  readonly setupPlan?: SetupPlan | null;
+}
+
+/** A carrier contract of one firm (or of none) that `firmId` uses as well. */
+export interface ConnectionFirmShare {
+  readonly connectionId: string;
+  readonly firmId: string;
+}
+
+export const FIRM_NAME_MAX_LENGTH = 120;
+/** A warehouse ticks dozens of accounts, never thousands. */
+export const SETUP_PLAN_MAX_ITEMS = 200;
+
+export const isSetupStep = (value: unknown): value is SetupStep =>
+  typeof value === 'string' && (SetupStepValues as readonly string[]).includes(value);
+
+/** The form names are compared in: "Sklep  Ani" and "sklep ani" are one name. */
+export const firmNameKey = (name: string): string =>
+  name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+
+const PLAN_KEYS = ['guide', 'step', 'items', 'marketplaceLabels'];
+const ITEM_KEYS = ['id', 'platformType', 'roles', 'connectionId'];
+const ID = /^[A-Za-z0-9-]{1,64}$/;
+const PLATFORM = /^[a-z0-9-]{1,64}$/;
+
+/** @throws InvalidSetupPlanError naming the first thing that is wrong, never its value */
+export function parseSetupPlan(value: unknown): SetupPlan {
+  const plan = record(value, 'setupPlan', PLAN_KEYS);
+  if (typeof plan.guide !== 'boolean') throw new InvalidSetupPlanError('guide');
+  if (typeof plan.marketplaceLabels !== 'boolean') throw new InvalidSetupPlanError('marketplaceLabels');
+  if (plan.step !== undefined && !isSetupStep(plan.step)) throw new InvalidSetupPlanError('step');
+  if (!Array.isArray(plan.items) || plan.items.length > SETUP_PLAN_MAX_ITEMS) {
+    throw new InvalidSetupPlanError('items');
+  }
+  const items = plan.items.map((raw: unknown, index): SetupPlanItem => {
+    const at = `items.${index}`;
+    const item = record(raw, at, ITEM_KEYS);
+    if (typeof item.id !== 'string' || !ID.test(item.id)) throw new InvalidSetupPlanError(`${at}.id`);
+    if (typeof item.platformType !== 'string' || !PLATFORM.test(item.platformType)) {
+      throw new InvalidSetupPlanError(`${at}.platformType`);
+    }
+    if (!Array.isArray(item.roles) || item.roles.length === 0 || !item.roles.every(isSetupStep)) {
+      throw new InvalidSetupPlanError(`${at}.roles`);
+    }
+    if (item.connectionId !== undefined && (typeof item.connectionId !== 'string' || !ID.test(item.connectionId))) {
+      throw new InvalidSetupPlanError(`${at}.connectionId`);
+    }
+    return {
+      id: item.id,
+      platformType: item.platformType,
+      roles: [...new Set(item.roles)],
+      ...(item.connectionId === undefined ? {} : { connectionId: item.connectionId }),
+    };
+  });
+  if (new Set(items.map((item) => item.id)).size !== items.length) {
+    throw new InvalidSetupPlanError('items.id');
+  }
+  return {
+    guide: plan.guide,
+    ...(plan.step === undefined ? {} : { step: plan.step }),
+    items,
+    marketplaceLabels: plan.marketplaceLabels,
+  };
+}
+
+function record(value: unknown, at: string, keys: readonly string[]): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new InvalidSetupPlanError(at);
+  }
+  if (Object.keys(value).some((key) => !keys.includes(key))) {
+    throw new InvalidSetupPlanError(`${at}: unknown field`);
+  }
+  return value as Record<string, unknown>;
+}

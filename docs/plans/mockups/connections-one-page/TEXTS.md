@@ -126,6 +126,8 @@ Every visible text of the mockup, in Polish and English. `{x}` is a value; forms
 | Masz kilka sklepów, więc wybierz właściwy. | You have several shops, so choose the right one. |
 | Kto wozi paczki? | Who delivers the parcels? |
 | Masz kilku przewoźników, więc wybierz jednego. Wyjątki ustawisz później na mapie. | You have several carriers, so choose one. You can set exceptions later on the map. |
+| Kto wystawia faktury? | Who issues the invoices? |
+| Masz kilka programów, więc wybierz jeden. | You have several programs, so choose one. |
 | Wszystko podłączone | Everything is connected |
 | Sprawdźmy, czy każda platforma odpowiada. Nic nie wysyłamy ani nie zmieniamy. | Let us check that every platform responds. We do not send or change anything. |
 | Sprawdź połączenia | Check connections |

@@ -402,6 +402,9 @@ const harness = createIntegrationTestHarness({
     // across the whole run via the cross-realm container reuse above.
     'connection_cursors',
     'connections',
+    // firms (#4670): the foreign keys are migration-only, so nothing cascades.
+    'connection_firm_shares',
+    'firms',
     'users',
   ],
   env: {

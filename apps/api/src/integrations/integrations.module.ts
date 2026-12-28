@@ -10,6 +10,7 @@
  *
  * @module apps/api/src/integrations
  */
+import { FirmsModule } from '@openlinker/core/firms';
 import { Module } from '@nestjs/common';
 import {
   IntegrationsModule as CoreIntegrationsModule,
@@ -67,6 +68,7 @@ import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
     CoreListingsModule, // #2084 taxonomy bootstrap on connection create/enable
     CoreInventoryModule, // #2407 routing enablement guard reads the location count
     IdentifierMappingModule,
+    FirmsModule, // #4670 a new connection gets its firm
     SyncModule, // Required for cursor repository
     CoreFiscalizationModule, // #3179 — FISCAL_REGISTRATION_SERVICE_TOKEN for connection diagnostics
     CoreInvoicingModule, // #3179 — INVOICE_SERVICE_TOKEN for connection diagnostics

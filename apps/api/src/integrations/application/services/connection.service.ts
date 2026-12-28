@@ -10,6 +10,7 @@
  * @see {@link IConnectionService} for the interface
  * @see {@link ConnectionPort} for the core port
  */
+import { FIRMS_SERVICE_TOKEN, type IFirmsService } from '@openlinker/core/firms';
 import {
   validateDeliveryOnDocumentsShape,
   validateGiftOnDocumentsShape,
@@ -219,7 +220,10 @@ export class ConnectionService implements IConnectionService {
     private readonly lock: SyncLockPort,
     // #4460: a capability switched off takes its queued scheduled jobs with it.
     @Inject(SYNC_JOBS_SERVICE_TOKEN)
-    private readonly syncJobs: ISyncJobsService
+    private readonly syncJobs: ISyncJobsService,
+    // #4670: whose connection it is.
+    @Inject(FIRMS_SERVICE_TOKEN)
+    private readonly firms: IFirmsService
   ) {}
 
   /**
@@ -1790,6 +1794,12 @@ export class ConnectionService implements IConnectionService {
         await this.assertUniqueConfigKeys(metadata, config, undefined);
       }
 
+      // Before the credentials, so an unknown firm leaves no orphan row.
+      const firmId = await this.firms.resolveFirmForNewConnection({
+        platformType: rest.platformType,
+        firmId: rest.firmId ?? undefined,
+      });
+
       // Persist credentials if the caller supplied raw values. We write the
       // credential row *before* the connection row so the connection is never
       // persisted pointing at a missing credential. If connection creation
@@ -1826,6 +1836,7 @@ export class ConnectionService implements IConnectionService {
           // `updateCredentials`).
           credentialsRef: resolvedCredentialsRef ?? '',
           enabledCapabilities,
+          firmId,
         });
       } catch (error) {
         if (createdCredentialRef) {
