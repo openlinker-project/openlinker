@@ -14,13 +14,20 @@ interface ProbeRequest {
   sentAt?: number;
   endedAt?: number;
   cancelled?: boolean;
+  /** Resolves when the request ends. */
+  readonly done: Promise<void>;
 }
 
 export class ProbeRequestObserver implements OutboundRequestObserver {
   private readonly requests: ProbeRequest[] = [];
+  private queueClosed = false;
 
   queued(): OutboundRequestTrace {
-    const request: ProbeRequest = { queuedAt: Date.now() };
+    let markDone = (): void => undefined;
+    const done = new Promise<void>((resolve) => {
+      markDone = resolve;
+    });
+    const request: ProbeRequest = { queuedAt: Date.now(), done };
     this.requests.push(request);
     return {
       sent: (): void => {
@@ -29,8 +36,21 @@ export class ProbeRequestObserver implements OutboundRequestObserver {
       ended: (cancelled): void => {
         request.endedAt = Date.now();
         request.cancelled = cancelled;
+        markDone();
       },
     };
+  }
+
+  /** The probe ran out of time: a request still in the queue is dropped. */
+  closeQueue(): void {
+    this.queueClosed = true;
+  }
+
+  /** Resolves when no sent request is without an answer. */
+  async sentRequestsEnded(): Promise<void> {
+    await Promise.all(
+      this.requests.filter(({ sentAt }) => sentAt !== undefined).map(({ done }) => done)
+    );
   }
 
   /** How long to wait until the last sent request has had `limitMs` at the system. */
@@ -47,12 +67,13 @@ export class ProbeRequestObserver implements OutboundRequestObserver {
   }
 
   /**
-   * A request never left the queue, or its client gave up on it after it had
-   * waited longer in the queue than at the system.
+   * A request was dropped from the queue, or its client gave up on it after it
+   * had waited longer in the queue than at the system. A request that can still
+   * leave the queue was not held.
    */
   wasHeldInQueue(): boolean {
     return this.requests.some(({ queuedAt, sentAt, endedAt, cancelled }) => {
-      if (sentAt === undefined) return true;
+      if (sentAt === undefined) return endedAt !== undefined || this.queueClosed;
       return cancelled === true && endedAt !== undefined && sentAt - queuedAt > endedAt - sentAt;
     });
   }

@@ -123,7 +123,8 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
    * Runs the connection test under a time limit. At the limit, requests that
    * still wait in OpenLinker's queue are dropped and never reach the system. A
    * request that was sent shortly before still gets its full time to be
-   * answered, so one probe takes at most twice the limit.
+   * answered, so one probe takes at most twice the limit. That holds also when
+   * the test sends in parallel and fails on the dropped request first.
    */
   private async probe(
     connectionId: string,
@@ -135,14 +136,25 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
       this.connectionService.testConnection(connectionId)
     );
 
+    let result: ConnectionTestResult;
     try {
-      return await withTimeout(test, TIMEOUT_MESSAGE, CHECK_TIMEOUT_MS);
+      result = await withTimeout(test, TIMEOUT_MESSAGE, CHECK_TIMEOUT_MS);
     } catch (error) {
       if (!(error instanceof HealthCheckTimeoutError)) throw error;
+      observer.closeQueue();
       limit.abort();
       const remainingMs = observer.remainingAnswerMs(CHECK_TIMEOUT_MS);
       if (remainingMs === 0) throw error;
-      return withTimeout(test, TIMEOUT_MESSAGE, remainingMs);
+      result = await withTimeout(test, TIMEOUT_MESSAGE, remainingMs);
     }
+
+    if (!result.success && observer.wasHeldInQueue()) {
+      await withTimeout(
+        observer.sentRequestsEnded(),
+        TIMEOUT_MESSAGE,
+        observer.remainingAnswerMs(CHECK_TIMEOUT_MS)
+      );
+    }
+    return result;
   }
 }

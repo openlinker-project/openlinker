@@ -314,6 +314,51 @@ describe('ConnectionInfraHealthService', () => {
       });
     });
 
+    describe('and the test sends in parallel and reports the first failure', () => {
+      const testInParallel = async (): Promise<ConnectionTestResult> => {
+        try {
+          await Promise.all([send('https://shop.example/a'), send('https://shop.example/b')]);
+          return { success: true, latencyMs: 1, message: 'OK' };
+        } catch (error) {
+          return { success: false, latencyMs: 1, message: (error as Error).message };
+        }
+      };
+
+      beforeEach(async () => {
+        connectionService.testConnection.mockImplementation(testInParallel);
+        // Takes the first slot, so request `a` leaves the queue 4 s into the check.
+        void send('https://shop.example/sync');
+        await jest.advanceTimersByTimeAsync(2_000);
+      });
+
+      it('should report an error when the request that was sent stays without an answer', async () => {
+        shop.mockImplementation(answerAfter(60_000));
+
+        expect(await checkAfter(9_000)).toMatchObject({
+          status: 'error',
+          message: expect.stringContaining('timed out') as string,
+        });
+      });
+
+      it('should warn when the request that was sent is answered in its time', async () => {
+        shop.mockImplementation(answerAfter(3_000));
+
+        expect(await checkAfter(7_000)).toMatchObject({
+          status: 'warning',
+          reason: 'held-in-own-queue',
+        });
+      });
+
+      it('should report the refusal when the shop refuses one request while another is queued', async () => {
+        shop.mockRejectedValue(new Error('Unauthorized (401)'));
+
+        expect(await checkAfter(4_000)).toMatchObject({
+          status: 'error',
+          message: 'Unauthorized (401)',
+        });
+      });
+    });
+
     it('should warn when the client gave up after waiting longer in the queue than at the shop', async () => {
       connectionService.testConnection.mockImplementation(testWith(1, 4_500));
       shop.mockImplementation(answerAfter(3_000));
