@@ -77,7 +77,7 @@ test.describe('order and shipment status: words', () => {
     }
     const back = list.rows.filter({ hasText: 'Zwrot' });
     await expect(back).toHaveCount(1);
-    await list.badge(back).click();
+    await list.explain(back);
     await expect(list.panel).toContainText('Etykieta zwrotna jest gotowa');
   });
 
@@ -100,7 +100,7 @@ test.describe('order and shipment status: words', () => {
     const list = new OrderStatusPage(page);
     await list.open('/shipments');
     const row = list.rows.filter({ hasText: '#1052' });
-    await list.badge(row).click();
+    await list.explain(row);
     await list.panel.getByRole('link', { name: 'Zobacz przesyłkę' }).click();
     await expect(page).toHaveURL(/\/orders\/ol_order_oss1052\?tab=shipping&from=shipments#shipment$/);
     await page.getByRole('link', { name: /Przesyłki$/ }).and(page.locator('main a')).first().click();

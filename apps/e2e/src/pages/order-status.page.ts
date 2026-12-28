@@ -21,13 +21,15 @@ export class OrderStatusPage {
   readonly panel: Locator;
 
   constructor(private readonly page: Page) {
-    this.panel = page.locator('.word-badge-panel');
+    this.panel = page.locator('.word-badge-panel[data-state="open"]');
   }
 
-  /** `?lang=pl` is saved, so later visits stay in Polish. The what's-new window covers the first page of a session. */
+  /** In Polish, and without the what's-new window that covers the first page of a session. */
   async open(path: string): Promise<void> {
-    await this.page.goto(`${path}${path.includes('?') ? '&' : '?'}lang=pl`);
-    await expect(this.page.locator('main .word-badge').first()).toBeVisible();
+    // Not `?lang=pl`: the page would take it for a filter and save it with a view.
+    await this.page.addInitScript(() => window.localStorage.setItem('openlinker.locale', 'pl'));
+    await this.page.goto(path);
+    await expect(this.page.locator('main .word-badge').first()).toBeVisible({ timeout: 20_000 });
     const news = this.page.getByRole('dialog').getByRole('button', { name: 'Zamknij' }).last();
     if (await news.isVisible()) await news.click();
   }
@@ -56,8 +58,12 @@ export class OrderStatusPage {
   }
 
   /** Pins the panel with a click. */
-  async explain(item: string): Promise<Locator> {
-    await this.badge(this.row(item)).click();
+  async explain(item: string | Locator): Promise<Locator> {
+    const badge = this.badge(typeof item === 'string' ? this.row(item) : item);
+    // The panel closes when the page moves, so let the scroll to the row end first.
+    await badge.scrollIntoViewIfNeeded();
+    await this.page.waitForTimeout(150);
+    await badge.click();
     await expect(this.panel).toBeVisible();
     return this.panel;
   }

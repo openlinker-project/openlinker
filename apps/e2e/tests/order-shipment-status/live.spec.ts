@@ -1,8 +1,9 @@
 /**
  * One real order, one real sandbox label (#4661)
  *
- * LIVE: `E2E_OSS_LIVE_ORDER_ID` is an order that came from a sales channel and
- * is routed to InPost Paczkomaty; the label is bought in the carrier's sandbox.
+ * LIVE: `E2E_OSS_LIVE_ORDER_ID` is an order that came from a sales channel the
+ * stack can reach and is routed to a carrier account; the label is bought in the
+ * carrier's sandbox.
  * Its earlier labels are forgotten first, so use a stack you own.
  * `E2E_OSS_REFUSED_ORDER_ID` is a second one, sent to a locker the sandbox does
  * not know; `E2E_OSS_GOOD_POINT` is a locker it knows.
@@ -100,8 +101,10 @@ test.describe('order and shipment status: live', () => {
     expect((await api.post(`/orders/${ORDER}/holds/${id}/release`, { note: 'e2e' })).ok()).toBe(true);
 
     await list.openLabelCard(ORDER);
+    const answer = page.waitForResponse(/notify-dispatched/);
     await markOnCard(page);
-    await expect(page.locator('main .word-badge').first()).toHaveText(WORD.sent, { timeout: 30_000 });
+    // A channel that cannot be reached keeps the parcel waiting, so it can be told later.
+    expect(((await (await answer).json()) as { source: string }).source, 'the channel is reachable').not.toBe('failed');
     await everywhere('handed-over', 'sent');
 
     await test.step('the promised date passes (inserted)', async () => {
@@ -125,7 +128,7 @@ test.describe('order and shipment status: live', () => {
     await shot(page, info, 'live-5-refused-form', 'order-shipment-status');
     await list.open(orders);
     await expect(list.badge(list.rowOf(REFUSED))).toHaveText(WORD.bad);
-    await list.badge(list.rowOf(REFUSED)).click();
+    await list.explain(list.rowOf(REFUSED));
     await expect(list.panel).toContainText('Przewoźnik odrzucił etykietę');
     await shot(page, info, 'live-5-refused-orders', 'order-shipment-status');
 
