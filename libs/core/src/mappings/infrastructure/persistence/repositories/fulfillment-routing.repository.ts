@@ -35,16 +35,6 @@ export class FulfillmentRoutingRepository implements FulfillmentRoutingRepositor
     return entities.map((e) => this.toDomain(e));
   }
 
-  async findRule(
-    sourceConnectionId: string,
-    sourceDeliveryMethodId: string,
-  ): Promise<FulfillmentRoutingRule | null> {
-    const entity = await this.repo.findOne({
-      where: { sourceConnectionId, sourceDeliveryMethodId },
-    });
-    return entity ? this.toDomain(entity) : null;
-  }
-
   async replaceForConnection(
     sourceConnectionId: string,
     items: FulfillmentRoutingRuleInput[],

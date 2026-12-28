@@ -55,6 +55,7 @@ import {
 } from '@openlinker/core/integrations';
 import type { ConnectionCredentialsRewriterPort } from '@openlinker/core/integrations';
 import { FIRMS_SERVICE_TOKEN } from '@openlinker/core/firms';
+import { SERVICE_CHOICES_SERVICE_TOKEN } from '../interfaces/service-choices.service.interface';
 import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
 import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_JOBS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
@@ -288,6 +289,10 @@ describe('ConnectionService', () => {
         { provide: CREDENTIALS_RESOLVER_TOKEN, useValue: mockCredentialsResolver },
         { provide: HTTP_TRANSPORT_FACTORY_TOKEN, useValue: mockHttpTransportFactory },
         { provide: LOCATION_SERVICE_TOKEN, useValue: mockLocations },
+        {
+          provide: SERVICE_CHOICES_SERVICE_TOKEN,
+          useValue: { choose: jest.fn(), settleOnlyCandidates: jest.fn() },
+        },
         {
           provide: FIRMS_SERVICE_TOKEN,
           useValue: {

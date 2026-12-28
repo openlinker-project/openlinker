@@ -26,12 +26,12 @@ function ormRow(partial: Partial<FulfillmentRoutingRuleOrmEntity> = {}): Fulfill
 }
 
 describe('FulfillmentRoutingRepository parcel profile', () => {
-  let repo: jest.Mocked<Pick<Repository<FulfillmentRoutingRuleOrmEntity>, 'find' | 'findOne'>>;
+  let repo: jest.Mocked<Pick<Repository<FulfillmentRoutingRuleOrmEntity>, 'find'>>;
   let saved: FulfillmentRoutingRuleOrmEntity[];
   let sut: FulfillmentRoutingRepository;
 
   beforeEach(() => {
-    repo = { find: jest.fn(), findOne: jest.fn() };
+    repo = { find: jest.fn() };
     saved = [];
     const manager = {
       delete: jest.fn(),
@@ -50,21 +50,21 @@ describe('FulfillmentRoutingRepository parcel profile', () => {
   });
 
   it('should map a row without profile columns to a null profile', async () => {
-    repo.findOne.mockResolvedValue(ormRow());
+    repo.find.mockResolvedValue([ormRow()]);
 
-    const rule = await sut.findRule('src', 'method-1');
+    const [rule] = await sut.findBySourceConnectionId('src');
 
-    expect(rule?.parcelProfile).toBeNull();
+    expect(rule.parcelProfile).toBeNull();
   });
 
   it('should map profile columns to a parcel profile', async () => {
-    repo.findOne.mockResolvedValue(
+    repo.find.mockResolvedValue([
       ormRow({ parcelTemplate: 'large', parcelLengthMm: 300, parcelWidthMm: 200, parcelHeightMm: 100, parcelDefaultWeightGrams: 250 }),
-    );
+    ]);
 
-    const rule = await sut.findRule('src', 'method-1');
+    const [rule] = await sut.findBySourceConnectionId('src');
 
-    expect(rule?.parcelProfile).toEqual({
+    expect(rule.parcelProfile).toEqual({
       parcelTemplate: 'large',
       lengthMm: 300,
       widthMm: 200,

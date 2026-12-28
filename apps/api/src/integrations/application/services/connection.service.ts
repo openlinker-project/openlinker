@@ -45,6 +45,10 @@ import {
 } from './connection-shape-error-body';
 import type { ConnectionConfigRule } from './connection-errors.types';
 import {
+  IServiceChoicesService,
+  SERVICE_CHOICES_SERVICE_TOKEN,
+} from '../interfaces/service-choices.service.interface';
+import {
   allowedValues,
   capabilitiesUnsupported,
   connectionConfigInvalid,
@@ -227,7 +231,10 @@ export class ConnectionService implements IConnectionService {
     private readonly syncJobs: ISyncJobsService,
     // #4670: whose connection it is.
     @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService
+    private readonly firms: IFirmsService,
+    // #4674: a new connection may be the only answer to an open choice.
+    @Inject(SERVICE_CHOICES_SERVICE_TOKEN)
+    private readonly serviceChoices: IServiceChoicesService
   ) {}
 
   /**
@@ -1877,6 +1884,7 @@ export class ConnectionService implements IConnectionService {
           );
         }
       }
+      await this.serviceChoices.settleOnlyCandidates(connection.id);
       return connection;
     } catch (error) {
       this.logger.error(`Failed to create connection: ${rest.name}`, error);

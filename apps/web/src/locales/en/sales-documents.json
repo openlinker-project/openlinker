@@ -1666,9 +1666,12 @@
       },
       "ruleMatched": "A rule matches: {conditions}.",
       "step": {
+        "account": "Program chosen for this account",
+        "accountUsed": "decided on the Connections page",
         "default": "The rest of the orders {from}",
         "defaultHold": "holds, because it is set to",
         "defaultInherit": "hands over to the rest of the world",
+        "defaultSkippedAccount": "skipped, because this account has its own program",
         "defaultSkippedRule": "skipped, because a rule matches",
         "defaultSkippedTwo": "skipped, because the rules overlap",
         "defaultUsed": "used, because no rule matches",
@@ -1888,6 +1891,10 @@
     "title": "Sales documents routing"
   },
   "unresolvedReasons": {
+    "account-without-documents": {
+      "detail": "This account is set to issue no documents. You can change it on the Connections page.",
+      "short": "Account without documents"
+    },
     "ambiguous-connection-no-primary": {
       "detail": "This country has both an invoice default and a receipt default, and no rule chooses between them. Keep one default, or add a rule that decides.",
       "short": "Two setups apply"

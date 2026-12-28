@@ -1032,6 +1032,7 @@ export class OrdersController {
       const resolution = await this.fulfillmentRouting.resolve({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       });
       dto.deliveryResolution = this.toDeliveryResolutionDto(resolution);
       dto.deliveryRider = this.toDeliveryRiderDto(
@@ -2549,6 +2550,7 @@ export class OrdersController {
       ordersWithMethod.map((order) => ({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       }))
     );
     // Rider inputs carry each order's resolution `source` (#1791) — the rider

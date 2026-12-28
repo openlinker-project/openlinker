@@ -13,7 +13,7 @@
  */
 import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
-import { keepDecisionsWithinFirms } from './firm-scoped-decisions';
+import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTO_ISSUE_TRIGGER_SERVICE_TOKEN, IAutoIssueTriggerService } from '@openlinker/core/invoicing';
 import {
@@ -23,7 +23,6 @@ import {
   type ISalesDocumentRulesService,
   type SalesDocumentCountryDefault,
   type SalesDocumentDecision,
-  type SalesDocumentOrderFacts,
   type SalesDocumentRule,
   type SalesDocumentPreviewCandidate,
   type SalesDocumentRulePreviewCandidate,
@@ -211,6 +210,14 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
     );
   }
 
+  async requestAccountReevaluation(connectionId: string): Promise<void> {
+    await this.enqueue(
+      { schemaVersion: 1, country: '*' },
+      connectionId,
+      `sd-reeval:account:${connectionId}:${new Date().toISOString()}`,
+    );
+  }
+
   async reevaluateRule(
     ruleId: string,
     now: Date = new Date(),
@@ -345,7 +352,13 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
         return facts === null ? [] : [{ record, facts }];
       });
       const decisions = await this.rules.resolveRoutingBatch(
-        withFacts.map((entry): SalesDocumentOrderFacts => entry.facts),
+        await withChosenIssuers(
+          this.firmScope,
+          withFacts.map(({ record, facts }) => ({
+            sourceConnectionId: record.sourceConnectionId,
+            facts,
+          })),
+        ),
         now,
         candidate,
       );

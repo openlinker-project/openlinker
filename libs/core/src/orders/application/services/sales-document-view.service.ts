@@ -34,7 +34,7 @@
  * @see docs/architecture/adrs/065-sales-document-read-surface.md
  */
 import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
-import { keepDecisionsWithinFirms } from './firm-scoped-decisions';
+import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
@@ -486,19 +486,20 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     records: readonly OrderRecord[],
     now?: Date,
   ): Promise<Map<string, SalesDocumentRoutingTrace>> {
-    const entries = new Map<string, SalesDocumentOrderFacts>();
-    const sources = new Map<string, string>();
+    const entries = new Map<string, { sourceConnectionId: string; facts: SalesDocumentOrderFacts }>();
     for (const record of records) {
       const facts = toOrderFacts(record);
       if (facts === null) continue;
-      entries.set(record.internalOrderId, facts);
-      sources.set(record.internalOrderId, record.sourceConnectionId);
+      entries.set(record.internalOrderId, { sourceConnectionId: record.sourceConnectionId, facts });
     }
     const orderIds = [...entries.keys()];
-    const traces = await this.salesDocumentRules.traceRoutingBatch([...entries.values()], now);
+    const traces = await this.salesDocumentRules.traceRoutingBatch(
+      await withChosenIssuers(this.firmScope, [...entries.values()]),
+      now,
+    );
     const decisions = await this.withinFirms(
       traces.map((trace, index) => ({
-        sourceConnectionId: sources.get(orderIds[index]) ?? '',
+        sourceConnectionId: entries.get(orderIds[index])?.sourceConnectionId ?? '',
         decision: trace.decision,
       })),
     );
@@ -586,7 +587,9 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
 
     const [candidates, rawDecisions] = await Promise.all([
       this.loadRoutingCandidates(),
-      this.salesDocumentRules.resolveRoutingBatch(withFacts.map((entry) => entry.facts)),
+      withChosenIssuers(this.firmScope, withFacts).then((facts) =>
+        this.salesDocumentRules.resolveRoutingBatch(facts),
+      ),
     ]);
 
     // A batch shorter than its input means "the engine was not asked".

@@ -55,11 +55,12 @@ export interface SalesDocumentRuleTrace {
  * The ladder step that produced the decision:
  * - `rule`      - one rule of the order's own country matched;
  * - `default`   - no country rule matched, the country default decided;
+ * - `account`   - no rule matched, the choice made for the selling account decided (ADR-093);
  * - `world`     - the country carries no settings, `Rest of world` decided (by rule or default);
  * - `held-two`  - two or more rules matched, so the order is held;
  * - `held-none` - held for any other reason (no default, ambiguous defaults, net-priced order, nothing configured).
  */
-export const SalesDocumentTraceTierValues = ['rule', 'default', 'world', 'held-two', 'held-none'] as const;
+export const SalesDocumentTraceTierValues = ['rule', 'default', 'account', 'world', 'held-two', 'held-none'] as const;
 export type SalesDocumentTraceTier = (typeof SalesDocumentTraceTierValues)[number];
 
 export interface SalesDocumentRoutingTrace {

@@ -121,6 +121,7 @@ export const SALES_DOCUMENT_UNRESOLVED_REASON_COPY = {
   'issuer-of-another-firm': unresolvedEntry('issuer-of-another-firm'),
   'source-without-firm': unresolvedEntry('source-without-firm'),
   'country-set-to-hold': unresolvedEntry('country-set-to-hold'),
+  'account-without-documents': unresolvedEntry('account-without-documents'),
 } satisfies Record<SalesDocumentUnresolvedReasonValue, SalesDocumentReasonCopy>;
 
 /**

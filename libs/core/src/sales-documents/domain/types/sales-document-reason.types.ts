@@ -126,6 +126,8 @@ export const SalesDocumentUnresolvedReasonValues = [
    * not a gap - the remedy, if any, is a rule or a different last row.
    */
   'country-set-to-hold',
+  /** "We do not issue documents" was chosen for the selling account (ADR-093). A choice, not a gap. */
+  'account-without-documents',
 ] as const;
 
 export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -451,7 +453,7 @@ export const SalesDocumentAttentionReasonValues: readonly SalesDocumentGateBlock
  * count and its filter chip skip it.
  */
 export const SalesDocumentUncountedUnresolvedReasonValues: readonly SalesDocumentUnresolvedReason[] =
-  ['no-connection-declares-document-kind'];
+  ['no-connection-declares-document-kind', 'account-without-documents'];
 
 // Emptiness matters here — a consumer builds a SQL `IN (…)` list from this array
 // at class-definition time and `IN ()` is a Postgres syntax error — but the guard

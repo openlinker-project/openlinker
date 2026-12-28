@@ -56,6 +56,10 @@ The map and the order sync call the same function.
 
 Orders already sent to several shops stay there and keep getting status updates. An order that a choice put in one shop stays in it for good (`order_records.sentToChosenShop`), also after the choice is changed or cleared. A failed entry of a shop that no longer gets the order is removed at the next sync of that order.
 
+**Choices of an account (#4674).** The carriers and document issuers chosen on the page are stored on the account (`config.serviceChoices`) next to its shop, so one save changes all of them or none. They are defaults: a shipping rule for the exact delivery method and every sales-document rule still win, and so do a net price, two matching rules and a country set to hold. A choice stands above the last row of a country. It is not written as a sales-document rule: such a rule would collide with the operator's own rules and hold the order.
+
+The kind of delivery (locker or courier) is read off the order: a chosen point is a locker, a street delivery is a courier, and a method that is neither has no kind and keeps today's fallback. A choice is filled in on its own only when a new connection is involved and it is the only candidate; connections that were already there are never paired silently.
+
 Moving a connection to another firm is refused while a saved link joins it to a connection of a third one. A document job queued before the move still runs with the issuer it names.
 
 **Known limits:** no user access per firm, no analytics per firm, and `email_fallback` still joins one buyer across firms.

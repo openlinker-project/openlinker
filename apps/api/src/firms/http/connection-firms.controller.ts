@@ -23,7 +23,12 @@ import {
   CONNECTION_FIRM_SERVICE_TOKEN,
   IConnectionFirmService,
 } from '../application/connection-firm.service.interface';
+import {
+  IServiceChoicesService,
+  SERVICE_CHOICES_SERVICE_TOKEN,
+} from '../../integrations/application/interfaces/service-choices.service.interface';
 import { AssignFirmDto } from './dto/assign-firm.dto';
+import { ServiceChoicesDto } from './dto/service-choices.dto';
 
 @ApiBearerAuth()
 @ApiTags('firms')
@@ -33,7 +38,9 @@ export class ConnectionFirmsController {
     @Inject(CONNECTION_FIRM_SERVICE_TOKEN)
     private readonly connectionFirms: IConnectionFirmService,
     @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService
+    private readonly firms: IFirmsService,
+    @Inject(SERVICE_CHOICES_SERVICE_TOKEN)
+    private readonly serviceChoices: IServiceChoicesService
   ) {}
 
   @Roles('admin')
@@ -48,6 +55,24 @@ export class ConnectionFirmsController {
     @Body() { firmId }: AssignFirmDto
   ): Promise<void> {
     await this.connectionFirms.assign(id, firmId);
+    await this.serviceChoices.settleOnlyCandidates(id);
+  }
+
+  @Roles('admin')
+  @Put(':id/service-choices')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Choose the shop, carriers and document issuers of an account, all in one save',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 400, description: 'A connection that cannot do this job; nothing is saved' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({ status: 409, description: 'A chosen connection belongs to another firm' })
+  async choose(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() choices: ServiceChoicesDto
+  ): Promise<void> {
+    await this.serviceChoices.choose(id, choices);
   }
 
   @Roles('admin')
@@ -62,6 +87,7 @@ export class ConnectionFirmsController {
     @Param('firmId', ParseUUIDPipe) firmId: string
   ): Promise<void> {
     await this.firms.shareConnection(id, firmId);
+    await this.serviceChoices.settleOnlyCandidates(id, firmId);
   }
 
   @Roles('admin')

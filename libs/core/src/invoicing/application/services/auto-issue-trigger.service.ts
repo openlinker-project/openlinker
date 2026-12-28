@@ -128,6 +128,7 @@ import {
   IFirmScopeService,
   type FirmScope,
 } from '@openlinker/core/firms';
+import { withAccountIssuers } from '../../domain/account-issuers';
 import { keepDocumentWithinFirm } from '../../domain/keep-document-within-firm';
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -612,7 +613,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
 
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
-    const routed = await this.resolveSalesDocumentDecision(order, sourceConnectionId, candidates);
+    const routed = await this.resolveSalesDocumentDecision(order, sourceConnectionId, scope, candidates);
     const decision = routed && this.withinFirm(routed, scope, issuers);
     if (decision === null) {
       // Connections that CAN issue exist - the zero-connections arm above
@@ -692,10 +693,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private async resolveSalesDocumentDecision(
     order: Order,
     sourceConnectionId: string,
+    scope: FirmScope,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
     const ruleDecision = await this.salesDocumentRules.resolveRouting(
-      toSalesDocumentOrderFacts(order, sourceConnectionId),
+      withAccountIssuers(toSalesDocumentOrderFacts(order, sourceConnectionId), scope),
     );
 
     // The precedence itself lives in `sales-documents` (#2516) because the
@@ -874,7 +876,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     scope: FirmScope,
     issuers: readonly Connection[],
   ): Promise<SalesDocumentBlockOutcome> {
-    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
+    const orderFacts = withAccountIssuers(
+      toSalesDocumentOrderFacts(order, sourceConnectionId),
+      scope,
+    );
 
     let ruleDecision: SalesDocumentDecision;
     try {

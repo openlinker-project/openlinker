@@ -1031,7 +1031,11 @@ describe('OrdersController', () => {
       const result = await controller.listOrders({ limit: 20, offset: 0 });
 
       expect(fulfillmentRouting.resolveBatch).toHaveBeenCalledWith([
-        { sourceConnectionId: 'conn-source-001', sourceDeliveryMethodId: 'courier-standard' },
+        {
+          sourceConnectionId: 'conn-source-001',
+          sourceDeliveryMethodId: 'courier-standard',
+          deliveryKind: 'courier',
+        },
       ]);
       expect(result.items[0].deliveryResolution).toEqual({
         source: 'rule',
@@ -1783,6 +1787,7 @@ describe('OrdersController', () => {
       expect(fulfillmentRouting.resolve).toHaveBeenCalledWith({
         sourceConnectionId: 'conn-source-001',
         sourceDeliveryMethodId: 'courier-standard',
+        deliveryKind: 'courier',
       });
       expect(result.deliveryResolution).toEqual({
         source: 'default',
