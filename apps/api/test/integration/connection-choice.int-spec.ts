@@ -7,7 +7,6 @@
  *
  * @module apps/api/test/integration
  */
-import { NoOrderDestinationsAvailableException } from '@openlinker/core/orders';
 import {
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
   type IFulfillmentRoutingService,
@@ -25,6 +24,8 @@ import { installConnectedAccounts, type ConnectedAccounts } from './helpers/conn
 import type { IntegrationTestHarness } from './setup';
 import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
 
+/** The error that keeps the order's job on its retry ladder. */
+const NO_SHOP = 'No OrderProcessorManager destinations available';
 const RETURN_ID = 'ol_return_choice';
 const LINE_ID = '33333333-3333-4333-8333-333333333333';
 
@@ -109,42 +110,72 @@ describe('Which connection a flow picks', () => {
     it('should wait when the only shop is switched off', async () => {
       const allegro = await accounts.add('channel', 'Allegro');
       await accounts.add('shop', 'Shop 1', { status: 'disabled' });
-      await expect(accounts.placeOrder(allegro)).rejects.toThrow(NoOrderDestinationsAvailableException);
+      await expect(accounts.placeOrder(allegro)).rejects.toThrow(NO_SHOP);
       expect(await accounts.routingReason()).toBe('no-active-destination');
     });
 
-    // The four cases below are the ones #4671 changes on purpose.
-    it('[changes] should go to both shops although the account names one', async () => {
+    // The four cases below changed on purpose (ADR-093: one order, one shop).
+    it('should go only to the shop the account names', async () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('shop', 'Shop 2');
       const allegro = await accounts.add('channel', 'Allegro', {
         config: { masterCatalogConnectionId: shop.id },
       });
-      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1', 'Shop 2']);
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
+      expect(await accounts.routingReason()).toBeNull();
     });
 
-    it('[changes] should reach a program that only issues documents', async () => {
+    it('should not reach a program that only issues documents', async () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('program', 'Subiekt');
       const allegro = await accounts.add('channel', 'Allegro', {
         config: { masterCatalogConnectionId: shop.id },
       });
-      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1', 'Subiekt']);
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
     });
 
-    it('[changes] should be copied from one shop to the other', async () => {
+    it('should stay in the shop it was placed in', async () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('shop', 'Shop 2');
-      expect(await accounts.placeOrder(shop)).toEqual(['Shop 2']);
+      expect(await accounts.placeOrder(shop)).toEqual([]);
+      expect(await accounts.routingReason()).toBe('kept-in-source-shop');
     });
 
-    it('[changes] should go to the other shop when the named one is switched off', async () => {
+    it('should wait for the named shop when it is switched off', async () => {
       const shop = await accounts.add('shop', 'Shop 1', { status: 'disabled' });
       await accounts.add('shop', 'Shop 2');
       const allegro = await accounts.add('channel', 'Allegro', {
         config: { masterCatalogConnectionId: shop.id },
       });
-      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 2']);
+      await expect(accounts.placeOrder(allegro)).rejects.toThrow(NO_SHOP);
+      expect(await accounts.routingReason()).toBe('chosen-shop-unavailable');
+      await harness.getDataSource().query(`UPDATE connections SET status = 'active' WHERE id = $1`, [shop.id]);
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
+      expect(await accounts.routingReason()).toBeNull();
+    });
+
+    it('should go nowhere when "no shop" was chosen for the account', async () => {
+      await accounts.add('shop', 'Shop 1');
+      const allegro = await accounts.add('channel', 'Allegro', { config: { orderDestination: 'none' } });
+      expect(await accounts.placeOrder(allegro)).toEqual([]);
+      expect(await accounts.routingReason()).toBe('account-without-shop');
+    });
+
+    it('should not be placed again after the account names another shop', async () => {
+      const [first, second] = [await accounts.add('shop', 'Shop 1'), await accounts.add('shop', 'Shop 2')];
+      const allegro = await accounts.add('channel', 'Allegro', {
+        config: { masterCatalogConnectionId: first.id },
+      });
+      const db = harness.getDataSource();
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
+      await db.query(`UPDATE connections SET config = $1 WHERE id = $2`, [
+        { masterCatalogConnectionId: second.id },
+        allegro.id,
+      ]);
+      expect(await accounts.placeOrder(allegro)).toEqual([]);
+      await db.query(`UPDATE connections SET status = 'disabled' WHERE id = $1`, [first.id]);
+      await expect(accounts.placeOrder(allegro)).rejects.toThrow(NO_SHOP);
+      expect(await accounts.placeOrder(allegro, 'ol_order_2')).toEqual(['Shop 2']);
     });
   });
 
