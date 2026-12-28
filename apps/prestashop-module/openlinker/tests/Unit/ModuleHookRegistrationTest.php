@@ -91,4 +91,37 @@ class ModuleHookRegistrationTest extends TestCase
         self::assertStringContainsString("'externalId' => (string) \$returnId", $body);
         self::assertStringContainsString("Configuration::get('ENABLE_ORDER_EVENTS')", $body);
     }
+
+    public function testBothOrderHooksAreRegistered(): void
+    {
+        foreach ($this->hookLists() as $list) {
+            self::assertContains('actionValidateOrder', $list);
+            self::assertContains('actionValidateOrderAfter', $list);
+        }
+    }
+
+    /**
+     * PrestaShop 8.0 and later fires both order hooks for one order, so the
+     * older one must report nothing there.
+     */
+    public function testLegacyOrderHookStopsWhereTheLaterHookExists(): void
+    {
+        $start = strpos(self::$source, 'public function hookActionValidateOrder(');
+        self::assertNotFalse($start);
+        $end = strpos(self::$source, 'public function hookActionValidateOrderAfter(');
+        self::assertNotFalse($end);
+        $body = substr(self::$source, $start, $end - $start);
+
+        $guard = strpos($body, "version_compare(_PS_VERSION_, self::VALIDATE_ORDER_AFTER_SINCE, '>=')");
+        $report = strpos($body, '$this->hookActionValidateOrderAfter($params);');
+        self::assertNotFalse($guard);
+        self::assertNotFalse($report);
+        self::assertLessThan($report, $guard, 'the version guard must run before the event is reported');
+        self::assertStringContainsString("const VALIDATE_ORDER_AFTER_SINCE = '8.0.0';", self::$source);
+    }
+
+    public function testModuleInstallsFromPrestaShop176(): void
+    {
+        self::assertMatchesRegularExpression("/'min' => '1\\.7\\.6\\.0'/", self::$source);
+    }
 }

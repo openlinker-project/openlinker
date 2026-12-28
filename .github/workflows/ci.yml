@@ -725,6 +725,13 @@ jobs:
         with:
           node-version: '22'
           check-latest: true # a cached 22.x on self-hosted runners would skip security releases (#3781)
+      # PrestaShop 1.7.6 runs on PHP 7.2 at most, and the unit suite needs 8.1.
+      - name: Check module syntax on PHP 7.2
+        run: |
+          docker run --rm -v "$PWD/apps/prestashop-module/openlinker:/module:ro" php:7.2-cli sh -c '
+            find /module -name "*.php" -not -path "*/vendor/*" -not -path "*/tests/*" > /tmp/files
+            test -s /tmp/files
+            while read -r file; do php -l "$file" > /tmp/out 2>&1 || { cat /tmp/out; exit 1; }; done < /tmp/files'
       - name: Run PHP unit tests
         run: pnpm test:php
 
