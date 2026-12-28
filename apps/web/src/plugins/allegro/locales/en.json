@@ -73,6 +73,11 @@
     "setupCard": {
       "description": "Connect an Allegro seller account. Authorization uses OAuth 2.0 - no manual token paste."
     },
-    "shippingNoticeEffect": "Status \"Sent\" and the tracking number"
+    "shippingNoticeEffect": "Status \"Sent\" and the tracking number",
+    "tile": {
+      "labels": "Labels from \"Ship with Allegro\", only for Allegro orders.",
+      "offers": "You list offers and we keep their stock up to date.",
+      "orders": "We fetch orders and returns."
+    }
   }
 }

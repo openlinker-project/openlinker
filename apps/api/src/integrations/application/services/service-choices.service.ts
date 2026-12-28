@@ -18,6 +18,7 @@ import {
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
   ConnectionPort,
+  isSalesAccount,
   NO_SERVICE,
   OWN_SERVICE,
   readCatalogueMode,
@@ -99,8 +100,8 @@ export class ServiceChoicesService implements IServiceChoicesService {
       }
       throw error;
     }
-    if (!has(account, 'OrderSource')) {
-      throw this.refuse(SERVICE_CHOICES_CONFIG_KEY, `${account.name} brings no orders`);
+    if (!isSalesAccount(account.enabledCapabilities)) {
+      throw this.refuse(SERVICE_CHOICES_CONFIG_KEY, `${account.name} is not a sales account`);
     }
 
     const all = await this.connections.list();
@@ -146,7 +147,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
     const active = await this.connections.list({ status: 'active' });
     if (!active.some((connection) => connection.id === connectionId)) return;
     const accounts = active.filter(
-      (c) => has(c, 'OrderSource') && (firmId === undefined || c.firmId === firmId)
+      (c) => isSalesAccount(c.enabledCapabilities) && (firmId === undefined || c.firmId === firmId)
     );
     if (accounts.length === 0) return;
     const [scopes, documentsConfigured] = await Promise.all([

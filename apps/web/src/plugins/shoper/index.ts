@@ -43,6 +43,20 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getShoperMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'SR',
+        place: 'products',
+        counts: 'shops',
+        ordersStartOff: true,
+        jobs: {
+          get products(): string {
+            return getShoperMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getShoperMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     // Shoper has no OAuth redirect: re-authenticating means pasting a new token (#4447).
     get reauthActionLabel(): string {

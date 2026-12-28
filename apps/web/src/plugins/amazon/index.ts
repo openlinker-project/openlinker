@@ -43,6 +43,24 @@ export const amazonPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getAmazonMessages().plugin.setupCardBadge;
       },
+      tile: {
+        code: 'AM',
+        place: 'sales',
+        counts: 'accounts',
+        ordersStartOff: true,
+        separateProducts: true,
+        jobs: {
+          get offers(): string {
+            return getAmazonMessages().plugin.tile.offers;
+          },
+          get products(): string {
+            return getAmazonMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getAmazonMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     StructuredConfigSection: AmazonStructuredSection,
     connectionConfig: amazonConnectionConfig,

@@ -65,6 +65,19 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getErliMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'ER',
+        place: 'sales',
+        counts: 'accounts',
+        jobs: {
+          get offers(): string {
+            return getErliMessages().plugin.tile.offers;
+          },
+          get orders(): string {
+            return getErliMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
     callbackUrlConfigKey: 'callbackBaseUrl',

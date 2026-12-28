@@ -54,6 +54,16 @@ export const infaktPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getInfaktMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'IF',
+        place: 'invoices',
+        counts: 'accounts',
+        jobs: {
+          get docs(): string {
+            return getInfaktMessages().plugin.tile.docs;
+          },
+        },
+      },
     },
     StructuredConfigSection: InfaktStructuredSection,
     CredentialsPanel: InfaktCredentialsPanel,

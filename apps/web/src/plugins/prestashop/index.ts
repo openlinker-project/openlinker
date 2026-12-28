@@ -41,6 +41,19 @@ export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getPrestashopMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'PS',
+        place: 'products',
+        counts: 'shops',
+        jobs: {
+          get products(): string {
+            return getPrestashopMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getPrestashopMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
     StructuredConfigSection: PrestashopStructuredSection,

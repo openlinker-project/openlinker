@@ -27,6 +27,18 @@ export type ServiceChoice = (typeof ServiceChoiceValues)[number];
 /** A connection id, {@link NO_SERVICE} or {@link OWN_SERVICE}. */
 export type ServiceChoices = Readonly<Partial<Record<ServiceChoice, string>>>;
 
+/**
+ * An account that brings orders, or a marketplace whose offers need a shop even
+ * while its orders are switched off (Amazon). It is the kind of connection the
+ * choices are made for.
+ */
+export function isSalesAccount(enabledCapabilities: readonly string[]): boolean {
+  return (
+    enabledCapabilities.includes('OrderSource') ||
+    (enabledCapabilities.includes('OfferManager') && !enabledCapabilities.includes('ProductMaster'))
+  );
+}
+
 export function readServiceChoices(config: ConnectionConfig | null | undefined): ServiceChoices {
   const raw: unknown = config?.[SERVICE_CHOICES_CONFIG_KEY];
   if (typeof raw !== 'object' || raw === null) return {};

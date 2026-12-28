@@ -20,6 +20,7 @@ import {
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionPort,
+  isSalesAccount,
   NO_SERVICE,
   readServiceChoices,
   type Connection,
@@ -31,6 +32,7 @@ import {
   OAuthCompletionRegistryService,
   type AdapterMetadata,
 } from '@openlinker/core/integrations';
+import { parseTriggerModel } from '@openlinker/core/invoicing';
 import {
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
   IFulfillmentRoutingService,
@@ -110,7 +112,7 @@ export class FirmsOverviewService implements IFirmsOverviewService {
       this.connections.list(),
     ]);
     const connections = listed.filter((c) => c.platformType !== INSTALL_WIDE_PLATFORM_TYPE);
-    const accountIds = connections.filter((c) => has(c, 'OrderSource')).map(({ id }) => id);
+    const accountIds = connections.filter((c) => isSalesAccount(c.enabledCapabilities)).map(({ id }) => id);
 
     const [scopes, adapters, activity, shipping, issuing] = await Promise.all([
       this.firmScope.forConnections(accountIds),
@@ -134,6 +136,13 @@ export class FirmsOverviewService implements IFirmsOverviewService {
           sharedWithFirmIds,
           ordersToday: activity ? (orders?.today ?? 0) : null,
           lastOrderAt: orders?.lastOrderAt ?? null,
+          issues:
+            has(connection, 'Invoicing') || has(connection, 'Fiscalization')
+              ? parseTriggerModel(
+                  (connection.config['invoicing'] as { triggerModel?: unknown } | undefined)
+                    ?.triggerModel
+                )
+              : null,
           way: scope
             ? {
                 shop: this.shopOf(connection, adapter, scope, connections),
