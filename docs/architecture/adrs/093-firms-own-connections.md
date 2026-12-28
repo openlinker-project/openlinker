@@ -27,7 +27,7 @@ The connections page (#4667) shows, per sales account, one shop, one carrier and
 | The OMS router named destinations | those, within the firm |
 | "Bez sklepu" was chosen on the connections page | none |
 | The account names a shop (`config.masterCatalogConnectionId`) that takes orders | only that shop |
-| That shop is switched off or broken | none; the order waits with a visible reason and is retried, never sent elsewhere |
+| That shop is switched off or broken | none; the order waits with a visible reason and goes by itself once the shop works (`orders.awaitingShop.resume`), never elsewhere |
 | The named source of products cannot take orders (for example Amazon) | as before this ADR, within the firm |
 | The order was placed in a shop that is its own source of products | none, it stays there |
 | No choice (also the old `''` and `catalogueMode: 'none'`) | as before this ADR, within the firm |
@@ -54,7 +54,9 @@ The map and the order sync call the same function.
 - A shop plus Subiekt GT used only for documents gets no ZK, so the bridge creates no WZ from it unless Subiekt releases the goods by itself.
 - A shop no longer copies its own orders to another shop.
 
-Orders already sent to several shops stay there and keep getting status updates.
+Orders already sent to several shops stay there and keep getting status updates. An order that a choice put in one shop stays in it for good (`order_records.sentToChosenShop`), also after the choice is changed or cleared. A failed entry of a shop that no longer gets the order is removed at the next sync of that order.
+
+Moving a connection to another firm is refused while a saved link joins it to a connection of a third one. A document job queued before the move still runs with the issuer it names.
 
 **Known limits:** no user access per firm, no analytics per firm, and `email_fallback` still joins one buyer across firms.
 

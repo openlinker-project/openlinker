@@ -1,0 +1,28 @@
+/**
+ * Firms API Module (ADR-093)
+ *
+ * @module apps/api/src/firms
+ */
+import { Module } from '@nestjs/common';
+import { FirmsModule as CoreFirmsModule } from '@openlinker/core/firms';
+import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
+import { MappingsModule } from '@openlinker/core/mappings';
+import { OrdersModule } from '@openlinker/core/orders';
+import { SalesDocumentsModule } from '@openlinker/core/sales-documents';
+import { ConnectionFirmService } from './application/connection-firm.service';
+import { CONNECTION_FIRM_SERVICE_TOKEN } from './application/connection-firm.service.interface';
+import { ConnectionFirmsController } from './http/connection-firms.controller';
+import { FirmsController } from './http/firms.controller';
+
+@Module({
+  imports: [
+    CoreFirmsModule,
+    IdentifierMappingModule,
+    MappingsModule,
+    OrdersModule,
+    SalesDocumentsModule,
+  ],
+  controllers: [FirmsController, ConnectionFirmsController],
+  providers: [{ provide: CONNECTION_FIRM_SERVICE_TOKEN, useClass: ConnectionFirmService }],
+})
+export class FirmsApiModule {}

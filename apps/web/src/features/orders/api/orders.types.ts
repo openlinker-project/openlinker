@@ -175,6 +175,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
+  'issuer-of-another-firm',
+  'source-without-firm',
   // #4507: no rule matched and the country's last row holds on purpose.
   'country-set-to-hold',
 ] as const;
@@ -200,6 +202,11 @@ export const DestinationRoutingBlockReasonValues = [
   'routed-to-source-only',
   'no-destination-configured',
   'no-active-destination',
+  'kept-in-source-shop',
+  'account-without-shop',
+  'chosen-shop-unavailable',
+  'chosen-shop-other-firm',
+  'source-without-firm',
 ] as const;
 export type DestinationRoutingBlockReasonValue =
   (typeof DestinationRoutingBlockReasonValues)[number];

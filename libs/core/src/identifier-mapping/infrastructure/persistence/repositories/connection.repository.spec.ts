@@ -49,7 +49,9 @@ describe('ConnectionRepository', () => {
     new Date('2025-01-01'),
     new Date('2025-01-01'),
     'prestashop.webservice.v1',
-    ['ProductMaster']
+    ['ProductMaster'],
+    null,
+    null
   );
 
   beforeEach(async () => {

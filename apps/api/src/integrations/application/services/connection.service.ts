@@ -10,7 +10,11 @@
  * @see {@link IConnectionService} for the interface
  * @see {@link ConnectionPort} for the core port
  */
-import { FIRMS_SERVICE_TOKEN, type IFirmsService } from '@openlinker/core/firms';
+import {
+  ConnectionsOfDifferentFirmsError,
+  FIRMS_SERVICE_TOKEN,
+  IFirmsService,
+} from '@openlinker/core/firms';
 import {
   validateDeliveryOnDocumentsShape,
   validateGiftOnDocumentsShape,
@@ -1660,7 +1664,7 @@ export class ConnectionService implements IConnectionService {
   }
 
   async create(payload: ConnectionCreateInput): Promise<Connection> {
-    const { credentials, credentialsRef, orderSyncStart, ...rest } = payload;
+    const { credentials, credentialsRef, orderSyncStart, setupItemId, ...rest } = payload;
 
     // Supplying BOTH is contradictory input at every setting, including for a
     // credential-less adapter (#2405): the `if (credentials)` branch below
@@ -1763,7 +1767,11 @@ export class ConnectionService implements IConnectionService {
       // read from gets it filled in, so it does not start life unable to
       // create a single offer. Before validation, so the filled key is
       // validated like any other.
-      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities);
+      const firmId = await this.firms.resolveFirmForNewConnection({
+        platformType: rest.platformType,
+        firmId: rest.firmId ?? undefined,
+      });
+      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, firmId);
 
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
@@ -1785,6 +1793,7 @@ export class ConnectionService implements IConnectionService {
         this.validateSalesDocumentBatchConfig(config);
         this.assertReceiptNotBatched(config, enabledCapabilities, undefined, undefined);
         await this.validateStockLocationOverride(config, undefined);
+        await this.assertCatalogueOfSameFirm({ id: '', name: rest.name, firmId }, config, undefined);
         await this.validateConfigShape(metadata.adapterKey, config);
         // #2407 — above the credential-persistence block below, which requires
         // that a 400 from validation never leaves an orphan credential row.
@@ -1793,12 +1802,6 @@ export class ConnectionService implements IConnectionService {
         // #3391 — no existing connection id to exclude on create.
         await this.assertUniqueConfigKeys(metadata, config, undefined);
       }
-
-      // Before the credentials, so an unknown firm leaves no orphan row.
-      const firmId = await this.firms.resolveFirmForNewConnection({
-        platformType: rest.platformType,
-        firmId: rest.firmId ?? undefined,
-      });
 
       // Persist credentials if the caller supplied raw values. We write the
       // credential row *before* the connection row so the connection is never
@@ -1864,10 +1867,46 @@ export class ConnectionService implements IConnectionService {
       }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
+      if (setupItemId !== undefined && firmId !== null) {
+        try {
+          await this.firms.completeSetupItem(firmId, setupItemId, connection.id);
+        } catch (error) {
+          // The connection exists; failing the request would invite a second one.
+          this.logger.warn(
+            `Could not close setup item ${setupItemId} of firm ${firmId}: ${(error as Error).message}`
+          );
+        }
+      }
       return connection;
     } catch (error) {
       this.logger.error(`Failed to create connection: ${rest.name}`, error);
       throw error;
+    }
+  }
+
+  /**
+   * Refuse a source of products that belongs to another firm (ADR-093): orders
+   * follow the same link. Checked only when the link changes, so an unrelated
+   * save is not refused for a state it did not create.
+   */
+  private async assertCatalogueOfSameFirm(
+    connection: Pick<Connection, 'id' | 'name' | 'firmId'>,
+    config: ConnectionConfig,
+    previous: ConnectionConfig | undefined
+  ): Promise<void> {
+    const named = config['masterCatalogConnectionId'];
+    if (typeof named !== 'string' || named === '') return;
+    if (named === previous?.['masterCatalogConnectionId']) return;
+    if ((await this.firms.list()).length < 2) return;
+    let shop: Connection;
+    try {
+      shop = await this.connectionPort.get(named);
+    } catch (error) {
+      if (error instanceof ConnectionNotFoundException) return;
+      throw error;
+    }
+    if ((shop.firmId ?? null) !== (connection.firmId ?? null)) {
+      throw new ConnectionsOfDifferentFirmsError(connection, shop);
     }
   }
 
@@ -1887,7 +1926,8 @@ export class ConnectionService implements IConnectionService {
    */
   private async withDefaultMasterCatalog(
     config: ConnectionConfig,
-    enabledCapabilities: readonly string[]
+    enabledCapabilities: readonly string[],
+    firmId: string | null
   ): Promise<ConnectionConfig> {
     const publishes =
       enabledCapabilities.includes('OfferManager') ||
@@ -1898,8 +1938,11 @@ export class ConnectionService implements IConnectionService {
 
     let candidates: Connection[];
     try {
-      candidates = (await this.connectionPort.list({ status: 'active' })).filter((c) =>
-        c.enabledCapabilities.includes('ProductMaster')
+      const severalFirms = (await this.firms.list()).length > 1;
+      candidates = (await this.connectionPort.list({ status: 'active' })).filter(
+        (c) =>
+          c.enabledCapabilities.includes('ProductMaster') &&
+          (!severalFirms || (firmId !== null && c.firmId === firmId))
       );
     } catch (error) {
       this.logger.warn(
@@ -2222,6 +2265,7 @@ export class ConnectionService implements IConnectionService {
           existing.enabledCapabilities
         );
         await this.validateStockLocationOverride(patch.config, existing.config);
+        await this.assertCatalogueOfSameFirm(existing, patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
         // #2407 — inside this branch, which is correct ONLY because a patch
         // omitting both `config` and `configPatch` cannot move the A2 claim. A

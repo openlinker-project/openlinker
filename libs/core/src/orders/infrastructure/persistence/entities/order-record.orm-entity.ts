@@ -860,6 +860,14 @@ export class OrderRecordOrmEntity {
   destinationRoutingBlockReason!: string | null;
 
   /**
+   * The account's own choice of shop decided where this order goes (ADR-093), so
+   * it is never created in another one, even after the choice is cleared.
+   * Written by `markSentToChosenShop` only, and omitted from `toOrm`.
+   */
+  @Column({ type: 'boolean', default: false })
+  sentToChosenShop!: boolean;
+
+  /**
    * PII-free elaboration of the reason above — connection ids and counts only,
    * built by `buildDestinationRoutingDetail`, which bounds it because the ids
    * come from a routing decision OpenLinker does not author and the value is

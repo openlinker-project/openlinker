@@ -7,6 +7,7 @@
  * and not exercised here.
  */
 
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping';
@@ -96,7 +97,12 @@ describe('FulfillmentRoutingService', () => {
     // (#1799): both processors a rule may point at are active unless a test
     // narrows this. getCandidateProcessors tests override it explicitly.
     connectionPort.list.mockResolvedValue(activeConnections(SOURCE, PS, INPOST));
-    service = new FulfillmentRoutingService(repository, integrations, connectionPort);
+    service = new FulfillmentRoutingService(
+      repository,
+      integrations,
+      connectionPort,
+      singleFirmScopeService(),
+    );
   });
 
   describe('resolve', () => {

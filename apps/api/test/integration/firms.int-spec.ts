@@ -135,4 +135,79 @@ describe('Firms (#4670)', () => {
       item('c'),
     ]);
   });
+
+  it('should keep a connection that a login made while an older tab saves the plan', async () => {
+    const item = { id: 'a', platformType: 'allegro', roles: ['sales'] as const };
+    const plan = { guide: true, items: [item], marketplaceLabels: false };
+    const firm = await firms.create({ name: 'A', setupPlan: plan });
+    await firms.completeSetupItem(firm.id, 'a', 'conn-1');
+    const saved = await firms.update(firm.id, { setupPlan: plan });
+    expect(saved.setupPlan?.items).toEqual([{ ...item, connectionId: 'conn-1' }]);
+  });
+
+  describe('over HTTP (#4672)', () => {
+    const plan = { guide: true, items: [], marketplaceLabels: false };
+    let http: ReturnType<IntegrationTestHarness['getHttp']>;
+    let token: string;
+    beforeEach(async () => {
+      http = harness.getHttp();
+      token = await loginAsAdmin(http, harness.getDataSource());
+    });
+    const send = (method: 'post' | 'patch' | 'put' | 'delete' | 'get', path: string, body?: object) =>
+      http[method](`/v1/${path}`).set('Authorization', `Bearer ${token}`).send(body);
+    const connect = async (extra: object): Promise<Record<string, unknown>> => {
+      const dto = { ...createPrestashopWizardConnectionDto({ name: 'Shop' }), ...extra };
+      const { body } = await send('post', 'connections', dto).expect(201);
+      return body as Record<string, unknown>;
+    };
+
+    it('should create, rename and delete a firm, and refuse a taken name', async () => {
+      const { body: a } = (await send('post', 'firms', { name: 'A' }).expect(201)) as {
+        body: { id: string };
+      };
+      await send('post', 'firms', { name: 'B' }).expect(201);
+      const taken = await send('patch', `firms/${a.id}`, { name: ' b ' }).expect(409);
+      expect(taken.body).toMatchObject({ code: 'FIRM_NAME_TAKEN' });
+      const renamed = await send('patch', `firms/${a.id}`, { name: 'C', skippedSteps: ['shipping'] });
+      expect(renamed.body).toMatchObject({ name: 'C', skippedSteps: ['shipping'], setupPlan: null });
+      await send('delete', `firms/${a.id}`).expect(204);
+      await send('patch', `firms/${a.id}`, { name: 'D' }).expect(404);
+    });
+
+    it('should refuse a plan that carries anything but the plan', async () => {
+      const refused = await send('post', 'firms', {
+        name: 'A',
+        setupPlan: { ...plan, clientSecret: 'x' },
+      }).expect(400);
+      expect(refused.body).toMatchObject({ code: 'FIRM_SETUP_PLAN_INVALID' });
+      expect(await firms.list()).toEqual([]);
+    });
+
+    it('should create a connection in the named firm, close its plan item and list by firm', async () => {
+      const item = { id: 'i1', platformType: 'prestashop', roles: ['products'] as const };
+      const a = await firms.create({ name: 'A', setupPlan: { ...plan, items: [item] } });
+      const b = await firms.create({ name: 'B' });
+      const shop = await connect({ firmId: a.id, setupItemId: 'i1' });
+      expect(shop).toMatchObject({ firmId: a.id, sharedWithFirmIds: [], statusChangedAt: null });
+      expect((await firms.get(a.id)).setupPlan?.items).toEqual([{ ...item, connectionId: shop.id }]);
+
+      const list = async (query: string): Promise<unknown[]> =>
+        (await send('get', `connections${query}`).expect(200)).body as unknown[];
+      expect(await list('')).toHaveLength(1);
+      expect(await list(`?firmId=${a.id}`)).toHaveLength(1);
+      expect(await list(`?firmId=${b.id}`)).toEqual([]);
+      await send('put', `connections/${String(shop.id)}/firm-shares/${b.id}`).expect(409);
+    });
+
+    it('should keep every field the connection list had before firms, in the same order', async () => {
+      await connect({});
+      const { body } = (await send('get', 'connections').expect(200)) as { body: object[] };
+      expect(Object.keys(body[0])).toEqual([
+        ...['id', 'platformType', 'name', 'status', 'config', 'credentialsBacked', 'credentialsStored'],
+        ...['archivable', 'adapterKey', 'enabledCapabilities', 'supportedCapabilities'],
+        ...['variantGrouping', 'defaultRateLimit', 'createdAt', 'updatedAt', 'publicConfig'],
+        ...['firmId', 'sharedWithFirmIds', 'statusChangedAt'],
+      ]);
+    });
+  });
 });

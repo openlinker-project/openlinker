@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/orders/application/services/__tests__
  */
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type {
   IInventorySaleDecrementService,
   IMasterAbsorbedReservationService,
@@ -203,6 +204,8 @@ describe('OrderSyncService', () => {
       // #2397 tests assert on: three failures that named the warn count and
       // said nothing about the real cause.
       markDestinationRoutingBlock: jest.fn().mockResolvedValue(undefined),
+      markSentToChosenShop: jest.fn().mockResolvedValue(undefined),
+      wasSentToChosenShop: jest.fn().mockResolvedValue(false),
       updateSyncStatus: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
@@ -255,7 +258,8 @@ describe('OrderSyncService', () => {
       postSaleInventoryRefresh,
       masterAbsorbedReservations,
       retryClassifierRegistry,
-      saleDecrements as unknown as IInventorySaleDecrementService
+      saleDecrements as unknown as IInventorySaleDecrementService,
+      singleFirmScopeService()
     );
   });
 
@@ -1611,13 +1615,13 @@ describe('OrderSyncService', () => {
   describe('unfiltered fan-out characterisation', () => {
     const FROZEN_NOW = new Date('2026-08-31T12:00:00.000Z');
 
-    it('should resolve destinations with exactly one capability key and nothing else', async () => {
+    it('should list destinations by capability alone, without building their adapters', async () => {
       const adapter = makeAdapter();
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
 
       await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
 
-      // Exactly one DESTINATION listing call, carrying exactly one key. The
+      // Exactly one DESTINATION listing call, naming only the capability. The
       // filter must be applied to the RESULT, never pushed into the listing
       // argument, or the three conditions behind an empty result stop being
       // distinguishable.
@@ -1636,8 +1640,9 @@ describe('OrderSyncService', () => {
       );
       expect(destinationListings).toHaveLength(1);
       const [listingArg] = destinationListings;
-      expect(Object.keys(listingArg)).toEqual(['capability']);
-      expect(listingArg).toStrictEqual({ capability: 'OrderProcessorManager' });
+      // Lazy since ADR-093: a shop this order does not go to is never built, so
+      // its broken credentials cannot stop the order.
+      expect(listingArg).toStrictEqual({ capability: 'OrderProcessorManager', lazy: true });
     });
 
     it('should hand the destination a byte-identical createOrder payload', async () => {

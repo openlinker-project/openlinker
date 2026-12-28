@@ -294,6 +294,10 @@ const harness = createIntegrationTestHarness({
     // documents. No FK, so it never cascades; a saved row would change every later
     // case's resolved default.
     'sales_document_settings',
+    // sales_document_rules / _country_defaults: their FK to connections is migration-only,
+    // so a default left by one case would route the next case's documents.
+    'sales_document_rules',
+    'sales_document_country_defaults',
     // operational_settings (#2651) — the singleton sweep-budget / deletion-audit
     // row. No FK, so it never cascades; a row written by one case would
     // otherwise change every later case's resolved budgets.

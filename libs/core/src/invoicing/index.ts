@@ -155,3 +155,4 @@ export * from './invoicing.tokens';
 export { InvoicingModule } from './invoicing.module';
 // #3960 - one derivation of the invoice exactly-once key and its retry root.
 export * from './domain/types/invoice-idempotency-key.types';
+export { keepDocumentWithinFirm } from './domain/keep-document-within-firm';

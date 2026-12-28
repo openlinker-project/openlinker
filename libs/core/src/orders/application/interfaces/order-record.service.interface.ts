@@ -427,6 +427,16 @@ export interface IOrderRecordService {
   ): Promise<void>;
 
   /**
+   * Record that the account's own choice of shop decided where this order goes
+   * (ADR-093), and drop the entries of other shops that never got it. An entry
+   * of a shop that has the order stays.
+   */
+  markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void>;
+
+  /** Whether {@link markSentToChosenShop} ever ran for the order. */
+  wasSentToChosenShop(internalOrderId: string): Promise<boolean>;
+
+  /**
    * #3485 — one keyset page of order ids held with one of `reasons`, for
    * `fulfillment.work.rerouteSweep`. See the repository port for why the page is
    * keyed on `internalOrderId`.
