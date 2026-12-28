@@ -78,7 +78,11 @@ import {
   type FirmScope,
 } from '@openlinker/core/firms';
 import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
-import { chooseOrderShop, type OrderShopChoice } from '../../domain/types/order-shop-choice.types';
+import {
+  chooseOrderShop,
+  isOrderShop,
+  type OrderShopChoice,
+} from '../../domain/types/order-shop-choice.types';
 import { deriveDestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { OrderCreateContendedException } from '../../domain/exceptions/order-create-contended.exception';
 import { ORDER_CREATE_LOCK_TTL_MS, orderCreateLockKey } from './order-create-lock';
@@ -1434,13 +1438,11 @@ export class OrderSyncService implements IOrderSyncService {
     if (!source) return { kind: 'every-shop' };
     let isShop = false;
     if (source.enabledCapabilities.includes('ProductMaster')) {
-      // Asked of the adapter, not of what is switched on: a shop whose orders
-      // import was turned off is still a shop, and Amazon never is one.
       const { supportedCapabilities } = await this.integrationsService.resolveAdapterMetadata({
         platformType: source.platformType,
         ...(source.adapterKey ? { adapterKey: source.adapterKey } : {}),
       });
-      isShop = supportedCapabilities.includes('OrderProcessorManager');
+      isShop = isOrderShop(source.enabledCapabilities, supportedCapabilities);
     }
     return chooseOrderShop({ connectionId: source.id, config: source.config, isShop });
   }

@@ -93,6 +93,10 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     private readonly firmScope: IFirmScopeService,
   ) {}
 
+  getRulesOf(sourceConnectionIds: readonly string[]): Promise<FulfillmentRoutingRule[]> {
+    return this.repository.findBySourceConnectionIds(sourceConnectionIds);
+  }
+
   async getRules(sourceConnectionId: string): Promise<FulfillmentRoutingRule[]> {
     // Validate existence (throws ConnectionNotFoundException → 404 on unknown),
     // but NOT active status — an operator can still read the routing config of a
@@ -192,7 +196,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   }
 
   /**
-   * Batched counterpart to {@link resolve} (#1791): each source's rules, the
+   * Batched counterpart to {@link resolve} (#1791): the rules, the
    * firms and the active connections are read once for the whole page. Returns
    * resolutions in the same order as `queries`, one-to-one.
    *
@@ -211,12 +215,11 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     ];
     if (connectionIds.length === 0) return queries.map(() => this.defaultResolution());
 
-    const [ruleSets, active, scopes] = await Promise.all([
-      Promise.all(connectionIds.map((id) => this.repository.findBySourceConnectionId(id))),
+    const [rules, active, scopes] = await Promise.all([
+      this.repository.findBySourceConnectionIds(connectionIds),
       this.loadActiveConnections(),
       this.firmScope.forConnections(connectionIds),
     ]);
-    const rulesByConnection = new Map(connectionIds.map((id, i) => [id, ruleSets[i]]));
 
     return queries.map((query) => {
       const { sourceConnectionId, sourceDeliveryMethodId, deliveryKind } = query;
@@ -224,9 +227,11 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       const rule =
         sourceDeliveryMethodId === null
           ? undefined
-          : rulesByConnection
-              .get(sourceConnectionId)
-              ?.find((r) => r.sourceDeliveryMethodId === sourceDeliveryMethodId);
+          : rules.find(
+              (r) =>
+                r.sourceConnectionId === sourceConnectionId &&
+                r.sourceDeliveryMethodId === sourceDeliveryMethodId,
+            );
       if (rule) return this.toResolution(rule, active, scope);
 
       const chosen = deliveryKind && readServiceChoices(scope?.source?.config)[deliveryKind];

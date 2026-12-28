@@ -12,6 +12,8 @@ import { SalesDocumentsModule } from '@openlinker/core/sales-documents';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { ConnectionFirmService } from './application/connection-firm.service';
 import { CONNECTION_FIRM_SERVICE_TOKEN } from './application/connection-firm.service.interface';
+import { FirmsOverviewService } from './application/firms-overview.service';
+import { FIRMS_OVERVIEW_SERVICE_TOKEN } from './application/firms-overview.service.interface';
 import { ConnectionFirmsController } from './http/connection-firms.controller';
 import { FirmsController } from './http/firms.controller';
 
@@ -25,6 +27,9 @@ import { FirmsController } from './http/firms.controller';
     SalesDocumentsModule,
   ],
   controllers: [FirmsController, ConnectionFirmsController],
-  providers: [{ provide: CONNECTION_FIRM_SERVICE_TOKEN, useClass: ConnectionFirmService }],
+  providers: [
+    { provide: CONNECTION_FIRM_SERVICE_TOKEN, useClass: ConnectionFirmService },
+    { provide: FIRMS_OVERVIEW_SERVICE_TOKEN, useClass: FirmsOverviewService },
+  ],
 })
 export class FirmsApiModule {}

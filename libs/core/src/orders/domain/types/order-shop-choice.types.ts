@@ -26,6 +26,20 @@ export interface OrderShopAccount {
   readonly isShop: boolean;
 }
 
+/**
+ * Asked of the adapter, not of what is switched on: a shop whose orders import
+ * was turned off is still a shop, and Amazon never is one.
+ */
+export function isOrderShop(
+  enabledCapabilities: readonly string[],
+  supportedCapabilities: readonly string[]
+): boolean {
+  return (
+    enabledCapabilities.includes('ProductMaster') &&
+    supportedCapabilities.includes('OrderProcessorManager')
+  );
+}
+
 export type OrderShopChoice =
   /** Nothing chosen: every shop. */
   | { readonly kind: 'every-shop' }

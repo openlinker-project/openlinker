@@ -161,6 +161,7 @@ describe('OrdersController', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findInternalIdsByOrderNumber: jest.fn(),
+      findActivityByConnection: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
       findSalesDocumentOrderCheckPage: jest.fn(),
@@ -283,6 +284,7 @@ describe('OrdersController', () => {
 
     const mockFulfillmentRouting: jest.Mocked<IFulfillmentRoutingService> = {
       getRules: jest.fn(),
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),

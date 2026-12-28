@@ -1,0 +1,348 @@
+/**
+ * Firms Overview Service
+ *
+ * What the connections page draws (ADR-093). The shop and the carriers come
+ * from the functions that route real orders and labels, so the page cannot show
+ * a way the system does not take.
+ *
+ * @module apps/api/src/firms/application
+ * @implements {IFirmsOverviewService}
+ */
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  FIRM_SCOPE_SERVICE_TOKEN,
+  FIRMS_SERVICE_TOKEN,
+  IFirmScopeService,
+  IFirmsService,
+  INSTALL_WIDE_PLATFORM_TYPE,
+  type FirmScope,
+} from '@openlinker/core/firms';
+import {
+  CONNECTION_PORT_TOKEN,
+  ConnectionPort,
+  NO_SERVICE,
+  readServiceChoices,
+  type Connection,
+} from '@openlinker/core/identifier-mapping';
+import {
+  IIntegrationsService,
+  INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
+  INTEGRATIONS_SERVICE_TOKEN,
+  OAuthCompletionRegistryService,
+  type AdapterMetadata,
+} from '@openlinker/core/integrations';
+import {
+  FULFILLMENT_ROUTING_SERVICE_TOKEN,
+  IFulfillmentRoutingService,
+  type FulfillmentRoutingResolution,
+} from '@openlinker/core/mappings';
+import {
+  chooseOrderShop,
+  IOrderRecordService,
+  isOrderShop,
+  ORDER_RECORD_SERVICE_TOKEN,
+  type DeliveryKind,
+} from '@openlinker/core/orders';
+import {
+  DEFAULT_BATCH_TIME_ZONE,
+  ISalesDocumentRulesService,
+  SALES_DOCUMENT_RULES_SERVICE_TOKEN,
+} from '@openlinker/core/sales-documents';
+import { Logger } from '@openlinker/shared/logging';
+import type {
+  AccountWay,
+  ConnectionTrouble,
+  FirmsOverview,
+  IFirmsOverviewService,
+  OverviewConnection,
+  Serving,
+} from './firms-overview.service.interface';
+
+const UNKNOWN: Serving = { connectionId: null, by: 'unknown' };
+const NOT_CHOSEN: Serving = { connectionId: null, by: 'not-chosen' };
+const NOBODY: Serving = { connectionId: null, by: 'nobody' };
+
+interface Shipping {
+  readonly locker: FulfillmentRoutingResolution;
+  readonly courier: FulfillmentRoutingResolution;
+  /** Carriers and shops its detailed rules name. */
+  readonly ruled: ReadonlySet<string>;
+}
+
+/** One rule or country setting that names an issuer. */
+interface Issuing {
+  readonly documentKind: string;
+  readonly connectionId: string;
+  readonly isRule: boolean;
+  reaches(accountId: string): boolean;
+}
+
+const has = (connection: Connection, capability: string): boolean =>
+  connection.enabledCapabilities.includes(capability);
+
+@Injectable()
+export class FirmsOverviewService implements IFirmsOverviewService {
+  private readonly logger = new Logger(FirmsOverviewService.name);
+
+  constructor(
+    @Inject(FIRMS_SERVICE_TOKEN)
+    private readonly firms: IFirmsService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort,
+    @Inject(INTEGRATIONS_SERVICE_TOKEN)
+    private readonly integrations: IIntegrationsService,
+    @Inject(INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN)
+    private readonly logins: OAuthCompletionRegistryService,
+    @Inject(FULFILLMENT_ROUTING_SERVICE_TOKEN)
+    private readonly routing: IFulfillmentRoutingService,
+    @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
+    private readonly documentRules: ISalesDocumentRulesService,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN)
+    private readonly orders: IOrderRecordService
+  ) {}
+
+  async read(): Promise<FirmsOverview> {
+    const [firms, shares, listed] = await Promise.all([
+      this.firms.list(),
+      this.firms.listShares(),
+      this.connections.list(),
+    ]);
+    const connections = listed.filter((c) => c.platformType !== INSTALL_WIDE_PLATFORM_TYPE);
+    const accountIds = connections.filter((c) => has(c, 'OrderSource')).map(({ id }) => id);
+
+    const [scopes, adapters, activity, shipping, issuing] = await Promise.all([
+      this.firmScope.forConnections(accountIds),
+      this.readAdapters(connections),
+      this.orUnknown('orders', this.orders.getActivityByConnection(DEFAULT_BATCH_TIME_ZONE)),
+      this.orUnknown('shipping', this.readShipping(accountIds)),
+      this.orUnknown('documents', this.readIssuing()),
+    ]);
+
+    return {
+      firms,
+      connections: connections.map((connection): OverviewConnection => {
+        const sharedWithFirmIds = shares
+          .filter((share) => share.connectionId === connection.id)
+          .map(({ firmId }) => firmId);
+        const scope = scopes.get(connection.id);
+        const adapter = adapters.get(connection.id);
+        const orders = activity?.get(connection.id);
+        return {
+          connection,
+          sharedWithFirmIds,
+          ordersToday: activity ? (orders?.today ?? 0) : null,
+          lastOrderAt: orders?.lastOrderAt ?? null,
+          way: scope
+            ? {
+                shop: this.shopOf(connection, adapter, scope, connections),
+                ...this.carriersOf(connection, adapter, shipping?.get(connection.id)),
+                ...this.issuersOf(connection, scope, connections, issuing),
+                rules: {
+                  shipping: (shipping?.get(connection.id)?.ruled.size ?? 0) > 0,
+                  documents: (issuing ?? []).some((x) => x.isRule && x.reaches(connection.id)),
+                },
+              }
+            : null,
+          trouble: this.troubleOf(connection, adapter, firms.length > 1, sharedWithFirmIds),
+        };
+      }),
+    };
+  }
+
+  private shopOf(
+    account: Connection,
+    adapter: AdapterMetadata | undefined,
+    scope: FirmScope,
+    all: readonly Connection[]
+  ): Serving {
+    const isShop = isOrderShop(account.enabledCapabilities, adapter?.supportedCapabilities ?? []);
+    const choice = chooseOrderShop({ connectionId: account.id, config: account.config, isShop });
+    if (choice.kind === 'named') return { connectionId: choice.connectionId, by: 'choice' };
+    if (choice.kind === 'nowhere') {
+      return choice.reason === 'account-without-shop' ? NOBODY : { connectionId: null, by: 'shop' };
+    }
+    const shops = all.filter(
+      (c) =>
+        c.id !== account.id &&
+        c.status === 'active' &&
+        has(c, 'OrderProcessorManager') &&
+        scope.allows(c)
+    );
+    return shops.length === 1 ? { connectionId: shops[0].id, by: 'only-option' } : NOT_CHOSEN;
+  }
+
+  private carriersOf(
+    account: Connection,
+    adapter: AdapterMetadata | undefined,
+    shipping: Shipping | undefined
+  ): Pick<AccountWay, DeliveryKind> {
+    const carrierOf = (kind: DeliveryKind): Serving => {
+      // The same condition the choice itself is checked with.
+      if (adapter?.carrierChoice !== true) {
+        return {
+          connectionId: null,
+          by: has(account, 'ProductMaster') && !has(account, 'OfferManager') ? 'shop' : 'marketplace',
+        };
+      }
+      if (!shipping) return UNKNOWN;
+      const { processorKind, processorConnectionId } = shipping[kind];
+      if (processorKind === 'source_brokered') {
+        return { connectionId: account.id, by: 'marketplace' };
+      }
+      if (processorKind === 'ol_managed_carrier') {
+        return { connectionId: processorConnectionId, by: 'choice' };
+      }
+      if (readServiceChoices(account.config)[kind] === NO_SERVICE) return NOBODY;
+      return this.ruledBy(shipping.ruled);
+    };
+    return { locker: carrierOf('locker'), courier: carrierOf('courier') };
+  }
+
+  private issuersOf(
+    account: Connection,
+    scope: FirmScope,
+    all: readonly Connection[],
+    issuing: readonly Issuing[] | undefined
+  ): Pick<AccountWay, 'invoice' | 'receipt'> {
+    const chosen = readServiceChoices(account.config);
+    const issuerOf = (choice: string | undefined, documentKind: string): Serving => {
+      if (choice === NO_SERVICE) return NOBODY;
+      if (choice !== undefined) return { connectionId: choice, by: 'choice' };
+      if (!issuing) return UNKNOWN;
+      return this.ruledBy(
+        new Set(
+          issuing
+            .filter((x) => x.documentKind === documentKind && x.reaches(account.id))
+            .map(({ connectionId }) => connectionId)
+            .filter((id) => all.some((c) => c.id === id && scope.allows(c)))
+        )
+      );
+    };
+    return {
+      invoice: issuerOf(chosen.invoice, 'invoice'),
+      receipt: issuerOf(chosen.receipt, 'fiscal-receipt'),
+    };
+  }
+
+  private ruledBy(connectionIds: ReadonlySet<string>): Serving {
+    if (connectionIds.size === 0) return NOT_CHOSEN;
+    const [only] = connectionIds;
+    return { connectionId: connectionIds.size === 1 ? only : null, by: 'rules' };
+  }
+
+  private troubleOf(
+    connection: Connection,
+    adapter: AdapterMetadata | undefined,
+    severalFirms: boolean,
+    sharedWithFirmIds: readonly string[]
+  ): ConnectionTrouble | null {
+    const { status, firmId } = connection;
+    const effects: ConnectionTrouble['effects'][number][] = [];
+    if (has(connection, 'OrderSource')) effects.push('orders-not-fetched');
+    if (has(connection, 'OfferManager')) effects.push('offers-not-updated');
+    if (has(connection, 'ShippingProviderManager') && !has(connection, 'OrderSource')) {
+      effects.push('labels-not-printed');
+    }
+    if (has(connection, 'Invoicing') || has(connection, 'Fiscalization')) {
+      effects.push('documents-not-issued');
+    }
+    const firmIds = [...(firmId ? [firmId] : []), ...sharedWithFirmIds];
+    if (status === 'needs_reauth' || status === 'error') {
+      const signsIn = adapter !== undefined && this.logins.has(adapter.adapterKey);
+      return { kind: signsIn ? 'login' : 'key', effects, firmIds };
+    }
+    if (severalFirms && !firmId && status === 'active') return { kind: 'no-firm', effects, firmIds };
+    return null;
+  }
+
+  private async readAdapters(
+    connections: readonly Connection[]
+  ): Promise<ReadonlyMap<string, AdapterMetadata>> {
+    const found = await Promise.all(
+      connections.map(async ({ id, platformType, adapterKey }) => {
+        try {
+          return [[id, await this.integrations.resolveAdapterMetadata({ platformType, adapterKey })]] as const;
+        } catch {
+          // Its plugin is not in this build. The connection is still listed.
+          return [];
+        }
+      })
+    );
+    return new Map(found.flat());
+  }
+
+  private async readShipping(accountIds: readonly string[]): Promise<ReadonlyMap<string, Shipping>> {
+    const resolve = (deliveryKind: DeliveryKind): Promise<FulfillmentRoutingResolution[]> =>
+      this.routing.resolveBatch(
+        accountIds.map((sourceConnectionId) => ({
+          sourceConnectionId,
+          sourceDeliveryMethodId: null,
+          deliveryKind,
+        }))
+      );
+    const [lockers, couriers, rules] = await Promise.all([
+      resolve('locker'),
+      resolve('courier'),
+      this.routing.getRulesOf(accountIds),
+    ]);
+    return new Map(
+      accountIds.map((id, index) => [
+        id,
+        {
+          locker: lockers[index],
+          courier: couriers[index],
+          ruled: new Set(
+            rules
+              .filter((rule) => rule.sourceConnectionId === id)
+              .map((rule) => rule.processorConnectionId)
+          ),
+        },
+      ])
+    );
+  }
+
+  private async readIssuing(): Promise<readonly Issuing[]> {
+    const countries = await this.documentRules.listConfiguredCountries();
+    const perCountry = await Promise.all(
+      countries.map(async ({ country }): Promise<Issuing[]> => {
+        const [rules, defaults] = await Promise.all([
+          this.documentRules.listRules(country),
+          this.documentRules.listCountryDefaults(country),
+        ]);
+        return [
+          ...rules
+            .filter(({ status }) => status === 'active')
+            .map(({ documentKind, connectionId, conditions }) => ({
+              documentKind,
+              connectionId,
+              isRule: true,
+              reaches: (accountId: string): boolean =>
+                conditions.every(
+                  (condition) =>
+                    condition.field !== 'sourceConnection' ||
+                    condition.values.includes(accountId) === (condition.op === 'in')
+                ),
+            })),
+          ...defaults.flatMap(({ documentKind, connectionId }) =>
+            documentKind && connectionId
+              ? [{ documentKind, connectionId, isRule: false, reaches: (): boolean => true }]
+              : []
+          ),
+        ];
+      })
+    );
+    return perCountry.flat();
+  }
+
+  /** One part that cannot be read is shown as unknown and does not take the page with it. */
+  private async orUnknown<T>(part: string, read: Promise<T>): Promise<T | undefined> {
+    try {
+      return await read;
+    } catch (error) {
+      this.logger.error(`Firms overview: could not read ${part}`, (error as Error).stack);
+      return undefined;
+    }
+  }
+}

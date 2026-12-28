@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/orders/domain/ports
  */
+import type { OrderActivity } from '../types/order-activity.types';
 import type {
   BuyerDataAgeHistogramRows,
   BuyerDataRetentionCounts,
@@ -165,6 +166,9 @@ export interface OrderRecordRepositoryPort {
    * cancelled orders.
    */
   findEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
+
+  /** Orders placed today and the time of the last one. An account without orders is absent. */
+  findActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>>;
 
   /**
    * The native payment identifiers a connection's orders carried since `since`
