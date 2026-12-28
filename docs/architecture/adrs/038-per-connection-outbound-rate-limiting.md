@@ -294,9 +294,11 @@ IP was blocked by a Shoper store for several hours.
 
 **Decision.**
 
-1. On a `429`/`503` with a missing or unparseable `Retry-After`, the transport pauses the bucket itself
-   through `noteRetryAfter`: 30 s, doubling per consecutive throttle, at most 15 min. The first answer
-   with another status resets the streak. A header the remote sends always wins. Each pause is logged as
+1. On a `429`/`503` without a usable `Retry-After`, the transport pauses the bucket itself through
+   `noteRetryAfter`: 30 s, doubling per consecutive throttle, at most 15 min. A header is not usable when
+   it is missing or unparseable, or when it names no wait: zero, a date that has passed, or a value that
+   is not finite. The limiter ignores a delay of zero, so such a header would pause nothing. The first
+   answer with another status resets the streak. A usable header always wins. Each pause is logged as
    `outbound_throttled_without_retry_after bucket=... status=... streak=... pauseMs=...`.
 2. Only a request sent after the last counted throttle counts. A burst of parallel requests that all
    draw a `429` is one throttle, not five, and a late success of an earlier request does not reset the

@@ -6,7 +6,7 @@
  * in a `finally`. A `429`/`503` response's `Retry-After` header feeds back
  * into the limiter's pacing — this is a pass-through wrapper, not a retry
  * engine, so the response itself is returned to the caller unmodified. When
- * the header is missing or unparseable the bucket pauses for a doubling
+ * the header is missing or unusable the bucket pauses for a doubling
  * interval instead ({@link ThrottleStreak}, #4608): Shoper and common WAF/CDN
  * limits send no header, and requests that keep coming can prolong the block.
  *
@@ -84,22 +84,18 @@ function dividePolicy(policy: ConnectionRateLimit, replicas: number): Connection
   };
 }
 
-/** Seconds (`Retry-After: 5`) or an HTTP-date. Returns null if unparseable. */
+/**
+ * Seconds (`Retry-After: 5`) or an HTTP-date. Returns null when the header names
+ * no wait: missing, unparseable, zero, a date that has passed, or not finite.
+ * The limiter ignores a delay of zero, so such a header would pause nothing.
+ */
 function parseRetryAfterMs(header: string | null): number | null {
   const trimmed = header?.trim();
   if (!trimmed) return null;
 
   const asSeconds = Number(trimmed);
-  if (!Number.isNaN(asSeconds)) {
-    return Math.max(0, asSeconds * 1000);
-  }
-
-  const asDate = Date.parse(trimmed);
-  if (!Number.isNaN(asDate)) {
-    return Math.max(0, asDate - Date.now());
-  }
-
-  return null;
+  const delayMs = Number.isNaN(asSeconds) ? Date.parse(trimmed) - Date.now() : asSeconds * 1000;
+  return Number.isFinite(delayMs) && delayMs > 0 ? delayMs : null;
 }
 
 /**

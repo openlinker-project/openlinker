@@ -202,6 +202,75 @@ describe('HttpTransportFactory', () => {
       expect(pauses).toEqual([30 * SECOND]);
     });
 
+    describe('and the header names an HTTP-date', () => {
+      beforeEach(() => {
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 28, 12, 0, 0) });
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('should pause until that date when it lies ahead', async () => {
+        const { registry: recording, pauses } = recordingRegistry();
+        const fetchImpl = answering(
+          answer(429, { 'Retry-After': 'Mon, 28 Dec 2026 12:00:45 GMT' })
+        );
+        const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+        await factory.forConnection(connection)('https://shop');
+
+        expect(pauses).toEqual([45 * SECOND]);
+      });
+
+      it('should pause on its own when the date has passed', async () => {
+        const { registry: recording, pauses } = recordingRegistry();
+        const fetchImpl = answering(
+          answer(429, { 'Retry-After': 'Mon, 28 Dec 2026 11:59:00 GMT' })
+        );
+        const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+
+        await factory.forConnection(connection)('https://shop');
+
+        expect(pauses).toEqual([30 * SECOND]);
+      });
+    });
+
+    it.each(['0', '-5', 'Infinity'])(
+      'should pause on its own and grow the streak when the header is %s',
+      async (header) => {
+        const { registry: recording, pauses } = recordingRegistry();
+        const fetchImpl = answering(
+          answer(429, { 'Retry-After': header }),
+          answer(429, { 'Retry-After': header })
+        );
+        const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+        const boundFetch = factory.forConnection(connection);
+
+        await boundFetch('https://shop');
+        await boundFetch('https://shop');
+
+        expect(pauses).toEqual([30 * SECOND, 1 * MINUTE]);
+      }
+    );
+
+    it('should keep the streak when a request in between fails without an answer', async () => {
+      const { registry: recording, pauses } = recordingRegistry();
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValueOnce(answer(429))
+        .mockRejectedValueOnce(new Error('ECONNRESET'))
+        .mockResolvedValueOnce(answer(429));
+      const factory = new HttpTransportFactory({ registry: recording, fetchImpl });
+      const boundFetch = factory.forConnection(connection);
+
+      await boundFetch('https://shop');
+      await expect(boundFetch('https://shop')).rejects.toThrow('ECONNRESET');
+      await boundFetch('https://shop');
+
+      expect(pauses).toEqual([30 * SECOND, 1 * MINUTE]);
+    });
+
     it('should double the pause up to 15 min when the remote keeps throttling', async () => {
       const { registry: recording, pauses } = recordingRegistry();
       const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(answer(429)));
