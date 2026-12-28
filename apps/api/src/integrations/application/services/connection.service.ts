@@ -1664,7 +1664,7 @@ export class ConnectionService implements IConnectionService {
   }
 
   async create(payload: ConnectionCreateInput): Promise<Connection> {
-    const { credentials, credentialsRef, orderSyncStart, ...rest } = payload;
+    const { credentials, credentialsRef, orderSyncStart, setupItemId, ...rest } = payload;
 
     // Supplying BOTH is contradictory input at every setting, including for a
     // credential-less adapter (#2405): the `if (credentials)` branch below
@@ -1867,6 +1867,16 @@ export class ConnectionService implements IConnectionService {
       }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
+      if (setupItemId !== undefined && firmId !== null) {
+        try {
+          await this.firms.completeSetupItem(firmId, setupItemId, connection.id);
+        } catch (error) {
+          // The connection exists; failing the request would invite a second one.
+          this.logger.warn(
+            `Could not close setup item ${setupItemId} of firm ${firmId}: ${(error as Error).message}`
+          );
+        }
+      }
       return connection;
     } catch (error) {
       this.logger.error(`Failed to create connection: ${rest.name}`, error);

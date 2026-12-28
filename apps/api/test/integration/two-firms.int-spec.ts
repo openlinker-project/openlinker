@@ -96,7 +96,13 @@ describe('Two firms in one install', () => {
     });
     expect(await accounts.issuers()).toEqual([]);
 
-    await firms.assignConnection(channel.id, firmA);
+    const http = harness.getHttp();
+    const token = await loginAsAdmin(http, harness.getDataSource());
+    await http
+      .put(`/v1/connections/${channel.id}/firm`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ firmId: firmA })
+      .expect(204);
     expect(await accounts.placeOrder(channel)).toEqual(['shop A']);
     expect(await accounts.payOrder(channel)).toMatchObject({ kind: 'none' });
     expect(await accounts.issuers()).toEqual(['issuer A']);
@@ -139,6 +145,40 @@ describe('Two firms in one install', () => {
       params: { connectionName: 'channel A', otherConnectionName: 'shop B' },
     });
     await link(shopA).expect(200);
+  });
+
+  it('should refuse to move a connection away from what it is linked to', async () => {
+    const http = harness.getHttp();
+    const token = await loginAsAdmin(http, harness.getDataSource());
+    const move = (connection: ConnectionOrmEntity, firmId: string) =>
+      http
+        .put(`/v1/connections/${connection.id}/firm`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ firmId });
+    const [shopA] = await both('shop');
+    const channelA = await accounts.add('channel', 'channel A', {
+      firmId: firmA,
+      config: { masterCatalogConnectionId: shopA.id },
+    });
+    for (const moved of [shopA, channelA]) {
+      const refused = await move(moved, firmB).expect(409);
+      expect(refused.body).toMatchObject({ code: 'CONNECTIONS_OF_DIFFERENT_FIRMS' });
+    }
+
+    const [carrierA] = await both('carrier');
+    const free = await accounts.add('channel', 'free', { firmId: firmA });
+    await harness.getDataSource().query(
+      `INSERT INTO fulfillment_routing_rules (source_connection_id, source_delivery_method_id, processor_kind, processor_connection_id)
+       VALUES ($1, 'm', 'ol_managed_carrier', $2)`,
+      [free.id, carrierA.id]
+    );
+    await move(free, firmB).expect(409);
+    await move(carrierA, firmB).expect(409);
+    await http
+      .put(`/v1/connections/${carrierA.id}/firm-shares/${firmB}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+    await move(free, firmB).expect(204);
   });
 
   it('should refuse a document rule that joins two firms', async () => {

@@ -58,11 +58,25 @@ export class FirmsService implements IFirmsService {
   }
 
   async update(firmId: string, input: FirmUpdateInput): Promise<Firm> {
-    await this.get(firmId);
-    return this.firms.update(
-      firmId,
-      input.name === undefined ? input : { ...input, name: this.readName(input.name) }
-    );
+    const stored = await this.get(firmId);
+    // A tab that was open during a login saves a plan without the connection the
+    // login made. Taking it as it is would ask for the same account again.
+    const made = new Map(stored.setupPlan?.items.map((item) => [item.id, item.connectionId]));
+    return this.firms.update(firmId, {
+      ...input,
+      ...(input.name === undefined ? {} : { name: this.readName(input.name) }),
+      ...(input.setupPlan
+        ? {
+            setupPlan: {
+              ...input.setupPlan,
+              items: input.setupPlan.items.map((item) => {
+                const connectionId = item.connectionId ?? made.get(item.id);
+                return connectionId === undefined ? item : { ...item, connectionId };
+              }),
+            },
+          }
+        : {}),
+    });
   }
 
   async delete(firmId: string): Promise<void> {
