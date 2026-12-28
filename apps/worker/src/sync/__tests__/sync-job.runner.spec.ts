@@ -977,7 +977,7 @@ describe('SyncJobRunner', () => {
 
       expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
         job.id,
-        expect.stringContaining('Request cancelled while queued for a rate-limit slot'),
+        expect.stringContaining('Request ended while queued for a rate-limit slot'),
         expect.any(Date),
         { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 30_000 }
       );

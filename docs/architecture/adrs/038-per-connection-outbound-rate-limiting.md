@@ -306,5 +306,8 @@ IP was blocked by a Shoper store for several hours.
 4. The pause is longer than the request timeout of most plugin clients (15-30 s), so a queued request
    often ends with `RateLimitAbortedError`. That request was never sent. A plugin client must rethrow it
    unwrapped (`isRateLimitWaitError`), never as a network failure or an ambiguous write, because an
-   ambiguous write is terminal for its job. The worker requeues such a job after 30 s without a retry
-   attempt, inside the bounded deferral budget (#2613).
+   ambiguous write is terminal for its job. `RetryClassifierRegistryService` answers a 30 s deferral for
+   such an error, also when it is wrapped in a `cause` chain and no plugin classifier answers. The worker
+   then requeues the job without a retry attempt, inside the bounded deferral budget (#2613). Order sync
+   asks the same registry, so an order create that never left the queue is deferred and not marked
+   `failed`. A non-retryable answer from a classifier wins.

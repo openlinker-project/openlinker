@@ -20,6 +20,7 @@ export {
   RateLimitTimeoutError,
   RateLimitAbortedError,
   isRateLimitWaitError,
+  findRateLimitWaitError,
 } from './rate-limiter.errors';
 export type { RateLimiterPort } from './rate-limiter.port';
 export { RateLimiter, MAX_TOTAL_WAIT_MS } from './rate-limiter';

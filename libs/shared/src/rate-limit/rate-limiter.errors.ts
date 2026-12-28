@@ -34,3 +34,27 @@ export function isRateLimitWaitError(
 ): error is RateLimitTimeoutError | RateLimitAbortedError {
   return error instanceof RateLimitTimeoutError || error instanceof RateLimitAbortedError;
 }
+
+const MAX_CAUSE_DEPTH = 5;
+
+/**
+ * The rate-limit wait error in this error or its `cause` chain, or null.
+ *
+ * It says why the failure happened, not that nothing was sent: a wrapper may
+ * cover several requests, and an earlier one may have reached the remote.
+ */
+export function findRateLimitWaitError(
+  error: unknown
+): RateLimitTimeoutError | RateLimitAbortedError | null {
+  let current: unknown = error;
+  for (let depth = 0; depth <= MAX_CAUSE_DEPTH; depth += 1) {
+    if (isRateLimitWaitError(current)) {
+      return current;
+    }
+    if (!(current instanceof Error)) {
+      return null;
+    }
+    current = current.cause;
+  }
+  return null;
+}
