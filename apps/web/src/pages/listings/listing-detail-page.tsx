@@ -113,7 +113,7 @@ export function ListingDetailPage(): ReactElement {
   // that is not a listing, because `/listings/<id>` hit a sibling API route such as
   // `/listings/price-changes` (#4619).
   const isNotFound = query.error
-    ? query.error instanceof ApiError && [400, 404].includes(query.error.status)
+    ? query.error instanceof ApiError && (query.error.isNotFound() || query.error.status === 400)
     : !query.data?.connectionId;
 
   if (isNotFound) {

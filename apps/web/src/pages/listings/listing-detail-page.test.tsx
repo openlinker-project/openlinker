@@ -56,6 +56,7 @@ describe('ListingDetailPage', () => {
       renderAt('price-changes', vi.fn().mockResolvedValue({ items: [], total: 0 }));
 
       expect(await screen.findByText('Offer mapping not found')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /listings/i })).toHaveAttribute('href', '/listings');
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     });
 
