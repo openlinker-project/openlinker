@@ -156,6 +156,8 @@ export interface Shipment {
    * reported; absent on an older API.
    */
   providerFieldErrors?: Record<string, string[]> | null;
+  /** What the carrier refused, in one line. Null for a viewer. */
+  refusalText?: string | null;
   /**
    * Actual carrier-of-record (#769) — distinct from the dispatcher
    * (`connectionId.platformType`). Lowercase-kebab canonical form (see

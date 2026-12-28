@@ -21,7 +21,7 @@ import {
 } from '@openlinker/core/orders/testing';
 import type { DisplayStatusFixture } from '@openlinker/core/orders/testing';
 
-import { toParcelFacts } from './parcel-facts';
+import { carrierRefusalText, toParcelFacts } from './parcel-facts';
 
 const MINUTE = 60_000;
 
@@ -55,6 +55,7 @@ function read(fixture: DisplayStatusFixture) {
       direction: p.direction ?? 'outbound',
       providerCode: p.providerCode ?? null,
       errorMessage: p.errorMessage ?? null,
+      providerFieldErrors: null,
       supersededAt: p.superseded ? NOW : null,
       labelReason: p.secondParcel ? 'second-parcel' : p.replaces !== undefined ? 'replacement' : null,
       replacesShipmentId: p.replaces !== undefined ? `ol_shipment_${p.replaces}` : null,
@@ -126,5 +127,18 @@ describe('delivery deadline', () => {
   it.each([undefined, {}, { to: 'soon' }, { to: '2026-02-31' }])('should drop %j', (window) => {
     expect(normalizeDeliveryTime(window)).toBeUndefined();
     expect(readDeliverBy(undefined)).toBeNull();
+  });
+});
+
+// The three bodies the InPost sandbox really answers with.
+describe('carrierRefusalText', () => {
+  const generic = 'There are some validation errors. Check details object for more info.';
+
+  it.each([
+    ['a refused phone', { phone: ['invalid'] }, 'receiver.phone: invalid'],
+    ['an unknown locker', { target_point: ['does_not_exist'] }, 'target_point: does_not_exist'],
+    ['no field named', null, generic],
+  ])('should say what was refused: %s', (_name, providerFieldErrors, expected) => {
+    expect(carrierRefusalText({ errorMessage: generic, providerFieldErrors })).toBe(expected);
   });
 });

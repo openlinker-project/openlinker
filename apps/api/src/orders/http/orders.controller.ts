@@ -158,6 +158,7 @@ import {
 import type { OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import {
   SHIPMENT_QUERY_SERVICE_TOKEN,
+  carrierRefusalText,
   toParcelFacts,
   type IShipmentQueryService,
   type Shipment,
@@ -1727,7 +1728,7 @@ export class OrdersController {
           carrier: shipment.carrier,
           dispatchedAt: shipment.dispatchedAt?.toISOString() ?? null,
           deliverBy: context.deliverBy?.toISOString() ?? null,
-          errorMessage: shipment.errorMessage,
+          errorMessage: carrierRefusalText(shipment),
         }
       : null;
   }

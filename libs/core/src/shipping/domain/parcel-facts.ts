@@ -15,6 +15,22 @@ import {
   TrackingExceptionValues,
 } from './types/tracking-snapshot.types';
 
+/** InPost names the refused field without its parent. The sender comes from the connection, so these are the buyer's. */
+const RECIPIENT_FIELDS: ReadonlySet<string> = new Set(['phone', 'email', 'post_code', 'address']);
+
+/**
+ * What the carrier refused, in one line: `field: reason` when it named a field,
+ * since the message beside it then only says "there are validation errors".
+ */
+export function carrierRefusalText(
+  shipment: Pick<Shipment, 'errorMessage' | 'providerFieldErrors'>
+): string | null {
+  const [field, reasons] =
+    Object.entries(shipment.providerFieldErrors ?? {}).find(([, r]) => r.length > 0) ?? [];
+  if (field === undefined || reasons === undefined) return shipment.errorMessage;
+  return `${RECIPIENT_FIELDS.has(field) ? `receiver.${field}` : field}: ${reasons.join(', ')}`;
+}
+
 export function toParcelFacts(
   shipment: Pick<
     Shipment,
@@ -23,6 +39,7 @@ export function toParcelFacts(
     | 'direction'
     | 'providerCode'
     | 'errorMessage'
+    | 'providerFieldErrors'
     | 'supersededAt'
     | 'labelReason'
     | 'replacesShipmentId'
@@ -39,7 +56,7 @@ export function toParcelFacts(
       null,
     // A lost connection or an outage is not a refusal. No code at all is the same doubt.
     labelInDoubt: providerCode === null || deriveRetryabilityClass(providerCode) === 'transient',
-    errorMessage: shipment.errorMessage,
+    errorMessage: carrierRefusalText(shipment),
     superseded: shipment.supersededAt !== null,
     secondParcel: shipment.labelReason === 'second-parcel',
     replacesShipmentId: shipment.replacesShipmentId,

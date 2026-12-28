@@ -101,7 +101,13 @@ export function displayStatusQuote(
 ): string | null {
   if (reason === 'label-refused' || reason === 'label-refused-recipient') {
     const fields: Readonly<Record<string, string | undefined>> = copy.carrierFields;
-    return carrierText?.replace(/^([a-z_.]+)(?=:)/, (field) => fields[field] ?? field) ?? null;
+    const reasons: Readonly<Record<string, string | undefined>> = copy.carrierReasons;
+    // `field: reason` in the carrier's codes; a sentence of its own passes untouched.
+    return (
+      carrierText
+        ?.replace(/^([a-z_.]+)(?=:)/, (field) => fields[field] ?? field)
+        .replace(/(?<=: )[a-z_]+$/, (reason) => reasons[reason] ?? reason) ?? null
+    );
   }
   if (reason === 'copy-failed' || reason === 'copy-failed-sent') {
     return interpolate(copy.technical, { reason: syncError ?? copy.technicalUnknown });

@@ -143,7 +143,7 @@ function ShipmentStatusCell({ shipment }: { shipment: Shipment }): ReactElement 
   return (
     <DisplayStatusBadge
       status={shipment.displayStatus}
-      parcel={shipment}
+      parcel={{ ...shipment, errorMessage: shipment.refusalText ?? null }}
       orderId={shipment.orderId}
       from="shipments"
       extras={

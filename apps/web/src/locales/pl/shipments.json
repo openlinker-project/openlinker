@@ -438,7 +438,13 @@
       "receiver.address": "Adres odbiorcy",
       "receiver.address.post_code": "Kod pocztowy odbiorcy",
       "receiver.email": "E-mail odbiorcy",
-      "receiver.phone": "Telefon odbiorcy"
+      "receiver.phone": "Telefon odbiorcy",
+      "target_point": "Punkt odbioru"
+    },
+    "carrierReasons": {
+      "does_not_exist": "nie istnieje",
+      "invalid": "nieprawidłowa wartość",
+      "required": "brak wartości"
     },
     "facts": {
       "deliverBy": "Termin dostawy",

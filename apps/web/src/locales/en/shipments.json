@@ -424,7 +424,13 @@
       "receiver.address": "Recipient address",
       "receiver.address.post_code": "Recipient postcode",
       "receiver.email": "Recipient email",
-      "receiver.phone": "Recipient phone"
+      "receiver.phone": "Recipient phone",
+      "target_point": "Pickup point"
+    },
+    "carrierReasons": {
+      "does_not_exist": "does not exist",
+      "invalid": "invalid value",
+      "required": "missing"
     },
     "facts": {
       "deliverBy": "Deliver by",

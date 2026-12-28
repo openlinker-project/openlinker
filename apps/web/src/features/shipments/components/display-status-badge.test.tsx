@@ -14,6 +14,8 @@ import {
   type DisplayStatusKind,
   type DisplayStatusReason,
 } from '../api/display-status.types';
+import pl from '../../../locales/pl/shipments.json';
+import { displayStatusQuote, type DisplayStatusCopy } from '../lib/display-status-guide';
 import { DisplayStatusBadge, type DisplayStatusBadgeProps } from './display-status-badge';
 
 type Row = [DisplayStatusKind, DisplayStatusReason, string, string, string, string];
@@ -154,6 +156,14 @@ describe('DisplayStatusBadge', () => {
     cleanup();
     show({ kind: 'bad', reason: 'copy-failed' }, { syncError: 'timeout' });
     expect(await openPanel('bad')).toHaveTextContent('Szczegóły techniczne: timeout');
+  });
+
+  it.each([
+    ['receiver.phone: invalid', 'Telefon odbiorcy: nieprawidłowa wartość'],
+    ['target_point: does_not_exist', 'Punkt odbioru: nie istnieje'],
+    ['Punkt odbioru jest zajęty', 'Punkt odbioru jest zajęty'],
+  ])('should put the carrier codes of "%s" in plain words', (text, expected) => {
+    expect(displayStatusQuote('label-refused', pl.displayStatus as unknown as DisplayStatusCopy, text, null)).toBe(expected);
   });
 
   it('should come back to the shipments list when opened from it', async () => {

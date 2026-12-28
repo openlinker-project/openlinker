@@ -27,6 +27,7 @@ import {
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
+  carrierRefusalText,
   toParcelFacts,
  ShipmentDirection } from '@openlinker/core/shipping';
 import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
@@ -240,6 +241,14 @@ export class ShipmentResponseDto {
   })
   providerFieldErrors!: Record<string, string[]> | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'What the carrier refused, in one line: `field: reason` when it named a field, else `errorMessage`. Null for callers without `shipments:write`.',
+  })
+  refusalText!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 
@@ -360,6 +369,7 @@ export class ShipmentResponseDto {
     dto.providerCode = shipment.providerCode;
     // Carrier wording, so hidden from a reader exactly as `errorMessage` is.
     dto.providerFieldErrors = canWrite ? shipment.providerFieldErrors : null;
+    dto.refusalText = canWrite ? carrierRefusalText(shipment) : null;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
