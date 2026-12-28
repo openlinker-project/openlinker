@@ -160,6 +160,7 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     const resolution = await this.routing.resolve({
       sourceConnectionId: record.sourceConnectionId,
       sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+      deliveryKind: record.deliveryKind,
     });
 
     // `no-weight` — the weight decides what the carrier charges, so a mixed

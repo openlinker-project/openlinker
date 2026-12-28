@@ -179,6 +179,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'source-without-firm',
   // #4507: no rule matched and the country's last row holds on purpose.
   'country-set-to-hold',
+  // #4674: "we do not issue documents" was chosen for the account.
+  'account-without-documents',
 ] as const;
 export type SalesDocumentUnresolvedReasonValue =
   (typeof SalesDocumentUnresolvedReasonValues)[number];

@@ -297,9 +297,13 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
   }
 
   private async dispatchLocked(input: ShipmentDispatchInput): Promise<ShipmentDispatchResult> {
+    const order = await this.orders.getOrderRecord(input.orderId);
     const resolution = await this.routing.resolve({
       sourceConnectionId: input.sourceConnectionId,
       sourceDeliveryMethodId: input.sourceDeliveryMethodId,
+      // The order's own, never the caller's, so a label bought by hand and an
+      // automatic one go to the same carrier.
+      deliveryKind: order?.deliveryKind ?? null,
     });
 
     // Payment-status gate (#938): server-side enforcement of the FE Generate-label
@@ -313,7 +317,6 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // check, so an order that was dispatched while `paid` and later goes
     // `refunded` is refused (422) on a repeat call rather than returning the
     // existing shipment — intended.
-    const order = await this.orders.getOrderRecord(input.orderId);
     const paymentStatus = order?.paymentStatus;
     if (paymentStatus !== undefined && DISPATCH_BLOCKING.has(paymentStatus)) {
       // Audit signal: the FE already disables dispatch for blocked payment, so

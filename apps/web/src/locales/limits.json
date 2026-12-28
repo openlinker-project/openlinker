@@ -1607,6 +1607,7 @@
   "sales-documents:salesDocumentsPanel.table.status": 10,
   "sales-documents:salesDocumentsPanel.table.trigger": 12,
   "sales-documents:salesDocumentsTile.manage": 23,
+  "sales-documents:unresolvedReasons.account-without-documents.short": 30,
   "sales-documents:unresolvedReasons.ambiguous-connection-no-primary.short": 26,
   "sales-documents:unresolvedReasons.conflicting-rules-equal-priority.short": 28,
   "sales-documents:unresolvedReasons.country-set-to-hold.short": 30,

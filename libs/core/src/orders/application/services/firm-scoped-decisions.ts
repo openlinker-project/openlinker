@@ -8,8 +8,20 @@
  */
 import type { IFirmScopeService } from '@openlinker/core/firms';
 import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
-import { keepDocumentWithinFirm } from '@openlinker/core/invoicing';
-import type { SalesDocumentDecision } from '@openlinker/core/sales-documents';
+import { keepDocumentWithinFirm, withAccountIssuers } from '@openlinker/core/invoicing';
+import type { SalesDocumentDecision, SalesDocumentOrderFacts } from '@openlinker/core/sales-documents';
+
+/** Order facts with the choice of issuer made for each selling account, as the gate reads them. */
+export async function withChosenIssuers(
+  firmScope: IFirmScopeService,
+  entries: ReadonlyArray<{ readonly sourceConnectionId: string; readonly facts: SalesDocumentOrderFacts }>
+): Promise<SalesDocumentOrderFacts[]> {
+  if (entries.length === 0) return [];
+  const scopes = await firmScope.forConnections(entries.map((entry) => entry.sourceConnectionId));
+  return entries.map(({ sourceConnectionId, facts }) =>
+    withAccountIssuers(facts, scopes.get(sourceConnectionId))
+  );
+}
 
 export async function keepDecisionsWithinFirms(
   ports: { readonly firmScope: IFirmScopeService; readonly connections: Pick<ConnectionPort, 'list'> },

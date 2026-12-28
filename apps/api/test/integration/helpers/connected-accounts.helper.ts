@@ -93,6 +93,7 @@ export function installConnectedAccounts(harness: IntegrationTestHarness): Conne
       version: '0.0.0-test',
       isDefault: true,
       requiresCredentials: false,
+      carrierChoice: kind === 'channel',
     });
     factories.registerFactory(adapterKey, {
       createCapabilityAdapter: <T>(connection: { name: string }): Promise<T> =>

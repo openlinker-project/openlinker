@@ -7,6 +7,7 @@
  * and not exercised here.
  */
 
+import { FirmScope } from '@openlinker/core/firms';
 import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
@@ -17,6 +18,8 @@ import { FulfillmentRoutingRule } from '../../domain/entities/fulfillment-routin
 import {
   FULFILLMENT_PROCESSOR_KIND,
   type FulfillmentProcessorKind,
+  type FulfillmentRoutingQuery,
+  type FulfillmentRoutingResolution,
 } from '../../domain/types/fulfillment-routing.types';
 import { IncompatibleProcessorException } from '../../domain/exceptions/incompatible-processor.exception';
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
@@ -77,7 +80,6 @@ describe('FulfillmentRoutingService', () => {
     repository = {
       // No saved rules unless a test says otherwise: every named service is "changed".
       findBySourceConnectionId: jest.fn().mockResolvedValue([]),
-      findRule: jest.fn(),
       replaceForConnection: jest.fn(),
     };
     integrations = {
@@ -107,13 +109,14 @@ describe('FulfillmentRoutingService', () => {
 
   describe('resolve', () => {
     it('should return the configured rule decision when a rule matches', async () => {
-      repository.findRule.mockResolvedValue(
+      repository.findBySourceConnectionId.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
-      );
+      ]);
 
       const result = await service.resolve({
         sourceConnectionId: SOURCE,
         sourceDeliveryMethodId: 'method-x',
+        deliveryKind: null,
       });
 
       expect(result).toEqual({
@@ -127,15 +130,16 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should report processorAvailable=false when the rule points at a non-active processor (#1799)', async () => {
-      repository.findRule.mockResolvedValue(
+      repository.findBySourceConnectionId.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
-      );
+      ]);
       // INPOST is disabled → absent from the active set.
       connectionPort.list.mockResolvedValue(activeConnections(SOURCE, PS));
 
       const result = await service.resolve({
         sourceConnectionId: SOURCE,
         sourceDeliveryMethodId: 'method-x',
+        deliveryKind: null,
       });
 
       expect(result).toEqual({
@@ -149,11 +153,12 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should fall back to the omp_fulfilled default when no rule matches', async () => {
-      repository.findRule.mockResolvedValue(null);
+      repository.findBySourceConnectionId.mockResolvedValue([]);
 
       const result = await service.resolve({
         sourceConnectionId: SOURCE,
         sourceDeliveryMethodId: 'method-x',
+        deliveryKind: null,
       });
 
       expect(result).toEqual({
@@ -170,11 +175,12 @@ describe('FulfillmentRoutingService', () => {
       const result = await service.resolve({
         sourceConnectionId: SOURCE,
         sourceDeliveryMethodId: null,
+        deliveryKind: null,
       });
 
       expect(result.source).toBe('default');
       expect(result.processorKind).toBe('omp_fulfilled');
-      expect(repository.findRule).not.toHaveBeenCalled();
+      expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
     });
   });
 
@@ -190,9 +196,9 @@ describe('FulfillmentRoutingService', () => {
       ]);
 
       const results = await service.resolveBatch([
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x' },
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-unmapped' },
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x', deliveryKind: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-unmapped', deliveryKind: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: null, deliveryKind: null },
       ]);
 
       expect(results).toEqual([
@@ -214,7 +220,7 @@ describe('FulfillmentRoutingService', () => {
       connectionPort.list.mockResolvedValue(activeConnections(SOURCE, PS)); // INPOST disabled
 
       const results = await service.resolveBatch([
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x' },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x', deliveryKind: null },
       ]);
 
       expect(results).toEqual([
@@ -228,10 +234,10 @@ describe('FulfillmentRoutingService', () => {
       repository.findBySourceConnectionId.mockResolvedValue([]);
 
       await service.resolveBatch([
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-a' },
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-b' },
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-c' },
-        { sourceConnectionId: PS, sourceDeliveryMethodId: 'method-d' },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-a', deliveryKind: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-b', deliveryKind: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-c', deliveryKind: null },
+        { sourceConnectionId: PS, sourceDeliveryMethodId: 'method-d', deliveryKind: null },
       ]);
 
       expect(repository.findBySourceConnectionId).toHaveBeenCalledTimes(2);
@@ -248,11 +254,73 @@ describe('FulfillmentRoutingService', () => {
 
     it('should not query connections whose orders all carry no delivery method', async () => {
       const results = await service.resolveBatch([
-        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: null },
+        { sourceConnectionId: SOURCE, sourceDeliveryMethodId: null, deliveryKind: null },
       ]);
 
       expect(results).toEqual([{ processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null, providerServiceId: null }]);
       expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the account's own carrier (ADR-093)", () => {
+    const DPD = 'dpd-conn';
+    const resolveWith = async (
+      serviceChoices: Record<string, string>,
+      query: Partial<FulfillmentRoutingQuery> = {},
+    ): Promise<FulfillmentRoutingResolution> => {
+      const account = { id: SOURCE, config: { serviceChoices } } as unknown as Connection;
+      connectionPort.list.mockResolvedValue(activeConnections(SOURCE, INPOST, DPD));
+      service = new FulfillmentRoutingService(repository, integrations, connectionPort, {
+        ...singleFirmScopeService(),
+        forConnections: () =>
+          Promise.resolve(new Map([[SOURCE, new FirmScope(account, false, new Set())]])),
+      });
+      return service.resolve({
+        sourceConnectionId: SOURCE,
+        sourceDeliveryMethodId: 'new-method',
+        deliveryKind: 'locker',
+        ...query,
+      });
+    };
+
+    it.each([
+      ['locker', INPOST],
+      ['courier', DPD],
+    ] as const)('should carry a %s order whose method has no rule', async (deliveryKind, carrier) => {
+      const resolution = await resolveWith({ locker: INPOST, courier: DPD }, { deliveryKind });
+      expect(resolution).toMatchObject({
+        processorKind: 'ol_managed_carrier',
+        processorConnectionId: carrier,
+        source: 'rule',
+        processorAvailable: true,
+      });
+    });
+
+    it('should lose to the rule for the exact method', async () => {
+      repository.findBySourceConnectionId.mockResolvedValue([
+        makeRule({
+          sourceDeliveryMethodId: 'new-method',
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: DPD,
+        }),
+      ]);
+      expect(await resolveWith({ locker: INPOST })).toMatchObject({ processorConnectionId: DPD });
+    });
+
+    it.each([
+      ['the kind is not known', { locker: INPOST, courier: DPD }, null],
+      ['only the other kind was chosen', { courier: DPD }, 'locker'],
+      ['"elsewhere" was chosen', { locker: 'none' }, 'locker'],
+      ['nothing was chosen', {}, 'locker'],
+    ] as const)('should stay with the shop when %s', async (_when, choices, deliveryKind) => {
+      expect(await resolveWith({ ...choices }, { deliveryKind })).toMatchObject({ source: 'default' });
+    });
+
+    it('should buy the label from the platform itself', async () => {
+      expect(await resolveWith({ locker: 'self' })).toMatchObject({
+        processorKind: 'source_brokered',
+        processorConnectionId: SOURCE,
+      });
     });
   });
 
@@ -265,12 +333,12 @@ describe('FulfillmentRoutingService', () => {
         heightMm: 100,
         defaultWeightGrams: 250,
       };
-      repository.findRule.mockResolvedValue(
+      repository.findBySourceConnectionId.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST, parcelProfile }),
-      );
+      ]);
       connectionPort.list.mockResolvedValue([{ id: INPOST } as Connection]);
 
-      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x' });
+      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x', deliveryKind: null });
 
       expect(result.parcelProfile).toEqual(parcelProfile);
     });
@@ -323,21 +391,21 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should carry the matched rule providerServiceId on the resolution', async () => {
-      repository.findRule.mockResolvedValue(
+      repository.findBySourceConnectionId.mockResolvedValue([
         makeRule({
           processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
           processorConnectionId: INPOST,
           providerServiceId: 'svc-dpd',
         }),
-      );
+      ]);
 
-      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x' });
+      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x', deliveryKind: null });
 
       expect(result.providerServiceId).toBe('svc-dpd');
     });
 
     it('should resolve a null providerServiceId for the default fallback', async () => {
-      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: null });
+      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: null, deliveryKind: null });
 
       expect(result.providerServiceId).toBeNull();
     });

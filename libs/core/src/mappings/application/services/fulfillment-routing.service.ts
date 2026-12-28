@@ -27,7 +27,14 @@ import {
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
 } from '@openlinker/core/integrations';
-import { CONNECTION_PORT_TOKEN, type ConnectionPort, type Connection } from '@openlinker/core/identifier-mapping';
+import {
+  CONNECTION_PORT_TOKEN,
+  NO_SERVICE,
+  OWN_SERVICE,
+  readServiceChoices,
+  type ConnectionPort,
+  type Connection,
+} from '@openlinker/core/identifier-mapping';
 import type { IFulfillmentRoutingService } from '../interfaces/fulfillment-routing.service.interface';
 import { FULFILLMENT_ROUTING_REPOSITORY_TOKEN } from '../../mappings.tokens';
 import { FulfillmentRoutingRepositoryPort } from '../../domain/ports/fulfillment-routing-repository.port';
@@ -181,71 +188,62 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   }
 
   async resolve(query: FulfillmentRoutingQuery): Promise<FulfillmentRoutingResolution> {
-    const { sourceConnectionId, sourceDeliveryMethodId } = query;
-
-    if (sourceDeliveryMethodId) {
-      const rule = await this.repository.findRule(sourceConnectionId, sourceDeliveryMethodId);
-      if (rule) {
-        const [active, scope] = await Promise.all([
-          this.loadActiveConnections(),
-          this.firmScope.forConnection(sourceConnectionId),
-        ]);
-        return this.toResolution(rule, active, scope);
-      }
-    }
-
-    return this.defaultResolution();
+    return (await this.resolveBatch([query]))[0];
   }
 
   /**
-   * Batched counterpart to {@link resolve} (#1791) — resolves many orders'
-   * `(source, method)` pairs in one pass, avoiding an N+1 repository round
-   * trip for a page of orders. Groups queries by distinct `sourceConnectionId`
-   * (typically 1-3 per page) and fetches each connection's full rule set once
-   * via `findBySourceConnectionId` — the same read `getRules` uses — instead
-   * of one `findRule` call per order. Returns resolutions in the same order
-   * as `queries`, one-to-one.
+   * Batched counterpart to {@link resolve} (#1791): each source's rules, the
+   * firms and the active connections are read once for the whole page. Returns
+   * resolutions in the same order as `queries`, one-to-one.
+   *
+   * Per order: the rule for its exact delivery method, then the account's own
+   * carrier for lockers or couriers (ADR-093), then the destination shop.
    */
   async resolveBatch(
     queries: FulfillmentRoutingQuery[],
   ): Promise<FulfillmentRoutingResolution[]> {
-    const connectionIds = Array.from(
-      new Set(
-        queries.filter((q) => q.sourceDeliveryMethodId !== null).map((q) => q.sourceConnectionId),
+    const connectionIds = [
+      ...new Set(
+        queries
+          .filter((q) => q.sourceDeliveryMethodId !== null || q.deliveryKind !== null)
+          .map((q) => q.sourceConnectionId),
       ),
-    );
+    ];
+    if (connectionIds.length === 0) return queries.map(() => this.defaultResolution());
 
-    const ruleSets = await Promise.all(
-      connectionIds.map((id) => this.repository.findBySourceConnectionId(id)),
-    );
+    const [ruleSets, active, scopes] = await Promise.all([
+      Promise.all(connectionIds.map((id) => this.repository.findBySourceConnectionId(id))),
+      this.loadActiveConnections(),
+      this.firmScope.forConnections(connectionIds),
+    ]);
     const rulesByConnection = new Map(connectionIds.map((id, i) => [id, ruleSets[i]]));
 
-    // Load the active-connection id set once for the whole batch (not per order),
-    // so a matched rule's processor availability is a Set membership check.
-    const anyRuleMatch = queries.some(
-      (query) =>
-        query.sourceDeliveryMethodId !== null &&
-        (rulesByConnection.get(query.sourceConnectionId) ?? []).some(
-          (r) => r.sourceDeliveryMethodId === query.sourceDeliveryMethodId,
-        ),
-    );
-    const [active, scopes] = anyRuleMatch
-      ? await Promise.all([
-          this.loadActiveConnections(),
-          this.firmScope.forConnections(connectionIds),
-        ])
-      : [new Map<string, Connection>(), new Map<string, FirmScope>()];
-
     return queries.map((query) => {
-      if (query.sourceDeliveryMethodId) {
-        const rule = (rulesByConnection.get(query.sourceConnectionId) ?? []).find(
-          (r) => r.sourceDeliveryMethodId === query.sourceDeliveryMethodId,
-        );
-        if (rule) {
-          return this.toResolution(rule, active, scopes.get(query.sourceConnectionId));
-        }
-      }
-      return this.defaultResolution();
+      const { sourceConnectionId, sourceDeliveryMethodId, deliveryKind } = query;
+      const scope = scopes.get(sourceConnectionId);
+      const rule =
+        sourceDeliveryMethodId === null
+          ? undefined
+          : rulesByConnection
+              .get(sourceConnectionId)
+              ?.find((r) => r.sourceDeliveryMethodId === sourceDeliveryMethodId);
+      if (rule) return this.toResolution(rule, active, scope);
+
+      const chosen = deliveryKind && readServiceChoices(scope?.source?.config)[deliveryKind];
+      if (!chosen || chosen === NO_SERVICE) return this.defaultResolution();
+      const own = chosen === OWN_SERVICE;
+      return this.toResolution(
+        {
+          processorKind: own
+            ? FULFILLMENT_PROCESSOR_KIND.SourceBrokered
+            : FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: own ? sourceConnectionId : chosen,
+          parcelProfile: null,
+          providerServiceId: null,
+        },
+        active,
+        scope,
+      );
     });
   }
 
@@ -261,7 +259,10 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
 
   /** Shared rule → resolution mapping between {@link resolve} and {@link resolveBatch}. */
   private toResolution(
-    rule: FulfillmentRoutingRule,
+    rule: Pick<
+      FulfillmentRoutingRule,
+      'processorKind' | 'processorConnectionId' | 'parcelProfile' | 'providerServiceId'
+    >,
     active: ReadonlyMap<string, Connection>,
     scope: FirmScope | undefined,
   ): FulfillmentRoutingResolution {

@@ -128,6 +128,12 @@ export interface ISalesDocumentRuleReevaluationService {
   ): Promise<void>;
 
   /**
+   * Enqueue a pass over every country after an account's issuers were chosen
+   * (ADR-093). Only the orders whose decision changed are re-run.
+   */
+  requestAccountReevaluation(connectionId: string): Promise<void>;
+
+  /**
    * Re-decide the waiting orders the rule covers (the job's body): the ones
    * it now routes, and any other whose decision changed (an order it used to
    * route included). A missing or draft rule re-evaluates nothing. Issuing is

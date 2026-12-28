@@ -17,6 +17,7 @@ import {
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionPort,
+  readServiceChoices,
   type Connection,
 } from '@openlinker/core/identifier-mapping';
 import {
@@ -71,6 +72,15 @@ export class ConnectionFirmService implements IConnectionFirmService {
     if (typeof named === 'string') refuse(byId.get(named));
     for (const other of all) {
       if (other.config['masterCatalogConnectionId'] === moved.id) refuse(other);
+    }
+
+    for (const id of Object.values(readServiceChoices(moved.config))) {
+      refuse(byId.get(id), usedBy(id, firmId));
+    }
+    for (const source of all) {
+      if (Object.values(readServiceChoices(source.config)).includes(moved.id)) {
+        refuse(source, source.firmId ? usedBy(moved.id, source.firmId) : false);
+      }
     }
 
     for (const rule of await this.routing.getRules(moved.id)) {
