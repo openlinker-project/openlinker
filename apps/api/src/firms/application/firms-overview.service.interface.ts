@@ -5,6 +5,7 @@
  */
 import type { Firm } from '@openlinker/core/firms';
 import type { Connection } from '@openlinker/core/identifier-mapping';
+import type { InvoiceTriggerModel } from '@openlinker/core/invoicing';
 
 export const FIRMS_OVERVIEW_SERVICE_TOKEN = Symbol('IFirmsOverviewService');
 
@@ -64,7 +65,9 @@ export interface OverviewConnection {
   /** `null`: could not be read. */
   readonly ordersToday: number | null;
   readonly lastOrderAt: Date | null;
-  /** `null` for a connection that brings no orders. */
+  /** When a program issues its documents. `null` for a connection that issues none. */
+  readonly issues: InvoiceTriggerModel | null;
+  /** `null` for a connection that is not a sales account. */
   readonly way: AccountWay | null;
   readonly trouble: ConnectionTrouble | null;
 }
@@ -72,6 +75,8 @@ export interface OverviewConnection {
 export interface FirmsOverview {
   readonly firms: readonly Firm[];
   readonly connections: readonly OverviewConnection[];
+  /** OpenLinker's own order handling. It belongs to no firm and to no account. */
+  readonly oms: Pick<Connection, 'id' | 'name'> | null;
 }
 
 export interface IFirmsOverviewService {

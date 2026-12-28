@@ -177,6 +177,29 @@ export interface PlatformSetupCard {
    * `hideFromCreateConnection` (hidden from the by-hand advanced form only).
    */
   featured?: boolean;
+  /** How the connections page shows this platform (#4667). Omit to keep it out of the page's guide. */
+  tile?: PlatformTile;
+}
+
+/** Where a platform stands on the way of an order. */
+export type PlatformPlace = 'sales' | 'products' | 'shipping' | 'invoices';
+/** What a platform can be connected for. */
+export type PlatformJob = 'products' | 'offers' | 'orders' | 'labels' | 'docs';
+
+export interface PlatformTile {
+  /** Two or three letters on the platform's mark. */
+  code: string;
+  place: PlatformPlace;
+  /** Whether several of them are counted as shops or as accounts. */
+  counts: 'shops' | 'accounts';
+  /** What the operator gets, one sentence per job (getters, resolved in the operator's language). */
+  jobs: Partial<Record<PlatformJob, string>>;
+  /** It can import orders, but a new connection starts with that switched off. */
+  ordersStartOff?: boolean;
+  /** Its pick-up points are parcel lockers, called so by the operator. */
+  parcelLockers?: boolean;
+  /** One connection does either sales or products, so products are ticked as a connection of their own. */
+  separateProducts?: boolean;
 }
 
 /**

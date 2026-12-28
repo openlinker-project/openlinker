@@ -47,6 +47,19 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getWoocommerceMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'WC',
+        place: 'products',
+        counts: 'shops',
+        jobs: {
+          get products(): string {
+            return getWoocommerceMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getWoocommerceMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     StructuredConfigSection: WoocommerceStructuredSection,
     connectionConfig: woocommerceConnectionConfig,

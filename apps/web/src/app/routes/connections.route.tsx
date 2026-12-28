@@ -5,9 +5,7 @@ export const connectionsRoute: RouteObject = {
   path: 'connections',
   handle: { crumb: { group: 'administration', page: 'connections' } } satisfies RouteCrumbHandle,
   lazy: async () => {
-    const { ConnectionsListPage } = await import(
-      '../../pages/connections/connections-list-page'
-    );
-    return { Component: ConnectionsListPage };
+    const { FirmsPage } = await import('../../features/firms');
+    return { Component: FirmsPage };
   },
 };

@@ -42,6 +42,16 @@ export const dhlPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getDhlMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'DHL',
+        place: 'shipping',
+        counts: 'accounts',
+        jobs: {
+          get labels(): string {
+            return getDhlMessages().plugin.tile.labels;
+          },
+        },
+      },
     },
     get sectionTitle(): string {
       return getDhlMessages().dhlConnectionConfig.sectionTitle;

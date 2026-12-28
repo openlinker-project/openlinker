@@ -50,6 +50,16 @@ export const subiektNexoPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getSubiektNexoMessages().plugin.setupCard.badge;
       },
+      tile: {
+        code: 'NX',
+        place: 'invoices',
+        counts: 'accounts',
+        jobs: {
+          get docs(): string {
+            return getSubiektNexoMessages().plugin.tile.docs;
+          },
+        },
+      },
     },
     capabilityDescriptors: SUBIEKT_CAPABILITY_DESCRIPTORS,
     connectionConfig: subiektConnectionConfig,
