@@ -70,9 +70,11 @@ export const ksefPlugin: OpenLinkerPlugin = definePlugin({
         return getKsefMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: ksefSetupRoute,
         code: 'KS',
         place: 'invoices',
         counts: 'accounts',
+        order: 3,
         jobs: {
           get docs(): string {
             return getKsefMessages().plugin.tile.docs;

@@ -1,16 +1,26 @@
 /**
  * useRepair
  *
- * Starts the repair of a fault from any place on the page.
+ * Repairs a fault in place: a new login on the platform's own page, new login
+ * data in a side panel, or the firm an account belongs to.
  *
  * @module features/firms/components
  */
-import { useState, type FormEvent, type ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, FormField, Select, SidePanel } from '@openlinker/ui';
-import { describeApiError } from '../../../shared/api/describe-api-error';
-import { interpolate } from '../../../shared/i18n';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Button, ErrorState, FormField, LoadingState, Select, SidePanel } from '@openlinker/ui';
+import { DescribedError, describeApiError } from '../../../shared/api/describe-api-error';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import { usePlatforms } from '../../../shared/plugins';
 import { useToast } from '../../../shared/ui/toast-provider';
+import {
+  VerifyCredentialsContext,
+  readOAuthReauthReturn,
+  useConnectionQuery,
+  useOAuthReauth,
+  type OAuthReauthReturnState,
+} from '../../connections';
+import type { ConnectionCheck } from '../hooks/use-connection-check';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import type { FirmActions } from '../hooks/use-firms-overview';
 import type { Account, FirmView, Trouble } from '../lib/firm-view';
@@ -18,28 +28,196 @@ import type { Account, FirmView, Trouble } from '../lib/firm-view';
 export interface Repair {
   repairing: string | null;
   start: (trouble: Trouble) => void;
+  /** Why the last login changed nothing. */
+  failed: { accountId: string; reason: string } | null;
   panel: ReactElement;
 }
 
-export function useRepair(firms: readonly FirmView[], actions: FirmActions): Repair {
+interface RepairInput {
+  firms: readonly FirmView[];
+  actions: FirmActions;
+  check: ConnectionCheck;
+}
+
+export function useRepair({ firms, actions, check }: RepairInput): Repair {
   const navigate = useNavigate();
+  const location = useLocation();
+  const platforms = usePlatforms();
+  const { platformName } = useFirmCopy();
+  const { outcome: outcomes } = useMessages('connections').oauthReauth;
   const [homeless, setHomeless] = useState<Account | null>(null);
+  const [refused, setRefused] = useState<Trouble | null>(null);
+  // Counts the clicks, so a second one after a failed start begins again.
+  const [login, setLogin] = useState<{ account: Account; turn: number } | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  const failed = useMemo((): Repair['failed'] => {
+    const back = readOAuthReauthReturn(location.state);
+    const { connectionId: accountId, platformType: type } = (location.state ??
+      {}) as Partial<OAuthReauthReturnState>;
+    if (!back || !accountId) return null;
+    const words = {
+      'account-mismatch': outcomes.accountMismatch,
+      cancelled: outcomes.cancelled,
+      failed: outcomes.failed,
+    }[back.outcome];
+    return {
+      accountId,
+      reason: interpolate(words, {
+        message: back.message ?? '',
+        platform: type ? platformName(type) : '',
+      }),
+    };
+  }, [location.state, outcomes, platformName]);
+
   return {
-    repairing: null,
-    start: ({ account, kind }) => {
+    repairing: starting ? login?.account.id ?? null : null,
+    failed,
+    start: (trouble) => {
+      const { account, kind } = trouble;
+      const platform = platforms.find((p) => p.platformType === account.platformType);
       if (kind === 'no-firm') setHomeless(account);
-      else void navigate(`/connections/${account.id}`);
+      else if (platform?.oauthReauth && (kind === 'login' || !platform.CredentialsPanel)) {
+        setLogin((old) => ({ account, turn: (old?.turn ?? 0) + 1 }));
+      } else if (platform?.CredentialsPanel) setRefused(trouble);
+      // A platform with no form of its own: its data is changed on the connection's page.
+      else void navigate(`/connections/${account.id}/edit`);
     },
     panel: (
-      <FirmPicker
-        key={homeless?.id}
-        account={homeless}
-        firms={firms}
-        onAssign={actions.assign}
-        onClose={() => setHomeless(null)}
-      />
+      <>
+        <FirmPicker
+          key={homeless?.id}
+          account={homeless}
+          firms={firms}
+          onAssign={actions.assign}
+          onClose={() => setHomeless(null)}
+        />
+        <CredentialsRepair
+          trouble={refused}
+          firms={firms}
+          check={check}
+          onClose={() => setRefused(null)}
+        />
+        {login && (
+          <LoginRepair
+            key={login.account.id}
+            account={login.account}
+            turn={login.turn}
+            onStarting={setStarting}
+          />
+        )}
+      </>
     ),
   };
+}
+
+/** Leaves for the platform's login page and comes back to this address. */
+function LoginRepair({
+  account,
+  turn,
+  onStarting,
+}: {
+  account: Account;
+  turn: number;
+  onStarting: (starting: boolean) => void;
+}): ReactElement | null {
+  const location = useLocation();
+  const { showToast } = useToast();
+  const login = useOAuthReauth(account, { returnTo: `${location.pathname}${location.search}` });
+  const start = useRef(login?.start);
+  start.current = login?.start;
+  useEffect(() => start.current?.(), [turn]);
+  const starting = login?.starting === true;
+  useEffect(() => {
+    onStarting(starting);
+    return () => onStarting(false);
+  }, [starting, onStarting]);
+  const error = login?.startError;
+  useEffect(() => {
+    if (error) showToast({ tone: 'error', title: account.name, description: error });
+  }, [error, account.name, showToast]);
+  return login?.dialog ?? null;
+}
+
+interface CredentialsRepairProps {
+  trouble: Trouble | null;
+  firms: readonly FirmView[];
+  check: ConnectionCheck;
+  onClose: () => void;
+}
+
+/** The platform's own login fields. Saving asks the platform, and only then says it works. */
+function CredentialsRepair({
+  trouble,
+  firms,
+  check,
+  onClose,
+}: CredentialsRepairProps): ReactElement {
+  const { copy, fault, platformName } = useFirmCopy();
+  const { showToast } = useToast();
+  const { loading, error } = useMessages('connections').connectionsListPage;
+  const account = trouble?.account;
+  const Panel = usePlatforms().find(
+    (p) => p.platformType === account?.platformType
+  )?.CredentialsPanel;
+  const connection = useConnectionQuery(account?.id ?? '');
+  const said = trouble && fault(trouble, firms, true);
+
+  const verify = async (id: string): Promise<void> => {
+    if (!account) return;
+    const answer = await check.ask(id);
+    if (answer === 'refused') {
+      throw new DescribedError(
+        interpolate(copy.faults.still, { platform: platformName(account.platformType) })
+      );
+    }
+    if (answer !== 'ok') {
+      const words = answer === 'silent' ? copy.guide.silent : copy.guide.untested;
+      throw new DescribedError(interpolate(words, { names: account.name }));
+    }
+    check.passed(id);
+    const fetches = account.trouble?.effects.includes('orders-not-fetched') === true;
+    showToast({
+      tone: 'success',
+      title: copy.page.saved,
+      description: interpolate(fetches ? copy.faults.worksAgainOrders : copy.faults.worksAgain, {
+        name: account.name,
+      }),
+    });
+    onClose();
+  };
+
+  return (
+    <SidePanel
+      open={trouble !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={account?.name ?? ''}
+      description={account ? platformName(account.platformType) : ''}
+      width={440}
+    >
+      {said && (
+        <div className="c-form">
+          <p className="c-warn">
+            {`${interpolate(copy.faults.keyPlain, { platform: platformName(account?.platformType ?? '') })}. ${said.text}`}
+          </p>
+          {connection.error ? (
+            <ErrorState
+              title={error.title}
+              message={describeApiError(connection.error, 'connections')}
+            />
+          ) : connection.data && Panel ? (
+            <VerifyCredentialsContext.Provider value={verify}>
+              <Panel connection={connection.data} />
+            </VerifyCredentialsContext.Provider>
+          ) : (
+            <LoadingState title={loading.title} message={loading.message} />
+          )}
+        </div>
+      )}
+    </SidePanel>
+  );
 }
 
 interface FirmPickerProps {

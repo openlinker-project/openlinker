@@ -6,6 +6,7 @@
  *
  * @module apps/api/test/integration
  */
+import { FIRMS_SERVICE_TOKEN, type IFirmsService } from '@openlinker/core/firms';
 import type { ConnectionOrmEntity } from '@openlinker/core/identifier-mapping/orm-entities';
 import {
   FULFILLMENT_PROCESSOR_KIND,
@@ -168,6 +169,20 @@ describe('Who serves an account', () => {
       expect(await configOf(allegro)).toEqual({
         serviceChoices: { locker: carrier.id, courier: carrier.id },
       });
+    });
+
+    it('should take orders without products when the firm skipped that step', async () => {
+      const firmId = await accounts.firm('Marketplace only');
+      const firms = harness.getApp().get<IFirmsService>(FIRMS_SERVICE_TOKEN);
+      await firms.update(firmId, { skippedSteps: ['products'] });
+      const { id } = await harness
+        .getApp()
+        .get<IConnectionService>(CONNECTION_SERVICE_TOKEN)
+        .create({ name: 'Allegro', platformType: 'test-channel', config: {}, firmId });
+      expect(await configOf({ id })).toMatchObject({ catalogueMode: 'none' });
+
+      await firms.update(firmId, { skippedSteps: [] });
+      expect(await configOf(await connect('test-channel'))).not.toHaveProperty('catalogueMode');
     });
 
     it('should change nothing between connections that were there before', async () => {

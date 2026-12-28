@@ -51,3 +51,24 @@ export function OpenLinkerSign(): ReactElement {
 
 export const reducedMotion = (): boolean =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+export const Tick = (): ReactElement => (
+  <svg className="c-tick" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m5 12.5 4.5 4.5L19 7.5" pathLength={1} />
+  </svg>
+);
+
+/** Brings the guide back into sight, only when it is out of it. */
+export function show(selector = '.g-box'): void {
+  const box = document.querySelector(selector)?.getBoundingClientRect();
+  if (!box) return;
+  const phone = window.innerWidth <= 900;
+  const out = phone
+    ? Math.abs(box.top - 72) > 8
+    : box.top < 64 || box.top > window.innerHeight * 0.55;
+  if (!out) return;
+  window.scrollBy?.({
+    top: box.top - (phone ? 72 : 84),
+    behavior: reducedMotion() ? 'auto' : 'smooth',
+  });
+}

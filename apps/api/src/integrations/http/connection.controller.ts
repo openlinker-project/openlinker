@@ -28,7 +28,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
@@ -329,10 +329,22 @@ export class ConnectionController {
     description: 'Structured probe result (success/failure with latency)',
     type: ConnectionTestResultDto,
   })
+  @ApiQuery({
+    name: 'recordLogin',
+    required: false,
+    type: Boolean,
+    description:
+      'Also save the answer about the login: refused marks the connection `needs_reauth`, accepted clears that mark',
+  })
   @ApiResponse({ status: 400, description: 'Adapter does not support testing' })
   @ApiResponse({ status: 404, description: 'Connection not found' })
-  async test(@Param('id') id: string): Promise<ConnectionTestResultDto> {
-    const result = await this.connectionService.testConnection(id);
+  async test(
+    @Param('id') id: string,
+    @Query('recordLogin') recordLogin?: string
+  ): Promise<ConnectionTestResultDto> {
+    const result = await this.connectionService.testConnection(id, {
+      recordLogin: recordLogin === 'true',
+    });
     return ConnectionTestResultDto.fromDomain(result);
   }
 

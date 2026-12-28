@@ -6,13 +6,15 @@
  *
  * @module features/firms/components
  */
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { Button, Input, SegmentedControl } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useFirmCopy } from '../hooks/use-firm-copy';
+import { troublesOf } from '../lib/firm-view';
 import { AccountPanel } from './account-panel';
 import { useFirmsPage, type FirmsView } from './firms-page-context';
-import { Guide } from './guide';
+import { cx, reducedMotion, show } from './bits';
+import { Guide, stepOf } from './guide';
 import { WayList } from './way-list';
 import { WayMap } from './way-map';
 
@@ -28,14 +30,14 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
   return (
     <div className="f-body">
       <div className="c-row f-tools">
-        {page.canWrite && <RenameFirm key={page.firm.id} />}
+        {page.canWrite && !page.firm.draft && <RenameFirm key={page.firm.id} />}
         <SegmentedControl
           aria-label={copy.page.view}
           value={page.view}
           onChange={onView}
           options={[
-            { value: 'map', label: copy.page.map },
-            { value: 'list', label: copy.page.list },
+            { value: 'map', label: copy.page.map, disabled: page.firm.draft },
+            { value: 'list', label: copy.page.list, disabled: page.firm.draft },
           ]}
         />
         {page.list.length > 0 && page.canAdd && (
@@ -45,8 +47,46 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
         )}
       </div>
       <Guide onReplay={() => setReplay((n) => n + 1)} />
-      {page.view === 'map' ? <WayMap replay={replay} /> : <WayList />}
+      <Lock>
+        {page.view === 'map' ? (
+          <WayMap
+            replay={replay}
+            lead={
+              troublesOf(page.list).some(({ account }) => account.since !== null)
+                ? undefined
+                : stepOf(page)
+            }
+            connectingId={page.connecting?.id}
+          />
+        ) : (
+          <WayList />
+        )}
+      </Lock>
       <AccountPanel account={page.list.find((a) => a.id === detailsOf)} />
+    </div>
+  );
+}
+
+/** Greyed out until the firm has a name; a click there is not lost, it leads to the field. */
+function Lock({ children }: { children: ReactNode }): ReactElement {
+  const { firm } = useFirmsPage();
+  const { copy } = useFirmCopy();
+  const point = (): void => {
+    const field = firm.draft ? document.querySelector<HTMLInputElement>('.g-name input') : null;
+    if (!field) return;
+    show();
+    field.focus({ preventScroll: true });
+    if (reducedMotion()) return;
+    field.animate?.(
+      [{ translate: '0' }, { translate: '-6px' }, { translate: '6px' }, { translate: '0' }],
+      { duration: 220, iterations: 2 }
+    );
+  };
+  return (
+    // A shortcut to the field above, which the keyboard reaches by itself.
+    <div className={cx('g-lock', firm.draft && 'is-on')} onClick={point}>
+      <div inert={firm.draft}>{children}</div>
+      {firm.draft && <p>{copy.page.locked}</p>}
     </div>
   );
 }

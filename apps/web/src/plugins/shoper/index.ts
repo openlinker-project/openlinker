@@ -44,9 +44,11 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
         return getShoperMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: shoperSetupRoute,
         code: 'SR',
         place: 'products',
         counts: 'shops',
+        order: 3,
         ordersStartOff: true,
         jobs: {
           get products(): string {

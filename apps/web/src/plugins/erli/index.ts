@@ -66,9 +66,11 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
         return getErliMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: erliSetupRoute,
         code: 'ER',
         place: 'sales',
         counts: 'accounts',
+        order: 2,
         jobs: {
           get offers(): string {
             return getErliMessages().plugin.tile.offers;

@@ -21,6 +21,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { useLocation } from 'react-router-dom';
 import type { Connection } from '../../../features/connections';
 import {
+  useIsCredentialsRepair,
   hasMissingCredentials,
   isCredentialsFocusRequested,
   useUpdateConnectionCredentialsMutation,
@@ -72,7 +73,8 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
   const [help, setHelp] = useState(false);
   const [saved, setSaved] = useState(false);
   const focusRequested = isCredentialsFocusRequested(location.state);
-  const [editing, setEditing] = useState(focusRequested);
+  const repairing = useIsCredentialsRepair();
+  const [editing, setEditing] = useState(focusRequested || repairing);
 
   const missing = hasMissingCredentials(connection);
   const rejected = connection.status === 'needs_reauth';

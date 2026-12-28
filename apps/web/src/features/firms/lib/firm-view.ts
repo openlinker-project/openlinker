@@ -304,20 +304,27 @@ export const JOB_OF: Record<Place, PlatformJob> = {
   invoices: 'docs',
 };
 
+/** A platform that does not say comes after those that do. */
+const turnOf = ({ tile }: TilePlatform): number => tile.order ?? PLACES.length * 100;
+
 /** Platforms that do a job; those whose main job it is come first. */
 export function platformsFor(
   all: readonly TilePlatform[],
   job: PlatformJob | null
 ): TilePlatform[] {
   if (job === null) {
-    return [...all].sort((a, b) => PLACES.indexOf(a.tile.place) - PLACES.indexOf(b.tile.place));
+    return [...all].sort(
+      (a, b) =>
+        PLACES.indexOf(a.tile.place) - PLACES.indexOf(b.tile.place) ||
+        turnOf(a) - turnOf(b)
+    );
   }
   const home = (p: TilePlatform): number => (JOB_OF[p.tile.place] === job ? 0 : 1);
   return all
     .filter(
       (p) => p.tile.jobs[job] !== undefined && !(job === 'labels' && p.tile.place === 'sales')
     )
-    .sort((a, b) => home(a) - home(b));
+    .sort((a, b) => home(a) - home(b) || turnOf(a) - turnOf(b));
 }
 
 /** Everything a platform is ticked for where nobody asked step by step. */

@@ -15,7 +15,10 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
+import {
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useInpostMessages } from '../messages';
@@ -23,7 +26,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export function InpostCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
   const copy = useInpostMessages().inpostCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(false);
+  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
   const [apiToken, setApiToken] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();
   const { showToast } = useToast();

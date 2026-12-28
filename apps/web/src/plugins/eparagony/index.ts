@@ -74,9 +74,11 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
         return getEparagonyMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: eparagonySetupRoute,
         code: 'EP',
         place: 'invoices',
         counts: 'accounts',
+        order: 2,
         jobs: {
           get docs(): string {
             return getEparagonyMessages().plugin.tile.docs;

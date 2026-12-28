@@ -18,6 +18,7 @@ import {
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
   ConnectionPort,
+  CATALOGUE_MODE_CONFIG_KEY,
   isSalesAccount,
   NO_SERVICE,
   OWN_SERVICE,
@@ -167,7 +168,20 @@ export class ServiceChoicesService implements IServiceChoicesService {
       const saved = readServiceChoices(account.config);
       const choices: Mutable<ServiceChoicesInput> = {};
 
-      if (this.lacksShop(account)) choices.shop = only(SERVES.shop);
+      if (this.lacksShop(account)) {
+        choices.shop = only(SERVES.shop);
+        // "Pomiń produkty" was answered before: without this every order of the new
+        // account would wait for a product mapping that is never coming (#4280).
+        if (
+          account.id === connectionId &&
+          !active.some((c) => c.id !== account.id && SERVES.shop(c) && scope.allows(c)) &&
+          (await this.skipsProducts(account.firmId))
+        ) {
+          await this.connections.update(account.id, {
+            configPatch: { [CATALOGUE_MODE_CONFIG_KEY]: 'none' },
+          });
+        }
+      }
       if (!documentsConfigured) {
         if (saved.invoice === undefined) choices.invoice = only(SERVES.invoice);
         if (saved.receipt === undefined) {
@@ -209,6 +223,11 @@ export class ServiceChoicesService implements IServiceChoicesService {
     if (account.id !== connectionId || !has(account, 'ShippingProviderManager')) return false;
     const firm = (await this.firms.list()).find(({ id }) => id === account.firmId);
     return firm?.setupPlan?.marketplaceLabels === true;
+  }
+
+  private async skipsProducts(firmId: string | null | undefined): Promise<boolean> {
+    const firm = (await this.firms.list()).find(({ id }) => id === firmId);
+    return firm?.skippedSteps.includes('products') === true;
   }
 
   private async choosesCarrier(account: Connection): Promise<boolean> {

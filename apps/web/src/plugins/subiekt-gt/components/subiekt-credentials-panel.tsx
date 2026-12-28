@@ -16,7 +16,10 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
+import {
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useSubiektGtMessages } from '../messages';
@@ -30,7 +33,7 @@ export function SubiektCredentialsPanel({
 }: {
   connection: Connection;
 }): ReactElement {
-  const [showRotate, setShowRotate] = useState(false);
+  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
   const [newToken, setNewToken] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();
   const { showToast } = useToast();

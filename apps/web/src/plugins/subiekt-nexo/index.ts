@@ -51,9 +51,11 @@ export const subiektNexoPlugin: OpenLinkerPlugin = definePlugin({
         return getSubiektNexoMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: subiektNexoSetupRoute,
         code: 'NX',
         place: 'invoices',
         counts: 'accounts',
+        order: 4,
         jobs: {
           get docs(): string {
             return getSubiektNexoMessages().plugin.tile.docs;

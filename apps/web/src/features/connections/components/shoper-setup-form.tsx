@@ -26,6 +26,7 @@ import { interpolate, renderRich, useFormat, useMessages } from '../../../shared
 import { usePlatform } from '../../../shared/plugins';
 import { useAdaptersQuery } from '../../adapters';
 import { captureDemoEvent } from '../../demo';
+import { useSetupDefaults } from '../lib/embedded-setup';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import {
@@ -108,7 +109,7 @@ export function ShoperSetupForm(): ReactElement {
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
 
   const form = useForm<ShoperSetupFormValues, undefined, ShoperSetupFormSubmission>({
-    defaultValues: SHOPER_SETUP_DEFAULT_VALUES,
+    defaultValues: useSetupDefaults(SHOPER_SETUP_DEFAULT_VALUES),
     resolver: zodResolver(shoperSetupSchema),
     mode: 'onBlur',
   });

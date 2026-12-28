@@ -23,6 +23,7 @@ export function useFirmName(): string | undefined {
     enabled: !isPacker,
     staleTime: Infinity,
   });
-  if (firms === undefined || firms.length === 0) return undefined;
+  if (firms === undefined) return undefined;
+  if (firms.length === 0) return page.yourFirm;
   return firms.length > 1 ? page.allFirms : firms[0].name ?? page.myFirm;
 }

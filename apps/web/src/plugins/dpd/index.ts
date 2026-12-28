@@ -44,9 +44,11 @@ export const dpdPlugin: OpenLinkerPlugin = definePlugin({
         return getDpdMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: dpdSetupRoute,
         code: 'DPD',
         place: 'shipping',
         counts: 'accounts',
+        order: 2,
         jobs: {
           get labels(): string {
             return getDpdMessages().plugin.tile.labels;
