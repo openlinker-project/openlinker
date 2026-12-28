@@ -24,6 +24,7 @@ import type {
 } from '@openlinker/core/orders';
 import {
   COURIER_HANDOVER_SERVICE_TOKEN,
+  ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   ShipmentViewValues,
@@ -288,6 +289,40 @@ describe('Display status in SQL (#4664, integration)', () => {
     expect(waiting.items.filter((s) => stoppedIds.has(s.id))).toEqual([]);
     const stillGenerated = await shipments.list({ status: 'generated' }, ALL);
     expect(stopped.every(([id]) => stillGenerated.items.some((s) => s.id === id))).toBe(true);
+  });
+
+  it('should mark a parcel sent though its channel cannot be reached, and tell the buyer only then', async () => {
+    const ds = harness.getDataSource();
+    await seed({ name: 'label printed', parcels: [{ status: 'generated' }] } as DisplayStatusFixture, 0);
+    await ds.query(`UPDATE shipments SET "trackingNumber" = '6200' WHERE id = $1`, [shipmentId(0, 0)]);
+    // The order's source names a connection that does not exist, so it cannot be told.
+    await ds.query(
+      `INSERT INTO identifier_mappings ("entityType", "internalId", "externalId", "platformType", "connectionId")
+       SELECT 'Order', "internalOrderId", 'ext-1', 'allegro', "sourceConnectionId" FROM order_records WHERE "internalOrderId" = $1`,
+      [orderId(0)]
+    );
+    const read = async (): Promise<unknown> => {
+      const [row] = await ds.query<unknown[]>(
+        `SELECT s.status, s."waybillRelayFailureCount" AS owed, o."shippedNotifiedAt" IS NOT NULL AS announced
+             FROM shipments s JOIN order_records o ON o."internalOrderId" = s."orderId" WHERE s.id = $1`,
+        [shipmentId(0, 0)]
+      );
+      return row;
+    };
+
+    await harness
+      .getApp()
+      .get<{ recompute(id: string): Promise<void> }>(ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN)
+      .recompute(orderId(0));
+    expect(await read()).toEqual({ status: 'generated', owed: 0, announced: false });
+
+    const result = await harness
+      .getApp()
+      .get<IShipmentDispatchNotificationService>(SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN)
+      .notifyDispatched({ shipmentId: shipmentId(0, 0), byOperator: true });
+    expect(result).toMatchObject({ source: 'failed', noticeOwed: true });
+    expect(await read()).toEqual({ status: 'dispatched', owed: 1, announced: true });
+    expect((await orders.findDisplayStatuses([orderId(0)])).get(orderId(0))).toBe('sent');
   });
 });
 

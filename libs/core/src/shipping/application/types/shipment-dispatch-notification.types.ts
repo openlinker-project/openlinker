@@ -72,5 +72,10 @@ export interface ShipmentDispatchNotificationResult {
   /** Set with `do-not-send` only. */
   doNotSend?: DoNotSendReason;
   source: DispatchNotificationSourceOutcome;
+  /**
+   * The parcel left and is `dispatched`, but the order's source could not be
+   * told. The status sync repeats the notice, so the caller does not have to.
+   */
+  noticeOwed?: true;
   destinations: ReadonlyArray<DispatchNotificationDestinationOutcome>;
 }

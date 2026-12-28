@@ -907,7 +907,7 @@ export class OrderRecordService implements IOrderRecordService {
   async updateFulfillmentState(
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState,
-    options?: { trackingKnown?: boolean }
+    options?: { readyToAnnounce?: boolean }
   ): Promise<void> {
     const enteredDelivered =
       fulfillmentState === 'delivered' && (await this.repository.enterDelivered(internalOrderId));
@@ -917,7 +917,7 @@ export class OrderRecordService implements IOrderRecordService {
     // A buyer told "your order shipped" with no tracking number gets no second
     // email once the number arrives, so a dispatched order waits for it. A
     // delivered parcel has nothing left to wait for.
-    if (fulfillmentState === 'dispatched' && options?.trackingKnown === false) return;
+    if (fulfillmentState === 'dispatched' && options?.readyToAnnounce === false) return;
     await this.notifyShippedIfPending(internalOrderId);
   }
 

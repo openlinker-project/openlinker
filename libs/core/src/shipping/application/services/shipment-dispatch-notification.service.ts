@@ -33,7 +33,11 @@
  *   at most once per shipment.
  * - **`dispatched` set on source-`applied` OR source-`absent`** (no source / no
  *   writeback capability), so a non-marketplace-sourced shipment still advances;
- *   a source `rejected` leaves `generated` (retriable). Destinations stay
+ *   a source `rejected` leaves `generated` (retriable), unless the parcel has
+ *   physically left (an operator, a courier handover or the carrier says so):
+ *   then it is `dispatched` and the notice is owed, recorded as a waybill-relay
+ *   failure that the status sync and "send the number again" work off (#4661).
+ *   Destinations stay
  *   best-effort — a destination failure does not block the advance.
  * - Relay writes are idempotent at the adapter level (Allegro mark-sent treats a
  *   409 as success; PrestaShop skips an already-applied state), so leaving
@@ -81,6 +85,7 @@ import {
   resolveDoNotSend,
 } from '@openlinker/core/orders';
 
+import { IOrderFulfillmentProjectionService } from '../interfaces/order-fulfillment-projection.service.interface';
 import type { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
 import type {
   DispatchNotificationDestinationOutcome,
@@ -88,11 +93,12 @@ import type {
   ShipmentDispatchNotificationInput,
   ShipmentDispatchNotificationResult,
 } from '../types/shipment-dispatch-notification.types';
+import type { Shipment } from '../../domain/entities/shipment.entity';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import { toParcelFacts } from '../../domain/parcel-facts';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { relaysToParticipants } from '../../domain/types/shipment-label-reason.types';
-import { SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
+import { ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 import { resolveCarrierHint } from './resolve-carrier-hint';
 import { resolveParticipantNoticeMoments } from './tracking-notice-moments';
 
@@ -119,6 +125,8 @@ export class ShipmentDispatchNotificationService
     private readonly identifierMapping: IIdentifierMappingService,
     @Inject(ORDER_PARCEL_CONTEXT_SERVICE_TOKEN)
     private readonly parcelContext: IOrderParcelContextService,
+    @Inject(ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN)
+    private readonly fulfillmentProjection: IOrderFulfillmentProjectionService,
   ) {}
 
   async notifyDispatched(
@@ -159,10 +167,7 @@ export class ShipmentDispatchNotificationService
     // channel keeps the first parcel's number; a second "dispatched" would
     // overwrite it or repeat a status the channel already has.
     if (!relaysToParticipants(shipment)) {
-      await this.shipments.update(shipment.id, {
-        status: SHIPMENT_STATUS.Dispatched,
-        dispatchedAt: new Date(),
-      });
+      await this.markDispatched(shipment);
       return { shipmentId: shipment.id, outcome: 'notified', source: 'absent', destinations: [] };
     }
 
@@ -256,13 +261,38 @@ export class ShipmentDispatchNotificationService
     // `generated` → retriable. Destinations stay best-effort and never block it.
     // A participant still waiting for the handover keeps it `generated` too.
     if ((source === 'ok' || source === 'absent') && !othersAwaitHandover) {
-      await this.shipments.update(shipment.id, {
-        status: SHIPMENT_STATUS.Dispatched,
-        dispatchedAt: new Date(),
+      await this.markDispatched(shipment);
+    }
+
+    if (source === 'failed' && (input.byOperator || input.moment === 'on-handover')) {
+      // shortcut: a carrier that never gives a number is not repeated automatically
+      // (the sync relays a number, not a bare "sent"); the order page shows the refusal.
+      // Owed first: a crash in between leaves `generated`, which is retried anyway.
+      await this.shipments.releaseWaybillRelay(shipment.id, {
+        reason: relayOutcome.threw
+          ? 'threw'
+          : relayOutcome.result.targets.some(
+                (t) => t.connectionId === record?.sourceConnectionId && t.outcome === 'unsupported',
+              )
+            ? 'adapter-unresolved'
+            : 'rejected',
+        connectionId: relayOutcome.threw ? null : (record?.sourceConnectionId ?? null),
+        failedAt: new Date(),
       });
+      await this.markDispatched(shipment);
+      return { shipmentId: shipment.id, outcome: 'notified', source, noticeOwed: true, destinations };
     }
 
     return { shipmentId: shipment.id, outcome: 'notified', source, destinations };
+  }
+
+  /** The order's rollup follows, and with it the buyer's "shipped" e-mail. */
+  private async markDispatched(shipment: Shipment): Promise<void> {
+    await this.shipments.update(shipment.id, {
+      status: SHIPMENT_STATUS.Dispatched,
+      dispatchedAt: new Date(),
+    });
+    await this.fulfillmentProjection.recompute(shipment.orderId);
   }
 
   /**

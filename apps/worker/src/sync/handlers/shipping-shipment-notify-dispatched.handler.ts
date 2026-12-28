@@ -122,7 +122,9 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
       // ladder. That asymmetry is a real gap - the polling path records a
       // durable per-participant failure for the same event and this path
       // records none - and it is #861's, not this handler's to invent.
-      if (result.source === 'failed') {
+      // An owed notice (#4661) is the status sync's to repeat: the parcel left, so the
+      // row is already `dispatched` and a retry here would only be skipped.
+      if (result.source === 'failed' && !result.noticeOwed) {
         throw new SyncJobExecutionError(
           `Shipment dispatch notification could not reach the order source for shipment ` +
             `${shipmentId} (destinations=[${destinations}]); the shipment is still 'generated' ` +

@@ -14,7 +14,7 @@
  *
  * @module apps/api/src/shipping/http/dto
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { ShipmentDispatchNotificationResult } from '@openlinker/core/shipping';
 
 class NotifyDispatchedDestinationResultDto {
@@ -61,6 +61,12 @@ export class NotifyDispatchedResponseDto {
   })
   source!: 'ok' | 'failed' | 'absent';
 
+  @ApiPropertyOptional({
+    description:
+      'The parcel left and is `dispatched`, but the source has not accepted the notice yet; the status sync repeats it.',
+  })
+  noticeOwed?: boolean;
+
   @ApiProperty({ type: [NotifyDispatchedDestinationResultDto] })
   destinations!: NotifyDispatchedDestinationResultDto[];
 
@@ -71,6 +77,7 @@ export class NotifyDispatchedResponseDto {
     // narrow the wire-level union to the two values that can appear here.
     dto.outcome = result.outcome;
     dto.source = result.source;
+    if (result.noticeOwed) dto.noticeOwed = true;
     dto.destinations = result.destinations.map((d) => ({
       connectionId: d.connectionId,
       status: d.status,

@@ -267,9 +267,9 @@ export interface IOrderRecordService {
    * Best-effort/idempotent; a missing order row is a no-op.
    *
    * A shipped state fires `order.shipped` (#3554), once per order, claimed on
-   * `shippedNotifiedAt`. The announcement WAITS for the carrier's tracking
-   * number: pass `trackingKnown: false` while no live outbound shipment has one
-   * yet (a carrier such as InPost mints it minutes after dispatch), and the
+   * `shippedNotifiedAt`. The announcement WAITS for a parcel that has left with a
+   * tracking number: pass `readyToAnnounce: false` while there is none (a label is
+   * only printed, or a carrier such as InPost has yet to mint the number), and the
    * trigger is left for {@link notifyShippedIfPending}. `delivered` announces
    * regardless, since the parcel has arrived. Omitting `options` announces
    * immediately, which is the pre-wait behaviour.
@@ -277,7 +277,7 @@ export interface IOrderRecordService {
   updateFulfillmentState(
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState,
-    options?: { trackingKnown?: boolean }
+    options?: { readyToAnnounce?: boolean }
   ): Promise<void>;
 
   /**

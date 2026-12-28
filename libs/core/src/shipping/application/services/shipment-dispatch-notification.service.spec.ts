@@ -94,6 +94,7 @@ describe('ShipmentDispatchNotificationService', () => {
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let service: ShipmentDispatchNotificationService;
   let parcelContext: { getForOrders: jest.Mock };
+  let projection: { recompute: jest.Mock; announceShippedWithoutTracking: jest.Mock };
 
   function relayResult(...targets: OrderLifecycleRelayResult['targets']): OrderLifecycleRelayResult {
     return { targets };
@@ -201,6 +202,7 @@ describe('ShipmentDispatchNotificationService', () => {
     } as unknown as jest.Mocked<IIdentifierMappingService>;
 
     parcelContext = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
+    projection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
     service = new ShipmentDispatchNotificationService(
       shipments,
       integrations,
@@ -208,6 +210,7 @@ describe('ShipmentDispatchNotificationService', () => {
       relay,
       identifierMapping,
       parcelContext,
+      projection,
     );
   });
 
@@ -439,6 +442,52 @@ describe('ShipmentDispatchNotificationService', () => {
     expect(result.source).toBe('failed');
     expect(result.destinations).toEqual([]);
     expect(shipments.update).not.toHaveBeenCalled();
+  });
+
+  describe('the parcel left but the source could not be told (#4661)', () => {
+    beforeEach(() => {
+      shipments.findById.mockResolvedValue(makeShipment());
+      relay.relay.mockResolvedValue(
+        relayResult({ connectionId: SOURCE, outcome: 'unsupported', unsupportedReason: 'adapter-unresolved' }),
+      );
+    });
+
+    it.each([{ byOperator: true as const }, { moment: 'on-handover' as const }])(
+      'should mark it dispatched and record the notice as owed: %j',
+      async (how) => {
+        const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', ...how });
+
+        expect(result).toMatchObject({ outcome: 'notified', source: 'failed', noticeOwed: true });
+        expect(shipments.update).toHaveBeenCalledWith(
+          'ol_shipment_1',
+          expect.objectContaining({ status: 'dispatched' }),
+        );
+        expect(shipments.releaseWaybillRelay).toHaveBeenCalledWith(
+          'ol_shipment_1',
+          expect.objectContaining({ reason: 'adapter-unresolved', connectionId: SOURCE }),
+        );
+      },
+    );
+
+    it('should name no connection when the relay itself threw', async () => {
+      relay.relay.mockRejectedValue(new Error('boom'));
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', byOperator: true });
+
+      expect(shipments.releaseWaybillRelay).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ reason: 'threw', connectionId: null }),
+      );
+    });
+  });
+
+  it('should refresh the order rollup once the parcel is dispatched', async () => {
+    shipments.findById.mockResolvedValue(makeShipment());
+    relay.relay.mockResolvedValue(relayResult({ connectionId: SOURCE, outcome: 'applied' }));
+
+    await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(projection.recompute).toHaveBeenCalledWith('ol_order_1');
   });
 
   describe('label-time moment (#4465)', () => {
