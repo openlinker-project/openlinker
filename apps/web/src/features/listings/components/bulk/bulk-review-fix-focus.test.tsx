@@ -1,28 +1,27 @@
 /**
- * Fix on a warning that names one category parameter (#4636)
+ * Where Fix on a Review cause opens the editor
  *
- * Drives the real Review step, editor and parameters step together: the target
- * travels from the chip through three components to a field that sits inside a
- * collapsed section, so a stub anywhere would hide the defect.
+ * Drives the real Review step and editor together: the target travels from the
+ * chip through both to a control in the form, so a stub would hide the defect.
  */
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createMockApiClient, renderWithProviders } from '../../../../test/test-utils';
-import type { OfferBlockerDescriptor } from '../../../../shared/plugins';
 import type { Connection } from '../../../connections';
 import type { Product, ProductVariant } from '../../../products';
 import type { CategoryParameter } from '../../api/listings.types';
 import { useCategoryParametersQuery } from '../../hooks/use-category-parameters-query';
 import {
   empikOfferValidation,
-  EMPIK_CARD_PACK_QUANTITY_NOTICE,
+  EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER,
+  EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
+  EMPIK_CARD_NO_IMAGE_BLOCKER,
 } from '../empik/empik-offer-validation';
 import { BulkReviewStep } from './bulk-review-step';
 import type { BulkVariantRow, BulkWizardConfig, BulkWizardRow } from './bulk-wizard.types';
 
 const PRODUCER = 'Producent(600)';
-const PACK_QUANTITY = 'Liczba sztuk w opakowaniu';
 
 const connection = {
   id: 'conn_empik',
@@ -47,23 +46,19 @@ const config: BulkWizardConfig = {
   generateDescription: false,
 };
 
-function parameter(id: string, name: string, required: boolean): CategoryParameter {
-  return {
-    id,
-    name,
-    type: 'string',
-    required,
-    restrictions: {},
-    section: 'product',
-  } as unknown as CategoryParameter;
-}
+const producer = {
+  id: '600',
+  name: PRODUCER,
+  type: 'string',
+  required: true,
+  restrictions: {},
+  section: 'product',
+} as unknown as CategoryParameter;
 
-const producer = parameter('600', PRODUCER, true);
-const packQuantity = parameter('2039', PACK_QUANTITY, false);
-
-function variantRow(size: string, ean: string): BulkVariantRow {
-  const id = `var_${size}`;
-  const attributes = { Rozmiar: size };
+function variantRow(blocker: string): BulkVariantRow {
+  const id = 'var_1';
+  const ean = '5901520000059';
+  const attributes = {};
   return {
     variantId: id,
     variant: {
@@ -81,7 +76,7 @@ function variantRow(size: string, ean: string): BulkVariantRow {
     masterPrice: 39,
     masterCurrency: 'PLN',
     included: true,
-    blockers: [EMPIK_CARD_PACK_QUANTITY_NOTICE],
+    blockers: [blocker],
     resolvedCategoryId: 'cat-1',
     resolvedProductCardId: null,
     resolutionMethod: null,
@@ -98,14 +93,11 @@ function WithCategorySchema({ children }: { children: ReactNode }): ReactElement
   return data ? <>{children}</> : null;
 }
 
-function renderReview(
-  parameters: CategoryParameter[],
-  variants: BulkVariantRow[],
-  chips: readonly OfferBlockerDescriptor[] = empikOfferValidation.blockers
-): void {
+function renderReview(blocker: string, images: string[]): void {
+  const variants = [variantRow(blocker)];
   const row: BulkWizardRow = {
     productId: 'prod_1',
-    product: { id: 'prod_1', name: 'Zestaw', images: ['a.jpg'] } as unknown as Product,
+    product: { id: 'prod_1', name: 'Zestaw', images } as unknown as Product,
     primaryVariant: variants[0].variant,
     variants,
     blockers: [],
@@ -125,7 +117,7 @@ function renderReview(
         connection={connection}
         config={config}
         paramsResolving={false}
-        platformBlockerChips={[...chips]}
+        platformBlockerChips={[...empikOfferValidation.blockers]}
         batchIssues={[]}
         canBrowseCategories
         demoReadOnly={false}
@@ -140,50 +132,42 @@ function renderReview(
     </WithCategorySchema>,
     {
       apiClient: createMockApiClient({
-        listings: { getCategoryParameters: vi.fn().mockResolvedValue({ parameters }) },
+        listings: { getCategoryParameters: vi.fn().mockResolvedValue({ parameters: [producer] }) },
       }),
     }
   );
 }
 
-async function clickFix(markIndex = 0): Promise<void> {
-  fireEvent.focus((await screen.findAllByRole('button', { name: /^1 thing to check/ }))[markIndex]);
+async function clickFix(): Promise<void> {
+  fireEvent.focus((await screen.findAllByRole('button', { name: /^1 error stops this offer/ }))[0]);
   fireEvent.click(await screen.findByRole('button', { name: /^Fix: / }));
 }
 
-const simple = [variantRow('S', '5901520000059')];
-
-describe('Fix on a warning that names a category parameter (#4636)', () => {
-  it('should open the optional fields and focus the named one', async () => {
-    renderReview([producer, packQuantity], simple);
+describe('Fix on a Review cause', () => {
+  it('should focus the first image, not its remove button that shows only on hover', async () => {
+    renderReview(EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER, ['http://localhost:8080/a.jpg']);
 
     await clickFix();
 
-    const field = await screen.findByLabelText(PACK_QUANTITY);
+    const image = await screen.findByRole('button', { name: 'Zoom image' });
     await waitFor(() => {
-      expect(field).toHaveFocus();
+      expect(image).toHaveFocus();
     });
-    expect(field.closest('details')).toHaveAttribute('open');
   });
 
-  it('should focus the named field of the variant the warning is on', async () => {
-    renderReview(
-      [producer, packQuantity],
-      [variantRow('S', '5901520000059'), variantRow('M', '5900531001130')]
-    );
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Expand Zestaw variants' }))[0]);
+  it('should focus Add image when the offer has no image', async () => {
+    renderReview(EMPIK_CARD_NO_IMAGE_BLOCKER, []);
 
-    await clickFix(1);
+    await clickFix();
 
-    const field = await screen.findByLabelText(`${PACK_QUANTITY} for Rozmiar: M`);
+    const add = await screen.findByRole('button', { name: 'Add image' });
     await waitFor(() => {
-      expect(field).toHaveFocus();
+      expect(add).toHaveFocus();
     });
-    expect(field.closest('details')).toHaveAttribute('open');
   });
 
-  it('should fall back to the section when the category does not have the parameter', async () => {
-    renderReview([producer], simple);
+  it('should focus the first empty parameter when card details are missing', async () => {
+    renderReview(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER, ['https://example.com/a.jpg']);
 
     await clickFix();
 
@@ -191,28 +175,5 @@ describe('Fix on a warning that names a category parameter (#4636)', () => {
     await waitFor(() => {
       expect(field).toHaveFocus();
     });
-  });
-
-  it('should keep focusing the section for a warning that names no parameter', async () => {
-    renderReview(
-      [producer, packQuantity],
-      simple,
-      empikOfferValidation.blockers.map(({ id, tone, label, advisory, field, describe: copy }) => ({
-        id,
-        tone,
-        label,
-        advisory,
-        field,
-        describe: copy,
-      }))
-    );
-
-    await clickFix();
-
-    const field = await screen.findByLabelText(PRODUCER);
-    await waitFor(() => {
-      expect(field).toHaveFocus();
-    });
-    expect(screen.getByLabelText(PACK_QUANTITY).closest('details')).not.toHaveAttribute('open');
   });
 });

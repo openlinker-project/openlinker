@@ -12,7 +12,6 @@ import {
   EMPIK_CARD_NO_IMAGE_BLOCKER,
   EMPIK_MISSING_EAN_BLOCKER,
   EMPIK_NEW_CARD_NOTICE,
-  EMPIK_CARD_PACK_QUANTITY_NOTICE,
   empikOfferValidation,
 } from '../empik/empik-offer-validation';
 import {
@@ -1001,33 +1000,19 @@ describe('a bundle the destination cannot plan as a set (Empik multipack)', () =
     expect(blockers).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
   });
 
-  describe('pack quantity (#4631)', () => {
+  it('should not ask for a pack quantity the category requires on a multipack', () => {
     const inCategory = { ...multipack, resolvedCategoryId: 'cat-1' };
-    const blockersFor = (packed: boolean, required: boolean): string[] =>
+    const blockersFor = (packed: boolean): string[] =>
       recomputeVariantBlockers(
         { ...row, resolvedCategoryId: 'cat-1', variants: [inCategory] },
         inCategory,
         CONFIG,
-        new Map([['cat-1', required ? ['2039'] : []]]),
+        new Map([['cat-1', ['2039']]]),
         empikValidate,
         false,
         false,
         {
           catalogueConsulted: true,
-          schemaByCategory: new Map([
-            [
-              'cat-1',
-              [
-                {
-                  id: '2039',
-                  name: 'Liczba sztuk w opakowaniu',
-                  type: 'integer' as const,
-                  required,
-                  restrictions: {},
-                },
-              ],
-            ],
-          ]),
           ...(packed
             ? {
                 packQuantityByVariant: new Map([
@@ -1038,15 +1023,8 @@ describe('a bundle the destination cannot plan as a set (Empik multipack)', () =
         },
       );
 
-    it('should warn about an empty value on a set or a plain product', () => {
-      expect(blockersFor(false, false)).toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
-    });
-
-    it('should not ask for it on a multipack, even when the category requires it', () => {
-      expect(blockersFor(true, false)).not.toContain(EMPIK_CARD_PACK_QUANTITY_NOTICE);
-      expect(blockersFor(true, true)).not.toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
-      expect(blockersFor(false, true)).toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
-    });
+    expect(blockersFor(true)).not.toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+    expect(blockersFor(false)).toContain(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
   });
 });
 

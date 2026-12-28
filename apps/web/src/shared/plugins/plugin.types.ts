@@ -440,13 +440,6 @@ export interface OfferBlockerDescriptor {
    */
   field?: OfferBlockerField;
   /**
-   * The one category parameter the blocker is about, by its marketplace id
-   * (#4636). Narrows `field: 'parameters'`: the editor opens the collapsed
-   * optional fields when the parameter is there and focuses it. A category
-   * without the parameter opens on `field`, as if this were absent.
-   */
-  parameterId?: string;
-  /**
    * The sentence the bulk editor and the Review chip show for this blocker
    * (#4003). The platform owns the blocker, so it owns the words: without this
    * the host can only say "needs attention", which names neither the problem
