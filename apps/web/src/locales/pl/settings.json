@@ -294,6 +294,7 @@
     "description": "Wszystkie obszary konfiguracji, pogrupowane według tego, do czego służą.",
     "environment": {
       "apiBaseUrl": "Adres API",
+      "build": "build {id}",
       "environment": "Środowisko",
       "title": "Środowisko",
       "version": "Wersja aplikacji"

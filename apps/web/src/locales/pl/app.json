@@ -34,6 +34,39 @@
     "failedOrders": "Nieudane",
     "jobs": "Zadania w tle"
   },
+  "newVersion": {
+    "close": "Zamknij. Pasek wróci przy następnej wersji",
+    "detail": "Odśwież, żeby ją włączyć. Może być potrzebne pełne odświeżenie.",
+    "failedPage": {
+      "body": "Odśwież, żeby spróbować jeszcze raz. Jeśli to nie pomoże, zrób pełne odświeżenie, żeby przeglądarka pobrała nową wersję.",
+      "build": "build {id}",
+      "goToStart": "Przejdź na stronę startową",
+      "missingBody": "Sprawdź adres albo przejdź na stronę startową.",
+      "missingTitle": "Nie ma takiej strony",
+      "staleBody": "Odśwież, żeby ją otworzyć.",
+      "staleTitle": "Ta strona działa już w nowej wersji",
+      "title": "Strona się nie otwiera"
+    },
+    "fullRefresh": {
+      "label": "Jak zrobić pełne odświeżenie",
+      "phone": "Telefon",
+      "phoneHint": "Wystarczy przycisk „Odśwież”.",
+      "saveFirst": "Strona załaduje się od nowa. Zapisz wcześniej zmiany, żeby nie przepadły.",
+      "summary": "Przeglądarka zapamiętuje starą wersję i czasem pokazuje ją mimo odświeżenia. Wciśnij te klawisze razem, żeby pobrała nową.",
+      "title": "Pełne odświeżenie",
+      "windowsAndLinux": "Windows i Linux"
+    },
+    "refresh": "Odśwież",
+    "saveFirst": "Najpierw zapisz zmiany, żeby nie przepadły.",
+    "title": "Jest nowa wersja OpenLinkera",
+    "titleWithVersion": "Jest nowa wersja OpenLinkera: {version}",
+    "unsaved": {
+      "back": "Wróć",
+      "body": "Po odświeżeniu przepadną. Wróć, żeby je zapisać.",
+      "refresh": "Odśwież i tak",
+      "title": "Masz niezapisane zmiany"
+    }
+  },
   "pages": {
     "adapters": "Adaptery",
     "advancedSetup": "Konfiguracja zaawansowana",

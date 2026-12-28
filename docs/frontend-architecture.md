@@ -248,6 +248,15 @@ A screen never shows a loader for a check that takes a moment: the session-check
 
 Every page lets its content rise in: each block of the page (the outermost `.page-section`'s children) and each card of a KPI row (`.status-strip`, `.ds-grid`) rises 8 px while it fades in, 50 ms after the one before. `AppShell` re-keys its content per route (`key={location.pathname}`), so each page plays it once when it mounts, while a filter or search-param change does not. Any container can take `.reveal-stagger` to give its children the same reveal. CSS only, transform and opacity, nothing left behind when it ends, off under reduced motion.
 
+### A new release while a tab is open (#4466)
+
+`apps/web/src/app/new-version/` owns this. Every build has an id (`BUILD_ID`, from `VITE_BUILD_ID`, the git commit, or the build time) and publishes it as `/version.json`. An open tab compares the two every five minutes and on return, and shows a bar at the next quiet moment.
+
+- **Only navigation may reload by itself.** `reload-on-stale-build.ts` reloads once when the chunk of the page being opened is gone. A chunk imported by a page already on screen never reloads: the operator may be in the middle of a parcel or a form.
+- **A form that would lose work registers a `beforeunload` listener.** That is the whole contract: the bar asks those listeners whether anything is unsaved, so a form needs no other wiring.
+- **A page that fails is replaced inside the shell** by `PageLoadError`, the `errorElement` of the pathless route in `root.route.tsx`. Keep new routes under it.
+- **Anything sticky or viewport-high inside `.shell-content` must read `--shell-topbar-height`.** It includes the bar while the bar is shown.
+
 ### Breadcrumb metadata on routes (#610)
 
 Each authenticated route module declares its breadcrumb metadata inline via `route.handle` using the `RouteCrumbHandle` shape from `apps/web/src/app/nav-registry.types.ts`:
