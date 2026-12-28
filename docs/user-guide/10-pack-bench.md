@@ -15,10 +15,12 @@ the **Fulfilment** board and **Packing rules**.
 
 ## Before you start
 
-- Packing in OpenLinker must be turned on: an **OpenLinker OMS** connection
-  with fulfilment routing switched on. See the OMS section of
-  [Connecting a platform](./02-connecting-a-platform.md). Without it the bench
-  still opens, but no parcels ever reach it, and it tells you so.
+- Packing in OpenLinker must be turned on. An admin does it once, in the
+  [OpenLinker OMS setup](./02-connecting-a-platform.md#openlinker-oms-packing-in-openlinker).
+  Without it the bench still opens, but no parcels ever reach it, and it tells
+  you so.
+- Orders packed here are not created in your shop; only its stock goes down.
+  See [Orders packed in OpenLinker](./06-orders.md#orders-packed-in-openlinker).
 - You need an OpenLinker account with the `packer`, `operator` or `admin`
   role. A packer account sees only the bench.
 - A barcode scanner that types like a keyboard. No setup is needed: plug it
