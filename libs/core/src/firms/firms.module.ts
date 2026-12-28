@@ -6,8 +6,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
+import { FirmScopeService } from './application/services/firm-scope.service';
 import { FirmsService } from './application/services/firms.service';
-import { FIRM_REPOSITORY_TOKEN, FIRMS_SERVICE_TOKEN } from './firms.tokens';
+import { FIRM_REPOSITORY_TOKEN, FIRM_SCOPE_SERVICE_TOKEN, FIRMS_SERVICE_TOKEN } from './firms.tokens';
 import { ConnectionFirmShareOrmEntity } from './infrastructure/persistence/entities/connection-firm-share.orm-entity';
 import { FirmOrmEntity } from './infrastructure/persistence/entities/firm.orm-entity';
 import { FirmRepository } from './infrastructure/persistence/repositories/firm.repository';
@@ -22,7 +23,9 @@ import { FirmRepository } from './infrastructure/persistence/repositories/firm.r
     { provide: FIRM_REPOSITORY_TOKEN, useExisting: FirmRepository },
     FirmsService,
     { provide: FIRMS_SERVICE_TOKEN, useExisting: FirmsService },
+    FirmScopeService,
+    { provide: FIRM_SCOPE_SERVICE_TOKEN, useExisting: FirmScopeService },
   ],
-  exports: [FIRMS_SERVICE_TOKEN],
+  exports: [FIRMS_SERVICE_TOKEN, FIRM_SCOPE_SERVICE_TOKEN],
 })
 export class FirmsModule {}

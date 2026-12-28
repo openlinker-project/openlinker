@@ -1960,7 +1960,7 @@ graph LR
   invoicing --> firms
   mappings --> firms
   returns --> firms
-  inventory --> firms
+  shipping --> firms
 ```
 
 `identifier-mapping`, `integrations`, and `events` form the most-depended-upon "infrastructure spine" (each used by 5+ siblings). The `sync --> events` edge was removed in #2163: `SyncJobBulkRetryService` was the context's only consumer of `EVENT_PUBLISHER_TOKEN`, and deleting the write-only `events.sync.jobs` publish left `SyncModule` importing `EventsModule` to satisfy an injection that no longer existed. `users`, `webhooks`, and `mappings` have minimal outbound coupling. `operational-settings` (#2651) has none either, and no inbound core edge at all - both host apps consume it directly (the api for the admin surface, the worker for its sweep handlers and scheduler). `currency` has **none**: it is a leaf with a single inbound edge from `orders` (ADR-040 § Decision 7), which is why `ICurrencyRateService` takes an already-resolved rate date and source rather than reading `placedAt` back out of an order.

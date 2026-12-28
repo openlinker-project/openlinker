@@ -44,6 +44,11 @@
       "require": "./dist/firms/index.js",
       "default": "./dist/firms/index.js"
     },
+    "./firms/testing": {
+      "types": "./dist/firms/testing/index.d.ts",
+      "require": "./dist/firms/testing/index.js",
+      "default": "./dist/firms/testing/index.js"
+    },
     "./saved-views": {
       "types": "./dist/saved-views/index.d.ts",
       "require": "./dist/saved-views/index.js",

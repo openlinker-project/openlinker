@@ -290,7 +290,10 @@ describe('ConnectionService', () => {
         { provide: LOCATION_SERVICE_TOKEN, useValue: mockLocations },
         {
           provide: FIRMS_SERVICE_TOKEN,
-          useValue: { resolveFirmForNewConnection: jest.fn().mockResolvedValue('firm-1') },
+          useValue: {
+            resolveFirmForNewConnection: jest.fn().mockResolvedValue('firm-1'),
+            list: jest.fn().mockResolvedValue([{ id: 'firm-1' }]),
+          },
         },
       ],
     }).compile();

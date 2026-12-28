@@ -9,6 +9,7 @@
  *
  * @module apps/api/src/sales-documents
  */
+import { FirmsModule } from '@openlinker/core/firms';
 import { Module } from '@nestjs/common';
 import { SalesDocumentsModule as CoreSalesDocumentsModule } from '@openlinker/core/sales-documents';
 import { IntegrationsModule as CoreIntegrationsModule } from '@openlinker/core/integrations';
@@ -41,6 +42,7 @@ import { SalesDocumentOrderCheckController } from './http/sales-document-order-c
     CoreOrdersModule,
     ApiIntegrationsModule,
     IdentifierMappingModule,
+    FirmsModule,
     SyncModule,
   ],
   controllers: [

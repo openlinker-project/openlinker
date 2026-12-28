@@ -23,9 +23,12 @@ export type {
   SetupPlanItem,
   SetupStep,
 } from './domain/types/firm.types';
+export { FirmScope } from './domain/types/firm-scope';
+export type { FirmScopeSubject } from './domain/types/firm-scope';
 export { Firm } from './domain/entities/firm.entity';
 export {
   ConnectionNotShareableError,
+  ConnectionsOfDifferentFirmsError,
   FirmInUseError,
   FirmNameTakenError,
   FirmNotFoundError,
@@ -34,6 +37,7 @@ export {
   InvalidSetupPlanError,
 } from './domain/exceptions/firm.exceptions';
 export type { FirmRepositoryPort } from './domain/ports/firm-repository.port';
+export type { IFirmScopeService } from './application/services/firm-scope.service.interface';
 export type { IFirmsService } from './application/services/firms.service.interface';
 export { FirmsModule } from './firms.module';
 export * from './firms.tokens';

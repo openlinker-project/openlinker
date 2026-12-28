@@ -72,7 +72,13 @@ import {
   VARIANT_COVERAGE_ENTITY_TYPES,
   isOrderOutsideDestinationCatalogue,
 } from '../../domain/types/destination-catalogue-coverage.types';
+import {
+  FIRM_SCOPE_SERVICE_TOKEN,
+  IFirmScopeService,
+  type FirmScope,
+} from '@openlinker/core/firms';
 import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
+import { chooseOrderShop, type OrderShopChoice } from '../../domain/types/order-shop-choice.types';
 import { deriveDestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { OrderCreateContendedException } from '../../domain/exceptions/order-create-contended.exception';
 import { ORDER_CREATE_LOCK_TTL_MS, orderCreateLockKey } from './order-create-lock';
@@ -90,6 +96,18 @@ import {
   type SaleDecrementLineInput,
 } from '@openlinker/core/inventory';
 import { ORDER_HOLD_SERVICE_TOKEN, ORDER_RECORD_SERVICE_TOKEN } from '../../orders.tokens';
+
+/** A shop the order goes to, with its adapter built. */
+interface Destination {
+  readonly connectionId: string;
+  readonly adapter: OrderProcessorManagerPort;
+}
+
+/** No shop now, but there may be one later, so the job is retried. */
+const SHOP_BLOCKS_WORTH_A_RETRY: readonly DestinationRoutingBlock['reason'][] = [
+  'chosen-shop-unavailable',
+  'no-active-destination',
+];
 
 /** What one destination create did: a fresh order, or the one an earlier run made. */
 interface DestinationCreateOutcome {
@@ -135,7 +153,9 @@ export class OrderSyncService implements IOrderSyncService {
     @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
     private readonly retryClassifierRegistry: IRetryClassifierRegistry,
     @Inject(INVENTORY_SALE_DECREMENT_SERVICE_TOKEN)
-    private readonly saleDecrements: IInventorySaleDecrementService
+    private readonly saleDecrements: IInventorySaleDecrementService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService
   ) {}
 
   async syncOrder(request: OrderSyncRequest): Promise<OrderSyncResult[]> {
@@ -157,7 +177,10 @@ export class OrderSyncService implements IOrderSyncService {
     await this.lowerBundleComponents(request, sourceConnectionId, 'storefront');
 
     const requestedDestinations = request.destinationConnectionIds;
-    const { destinations, unresolvedRequestedIds } = await this.resolveDestinations(
+    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const { destinations, unresolvedRequestedIds, shopBlock } = await this.resolveDestinations(
+      order.id,
+      scope,
       sourceConnectionId,
       requestedDestinations
     );
@@ -181,12 +204,13 @@ export class OrderSyncService implements IOrderSyncService {
     // mirror" (no other order destination exists at all) or "a destination is
     // switched off". Only that case pays for the extra read.
     const configuredDestinationCount =
-      destinations.length === 0 && requestedDestinations === undefined
-        ? await this.countConfiguredDestinations(sourceConnectionId)
+      destinations.length === 0 && requestedDestinations === undefined && !shopBlock
+        ? await this.countConfiguredDestinations(sourceConnectionId, scope)
         : undefined;
 
     await this.persistDestinationRoutingBlock(
       order.id,
+      shopBlock ??
       deriveDestinationRoutingBlock({
         requestedDestinationIds: requestedDestinations,
         resolvedCount: destinations.length,
@@ -209,6 +233,17 @@ export class OrderSyncService implements IOrderSyncService {
     // `no-destination-configured`, `no-active-destination`,
     // `routed-to-no-destination` and `routed-destinations-unavailable`.
     if (destinations.length === 0) {
+      // ADR-093 - the account's own choice of shop, already persisted above. Only
+      // a shop that cannot take the order now is worth a retry; the others change
+      // when somebody changes the account, not with time.
+      if (shopBlock) {
+        if (!SHOP_BLOCKS_WORTH_A_RETRY.includes(shopBlock.reason)) {
+          this.logger.log(`Order ${order.id} goes to no shop: ${shopBlock.reason}`);
+          return [];
+        }
+        throw new NoOrderDestinationsAvailableException(order.id, sourceConnectionId);
+      }
+
       if (requestedDestinations !== undefined && requestedDestinations.length === 0) {
         // (b) Ruling 1 — a deliberate empty routing decision is a NON-EVENT and
         // must not throw. `MarketplaceOrderSyncHandler` wraps any throw in
@@ -1261,35 +1296,132 @@ export class OrderSyncService implements IOrderSyncService {
    * status except archived (#3959). Lazy, so no adapter is built and no
    * credentials are resolved just to count.
    */
-  private async countConfiguredDestinations(sourceConnectionId: string): Promise<number> {
-    const configured = await this.integrationsService.listCapabilityAdapters({
+  private async countConfiguredDestinations(
+    sourceConnectionId: string,
+    scope: FirmScope
+  ): Promise<number> {
+    const configured = await this.listConfiguredDestinations();
+    return configured.filter(
+      ({ connectionId, connection }) =>
+        connectionId !== sourceConnectionId && scope.allows(connection)
+    ).length;
+  }
+
+  private listConfiguredDestinations(): ReturnType<IIntegrationsService['listCapabilityAdapters']> {
+    return this.integrationsService.listCapabilityAdapters({
       capability: 'OrderProcessorManager',
       includeAllStatuses: true,
       lazy: true,
     });
-    return configured.filter(({ connectionId }) => connectionId !== sourceConnectionId).length;
+  }
+
+  /**
+   * One order, one shop (ADR-093): narrow the shops of the firm to the one the
+   * account names.
+   *
+   * An order that is already in a shop stays there, whatever the account names
+   * now: creating it in the newly chosen shop as well would be a second real
+   * order for one sale.
+   */
+  private async narrowToChosenShop<T extends { connectionId: string }>(
+    orderId: string,
+    scope: FirmScope,
+    sourceConnectionId: string,
+    shops: T[]
+  ): Promise<{ destinations: T[]; shopBlock?: DestinationRoutingBlock }> {
+    if (scope.unassigned) {
+      return { destinations: [], shopBlock: { reason: 'source-without-firm', detail: null } };
+    }
+    const choice = await this.readShopChoice(scope);
+    if (choice.kind === 'every-shop') return { destinations: shops };
+
+    const chosen =
+      choice.kind === 'named' ? shops.filter((s) => s.connectionId === choice.connectionId) : [];
+    if (choice.kind === 'named' && chosen.length === 0) {
+      const named = (await this.listConfiguredDestinations()).find(
+        ({ connectionId }) => connectionId === choice.connectionId
+      );
+      // A source of products that takes no orders (Amazon) says nothing about them.
+      if (!named) return { destinations: shops };
+      if (!scope.allows(named.connection)) {
+        return { destinations: [], shopBlock: { reason: 'chosen-shop-other-firm', detail: null } };
+      }
+    }
+
+    const holders = new Set(
+      (await this.identifierMapping.getExternalIds(CORE_ENTITY_TYPE.Order, orderId))
+        .map(({ connectionId }) => connectionId)
+        .filter((connectionId) => connectionId !== sourceConnectionId)
+    );
+    if (holders.size > 0) {
+      const alreadyIn = shops.filter(({ connectionId }) => holders.has(connectionId));
+      if (alreadyIn.length > 0) return { destinations: alreadyIn };
+      // An archived shop is gone, so only one that can come back is waited for.
+      const configured = await this.listConfiguredDestinations();
+      if (configured.some(({ connectionId }) => holders.has(connectionId))) {
+        return { destinations: [], shopBlock: { reason: 'no-active-destination', detail: null } };
+      }
+    }
+    if (chosen.length > 0) return { destinations: chosen };
+    if (choice.kind === 'named') {
+      return { destinations: [], shopBlock: { reason: 'chosen-shop-unavailable', detail: null } };
+    }
+    // A shop on its own keeps the older, more helpful answer (#3959).
+    return choice.reason === 'kept-in-source-shop' &&
+      (await this.countConfiguredDestinations(sourceConnectionId, scope)) === 0
+      ? { destinations: [] }
+      : { destinations: [], shopBlock: { reason: choice.reason, detail: null } };
+  }
+
+  private async readShopChoice({ source }: FirmScope): Promise<OrderShopChoice> {
+    if (!source) return { kind: 'every-shop' };
+    let isShop = false;
+    if (source.enabledCapabilities.includes('ProductMaster')) {
+      // Asked of the adapter, not of what is switched on: a shop whose orders
+      // import was turned off is still a shop, and Amazon never is one.
+      const { supportedCapabilities } = await this.integrationsService.resolveAdapterMetadata({
+        platformType: source.platformType,
+        ...(source.adapterKey ? { adapterKey: source.adapterKey } : {}),
+      });
+      isShop = supportedCapabilities.includes('OrderProcessorManager');
+    }
+    return chooseOrderShop({ connectionId: source.id, config: source.config, isShop });
   }
 
   private async resolveDestinations(
+    orderId: string,
+    scope: FirmScope,
     sourceConnectionId: string,
     destinationConnectionIds?: readonly string[]
   ): Promise<{
-    destinations: Array<{ connectionId: string; adapter: OrderProcessorManagerPort }>;
+    destinations: Destination[];
     unresolvedRequestedIds?: readonly string[];
+    /** Set when the account's choice of shop left the order with nowhere to go. */
+    shopBlock?: DestinationRoutingBlock;
   }> {
-    // The listing argument is deliberately UNCHANGED and carries exactly one
-    // key. The router filter is applied to the RESULT below, never pushed down
+    // Lazy, so the broken credentials of a shop this order never goes to cannot
+    // stop it. The router filter is applied to the RESULT below, never pushed down
     // into this call: narrowing here would put the filter beneath the
     // capability gate, where the three conditions behind an empty list stop
     // being distinguishable from one another.
     const resolved =
       await this.integrationsService.listCapabilityAdapters<OrderProcessorManagerPort>({
         capability: 'OrderProcessorManager',
+        lazy: true,
       });
 
-    const eligible = resolved
-      .filter(({ connectionId }) => connectionId !== sourceConnectionId)
-      .map(({ connectionId, adapter }) => ({ connectionId, adapter }));
+    const eligible = resolved.filter(
+      ({ connectionId, connection }) =>
+        connectionId !== sourceConnectionId && scope.allows(connection)
+    );
+    // Reading `adapter` is what builds it (a lazy entry holds a Promise).
+    const build = (entries: typeof eligible): Promise<Destination[]> =>
+      Promise.all(
+        entries.map(async (entry) => ({
+          connectionId: entry.connectionId,
+          adapter: await Promise.resolve(entry.adapter),
+        }))
+      );
 
     // #2397 ruling 4 — DEGRADE TO UNFILTERED, NEVER TO FILTERED-EMPTY.
     //
@@ -1303,7 +1435,13 @@ export class OrderSyncService implements IOrderSyncService {
     // error. An ABSENT router is the normal state — the state of every install
     // today — and must pass straight through.
     if (destinationConnectionIds === undefined) {
-      return { destinations: eligible };
+      const { destinations, shopBlock } = await this.narrowToChosenShop(
+        orderId,
+        scope,
+        sourceConnectionId,
+        eligible
+      );
+      return { destinations: await build(destinations), ...(shopBlock ? { shopBlock } : {}) };
     }
 
     const requested = new Set(destinationConnectionIds);
@@ -1345,7 +1483,7 @@ export class OrderSyncService implements IOrderSyncService {
     // apart, and now by the caller rather than by this return: both yield `[]`
     // here, and `syncOrder` distinguishes them by whether `destinations` is
     // empty, which is the fact that actually separates the two.
-    return { destinations: filtered, unresolvedRequestedIds: unresolved };
+    return { destinations: await build(filtered), unresolvedRequestedIds: unresolved };
   }
 
   /**

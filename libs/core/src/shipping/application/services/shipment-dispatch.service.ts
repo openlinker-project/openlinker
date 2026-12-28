@@ -21,6 +21,7 @@
  * @implements {IShipmentDispatchService}
  */
 
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -204,6 +205,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // path, so the in-doubt marker and the projection recompute stay in one place.
     @Inject(SHIPMENT_CANCELLATION_SERVICE_TOKEN)
     private readonly cancellation: IShipmentCancellationService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   /**
@@ -657,6 +660,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         'a label-generating processor resolved without a connection id',
       );
     }
+    await this.firmScope.assertMayWorkTogether(input.sourceConnectionId, processorConnectionId);
 
     // Idempotency: don't issue a second label/fee while a non-terminal shipment
     // for this order is in flight. The cancel + re-issue flow flips the prior

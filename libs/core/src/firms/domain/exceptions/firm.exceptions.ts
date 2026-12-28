@@ -58,3 +58,13 @@ export class InvalidSetupPlanError extends FirmError {
     super(`Invalid setup plan: ${field}`);
   }
 }
+
+/** A link that would carry one firm's orders, products or documents to another. */
+export class ConnectionsOfDifferentFirmsError extends FirmError {
+  constructor(
+    public readonly connection: { readonly id: string; readonly name: string },
+    public readonly other: { readonly id: string; readonly name: string }
+  ) {
+    super(`"${connection.name}" and "${other.name}" belong to different firms, so they cannot work together`);
+  }
+}
