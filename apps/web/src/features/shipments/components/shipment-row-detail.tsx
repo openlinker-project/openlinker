@@ -48,8 +48,9 @@ import {
   isPreWaybill,
 } from '../lib/shipment-action-eligibility';
 import { cancelShipmentCopy } from '../lib/cancel-shipment-dialog';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button, ConfirmDialog, CopyableId, shortenId, TimeDisplay } from '@openlinker/ui';
+import { Alert, Button, ConfirmDialog, CopyableId, shortenId, TimeDisplay } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   DELIVERY_INTENT_LABEL,
@@ -399,9 +400,15 @@ export function ShipmentRowDetail({
       />
       <ConfirmDialog
         open={notifyDialogOpen}
-        onOpenChange={setNotifyDialogOpen}
+        onOpenChange={(open) => {
+          setNotifyDialogOpen(open);
+          if (!open) notifyMutation.reset();
+        }}
         title={copy.notifyDialog.title}
         description={copy.notifyDialog.description}
+        body={
+          notifyMutation.isError ? <Alert tone="error">{describeApiError(notifyMutation.error)}</Alert> : undefined
+        }
         confirmLabel={notifyMutation.isPending ? copy.notifyDialog.notifying : copy.notifyDialog.confirm}
         cancelLabel={copy.notifyDialog.cancelLabel}
         tone="default"

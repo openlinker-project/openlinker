@@ -339,7 +339,7 @@ describe('ShipmentsPage — nothing under the status (#4661)', () => {
   afterEach(cleanup);
 
   const REFUSAL = 'DPD rejected: sender postal code not serviceable';
-  const failed = makeShipment({ id: 'ol_shipment_failed', status: 'failed', errorMessage: REFUSAL, trackingNumber: null });
+  const failed = makeShipment({ id: 'ol_shipment_failed', status: 'failed', errorMessage: REFUSAL, refusalText: REFUSAL, trackingNumber: null });
   const viewer: SessionUser = {
     id: 'user_viewer',
     username: 'viewer',

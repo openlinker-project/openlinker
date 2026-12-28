@@ -14,6 +14,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../../test/test-utils';
 import type { SessionUser } from '../../../shared/auth/session.types';
+import { ApiError } from '../../../shared/api/api-error';
 import { OrderShipmentPanel } from './order-shipment-panel';
 import type { Connection } from '../../connections';
 import type { Shipment } from '../../shipments';
@@ -481,7 +482,7 @@ describe('OrderShipmentPanel — populated state', () => {
 describe('OrderShipmentPanel — label card actions (#4325)', () => {
   function mountWith(
     shipment: Partial<Shipment>,
-    opts: { session?: SessionUser; downloadLabel?: ReturnType<typeof vi.fn> } = {},
+    opts: { session?: SessionUser; downloadLabel?: ReturnType<typeof vi.fn>; notifyDispatched?: ReturnType<typeof vi.fn> } = {},
   ): ReturnType<typeof createMockApiClient> {
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
@@ -495,6 +496,9 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
         ...(opts.downloadLabel === undefined
           ? {}
           : { downloadLabel: opts.downloadLabel as unknown as never }),
+        ...(opts.notifyDispatched === undefined
+          ? {}
+          : { notifyDispatched: opts.notifyDispatched as unknown as never }),
       },
     });
     renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
@@ -557,6 +561,16 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Mark the parcel as handed over?');
     expect(dialog).toHaveTextContent(/with number 6800000001/);
+  });
+
+  it('should say why a stopped parcel was not marked as handed over', async () => {
+    const refusal = new ApiError('held', 409, { statusCode: 409, code: 'SHIPMENT_DO_NOT_SEND', message: 'held' });
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' }, { notifyDispatched: vi.fn().mockRejectedValue(refusal) });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as handed over' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Do not send this parcel.');
   });
 
   it('should ask first before voiding, and say the channel keeps what it was told after dispatch', async () => {

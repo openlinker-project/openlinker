@@ -28,6 +28,7 @@ import {
   type Shipment,
 } from '../../shipments';
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 import { printBlob } from '../../../shared/lib/print-blob';
 import {
   CardActions,
@@ -37,7 +38,7 @@ import {
   type CardAction,
   type CardOverflowAction,
 } from '../../../shared/ui';
-import { ConfirmDialog } from '@openlinker/ui';
+import { Alert, ConfirmDialog } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   generateLabelBlockReason,
@@ -254,11 +255,19 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
           <ConfirmDialog
             open={confirm === 'handed'}
             onOpenChange={(open) => {
-              if (!open) setConfirm(null);
+              if (!open) {
+                setConfirm(null);
+                notifyMutation.reset();
+              }
             }}
             title={copy.handedConfirm.title}
             description={copy.handedConfirm.onlyIfTaken}
-            body={handedPoints}
+            body={
+              <>
+                {handedPoints}
+                {notifyMutation.isError ? <Alert tone="error">{describeApiError(notifyMutation.error)}</Alert> : null}
+              </>
+            }
             confirmLabel={
               notifyMutation.isPending ? copy.handedConfirm.confirming : copy.handedConfirm.confirm
             }
