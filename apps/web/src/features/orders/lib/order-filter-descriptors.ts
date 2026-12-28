@@ -29,7 +29,7 @@ import {
   type SlaStateValue,
 } from '../api/orders.types';
 import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { DISPLAY_STATUS_KIND_VALUES, type DisplayStatusKind } from '../../shipments/api/display-status.types';
+import { DISPLAY_STATUS_KIND_VALUES, type DisplayStatusKind } from '../../shipments';
 import { holdReasonLabel, isHoldReason, type HoldReason } from './order-hold.types';
 import { isOrderLifecyclePhase } from './order-lifecycle-phase';
 import { PaymentStatusValues, type PaymentStatus } from '../api/order-snapshot.schema';

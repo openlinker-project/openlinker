@@ -43,7 +43,7 @@ import {
 } from '../lib/order-filter-descriptors';
 import { PaymentStatusValues } from '../api/order-snapshot.schema';
 import { HoldReasonValues, holdReasonLabel } from '../lib/order-hold.types';
-import type { DisplayStatusKind } from '../../shipments/api/display-status.types';
+import type { DisplayStatusKind } from '../../shipments';
 import { useMessages, usePlural } from '../../../shared/i18n';
 import { OrderTagChip } from './order-tag-chip';
 

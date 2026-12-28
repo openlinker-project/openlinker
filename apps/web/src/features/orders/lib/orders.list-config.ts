@@ -39,7 +39,7 @@ import {
   type OrderSortDirection,
   type OrderSortValue,
 } from '../api/orders.types';
-import { DISPLAY_STATUS_KIND_VALUES } from '../../shipments/api/display-status.types';
+import { DISPLAY_STATUS_KIND_VALUES } from '../../shipments';
 import { isHoldReason } from './order-hold.types';
 import { isOrderLifecyclePhase } from './order-lifecycle-phase';
 import { parsePaymentStatusParam } from './order-filter-descriptors';

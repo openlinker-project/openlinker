@@ -44,7 +44,7 @@ import {
   type OrderListFilterState,
   type OrderToggleFilterKey,
 } from '../lib/order-filter-descriptors';
-import type { DisplayStatusKind } from '../../shipments/api/display-status.types';
+import type { DisplayStatusKind } from '../../shipments';
 
 /** #3529 — same debounce window as `/customers` and `/products`. */
 export const ORDER_SEARCH_DEBOUNCE_MS = 300;
