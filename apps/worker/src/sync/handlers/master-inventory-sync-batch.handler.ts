@@ -27,7 +27,8 @@
  * - **A product without a catalogue row is left for the next cycle.** The
  *   service reports it as skipped, not failed, and it is not re-enqueued: a
  *   retry would only spend work until the catalogue sync writes the product.
- *   The count is logged, so a product the catalogue never writes stays visible.
+ *   The skipped ids are logged, so a product the catalogue never writes can be
+ *   found by searching for an id that returns cycle after cycle.
  * - **A deletion is logged, not reported as the job's outcome.** The
  *   per-product handler returns `business_failure`, which a mixed page cannot
  *   express. The deletion itself is not lost: the service already staled the
@@ -61,6 +62,9 @@ import { Logger } from '@openlinker/shared/logging';
 
 type SyncJob = SyncJobEntity;
 
+/** Bounds the skip line: during a first import every product of a page can be skipped. */
+const MAX_LOGGED_SKIPPED_IDS = 20;
+
 @Injectable()
 export class MasterInventorySyncBatchHandler implements SyncJobHandler {
   private readonly logger = new Logger(MasterInventorySyncBatchHandler.name);
@@ -88,9 +92,10 @@ export class MasterInventorySyncBatchHandler implements SyncJobHandler {
         { syncRunId: this.readSyncRunId(job) }
       );
     } catch (error) {
-      // Only a whole-page failure reaches here - resolving the adapter, i.e. a
-      // connection or credential problem that no per-product retry would fix
-      // any faster. Retryable, like the per-product handler's throw.
+      // Only a whole-page failure reaches here: a connection or credential
+      // problem while resolving the adapter, or a database problem while
+      // checking which products have a catalogue row. No per-product retry would
+      // fix either any faster. Retryable, like the per-product handler's throw.
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
         `Master inventory batch sync failed (${String(externalIds.length)} product(s)): ${message}`,
@@ -115,6 +120,15 @@ export class MasterInventorySyncBatchHandler implements SyncJobHandler {
       this.logger.warn(
         `Master inventory batch sync: ${String(deleted)} product(s) found deleted at the master ` +
           `(job ${job.id}, connection: ${job.connectionId}); inventory rows marked stale`
+      );
+    }
+
+    if (result.skippedExternalIds.length > 0) {
+      const logged = result.skippedExternalIds.slice(0, MAX_LOGGED_SKIPPED_IDS);
+      const cut = result.skippedExternalIds.length > logged.length ? ',...' : '';
+      this.logger.log(
+        `master_inventory_batch_products_not_synced connection=${job.connectionId} job=${job.id} ` +
+          `count=${String(result.skippedExternalIds.length)} externalIds=${logged.join(',')}${cut}`
       );
     }
 

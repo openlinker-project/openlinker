@@ -125,19 +125,55 @@ describe('MasterInventorySyncBatchHandler', () => {
     expect(jobEnqueue.enqueueJob.mock.calls[0][0].payload).toMatchObject({ externalId: '2' });
   });
 
-  it('should report how many products it left out for having no catalogue row (#4610)', async () => {
-    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
-      results: [],
-      failures: [],
-      skippedExternalIds: ['3', '4'],
-      prefetched: false,
+  describe('when products have no catalogue row (#4610)', () => {
+    let log: jest.SpyInstance;
+
+    beforeEach(() => {
+      log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     });
 
-    await handler.execute(createJob({ schemaVersion: 1, externalIds: ['3', '4'] }));
+    afterEach(() => {
+      log.mockRestore();
+    });
 
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 skipped (no catalogue row yet)'));
-    log.mockRestore();
+    const runWithSkipped = async (skippedExternalIds: string[]): Promise<void> => {
+      masterInventorySync.syncFromMasterByExternalIds.mockResolvedValue({
+        results: [],
+        failures: [],
+        skippedExternalIds,
+        prefetched: false,
+      });
+      await handler.execute(createJob({ schemaVersion: 1, externalIds: ['1'] }));
+    };
+
+    const skipLines = (): unknown[] =>
+      log.mock.calls
+        .map(([line]: unknown[]) => line)
+        .filter((line) => String(line).startsWith('master_inventory_batch_products_not_synced'));
+
+    it('should log which products it left out', async () => {
+      await runWithSkipped(['3', '4']);
+
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('2 skipped (no catalogue row yet)'));
+      expect(skipLines()).toEqual([
+        'master_inventory_batch_products_not_synced connection=conn-1 job=batch-job-1 count=2 externalIds=3,4',
+      ]);
+    });
+
+    it('should log at most 20 ids and mark the list as cut when more were left out', async () => {
+      await runWithSkipped(Array.from({ length: 25 }, (_, i) => `p${String(i + 1)}`));
+
+      const [line] = skipLines() as string[];
+      expect(line).toContain('count=25 ');
+      expect(line).toMatch(/,p20,\.\.\.$/);
+      expect(line).not.toContain('p21');
+    });
+
+    it('should not log a skip line when every product has a catalogue row', async () => {
+      await runWithSkipped([]);
+
+      expect(skipLines()).toEqual([]);
+    });
   });
 
   it('should stay ok when the per-product re-enqueue itself fails', async () => {
