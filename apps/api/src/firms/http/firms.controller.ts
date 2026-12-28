@@ -26,6 +26,11 @@ import {
   type SetupPlan,
 } from '@openlinker/core/firms';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import {
+  FIRMS_OVERVIEW_SERVICE_TOKEN,
+  IFirmsOverviewService,
+} from '../application/firms-overview.service.interface';
+import { FirmsOverviewDto } from './dto/firms-overview.dto';
 import { CreateFirmDto, FirmResponseDto, UpdateFirmDto } from './dto/firm.dto';
 
 @ApiBearerAuth()
@@ -34,7 +39,9 @@ import { CreateFirmDto, FirmResponseDto, UpdateFirmDto } from './dto/firm.dto';
 export class FirmsController {
   constructor(
     @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService
+    private readonly firms: IFirmsService,
+    @Inject(FIRMS_OVERVIEW_SERVICE_TOKEN)
+    private readonly overview: IFirmsOverviewService
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -43,6 +50,17 @@ export class FirmsController {
   @ApiResponse({ status: 200, type: FirmResponseDto, isArray: true })
   async list(): Promise<FirmResponseDto[]> {
     return (await this.firms.list()).map((firm) => FirmResponseDto.fromDomain(firm));
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('overview')
+  @ApiOperation({
+    summary: 'Every firm and connection, and the way the orders of each account go',
+    description: 'Asks no shop, so it answers while a shop is down.',
+  })
+  @ApiResponse({ status: 200, type: FirmsOverviewDto })
+  async readOverview(): Promise<FirmsOverviewDto> {
+    return FirmsOverviewDto.fromDomain(await this.overview.read());
   }
 
   @Roles('admin')

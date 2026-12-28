@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/infrastructure/persistence/repositories
  * @implements {OrderRecordRepositoryPort}
  */
+import type { OrderActivity } from '../../../domain/types/order-activity.types';
 import { readLineExpansion, type LineExpansion } from '@openlinker/core/products';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -424,6 +425,20 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .getRawMany<{ source_connection_id: string; earliest_at: Date }>();
 
     return new Map(rows.map((row) => [row.source_connection_id, row.earliest_at]));
+  }
+
+  async findActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>> {
+    const placed = `COALESCE(rec."placedAt", rec."createdAt")`;
+    const midnight = `date_trunc('day', now() AT TIME ZONE :timeZone) AT TIME ZONE :timeZone`;
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec.sourceConnectionId', 'id')
+      .addSelect(`COUNT(*) FILTER (WHERE ${placed} >= ${midnight})::int`, 'today')
+      .addSelect(`MAX(${placed})`, 'last')
+      .setParameters({ timeZone })
+      .groupBy('rec.sourceConnectionId')
+      .getRawMany<{ id: string; today: number; last: Date }>();
+    return new Map(rows.map(({ id, today, last }) => [id, { today, lastOrderAt: last }]));
   }
 
   async findHeldByReasonCode(

@@ -80,6 +80,7 @@ describe('FulfillmentRoutingService', () => {
     repository = {
       // No saved rules unless a test says otherwise: every named service is "changed".
       findBySourceConnectionId: jest.fn().mockResolvedValue([]),
+      findBySourceConnectionIds: jest.fn().mockResolvedValue([]),
       replaceForConnection: jest.fn(),
     };
     integrations = {
@@ -109,7 +110,7 @@ describe('FulfillmentRoutingService', () => {
 
   describe('resolve', () => {
     it('should return the configured rule decision when a rule matches', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
       ]);
 
@@ -130,7 +131,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should report processorAvailable=false when the rule points at a non-active processor (#1799)', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
       ]);
       // INPOST is disabled → absent from the active set.
@@ -153,7 +154,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should fall back to the omp_fulfilled default when no rule matches', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([]);
+      repository.findBySourceConnectionIds.mockResolvedValue([]);
 
       const result = await service.resolve({
         sourceConnectionId: SOURCE,
@@ -180,13 +181,13 @@ describe('FulfillmentRoutingService', () => {
 
       expect(result.source).toBe('default');
       expect(result.processorKind).toBe('omp_fulfilled');
-      expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
+      expect(repository.findBySourceConnectionIds).not.toHaveBeenCalled();
     });
   });
 
   describe('resolveBatch (#1791)', () => {
     it('should resolve rule hits, default fallbacks, and no-method orders positionally', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({
           sourceConnectionId: SOURCE,
           sourceDeliveryMethodId: 'method-x',
@@ -209,7 +210,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should report processorAvailable=false for a batch rule hit on a non-active processor (#1799)', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({
           sourceConnectionId: SOURCE,
           sourceDeliveryMethodId: 'method-x',
@@ -231,7 +232,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should read each distinct source connection at most once (no N+1)', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([]);
+      repository.findBySourceConnectionIds.mockResolvedValue([]);
 
       await service.resolveBatch([
         { sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-a', deliveryKind: null },
@@ -240,16 +241,15 @@ describe('FulfillmentRoutingService', () => {
         { sourceConnectionId: PS, sourceDeliveryMethodId: 'method-d', deliveryKind: null },
       ]);
 
-      expect(repository.findBySourceConnectionId).toHaveBeenCalledTimes(2);
-      expect(repository.findBySourceConnectionId).toHaveBeenCalledWith(SOURCE);
-      expect(repository.findBySourceConnectionId).toHaveBeenCalledWith(PS);
+      expect(repository.findBySourceConnectionIds).toHaveBeenCalledTimes(1);
+      expect(repository.findBySourceConnectionIds).toHaveBeenCalledWith([SOURCE, PS]);
     });
 
     it('should skip the repository entirely for an empty batch', async () => {
       const results = await service.resolveBatch([]);
 
       expect(results).toEqual([]);
-      expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
+      expect(repository.findBySourceConnectionIds).not.toHaveBeenCalled();
     });
 
     it('should not query connections whose orders all carry no delivery method', async () => {
@@ -258,7 +258,7 @@ describe('FulfillmentRoutingService', () => {
       ]);
 
       expect(results).toEqual([{ processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null, providerServiceId: null }]);
-      expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
+      expect(repository.findBySourceConnectionIds).not.toHaveBeenCalled();
     });
   });
 
@@ -297,7 +297,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should lose to the rule for the exact method', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({
           sourceDeliveryMethodId: 'new-method',
           processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
@@ -333,7 +333,7 @@ describe('FulfillmentRoutingService', () => {
         heightMm: 100,
         defaultWeightGrams: 250,
       };
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST, parcelProfile }),
       ]);
       connectionPort.list.mockResolvedValue([{ id: INPOST } as Connection]);
@@ -391,7 +391,7 @@ describe('FulfillmentRoutingService', () => {
     });
 
     it('should carry the matched rule providerServiceId on the resolution', async () => {
-      repository.findBySourceConnectionId.mockResolvedValue([
+      repository.findBySourceConnectionIds.mockResolvedValue([
         makeRule({
           processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
           processorConnectionId: INPOST,

@@ -936,6 +936,7 @@ export {
   NO_ORDER_DESTINATION,
   ORDER_DESTINATION_CONFIG_KEY,
   chooseOrderShop,
+  isOrderShop,
   type OrderShopChoice,
 } from './domain/types/order-shop-choice.types';
 export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
@@ -1207,3 +1208,4 @@ export type {
   ObservedSourcePaymentMethod,
   PaymentMethodFillCandidate,
 } from './domain/types/observed-source-payment-method.types';
+export type { OrderActivity } from './domain/types/order-activity.types';

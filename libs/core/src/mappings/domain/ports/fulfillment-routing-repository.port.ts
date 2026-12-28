@@ -17,6 +17,11 @@ export interface FulfillmentRoutingRepositoryPort {
   /** All rules scoped to a source connection. */
   findBySourceConnectionId(sourceConnectionId: string): Promise<FulfillmentRoutingRule[]>;
 
+  /** The same for many source connections, in one read. */
+  findBySourceConnectionIds(
+    sourceConnectionIds: readonly string[]
+  ): Promise<FulfillmentRoutingRule[]>;
+
   /**
    * Replace all rules for a source connection atomically (delete + insert in
    * a transaction). Mirrors `CarrierMappingRepositoryPort.replaceForConnection`.

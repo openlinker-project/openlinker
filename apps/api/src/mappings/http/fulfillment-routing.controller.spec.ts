@@ -51,6 +51,7 @@ describe('FulfillmentRoutingController', () => {
   beforeEach(() => {
     routing = {
       getRules: jest.fn(),
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),

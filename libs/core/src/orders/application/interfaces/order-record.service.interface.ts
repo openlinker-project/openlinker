@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -183,6 +184,9 @@ export interface IOrderRecordService {
    * figure, so no administrative-bucket exclusion applies.
    */
   getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
+
+  /** Orders placed today and the time of the last one, per account. One read for all of them. */
+  getActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>>;
 
   /**
    * Native payment identifiers a connection's orders carried since `since`

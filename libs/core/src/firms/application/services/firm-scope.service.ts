@@ -34,7 +34,7 @@ export class FirmScopeService implements IFirmScopeService {
     const ids = [...new Set(connectionIds)];
     const [firms, sources] = await Promise.all([
       this.firms.list(),
-      Promise.all(ids.map((id) => this.findConnection(id))),
+      this.findConnections(ids),
     ]);
     const severalFirms = firms.length > 1;
     const shares = severalFirms ? await this.firms.listShares() : [];
@@ -48,6 +48,18 @@ export class FirmScopeService implements IFirmScopeService {
         ];
       })
     );
+  }
+
+  /** One read, however many are asked for. */
+  private async findConnections(ids: readonly string[]): Promise<Array<Connection | null>> {
+    if (ids.length < 2) return Promise.all(ids.map((id) => this.findConnection(id)));
+    const found = new Map<string, Connection>();
+    // An archived account still has orders, and is listed only on request.
+    for (const filters of [undefined, { status: 'archived' as const }]) {
+      if (ids.every((id) => found.has(id))) break;
+      for (const connection of await this.connections.list(filters)) found.set(connection.id, connection);
+    }
+    return ids.map((id) => found.get(id) ?? null);
   }
 
   async assertMayWorkTogether(sourceConnectionId: string, otherConnectionId: string): Promise<void> {

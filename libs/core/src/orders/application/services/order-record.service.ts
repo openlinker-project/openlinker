@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
@@ -981,6 +982,10 @@ export class OrderRecordService implements IOrderRecordService {
     filters: OrderHealthSummaryFilters
   ): Promise<FailedSyncValueSummary> {
     return this.repository.getFailedSyncValueSummary(filters);
+  }
+
+  getActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>> {
+    return this.repository.findActivityByConnection(timeZone);
   }
 
   async getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>> {
