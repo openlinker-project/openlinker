@@ -13,7 +13,10 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
+import {
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useInfaktMessages } from '../messages';
@@ -21,7 +24,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export function InfaktCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
   const copy = useInfaktMessages().infaktCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(false);
+  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
   const [apiKey, setApiKey] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();
   const { showToast } = useToast();

@@ -97,6 +97,7 @@ import {
 import type {
   AdapterMetadata,
   ConnectionTestResult,
+  ConnectionTestOutcome,
   WebhookProvisioningResult,
 } from '@openlinker/core/integrations';
 import {
@@ -123,6 +124,7 @@ import {
   ConnectionCredentialsRewriteException,
   resolveRequiresCredentials,
   resolveArchivable,
+  resolveConnectionTestOutcome,
 } from '@openlinker/core/integrations';
 import {
   SYNC_LOCK_TOKEN,
@@ -1605,7 +1607,10 @@ export class ConnectionService implements IConnectionService {
     return { runId };
   }
 
-  async testConnection(connectionId: string): Promise<ConnectionTestResult> {
+  async testConnection(
+    connectionId: string,
+    { recordLogin = false }: { recordLogin?: boolean } = {}
+  ): Promise<ConnectionTestResult> {
     // Disabled connections are intentionally still testable: operators use the
     // probe to diagnose *why* a connection was disabled (expired credentials,
     // unreachable host, etc). The FE gates the button on status separately.
@@ -1629,7 +1634,23 @@ export class ConnectionService implements IConnectionService {
       `Connection test ${result.success ? 'succeeded' : 'failed'} for ${connectionId} in ${result.latencyMs}ms` +
         (result.status !== undefined ? ` (status=${result.status})` : '')
     );
+    if (recordLogin) await this.recordLogin(connection, resolveConnectionTestOutcome(result));
     return result;
+  }
+
+  /**
+   * A platform that is down says nothing about the login, so only a refusal and
+   * an accepted login are saved. `disabled` is the operator's decision and stays.
+   */
+  private async recordLogin(
+    { id, status }: Connection,
+    outcome: ConnectionTestOutcome
+  ): Promise<void> {
+    if (outcome === 'unauthorized' && status === 'active') {
+      await this.connectionPort.update(id, { status: 'needs_reauth' });
+    } else if (outcome === 'ok' && (status === 'needs_reauth' || status === 'error')) {
+      await this.connectionPort.update(id, { status: 'active' });
+    }
   }
 
   /**

@@ -11,7 +11,10 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
+import {
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useWoocommerceMessages } from '../messages';
@@ -23,7 +26,7 @@ export function WoocommerceCredentialsPanel({
   connection: Connection;
 }): ReactElement {
   const copy = useWoocommerceMessages().woocommerceCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(false);
+  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
   const [consumerKey, setConsumerKey] = useState('');
   const [consumerSecret, setConsumerSecret] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();

@@ -264,7 +264,8 @@ export class FirmsOverviewService implements IFirmsOverviewService {
       const signsIn = adapter !== undefined && this.logins.has(adapter.adapterKey);
       return { kind: signsIn ? 'login' : 'key', effects, firmIds };
     }
-    if (severalFirms && !firmId && status === 'active') return { kind: 'no-firm', effects, firmIds };
+    // A contract shared by the firms it serves belongs to none of them on purpose.
+    if (severalFirms && firmIds.length === 0 && status === 'active') return { kind: 'no-firm', effects, firmIds };
     return null;
   }
 

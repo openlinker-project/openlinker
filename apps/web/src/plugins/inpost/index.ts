@@ -44,9 +44,11 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
         return getInpostMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: inpostSetupRoute,
         code: 'IP',
         place: 'shipping',
         counts: 'accounts',
+        order: 1,
         parcelLockers: true,
         jobs: {
           get labels(): string {

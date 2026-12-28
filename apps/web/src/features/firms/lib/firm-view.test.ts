@@ -183,7 +183,8 @@ describe('ticking platforms', () => {
     jobs: PlatformTile['jobs'],
     over: Partial<PlatformTile> = {}
   ): PlatformTile => ({
-    code: 'X',
+    wizard: {},
+  code: 'X',
     place,
     counts: 'accounts',
     jobs,

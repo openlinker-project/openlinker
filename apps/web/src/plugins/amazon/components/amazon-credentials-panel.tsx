@@ -17,7 +17,10 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
+import {
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from '../../../features/connections';
 import { useDemoMode } from '../../../features/system';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -43,7 +46,7 @@ export function AmazonCredentialsPanel({ connection }: { connection: Connection 
   const write = useWriteAccess('connections:write', demoMode);
   const rotate = useUpdateConnectionCredentialsMutation();
   const { showToast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useIsCredentialsRepair());
   const [draft, setDraft] = useState<Draft>(EMPTY);
 
   if (!connection.credentialsBacked) {

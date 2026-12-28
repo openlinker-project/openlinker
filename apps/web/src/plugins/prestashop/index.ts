@@ -42,9 +42,11 @@ export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
         return getPrestashopMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: prestashopSetupRoute,
         code: 'PS',
         place: 'products',
         counts: 'shops',
+        order: 1,
         jobs: {
           get products(): string {
             return getPrestashopMessages().plugin.tile.products;

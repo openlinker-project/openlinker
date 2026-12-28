@@ -44,9 +44,11 @@ export const amazonPlugin: OpenLinkerPlugin = definePlugin({
         return getAmazonMessages().plugin.setupCardBadge;
       },
       tile: {
+        wizard: amazonSetupRoute,
         code: 'AM',
         place: 'sales',
         counts: 'accounts',
+        order: 3,
         ordersStartOff: true,
         separateProducts: true,
         jobs: {

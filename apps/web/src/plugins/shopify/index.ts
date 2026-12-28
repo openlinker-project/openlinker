@@ -50,9 +50,11 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
         return getShopifyMessages().plugin.setupCardBadge;
       },
       tile: {
+        wizard: shopifySetupRoute,
         code: 'SF',
         place: 'products',
         counts: 'shops',
+        order: 4,
         jobs: {
           get products(): string {
             return getShopifyMessages().plugin.tile.products;

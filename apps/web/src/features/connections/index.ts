@@ -60,6 +60,19 @@ export {
   PAYMENT_METHOD_LABEL_KEY,
   type MappablePaymentMethod,
 } from './lib/payment-method-map';
+export {
+  EmbeddedSetupContext,
+  clearSetupReturn,
+  firmTarget,
+  fitToRoles,
+  readSetupReturn,
+  rememberSetupReturn,
+  useEmbeddedSetup,
+  useSetupDefaults,
+  type EmbeddedSetup,
+  type SetupReturnState,
+} from './lib/embedded-setup';
+export { useSetupReturn } from './hooks/use-setup-return';
 export { RestoreConnectionButton } from './components/restore-connection-button';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
@@ -91,7 +104,13 @@ export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
 export { OWN_SHOP_PACKING_ANCHOR, readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
 export { readTrackingNoticeMoment } from './lib/shipping-notice-moment';
 export type { TrackingNoticeMoment } from './lib/shipping-notice-moment';
-export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
+export { useOAuthReauth } from './hooks/use-oauth-reauth';
+export { readOAuthReauthReturn, type OAuthReauthReturnState } from './lib/oauth-reauth-return';
+export {
+  VerifyCredentialsContext,
+  useIsCredentialsRepair,
+  useUpdateConnectionCredentialsMutation,
+} from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,
   UPDATE_CONNECTION_MUTATION_KEY,

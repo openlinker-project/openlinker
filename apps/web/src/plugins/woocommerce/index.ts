@@ -48,9 +48,11 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
         return getWoocommerceMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: woocommerceSetupRoute,
         code: 'WC',
         place: 'products',
         counts: 'shops',
+        order: 2,
         jobs: {
           get products(): string {
             return getWoocommerceMessages().plugin.tile.products;

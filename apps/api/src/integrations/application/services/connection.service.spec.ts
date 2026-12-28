@@ -3332,6 +3332,34 @@ describe('ConnectionService', () => {
       expect(mockTester.test).toHaveBeenCalledWith(mockConnection, expect.anything());
     });
 
+    it.each([
+      ['unauthorized', 'active', 'needs_reauth'],
+      ['ok', 'needs_reauth', 'active'],
+      ['ok', 'error', 'active'],
+      ['ok', 'active', undefined],
+      ['unreachable', 'active', undefined],
+      ['ok', 'disabled', undefined],
+      ['unauthorized', 'disabled', undefined],
+    ] as const)(
+      'should record a login that answered %s on a connection that was %s as %s',
+      async (outcome, status, saved) => {
+        connectionPort.get.mockResolvedValue({ ...mockConnection, status } as Connection);
+        mockTester.test.mockResolvedValue({
+          success: outcome === 'ok',
+          message: outcome,
+          latencyMs: 1,
+          outcome,
+        });
+
+        await service.testConnection('connection-123');
+        expect(connectionPort.update).not.toHaveBeenCalled();
+        await service.testConnection('connection-123', { recordLogin: true });
+
+        if (saved === undefined) expect(connectionPort.update).not.toHaveBeenCalled();
+        else expect(connectionPort.update).toHaveBeenCalledWith(mockConnection.id, { status: saved });
+      }
+    );
+
     it('should throw BadRequest when no tester is registered for the adapter', async () => {
       const adapterLessConnection = new Connection(
         'connection-999',

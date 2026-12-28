@@ -20,6 +20,7 @@ import {
 import { interpolate } from '../../../shared/i18n';
 import type { SetupPlanItem } from '../api/firms.types';
 import { useFirmCopy } from '../hooks/use-firm-copy';
+import type { CheckAnswer } from '../hooks/use-connection-check';
 import {
   CELLS,
   activityOf,
@@ -186,6 +187,18 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
   /** How a line looks, from the card it leads to. */
   const looks = new Map<string, { cut?: boolean; soft?: boolean; platformType?: string }>();
 
+  /* What the check says about an account, in place of its usual line. */
+  const checking = page.check.firmId === firm.id && firm.plan.guide;
+  const asked = (a: Account): boolean => checking && page.check.asking.includes(a.id);
+  const answerOf = (a: Account): CheckAnswer | undefined =>
+    checking ? page.check.answers[a.id] : undefined;
+  const told = (a: Account, note: string): string => {
+    if (asked(a)) return copy.map.checking;
+    const answer = answerOf(a);
+    if (answer === undefined || answer === 'refused') return note;
+    return { ok: copy.map.responds, silent: copy.map.silent, untested: copy.map.untested }[answer];
+  };
+
   const card = (a: Account, key: string, side: Side, note: string): ReactElement => {
     const broken = isBroken(a);
     const soft = a.live === 'off' || (side === 'out' && !used.has(key));
@@ -196,7 +209,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
         : copy.map.fixData
       : a.live === 'off'
         ? copy.map.off
-        : note;
+        : told(a, note);
     return (
       <button
         key={key}
@@ -206,7 +219,10 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
           broken && 'is-bad',
           soft && 'is-soft',
           isDim(key) && 'is-dim',
-          selected === key && 'is-on'
+          selected === key && 'is-on',
+          asked(a) && 'is-asked',
+          answerOf(a) === 'ok' && 'is-ok',
+          page.born === a.id && 'is-born'
         )}
         data-a={a.id}
         data-p={a.platformType}
@@ -264,7 +280,11 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
           on: a === on,
           go: () => page.select(keyOf(a)),
         }))}
-        className={cx(isDim(key) && 'is-dim', on && 'is-on')}
+        className={cx(
+          isDim(key) && 'is-dim',
+          on && 'is-on',
+          group.some((a) => a.id === page.born) && 'is-born'
+        )}
         data={{ 'data-p': platformType, [`data-${side}`]: key }}
       >
         {frame(key)}
@@ -276,7 +296,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
           <small>
             {!busy && side === 'in' && sum.today > 0 && sum.lastAt
               ? interpolate(copy.map.sumTodayLast, { n: sum.today, at: when(sum.lastAt) })
-              : note(front)}
+              : told(front, note(front))}
           </small>
         </span>
       </Pile>
@@ -346,7 +366,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
           key={key}
           type="button"
           className={cx('m-node m-plan', now && 'is-open')}
-          disabled={now !== undefined || !page.canWrite}
+          disabled={now !== undefined || !page.canAdd}
           onClick={() => page.connect(items[0])}
           {...data}
         >
@@ -485,7 +505,8 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
                     : isDim(id)
                       ? 'is-dim'
                       : lit.has(id) && (selected?.includes(':') ? 'is-lit' : 'is-near'),
-                  look?.cut && 'is-cut'
+                  look?.cut && 'is-cut',
+                  page.born !== undefined && id.endsWith(page.born) && 'is-born'
                 )}
               />
             );

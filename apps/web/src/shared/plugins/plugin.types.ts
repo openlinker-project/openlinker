@@ -187,11 +187,15 @@ export type PlatformPlace = 'sales' | 'products' | 'shipping' | 'invoices';
 export type PlatformJob = 'products' | 'offers' | 'orders' | 'labels' | 'docs';
 
 export interface PlatformTile {
+  /** The route of the platform's setup wizard; the connections page runs the same wizard in place. */
+  wizard: RouteObject;
   /** Two or three letters on the platform's mark. */
   code: string;
   place: PlatformPlace;
   /** Whether several of them are counted as shops or as accounts. */
   counts: 'shops' | 'accounts';
+  /** Where it stands among the platforms of the same place. */
+  order?: number;
   /** What the operator gets, one sentence per job (getters, resolved in the operator's language). */
   jobs: Partial<Record<PlatformJob, string>>;
   /** It can import orders, but a new connection starts with that switched off. */

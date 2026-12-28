@@ -65,9 +65,11 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
         return getSubiektGtMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: subiektSetupRoute,
         code: 'GT',
         place: 'products',
         counts: 'accounts',
+        order: 5,
         jobs: {
           get products(): string {
             return getSubiektGtMessages().plugin.tile.products;

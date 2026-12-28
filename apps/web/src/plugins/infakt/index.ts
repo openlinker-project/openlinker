@@ -55,9 +55,11 @@ export const infaktPlugin: OpenLinkerPlugin = definePlugin({
         return getInfaktMessages().plugin.setupCard.badge;
       },
       tile: {
+        wizard: infaktSetupRoute,
         code: 'IF',
         place: 'invoices',
         counts: 'accounts',
+        order: 1,
         jobs: {
           get docs(): string {
             return getInfaktMessages().plugin.tile.docs;

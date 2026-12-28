@@ -254,4 +254,45 @@ describe('choosing who serves an account', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     await waitFor(() => expect(disable).toHaveBeenCalledWith('parcels'));
   });
+
+  it('should say the login data works only after the platform accepted it', async () => {
+    const overview = smallShop();
+    overview.connections[2] = {
+      ...overview.connections[2],
+      status: 'needs_reauth',
+      statusChangedAt: '2026-01-02T08:00:00.000Z',
+      trouble: { kind: 'key', effects: ['labels-not-printed'], firmIds: ['f1'] },
+    };
+    const updateCredentials = vi.fn().mockResolvedValue(undefined);
+    const test = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, outcome: 'unauthorized' })
+      .mockResolvedValue({ success: true, outcome: 'ok' });
+    renderWithProviders(<FirmsPage />, {
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+      apiClient: createMockApiClient({
+        firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
+        connections: {
+          updateCredentials,
+          test,
+          getById: vi.fn().mockResolvedValue({
+            ...sampleConnection,
+            id: 'parcels',
+            platformType: 'inpost',
+            credentialsBacked: true,
+          }),
+        } as never,
+      }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix login data' }));
+    const panel = await screen.findByRole('dialog');
+    await userEvent.type(await within(panel).findByPlaceholderText(/token/i), 'wrong');
+    const save = within(panel).getByRole('button', { name: /save/i });
+    await userEvent.click(save);
+    expect(await within(panel).findByText(/InPost still refuses this data/)).toBeInTheDocument();
+    await userEvent.click(save);
+    expect(await screen.findByText('parcels works again.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(updateCredentials).toHaveBeenCalledTimes(2);
+  });
 });
