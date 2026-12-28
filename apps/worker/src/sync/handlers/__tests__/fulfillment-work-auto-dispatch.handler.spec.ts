@@ -34,6 +34,7 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
   let orderRecords: { getOrderRecord: jest.Mock };
   let products: { getVariantsByIds: jest.Mock };
   let routing: { resolve: jest.Mock };
+  let dispatchRouter: { routeDispatch: jest.Mock };
 
   const readyRecord = (overrides: Record<string, unknown> = {}) => ({
     internalOrderId: 'ol_order_1',
@@ -122,6 +123,12 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
     orderRecords = { getOrderRecord: jest.fn().mockResolvedValue(readyRecord()) };
     products = { getVariantsByIds: jest.fn().mockResolvedValue([{ id: 'v1', weightGrams: 200 }]) };
 
+    dispatchRouter = {
+      routeDispatch: jest
+        .fn()
+        .mockResolvedValue({ status: 'via-shipment', shipmentId: 'ol_shipment_1' }),
+    };
+
     handler = new FulfillmentWorkAutoDispatchHandler(
       integrations as never,
       worklist as never,
@@ -129,8 +136,79 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
       shipmentDispatch as never,
       orderRecords as never,
       products as never,
-      routing as never
+      routing as never,
+      dispatchRouter as never
     );
+  });
+
+  describe('telling the channel once the label exists (#4659)', () => {
+    const onClose = (): void => {
+      integrations.getAdapter.mockResolvedValue({
+        connection: { config: { autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } } },
+        metadata: {},
+      });
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: new Date() }));
+    };
+
+    it('should route the closed work after the purchase, not before', async () => {
+      onClose();
+      const order: string[] = [];
+      shipmentDispatch.dispatch.mockImplementation(() => {
+        order.push('buy');
+        return Promise.resolve({ kind: 'dispatched', shipment: { id: 'ol_shipment_1' } });
+      });
+      dispatchRouter.routeDispatch.mockImplementation(() => {
+        order.push('tell');
+        return Promise.resolve({ status: 'via-shipment', shipmentId: 'ol_shipment_1' });
+      });
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+      expect(order).toEqual(['buy', 'tell']);
+      expect(dispatchRouter.routeDispatch).toHaveBeenCalledWith('w1');
+    });
+
+    it('should route it when a retry finds the label already bought', async () => {
+      onClose();
+      shipmentQuery.findByFulfillmentWorkIds.mockResolvedValue(
+        new Map([['w1', [{ id: 's1', providerShipmentId: 'p1' }]]])
+      );
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+      expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
+      expect(dispatchRouter.routeDispatch).toHaveBeenCalledWith('w1');
+    });
+
+    it('should tell nobody when the label is refused', async () => {
+      onClose();
+      products.getVariantsByIds.mockResolvedValue([{ id: 'v1', weightGrams: null }]);
+
+      expect(await handler.execute(job(validPayload))).toMatchObject({
+        outcome: 'business_failure',
+      });
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should tell nobody when the box was reopened meanwhile', async () => {
+      onClose();
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: null }));
+
+      await handler.execute(job(validPayload));
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should tell nobody with the on-accept trigger, where the close does it', async () => {
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: new Date() }));
+
+      await handler.execute(job(validPayload));
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should still succeed when the relay throws', async () => {
+      onClose();
+      dispatchRouter.routeDispatch.mockRejectedValue(new Error('redis down'));
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+    });
   });
 
   it('should report a malformed payload as terminal without calling anything', async () => {

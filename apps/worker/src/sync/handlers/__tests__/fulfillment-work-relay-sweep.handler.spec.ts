@@ -207,6 +207,41 @@ describe('FulfillmentWorkRelaySweepHandler (#2728)', () => {
     });
   });
 
+  describe('a box that waits for its label (#4659)', () => {
+    const waiting = { status: 'awaiting-label' };
+
+    it('should read the next page without the waiting works so they cannot starve it', async () => {
+      reconcile.listUnrelayedDispatches
+        .mockResolvedValueOnce(page([candidate('ol_work_wait'), candidate('ol_work_1')]))
+        .mockResolvedValueOnce(page([candidate('ol_work_2')]));
+      router.routeDispatch.mockImplementation((workId: string) =>
+        Promise.resolve(workId === 'ol_work_wait' ? waiting : { status: 'relayed' })
+      );
+
+      await handler.execute(job({ schemaVersion: 1, pageLimit: 2 }));
+
+      expect(reconcile.listUnrelayedDispatches).toHaveBeenCalledTimes(2);
+      expect(reconcile.listUnrelayedDispatches).toHaveBeenLastCalledWith(
+        expect.objectContaining({ limit: 1, excludeWorkIds: ['ol_work_wait', 'ol_work_1'] })
+      );
+      expect(
+        logs.some((line) => line.includes('examined=3, relayed=2') && line.includes('awaitingLabel=1'))
+      ).toBe(true);
+    });
+
+    it('should stop when only waiting works are left, without reporting a stalled page', async () => {
+      reconcile.listUnrelayedDispatches
+        .mockResolvedValueOnce(page([candidate('ol_work_wait')]))
+        .mockResolvedValueOnce(page([]));
+      router.routeDispatch.mockResolvedValue(waiting);
+
+      await expect(handler.execute(job())).resolves.toEqual({ outcome: 'ok' });
+
+      expect(reconcile.listUnrelayedDispatches).toHaveBeenCalledTimes(2);
+      expect(errors).toEqual([]);
+    });
+  });
+
   it('should count a released re-drive without failing the job', async () => {
     // A transient failure leaves the work on the frontier for the next tick. That
     // is the pass working, not the job failing.

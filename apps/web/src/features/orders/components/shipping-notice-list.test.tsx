@@ -39,6 +39,14 @@ describe('ShippingNoticeList', () => {
     expect(screen.queryByText('sending…')).toBeNull();
   });
 
+  it('should say the notice waits for the label when the closed box has none (#4659)', () => {
+    renderWithProviders(
+      <ShippingNoticeList entries={[source(null)]} showErrorDetail={false} awaitingLabel />
+    );
+    expect(screen.getByText(noticeCopy.leadAwaitingLabel)).toBeInTheDocument();
+    expect(screen.queryByText(noticeCopy.leadBefore)).toBeNull();
+  });
+
   it.each([
     ['pending', 'sending…'],
     ['rejected', 'rejected'],

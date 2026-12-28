@@ -34,6 +34,14 @@
  * | adapter preflight failure (`ShippingProviderRejectionException` with a `preflight.*` code, #3987) | `business_failure` (`auto_dispatch_preflight_failed`) — parcel or recipient data the adapter needs is missing; deterministic until an operator supplies it |
  * | transient carrier error (a rejection whose code core classifies `transient`: 5xx or 429), contended dispatch, any other adapter or infra failure | **throws** (retryable) — a carrier timeout or a transient outage is not something this handler can rule out fixing itself; the per-adapter `RetryClassifierPort` (if any) gets the final say via the ordinary retry ladder |
  *
+ * ## Telling the channel after the purchase (#4659)
+ *
+ * With the `on-parcel-closed` trigger the box is already closed when this job
+ * runs, and the close told nobody because the label did not exist
+ * (`awaiting-label`). So every `ok` answer routes the closed work once more, now
+ * through its shipment. Best effort: the label is bought either way, and
+ * `fulfillment.work.relaySweep` retries a relay that did not land.
+ *
  * PII: nothing here logs the recipient projection or the order snapshot —
  * every log line names ids only, the `FulfillmentWorkDispatchHandler`
  * precedent.
@@ -66,6 +74,7 @@ import {
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import {
+  FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
   FulfillmentWorkDispatchConflictException,
   OrderNotDispatchableHeldException,
   OrderNotDispatchablePaymentStatusException,
@@ -79,6 +88,7 @@ import {
   planAutoDispatchParcel,
   planAutoDispatchTarget,
   resolveCarrierMethod,
+  type IFulfillmentWorkDispatchRouterService,
   type IShipmentDispatchService,
   type AutoDispatchParcelProfile,
   type DeliveryIntent,
@@ -113,7 +123,9 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     @Inject(PRODUCTS_SERVICE_TOKEN)
     private readonly products: IProductsService,
     @Inject(FULFILLMENT_ROUTING_SERVICE_TOKEN)
-    private readonly routing: IFulfillmentRoutingService
+    private readonly routing: IFulfillmentRoutingService,
+    @Inject(FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN)
+    private readonly dispatchRouter: IFulfillmentWorkDispatchRouterService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -143,6 +155,7 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
         `fulfillment.work.autoDispatch: work ${payload.workId} already has a label ` +
           `(already-has-label) - skipping`
       );
+      await this.tellChannelOfClosedParcel(payload.workId, autoDispatch);
       return { outcome: 'ok' };
     }
 
@@ -251,7 +264,6 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
             `OMP-fulfilled processor - no label to buy`
         );
       }
-      return { outcome: 'ok' };
     } catch (error) {
       if (
         error instanceof OrderNotDispatchablePaymentStatusException ||
@@ -340,6 +352,33 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
         job.jobType,
         job.connectionId,
         error instanceof Error ? error : undefined
+      );
+    }
+    await this.tellChannelOfClosedParcel(payload.workId, autoDispatch);
+    return { outcome: 'ok' };
+  }
+
+  /** Route a box that closed before this job answered (#4659). Never throws. */
+  private async tellChannelOfClosedParcel(
+    workId: string,
+    autoDispatch: AutoDispatchConfig
+  ): Promise<void> {
+    if (autoDispatch.trigger !== 'on-parcel-closed') return;
+    try {
+      // Read after the purchase: a box reopened meanwhile has not shipped, and one
+      // that closes later finds the shipment itself.
+      const work = await this.worklist.get(workId);
+      if (work.parcelClosedAt === null) return;
+      const outcome = await this.dispatchRouter.routeDispatch(workId);
+      this.logger.log(
+        `fulfillment.work.autoDispatch: routed closed work ${workId} to its channel ` +
+          `(${outcome.status})`
+      );
+    } catch (error) {
+      this.logger.warn(
+        `fulfillment.work.autoDispatch: could not tell the channel that work ${workId} shipped; ` +
+          `fulfillment.work.relaySweep will retry it: ` +
+          `${error instanceof Error ? error.message : String(error)}`
       );
     }
   }

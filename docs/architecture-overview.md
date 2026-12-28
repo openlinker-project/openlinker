@@ -833,6 +833,19 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   screen, refusal list and preview panel (#3572), and a bench-recorded parcel weight - the bench
   records none today, so "use a weight recorded at the bench" is a documented no-op until a field
   exists.
+- **With `on-parcel-closed` the channel is told after the label is bought, never at the close
+  (#4659)**: the box closing is what buys the label, so at that moment no shipment is linked, and the
+  work-grain relay would say "sent" with no tracking number, also when the label is then refused.
+  `FulfillmentWorkDispatchRouterService` therefore answers `awaiting-label` and leaves
+  `dispatchRelayedAt` open while the work has no label, its holder buys labels on close and the order
+  does not resolve to `omp_fulfilled` (the marketplace ships it, so no label will come). Three
+  properties are load-bearing. (1) **The rule is in the router**, so the close, an order edit, the
+  relay sweep and the status poll cannot disagree. (2) **`fulfillment.work.autoDispatch` routes the
+  closed work itself on every `ok` answer**; `fulfillment.work.relaySweep` covers a crash in between
+  and a label an operator adds by hand after a refusal, so that notice can take one sweep tick.
+  (3) **A waiting work does not count against the sweep budget**: a refused label can wait for days,
+  and an oldest-first page full of them would starve every other work, so the run reads the next page
+  without them. An unreadable holder leaves the slot open, because telling a channel cannot be undone.
 
 ### 29. Paginated reads: the total is a second stage
 

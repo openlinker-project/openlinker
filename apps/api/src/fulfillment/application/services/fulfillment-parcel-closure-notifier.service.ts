@@ -234,6 +234,12 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
           `Dispatch relay named unknown work ${outcome.workId} immediately after it closed`
         );
         return;
+      case 'awaiting-label':
+        this.logger.log(
+          `Work ${workId} closed before its label was bought; the channel is told once the ` +
+            'label exists'
+        );
+        return;
       case 'via-shipment':
       case 'relayed':
       case 'already-relayed':
