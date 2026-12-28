@@ -17,7 +17,7 @@ import { isCrumbHandle } from '../nav-registry.types';
 import { benchRoute } from './bench.route';
 import { buildCoreChildren } from './root.route';
 
-const routes: RouteObject[] = [...buildCoreChildren(true), benchRoute];
+const routes: RouteObject[] = [...buildCoreChildren(true, true), benchRoute];
 
 /** The route an absolute path lands on: static segments match exactly, `:param` any one. */
 function resolve(candidates: RouteObject[], segments: string[]): RouteObject | undefined {

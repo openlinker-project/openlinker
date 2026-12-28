@@ -57,7 +57,7 @@ function collectLazyAuthenticatedLeafRoutes(routes: RouteObject[]): RouteObject[
 
 const leafRoutes = collectLazyAuthenticatedLeafRoutes([
   // Flag ON (#3634) so the OMS routing pages stay under the crumb contract.
-  ...buildCoreChildren(true),
+  ...buildCoreChildren(true, true),
   ...plugins.flatMap((plugin) => plugin.build?.routes ?? []),
 ]);
 
