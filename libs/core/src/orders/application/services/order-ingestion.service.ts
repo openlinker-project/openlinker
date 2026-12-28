@@ -47,6 +47,7 @@ import {
   CONNECTION_PORT_TOKEN,
   buildUnmatchedProductId,
   isUnmatchedProductId,
+  readAutoDispatchConfig,
   readCatalogueMode,
   type Connection,
   type ConnectionPort,
@@ -128,10 +129,12 @@ import {
 import {
   FULFILLMENT_ROUTER_RESOLVER_TOKEN,
   ROUTING_COMMIT_SERVICE_TOKEN,
+  buildAutoDispatchDedupeKey,
   deriveFulfillmentDispatchEnqueueIntents,
   deriveRoutingHoldOutcome,
   deriveSaleDecrementEnqueueIntents,
   findUndispatchableWorkIds,
+  type ClosedParcelReport,
   type FulfillmentBlock,
   type FulfillmentRouterPort,
   type FulfillmentRouterResolverPort,
@@ -1379,7 +1382,8 @@ export class OrderIngestionService implements IOrderIngestionService {
     // so a failed or skipped attempt is simply repeated by the next ingestion.
     // A first ingestion cannot be an amendment. Never throws.
     if (existing != null && order.status !== 'cancelled' && !cancelledFromEarlySignal) {
-      await this.sourceAmendmentEffects.reconcile({ internalOrderId: order.id });
+      const amendment = await this.sourceAmendmentEffects.reconcile({ internalOrderId: order.id });
+      await this.enqueueLabelsForClosedParcels(order.id, amendment.closedParcels);
     }
 
     let results: Awaited<ReturnType<IOrderSyncService['syncOrder']>> = [];
@@ -2336,6 +2340,42 @@ export class OrderIngestionService implements IOrderIngestionService {
         `Failed to enqueue routed sale decrements: orderId=${orderId}`,
         error instanceof Error ? error.stack : undefined
       );
+    }
+  }
+
+  /**
+   * Enqueue the label of each box a source change closed, for a holder that buys
+   * labels on parcel close (#4657).
+   *
+   * Such a box closes with no scan, so the bench's own close event never fires
+   * for it, and an import runs in the worker, which holds no parcel-closure
+   * notifier. The channel is told by the relay sweep; the label has no sweep.
+   *
+   * BEST-EFFORT per box: the close has committed, and an import must not fail
+   * for a label an operator can still buy by hand.
+   */
+  private async enqueueLabelsForClosedParcels(
+    orderId: string,
+    closedParcels: readonly ClosedParcelReport[]
+  ): Promise<void> {
+    for (const { workId, connectionId } of closedParcels) {
+      if (connectionId === null) continue;
+      try {
+        const holder = await this.connections.get(connectionId);
+        const autoDispatch = readAutoDispatchConfig(holder.config);
+        if (!autoDispatch.enabled || autoDispatch.trigger !== 'on-parcel-closed') continue;
+        await this.jobQueue.enqueue({
+          type: 'fulfillment.work.autoDispatch',
+          connectionId,
+          payload: { schemaVersion: 1, workId, orderId },
+          options: { dedupeKey: buildAutoDispatchDedupeKey(workId) },
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not enqueue fulfillment.work.autoDispatch for closed work ${workId} ` +
+            `(orderId=${orderId}): ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
     }
   }
 

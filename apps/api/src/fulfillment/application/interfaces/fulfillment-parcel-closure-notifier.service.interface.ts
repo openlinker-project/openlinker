@@ -60,8 +60,10 @@ export interface IFulfillmentParcelClosureNotifier {
    * holding this notifier and the #2728 relay sweep needs that record to find
    * the parcel. Calling `notifyParcelClosed` for such a close would find its
    * key already claimed and stop at `duplicate` - correctly - so this method
-   * skips the record and only routes. The route is idempotent
-   * (`claimDispatchRelay`), so a later sweep pass is a no-op.
+   * skips the record and routes. The route is idempotent
+   * (`claimDispatchRelay`), so a later sweep pass is a no-op. It also queues the
+   * label for a holder that buys labels on parcel close, as
+   * `notifyParcelClosed` does (#4657).
    *
    * BEST-EFFORT and NEVER THROWS, for the same reason as above.
    */

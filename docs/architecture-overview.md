@@ -803,9 +803,13 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   default | `on-parcel-closed`, D1): reading is lenient (an unrecognised value reads as
   `on-accept` and is logged by the caller through `isPresentButInvalidAutoDispatchTrigger`),
   writing is strict (`ConnectionService` refuses it with a 400). Exactly one producer fires per
-  connection - the accept path (`FulfillmentWorkDispatchHandler`) or the bench's close event
-  (`FulfillmentParcelClosureNotifierService`) - and both use the SAME idempotency key
-  `fulfillment:autoDispatch:{workId}`, so a misread config still cannot buy twice. The close is
+  connection - the accept path (`FulfillmentWorkDispatchHandler`) or the box closing - and both use the
+  SAME idempotency key `fulfillment:autoDispatch:{workId}` (`buildAutoDispatchDedupeKey`), so a
+  misread config still cannot buy twice. A box closes in two ways and both buy the label: by the last
+  scan (`FulfillmentParcelClosureNotifierService.notifyParcelClosed`), or without a scan when a
+  lowered quantity leaves it exactly full (#4657) - through `relayRecordedClose` in the API, and
+  through `OrderIngestionService` when an import in the worker closed it, which reads the holder off
+  `ClosedParcelReport.connectionId`. The close is
   system-driven, so reacting to it is not a bench "close" operation (ADR-071 amendment). (3) **The
   refusal read comes from `sync_jobs`** (`GET connections/:id/auto-dispatch/refusals`), through the
   new neutral `ISyncJobsService.findJobs`. A TERMINAL refusal is a succeeded job with

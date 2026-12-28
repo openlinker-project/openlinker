@@ -36,6 +36,8 @@ function harness(options: {
   holderConfig?: Record<string, unknown>;
   getAdapter?: jest.Mock;
   enqueueJob?: jest.Mock;
+  /** The work's holder; `null` for a work nobody was assigned. */
+  assignedConnectionId?: string | null;
 }) {
   const integrations = {
     getAdapter:
@@ -43,7 +45,12 @@ function harness(options: {
       jest.fn().mockResolvedValue({ connection: { config: options.holderConfig ?? {} } }),
   } as unknown as jest.Mocked<IIntegrationsService>;
   const worklist = {
-    get: jest.fn().mockResolvedValue({ id: WORK_ID, orderId: ORDER_ID }),
+    get: jest.fn().mockResolvedValue({
+      id: WORK_ID,
+      orderId: ORDER_ID,
+      assignedConnectionId:
+        options.assignedConnectionId === undefined ? CONNECTION_ID : options.assignedConnectionId,
+    }),
   } as unknown as jest.Mocked<IFulfillmentWorklistService>;
   const jobEnqueue = {
     enqueueJob: options.enqueueJob ?? jest.fn().mockResolvedValue({ isExisting: false }),
@@ -293,5 +300,58 @@ describe('FulfillmentParcelClosureNotifierService.relayRecordedClose (#3961)', (
     const { service } = harness({ routeDispatch: jest.fn().mockRejectedValue(new Error('down')) });
 
     await expect(service.relayRecordedClose(WORK_ID)).resolves.toBeUndefined();
+  });
+
+  describe('auto-dispatch for a box that closed without a scan (#4657)', () => {
+    const onClose = { autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } };
+
+    it('should enqueue the label job under the key the scan-driven close uses', async () => {
+      const { service, jobEnqueue, integrations } = harness({ holderConfig: onClose });
+
+      await service.relayRecordedClose(WORK_ID);
+
+      expect(integrations.getAdapter).toHaveBeenCalledWith(CONNECTION_ID);
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(1);
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith({
+        jobType: 'fulfillment.work.autoDispatch',
+        connectionId: CONNECTION_ID,
+        payload: { schemaVersion: 1, workId: WORK_ID, orderId: ORDER_ID },
+        idempotencyKey: `fulfillment:autoDispatch:${WORK_ID}`,
+      });
+    });
+
+    it.each([
+      ['on-accept', { autoDispatch: { enabled: true, trigger: 'on-accept' } }],
+      ['automatic labels off', { autoDispatch: { enabled: false, trigger: 'on-parcel-closed' } }],
+    ])('should enqueue nothing when the holder has %s', async (_label, holderConfig) => {
+      const { service, jobEnqueue } = harness({ holderConfig });
+
+      await service.relayRecordedClose(WORK_ID);
+
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it('should enqueue nothing for a work with no holder, and still tell the channel', async () => {
+      const { service, jobEnqueue, router } = harness({
+        holderConfig: onClose,
+        assignedConnectionId: null,
+      });
+
+      await service.relayRecordedClose(WORK_ID);
+
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+      expect(router.routeDispatch).toHaveBeenCalledWith(WORK_ID);
+    });
+
+    it('should still tell the channel when the enqueue fails', async () => {
+      const { service, router } = harness({
+        holderConfig: onClose,
+        enqueueJob: jest.fn().mockRejectedValue(new Error('queue down')),
+      });
+
+      await expect(service.relayRecordedClose(WORK_ID)).resolves.toBeUndefined();
+
+      expect(router.routeDispatch).toHaveBeenCalledWith(WORK_ID);
+    });
   });
 });

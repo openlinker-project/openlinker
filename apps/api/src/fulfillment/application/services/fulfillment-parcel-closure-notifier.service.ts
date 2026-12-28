@@ -45,6 +45,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  buildAutoDispatchDedupeKey,
   buildFulfillmentParcelClosureIdempotencyKey,
   FULFILLMENT_PROGRESS_SERVICE_TOKEN,
   FULFILLMENT_WORKLIST_SERVICE_TOKEN,
@@ -104,7 +105,7 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
       // too - the job's idempotency key makes a repeat a no-op, and it lets a
       // replayed close heal an enqueue that failed the first time.
       if (outcome.status === 'duplicate' || outcome.status === 'recorded') {
-        await this.maybeEnqueueAutoDispatch(input);
+        await this.maybeEnqueueAutoDispatch(input.workId);
       }
 
       if (outcome.status === 'duplicate') {
@@ -146,6 +147,8 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
   }
 
   async relayRecordedClose(workId: string): Promise<void> {
+    // Never throws, so a label that cannot be queued does not silence the channel.
+    await this.maybeEnqueueAutoDispatch(workId);
     try {
       this.reportRoute(workId, await this.router.routeDispatch(workId));
     } catch (error) {
@@ -162,39 +165,41 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
    * Enqueue `fulfillment.work.autoDispatch` when the holder chose
    * `on-parcel-closed` (#2729, D1).
    *
-   * The close that calls this is SYSTEM-driven (the last verification closes the
-   * parcel inside the transaction that records it, bench D18), so reacting to
+   * The close that calls this is SYSTEM-driven (the last verification, or a
+   * lowered quantity that leaves the box exactly full, #4657), so reacting to
    * it adds no bench route and no close verb - the ADR-071 amendment records
    * why that is not a bench "close" operation.
    *
    * BEST-EFFORT, like everything in this notifier: the close has committed, and
    * a failed enqueue costs the operator one manual label at the bench. The key
-   * is the one the accept producer uses, so the two producers can never both
-   * land a job for one work.
+   * is the one every producer uses, so two of them can never both land a job
+   * for one work.
    */
-  private async maybeEnqueueAutoDispatch(input: NotifyFulfillmentParcelClosedInput): Promise<void> {
+  private async maybeEnqueueAutoDispatch(workId: string): Promise<void> {
     try {
-      const { connection } = await this.integrations.getAdapter(input.connectionId);
+      const work = await this.worklist.get(workId);
+      // The work's own holder, never a synthetic scope (#2609). A job needs one.
+      const connectionId = work.assignedConnectionId;
+      if (connectionId === null) return;
+      const { connection } = await this.integrations.getAdapter(connectionId);
       const autoDispatch = readAutoDispatchConfig(connection.config);
       if (!autoDispatch.enabled || autoDispatch.trigger !== 'on-parcel-closed') {
         return;
       }
       if (isPresentButInvalidAutoDispatchTrigger(connection.config)) {
         this.logger.warn(
-          `autoDispatch.trigger on connection ${input.connectionId} is not a recognised value`
+          `autoDispatch.trigger on connection ${connectionId} is not a recognised value`
         );
       }
-      const work = await this.worklist.get(input.workId);
       await this.jobEnqueue.enqueueJob({
         jobType: 'fulfillment.work.autoDispatch',
-        // The work's own holder, never a synthetic scope (#2609).
-        connectionId: input.connectionId,
-        payload: { schemaVersion: 1, workId: input.workId, orderId: work.orderId },
-        idempotencyKey: `fulfillment:autoDispatch:${input.workId}`,
+        connectionId,
+        payload: { schemaVersion: 1, workId, orderId: work.orderId },
+        idempotencyKey: buildAutoDispatchDedupeKey(workId),
       });
     } catch (error) {
       this.logger.warn(
-        `Could not enqueue fulfillment.work.autoDispatch for closed work ${input.workId}: ` +
+        `Could not enqueue fulfillment.work.autoDispatch for closed work ${workId}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
     }

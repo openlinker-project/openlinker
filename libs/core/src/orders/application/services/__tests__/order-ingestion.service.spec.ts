@@ -271,7 +271,12 @@ describe('OrderIngestionService', () => {
         ),
     };
     sourceAmendmentEffects = {
-      reconcile: jest.fn().mockResolvedValue({ outcome: 'nothing-to-do', lines: [], cause: null }),
+      reconcile: jest.fn().mockResolvedValue({
+        outcome: 'nothing-to-do',
+        lines: [],
+        cause: null,
+        closedParcels: [],
+      }),
       accept: jest.fn(),
     };
     paymentWriteback = { planAfterSync: jest.fn().mockResolvedValue(undefined) };
@@ -4029,6 +4034,86 @@ describe('OrderIngestionService', () => {
       await service.syncOrderFromSource(connectionId, externalOrderId);
 
       expect(sourceAmendmentEffects.reconcile).not.toHaveBeenCalled();
+    });
+
+    describe('the label of a box the source change closed (#4657)', () => {
+      const HOLDER = 'conn-holder';
+      const labelJobs = () =>
+        jobQueue.enqueue.mock.calls
+          .map(([job]) => job)
+          .filter((job) => job.type === 'fulfillment.work.autoDispatch');
+      const closing = (...parcels: { workId: string; connectionId: string | null }[]) =>
+        sourceAmendmentEffects.reconcile.mockResolvedValue({
+          outcome: 'applied',
+          lines: [],
+          cause: null,
+          closedParcels: parcels.map((parcel) => ({ ...parcel, closedAt: new Date() })),
+        });
+      const holderConfig = (config: Record<string, unknown>) =>
+        connections.get.mockResolvedValue({ id: HOLDER, config } as never);
+
+      beforeEach(() => {
+        orderRecordService.getOrderRecord.mockResolvedValue(priorWithQuantity(3));
+      });
+
+      it('should enqueue the label job when the holder buys labels on parcel close', async () => {
+        closing({ workId: 'w1', connectionId: HOLDER });
+        holderConfig({ autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(connections.get).toHaveBeenCalledWith(HOLDER);
+        expect(labelJobs()).toEqual([
+          {
+            type: 'fulfillment.work.autoDispatch',
+            connectionId: HOLDER,
+            payload: { schemaVersion: 1, workId: 'w1', orderId: internalOrderId },
+            options: { dedupeKey: 'fulfillment:autoDispatch:w1' },
+          },
+        ]);
+      });
+
+      it.each([
+        ['on-accept', { autoDispatch: { enabled: true, trigger: 'on-accept' } }],
+        ['automatic labels off', { autoDispatch: { enabled: false, trigger: 'on-parcel-closed' } }],
+        ['no automatic label settings', {}],
+      ])('should enqueue no label job when the holder has %s', async (_label, config) => {
+        closing({ workId: 'w1', connectionId: HOLDER });
+        holderConfig(config);
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(labelJobs()).toEqual([]);
+      });
+
+      it('should skip a box with no holder, because a job needs a connection', async () => {
+        closing({ workId: 'w1', connectionId: null });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(connections.get).not.toHaveBeenCalled();
+        expect(labelJobs()).toEqual([]);
+      });
+
+      it('should finish the ingestion and still try the next box when one box fails', async () => {
+        closing({ workId: 'w1', connectionId: 'conn-gone' }, { workId: 'w2', connectionId: HOLDER });
+        connections.get.mockImplementation((id: string) =>
+          id === HOLDER
+            ? Promise.resolve({
+                id: HOLDER,
+                config: { autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } },
+              } as never)
+            : Promise.reject(new Error('connection gone'))
+        );
+
+        await expect(
+          service.syncOrderFromSource(connectionId, externalOrderId)
+        ).resolves.toBeDefined();
+
+        expect(labelJobs().map((job) => job.options?.dedupeKey)).toEqual([
+          'fulfillment:autoDispatch:w2',
+        ]);
+      });
     });
 
     it('should diff against the CHANNEL snapshot so an operator edit is never reported as a source amendment (#3542)', async () => {
