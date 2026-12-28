@@ -162,6 +162,18 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     return entities.map((entity) => this.toDomain(entity));
   }
 
+  async findByOrderIds(
+    orderIds: readonly string[],
+    direction: ShipmentDirection,
+  ): Promise<readonly Shipment[]> {
+    if (orderIds.length === 0) return [];
+    const entities = await this.repository.find({
+      where: { orderId: In([...orderIds]), direction },
+      order: { createdAt: 'ASC' },
+    });
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
   async findByProviderShipmentId(providerShipmentId: string): Promise<Shipment | null> {
     const entity = await this.repository.findOne({ where: { providerShipmentId } });
     return entity ? this.toDomain(entity) : null;

@@ -123,6 +123,14 @@ export class ShipmentQueryService implements IShipmentQueryService {
     return this.shipments.findByOrderId(orderId, 'outbound');
   }
 
+  async getOutboundByOrderIds(orderIds: readonly string[]): Promise<Map<string, Shipment[]>> {
+    const byOrder = new Map<string, Shipment[]>();
+    for (const shipment of await this.shipments.findByOrderIds(orderIds, 'outbound')) {
+      byOrder.set(shipment.orderId, [...(byOrder.get(shipment.orderId) ?? []), shipment]);
+    }
+    return byOrder;
+  }
+
   /**
    * The contract — batching, the absent-vs-empty convention and why `direction`
    * is required — is documented once on

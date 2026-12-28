@@ -16,6 +16,7 @@ import type {
   OrderDispatchWindow,
   PriceTaxTreatment,
 } from './order.types';
+import type { OrderDeliveryWindow } from './order-delivery-window.types';
 import type { PaymentMethod } from './payment-method.types';
 import type { PaymentStatus } from './payment-status.types';
 import type { CodToCollect } from './cod-to-collect.types';
@@ -169,6 +170,8 @@ export interface IncomingOrder {
    * `delivery.time.dispatch` here; absent for sources without a dispatch SLA.
    */
   dispatchTime?: OrderDispatchWindow;
+  /** When the channel promised the parcel to the buyer (#4663). Absent when it does not say. */
+  deliveryTime?: OrderDeliveryWindow;
 
   /**
    * When the buyer placed the order on the source marketplace, as an ISO string

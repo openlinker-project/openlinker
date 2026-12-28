@@ -149,6 +149,7 @@ export type { KnownProviderRejectionCode } from './domain/types/shipping-provide
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';
 export { RETRYABILITY_CLASS_VALUES } from './domain/types/shipping-provider-rejection.types';
+export { toParcelFacts } from './domain/parcel-facts';
 export { deriveRetryabilityClass } from './domain/provider-code-retryability';
 
 export type {

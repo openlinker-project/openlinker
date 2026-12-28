@@ -85,6 +85,9 @@ import {
 import {
   type IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
+  type IOrderParcelContextService,
+  ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
+  type OrderParcelContext,
   buildOrderSummary,
   readShipTo,
   type OrderSummary,
@@ -111,6 +114,9 @@ import { REDACTED_ERROR_MESSAGE, ShipmentResponseDto } from './dto/shipment-resp
 import { resolveWaybillRelayThresholdFromEnv } from './waybill-relay-threshold';
 import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
 
+/** A shipment whose order OpenLinker never recorded: nothing stops it and nothing makes it late. */
+const NO_ORDER_CONTEXT: OrderParcelContext = { stop: null, deliverBy: null };
+
 @ApiBearerAuth()
 @ApiTags('shipments')
 @Controller('shipments')
@@ -134,6 +140,8 @@ export class ShipmentController {
     private readonly orders: IOrderRecordService,
     @Inject(WAYBILL_RELAY_RETRY_SERVICE_TOKEN)
     private readonly waybillRetry: IWaybillRelayRetryService,
+    @Inject(ORDER_PARCEL_CONTEXT_SERVICE_TOKEN)
+    private readonly parcelContext: IOrderParcelContextService,
   ) {}
 
   @AnyRole()
@@ -155,7 +163,10 @@ export class ShipmentController {
 
     const canWrite = this.hasShipmentsWrite(user);
     const page = await this.query.list(filters, { limit, offset });
-    const orderContext = await this.resolveOrderContext(page.items.map((s) => s.orderId));
+    const orderIds = page.items.map((s) => s.orderId);
+    const orderContext = await this.resolveOrderContext(orderIds);
+    // Not best-effort like the names above: without it a held parcel would read "to send".
+    const parcelContexts = await this.parcelContext.getForOrders(orderIds);
     return {
       items: page.items.map((shipment) => {
         const context = orderContext.get(shipment.orderId);
@@ -166,6 +177,7 @@ export class ShipmentController {
           context?.orderSummary ?? null,
           waybillRelayAlertThreshold,
           context?.shipTo ?? null,
+          parcelContexts.get(shipment.orderId) ?? NO_ORDER_CONTEXT,
         );
       }),
       total: page.total,
@@ -235,6 +247,8 @@ export class ShipmentController {
       null,
       resolveWaybillRelayThresholdFromEnv(),
       null,
+      (await this.parcelContext.getForOrders([shipment.orderId])).get(shipment.orderId) ??
+        NO_ORDER_CONTEXT,
     );
   }
 
@@ -260,6 +274,8 @@ export class ShipmentController {
       null,
       resolveWaybillRelayThresholdFromEnv(),
       null,
+      (await this.parcelContext.getForOrders([shipment.orderId])).get(shipment.orderId) ??
+        NO_ORDER_CONTEXT,
     );
   }
 
@@ -446,6 +462,7 @@ export class ShipmentController {
           true,
           null,
           resolveWaybillRelayThresholdFromEnv(),
+          null,
           null,
         ),
         result.cancelledAfterDispatch,

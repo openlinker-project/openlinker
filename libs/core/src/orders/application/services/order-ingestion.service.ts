@@ -3541,6 +3541,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
       codToCollect: incoming.codToCollect,
       dispatchTime: incoming.dispatchTime,
+      deliveryTime: incoming.deliveryTime,
       placedAt: incoming.placedAt ? new Date(incoming.placedAt) : undefined,
       createdAt: new Date(incoming.createdAt),
       updatedAt: new Date(incoming.updatedAt),

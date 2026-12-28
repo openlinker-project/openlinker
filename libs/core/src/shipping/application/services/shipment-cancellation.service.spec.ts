@@ -85,6 +85,7 @@ describe('ShipmentCancellationService', () => {
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
       claimFulfillmentWorkLink: jest.fn(),
+      findByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       findDeliveredRelayPending: jest.fn(),
       markDeliveredRelayed: jest.fn(),

@@ -113,6 +113,16 @@ export interface ShipmentRepositoryPort {
     direction: ShipmentDirection,
   ): Promise<readonly Shipment[]>;
 
+  /**
+   * Every shipment of any of `orderIds` IN ONE DIRECTION, oldest first, in ONE
+   * query (#4662): the read behind the status of a page of orders. An empty
+   * `orderIds` returns `[]` without a query.
+   */
+  findByOrderIds(
+    orderIds: readonly string[],
+    direction: ShipmentDirection,
+  ): Promise<readonly Shipment[]>;
+
   findByProviderShipmentId(providerShipmentId: string): Promise<Shipment | null>;
 
   /**

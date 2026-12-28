@@ -27,9 +27,21 @@ import {
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
+  toParcelFacts,
  ShipmentDirection } from '@openlinker/core/shipping';
 import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
-import type { OrderSummary, ShipTo } from '@openlinker/core/orders';
+import {
+  DoNotSendReasonValues,
+  readParcelDisplayStatus,
+  resolveDoNotSend,
+} from '@openlinker/core/orders';
+import type {
+  DoNotSendReason,
+  OrderParcelContext,
+  OrderSummary,
+  ShipTo,
+} from '@openlinker/core/orders';
+import { DisplayStatusDto } from '../../../orders/http/dto/display-status.dto';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
 
@@ -252,6 +264,32 @@ export class ShipmentResponseDto {
 
   @ApiProperty({
     nullable: true,
+    type: DisplayStatusDto,
+    description:
+      'The status an operator reads (#4662), from the parcel and its order together. Null only on ' +
+      'a write response, which is refetched.',
+  })
+  displayStatus!: DisplayStatusDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    enum: DoNotSendReasonValues,
+    description:
+      'Why this parcel must not be handed over although it has not left yet. Null when nothing ' +
+      'stops it, and for a parcel already on its way.',
+  })
+  doNotSend!: DoNotSendReason | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Until when the sales channel promised the delivery. Null when it did not say.',
+  })
+  deliverBy!: string | null;
+
+  @ApiProperty({
+    nullable: true,
     type: WaybillRelayResponseDto,
     description:
       "Consecutive waybill-relay failures (#2073) — null when this shipment's relay has never failed, or when a successful relay cleared the history. Carries a server-derived `stuck` flag; filter the escalated bucket with `?waybillRelayStuck=true`.",
@@ -285,6 +323,8 @@ export class ShipmentResponseDto {
     orderSummary: OrderSummary | null,
     waybillRelayAlertThreshold: number,
     shipTo: ShipTo | null,
+    /** What the order says about the parcel; `null` on a write response. */
+    parcelContext: OrderParcelContext | null,
   ): ShipmentResponseDto {
     const dto = new ShipmentResponseDto();
     dto.id = shipment.id;
@@ -324,6 +364,11 @@ export class ShipmentResponseDto {
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
     dto.shipTo = canWrite && shipTo ? { ...shipTo } : null;
+    const facts = toParcelFacts(shipment);
+    dto.displayStatus =
+      parcelContext && readParcelDisplayStatus(facts, parcelContext, new Date());
+    dto.doNotSend = parcelContext && resolveDoNotSend(facts, parcelContext.stop);
+    dto.deliverBy = parcelContext?.deliverBy?.toISOString() ?? null;
     dto.waybillRelay = WaybillRelayResponseDto.fromDomain(
       shipment.waybillRelayFailure,
       waybillRelayAlertThreshold,

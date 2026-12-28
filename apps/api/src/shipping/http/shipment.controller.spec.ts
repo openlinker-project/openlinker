@@ -121,6 +121,7 @@ describe('ShipmentController', () => {
   let labelService: jest.Mocked<IShipmentLabelService>;
   let orders: jest.Mocked<IOrderRecordService>;
   let waybillRetry: { retryForOrder: jest.Mock };
+  let parcelContext: { getForOrders: jest.Mock };
   let controller: ShipmentController;
 
   beforeEach(() => {
@@ -130,6 +131,7 @@ describe('ShipmentController', () => {
       getById: jest.fn(),
       getActiveByOrderId: jest.fn(),
       getOutboundByOrderId: jest.fn(),
+      getOutboundByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       hasConsumedReservations: jest.fn(),
       getLatestOutboundTrackingNumber: jest.fn(),
@@ -192,6 +194,7 @@ describe('ShipmentController', () => {
       setUnreadBuyerMessages: jest.fn(),
     };
     waybillRetry = { retryForOrder: jest.fn() };
+    parcelContext = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     controller = new ShipmentController(
       query,
       dispatch,
@@ -201,6 +204,7 @@ describe('ShipmentController', () => {
       labelService,
       orders,
       waybillRetry,
+      parcelContext,
     );
   });
 

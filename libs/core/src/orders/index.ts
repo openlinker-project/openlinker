@@ -365,6 +365,38 @@ export {
   FulfillmentRollupStateOrNull,
 } from './domain/types/order-fulfillment.types';
 export { deriveSlaState } from './domain/order-sla';
+// One status for an order and a shipment (#4661)
+export {
+  DisplayStatusKindValues,
+  DisplayStatusReasonValues,
+  DoNotSendReasonValues,
+  OrderStopReasonValues,
+} from './domain/types/display-status.types';
+export type {
+  DisplayStatus,
+  DisplayStatusKind,
+  DisplayStatusReason,
+  DoNotSendReason,
+  OrderDisplayFacts,
+  OrderParcelContext,
+  OrderStopReason,
+  ParcelFacts,
+} from './domain/types/display-status.types';
+export {
+  deriveOrderDisplayStatus,
+  readOrderParcel,
+  readParcelDisplayStatus,
+  readOrderParcelContext,
+  resolveDoNotSend,
+} from './domain/domain-services/display-status.domain-service';
+export type { IOrderParcelContextService } from './application/interfaces/order-parcel-context.service.interface';
+export type { OrderParcelReading } from './domain/domain-services/display-status.domain-service';
+export {
+  displayStatusParams,
+  shipmentDisplayKindSql,
+} from './infrastructure/persistence/repositories/display-status.sql';
+export { normalizeDeliveryTime, readDeliverBy } from './domain/types/order-delivery-window.types';
+export type { OrderDeliveryWindow } from './domain/types/order-delivery-window.types';
 export type {
   DeliveryCountryFact,
   DeliveryCountryExample,
