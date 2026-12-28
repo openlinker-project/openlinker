@@ -965,6 +965,7 @@
       },
       "connectedSystems": "Połączone systemy",
       "coreServices": "Usługi podstawowe",
+      "heldInOwnQueue": "Nie sprawdzono. Limit zapytań tego połączenia nie pozwolił wykonać testu na czas.",
       "legend": {
         "failing": {
           "few": "{n} z błędem",

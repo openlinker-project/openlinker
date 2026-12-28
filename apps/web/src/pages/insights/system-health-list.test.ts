@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectionHealthEntry } from '../../features/health/api/health.types';
 import { formatPlural, messagesIn, type PluralFn } from '../../shared/i18n';
-import { describeSystemHealth, sortConnectedSystems } from './system-health-list';
+import { describeSystemHealth, probeMessage, sortConnectedSystems } from './system-health-list';
 
 const copy = messagesIn('analytics', 'en').insightsPage.systemHealth;
 const plural: PluralFn = (count, forms, params) => formatPlural(count, forms, 'en', params);
@@ -32,5 +32,18 @@ describe('system health (#4016)', () => {
     expect(describeSystemHealth(['ok', 'warning'], copy, plural)).toBe(
       '1 of 2 checks with a warning.'
     );
+  });
+
+  it('should explain a held probe with our own copy and show any other message as sent', () => {
+    expect(
+      probeMessage(
+        { ...entry('Shop', 'warning'), message: 'raw', reason: 'held-in-own-queue' },
+        copy
+      )
+    ).toBe(copy.heldInOwnQueue);
+    expect(probeMessage({ ...entry('Shop', 'error'), message: 'Unauthorized' }, copy)).toBe(
+      'Unauthorized'
+    );
+    expect(probeMessage({ ...entry('Shop', 'ok'), message: 'OK' }, copy)).toBeNull();
   });
 });

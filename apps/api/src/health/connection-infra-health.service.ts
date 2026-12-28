@@ -23,17 +23,21 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
+import { getCurrentRateLimitSignal, runWithPriority } from '@openlinker/shared/rate-limit';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { IIntegrationsService } from '@openlinker/core/integrations';
+import type { ConnectionTestResult } from '@openlinker/core/integrations';
 import { INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { IConnectionService } from '../integrations/application/interfaces/connection.service.interface';
 import { CONNECTION_SERVICE_TOKEN } from '../integrations/application/interfaces/connection.service.interface';
 import type { IConnectionInfraHealthService } from './connection-infra-health.service.interface';
-import type { ConnectionHealthEntry, ServiceStatus } from './dev-stack-health.types';
+import type { ConnectionHealthEntry } from './dev-stack-health.types';
+import { ProbeRequestObserver } from './probe-request-observer';
 import { HealthCheckTimeoutError, withTimeout } from './with-timeout.util';
 
 const INFRA_CAPABILITIES = ['ProductMaster', 'InventoryMaster'];
 const CHECK_TIMEOUT_MS = 5000;
+const TIMEOUT_MESSAGE = `Infra connection health check timed out after ${CHECK_TIMEOUT_MS}ms`;
 
 @Injectable()
 export class ConnectionInfraHealthService implements IConnectionInfraHealthService {
@@ -81,44 +85,64 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
   }
 
   private async checkConnection(connection: Connection): Promise<ConnectionHealthEntry> {
+    const observer = new ProbeRequestObserver();
+    const entry = {
+      connectionId: connection.id,
+      name: connection.name,
+      platformType: connection.platformType,
+    };
+    const notChecked: ConnectionHealthEntry = {
+      ...entry,
+      status: 'warning',
+      message: "Not checked: the probe ran out of time in OpenLinker's own request queue",
+      reason: 'held-in-own-queue',
+    };
+
     try {
-      const result = await withTimeout(
-        this.connectionService.testConnection(connection.id),
-        `Infra connection health check timed out after ${CHECK_TIMEOUT_MS}ms`,
-        CHECK_TIMEOUT_MS
-      );
-      const status: ServiceStatus = result.success ? 'ok' : 'error';
-      return {
-        connectionId: connection.id,
-        name: connection.name,
-        platformType: connection.platformType,
-        status,
-        message: result.success ? undefined : result.message,
-      };
+      const result = await this.probe(connection.id, observer);
+      if (result.success) {
+        return { ...entry, status: 'ok' };
+      }
+      return observer.wasHeldInQueue()
+        ? notChecked
+        : { ...entry, status: 'error', message: result.message };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      if (error instanceof HealthCheckTimeoutError) {
-        this.logger.warn(
-          `Infra connection health check timed out for ${connection.id}: ${errorMessage}`
-        );
-        return {
-          connectionId: connection.id,
-          name: connection.name,
-          platformType: connection.platformType,
-          status: 'error',
-          message: errorMessage,
-        };
+      const timedOut = error instanceof HealthCheckTimeoutError;
+      if (observer.wasHeldInQueue() && !observer.isAwaitingAnswer()) {
+        return notChecked;
       }
       this.logger.warn(
-        `Infra connection health check failed for ${connection.id}: ${errorMessage}`
+        `Infra connection health check ${timedOut ? 'timed out' : 'failed'} for ${connection.id}: ${errorMessage}`
       );
-      return {
-        connectionId: connection.id,
-        name: connection.name,
-        platformType: connection.platformType,
-        status: 'warning',
-        message: errorMessage,
-      };
+      return { ...entry, status: timedOut ? 'error' : 'warning', message: errorMessage };
+    }
+  }
+
+  /**
+   * Runs the connection test under a time limit. At the limit, requests that
+   * still wait in OpenLinker's queue are dropped and never reach the system. A
+   * request that was sent shortly before still gets its full time to be
+   * answered, so one probe takes at most twice the limit.
+   */
+  private async probe(
+    connectionId: string,
+    observer: ProbeRequestObserver
+  ): Promise<ConnectionTestResult> {
+    const limit = new AbortController();
+    getCurrentRateLimitSignal()?.addEventListener('abort', () => limit.abort(), { once: true });
+    const test = runWithPriority({ priority: 'interactive', signal: limit.signal, observer }, () =>
+      this.connectionService.testConnection(connectionId)
+    );
+
+    try {
+      return await withTimeout(test, TIMEOUT_MESSAGE, CHECK_TIMEOUT_MS);
+    } catch (error) {
+      if (!(error instanceof HealthCheckTimeoutError)) throw error;
+      limit.abort();
+      const remainingMs = observer.remainingAnswerMs(CHECK_TIMEOUT_MS);
+      if (remainingMs === 0) throw error;
+      return withTimeout(test, TIMEOUT_MESSAGE, remainingMs);
     }
   }
 }

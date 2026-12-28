@@ -391,6 +391,52 @@ describe('HttpTransportFactory', () => {
     });
   });
 
+  describe('request observer of the context (#4611)', () => {
+    const observe = (events: string[]) => ({
+      queued: () => {
+        events.push('queued');
+        return {
+          sent: () => events.push('sent'),
+          ended: (cancelled: boolean) => events.push(`ended cancelled=${String(cancelled)}`),
+        };
+      },
+    });
+
+    it('should report a request from the queue to its answer', async () => {
+      const events: string[] = [];
+      const factory = new HttpTransportFactory({
+        registry,
+        fetchImpl: jest.fn().mockImplementation(() => {
+          events.push('fetch');
+          return Promise.resolve(new Response(null));
+        }),
+      });
+
+      await runWithPriority({ priority: 'interactive', observer: observe(events) }, () =>
+        factory.forConnection({ id: 'conn-1' })('https://example.com')
+      );
+
+      expect(events).toEqual(['queued', 'sent', 'fetch', 'ended cancelled=false']);
+    });
+
+    it('should report no send when the request is cancelled in the queue', async () => {
+      const events: string[] = [];
+      const request = new AbortController();
+      request.abort();
+      const send = new HttpTransportFactory({ registry, fetchImpl: jest.fn() }).forConnection({
+        id: 'conn-1',
+      });
+
+      await expect(
+        runWithPriority({ priority: 'interactive', observer: observe(events) }, () =>
+          send('https://example.com', { signal: request.signal })
+        )
+      ).rejects.toBeInstanceOf(RateLimitAbortedError);
+
+      expect(events).toEqual(['queued', 'ended cancelled=true']);
+    });
+  });
+
   it('evict() drops the cached FetchLike, connection ref, and underlying limiter for a connection', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(new Response(null, { status: 200 }));
     const factory = new HttpTransportFactory({ registry, fetchImpl });
@@ -519,8 +565,14 @@ describe('HttpTransportFactory', () => {
       await catalog('a');
       await listings('b');
 
-      expect(getSpy).toHaveBeenCalledWith('conn-1:catalog', { requestsPerMinute: 120, maxConcurrent: 2 });
-      expect(getSpy).toHaveBeenCalledWith('conn-1:listings', { requestsPerMinute: 300, maxConcurrent: 5 });
+      expect(getSpy).toHaveBeenCalledWith('conn-1:catalog', {
+        requestsPerMinute: 120,
+        maxConcurrent: 2,
+      });
+      expect(getSpy).toHaveBeenCalledWith('conn-1:listings', {
+        requestsPerMinute: 300,
+        maxConcurrent: 5,
+      });
     });
 
     it('should let a connection config only tighten the shared ceiling when it sets a stricter limit', async () => {
@@ -558,7 +610,10 @@ describe('HttpTransportFactory', () => {
       const getSpy = jest.spyOn(registry, 'get');
       const loose = { requestsPerMinute: 6000, maxConcurrent: 50 };
 
-      await factory.forConnection({ id: 'conn-1', config: { rateLimit: loose } }, SHOP_CEILING)('a');
+      await factory.forConnection(
+        { id: 'conn-1', config: { rateLimit: loose } },
+        SHOP_CEILING
+      )('a');
 
       expect(getSpy).toHaveBeenCalledWith('conn-1', loose);
     });
