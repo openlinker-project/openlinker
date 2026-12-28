@@ -79,6 +79,21 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
         place: 'invoices',
         counts: 'accounts',
         order: 2,
+        loginFields: [
+          {
+            key: 'clientId',
+            get label(): string {
+              return getEparagonyMessages().eparagonySetupForm.account.clientId.label;
+            },
+          },
+          {
+            key: 'clientSecret',
+            get label(): string {
+              return getEparagonyMessages().eparagonySetupForm.account.clientSecret.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get docs(): string {
             return getEparagonyMessages().plugin.tile.docs;

@@ -19,6 +19,7 @@
 import { lazy } from 'react';
 
 import { erliBulkConfigIsComplete, erliOfferValidation } from '../../features/listings';
+import { getMessages } from '../../shared/i18n';
 import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
@@ -33,10 +34,10 @@ import { erliSetupRoute } from './erli-setup.route';
 // `<Suspense>` boundary. The contribution holds a `LazyExoticComponent`,
 // assignable to `ComponentType<…>`.
 const ErliBulkConfigSectionLazy = lazy(() =>
-  import('../../features/listings').then((m) => ({ default: m.ErliBulkConfigSection })),
+  import('../../features/listings').then((m) => ({ default: m.ErliBulkConfigSection }))
 );
 const ErliBulkRowSectionLazy = lazy(() =>
-  import('../../features/listings').then((m) => ({ default: m.ErliBulkRowSection })),
+  import('../../features/listings').then((m) => ({ default: m.ErliBulkRowSection }))
 );
 
 export const erliPlugin: OpenLinkerPlugin = definePlugin({
@@ -71,6 +72,15 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
         place: 'sales',
         counts: 'accounts',
         order: 2,
+        loginFields: [
+          {
+            key: 'apiKey',
+            get label(): string {
+              return getMessages('connections').erliSetupForm.fields.apiKey.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get offers(): string {
             return getErliMessages().plugin.tile.offers;

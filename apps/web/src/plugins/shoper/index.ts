@@ -9,6 +9,7 @@
  *
  * @module plugins/shoper
  */
+import { getMessages } from '../../shared/i18n';
 import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
@@ -50,6 +51,15 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
         counts: 'shops',
         order: 3,
         ordersStartOff: true,
+        loginFields: [
+          {
+            key: 'token',
+            get label(): string {
+              return getMessages('connections').shoperSetupForm.fields.token.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get products(): string {
             return getShoperMessages().plugin.tile.products;

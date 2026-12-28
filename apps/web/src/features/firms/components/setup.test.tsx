@@ -25,7 +25,10 @@ const Address = (): ReactElement => {
 };
 
 /** A server that keeps what it is told, so a reload shows what was saved. */
-function serve(overview: FirmsOverview): {
+function serve(
+  overview: FirmsOverview,
+  more: Record<string, unknown> = {}
+): {
   overview: FirmsOverview;
   update: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
@@ -89,7 +92,12 @@ function serve(overview: FirmsOverview): {
               create: createFirm,
               update,
             } as never,
-            connections: { create, test, list: vi.fn().mockResolvedValue([]) } as never,
+            connections: {
+              ...more,
+              create,
+              test,
+              list: vi.fn().mockResolvedValue([]),
+            } as never,
           }),
         }
       );
@@ -183,6 +191,33 @@ describe('Setting up a firm', () => {
     await click('Next: Erli');
     expect(await screen.findByText('Connect: Erli')).toBeInTheDocument();
     expect(screen.getByTestId('address')).toHaveTextContent('/connections?connect=i2');
+  });
+
+  it('should still show the bank account for transfers after the wizard is folded away', async () => {
+    const overview = smallShop();
+    overview.connections = overview.connections.filter((c) => c.id !== 'papers');
+    overview.firms[0].setupPlan = plan({
+      items: [{ id: 'i1', platformType: 'infakt', roles: ['invoices'] }],
+    });
+    const { open } = serve(overview, {
+      getBankAccounts: vi.fn().mockResolvedValue([
+        { id: 'b1', accountNumber: 'PL001', bankName: 'mBank', isDefault: true },
+        { id: 'b2', accountNumber: 'PL002', bankName: 'ING', isDefault: false },
+      ]),
+    });
+    open('/connections?connect=i1');
+    await userEvent.type(
+      await screen.findByLabelText(/^Connection name/, {}, { timeout: 5000 }),
+      'My inFakt'
+    );
+    await userEvent.type(screen.getByLabelText(/^API key/i), 'secret');
+    await userEvent.selectOptions(screen.getByLabelText(/payment method/i), 'transfer');
+    await userEvent.click(screen.getByRole('button', { name: /^Connect/ }));
+    await screen.findByText('My inFakt is connected');
+    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button')[0]);
+    const account = await screen.findByLabelText(/bank account/i);
+    expect(account).toBeVisible();
+    expect(account).toHaveValue('b1');
   });
 
   it('should ask whose contract it is when there are several firms', async () => {

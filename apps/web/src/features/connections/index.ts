@@ -42,6 +42,7 @@ export {
   VARIANT_GROUPING_MODEL_VALUES,
   resolveVariantGroupingModel,
   SYSTEM_CONNECTION_ID,
+  canArchive,
 } from './api/connections.types';
 
 // #3457 — the packing onboarding wizard writes connections through its own
@@ -61,6 +62,7 @@ export {
   type MappablePaymentMethod,
 } from './lib/payment-method-map';
 export {
+  AfterSetup,
   EmbeddedSetupContext,
   clearSetupReturn,
   firmTarget,
@@ -73,6 +75,7 @@ export {
   type SetupReturnState,
 } from './lib/embedded-setup';
 export { useSetupReturn } from './hooks/use-setup-return';
+export { ArchiveConnectionButton } from './components/archive-connection-button';
 export { RestoreConnectionButton } from './components/restore-connection-button';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
@@ -106,11 +109,7 @@ export { readTrackingNoticeMoment } from './lib/shipping-notice-moment';
 export type { TrackingNoticeMoment } from './lib/shipping-notice-moment';
 export { useOAuthReauth } from './hooks/use-oauth-reauth';
 export { readOAuthReauthReturn, type OAuthReauthReturnState } from './lib/oauth-reauth-return';
-export {
-  VerifyCredentialsContext,
-  useIsCredentialsRepair,
-  useUpdateConnectionCredentialsMutation,
-} from './hooks/use-update-connection-credentials-mutation';
+export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,
   UPDATE_CONNECTION_MUTATION_KEY,
@@ -166,10 +165,7 @@ export type {
 // because a plugin reaching into `components/` is banned (#609), and the
 // distinction they carry is load-bearing: a connection created under the
 // wrong identity points at an adapter that cannot talk to its bridge.
-export {
-  SUBIEKT_GT_IDENTITY,
-  SUBIEKT_NEXO_IDENTITY,
-} from './components/subiekt-setup.schema';
+export { SUBIEKT_GT_IDENTITY, SUBIEKT_NEXO_IDENTITY } from './components/subiekt-setup.schema';
 export type { SubiektProductIdentity } from './components/subiekt-setup.schema';
 
 export { ConnectionEntityLabel } from './components/ConnectionEntityLabel';

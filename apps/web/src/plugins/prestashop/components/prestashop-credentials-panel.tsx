@@ -14,10 +14,7 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import {
-  useIsCredentialsRepair,
-  useUpdateConnectionCredentialsMutation,
-} from '../../../features/connections';
+import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { usePrestashopMessages } from '../messages';
@@ -29,7 +26,7 @@ export function PrestashopCredentialsPanel({
   connection: Connection;
 }): ReactElement {
   const copy = usePrestashopMessages().prestashopCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
+  const [showRotate, setShowRotate] = useState(false);
   const [newKey, setNewKey] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();
   const { showToast } = useToast();

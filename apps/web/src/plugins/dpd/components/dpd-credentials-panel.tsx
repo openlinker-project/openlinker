@@ -14,10 +14,7 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import {
-  useIsCredentialsRepair,
-  useUpdateConnectionCredentialsMutation,
-} from '../../../features/connections';
+import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useDpdMessages } from '../messages';
@@ -25,7 +22,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export function DpdCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
   const copy = useDpdMessages().dpdCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
+  const [showRotate, setShowRotate] = useState(false);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();

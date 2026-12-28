@@ -104,7 +104,7 @@ export interface PlatformOAuthReauth {
   callbackPath: string;
   start: (
     api: Partial<PluginApiNamespaces>,
-    input: OAuthReauthStartInput,
+    input: OAuthReauthStartInput
   ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
@@ -186,6 +186,14 @@ export type PlatformPlace = 'sales' | 'products' | 'shipping' | 'invoices';
 /** What a platform can be connected for. */
 export type PlatformJob = 'products' | 'offers' | 'orders' | 'labels' | 'docs';
 
+/** One field of the platform's login data, as its setup wizard calls it. */
+export interface PlatformLoginField {
+  /** The key it is stored under in the connection's credentials. */
+  key: string;
+  label: string;
+  secret?: boolean;
+}
+
 export interface PlatformTile {
   /** The route of the platform's setup wizard; the connections page runs the same wizard in place. */
   wizard: RouteObject;
@@ -196,6 +204,12 @@ export interface PlatformTile {
   counts: 'shops' | 'accounts';
   /** Where it stands among the platforms of the same place. */
   order?: number;
+  /**
+   * What is typed again when the platform refuses the login data. Saved over the
+   * stored data, so an optional part left out here stays as it is. Absent for a
+   * platform the operator logs in to on its own page.
+   */
+  loginFields?: readonly PlatformLoginField[];
   /** What the operator gets, one sentence per job (getters, resolved in the operator's language). */
   jobs: Partial<Record<PlatformJob, string>>;
   /** It can import orders, but a new connection starts with that switched off. */
@@ -273,7 +287,7 @@ export interface ConnectionConfigContribution {
    */
   applyToConfig: (
     config: Record<string, unknown>,
-    patch: Record<string, unknown>,
+    patch: Record<string, unknown>
   ) => Record<string, unknown>;
 }
 
@@ -429,13 +443,7 @@ export interface BulkOfferRowSectionProps {
  * doesn't depend on `shared/ui`. The chip render site (which already imports
  * `shared/ui`) accepts it where `StatusBadgeTone` is expected.
  */
-export type OfferBlockerTone =
-  | 'error'
-  | 'info'
-  | 'neutral'
-  | 'review'
-  | 'success'
-  | 'warning';
+export type OfferBlockerTone = 'error' | 'info' | 'neutral' | 'review' | 'success' | 'warning';
 
 /**
  * Static descriptor for a platform-specific offer blocker (#1096). The host
@@ -735,7 +743,7 @@ export interface OfferValidationContribution {
    */
   missingParameterNames?: (
     schema: readonly CategoryParameterLike[],
-    supplied: readonly SuppliedParameterLike[],
+    supplied: readonly SuppliedParameterLike[]
   ) => readonly string[];
   /**
    * Error codes with which this marketplace refuses an offer because of the

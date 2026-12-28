@@ -52,7 +52,9 @@
     "affectsN": "Affects {n} companies.",
     "assigned": "{name} now belongs to: {firm}.",
     "cancel": "Cancel",
+    "checkAndSave": "Check and save",
     "checking": "Checking…",
+    "fillIn": "Fill in this field.",
     "fixFirm": "Choose company",
     "fixKey": "Fix login data",
     "fixLogin": "Log in to {platform}",
@@ -184,6 +186,7 @@
     "addFirm": "Add company",
     "allFirms": "All companies",
     "andMore": "and {n} more",
+    "archived": "Archived connections: {n}",
     "clear": "Clear",
     "firmName": "Company name",
     "firms": {

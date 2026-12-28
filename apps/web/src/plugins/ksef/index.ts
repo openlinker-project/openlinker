@@ -75,6 +75,15 @@ export const ksefPlugin: OpenLinkerPlugin = definePlugin({
         place: 'invoices',
         counts: 'accounts',
         order: 3,
+        loginFields: [
+          {
+            key: 'secret',
+            get label(): string {
+              return getKsefMessages().ksefSetupForm.secret.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get docs(): string {
             return getKsefMessages().plugin.tile.docs;

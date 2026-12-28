@@ -13,6 +13,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { OmsAttentionBadges, useOmsAttentionQuery } from '../../fulfillment-authority';
+import { ArchiveConnectionButton, canArchive, useConnectionQuery } from '../../connections';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import {
   CELLS,
@@ -117,15 +118,18 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
               )}
               {page.canWrite &&
                 (account.live === 'off' ? (
-                  <Button
-                    tone="secondary"
-                    disabled={saving}
-                    onClick={() =>
-                      void run(() => page.actions.turnOn(account.id), copy.panel.turnedOn)
-                    }
-                  >
-                    {copy.panel.turnOn}
-                  </Button>
+                  <>
+                    <Button
+                      tone="secondary"
+                      disabled={saving}
+                      onClick={() =>
+                        void run(() => page.actions.turnOn(account.id), copy.panel.turnedOn)
+                      }
+                    >
+                      {copy.panel.turnOn}
+                    </Button>
+                    <ArchiveTurnedOff accountId={account.id} />
+                  </>
                 ) : (
                   <Button tone="secondary" onClick={() => setAsking(true)}>
                     {shared ? copy.panel.detach : copy.panel.turnOff}
@@ -140,6 +144,7 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
       >
         {account && (
           <div className="c-form">
+            {account.live === 'off' && <p className="c-lead">{copy.map.off}</p>}
             {trouble && <p className="c-warn">{fault(trouble, page.firms, true).text}</p>}
             {badges.length > 0 && <OmsAttentionBadges entries={badges} />}
             <dl className="c-facts">
@@ -181,4 +186,12 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
       />
     </>
   );
+}
+
+/** A connection that is turned off can also be put away for good. */
+function ArchiveTurnedOff({ accountId }: { accountId: string }): ReactElement | null {
+  const connection = useConnectionQuery(accountId).data;
+  return connection && canArchive(connection) ? (
+    <ArchiveConnectionButton connection={connection} />
+  ) : null;
 }

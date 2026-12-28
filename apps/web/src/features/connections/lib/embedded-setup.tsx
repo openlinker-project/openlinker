@@ -8,7 +8,8 @@
  *
  * @module features/connections/lib
  */
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { PlatformPlace } from '../../../shared/plugins';
 import type { Connection, CoreCapability } from '../api/connections.types';
 
@@ -23,11 +24,24 @@ export interface EmbeddedSetup {
   /** The platform's own place: only a shop can do several jobs on one connection. */
   place: PlatformPlace;
   onCreated: (connection: Pick<Connection, 'id' | 'name'>) => void;
+  /** Where the page shows what the wizard still has to say once it is folded away. */
+  afterwards: HTMLElement | null;
 }
 
 export const EmbeddedSetupContext = createContext<EmbeddedSetup | null>(null);
 
 export const useEmbeddedSetup = (): EmbeddedSetup | null => useContext(EmbeddedSetupContext);
+
+/**
+ * What the operator must still see or answer after the connection is made. A
+ * wizard page shows it in place; inside the connections page, where the wizard
+ * is folded away by then, it stands under the answer that it is connected.
+ */
+export function AfterSetup({ children }: { children: ReactNode }): ReactElement | null {
+  const setup = useEmbeddedSetup();
+  if (!setup) return <>{children}</>;
+  return setup.afterwards && createPortal(children, setup.afterwards);
+}
 
 /** What the server needs to file a new connection under its firm and its plan item. */
 export function firmTarget(setup: EmbeddedSetup | null): { firmId?: string; setupItemId?: string } {

@@ -66,7 +66,7 @@ describe('FirmsPage', () => {
     overview.connections[2] = { ...overview.connections[2], status: 'disabled' };
     open(overview, { route: '/connections?platformType=inpost&status=disabled' });
     expect(await screen.findByRole('radio', { name: 'List' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'parcels' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^parcels turned off/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^market/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     await userEvent.click(screen.getByRole('radio', { name: 'List' }));
@@ -286,13 +286,50 @@ describe('choosing who serves an account', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Fix login data' }));
     const panel = await screen.findByRole('dialog');
-    await userEvent.type(await within(panel).findByPlaceholderText(/token/i), 'wrong');
-    const save = within(panel).getByRole('button', { name: /save/i });
+    const save = within(panel).getByRole('button', { name: 'Check and save' });
+    await userEvent.click(save);
+    expect(within(panel).getByText('Fill in this field.')).toBeInTheDocument();
+    expect(updateCredentials).not.toHaveBeenCalled();
+    await userEvent.type(within(panel).getByLabelText('API token'), 'wrong');
     await userEvent.click(save);
     expect(await within(panel).findByText(/InPost still refuses this data/)).toBeInTheDocument();
     await userEvent.click(save);
     expect(await screen.findByText('parcels works again.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(updateCredentials).toHaveBeenCalledTimes(2);
+    expect(updateCredentials).toHaveBeenCalledWith('parcels', { apiToken: 'wrong' });
+  });
+
+  it('should lead to the archive when something is in it, and archive what is turned off', async () => {
+    const overview = smallShop();
+    const off = overview.connections.find((c) => c.id === 'parcels');
+    if (off) off.status = 'disabled';
+    const parcels = {
+      ...sampleConnection,
+      id: 'parcels',
+      name: 'parcels',
+      platformType: 'inpost',
+      status: 'disabled' as const,
+    };
+    renderWithProviders(<FirmsPage />, {
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+      apiClient: createMockApiClient({
+        firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
+        connections: {
+          getById: vi.fn().mockResolvedValue(parcels),
+          list: vi.fn().mockResolvedValue([{ ...parcels, id: 'old', status: 'archived' }]),
+        } as never,
+      }),
+    });
+    expect(await screen.findByRole('link', { name: 'Archived connections: 1' })).toHaveAttribute(
+      'href',
+      '/connections?status=archived'
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /parcels Turned off/i }));
+    expect(screen.getByText(/^Turned off\. Works for/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const panel = await screen.findByRole('dialog');
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText('Archive this connection?')).toBeInTheDocument();
   });
 });

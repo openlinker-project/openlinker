@@ -6,18 +6,34 @@
  *
  * @module features/firms/components
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, ErrorState, FormField, LoadingState, Select, SidePanel } from '@openlinker/ui';
-import { DescribedError, describeApiError } from '../../../shared/api/describe-api-error';
+import {
+  Button,
+  ErrorState,
+  FormField,
+  Input,
+  LoadingState,
+  Select,
+  SidePanel,
+} from '@openlinker/ui';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { usePlatforms } from '../../../shared/plugins';
+import { usePlatforms, type Platform } from '../../../shared/plugins';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
-  VerifyCredentialsContext,
   readOAuthReauthReturn,
   useConnectionQuery,
   useOAuthReauth,
+  useUpdateConnectionCredentialsMutation,
   type OAuthReauthReturnState,
 } from '../../connections';
 import type { ConnectionCheck } from '../hooks/use-connection-check';
@@ -79,7 +95,9 @@ export function useRepair({ firms, actions, check }: RepairInput): Repair {
       if (kind === 'no-firm') setHomeless(account);
       else if (platform?.oauthReauth && (kind === 'login' || !platform.CredentialsPanel)) {
         setLogin((old) => ({ account, turn: (old?.turn ?? 0) + 1 }));
-      } else if (platform?.CredentialsPanel) setRefused(trouble);
+      } else if (platform?.setupCard?.tile?.loginFields || platform?.CredentialsPanel) {
+        setRefused(trouble);
+      }
       // A platform with no form of its own: its data is changed on the connection's page.
       else void navigate(`/connections/${account.id}/edit`);
     },
@@ -146,7 +164,7 @@ interface CredentialsRepairProps {
   onClose: () => void;
 }
 
-/** The platform's own login fields. Saving asks the platform, and only then says it works. */
+/** The refused login data, typed again. Saving asks the platform, and only then says it works. */
 function CredentialsRepair({
   trouble,
   firms,
@@ -155,36 +173,60 @@ function CredentialsRepair({
 }: CredentialsRepairProps): ReactElement {
   const { copy, fault, platformName } = useFirmCopy();
   const { showToast } = useToast();
-  const { loading, error } = useMessages('connections').connectionsListPage;
   const account = trouble?.account;
-  const Panel = usePlatforms().find(
-    (p) => p.platformType === account?.platformType
-  )?.CredentialsPanel;
-  const connection = useConnectionQuery(account?.id ?? '');
+  const platform = usePlatforms().find((p) => p.platformType === account?.platformType);
+  const fields = platform?.setupCard?.tile?.loginFields;
+  const update = useUpdateConnectionCredentialsMutation();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const formId = useId();
+  useEffect(() => {
+    setValues({});
+    setError('');
+  }, [account?.id]);
   const said = trouble && fault(trouble, firms, true);
+  const typed = (key: string): string => values[key]?.trim() ?? '';
+  const lastSecret = fields?.filter((f) => f.secret).at(-1)?.key;
 
-  const verify = async (id: string): Promise<void> => {
-    if (!account) return;
-    const answer = await check.ask(id);
-    if (answer === 'refused') {
-      throw new DescribedError(
-        interpolate(copy.faults.still, { platform: platformName(account.platformType) })
-      );
+  const save = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (!account || !fields || saving) return;
+    if (fields.some((f) => typed(f.key) === '')) {
+      setError(copy.faults.fillIn);
+      return;
     }
-    if (answer !== 'ok') {
-      const words = answer === 'silent' ? copy.guide.silent : copy.guide.untested;
-      throw new DescribedError(interpolate(words, { names: account.name }));
+    setSaving(true);
+    try {
+      await update.mutateAsync({
+        connectionId: account.id,
+        credentials: Object.fromEntries(fields.map((f) => [f.key, typed(f.key)])),
+      });
+      const answer = await check.ask(account.id);
+      if (answer === 'refused') {
+        setError(interpolate(copy.faults.still, { platform: platformName(account.platformType) }));
+        return;
+      }
+      if (answer !== 'ok') {
+        const words = answer === 'silent' ? copy.guide.silent : copy.guide.untested;
+        setError(interpolate(words, { names: account.name }));
+        return;
+      }
+      check.passed(account.id);
+      const fetches = account.trouble?.effects.includes('orders-not-fetched') === true;
+      showToast({
+        tone: 'success',
+        title: copy.page.saved,
+        description: interpolate(fetches ? copy.faults.worksAgainOrders : copy.faults.worksAgain, {
+          name: account.name,
+        }),
+      });
+      onClose();
+    } catch (cause) {
+      setError(describeApiError(cause, 'connections'));
+    } finally {
+      setSaving(false);
     }
-    check.passed(id);
-    const fetches = account.trouble?.effects.includes('orders-not-fetched') === true;
-    showToast({
-      tone: 'success',
-      title: copy.page.saved,
-      description: interpolate(fetches ? copy.faults.worksAgainOrders : copy.faults.worksAgain, {
-        name: account.name,
-      }),
-    });
-    onClose();
   };
 
   return (
@@ -196,28 +238,71 @@ function CredentialsRepair({
       title={account?.name ?? ''}
       description={account ? platformName(account.platformType) : ''}
       width={440}
+      footer={
+        fields && (
+          <div className="c-row">
+            <Button tone="primary" type="submit" form={formId} disabled={saving}>
+              {saving ? copy.faults.checking : copy.faults.checkAndSave}
+            </Button>
+            <Button tone="ghost" onClick={onClose}>
+              {copy.faults.cancel}
+            </Button>
+          </div>
+        )
+      }
     >
-      {said && (
-        <div className="c-form">
+      {said && account && (
+        <form id={formId} className="c-form" onSubmit={(event) => void save(event)}>
           <p className="c-warn">
-            {`${interpolate(copy.faults.keyPlain, { platform: platformName(account?.platformType ?? '') })}. ${said.text}`}
+            {`${interpolate(copy.faults.keyPlain, { platform: platformName(account.platformType) })}. ${said.text}`}
           </p>
-          {connection.error ? (
-            <ErrorState
-              title={error.title}
-              message={describeApiError(connection.error, 'connections')}
-            />
-          ) : connection.data && Panel ? (
-            <VerifyCredentialsContext.Provider value={verify}>
-              <Panel connection={connection.data} />
-            </VerifyCredentialsContext.Provider>
+          {fields ? (
+            fields.map((f) => (
+              <FormField
+                key={f.key}
+                name={f.key}
+                label={f.label}
+                error={error && (f.key === lastSecret || typed(f.key) === '') ? error : undefined}
+              >
+                <Input
+                  type={f.secret ? 'password' : 'text'}
+                  autoComplete="off"
+                  value={values[f.key] ?? ''}
+                  onChange={(event) => {
+                    setValues({ ...values, [f.key]: event.target.value });
+                    setError('');
+                  }}
+                />
+              </FormField>
+            ))
           ) : (
-            <LoadingState title={loading.title} message={loading.message} />
+            <OwnLogin accountId={account.id} Panel={platform?.CredentialsPanel} />
           )}
-        </div>
+        </form>
       )}
     </SidePanel>
   );
+}
+
+/** A platform with a login page of its own shows its own way there. */
+function OwnLogin({
+  accountId,
+  Panel,
+}: {
+  accountId: string;
+  Panel: Platform['CredentialsPanel'];
+}): ReactElement {
+  const { loading, error } = useMessages('connections').connectionsListPage;
+  const connection = useConnectionQuery(accountId);
+  if (connection.error) {
+    return (
+      <ErrorState title={error.title} message={describeApiError(connection.error, 'connections')} />
+    );
+  }
+  if (!connection.data || !Panel) {
+    return <LoadingState title={loading.title} message={loading.message} />;
+  }
+  return <Panel connection={connection.data} />;
 }
 
 interface FirmPickerProps {

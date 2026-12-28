@@ -48,7 +48,6 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
 import {
-  useIsCredentialsRepair,
   useConnectionsQuery,
   useUpdateConnectionCredentialsMutation,
   useUpdateConnectionMutation,
@@ -81,7 +80,7 @@ function readAllegroEnvironment(connection: Connection): AllegroCatalogEnvironme
 }
 
 export function ErliCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
-  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
+  const [showRotate, setShowRotate] = useState(false);
   const [apiKey, setApiKey] = useState('');
   const [allegroEnabled, setAllegroEnabled] = useState(() =>
     isAllegroCategoryAccessEnabled(connection)

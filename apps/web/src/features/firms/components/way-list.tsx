@@ -176,7 +176,9 @@ function AnswerCell({ route, cell, asks, repairs }: AnswerCellProps): ReactEleme
           </span>
         ))
       )}
-      {by.length > 0 && !broken && <small>{none ?? note}</small>}
+      {by.length > 0 && !broken && (
+        <small>{by.some((a) => a.live === 'off') ? copy.choose.off : none ?? note}</small>
+      )}
       {broken && (
         <small className="is-bad">
           {broken.since
@@ -433,6 +435,7 @@ export function WayList(): ReactElement {
             >
               <b className={cx(isBroken(a) && 'is-bad')}>{a.name}</b>
               <PlatformMark platformType={a.platformType} />
+              {a.live === 'off' && <small>{copy.choose.off}</small>}
               {badges(a.id)}
             </button>
           ))}

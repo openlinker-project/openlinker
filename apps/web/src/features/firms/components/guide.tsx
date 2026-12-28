@@ -553,6 +553,7 @@ function Chosen({ account, helper, onReplay }: ChosenProps): ReactElement {
         <div className="g-say">
           <b>{account.name}</b>
           <span>
+            {account.live === 'off' && `${copy.map.off}. `}
             {from.length > 0
               ? interpolate(copy.map.worksFor, { names: names(from) })
               : copy.map.worksForNobody}

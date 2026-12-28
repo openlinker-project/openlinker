@@ -11,10 +11,7 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import {
-  useIsCredentialsRepair,
-  useUpdateConnectionCredentialsMutation,
-} from '../../../features/connections';
+import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -22,7 +19,7 @@ import { useDhlMessages } from '../messages';
 
 export function DhlCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
   const copy = useDhlMessages().dhlCredentialsPanel;
-  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
+  const [showRotate, setShowRotate] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();

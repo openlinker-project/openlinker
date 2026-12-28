@@ -2,7 +2,7 @@
  * Archived Connections
  *
  * What `?status=archived` shows. Archived connections belong to no way, so they
- * are only named here and can be brought back.
+ * are only named here and can be brought back. A link under the firms leads here.
  *
  * @module features/firms/components
  */
@@ -10,7 +10,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { RestoreConnectionButton, useConnectionsQuery } from '../../connections';
 import { PlatformMark } from './bits';
 
@@ -51,4 +51,17 @@ export function ArchivedConnections({
       ))}
     </ul>
   );
+}
+
+/** The way to the archive, there only when something is in it. */
+export function ArchivedLink(): ReactElement | null {
+  const { archived } = useMessages('firms').page;
+  const count = useConnectionsQuery({ status: 'archived' }).data?.length ?? 0;
+  return count > 0 ? (
+    <p className="r-idle">
+      <Link className="c-link" to="/connections?status=archived">
+        {interpolate(archived, { n: count })}
+      </Link>
+    </p>
+  ) : null;
 }
