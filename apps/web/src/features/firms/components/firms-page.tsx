@@ -46,7 +46,7 @@ import {
   type FirmView,
 } from '../lib/firm-view';
 import '../firms.css';
-import { ArchivedConnections } from './archived-connections';
+import { ArchivedConnections, ArchivedLink } from './archived-connections';
 import { cx, reducedMotion, show } from './bits';
 import { FirmBody } from './firm-body';
 import {
@@ -488,6 +488,7 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
                 />
               </p>
             )}
+            {!drafting && <ArchivedLink />}
           </>
         )}
       </PageLayout>

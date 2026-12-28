@@ -428,6 +428,8 @@ button.r-cell__b { cursor: pointer; transition: background-color var(--firms-fas
 .w-done__tick { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-pill); background: var(--status-success-soft); color: var(--status-success); }
 .w-done b { font-size: 1.1875rem; font-weight: 600; }
 .w-done p { margin: 2px 0 0; color: var(--text-secondary); }
+.w-done__after { grid-column: 1 / -1; display: grid; gap: var(--space-3); min-width: 0; }
+.w-done__after:empty { display: none; }
 .w-done__act { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .c-page .f-more { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-3); width: 100%; height: auto; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); background: none; box-shadow: none; font: inherit; color: inherit; text-align: left; white-space: normal; cursor: pointer; }
 .c-page .f-more:hover { border-color: var(--text-primary); background: var(--bg-surface); }

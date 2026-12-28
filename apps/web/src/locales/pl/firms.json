@@ -56,7 +56,9 @@
     "affectsN": "Dotyczy {n} firm.",
     "assigned": "{name} należy teraz do: {firm}.",
     "cancel": "Anuluj",
+    "checkAndSave": "Sprawdź i zapisz",
     "checking": "Sprawdzamy…",
+    "fillIn": "Uzupełnij to pole.",
     "fixFirm": "Wybierz firmę",
     "fixKey": "Popraw dane",
     "fixLogin": "Zaloguj się do {platform}",
@@ -190,6 +192,7 @@
     "addFirm": "Dodaj firmę",
     "allFirms": "Wszystkie firmy",
     "andMore": "i jeszcze {n}",
+    "archived": "Zarchiwizowane połączenia: {n}",
     "clear": "Wyczyść",
     "firmName": "Nazwa firmy",
     "firms": {

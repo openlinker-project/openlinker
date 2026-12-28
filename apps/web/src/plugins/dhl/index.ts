@@ -48,6 +48,21 @@ export const dhlPlugin: OpenLinkerPlugin = definePlugin({
         place: 'shipping',
         counts: 'accounts',
         order: 3,
+        loginFields: [
+          {
+            key: 'username',
+            get label(): string {
+              return getDhlMessages().dhlSetupForm.fields.username.label;
+            },
+          },
+          {
+            key: 'password',
+            get label(): string {
+              return getDhlMessages().dhlSetupForm.fields.password.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get labels(): string {
             return getDhlMessages().plugin.tile.labels;

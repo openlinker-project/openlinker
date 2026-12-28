@@ -15,6 +15,7 @@
  *
  * @module plugins/dpd
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { dpdMessages, getDpdMessages } from './messages';
@@ -49,6 +50,21 @@ export const dpdPlugin: OpenLinkerPlugin = definePlugin({
         place: 'shipping',
         counts: 'accounts',
         order: 2,
+        loginFields: [
+          {
+            key: 'login',
+            get label(): string {
+              return getMessages('connections').dpdSetupForm.fields.login.label;
+            },
+          },
+          {
+            key: 'password',
+            get label(): string {
+              return getMessages('connections').dpdSetupForm.fields.password.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get labels(): string {
             return getDpdMessages().plugin.tile.labels;

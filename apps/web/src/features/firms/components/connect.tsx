@@ -53,6 +53,7 @@ export function Connect({ item }: { item: SetupPlanItem }): ReactElement {
   const { firm, actions, loginReturn } = page;
   const [ours, setOurs] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
+  const [afterwards, setAfterwards] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const platform = page.platforms.find((p) => p.platformType === item.platformType);
 
@@ -114,6 +115,7 @@ export function Connect({ item }: { item: SetupPlanItem }): ReactElement {
     setupItemId: item.id,
     roles: item.roles,
     place: platform.tile.place,
+    afterwards,
     onCreated: (connection) => {
       setMade(connection);
       inBackground(settle(connection, ours));
@@ -145,13 +147,22 @@ export function Connect({ item }: { item: SetupPlanItem }): ReactElement {
           </Suspense>
         </EmbeddedSetupContext.Provider>
       </div>
-      {made && <Connected item={item} made={made} />}
+      {made && <Connected item={item} made={made} afterwards={setAfterwards} />}
     </>
   );
 }
 
 /** The account is on the map; checking it and going on are up to the operator. */
-function Connected({ item, made }: { item: SetupPlanItem; made?: Made }): ReactElement {
+function Connected({
+  item,
+  made,
+  afterwards,
+}: {
+  item: SetupPlanItem;
+  made?: Made;
+  /** Takes the place where the wizard says what is left to do. */
+  afterwards?: (place: HTMLElement | null) => void;
+}): ReactElement {
   const page = useFirmsPage();
   const { copy, platformName, fault } = useFirmCopy();
   const { firm, check } = page;
@@ -234,6 +245,7 @@ function Connected({ item, made }: { item: SetupPlanItem; made?: Made }): ReactE
             : copy.guide.finish}
         </Button>
       </div>
+      <div className="w-done__after" ref={afterwards} />
     </div>
   );
 }

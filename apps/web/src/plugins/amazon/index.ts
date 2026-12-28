@@ -14,7 +14,10 @@ import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { amazonConnectionConfig } from './amazon-connection-config';
 import { amazonSetupRoute } from './amazon-setup.route';
-import { AmazonBulkConfigSection, amazonBulkConfigIsComplete } from './components/amazon-bulk-config-section';
+import {
+  AmazonBulkConfigSection,
+  amazonBulkConfigIsComplete,
+} from './components/amazon-bulk-config-section';
 import { AmazonConnectionActions } from './components/amazon-connection-actions';
 import { AmazonCredentialsPanel } from './components/amazon-credentials-panel';
 import { AmazonStructuredSection } from './components/amazon-structured-section';
@@ -51,6 +54,28 @@ export const amazonPlugin: OpenLinkerPlugin = definePlugin({
         order: 3,
         ordersStartOff: true,
         separateProducts: true,
+        loginFields: [
+          {
+            key: 'clientId',
+            get label(): string {
+              return getAmazonMessages().credentials.clientId;
+            },
+          },
+          {
+            key: 'clientSecret',
+            get label(): string {
+              return getAmazonMessages().credentials.clientSecret;
+            },
+            secret: true,
+          },
+          {
+            key: 'refreshToken',
+            get label(): string {
+              return getAmazonMessages().credentials.refreshToken;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get offers(): string {
             return getAmazonMessages().plugin.tile.offers;

@@ -8,6 +8,7 @@
  *
  * @module plugins/prestashop
  */
+import { getMessages } from '../../shared/i18n';
 import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
@@ -47,6 +48,15 @@ export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
         place: 'products',
         counts: 'shops',
         order: 1,
+        loginFields: [
+          {
+            key: 'webserviceApiKey',
+            get label(): string {
+              return getMessages('connections').prestashopSetupForm.fields.webserviceKey.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get products(): string {
             return getPrestashopMessages().plugin.tile.products;

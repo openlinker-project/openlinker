@@ -15,6 +15,7 @@ export type {
   PlatformContribution,
   Platform,
   PlatformJob,
+  PlatformLoginField,
   PlatformPlace,
   PlatformSetupCard,
   PlatformTile,

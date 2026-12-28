@@ -12,6 +12,7 @@ const setup = (shared = false): EmbeddedSetup => ({
   setupItemId: 'i2',
   roles: ['sales'],
   place: 'sales',
+  afterwards: null,
   onCreated: () => undefined,
 });
 function Callback({ result }: { result: OAuthCallbackResult }): ReactElement {
@@ -60,9 +61,7 @@ describe('useSetupReturn', () => {
   it('should say which contract the page still has to share', async () => {
     rememberSetupReturn(setup(true), 'st');
     finish({ status: 'success', connectionId: 'c1' });
-    expect(
-      await screen.findByText('?firm=f1&connect=i2 {"setupShared":"c1"}')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('?firm=f1&connect=i2 {"setupShared":"c1"}')).toBeInTheDocument();
   });
 
   it('should leave a login that did not start in the queue to the page', () => {

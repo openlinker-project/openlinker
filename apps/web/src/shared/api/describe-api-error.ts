@@ -30,9 +30,6 @@ export interface DescribeApiErrorOptions {
 
 const UNFILLED_PLACEHOLDER = /\{\w+\}/;
 
-/** An error whose message is already written for the operator, in their language. */
-export class DescribedError extends Error {}
-
 export function describeApiError(
   error: unknown,
   featureNamespace?: string,
@@ -41,7 +38,6 @@ export function describeApiError(
   const copy = getMessages('errors');
   const dev = options.dev ?? (import.meta.env.DEV && import.meta.env.MODE !== 'test');
 
-  if (error instanceof DescribedError) return error.message;
   if (!(error instanceof ApiError)) {
     const raw = error instanceof Error ? error.message : '';
     return dev && raw.length > 0 ? `[untranslated] ${raw}` : copy.status.other;

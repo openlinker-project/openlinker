@@ -20,6 +20,7 @@
  *
  * @module plugins/subiekt-gt
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getSubiektGtMessages, subiektGtMessages } from './messages';
@@ -70,6 +71,15 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
         place: 'products',
         counts: 'accounts',
         order: 5,
+        loginFields: [
+          {
+            key: 'bridgeToken',
+            get label(): string {
+              return getMessages('connections').subiektSetupForm.fields.bridgeToken.label;
+            },
+            secret: true,
+          },
+        ],
         jobs: {
           get products(): string {
             return getSubiektGtMessages().plugin.tile.products;

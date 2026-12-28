@@ -15,10 +15,7 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
-import {
-  useIsCredentialsRepair,
-  useUpdateConnectionCredentialsMutation,
-} from '../../../features/connections';
+import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { KSEF_AUTH_TYPE_VALUES } from './ksef-setup.schema';
 import { Alert, Button, FormField, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
@@ -29,7 +26,7 @@ export function KsefCredentialsPanel({ connection }: { connection: Connection })
   const messages = useKsefMessages();
   const copy = messages.ksefCredentialsPanel;
   const authTypeLabels = messages.common.authTypes;
-  const [showRotate, setShowRotate] = useState(useIsCredentialsRepair());
+  const [showRotate, setShowRotate] = useState(false);
   const [authType, setAuthType] = useState<(typeof KSEF_AUTH_TYPE_VALUES)[number]>('ksef-token');
   const [secret, setSecret] = useState('');
   const rotate = useUpdateConnectionCredentialsMutation();

@@ -26,7 +26,7 @@ import { interpolate, renderRich, useFormat, useMessages } from '../../../shared
 import { usePlatform } from '../../../shared/plugins';
 import { useAdaptersQuery } from '../../adapters';
 import { captureDemoEvent } from '../../demo';
-import { useSetupDefaults } from '../lib/embedded-setup';
+import { AfterSetup, useSetupDefaults } from '../lib/embedded-setup';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import {
@@ -44,7 +44,15 @@ import {
   type ShoperSetupFormSubmission,
   type ShoperSetupFormValues,
 } from './shoper-setup.schema';
-import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, SetupStepper } from '@openlinker/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  FormErrorSummary,
+  FormField,
+  Input,
+  SetupStepper,
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import {
@@ -62,8 +70,6 @@ import {
 } from '../lib/order-sync-start';
 import { OrderSyncStartSection } from './order-sync-start-section';
 import { CapabilityName } from './capability-name';
-
-
 
 type StepId = 'shop' | 'token' | 'capabilities' | 'orders' | 'review';
 
@@ -122,13 +128,14 @@ export function ShoperSetupForm(): ReactElement {
     : ['shop', 'token', 'capabilities', 'review'];
   const STEP_LABELS = stepIds.map((id) => copy.steps[id]);
   const completedSteps: ReadonlySet<number> = new Set(
-    stepIds.flatMap((id, index) => (completedStepIds.has(id) ? [index] : [])),
+    stepIds.flatMap((id, index) => (completedStepIds.has(id) ? [index] : []))
   );
   const stepId = stepIds[Math.min(stepIndex, stepIds.length - 1)];
   // The order-history step appears the moment OrderSource is ticked: point at it
   // once so the stepper growing a step reads as a consequence, not a glitch.
   const ordersStepIndex = stepIds.indexOf('orders');
-  const highlightStep = stepId === 'capabilities' && ordersStepIndex >= 0 ? ordersStepIndex : undefined;
+  const highlightStep =
+    stepId === 'capabilities' && ordersStepIndex >= 0 ? ordersStepIndex : undefined;
 
   // Abandon-prevention.
   useEffect(() => {
@@ -149,7 +156,7 @@ export function ShoperSetupForm(): ReactElement {
   const supportedCapabilities: CoreCapability[] = (
     adapterMetadata?.supportedCapabilities ?? SHOPER_FALLBACK_CAPABILITIES
   ).filter((capability): capability is CoreCapability =>
-    (CORE_CAPABILITY_VALUES as readonly string[]).includes(capability),
+    (CORE_CAPABILITY_VALUES as readonly string[]).includes(capability)
   );
 
   // Nested errors (the start date) sit below the top level; reading only the top
@@ -236,28 +243,30 @@ export function ShoperSetupForm(): ReactElement {
             {copy.createdHint}
           </Alert>
           {selectedCapabilities.includes('OrderProcessorManager') ? (
-            <Alert tone="info" title={copy.ordersNextStep.title}>
-              {renderRich(
-                copy.ordersNextStep.body,
-                {
-                  link: (text) => (
-                    <Link className="link" to={`/connections/${createdConnectionId}/edit`}>
-                      {text}
-                    </Link>
-                  ),
-                },
-                { platform: platformName },
-              )}
-              <p>
-                {renderRich(copy.ordersNextStep.shipping, {
-                  link: (text) => (
-                    <Link className="link" to={`/connections/${createdConnectionId}/mappings`}>
-                      {text}
-                    </Link>
-                  ),
-                })}
-              </p>
-            </Alert>
+            <AfterSetup>
+              <Alert tone="info" title={copy.ordersNextStep.title}>
+                {renderRich(
+                  copy.ordersNextStep.body,
+                  {
+                    link: (text) => (
+                      <Link className="link" to={`/connections/${createdConnectionId}/edit`}>
+                        {text}
+                      </Link>
+                    ),
+                  },
+                  { platform: platformName }
+                )}
+                <p>
+                  {renderRich(copy.ordersNextStep.shipping, {
+                    link: (text) => (
+                      <Link className="link" to={`/connections/${createdConnectionId}/mappings`}>
+                        {text}
+                      </Link>
+                    ),
+                  })}
+                </p>
+              </Alert>
+            </AfterSetup>
           ) : null}
           {testResult ? (
             <Alert
@@ -300,7 +309,11 @@ export function ShoperSetupForm(): ReactElement {
       }
     >
       <form className="wizard-card" onSubmit={handleFormSubmit} noValidate>
-        <BackLink to="/connections/new" label={setupCopy.connections} className="wizard-card__back" />
+        <BackLink
+          to="/connections/new"
+          label={setupCopy.connections}
+          className="wizard-card__back"
+        />
 
         {form.formState.submitCount > 0 && validationMessages.length > 0 ? (
           <FormErrorSummary errors={validationMessages} />
@@ -349,7 +362,7 @@ export function ShoperSetupForm(): ReactElement {
               {renderRich(
                 copy.beforeYouStart.body,
                 { strong: (text) => <strong>{text}</strong> },
-                { platform: platformName },
+                { platform: platformName }
               )}
             </Alert>
 
@@ -373,9 +386,7 @@ export function ShoperSetupForm(): ReactElement {
         {stepId === 'capabilities' ? (
           <fieldset className="capability-fieldset">
             <legend className="capability-fieldset__legend">{copy.capabilities.legend}</legend>
-            <p className="muted-text capability-fieldset__help">
-              {copy.capabilities.help}
-            </p>
+            <p className="muted-text capability-fieldset__help">{copy.capabilities.help}</p>
             <ul className="capability-list">
               {supportedCapabilities.map((capability) => {
                 const id = `new-cap-${capability}`;
@@ -421,7 +432,9 @@ export function ShoperSetupForm(): ReactElement {
             {takesOrders ? (
               <BuyerDataWizardStep
                 value={buyerDataValue}
-                onChange={(next) => form.setValue('buyerDataRetention', next, { shouldDirty: true })}
+                onChange={(next) =>
+                  form.setValue('buyerDataRetention', next, { shouldDirty: true })
+                }
               />
             ) : null}
             <dl className="wizard-review-list">
@@ -441,7 +454,11 @@ export function ShoperSetupForm(): ReactElement {
                 <>
                   <dt>{orderStartCopy.review.label}</dt>
                   <dd>
-                    {describeOrderSyncStart(values.orderSyncStart, orderStartCopy.review, format.date)}
+                    {describeOrderSyncStart(
+                      values.orderSyncStart,
+                      orderStartCopy.review,
+                      format.date
+                    )}
                   </dd>
                 </>
               ) : null}
