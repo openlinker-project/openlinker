@@ -16,7 +16,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../src/fixtures/test';
 import { OrderStatusPage, WORD } from '../../src/pages/order-status.page';
-import { changeOrder, forgetLabels, type StatusKind } from '../../src/support/order-shipment-status-seed';
+import { changeOrder, forgetLabels, putBackOnDesk, type StatusKind } from '../../src/support/order-shipment-status-seed';
 import { orderStatusApi } from '../../src/support/order-status-api';
 import { shot } from '../../src/support/shot';
 
@@ -103,8 +103,10 @@ test.describe('order and shipment status: live', () => {
     await list.openLabelCard(ORDER);
     const answer = page.waitForResponse(/notify-dispatched/);
     await markOnCard(page);
-    // A channel that cannot be reached keeps the parcel waiting, so it can be told later.
-    expect(((await (await answer).json()) as { source: string }).source, 'the channel is reachable').not.toBe('failed');
+    // `failed` would keep the parcel waiting. A shop that takes no dispatch notice answers `absent`.
+    const { source } = (await (await answer).json()) as { source: string };
+    info.annotations.push({ type: 'channel answer', description: source });
+    expect(source).not.toBe('failed');
     await everywhere('handed-over', 'sent');
 
     await test.step('the promised date passes (inserted)', async () => {
@@ -133,7 +135,7 @@ test.describe('order and shipment status: live', () => {
     await shot(page, info, 'live-5-refused-orders', 'order-shipment-status');
 
     await list.openLabelCard(REFUSED);
-    await page.getByRole('button', { name: 'Zmień punkt odbioru' }).click();
+    await page.getByRole('button', { name: 'Wygeneruj ponownie' }).click();
     const again = await fillParcel(page);
     await again.getByLabel('Paczkomat', { exact: true }).fill(POINT);
     await again.getByRole('button', { name: /^Wygeneruj/ }).click();
@@ -141,5 +143,27 @@ test.describe('order and shipment status: live', () => {
     await list.open(orders);
     await expect(list.badge(list.rowOf(REFUSED))).toHaveText(WORD.todo);
     await shot(page, info, 'live-6-corrected-orders', 'order-shipment-status');
+
+    // This order's channel is switched off on the stack, so nobody can be told. The parcel still left.
+    const parcels = async (): Promise<{ id: string; connectionId: string; status: string }[]> =>
+      ((await (await api.get(`/shipments?orderId=${REFUSED}`)).json()) as { items: { id: string; connectionId: string; status: string }[] }).items;
+    const label = (await parcels()).find((s) => s.status === 'generated')!;
+    await list.openLabelCard(REFUSED);
+    await markOnCard(page);
+    await expect(page.locator('.toast__description', { hasText: 'Kanał sprzedaży nie przyjął jeszcze informacji o wysyłce.' })).toBeVisible();
+    await expect(list.badge(page)).toHaveText(WORD.sent);
+    await shot(page, info, 'live-7-channel-unreachable', 'order-shipment-status');
+
+    await test.step('the courier takes it (the label is put back on the desk by hand)', async () => {
+      await putBackOnDesk(label.id);
+      const handover = await api.post('/courier-handovers', { connectionId: label.connectionId, shipmentIds: [label.id] });
+      expect(handover.status()).toBe(200);
+      await expect
+        .poll(async () => (await parcels()).find((s) => s.id === label.id)?.status, { timeout: 30_000 })
+        .toBe('dispatched');
+      await list.open(orders);
+      await expect(list.badge(list.rowOf(REFUSED))).toHaveText(WORD.sent);
+      await shot(page, info, 'live-8-courier-took-it', 'order-shipment-status');
+    });
   });
 });

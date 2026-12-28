@@ -118,6 +118,7 @@ async function deleteRows(client: Client): Promise<void> {
     ['fulfillment_works', 'orderId'],
     ['order_holds', 'internalOrderId'],
     ['order_records', 'internalOrderId'],
+    ['identifier_mappings', 'internalId'],
   ]) {
     await client.query(`DELETE FROM ${table} WHERE "${column}" = ANY($1::text[])`, [orders]);
   }
@@ -307,6 +308,26 @@ export async function changeOrder(
   await withClient('changeOrder', async (client) => {
     const { rowCount } = await client.query(`UPDATE order_records SET ${set} WHERE "internalOrderId" = $1`, [orderId, value]);
     if (rowCount !== 1) throw new Error(`changeOrder: no order ${orderId}`);
+  });
+}
+
+/** Lists the order in its sales channel, which no request reaches: the seeded connections have no credentials. */
+export async function listInUnreachableChannel(n: number): Promise<void> {
+  await withClient('listInUnreachableChannel', (client) =>
+    insert(client, 'identifier_mappings', {
+      entityType: 'Order',
+      internalId: orderIdOf(n),
+      externalId: `oss-${n}`,
+      platformType: 'prestashop',
+      connectionId: OSS_CONNECTIONS.presta,
+    }),
+  );
+}
+
+/** Puts a bought label back on the desk, so one sandbox label serves both ways of handing it over. */
+export async function putBackOnDesk(shipmentId: string): Promise<void> {
+  await withClient('putBackOnDesk', async (client) => {
+    await client.query(`UPDATE shipments SET status = 'generated', "dispatchedAt" = NULL WHERE id = $1`, [shipmentId]);
   });
 }
 

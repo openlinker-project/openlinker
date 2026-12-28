@@ -27,7 +27,7 @@ test.describe('order and shipment status: panel', () => {
     const list = new OrderStatusPage(page);
     await list.open('/orders');
     const badge = list.badge(list.row(LATE));
-    await badge.scrollIntoViewIfNeeded();
+    await list.settle(badge);
     await hover(badge);
     await expect(list.panel).toContainText('Termin dostawy minął');
     const [a, b] = [await badge.boundingBox(), await list.panel.boundingBox()];
@@ -69,7 +69,7 @@ test.describe('order and shipment status: panel', () => {
       const list = new OrderStatusPage(page);
       await list.open('/orders?orderStatus=bad');
       const badge = page.locator('main button.word-badge:visible').first();
-      await badge.scrollIntoViewIfNeeded();
+      await list.settle(badge);
       await badge.tap();
       await expect(list.panel).toBeVisible();
       const [a, b] = [await badge.boundingBox(), await list.panel.boundingBox()];

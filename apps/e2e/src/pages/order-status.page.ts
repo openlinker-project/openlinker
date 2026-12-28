@@ -57,12 +57,25 @@ export class OrderStatusPage {
     await expect(badge).toHaveClass(new RegExp(`word-badge--${kind}\\b`));
   }
 
+  /**
+   * Brings the badge to the middle once the page has finished sliding in. A panel
+   * closes when the page scrolls, and Playwright scrolls by itself to click a
+   * target that is still moving.
+   */
+  async settle(badge: Locator): Promise<void> {
+    await badge.evaluate(async (element) => {
+      // The background glow runs for half a minute; the page itself slides in under a second.
+      const running = document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) < 2_000);
+      await Promise.allSettled(running.map((animation) => animation.finished));
+      element.scrollIntoView({ block: 'center' });
+    });
+    await this.page.waitForTimeout(150);
+  }
+
   /** Pins the panel with a click. */
   async explain(item: string | Locator): Promise<Locator> {
     const badge = this.badge(typeof item === 'string' ? this.row(item) : item);
-    // The panel closes when the page moves, so let the scroll to the row end first.
-    await badge.scrollIntoViewIfNeeded();
-    await this.page.waitForTimeout(150);
+    await this.settle(badge);
     await badge.click();
     await expect(this.panel).toBeVisible();
     return this.panel;

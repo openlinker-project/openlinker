@@ -128,7 +128,7 @@ Each filter shows a chip while it is on and is kept in a saved view.
 | **Customer** | Buyer name or email (depending on PII configuration) |
 | **Items** | Number of line items |
 | **Channel** | Source platform (e.g. `PrestaShop`, `Allegro sandbox`) |
-| **Status** | Current order status chip |
+| **Status** | One word for the whole order, see [Order statuses](#order-statuses) |
 | **Ship-by** | Required dispatch date (from marketplace SLA) |
 | **Created** | When the order was placed on the source platform |
 | **Payment** | Payment method |
@@ -136,14 +136,42 @@ Each filter shows a chip while it is on and is kept in a saved view.
 
 ### Order statuses
 
+Every order, and every parcel on the **Shipments** list, carries one word:
+
 | Status | Meaning |
 |---|---|
-| **pending** | Order ingested, not yet processed in the destination shop |
-| **awaiting_dispatch** | Order confirmed in the destination shop, awaiting shipment dispatch |
-| **sent** | Shipment dispatched; tracking number recorded |
-| **delivered** | Delivery confirmed |
-| **cancelled** | Order cancelled by buyer or seller |
-| **returned** | Return processed |
+| **To send** | The parcel is still with you: to pack, to label or to hand over |
+| **On hold** | Do not send it: somebody holds the order, the payment is missing or it was refunded |
+| **Problem** | Somebody has to act: a product is not matched, the carrier refused the label, the promised delivery date passed, the parcel came back |
+| **Sent** | You handed the parcel over, or the carrier says it is on its way |
+| **Delivered** | The carrier confirmed the delivery |
+| **Cancelled** | The order was cancelled |
+
+![Orders list with the status panel open](./images/06-orders-status-panel.png)
+
+A badge with an arrow opens a small panel. It says what happened, what to do next, and has a button that takes you there. Point at the badge, or click it to keep the panel open. A read-only account sees what happened but not the instructions.
+
+**Problem** because of the delivery date appears only for orders whose sales channel gives one (Allegro). The day counts to its end.
+
+The same six words are in **Filters**, under **Status**, each with its number of orders. On the **Shipments** list the **Action** column says what a parcel waits for: *Finish*, *Send*, *Fix*, *Check* or *Do not send*. A parcel marked *Do not send* cannot be marked as handed over or given to the courier until the reason is gone.
+
+![Shipments list](./images/06-shipments-list.png)
+
+#### Old word, new word
+
+| Before | Now |
+|---|---|
+| Awaiting dispatch, Not shipped | **To send** |
+| Dispatched, for a parcel that only has a label | **To send** |
+| Dispatched, In transit | **Sent** |
+| Delivered | **Delivered** |
+| Needs attention, Awaiting mapping, Source deleted | **Problem** |
+| Dispatch failed | **Problem** |
+| Held, unpaid or refunded, shown next to another status | **On hold** |
+
+**Your numbers will change.** **Sent** no longer includes orders that only have a label: those are now under **To send** until you mark the parcel as handed over or the carrier scans it. Saved views and links with the old filters still work.
+
+**A parcel you hand over is Sent even when the sales channel cannot be reached.** OpenLinker repeats the shipping notice on its own; **Shipping notice** on the order page shows what the channel answered. A buyer's "order shipped" e-mail goes out when the parcel leaves, not when the label is printed.
 
 ---
 
