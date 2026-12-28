@@ -347,6 +347,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_NOT_FOUND',
   /** The shipment cannot be cancelled in its state. params: `shipmentId`. */
   'SHIPMENT_NOT_CANCELLABLE',
+  /** The order stops this parcel, or a newer label replaced it. params: `shipmentId`, `reason`. */
+  'SHIPMENT_DO_NOT_SEND',
   /** Another dispatch for the order is in progress; nothing was bought, retry. params: `orderId`. */
   'SHIPMENT_DISPATCH_CONTENDED',
   'ADDITIONAL_LABEL_REFUSED',

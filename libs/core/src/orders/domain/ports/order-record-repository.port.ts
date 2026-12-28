@@ -17,6 +17,7 @@ import type {
   PersonalDataErasureResult,
 } from '../types/buyer-data-retention.types';
 import type { LineExpansion } from '@openlinker/core/products';
+import type { DisplayStatusKind } from '../types/display-status.types';
 import type { OrderRecord } from '../entities/order-record.entity';
 import type { OrderLineItemDraft } from '../order-analytics-projection';
 import type {
@@ -409,6 +410,9 @@ export interface OrderRecordRepositoryPort {
    * date subset only — `health` itself is intentionally not a valid input.
    */
   countByHealth(filters: OrderHealthSummaryFilters): Promise<OrderHealthSummary>;
+
+  /** How many orders in scope show each status (#4664). The six add up to all of them. */
+  countByDisplayStatus(filters: OrderHealthSummaryFilters): Promise<Record<DisplayStatusKind, number>>;
 
   /**
    * Count order records per ship-by SLA bucket (#1108) for the list KPI strip.

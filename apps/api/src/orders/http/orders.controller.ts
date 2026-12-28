@@ -161,6 +161,7 @@ import {
   toParcelFacts,
   type IShipmentQueryService,
   type Shipment,
+  type ShipmentStatus,
 } from '@openlinker/core/shipping';
 import {
   FULFILLMENT_WORK_QUERY_SERVICE_TOKEN,
@@ -325,6 +326,7 @@ export function toOrderRecordFilters(
     createdTo: query.createdTo ? new Date(query.createdTo) : undefined,
     recordStatus: query.recordStatus,
     health: query.health,
+    displayStatus: query.orderStatus,
     sort: query.sort,
     dir: query.dir,
     dueBefore: query.dueBefore ? new Date(query.dueBefore) : undefined,
@@ -461,6 +463,9 @@ export async function enrichCrossContextFilters(
 
   return enriched;
 }
+
+/** The goods are gone, whatever the rollup says. */
+const LEFT_STATUSES: ReadonlySet<ShipmentStatus> = new Set(['dispatched', 'in-transit', 'delivered']);
 
 /** Ceiling on the gift-not-added id list handed to the order query (#3935). */
 const GIFT_NOT_ADDED_ID_LIMIT = 5000;
@@ -847,20 +852,27 @@ export class OrdersController {
         (error as Error).stack
       );
     }
-    const summary = await this.orderRecordRepository.countByHealth({
-      giftNotAddedOrderIds,
+    const scope = {
       sourceConnectionId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
       hidden,
-      openReturnOrderIds,
-    });
+    };
+    const [summary, byOrderStatus] = await Promise.all([
+      this.orderRecordRepository.countByHealth({
+        ...scope,
+        giftNotAddedOrderIds,
+        openReturnOrderIds,
+      }),
+      this.orderRecordRepository.countByDisplayStatus(scope),
+    ]);
     const { openReturn, attention, giftNotAdded, ...rest } = summary;
     const { toHandle, ...attentionKnown } = attention;
     // The wire carries an ISO string; the domain summary carries a Date (#2254).
     return {
       ...rest,
+      byOrderStatus,
       ...(openReturnKnown ? { openReturn } : {}),
       ...(giftNotAddedKnown ? { giftNotAdded } : {}),
       attention: openReturnKnown ? { ...attentionKnown, toHandle } : attentionKnown,
@@ -1699,6 +1711,12 @@ export class OrdersController {
       read.now
     );
     if (shipments === undefined) return;
+    // The SQL twin is `STILL_TO_SHIP`: a bought label has not met the ship-by date.
+    const hasLeft = shipments.some((s) => LEFT_STATUSES.has(s.status));
+    const hasLabel = shipments.some((s) => s.status === 'generated' && s.supersededAt === null);
+    if (order.fulfillmentState === 'dispatched' && !hasLeft && hasLabel) {
+      dto.slaState = deriveSlaState(order.dispatchByAt, null, read.now);
+    }
     const shipment = shipments.find((s) => s.id === parcel?.parcelId);
     dto.parcel = shipment
       ? {

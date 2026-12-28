@@ -17,9 +17,11 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
   ShipmentStatusValues,
+  ShipmentViewValues,
   ShippingMethodValues,
   type ShipmentDirection,
   type ShipmentStatus,
+  type ShipmentView,
   type ShippingMethod,
 } from '@openlinker/core/shipping';
 
@@ -33,6 +35,15 @@ export class ListShipmentsQueryDto {
   @IsOptional()
   @IsEnum(ShipmentStatusValues)
   status?: ShipmentStatus;
+
+  @ApiPropertyOptional({
+    enum: ShipmentViewValues,
+    description:
+      'One view of the shipments list (#4664), from the status a row shows: `held` must wait, `failed` any problem, `dispatched` handed over, `in-transit`, `delivered`, `cancelled`, `draft` to send without a label, `generated` to send with one. Every shipment is in exactly one. Unlike `status` it also reads the order.',
+  })
+  @IsOptional()
+  @IsEnum(ShipmentViewValues)
+  view?: ShipmentView;
 
   @ApiPropertyOptional({ description: 'Filter by shipping-provider connection id (UUID)' })
   @IsOptional()

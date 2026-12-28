@@ -93,6 +93,7 @@ describe('ShipmentDispatchNotificationService', () => {
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let service: ShipmentDispatchNotificationService;
+  let parcelContext: { getForOrders: jest.Mock };
 
   function relayResult(...targets: OrderLifecycleRelayResult['targets']): OrderLifecycleRelayResult {
     return { targets };
@@ -103,6 +104,7 @@ describe('ShipmentDispatchNotificationService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      countByView: jest.fn(),
       listConnectionIds: jest.fn(),
       findByIds: jest.fn(),
       findById: jest.fn(),
@@ -197,13 +199,29 @@ describe('ShipmentDispatchNotificationService', () => {
       getExternalIds: jest.fn().mockResolvedValue([]),
     } as unknown as jest.Mocked<IIdentifierMappingService>;
 
+    parcelContext = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     service = new ShipmentDispatchNotificationService(
       shipments,
       integrations,
       orderRecords,
       relay,
       identifierMapping,
+      parcelContext,
     );
+  });
+
+  it('should refuse an operator while the order is held, and still record a carrier pickup (#4664)', async () => {
+    shipments.findById.mockResolvedValue(makeShipment());
+    parcelContext.getForOrders.mockImplementation((ids: string[]) =>
+      Promise.resolve(new Map(ids.map((id) => [id, { stop: 'held', deliverBy: null }]))),
+    );
+
+    const refused = await service.notifyDispatched({ shipmentId: 'ship-1', byOperator: true });
+    expect(refused).toMatchObject({ outcome: 'do-not-send', doNotSend: 'held' });
+    expect(relay.relay).not.toHaveBeenCalled();
+    expect(shipments.update).not.toHaveBeenCalled();
+
+    expect((await service.notifyDispatched({ shipmentId: 'ship-1' })).outcome).toBe('notified');
   });
 
   it('should return shipment-not-found when the shipment does not exist', async () => {

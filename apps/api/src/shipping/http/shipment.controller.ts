@@ -505,9 +505,22 @@ export class ShipmentController {
       'shipment returns 200 with `outcome=skipped-not-generated`, not 409.',
   })
   @ApiResponse({ status: 200, type: NotifyDispatchedResponseDto })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPMENT_DO_NOT_SEND: the order is cancelled, refunded, held or not paid, or a newer label replaced this one (`params.reason`).',
+  })
   @ApiResponse({ status: 404, description: 'Shipment not found' })
   async notifyDispatched(@Param('id') id: string): Promise<NotifyDispatchedResponseDto> {
-    const result = await this.notification.notifyDispatched({ shipmentId: id });
+    const result = await this.notification.notifyDispatched({ shipmentId: id, byOperator: true });
+    if (result.outcome === 'do-not-send') {
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'SHIPMENT_DO_NOT_SEND',
+        `Shipment ${id} must not be handed over: ${String(result.doNotSend)}`,
+        { shipmentId: id, reason: String(result.doNotSend) },
+      );
+    }
     if (result.outcome === 'shipment-not-found') {
       throw codedHttpError(HttpStatus.NOT_FOUND, 'SHIPMENT_NOT_FOUND', `Shipment not found: ${id}`, {
         shipmentId: id,
@@ -553,6 +566,7 @@ export class ShipmentController {
     return {
       orderId: query.orderId,
       status: query.status,
+      views: query.view === undefined ? undefined : [query.view],
       direction: query.direction,
       connectionId: query.connectionId,
       shippingMethod: query.shippingMethod,

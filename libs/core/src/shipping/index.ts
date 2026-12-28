@@ -157,7 +157,9 @@ export type {
   UpdateShipmentInput,
 } from './domain/types/shipment.types';
 
+export { ShipmentViewValues } from './domain/types/shipment-query.types';
 export type {
+  ShipmentView,
   ShipmentFilters,
   ShipmentPagination,
   PaginatedShipments,

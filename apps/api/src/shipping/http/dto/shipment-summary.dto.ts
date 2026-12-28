@@ -9,7 +9,7 @@
  * @module apps/api/src/shipping/http/dto
  */
 import { ApiProperty, OmitType } from '@nestjs/swagger';
-import type { ShipmentStatus, ShipmentSummary, ShippingMethod } from '@openlinker/core/shipping';
+import type { ShipmentStatus, ShipmentSummary, ShipmentView, ShippingMethod } from '@openlinker/core/shipping';
 import { ListShipmentsQueryDto } from './list-shipments-query.dto';
 import { REDACTED_ERROR_MESSAGE } from './shipment-response.dto';
 
@@ -51,6 +51,13 @@ export class ShipmentSummaryResponseDto {
   })
   byStatus!: Record<ShipmentStatus, number>;
 
+  @ApiProperty({
+    description: 'Count per list view (`view` and `status` filters removed). The views add up to `total`.',
+    type: 'object',
+    additionalProperties: { type: 'number' },
+  })
+  byView!: Record<ShipmentView, number>;
+
   @ApiProperty({ type: ShipmentProcessorCountsDto })
   byProcessor!: ShipmentProcessorCountsDto;
 
@@ -71,7 +78,7 @@ export class ShipmentSummaryResponseDto {
   @ApiProperty({ description: 'Shipments whose tracking number never reached the sales channel.' })
   waybillRelayStuck!: number;
 
-  @ApiProperty({ description: 'Drafts and generated labels that are not marketplace-fulfilled.' })
+  @ApiProperty({ description: 'Outbound parcels to send, not marketplace-fulfilled. One that must wait is not counted.' })
   toSend!: number;
 
   @ApiProperty({ type: [ShipmentFailedCauseGroupDto], description: 'Up to five shared failure causes, largest first, across all pages.' })
@@ -81,6 +88,7 @@ export class ShipmentSummaryResponseDto {
     const dto = new ShipmentSummaryResponseDto();
     dto.total = summary.total;
     dto.byStatus = summary.byStatus;
+    dto.byView = summary.byView;
     dto.byProcessor = summary.byProcessor;
     dto.byMethod = summary.byMethod;
     dto.byConnection = summary.byConnection;

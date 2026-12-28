@@ -118,9 +118,13 @@ export const ORDER_DISPLAY_KIND_SQL = `CASE
       FROM (SELECT ${ORDER_STOP_SQL} AS stop, ${DELIVER_BY_SQL} AS deliver_by OFFSET 0) ctx OFFSET 0) p)
   END`;
 
+/** Worst first, for the `status` sort. `BOX_PRECEDENCE`, so an order sorts where its badge says. */
+export const ORDER_DISPLAY_URGENCY_SQL = `array_position(ARRAY['bad', 'hold', 'todo', 'sent', 'done', 'off'], ${ORDER_DISPLAY_KIND_SQL})`;
+
 /**
- * A kind for shipment `s` with its order's stop and deadline looked up once.
- * A shipment whose order OpenLinker never recorded has neither.
+ * `readParcelDisplayStatus(...).kind` of the shipment row aliased `s` (quoted by
+ * the caller). A shipment whose order OpenLinker never recorded has no stop and
+ * no deadline.
  */
 export const shipmentDisplayKindSql = (s: string): string => `(SELECT ${parcelKindSql(s, 'ctx.stop', 'ctx.deliver_by')}
   FROM (SELECT 1) one LEFT JOIN LATERAL (SELECT ${ORDER_STOP_SQL} AS stop, ${DELIVER_BY_SQL} AS deliver_by

@@ -28,7 +28,7 @@ const MINUTE = 60_000;
 function context(order: NonNullable<DisplayStatusFixture['order']>) {
   const record = Object.assign(Object.create(OrderRecord.prototype) as OrderRecord, {
     cancelledAt: order.cancelled ? NOW : null,
-    activeHoldReason: order.held ? 'other' : null,
+    activeHoldReason: order.held ? 'operator' : null,
     orderSnapshot: {
       paymentStatus: order.paymentStatus,
       deliveryTime: order.deliverBy ? { to: order.deliverBy } : undefined,

@@ -25,6 +25,8 @@ import {
   OrderSyncStatusFilterValues,
   OrderRecordStatusValues,
   OrderHealthValues,
+  DisplayStatusKindValues,
+  type DisplayStatusKind,
   OrderRecordSortValues,
   OrderRecordSortDirectionValues,
   SlaStateValues,
@@ -117,6 +119,15 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @IsOptional()
   @IsEnum(OrderHealthValues)
   health?: OrderHealth;
+
+  @ApiPropertyOptional({
+    enum: DisplayStatusKindValues,
+    description:
+      'Filter by the status a row shows (`displayStatus.kind`, #4664). Every order has exactly one. Composes with every other filter; `phase`, `fulfillmentState` and `health` stay for older links.',
+  })
+  @IsOptional()
+  @IsEnum(DisplayStatusKindValues)
+  orderStatus?: DisplayStatusKind;
 
   @ApiPropertyOptional({
     enum: OrderRecordSortValues,

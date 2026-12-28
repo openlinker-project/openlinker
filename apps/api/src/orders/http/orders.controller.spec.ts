@@ -179,6 +179,7 @@ describe('OrdersController', () => {
       findManyRows: jest.fn(),
       countMany: jest.fn(),
       countByHealth: jest.fn(),
+      countByDisplayStatus: jest.fn().mockResolvedValue({ todo: 0, hold: 0, bad: 0, sent: 0, done: 0, off: 0 }),
       getFailedSyncValueSummary: jest.fn(),
       countBySla: jest.fn(),
       countPipeline: jest.fn(),

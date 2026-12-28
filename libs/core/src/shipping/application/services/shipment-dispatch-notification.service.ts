@@ -71,11 +71,14 @@ import {
 import {
   type DispatchCarrierHint,
   type IOrderLifecycleRelayService,
+  type IOrderParcelContextService,
   type IOrderRecordService,
   type OrderLifecycleRelayResult,
   type OrderRecord,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+  ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
+  resolveDoNotSend,
 } from '@openlinker/core/orders';
 
 import type { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
@@ -86,6 +89,7 @@ import type {
   ShipmentDispatchNotificationResult,
 } from '../types/shipment-dispatch-notification.types';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
+import { toParcelFacts } from '../../domain/parcel-facts';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { relaysToParticipants } from '../../domain/types/shipment-label-reason.types';
 import { SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
@@ -113,6 +117,8 @@ export class ShipmentDispatchNotificationService
     // #4465: a label-time call reads each participant's own moment.
     @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
     private readonly identifierMapping: IIdentifierMappingService,
+    @Inject(ORDER_PARCEL_CONTEXT_SERVICE_TOKEN)
+    private readonly parcelContext: IOrderParcelContextService,
   ) {}
 
   async notifyDispatched(
@@ -137,6 +143,16 @@ export class ShipmentDispatchNotificationService
     // Status-gate: at-most-once notify (and at-most-once source waybill-attach).
     if (shipment.status !== SHIPMENT_STATUS.Generated) {
       return { shipmentId: shipment.id, outcome: 'skipped-not-generated', source: 'absent', destinations: [] };
+    }
+
+    if (input.byOperator) {
+      const context = (await this.parcelContext.getForOrders([shipment.orderId])).get(
+        shipment.orderId,
+      );
+      const doNotSend = resolveDoNotSend(toParcelFacts(shipment), context?.stop ?? null);
+      if (doNotSend !== null) {
+        return { shipmentId: shipment.id, outcome: 'do-not-send', doNotSend, source: 'absent', destinations: [] };
+      }
     }
 
     // #4467: a second parcel moves to `dispatched` without telling anyone. The

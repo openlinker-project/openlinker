@@ -9,6 +9,7 @@
  *
  * @module libs/core/src/shipping/application/types
  */
+import type { DoNotSendReason } from '@openlinker/core/orders';
 import type { TrackingNoticeMoment } from '../../domain/types/dispatch-notification.types';
 
 export interface ShipmentDispatchNotificationInput {
@@ -21,6 +22,12 @@ export interface ShipmentDispatchNotificationInput {
    * dispatched" - tells every participant, whatever it chose.
    */
   moment?: TrackingNoticeMoment;
+  /**
+   * An operator says they are handing the parcel over. Refused while its order
+   * stops it (#4664). Left out by every automatic caller: a carrier that reports
+   * a pickup states a fact, and refusing to record it would hide the parcel.
+   */
+  byOperator?: true;
 }
 
 /** Source mark-sent: `absent` = no source / source has no writeback capability. */
@@ -52,6 +59,7 @@ export interface ShipmentDispatchNotificationResult {
    *   checked here rather than relied on upstream.
    * - `skipped-awaiting-handover` - a label-time call found no participant that
    *   wants to be told at label time (#4465); they are told at handover.
+   * - `do-not-send` - an operator's call refused because of `doNotSend` (#4664).
    * - `shipment-not-found` — no shipment for the id.
    */
   outcome:
@@ -59,7 +67,10 @@ export interface ShipmentDispatchNotificationResult {
     | 'skipped-not-generated'
     | 'skipped-inbound'
     | 'skipped-awaiting-handover'
+    | 'do-not-send'
     | 'shipment-not-found';
+  /** Set with `do-not-send` only. */
+  doNotSend?: DoNotSendReason;
   source: DispatchNotificationSourceOutcome;
   destinations: ReadonlyArray<DispatchNotificationDestinationOutcome>;
 }

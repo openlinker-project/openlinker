@@ -35,19 +35,22 @@ export class NotifyDispatchedResponseDto {
       'skipped-not-generated',
       'skipped-inbound',
       'skipped-awaiting-handover',
+      'do-not-send',
       'shipment-not-found',
     ],
     description:
       'Top-level outcome. `notified` — the gate was open and source + destinations were attempted. ' +
       '`skipped-not-generated` — the shipment is past the gate (already dispatched/terminal), idempotent no-op. ' +
       '`skipped-awaiting-handover` - a label-time notice found no channel that wants it; never returned ' +
-      'by this manual route, which always tells every channel.',
+      'by this manual route, which always tells every channel. ' +
+      '`do-not-send` is answered as 409 SHIPMENT_DO_NOT_SEND, never in this body.',
   })
   outcome!:
     | 'notified'
     | 'skipped-not-generated'
     | 'skipped-inbound'
     | 'skipped-awaiting-handover'
+    | 'do-not-send'
     | 'shipment-not-found';
 
   @ApiProperty({

@@ -12,6 +12,7 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { DisplayStatusKind } from '@openlinker/core/orders';
 
 /**
  * The three "Needs a look" group totals (#4025). Each is a count of DISTINCT
@@ -43,6 +44,14 @@ export class OrderAttentionSummaryResponseDto {
 export class OrderHealthSummaryResponseDto {
   @ApiProperty({ description: 'Total order records in scope (sum of the five buckets)' })
   total!: number;
+
+  @ApiProperty({
+    description:
+      'Orders per status shown on the row (#4664), the counters of `?orderStatus=`. The six add up to `total`.',
+    type: 'object',
+    additionalProperties: { type: 'number' },
+  })
+  byOrderStatus!: Record<DisplayStatusKind, number>;
 
   @ApiProperty({
     description:

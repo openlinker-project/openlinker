@@ -26,14 +26,15 @@ import type {
   ShipmentPagination,
   ShipmentSummary,
   ShipmentSummaryOptions,
+  ShipmentView,
 } from '../../domain/types/shipment-query.types';
 import { ShipmentStatusValues, type ShipmentStatus } from '../../domain/types/shipment-status.types';
 import { ShippingMethodValues, type ShippingMethod } from '../../domain/types/shipping-method.types';
 import { groupFailedShipmentCauses } from '../../domain/failed-shipment-causes';
 import { SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 
-/** "To send": labels not bought yet, or bought and not handed over. */
-const TO_SEND_STATUSES: readonly ShipmentStatus[] = ['draft', 'generated'];
+/** "To send": the two views of the `todo` status. */
+const TO_SEND_VIEWS: readonly ShipmentView[] = ['draft', 'generated'];
 
 /**
  * How many recent failures the cause groups are computed from. Groups are the
@@ -66,28 +67,29 @@ export class ShipmentQueryService implements IShipmentQueryService {
    * the filter a tab or option would apply.
    */
   async summarize(filters: ShipmentFilters, options: ShipmentSummaryOptions): Promise<ShipmentSummary> {
-    const withoutStatus = without(filters, ['status', 'statuses']);
+    const withoutStatus = without(filters, ['status', 'statuses', 'views']);
     const withoutMethod = without(filters, ['shippingMethod']);
     const withoutProcessor = without(filters, ['shippingMethod', 'hasProviderShipmentId']);
     const withoutConnection = without(filters, ['connectionId']);
     const count = (f: ShipmentFilters): Promise<number> => this.shipments.count(f);
 
     const connectionIds = await this.shipments.listConnectionIds();
-    const [total, statusCounts, omp, carrier, methodCounts, connectionCounts, stuck, toSendAll, toSendOmp, failed] =
+    const [total, statusCounts, byView, omp, carrier, methodCounts, connectionCounts, stuck, toSendAll, toSendOmp, failed] =
       await Promise.all([
         count(withoutStatus),
         Promise.all(ShipmentStatusValues.map((status) => count({ ...withoutStatus, status }))),
+        this.shipments.countByView(withoutStatus),
         count({ ...withoutProcessor, shippingMethod: 'omp' }),
         count({ ...withoutProcessor, hasProviderShipmentId: true }),
         Promise.all(ShippingMethodValues.map((shippingMethod) => count({ ...withoutMethod, shippingMethod }))),
         Promise.all(connectionIds.map((connectionId) => count({ ...withoutConnection, connectionId }))),
         count({ ...filters, waybillRelayFailureCountAtLeast: options.waybillRelayStuckFloor }),
         // A return label is the buyer's to send, so only parcels going out are "to send" (#4624).
-        count({ ...withoutStatus, statuses: TO_SEND_STATUSES, direction: 'outbound' }),
+        count({ ...withoutStatus, views: TO_SEND_VIEWS, direction: 'outbound' }),
         // `ShipmentFilters` has no "method is not" axis, so the marketplace-fulfilled
         // share is counted and subtracted rather than given a second predicate.
-        count({ ...withoutStatus, statuses: TO_SEND_STATUSES, shippingMethod: 'omp', direction: 'outbound' }),
-        this.shipments.findMany({ ...withoutStatus, status: 'failed' }, FAILED_CAUSE_SAMPLE),
+        count({ ...withoutStatus, views: TO_SEND_VIEWS, shippingMethod: 'omp', direction: 'outbound' }),
+        this.shipments.findMany({ ...withoutStatus, status: 'failed', views: ['failed'] }, FAILED_CAUSE_SAMPLE),
       ]);
 
     return {
@@ -96,6 +98,7 @@ export class ShipmentQueryService implements IShipmentQueryService {
         ShipmentStatus,
         number
       >,
+      byView,
       byProcessor: { omp, carrier },
       byMethod: Object.fromEntries(ShippingMethodValues.map((m, i) => [m, methodCounts[i] ?? 0])) as Record<
         ShippingMethod,
