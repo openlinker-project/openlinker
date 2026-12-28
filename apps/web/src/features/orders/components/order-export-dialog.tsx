@@ -26,7 +26,6 @@ import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, 
 import {
   ORDER_EXPORT_BACKGROUND_THRESHOLD,
   ORDER_EXPORT_COLUMN_IDS,
-  ORDER_EXPORT_COLUMN_LABELS,
   ORDER_EXPORT_DEFAULT_COLUMNS,
   ORDER_EXPORT_PII_COLUMNS,
   type CreateOrderExportRequest,
@@ -469,7 +468,7 @@ export function OrderExportDialog({
                             disabled={locked}
                             onChange={(e) => { toggleColumn(id, e.target.checked); }}
                           />
-                          {ORDER_EXPORT_COLUMN_LABELS[id]}
+                          {copy.columns[id]}
                         </label>
                       );
                     })}

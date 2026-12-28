@@ -39,11 +39,11 @@ describe('LanguageMenuList (#4021)', () => {
     expect(screen.getByRole('option', { name: /Polski/ })).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('should show the language code and the Beta badge like the popover', () => {
+  it('should show the language code and no Beta badge', () => {
     renderList();
     const polish = screen.getByRole('option', { name: /Polski/ });
     expect(within(polish).getByText('PL')).toBeInTheDocument();
-    expect(within(polish).getByText('Beta')).toBeInTheDocument();
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
   });
 
   it('should switch and save the language on click', () => {

@@ -69,7 +69,7 @@
   "analytics:channelSalesTable.columns.units": 8,
   "analytics:channelSalesTable.partialHistory.label": 24,
   "analytics:dataCoverage.badge.action": 10,
-  "analytics:dataCoverage.badge.info": 8,
+  "analytics:dataCoverage.badge.info": 10,
   "analytics:exportCsvButton.changeRange": 20,
   "analytics:exportCsvButton.export": 16,
   "analytics:exportCsvButton.preparing": 23,

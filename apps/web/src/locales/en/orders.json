@@ -2248,6 +2248,23 @@
       "money": "Money",
       "order": "Order"
     },
+    "columns": {
+      "country": "Country",
+      "createdAt": "Received",
+      "currency": "Currency",
+      "customerEmail": "Buyer email",
+      "customerName": "Buyer name",
+      "fulfillmentState": "Fulfillment",
+      "internalOrderId": "Order ID",
+      "itemCount": "Items",
+      "orderNumber": "Order #",
+      "packed": "Packed",
+      "placedAt": "Placed",
+      "recordStatus": "Record status",
+      "skus": "SKUs",
+      "sourceConnectionId": "Source connection",
+      "totalAmount": "Total"
+    },
     "columnsCount": "{n} of {total}",
     "columnsHead": "Columns",
     "counting": "Counting…",

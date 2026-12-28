@@ -12,10 +12,10 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderExportDialog } from './order-export-dialog';
+import enOrders from '../../../locales/en/orders.json';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import {
   ORDER_EXPORT_COLUMN_IDS,
-  ORDER_EXPORT_COLUMN_LABELS,
   ORDER_EXPORT_DEFAULT_COLUMNS,
   type CreateOrderExportRequest,
   type OrderExportRun,
@@ -97,7 +97,7 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     expect(screen.getByText('Created 1–25 Sep 2026 · Source Allegro')).toBeInTheDocument();
 
     for (const id of ORDER_EXPORT_COLUMN_IDS) {
-      const box = screen.getByRole('checkbox', { name: ORDER_EXPORT_COLUMN_LABELS[id] });
+      const box = screen.getByRole('checkbox', { name: enOrders.orderExport.columns[id] });
       if ((ORDER_EXPORT_DEFAULT_COLUMNS as readonly string[]).includes(id)) expect(box).toBeChecked();
       else expect(box).not.toBeChecked();
     }
