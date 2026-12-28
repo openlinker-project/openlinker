@@ -678,6 +678,8 @@
         "cancel": "Keep as is",
         "channelTold": "The sales channel gets a shipping notice with number {tracking}.",
         "channelToldNamed": "{channel} gets a shipping notice with number {tracking}.",
+        "channelToldNamedNoNumber": "{channel} gets a shipping notice. The number follows once the carrier gives it.",
+        "channelToldNoNumber": "The sales channel gets a shipping notice. The number follows once the carrier gives it.",
         "confirm": "Mark as handed over",
         "confirming": "Marking…",
         "onlyIfTaken": "Do this only if the courier really took the parcel.",
@@ -881,6 +883,10 @@
       "description": "Try again in a moment. If it keeps happening, contact support with the order id.",
       "title": "Something went wrong"
     }
+  },
+  "noticeOwed": {
+    "description": "The sales channel has not accepted the shipping notice yet. OpenLinker repeats it on its own.",
+    "title": "Parcel marked as handed over"
   },
   "processor": {
     "kinds": {

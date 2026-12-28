@@ -692,6 +692,8 @@
         "cancel": "Zostaw bez zmian",
         "channelTold": "Kanał sprzedaży dostanie informację o wysyłce z numerem {tracking}.",
         "channelToldNamed": "{channel} dostanie informację o wysyłce z numerem {tracking}.",
+        "channelToldNamedNoNumber": "{channel} dostanie informację o wysyłce. Numer dostanie później, gdy poda go przewoźnik.",
+        "channelToldNoNumber": "Kanał sprzedaży dostanie informację o wysyłce. Numer dostanie później, gdy poda go przewoźnik.",
         "confirm": "Oznacz jako nadaną",
         "confirming": "Oznaczanie…",
         "onlyIfTaken": "Zrób to tylko, jeśli kurier faktycznie zabrał paczkę.",
@@ -895,6 +897,10 @@
       "description": "Spróbuj ponownie za chwilę. Jeśli problem się powtarza, skontaktuj się z pomocą techniczną, podając ID zamówienia.",
       "title": "Coś poszło nie tak"
     }
+  },
+  "noticeOwed": {
+    "description": "Kanał sprzedaży nie przyjął jeszcze informacji o wysyłce. OpenLinker ponowi ją sam.",
+    "title": "Paczka oznaczona jako nadana"
   },
   "processor": {
     "kinds": {

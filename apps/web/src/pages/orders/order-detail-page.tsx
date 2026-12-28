@@ -541,7 +541,8 @@ export function OrderDetailPage(): ReactElement {
   const hasShippingCapability = connections.some((c) =>
     c.supportedCapabilities.includes(SHIPPING_CAPABILITY),
   );
-  const shipmentStatuses = shipmentsQuery.data?.items.map((s) => s.status) ?? null;
+  const shipmentStatuses = 
+    shipmentsQuery.data?.items.filter((s) => s.direction !== 'return').map((s) => s.status) ?? null;
   const fulfillment = deriveFulfillment(shipmentStatuses, hasShippingCapability);
   // Carrier precedence (#1617): the shipment record's `carrier` is the actual
   // carrier of record on a booked shipment — prefer it over the snapshot's

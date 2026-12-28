@@ -49,3 +49,6 @@
 .orders-pop-facts dt { font-size: 0.75rem; line-height: 1rem; color: var(--text-secondary); }
 .orders-pop-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; }
 .orders-pop__note { margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--text-secondary); }
+
+/* The list's compact badges shout in capitals; inside the status panel they read like the word above. */
+.word-badge-panel .status-badge--compact { font: 500 13px/1 var(--font-sans); letter-spacing: 0; text-transform: none; }

@@ -2609,6 +2609,7 @@
       "replacedBy": "Replaced by {number}",
       "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
       "replacement": "Replacement for {number}",
+      "returnLabel": "Return label",
       "secondParcel": "Second parcel · number kept in OpenLinker only"
     },
     "loadError": {

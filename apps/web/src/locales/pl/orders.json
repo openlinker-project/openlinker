@@ -2753,6 +2753,7 @@
       "replacedBy": "Zastąpiona przez {number}",
       "replacedByNotCancelled": "Zastąpiona przez {number} · nieanulowana u przewoźnika",
       "replacement": "Zamiennik za {number}",
+      "returnLabel": "Etykieta zwrotna",
       "secondParcel": "Druga paczka · numer tylko w OpenLinker"
     },
     "loadError": {

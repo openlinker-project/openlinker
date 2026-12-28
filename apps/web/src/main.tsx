@@ -1,3 +1,5 @@
+// First: it takes `?lang=` out of the address before the router reads it.
+import { openingLocale } from './shared/i18n/opening-locale';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -7,7 +9,6 @@ import { installStaleBuildReload } from './app/reload-on-stale-build';
 import { AppProviders } from './app/providers/app-providers';
 import { env } from './shared/config/env';
 import { loadMessages } from './shared/i18n';
-import { resolveInitialLocale } from './shared/i18n/resolve-locale';
 import './index.css';
 import './styles/bundle-ux.css';
 
@@ -31,7 +32,6 @@ function render(): void {
 // flashes English while its files are on their way. The provider resolves the
 // same language: a `?lang=` override is saved here and read back from storage.
 // Plugin namespaces are registered by the imports above, before this runs.
-const openingLocale = resolveInitialLocale(env.VITE_DEFAULT_UI_LOCALE);
 function start(): void {
   void loadMessages(openingLocale).then(render, render);
 }

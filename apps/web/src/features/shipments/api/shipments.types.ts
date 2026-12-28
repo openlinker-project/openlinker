@@ -437,6 +437,8 @@ export interface NotifyDispatchedResult {
     | 'skipped-awaiting-handover'
     | 'shipment-not-found';
   source: 'ok' | 'failed' | 'absent';
+  /** The parcel is marked sent, but its channel is still to be told; the server repeats the notice. */
+  noticeOwed?: boolean;
   destinations: ReadonlyArray<{
     connectionId: string;
     status: 'ok' | 'failed' | 'unsupported';

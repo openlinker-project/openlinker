@@ -521,6 +521,11 @@ export function OrderShipmentPanel({
                 setFormOpen(true);
               }}
               channelName={channelName}
+              channelTakesNoNotice={
+                order.shippingNotice?.some(
+                  (n) => n.connectionId === order.sourceConnectionId && n.state === 'unsupported',
+                ) ?? false
+              }
               onChangeSize={
                 renderChangeSize !== undefined && activeShipment !== null && activeShipment.shippingMethod !== 'omp'
                   ? () => setChangeSizeOpen(true)
@@ -578,7 +583,11 @@ export function OrderShipmentPanel({
             // #4467: one more label goes to the point the order's label already uses.
             additionalForm ? (activeShipment?.paczkomatId ?? retryPointPrefill) : retryPointPrefill
           }
-          pickupPointEditable={pickupEditable}
+          // The carrier refused this very point (#4661): any way into the retry must let it change.
+          pickupPointEditable={
+            pickupEditable ||
+            (activeShipment?.status === 'failed' && activeShipment.providerCode === 'target_point')
+          }
           additional={
             additionalForm && shipmentsQuery.data ? { shipments: shipmentsQuery.data.items } : undefined
           }

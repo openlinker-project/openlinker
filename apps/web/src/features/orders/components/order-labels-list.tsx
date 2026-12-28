@@ -21,7 +21,7 @@ import { interpolate, useMessages } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 
 interface OrderLabelsListProps {
-  /** Every outbound shipment of the order, as the panel holds them. */
+  /** Every shipment of the order, return labels included, as the panel holds them. */
   shipments: readonly Shipment[];
   /** Whether the operator may add a label now (permission, payment, an existing label). */
   canAdd: boolean;
@@ -65,6 +65,7 @@ export function OrderLabelsList({ shipments, canAdd, onAdd }: OrderLabelsListPro
 
   const meta = (shipment: Shipment): string => {
     const replacedBy = shipments.find((s) => s.replacesShipmentId === shipment.id);
+    if (shipment.direction === 'return') return copy.returnLabel;
     if (replacedBy) {
       return interpolate(shipment.supersededAt ? copy.replacedByNotCancelled : copy.replacedBy, {
         number: short(numberOf(replacedBy)),

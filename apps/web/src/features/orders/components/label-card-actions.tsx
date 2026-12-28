@@ -59,6 +59,8 @@ export interface LabelCardActionsProps {
   onChangePickupClick?: () => void;
   /** The sales channel's name, for the confirms that tell it something. */
   channelName: string | null;
+  /** The channel already answered that it takes no shipping notices, so the confirm must not promise one. */
+  channelTakesNoNotice: boolean;
   /** The host's own nodes for the two fix-it actions (they deep-link elsewhere). */
   fixItNodes: Partial<Record<'switchOn' | 'assignCarrier', ReactNode>>;
   /** Opens the host's Change size dialog; absent hides the action (nothing to open). */
@@ -70,7 +72,8 @@ export interface LabelCardActionsProps {
 export function LabelCardActions(props: LabelCardActionsProps): ReactElement | null {
   const { state, shipment, canWrite } = props;
   const copy = useMessages('shipments').labelCard.actions;
-  const ordersCopy = useMessages('orders').shipmentActionButtons;
+  const orders = useMessages('orders');
+  const ordersCopy = orders.shipmentActionButtons;
   const apiClient = useApiClient();
   const { showToast } = useToast();
   const cancelMutation = useCancelShipmentMutation();
@@ -213,12 +216,18 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
   const handedPoints = (
     <ul className="label-card-confirm__points">
       <li>
-        {props.channelName === null
-          ? interpolate(copy.handedConfirm.channelTold, { tracking })
-          : interpolate(copy.handedConfirm.channelToldNamed, {
-              channel: props.channelName,
-              tracking,
-            })}
+        {interpolate(
+          props.channelTakesNoNotice
+            ? orders.shippingNotice.leadUnsupported
+            : tracking === ''
+              ? props.channelName === null
+                ? copy.handedConfirm.channelToldNoNumber
+                : copy.handedConfirm.channelToldNamedNoNumber
+              : props.channelName === null
+                ? copy.handedConfirm.channelTold
+                : copy.handedConfirm.channelToldNamed,
+          { channel: props.channelName ?? '', tracking },
+        )}
       </li>
       <li>{copy.handedConfirm.buyerMail}</li>
     </ul>
