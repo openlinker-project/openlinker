@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
+import type { DisplayStatusKind } from '../../domain/types/display-status.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -161,6 +162,9 @@ export interface IOrderRecordService {
    * `OrderRecordRepositoryPort.findByIds`.
    */
   findByIds(internalOrderIds: string[]): Promise<OrderRecord[]>;
+
+  /** The status each order's badge shows (#4666), by order id. Unknown ids are left out. */
+  getDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>>;
 
   /**
    * Internal ids of the orders whose source order number is exactly

@@ -565,8 +565,7 @@ export class ShipmentController {
   private toFilters(query: ShipmentSummaryQueryDto, waybillRelayAlertThreshold: number): ShipmentFilters {
     return {
       orderId: query.orderId,
-      status: query.status,
-      views: query.view === undefined ? undefined : [query.view],
+      views: query.status === undefined ? undefined : [query.status],
       direction: query.direction,
       connectionId: query.connectionId,
       shippingMethod: query.shippingMethod,

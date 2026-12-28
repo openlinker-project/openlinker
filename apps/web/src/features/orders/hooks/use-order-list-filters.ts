@@ -44,7 +44,7 @@ import {
   type OrderListFilterState,
   type OrderToggleFilterKey,
 } from '../lib/order-filter-descriptors';
-import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
+import type { DisplayStatusKind } from '../../shipments/api/display-status.types';
 
 /** #3529 — same debounce window as `/customers` and `/products`. */
 export const ORDER_SEARCH_DEBOUNCE_MS = 300;
@@ -83,8 +83,8 @@ export interface UseOrderListFiltersResult {
    */
   toggleToFulfilPreset: () => void;
   setHealth: (next: OrderHealthValue | null) => void;
-  /** Select a phase; selecting the active one clears it. */
-  togglePhase: (next: OrderLifecyclePhaseValue) => void;
+  /** Show the orders with this status (#4666); `null` shows every status. */
+  setOrderStatus: (next: DisplayStatusKind | null) => void;
   setTagFilter: (value: OrderTagFilterValue) => void;
   /** Remove several keys in ONE write (a chip that folds two params). */
   clear: (keys: readonly NarrowingOrderFilterKey[]) => void;
@@ -94,6 +94,12 @@ export interface UseOrderListFiltersResult {
   hasActiveFilters: boolean;
   /** Source + date scope the KPI summaries share (never `health`, which would self-filter). */
   summaryScope: OrderHealthSummaryFilters;
+}
+
+/** "Hide cancelled" next to "only cancelled" shows nothing, so the newer choice wins. */
+function dropCancelledOnly(p: URLSearchParams): void {
+  if (p.get('phase') === 'cancelled') p.delete('phase');
+  if (p.get('orderStatus') === 'off') p.delete('orderStatus');
 }
 
 export function useOrderListFilters(): UseOrderListFiltersResult {
@@ -163,7 +169,7 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
         if (on) p.delete(param);
         else p.set(param, ORDER_TOGGLE_FILTER_VALUES[key]);
         // `cancelled=false` with `phase=cancelled` is a 400 on the server.
-        if (!on && key === 'cancelled' && p.get('phase') === 'cancelled') p.delete('phase');
+        if (!on && key === 'cancelled') dropCancelledOnly(p);
       });
     },
     [state, write],
@@ -183,7 +189,7 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       p.set('packed', 'false');
       p.set('cancelled', 'false');
       // `cancelled=false` with `phase=cancelled` is a 400 on the server.
-      if (p.get('phase') === 'cancelled') p.delete('phase');
+      dropCancelledOnly(p);
     });
   }, [toFulfilActive, write]);
 
@@ -198,18 +204,19 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
     [write],
   );
 
-  const togglePhase = useCallback(
-    (next: OrderLifecyclePhaseValue): void => {
-      const clearing = state.phase === next;
-      captureDemoEvent('demo_orders_filtered', { filter: 'phase', value: clearing ? 'all' : next });
+  const setOrderStatus = useCallback(
+    (next: DisplayStatusKind | null): void => {
+      captureDemoEvent('demo_orders_filtered', { filter: 'order_status', value: next ?? 'all' });
       write((p) => {
-        if (clearing) p.delete('phase');
-        else p.set('phase', next);
-        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
-        if (!clearing && next === 'cancelled') p.delete('cancelled');
+        if (next) p.set('orderStatus', next);
+        else p.delete('orderStatus');
+        // The two older filters it replaced would narrow the same thing twice.
+        p.delete('phase');
+        p.delete('fulfillmentState');
+        if (next === 'off') p.delete('cancelled');
       });
     },
-    [state.phase, write],
+    [write],
   );
 
   const setTagFilter = useCallback(
@@ -318,7 +325,7 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
     toggle,
     toggleToFulfilPreset,
     setHealth,
-    togglePhase,
+    setOrderStatus,
     setTagFilter,
     clear,
     clearAll,

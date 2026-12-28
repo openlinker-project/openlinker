@@ -134,7 +134,8 @@ export function ShipmentRowDetail({
 
   const canGenerate = canRegenerateLabel(shipment, canWrite);
   const canCancel = CAN_CANCEL.has(shipment.status);
-  const canNotify = CAN_NOTIFY_DISPATCHED.has(shipment.status);
+  // The API refuses it too (#4664): the order is held, cancelled, refunded or unpaid.
+  const canNotify = CAN_NOTIFY_DISPATCHED.has(shipment.status) && !shipment.doNotSend;
   const canDownloadLabel =
     shipment.labelPdfRef !== null && CAN_DOWNLOAD_LABEL.has(shipment.status);
   const trackingUrl = buildCarrierTrackingUrl(shipment);

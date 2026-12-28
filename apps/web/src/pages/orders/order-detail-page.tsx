@@ -986,11 +986,6 @@ export function OrderDetailPage(): ReactElement {
             .join(' ') || null
         }
         channelName={cancelSourceName}
-        statusPill={
-          nextStep && nextStep.tone !== 'info'
-            ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
-            : null
-        }
         deliveryFact={[carrier, snapshot.pickupPoint?.name].filter(Boolean).join(', ') || null}
         shipByFact={
           shipByView && order.dispatchByAt

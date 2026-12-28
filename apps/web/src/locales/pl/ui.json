@@ -376,5 +376,9 @@
   },
   "wizard": {
     "summary": "Podsumowanie konfiguracji"
+  },
+  "wordBadge": {
+    "details": "{status} - szczegóły",
+    "showDetails": "Status: {status}. Pokaż szczegóły"
   }
 }

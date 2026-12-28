@@ -354,5 +354,9 @@
   },
   "wizard": {
     "summary": "Setup summary"
+  },
+  "wordBadge": {
+    "details": "{status} - details",
+    "showDetails": "Status: {status}. Show details"
   }
 }

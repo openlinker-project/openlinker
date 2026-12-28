@@ -59,6 +59,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'hold',
         'invoicing',
         'openReturn',
+        // #4666 - the status the badge shows.
+        'orderStatus',
         'packBench',
         'packed',
         'paymentNotSent',
@@ -93,6 +95,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
     const qsByKey: Record<string, string> = {
       search: 'search=kulus',
       health: 'health=synced',
+      orderStatus: 'orderStatus=bad',
       phase: 'phase=ready',
       sourceConnectionId: 'sourceConnectionId=conn-1',
       createdFrom: 'createdFrom=2026-09-01',
@@ -247,7 +250,7 @@ describe('buildOrderFilterChips', () => {
 describe('describeOrderFilterScope', () => {
   it('should describe every narrowing axis including status and search when filtered', () => {
     expect(describeOrderFilterScope(parse('health=needs_attention&sourceConnectionId=conn-1'), ctx)).toBe(
-      'Status Needs attention · Source Allegro – Sklep główny',
+      'Status Problem: not in the shop · Source Allegro – Sklep główny',
     );
   });
 

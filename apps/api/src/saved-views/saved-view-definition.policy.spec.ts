@@ -65,7 +65,7 @@ describe('SavedViewDefinitionPolicy', () => {
   it.each([
     ['orders', 'orderStatus=hold'],
     ['orders', 'phase=in_transit&fulfillmentState=dispatched&health=synced'],
-    ['shipments', 'view=held'],
+    ['shipments', 'status=held'],
     ['shipments', 'status=generated'],
   ])('should accept the new status filter and the ones it replaced: %s %s (#4664)', async (page, query) => {
     expect((await policy.normalise(page, def(query))).query).toBe(query);

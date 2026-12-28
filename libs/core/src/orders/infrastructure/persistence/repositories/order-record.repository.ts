@@ -1561,6 +1561,18 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return counts as Record<DisplayStatusKind, number>;
   }
 
+  async findDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>> {
+    if (internalOrderIds.length === 0) return new Map();
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'id')
+      .addSelect(ORDER_DISPLAY_KIND_SQL, 'kind')
+      .where('rec."internalOrderId" = ANY(:ids)', { ids: internalOrderIds })
+      .setParameters(displayStatusParams(new Date()))
+      .getRawMany<{ id: string; kind: DisplayStatusKind }>();
+    return new Map(rows.map((row) => [row.id, row.kind]));
+  }
+
   async getFailedSyncValueSummary(
     filters: OrderHealthSummaryFilters
   ): Promise<FailedSyncValueSummary> {

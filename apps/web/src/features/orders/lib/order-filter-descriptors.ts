@@ -29,6 +29,7 @@ import {
   type SlaStateValue,
 } from '../api/orders.types';
 import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import { DISPLAY_STATUS_KIND_VALUES, type DisplayStatusKind } from '../../shipments/api/display-status.types';
 import { holdReasonLabel, isHoldReason, type HoldReason } from './order-hold.types';
 import { isOrderLifecyclePhase } from './order-lifecycle-phase';
 import { PaymentStatusValues, type PaymentStatus } from '../api/order-snapshot.schema';
@@ -72,6 +73,7 @@ export type NarrowingOrderFilterKey = Exclude<
  */
 export type OrderFilterGroup =
   | 'search'
+  | 'status'
   | 'health'
   | 'phase'
   | 'source'
@@ -84,6 +86,8 @@ const UNCOUNTED_GROUPS: ReadonlySet<OrderFilterGroup> = new Set(['search', 'heal
 
 /** The parsed, URL-level filter state — calendar dates stay `YYYY-MM-DD`. */
 export interface OrderListFilterState {
+  /** `?orderStatus=` - the status the row's badge shows (#4666). */
+  orderStatus?: DisplayStatusKind;
   health?: OrderHealthValue;
   sourceConnectionId?: string;
   createdFrom?: string;
@@ -181,6 +185,18 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     isActive: (s) => s.search.trim().length > 0,
     chip: (s, ctx) =>
       single('search', ctx.copy.listFilters.chips.search, s.search.trim() ? interpolate(ctx.copy.listFilters.chips.searchValue, { query: s.search.trim() }) : null),
+  },
+  orderStatus: {
+    param: 'orderStatus',
+    group: 'status',
+    analyticsName: 'order_status',
+    isActive: (s) => s.orderStatus !== undefined,
+    chip: (s, ctx) =>
+      single(
+        'orderStatus',
+        ctx.copy.listFilters.groups.status,
+        s.orderStatus ? getMessages('shipments').displayStatus.kinds[s.orderStatus] : null,
+      ),
   },
   health: {
     param: 'health',
@@ -520,6 +536,7 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
   const rawHold = params.get('hold');
   const rawPacked = params.get('packed');
   return {
+    orderStatus: pick(DISPLAY_STATUS_KIND_VALUES, params.get('orderStatus')),
     health: pick(OrderHealthValues, params.get('health')),
     sourceConnectionId: params.get('sourceConnectionId') || undefined,
     createdFrom: params.get('createdFrom') || undefined,
@@ -588,6 +605,7 @@ export function toOrderQueryFilters(
   derived: { dueBefore: string | undefined; search: string },
 ): Omit<OrderFilters, 'sort' | 'dir'> {
   return {
+    orderStatus: state.orderStatus,
     health: state.health,
     sourceConnectionId: state.sourceConnectionId,
     // Calendar days in the URL widen to start/end-of-day UTC instants only

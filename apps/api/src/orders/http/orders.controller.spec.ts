@@ -245,6 +245,7 @@ describe('OrdersController', () => {
       recordShippingNotice: jest.fn().mockResolvedValue(undefined),
       countOrdersMatchingSearchSince: jest.fn(),
       getBuyerDataAgeHistogram: jest.fn(),
+      findDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
 

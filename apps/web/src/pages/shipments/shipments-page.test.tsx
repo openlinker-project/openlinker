@@ -10,8 +10,20 @@ import { ShipmentsPage } from './shipments-page';
 import { ApiError } from '../../shared/api/api-error';
 import { getMessages } from '../../shared/i18n';
 import type { PaginatedShipments, Shipment } from '../../features/shipments/api/shipments.types';
+import type { DisplayStatus } from '../../features/shipments';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type { SessionUser } from '../../shared/auth/session.types';
+
+/** What the API answers for a parcel whose order stops nothing. */
+const PLAIN: Record<Shipment['status'], DisplayStatus> = {
+  draft: { kind: 'todo', reason: 'no-label' },
+  generated: { kind: 'todo', reason: 'label-ready' },
+  dispatched: { kind: 'sent', reason: 'handed-over' },
+  'in-transit': { kind: 'sent', reason: 'in-transit' },
+  delivered: { kind: 'done', reason: 'delivered' },
+  failed: { kind: 'bad', reason: 'label-refused' },
+  cancelled: { kind: 'off', reason: 'cancelled' },
+};
 
 function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
   return {
@@ -39,6 +51,7 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     orderSummary: null,
     // #2073 waybill-relay failure history — none by default.
     waybillRelay: null,
+    displayStatus: PLAIN[overrides.status ?? 'generated'],
     ...overrides,
   };
 }
@@ -90,7 +103,7 @@ describe('ShipmentsPage', () => {
     // data has loaded — a false-positive that would let this assertion pass
     // vacuously without the query ever resolving).
     const table = await screen.findByRole('table');
-    expect(within(table).getByText('generated')).toBeInTheDocument();
+    expect(within(table).getByText('To send')).toBeInTheDocument();
     // `getByRole('heading', ...)` (not `getByText`), since the DataTable's
     // sr-only `<caption>Shipments</caption>` shares the same text as the page
     // title once the real table (rather than the loading skeleton) is mounted.
@@ -182,9 +195,8 @@ describe('ShipmentsPage', () => {
 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
-    // `findByText` (not `getByText`) — the Method column appears only after the
-    // parallel connections query resolves and the capability gate re-renders.
-    expect(await screen.findByText('Method')).toBeInTheDocument();
+    // The real table, not the skeleton that shows the same headers while loading.
+    expect(within(await screen.findByRole('table')).getByText('Method')).toBeInTheDocument();
   });
 
   // ── #839 — processor column + filter, branch-1 ('omp') label ───────────
@@ -216,7 +228,7 @@ describe('ShipmentsPage', () => {
     expect((await screen.findAllByText('OMP-fulfilled')).length).toBeGreaterThan(0);
   });
 
-  it('should render the carrier-row Processor cell as "Carrier"', async () => {
+  it('should render the carrier-row Processor cell with the method alone (#4661)', async () => {
     const mockApi = createMockApiClient({
       shipments: {
         list: vi.fn().mockResolvedValue(
@@ -233,7 +245,8 @@ describe('ShipmentsPage', () => {
 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
-    expect(await screen.findByText('Carrier')).toBeInTheDocument();
+    expect(await screen.findByText(/Paczkomat/)).toBeInTheDocument();
+    expect(screen.queryByText('Carrier')).not.toBeInTheDocument();
   });
 
   it("should map ?processor=omp URL param to { shippingMethod: 'omp' } in the BE query", async () => {
@@ -322,84 +335,72 @@ describe('ShipmentsPage', () => {
   });
 });
 
-describe('ShipmentsPage — failed-shipment hint (#1800)', () => {
+describe('ShipmentsPage — nothing under the status (#4661)', () => {
   afterEach(cleanup);
 
-  it('should render the persisted errorMessage for a failed shipment', async () => {
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
+  const REFUSAL = 'DPD rejected: sender postal code not serviceable';
+  const failed = makeShipment({ id: 'ol_shipment_failed', status: 'failed', errorMessage: REFUSAL, trackingNumber: null });
+  const viewer: SessionUser = {
+    id: 'user_viewer',
+    username: 'viewer',
+    email: 'viewer@example.com',
+    role: 'viewer',
+    permissions: ['shipments:read'],
+  };
 
-    renderWithProviders(<ShipmentsPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    // The message renders in the status cell (table + mobile card => >=1).
-    expect(
-      (await screen.findAllByText(/sender postal code not serviceable/i)).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it('should render the persisted rejection reason in the mobile card view too', async () => {
-    // `ShipmentStatusCell` is shared between the table cell and the mobile card
-    // `meta` slot, and the DataTable renders one OR the other by viewport — so
-    // this locks the card-view path (which the desktop-only assertion above
-    // never exercises), keeping triage-from-phone parity (frontend-ui-style-guide
-    // § Responsive) from silently regressing.
-    const viewport = mockMobileViewport();
-    try {
-      const failed = makeShipment({
-        id: 'ol_shipment_failed_mobile',
-        status: 'failed',
-        errorMessage: 'DPD rejected: sender postal code not serviceable',
-        failedAt: '2026-05-20T12:00:00.000Z',
-        trackingNumber: null,
-      });
-      const mockApi = createMockApiClient({
+  function open(user?: SessionUser) {
+    return renderWithProviders(<ShipmentsPage />, {
+      apiClient: createMockApiClient({
         shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
         connections: { list: vi.fn().mockResolvedValue([]) },
-      });
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(user),
+    });
+  }
 
-      const { container } = renderWithProviders(<ShipmentsPage />, {
-        apiClient: mockApi,
-        sessionAdapter: createAuthenticatedSessionAdapter(),
-      });
-
-      await screen.findByText(/sender postal code not serviceable/i);
-      // Assert the reason rendered *inside* a card (not merely somewhere on the
-      // page) — in mobile mode the table isn't rendered, so scoping to the card
-      // pins the card-view path specifically.
-      const card = container.querySelector('.data-table__card');
-      expect(card).not.toBeNull();
-      expect(
-        within(card as HTMLElement).getByText(/sender postal code not serviceable/i),
-      ).toBeInTheDocument();
+  it.each([
+    ['desktop', false],
+    ['phone', true],
+  ])('should print no carrier text beside the status on a %s, and quote it in the panel', async (_, isPhone) => {
+    const viewport = isPhone ? mockMobileViewport() : null;
+    try {
+      const { container } = open();
+      const pill = await screen.findByRole('button', { name: 'Status: Problem. Show details' });
+      expect(screen.queryByText(REFUSAL)).toBeNull();
+      expect(container.querySelector(`[title*="${REFUSAL}"]`)).toBeNull();
+      fireEvent.click(pill);
+      expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
     } finally {
-      viewport.restore();
+      viewport?.restore();
     }
   });
 
-  it('should not render an error hint for a non-failed shipment', async () => {
-    const mockApi = createMockApiClient({
-      shipments: {
-        list: vi.fn().mockResolvedValue(page([makeShipment({ status: 'delivered', errorMessage: null })])),
-      },
-      connections: { list: vi.fn().mockResolvedValue([]) },
+  it('should tell a viewer it is not their task, with no carrier text and no action', async () => {
+    open(viewer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Status: Problem. Show details' }));
+    expect(await screen.findByText('This is a task for the person who sends the parcels.')).toBeInTheDocument();
+    expect(screen.queryByText(REFUSAL)).toBeNull();
+    expect(screen.queryByText('Fix')).toBeNull();
+    expect(screen.getByRole('link', { name: 'See the order' })).toHaveAttribute(
+      'href',
+      '/orders/ol_order_1?tab=shipping&from=shipments#shipment',
+    );
+  });
+
+  it('should not offer "mark as handed over" for a parcel that must not leave', async () => {
+    const held = makeShipment({ displayStatus: { kind: 'hold', reason: 'held-with-label' }, doNotSend: 'held' });
+    renderWithProviders(<ShipmentsPage />, {
+      apiClient: createMockApiClient({
+        shipments: { list: vi.fn().mockResolvedValue(page([held])) },
+        connections: { list: vi.fn().mockResolvedValue([]) },
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
     });
-
-    const { container } = renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
-
-    expect((await screen.findAllByText('delivered')).length).toBeGreaterThan(0);
-    expect(container.querySelector('.shipment-status-cell__error')).toBeNull();
+    expect(await screen.findByText('Do not send')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /open details for shipment/i }));
+    const peek = await screen.findByRole('dialog');
+    expect(within(peek).getAllByRole('button', { name: 'Status: On hold. Show details' })).not.toHaveLength(0);
+    expect(within(peek).queryByRole('button', { name: /dispatched|handed/i })).toBeNull();
   });
 });
 
@@ -751,14 +752,15 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     expect(within(table).getByText('Fix')).toBeInTheDocument();
     expect(within(table).getByText('Finish')).toBeInTheDocument();
     expect(within(table).getByText('Send')).toBeInTheDocument();
-    expect(within(table).getByText('View')).toBeInTheDocument();
+    // Delivered: nothing to do, so nothing is said.
+    expect(within(table).queryByText('View')).toBeNull();
     // Plain text, not a second interactive control — no button/link role.
     const severityCell = within(table).getByText('Fix');
     expect(severityCell.tagName).toBe('SPAN');
     expect(severityCell.closest('button, a')).toBeNull();
   });
 
-  it('should label an omp/branch-1 row "View" regardless of status (never implies a Generate action)', async () => {
+  it('should suggest nothing on a cancelled marketplace-shipped row', async () => {
     const mockApi = createMockApiClient({
       shipments: {
         list: vi.fn().mockResolvedValue(
@@ -776,11 +778,11 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     });
 
     const table = await screen.findByRole('table');
-    expect(within(table).getByText('View')).toBeInTheDocument();
+    expect(within(table).getByText('Cancelled')).toBeInTheDocument();
     expect(within(table).queryByText('Finish')).not.toBeInTheDocument();
   });
 
-  it('should collapse every severity label to "View" for a session without shipments:write', async () => {
+  it('should suggest nothing to a session without shipments:write', async () => {
     const viewer: SessionUser = {
       id: 'user_viewer',
       username: 'viewer',
@@ -812,7 +814,6 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     const table = await screen.findByRole('table');
     // Telling a viewer to "Fix" something they hold no permission to touch is
     // a dead end — the accordion offers them no write affordance either.
-    expect(within(table).getAllByText('View').length).toBe(2);
     expect(within(table).queryByText('Fix')).not.toBeInTheDocument();
     expect(within(table).queryByText('Finish')).not.toBeInTheDocument();
   });
@@ -988,140 +989,6 @@ describe('ShipmentsPage — viewer-role redaction (#1826)', () => {
     permissions: ['shipments:read'],
   };
 
-  it('should redact the raw errorMessage in the status cell for a viewer session', async () => {
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
-
-    renderWithProviders(<ShipmentsPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(viewer),
-    });
-
-    expect(await screen.findByText('Details hidden for this role.')).toBeInTheDocument();
-    expect(screen.queryByText(/sender postal code not serviceable/i)).not.toBeInTheDocument();
-  });
-
-  it('should not leak the raw errorMessage via the status cell\'s title tooltip for a viewer session', async () => {
-    // The third redaction surface named in AC-105 alongside the status-cell
-    // text and the accordion. The visible text can be redacted while a stale
-    // `title={shipment.errorMessage}` still exposes the raw string on hover —
-    // exactly the leak an earlier pass on this issue missed, so it gets its
-    // own assertion rather than riding on the text-redaction test above.
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
-
-    const { container } = renderWithProviders(<ShipmentsPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(viewer),
-    });
-
-    await screen.findByText('Details hidden for this role.');
-    const messageEl = container.querySelector('.shipment-status-cell__error-message');
-    expect(messageEl).not.toBeNull();
-    expect(messageEl).not.toHaveAttribute('title');
-    // Belt-and-braces: no element anywhere carries the raw text as a title.
-    expect(
-      container.querySelector('[title*="sender postal code not serviceable"]'),
-    ).toBeNull();
-  });
-
-  it('should still expose the raw errorMessage on the title tooltip for an admin/operator session', async () => {
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
-
-    const { container } = renderWithProviders(<ShipmentsPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    await screen.findAllByText(/sender postal code not serviceable/i);
-    expect(container.querySelector('.shipment-status-cell__error-message')).toHaveAttribute(
-      'title',
-      'DPD rejected: sender postal code not serviceable',
-    );
-  });
-
-  it('should NOT redact for an operator session (holds shipments:write, unlike viewer)', async () => {
-    // The permission boundary has three roles; admin (the default fixture) and
-    // viewer were covered, operator was not. `ROLE_PERMISSIONS.operator`
-    // includes `shipments:write`, so an operator must see the raw message.
-    const operator: SessionUser = {
-      id: 'user_operator',
-      username: 'operator',
-      email: 'operator@example.com',
-      role: 'operator',
-      permissions: ['shipments:read', 'shipments:write'],
-    };
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
-
-    renderWithProviders(<ShipmentsPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(operator),
-    });
-
-    expect(
-      (await screen.findAllByText(/sender postal code not serviceable/i)).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText('Details hidden for this role.')).not.toBeInTheDocument();
-  });
-
-  it('should redact for an anonymous (no-session) render — usePermission fails closed', async () => {
-    const failed = makeShipment({
-      id: 'ol_shipment_failed',
-      status: 'failed',
-      errorMessage: 'DPD rejected: sender postal code not serviceable',
-      failedAt: '2026-05-20T12:00:00.000Z',
-      trackingNumber: null,
-    });
-    const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-      connections: { list: vi.fn().mockResolvedValue([]) },
-    });
-
-    // No `sessionAdapter` → the noop (unauthenticated) adapter.
-    renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
-
-    expect(await screen.findByText('Details hidden for this role.')).toBeInTheDocument();
-    expect(screen.queryByText(/sender postal code not serviceable/i)).not.toBeInTheDocument();
-  });
-
   it('should keep the status chip and peek visible but hide write actions for a viewer session', async () => {
     const failed = makeShipment({
       id: 'ol_shipment_failed',
@@ -1141,12 +1008,10 @@ describe('ShipmentsPage — viewer-role redaction (#1826)', () => {
     });
 
     // Chip stays visible (redacted, not hidden).
-    expect(await screen.findByText('failed')).toBeInTheDocument();
+    expect(await screen.findByText('Problem')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /open details for shipment/i }));
 
-    // Scoped to the peek — the status cell shows the same redacted
-    // placeholder, so an unscoped query would find two matches.
     const detail = await screen.findByRole('dialog');
     await within(detail).findByText('Shipment failed'); // the detail's own field label
     expect(within(detail).getByText('Details hidden for this role.')).toBeInTheDocument();
@@ -1215,45 +1080,6 @@ describe('ShipmentsPage — mobile card parity (#1826)', () => {
         return el as HTMLElement;
       });
       expect(within(card).getByText('Fix')).toBeInTheDocument();
-    } finally {
-      viewport.restore();
-    }
-  });
-
-  it('redacts the raw errorMessage for a viewer session in card mode too', async () => {
-    const viewer: SessionUser = {
-      id: 'user_viewer',
-      username: 'viewer',
-      email: 'viewer@example.com',
-      role: 'viewer',
-      permissions: ['shipments:read'],
-    };
-    const viewport = mockMobileViewport();
-    try {
-      const failed = makeShipment({
-        id: 'ol_shipment_failed',
-        status: 'failed',
-        errorMessage: 'DPD rejected: sender postal code not serviceable',
-        failedAt: '2026-05-20T12:00:00.000Z',
-        trackingNumber: null,
-      });
-      const mockApi = createMockApiClient({
-        shipments: { list: vi.fn().mockResolvedValue(page([failed])) },
-        connections: { list: vi.fn().mockResolvedValue([]) },
-      });
-
-      const { container } = renderWithProviders(<ShipmentsPage />, {
-        apiClient: mockApi,
-        sessionAdapter: createAuthenticatedSessionAdapter(viewer),
-      });
-
-      await waitFor(() => {
-        expect(container.querySelector('.data-table__card')).not.toBeNull();
-      });
-      expect(await screen.findByText('Details hidden for this role.')).toBeInTheDocument();
-      expect(
-        screen.queryByText(/sender postal code not serviceable/i),
-      ).not.toBeInTheDocument();
     } finally {
       viewport.restore();
     }

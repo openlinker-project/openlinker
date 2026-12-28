@@ -27,7 +27,6 @@ import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { PeekArrow } from '../../shared/ui/capped-badges';
 import { usePermission } from '../../shared/auth/use-permission';
-import { ShipmentStatusBadge } from '../../features/shipments/components/shipment-status-badge';
 import { WaybillRelayStuckBadge } from '../../features/shipments/components/waybill-relay-stuck-badge';
 import { ProcessorBadge } from '../../features/shipments/components/processor-badge';
 import { ShipmentTriageStrip } from '../../features/shipments/components/shipment-triage-strip';
@@ -48,10 +47,15 @@ import { CustomerEntityLabel } from '../../features/customers/components/Custome
 import { OrderIdentityCell } from '../../features/orders';
 // Pure view-model helpers + the wire-mirrored redaction constant live in the
 // owning feature (they're unit-tested there); the page only composes them.
-import { REDACTED_ERROR_MESSAGE, ShipmentSeverityLabel } from '../../features/shipments';
-import type { Shipment, ShipmentFilters, ShipmentStatus, ShippingMethod } from '../../features/shipments/api/shipments.types';
+import {
+  DISPLAY_STATUS_KIND_VALUES,
+  DisplayStatusBadge,
+  ShipmentSeverityLabel,
+} from '../../features/shipments';
+import type { Shipment, ShipmentFilters, ShipmentView, ShippingMethod } from '../../features/shipments/api/shipments.types';
 import {
   SHIPMENT_STATUS_VALUES,
+  SHIPMENT_VIEW_VALUES,
   SHIPPING_METHOD_VALUES,
   SHIPPING_METHOD_LABEL,
   SHIPMENTS_PAGE_SIZE,
@@ -77,8 +81,8 @@ import { ShipmentPeek, type ShipmentPeekView } from './shipment-peek';
 
 const PAGE_SIZE = SHIPMENTS_PAGE_SIZE;
 
-function isShipmentStatus(raw: string | null): raw is ShipmentStatus {
-  return raw !== null && (SHIPMENT_STATUS_VALUES as readonly string[]).includes(raw);
+function isShipmentView(raw: string | null): raw is ShipmentView {
+  return raw !== null && (SHIPMENT_VIEW_VALUES as readonly string[]).includes(raw);
 }
 
 function isShippingMethod(raw: string | null): raw is ShippingMethod {
@@ -88,13 +92,15 @@ function isShippingMethod(raw: string | null): raw is ShippingMethod {
 /**
  * Rows are one server page, sorted here: `GET /shipments` takes no sort, so a
  * view's sort orders the page on screen and never the whole list. Status
- * follows the lifecycle order, not the alphabet, so "draft" sits before
- * "delivered".
+ * follows the filter's order, then the parcel's own stage.
  */
 function sortShipments(rows: readonly Shipment[], sort: ViewSort): Shipment[] {
   const sign = sort.dir === 'desc' ? -1 : 1;
   const value = (s: Shipment): number | string => {
-    if (sort.key === 'status') return SHIPMENT_STATUS_VALUES.indexOf(s.status);
+    if (sort.key === 'status') {
+      const kind = s.displayStatus ? DISPLAY_STATUS_KIND_VALUES.indexOf(s.displayStatus.kind) : -1;
+      return kind * SHIPMENT_STATUS_VALUES.length + SHIPMENT_STATUS_VALUES.indexOf(s.status);
+    }
     if (sort.key === 'shippingMethod') return SHIPPING_METHOD_LABEL[s.shippingMethod];
     return s.createdAt;
   };
@@ -132,47 +138,20 @@ function inclusiveEndOfDay(dateOnly: string): string {
  */
 const MAX_TRIAGE_STRIPS = 2;
 
-/**
- * Status cell (#1800). The status badge, plus — for a `failed` shipment that
- * persisted a rejection — a compact one-line `errorMessage` (full text on
- * hover) and the `failedAt` time, so an operator scanning the list sees which
- * shipments failed and why without opening each order. Non-failed rows render
- * the badge alone.
- *
- * Viewer-role redaction (#1826): the raw carrier `errorMessage` may embed
- * address fragments (a rejected postcode/street), so a `viewer` session sees
- * a generic placeholder instead — same copy as `<ShipmentRowDetail>`'s
- * redacted state, both title and text, so there's no unredacted tooltip leak.
- * This is UI-decluttering on top of a REAL server-side redaction
- * (`ShipmentResponseDto.fromDomain`'s `canWrite` param, gated on the
- * requester's `shipments:write` permission) — the API itself never returns
- * the raw message to a viewer session, so this isn't the only enforcement
- * boundary.
- */
-function ShipmentStatusCell({ shipment, canWrite }: { shipment: Shipment; canWrite: boolean }): ReactElement {
-  const showError = shipment.status === 'failed' && Boolean(shipment.errorMessage);
-  const errorText = canWrite ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
+/** The status (#4661). A stuck relay is another matter, so it sits in the panel, never under the badge. */
+function ShipmentStatusCell({ shipment }: { shipment: Shipment }): ReactElement {
   return (
-    <div className="shipment-status-cell">
-      <ShipmentStatusBadge status={shipment.status} />
-      {/* #2073. BESIDE the status badge, never folded into it or into the
-          severity word: a stuck relay is orthogonal to both, and a `delivered`
-          shipment can carry one - the parcel arrived and the channel was still
-          never told. Renders nothing unless the backend says `stuck`. */}
-      <WaybillRelayStuckBadge waybillRelay={shipment.waybillRelay} />
-      {showError ? (
-        <span className="shipment-status-cell__error">
-          <span className="shipment-status-cell__error-message" title={canWrite ? (shipment.errorMessage ?? undefined) : undefined}>
-            {errorText}
-          </span>
-          {shipment.failedAt ? (
-            <span className="shipment-status-cell__error-time">
-              <TimeDisplay iso={shipment.failedAt} />
-            </span>
-          ) : null}
-        </span>
-      ) : null}
-    </div>
+    <DisplayStatusBadge
+      status={shipment.displayStatus}
+      parcel={shipment}
+      orderId={shipment.orderId}
+      from="shipments"
+      extras={
+        shipment.waybillRelay?.stuck
+          ? [<WaybillRelayStuckBadge key="relay" waybillRelay={shipment.waybillRelay} />]
+          : undefined
+      }
+    />
   );
 }
 
@@ -195,7 +174,7 @@ export function ShipmentsPage(): ReactElement {
   const canReviewConnection = usePermission('connections:write');
 
   const rawStatus = searchParams.get('status');
-  const status = isShipmentStatus(rawStatus) ? rawStatus : undefined;
+  const status = isShipmentView(rawStatus) ? rawStatus : undefined;
   const rawMethod = searchParams.get('shippingMethod');
   const shippingMethod = isShippingMethod(rawMethod) ? rawMethod : undefined;
   const connectionId = searchParams.get('connectionId') ?? undefined;
@@ -264,7 +243,8 @@ export function ShipmentsPage(): ReactElement {
     // question, "who ships this and how", in one cell.
     const renderProcessor = (s: Shipment): ReactElement => (
       <span className="shipments-processor-cell">
-        <ProcessorBadge processor={deriveProcessor(s)} />
+        {/* OpenLinker ships by default; only the other case is news. */}
+        {deriveProcessor(s) === 'omp' ? <ProcessorBadge processor="omp" /> : null}
         <span className="shipments-processor-cell__method">
           {SHIPPING_METHOD_LABEL[s.shippingMethod]}
           {s.paczkomatId ? ` · ${s.paczkomatId}` : null}
@@ -278,14 +258,15 @@ export function ShipmentsPage(): ReactElement {
   const registry = useMemo(
     () =>
       createShipmentsListRegistry(copy, {
-        status: (s): ReactNode => <ShipmentStatusCell shipment={s} canWrite={canWrite} />,
+        status: (s): ReactNode => <ShipmentStatusCell shipment={s} />,
         // Status + Order are the frozen pane (#1905): the row's identity.
         order: renderOrderCell,
-        kind: (s): ReactNode => (
-          <span className="shipments-kind" data-direction={s.direction ?? 'outbound'}>
-            {copy.direction[s.direction ?? 'outbound']}
-          </span>
-        ),
+        kind: (s): ReactNode =>
+          s.direction === 'return' ? (
+            <span className="shipments-kind" data-direction="return">
+              {copy.direction.return}
+            </span>
+          ) : null,
         action: (s): ReactNode => <ShipmentSeverityLabel shipment={s} canWrite={canWrite} />,
         // The Connection column is `hideBelow: 1024`, so below that width the
         // carrier connection folds here instead (#2094); `display: none` above
@@ -341,7 +322,7 @@ export function ShipmentsPage(): ReactElement {
     pageTitle: copy.title,
     counts: {
       all: summary?.total,
-      ...Object.fromEntries(SHIPMENT_STATUS_VALUES.map((value) => [value, summary?.byStatus[value]])),
+      ...Object.fromEntries(SHIPMENT_VIEW_VALUES.map((value) => [value, summary?.byView[value]])),
     },
   });
   const sort = view.sort;
@@ -358,7 +339,7 @@ export function ShipmentsPage(): ReactElement {
   );
 
   const pageCauseGroups = useMemo(
-    () => (status === 'failed' ? groupFailedShipmentsByCause(rows) : []),
+    () => (status === 'failed' ? groupFailedShipmentsByCause(rows.filter((s) => s.status === 'failed')) : []),
     [rows, status],
   );
 
@@ -493,10 +474,7 @@ export function ShipmentsPage(): ReactElement {
           </>
         ),
         status: (
-          <span className="shipments-peek-status">
-            <ShipmentStatusBadge status={peekShipment.status} />
-            <WaybillRelayStuckBadge waybillRelay={peekShipment.waybillRelay} />
-          </span>
+          <ShipmentStatusCell shipment={peekShipment} />
         ),
         severity: <ShipmentSeverityLabel shipment={peekShipment} canWrite={canWrite} />,
         processor: renderProcessor(peekShipment),
@@ -659,7 +637,7 @@ export function ShipmentsPage(): ReactElement {
               title: renderOrderCell,
               subtitle: (s) =>
                 s.customerId ? <CustomerEntityLabel customerId={s.customerId} showId={false} /> : null,
-              meta: (s) => <ShipmentStatusCell shipment={s} canWrite={canWrite} />,
+              meta: (s) => <ShipmentStatusCell shipment={s} />,
               summary: (s) => <ShipmentSeverityLabel shipment={s} canWrite={canWrite} />,
             }}
           />

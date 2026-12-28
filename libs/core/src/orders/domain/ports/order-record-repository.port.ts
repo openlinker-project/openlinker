@@ -412,6 +412,9 @@ export interface OrderRecordRepositoryPort {
   countByHealth(filters: OrderHealthSummaryFilters): Promise<OrderHealthSummary>;
 
   /** How many orders in scope show each status (#4664). The six add up to all of them. */
+  /** The status each order's badge shows, by order id (#4666). */
+  findDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>>;
+
   countByDisplayStatus(filters: OrderHealthSummaryFilters): Promise<Record<DisplayStatusKind, number>>;
 
   /**

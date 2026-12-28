@@ -12,7 +12,7 @@ import type { ReactElement } from 'react';
 import { Button } from '@openlinker/ui';
 
 import {
-  ShipmentStatusBadge,
+  DisplayStatusBadge,
   resolveLabelDownloadError,
   useLabelDownload,
   type Shipment,
@@ -106,7 +106,7 @@ export function OrderLabelsList({ shipments, canAdd, onAdd }: OrderLabelsListPro
               <span className="order-labels__number">{numberOf(shipment)}</span>
               <span className="order-labels__meta">{meta(shipment)}</span>
             </div>
-            <ShipmentStatusBadge status={shipment.status} />
+            <DisplayStatusBadge status={shipment.displayStatus} orderId={shipment.orderId} variant="word" />
             <Button
               tone="ghost"
               className="button--sm"

@@ -191,6 +191,7 @@ describe('ShipmentController', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      getDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
     waybillRetry = { retryForOrder: jest.fn() };
@@ -243,7 +244,7 @@ describe('ShipmentController', () => {
 
       expect(query.summarize).toHaveBeenCalledWith(
         expect.objectContaining({
-          status: 'failed',
+          views: ['failed'],
           hasProviderShipmentId: true,
           waybillRelayFailureCountAtLeast: expect.any(Number),
         }),
@@ -292,7 +293,7 @@ describe('ShipmentController', () => {
 
       expect(query.list).toHaveBeenCalledWith(
         expect.objectContaining({
-          status: 'generated',
+          views: ['generated'],
           hasTracking: false,
           createdFrom: new Date('2026-05-01T00:00:00.000Z'),
           createdTo: new Date('2026-05-31T23:59:59.000Z'),

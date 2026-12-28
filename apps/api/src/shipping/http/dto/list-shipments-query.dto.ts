@@ -16,11 +16,9 @@ import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, M
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
-  ShipmentStatusValues,
   ShipmentViewValues,
   ShippingMethodValues,
   type ShipmentDirection,
-  type ShipmentStatus,
   type ShipmentView,
   type ShippingMethod,
 } from '@openlinker/core/shipping';
@@ -31,19 +29,14 @@ export class ListShipmentsQueryDto {
   @IsString()
   orderId?: string;
 
-  @ApiPropertyOptional({ enum: ShipmentStatusValues, description: 'Filter by shipment status' })
-  @IsOptional()
-  @IsEnum(ShipmentStatusValues)
-  status?: ShipmentStatus;
-
   @ApiPropertyOptional({
     enum: ShipmentViewValues,
     description:
-      'One view of the shipments list (#4664), from the status a row shows: `held` must wait, `failed` any problem, `dispatched` handed over, `in-transit`, `delivered`, `cancelled`, `draft` to send without a label, `generated` to send with one. Every shipment is in exactly one. Unlike `status` it also reads the order.',
+      'Filter by the status a row shows (#4664). Every shipment is in exactly one: `held` must wait, `failed` is any problem, `draft` and `generated` are to be sent without or with a label. So a `generated` label whose order is held is under `held`, not under `generated`.',
   })
   @IsOptional()
   @IsEnum(ShipmentViewValues)
-  view?: ShipmentView;
+  status?: ShipmentView;
 
   @ApiPropertyOptional({ description: 'Filter by shipping-provider connection id (UUID)' })
   @IsOptional()

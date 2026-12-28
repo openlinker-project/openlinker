@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { DisplayStatusKind } from '../../domain/types/display-status.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
@@ -891,6 +892,10 @@ export class OrderRecordService implements IOrderRecordService {
 
   async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
     return this.repository.findByIds(internalOrderIds);
+  }
+
+  async getDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>> {
+    return this.repository.findDisplayStatuses(internalOrderIds);
   }
 
   async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {

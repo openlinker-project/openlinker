@@ -44,6 +44,7 @@ interface OrderReadsView {
   findMany(f: OrderRecordFilters, p: OrderRecordPagination): Promise<PaginatedOrderRecords>;
   countMany(f: OrderRecordFilters): Promise<number>;
   countByDisplayStatus(f: OrderHealthSummaryFilters): Promise<Record<DisplayStatusKind, number>>;
+  findDisplayStatuses(ids: string[]): Promise<Map<string, DisplayStatusKind>>;
 }
 
 const CARRIER = '33333333-3333-4333-8333-333333333333';
@@ -194,6 +195,10 @@ describe('Display status in SQL (#4664, integration)', () => {
     const byStatus = await orders.countByDisplayStatus({});
     for (const kind of DisplayStatusKindValues) {
       expect([kind, await orders.countMany({ displayStatus: kind })]).toEqual([kind, byStatus[kind]]);
+      // The export reads the same words (#4666).
+      const page = await orders.findMany({ displayStatus: kind }, { limit: 500, offset: 0 });
+      const read = await orders.findDisplayStatuses(page.items.map((o) => o.internalOrderId));
+      expect([...read.values()]).toEqual(page.items.map(() => kind));
     }
     expect(sum(byStatus)).toBe(DISPLAY_STATUS_FIXTURES.length);
 

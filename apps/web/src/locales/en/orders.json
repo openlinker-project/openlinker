@@ -143,9 +143,23 @@
       "one": "{n} over the {cap} per source limit",
       "other": "{n} over the {cap} per source limit"
     },
-    "dispatchHintShipped": {
-      "one": "{n} already shipped",
-      "other": "{n} already shipped"
+    "leftOut": {
+      "cancelled": {
+        "one": "{n} cancelled",
+        "other": "{n} cancelled"
+      },
+      "hasLabel": {
+        "one": "{n} already has a label",
+        "other": "{n} already have a label"
+      },
+      "held": {
+        "one": "{n} on hold",
+        "other": "{n} on hold"
+      },
+      "shipped": {
+        "one": "{n} already shipped",
+        "other": "{n} already shipped"
+      }
     },
     "read": {
       "cancel": "Cancel",
@@ -210,7 +224,7 @@
     "sendToPacking": {
       "cancel": "Back",
       "close": "Close",
-      "description": "The warehouse for each is chosen the same way as for new orders. Orders already waiting for packing, already shipped, or packed in the shop's own panel are skipped.",
+      "description": "The warehouse for each is chosen the same way as for new orders. Orders already waiting for packing, with a label, already shipped, on hold, or packed in the shop's own panel are skipped.",
       "details": {
         "alreadyRouted": "Nothing changed",
         "mirrored-before-routing": "It is already in your shop",
@@ -218,6 +232,8 @@
         "not-sent": "Not sent: the request stopped before this order. Try again.",
         "notFound": "Order not found",
         "order-cancelled": "Cancelled",
+        "order-has-label": "Already has a label",
+        "order-held": "On hold",
         "order-not-ready": "Waiting for its products to be matched",
         "order-shipped": "Already shipped",
         "own-shop-order": "You pack it in the shop's own panel",
@@ -226,7 +242,8 @@
         "source-fulfilled": "The sales channel ships it",
         "unknownReason": "Not sent to packing"
       },
-      "nothingToDo": "Every selected order has already shipped. There is nothing to pack.",
+      "leftOut": "Skipped: {reasons}.",
+      "nothingToDo": "None of the selected orders needs packing now.",
       "requestError": "Could not send the orders. Try again.",
       "resultTitle": {
         "one": "Sent {sent} of {n} order",
@@ -240,7 +257,6 @@
         "skipped": "Skipped",
         "waitingForStock": "Waiting for stock"
       },
-      "shippedSkipped": "Skipped because they already shipped: {n}.",
       "submit": {
         "one": "Send {n} order",
         "other": "Send {n} orders"
@@ -833,13 +849,10 @@
   "handledInOpenLinker": {
     "assignedUnknown": "Assigned",
     "channelDestination": "OpenLinker",
-    "offerStockHint": "This connection has no catalogue. The order goes to packing as if the goods were in stock.",
-    "offerStockLabel": "Stock from offer",
     "severalPackers": "Several packers",
     "syncHint": "Handled in OpenLinker",
     "syncLabel": "In OpenLinker",
     "unassigned": "Unassigned",
-    "waitingOnFact": "Waiting on",
     "waitingReasons": {
       "routing-awaiting-payment": {
         "fact": "Payment",
@@ -1025,11 +1038,10 @@
   "listFilters": {
     "allFiltersTitle": "All filters",
     "allSources": "All sources",
-    "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
+    "anyOrderStatus": "Any status",
     "anyPacking": "Any packing",
     "anyPayment": "Any payment",
-    "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
     "atRisk": {
@@ -1176,7 +1188,6 @@
       "createdFromAria": "Created from",
       "createdTo": "To",
       "createdToAria": "Created to",
-      "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
       "payment": "Payment",
@@ -1193,16 +1204,16 @@
     "groups": {
       "exceptions": "Exceptions",
       "gifts": "Gifts",
-      "phase": "Stage",
       "shipment": "Shipment",
       "source": "Source & dates",
+      "status": "Status",
       "tags": "Tags"
     },
     "healthLabels": {
-      "awaiting_dispatch": "Awaiting dispatch",
-      "awaiting_mapping": "Awaiting mapping",
-      "needs_attention": "Needs attention",
-      "source_deleted": "Source deleted",
+      "awaiting_dispatch": "No copy in the shop",
+      "awaiting_mapping": "Problem: no product",
+      "needs_attention": "Problem: not in the shop",
+      "source_deleted": "Problem: deleted product",
       "synced": "Synced"
     },
     "moreFilters": "Filters",
@@ -1263,6 +1274,7 @@
       "placeholderWithPii": "Search by order number, buyer, email, SKU, tracking number or OpenLinker ID…"
     },
     "sectionAny": "Any",
+    "sectionAnyStatus": "Any",
     "sectionNone": "None",
     "showOrders": {
       "one": "Show {n} order",
@@ -1298,7 +1310,7 @@
       "noneYet": "No tags yet."
     },
     "views": {
-      "blocked": "Blocked",
+      "blocked": "Problem: product",
       "buyerNote": "With a buyer note",
       "late": "Late to ship",
       "openReturn": "With an open return",
@@ -1432,23 +1444,6 @@
       "unsorted": "{label}, sort"
     },
     "sourceFallback": "Source",
-    "statusWord": {
-      "detailsTitle": "Status details",
-      "inProgress": "In progress",
-      "phases": {
-        "amending": "Changing",
-        "blocked": "Blocked",
-        "cancelled": "Cancelled",
-        "delivered": "Delivered",
-        "fulfillment_failed": "Failed",
-        "held": "On hold",
-        "in_transit": "Shipped",
-        "ready": "Ready",
-        "vendor_authoritative": "External"
-      },
-      "retryHint": "Sends the order to the shop again. If the cause has not changed, the error comes back.",
-      "triggerAria": "Status: {label}. Show details"
-    },
     "syncNow": {
       "action": "Sync now",
       "menuLabel": "Fetch orders from",
@@ -1743,15 +1738,6 @@
       "readyToShip": "Ready to ship",
       "shipByOverdue": "The ship-by date has passed",
       "shipmentFailed": "The shipment failed",
-      "short": {
-        "document-blocked": "Document needs attention",
-        "failed-destinations": "Destination failed",
-        "on-hold": "On hold",
-        "products-unmatched": "Product not matched",
-        "ready-to-ship": "Ready to ship",
-        "ship-by-overdue": "Past ship-by date",
-        "shipment-failed": "Shipment failed"
-      },
       "showAll": "Show all"
     },
     "notApplicableChip": {
@@ -2384,11 +2370,7 @@
       "unavailable": "Not tracked"
     },
     "levels": {
-      "attention": "Needs attention",
-      "healthy": "Synced",
-      "noDestinations": "No destinations",
-      "notApplicable": "Not applicable",
-      "pending": "In progress"
+      "noDestinations": "No destinations"
     },
     "sla": {
       "at_risk": "At risk",
@@ -2928,7 +2910,6 @@
     },
     "more": "More on the order page",
     "next": {
-      "attention": "Something stops this order. Open it to see what.",
       "cancelled": {
         "text": "Nothing to ship.",
         "title": "Cancelled"
@@ -2936,28 +2917,6 @@
       "delivered": {
         "text": "Nothing left to do.",
         "title": "Delivered"
-      },
-      "dispatched": {
-        "text": "On its way to the buyer.",
-        "title": "Shipped"
-      },
-      "packed": {
-        "text": "Hand the parcel to the carrier.",
-        "textBy": "Hand the parcel to the carrier by {date}.",
-        "title": "Packed"
-      },
-      "shop": {
-        "text": "OpenLinker only follows this order.",
-        "title": "Packed by the destination shop"
-      },
-      "toPack": {
-        "text": "Pack it and get a label.",
-        "textBy": "Pack it and ship it by {date}.",
-        "title": "To pack"
-      },
-      "unpaid": {
-        "text": "The buyer hasn't paid yet. Don't ship; once paid it moves to packing.",
-        "title": "Waiting for payment"
       }
     },
     "openOrder": "Open order",
@@ -3372,15 +3331,6 @@
       "inTransit": "In transit",
       "labelReady": "Label ready"
     }
-  },
-  "shipmentPopover": {
-    "generateLabel": "Generate label",
-    "notPacked": "Not packed yet",
-    "packing": "Packing",
-    "shipBy": "Ship by",
-    "showShipment": "Show shipment",
-    "spoken": "Shipment: {carrier}",
-    "state": "State"
   },
   "shipmentTrackingLink": {
     "track": "Track shipment (opens in new tab)",

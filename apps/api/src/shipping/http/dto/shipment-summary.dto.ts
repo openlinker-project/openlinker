@@ -52,7 +52,7 @@ export class ShipmentSummaryResponseDto {
   byStatus!: Record<ShipmentStatus, number>;
 
   @ApiProperty({
-    description: 'Count per list view (`view` and `status` filters removed). The views add up to `total`.',
+    description: 'Count per list view of the `status` filter, with that filter removed. The views add up to `total`.',
     type: 'object',
     additionalProperties: { type: 'number' },
   })

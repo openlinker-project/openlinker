@@ -36,6 +36,13 @@
         "one": "Handed over {n} parcel at {time}.",
         "other": "Handed over {n} parcels at {time}."
       },
+      "doNotSend": {
+        "cancelled": "order cancelled: {n}",
+        "held": "order on hold: {n}",
+        "refunded": "order refunded: {n}",
+        "superseded": "replaced by a new label: {n}",
+        "unpaid": "order not paid: {n}"
+      },
       "download": "Download protocol",
       "downloadDay": "Protocol for {day}",
       "downloading": "Downloading...",
@@ -405,6 +412,237 @@
     "unchanged": "Nothing changed, the parcels are still waiting. Fix the selection and try again.",
     "waybill": "Waybill {waybill}"
   },
+  "displayStatus": {
+    "action": {
+      "check": "Check",
+      "finish": "Finish",
+      "fix": "Fix",
+      "send": "Send",
+      "stop": "Do not send"
+    },
+    "carrierFields": {
+      "receiver.address": "Recipient address",
+      "receiver.address.post_code": "Recipient postcode",
+      "receiver.email": "Recipient email",
+      "receiver.phone": "Recipient phone"
+    },
+    "facts": {
+      "deliverBy": "Deliver by",
+      "handedOver": "Handed over",
+      "number": "Number",
+      "track": "Track the parcel"
+    },
+    "guides": {
+      "amending": {
+        "text": "Wait until the change is saved.",
+        "title": "The order is being changed right now"
+      },
+      "cancelled-in-transit": {
+        "button": "See the shipment",
+        "text": "Ask the carrier whether it can be turned back.",
+        "title": "Cancelled, but the parcel is on its way"
+      },
+      "cancelled-with-label": {
+        "button": "Go to the label",
+        "text": "Do not hand this parcel over, and cancel the label.",
+        "title": "Cancelled, but it has a label ready"
+      },
+      "channel-ships": {
+        "text": "Do not generate a label here. When the channel confirms the shipment, the status will change by itself.",
+        "title": "The sales channel handles this shipment"
+      },
+      "copy-failed": {
+        "text": "Try to pass the order again.",
+        "title": "The order could not be passed to the shop"
+      },
+      "copy-failed-sent": {
+        "text": "The parcel has already been sent. Try to pass the order again.",
+        "title": "The order could not be passed to the shop"
+      },
+      "delivery-problem": {
+        "button": "See the shipment",
+        "text": "Check the tracking to see what happened, and let the buyer know.",
+        "title": "The carrier has trouble delivering"
+      },
+      "handed-over": {
+        "text": "You don't have to do anything. If it is still with you, hand it to the carrier.",
+        "title": "The parcel is marked as handed over"
+      },
+      "held": {
+        "button": "See why",
+        "text": "Do not send this parcel for now. An administrator lifts the hold.",
+        "title": "Someone put this order on hold"
+      },
+      "held-with-label": {
+        "button": "See why",
+        "text": "The label is ready, but do not hand the parcel over. An administrator lifts the hold.",
+        "title": "Someone put this order on hold"
+      },
+      "in-transit": {
+        "text": "You don't have to do anything. When the carrier confirms delivery, the status will change to “Delivered” by itself.",
+        "title": "The parcel is on its way"
+      },
+      "label-cancelled": {
+        "button": "Go to the label",
+        "text": "If you still want to send the parcel, generate a new one.",
+        "title": "The label was cancelled"
+      },
+      "label-in-doubt": {
+        "button": "Go to the label",
+        "text": "The connection to the carrier broke. Check with them whether the label exists. If not, generate it again and do not change the data.",
+        "title": "We don't know whether the label was created"
+      },
+      "label-ready": {
+        "button": "Go to shipping",
+        "text": "Stick it on, hand the parcel over and mark it as handed over.",
+        "title": "The label is ready"
+      },
+      "label-refused": {
+        "button": "Go to the label",
+        "text": "Correct the data and generate the label again.",
+        "title": "The carrier refused the label"
+      },
+      "label-refused-no-text": {
+        "button": "See the shipment",
+        "text": "Check the details and generate it again.",
+        "title": "The carrier refused the label"
+      },
+      "label-refused-recipient": {
+        "button": "Open the order",
+        "text": "Click “Edit order”, correct the data, and then generate the label again.",
+        "title": "The carrier refused the label"
+      },
+      "no-label": {
+        "button": "Go to the label",
+        "text": "Generate it, stick it on the parcel and hand it over.",
+        "title": "There is no label yet"
+      },
+      "packed-label-ready": {
+        "button": "Go to shipping",
+        "text": "Hand it over and mark it as handed over.",
+        "title": "The parcel is packed"
+      },
+      "packed-no-label": {
+        "button": "Go to the label",
+        "text": "Generate the label, stick it on and hand the parcel over.",
+        "title": "Packed, but without a label"
+      },
+      "packing": {
+        "text": "Wait until they finish. After that you only have to hand the parcel over.",
+        "title": "Someone is packing it now"
+      },
+      "parcel-unread": {
+        "button": "See the shipment",
+        "text": "We could not check whether the parcel has left. See it in the shipment.",
+        "title": "The label already exists"
+      },
+      "past-deadline": {
+        "button": "See the shipment",
+        "text": "The parcel is still on its way. Check its tracking and let the buyer know.",
+        "title": "The delivery date has passed"
+      },
+      "product-deleted": {
+        "button": "Open the order",
+        "text": "It was deleted in the shop, so we will not send the order automatically. Open it and decide what to do.",
+        "title": "This product is no longer in the catalogue"
+      },
+      "product-unmatched": {
+        "button": "Match the product",
+        "text": "Match it to a product from the catalogue and the order will move on.",
+        "title": "The product is not matched"
+      },
+      "refunded": {
+        "button": "Open the order",
+        "text": "Do not send this parcel, and check that the buyer got the money.",
+        "title": "The order is marked as refunded"
+      },
+      "refunded-in-transit": {
+        "button": "See the shipment",
+        "text": "Ask the carrier whether it can be turned back.",
+        "title": "The order is refunded, and the parcel is on its way"
+      },
+      "refunded-with-label": {
+        "button": "Open the order",
+        "text": "Do not send this parcel, cancel the label and check that the buyer got the money.",
+        "title": "The order is marked as refunded"
+      },
+      "return-in-transit": {
+        "text": "You don't have to do anything until the parcel arrives.",
+        "title": "The return is on its way to you"
+      },
+      "return-label-ready": {
+        "text": "The buyer now sends the parcel to you. You don't have to do anything.",
+        "title": "The return label is ready"
+      },
+      "routing-failed": {
+        "text": "You don't have to do anything. We will try again automatically.",
+        "title": "We could not choose a warehouse"
+      },
+      "routing-no-shipping-address": {
+        "text": "We are waiting for the sales channel to send it. If it takes too long, ask the buyer.",
+        "title": "The delivery address is missing"
+      },
+      "routing-other": {
+        "button": "Open the order",
+        "text": "Do nothing for now. If it takes longer, open the order.",
+        "title": "We are checking where to send the order from"
+      },
+      "routing-refused": {
+        "button": "Open the order",
+        "text": "Usually the goods are missing. When they arrive, correct the stock. If you won't make it in time, write to the buyer.",
+        "title": "There is nowhere to send the order from"
+      },
+      "sent-back": {
+        "button": "See the shipment",
+        "text": "Ask the buyer whether to send it again. If they gave up and had paid, return the money.",
+        "title": "The carrier sent the parcel back to you"
+      },
+      "sent-back-stopped": {
+        "button": "See the shipment",
+        "text": "Check the goods and take them back into stock. If the buyer paid, make sure they got the money back.",
+        "title": "The parcel came back to you"
+      },
+      "superseded": {
+        "button": "See the shipment",
+        "text": "Do not hand this parcel over. Use the new label.",
+        "title": "Replaced by a new label"
+      },
+      "to-pack": {
+        "button": "See what to pack",
+        "text": "Pack the order. After that you only have to hand the parcel over.",
+        "title": "Waiting to be packed"
+      },
+      "unpaid": {
+        "text": "Wait before you send it. When the payment arrives, the order will move on by itself.",
+        "title": "The full payment is missing"
+      },
+      "unpaid-overdue": {
+        "button": "Open the order",
+        "text": "Check whether part of the amount has arrived. Then remind the buyer about the payment, or cancel the order and return what was paid.",
+        "title": "The full payment is still missing"
+      }
+    },
+    "kinds": {
+      "bad": "Problem",
+      "done": "Delivered",
+      "hold": "On hold",
+      "off": "Cancelled",
+      "sent": "Sent",
+      "todo": "To send"
+    },
+    "packing": {
+      "packed": "Packed",
+      "packing": "Being packed",
+      "to-pack": "To pack"
+    },
+    "reader": {
+      "button": "See the order",
+      "nothing": "You don't have to do anything.",
+      "text": "This is a task for the person who sends the parcels."
+    },
+    "technical": "Technical details: {reason}",
+    "technicalUnknown": "none"
+  },
   "handoverProtocol": {
     "close": "Close",
     "description": "One protocol for the courier, for the parcels you hand over. Pick the days and the parcels.",
@@ -461,18 +699,9 @@
       "voidSent": "Cancel the label (sales channel already notified)"
     },
     "badge": {
-      "buying": "Generating",
-      "cancelled": "Cancelled",
-      "delivered": "Delivered",
-      "dispatched": "Handed over",
       "doubt": "Cancellation not confirmed",
-      "failed": "Label failed",
-      "generated": "Label ready",
-      "inTransit": "In transit",
-      "none": "No shipment",
       "off": "Carrier off",
       "outside": "Shipped outside OpenLinker",
-      "pending": "Waiting for the label",
       "returned": "Returned to sender",
       "shop": "Shop ships",
       "undelivered": "Not delivered",
@@ -536,6 +765,7 @@
       "failedNoText": "The carrier gave no reason.",
       "failedTitle": "The carrier rejected the label",
       "failedTitleOwn": "OpenLinker did not buy the label",
+      "failedTitleUnsure": "We don't know whether the label was created",
       "none": "There is no label yet. Generate it here.",
       "off": "No label is generated when the box closes. Switch the carrier connection on.",
       "offTitle": "{carrier} is switched off",
@@ -712,24 +942,7 @@
     "undeliveredFallback": "The carrier reported this parcel as undelivered or returned - check the tracker."
   },
   "shipmentSeverityLabel": {
-    "labels": {
-      "Finish": "Finish",
-      "Fix": "Fix",
-      "Send": "Send",
-      "View": "View"
-    },
     "srPrefix": "Suggested action:"
-  },
-  "shipmentStatusBadge": {
-    "statuses": {
-      "cancelled": "cancelled",
-      "delivered": "delivered",
-      "dispatched": "dispatched",
-      "draft": "draft",
-      "failed": "failed",
-      "generated": "generated",
-      "in-transit": "in transit"
-    }
   },
   "shipmentTriageStrip": {
     "coarseCode": "(carrier code <code>{code}</code> - {retryability})",
@@ -774,10 +987,10 @@
       },
       "send": {
         "draftDesc": "No label yet. Generate one to ship.",
-        "draftTitle": "Drafts",
+        "draftTitle": "To send: without a label",
         "label": "Waiting for you",
         "readyDesc": "Label printed, parcel not marked as sent.",
-        "readyTitle": "Label ready",
+        "readyTitle": "To send: with a label",
         "short": "to send"
       }
     },
@@ -886,11 +1099,12 @@
       "labels": {
         "cancelled": "Cancelled",
         "delivered": "Delivered",
-        "dispatched": "Dispatched",
-        "draft": "Draft",
-        "failed": "Failed",
-        "generated": "Generated",
-        "in-transit": "In transit"
+        "dispatched": "Sent: handed over",
+        "draft": "To send: without a label",
+        "failed": "Problem",
+        "generated": "To send: with a label",
+        "held": "On hold",
+        "in-transit": "Sent: in transit"
       }
     },
     "tableCaption": "Shipments",

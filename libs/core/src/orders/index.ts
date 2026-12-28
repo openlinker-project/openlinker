@@ -898,7 +898,7 @@ export {
   narrowOrderExportColumns,
   resolveOrderExportCell,
 } from './domain/order-export-columns';
-export type { OrderExportColumnId, OrderExportCellValue } from './domain/order-export-columns';
+export type { OrderExportColumnId, OrderExportCellValue, OrderExportStatuses } from './domain/order-export-columns';
 export { buildOrderExportCsv } from './domain/order-export-csv';
 // `searchText` re-derivation under the current PII mode (#3507 G03-14).
 export type { IOrderSearchTextReindexService } from './application/services/order-search-text-reindex.service.interface';

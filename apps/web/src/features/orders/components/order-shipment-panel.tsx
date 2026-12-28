@@ -412,6 +412,8 @@ export function OrderShipmentPanel({
               />
             )
           }
+          orderStatus={order.displayStatus}
+          parcelStatus={activeShipment?.displayStatus}
           failure={
             activeShipment === null
               ? null

@@ -78,6 +78,7 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     connectionId: 'conn-shipping',
     shippingMethod: 'paczkomat',
     status: 'dispatched',
+    displayStatus: { kind: 'sent', reason: 'handed-over' },
     providerShipmentId: 'prov-1',
     paczkomatId: 'POZ08A',
     sourceDeliveryMethodId: null,
@@ -175,7 +176,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
-    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('To send')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Generate a label/i })).toBeInTheDocument();
   });
 
@@ -200,7 +201,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
-    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('To send')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -384,10 +385,8 @@ describe('OrderShipmentPanel — populated state', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // Status badge — pulsing for dispatched (assert via class — the badge
-    // word `dispatched` collides case-insensitively with the "Dispatched at"
-    // KeyValueList label).
-    expect(container.querySelector('.status-card__badge.is-pulse')).not.toBeNull();
+    // The parcel's own status word (#4665).
+    expect(container.querySelector('.word-badge--sent')).not.toBeNull();
 
     // Carrier display name (canonical)
     expect(screen.getAllByText('InPost').length).toBeGreaterThan(0);
