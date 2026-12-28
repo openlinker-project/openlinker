@@ -812,6 +812,8 @@ export class InvoicingController {
     }
 
     try {
+      // The issuer may have moved to another firm since the first attempt (ADR-093).
+      await this.firmScope.assertMayWorkTogether(orderRecord.sourceConnectionId, record.connectionId);
       // Use the OrderRecord's own internalOrderId for the rehydration error
       // message, matching the single-issue path's argument (record.orderId is the
       // same value, but this keeps the two call sites consistent).

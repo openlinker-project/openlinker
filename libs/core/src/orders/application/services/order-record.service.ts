@@ -1339,6 +1339,14 @@ export class OrderRecordService implements IOrderRecordService {
    * {@link markFulfillmentBlock}: the decision belongs to `OrderSyncService`,
    * this only records it.
    */
+  async markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void> {
+    await this.repository.markSentToChosenShop(internalOrderId, shopIds);
+  }
+
+  async wasSentToChosenShop(internalOrderId: string): Promise<boolean> {
+    return this.repository.wasSentToChosenShop(internalOrderId);
+  }
+
   async markDestinationRoutingBlock(
     internalOrderId: string,
     block: DestinationRoutingBlock | null

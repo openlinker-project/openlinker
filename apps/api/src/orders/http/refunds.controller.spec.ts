@@ -39,6 +39,8 @@ describe('RefundsController', () => {
     };
     const mockOrderRecordService: jest.Mocked<IOrderRecordService> = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       updateSyncStatus: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       getOrderRecord: jest.fn(),

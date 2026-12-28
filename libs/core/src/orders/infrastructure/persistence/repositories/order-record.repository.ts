@@ -467,6 +467,50 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return entities.map((e) => this.toDomain(e));
   }
 
+  /** Uses the two partial indexes on the reason columns. */
+  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-firm', 'chosen-shop-unavailable', 'chosen-shop-other-firm') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-firm'))`;
+
+  async findAwaitingShop(
+    sourceConnectionId: string,
+    page: { afterId: string | null; limit: number }
+  ): Promise<OrderRecord[]> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where('rec.sourceConnectionId = :sourceConnectionId', { sourceConnectionId })
+      .andWhere(OrderRecordRepository.AWAITS_SHOP);
+    if (page.afterId !== null) {
+      qb.andWhere('rec.internalOrderId > :afterId', { afterId: page.afterId });
+    }
+    const entities = await qb.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
+    return entities.map((e) => this.toDomain(e));
+  }
+
+  async listConnectionsAwaitingShop(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('DISTINCT rec.sourceConnectionId', 'id')
+      .where(OrderRecordRepository.AWAITS_SHOP)
+      .getRawMany<{ id: string }>();
+    return rows.map(({ id }) => id);
+  }
+
+  async markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void> {
+    await this.repository.query(
+      `UPDATE "order_records" SET "sentToChosenShop" = true, "syncStatus" = (
+         SELECT COALESCE(jsonb_agg(s ORDER BY position), '[]'::jsonb)
+         FROM jsonb_array_elements("syncStatus") WITH ORDINALITY AS entry(s, position)
+         WHERE s->>'destinationConnectionId' = ANY($2) OR s->>'status' NOT IN ('failed', 'pending', 'skipped_unmapped'))
+       WHERE "internalOrderId" = $1 AND (NOT "sentToChosenShop" OR EXISTS (
+         SELECT 1 FROM jsonb_array_elements("syncStatus") s
+         WHERE s->>'destinationConnectionId' <> ALL($2) AND s->>'status' IN ('failed', 'pending', 'skipped_unmapped')))`,
+      [internalOrderId, shopIds]
+    );
+  }
+
+  async wasSentToChosenShop(internalOrderId: string): Promise<boolean> {
+    return this.repository.exist({ where: { internalOrderId, sentToChosenShop: true } });
+  }
+
   async listObservedSourcePaymentMethods(
     connectionId: string,
     since: Date,

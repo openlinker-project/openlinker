@@ -204,6 +204,8 @@ describe('OrderSyncService', () => {
       // #2397 tests assert on: three failures that named the warn count and
       // said nothing about the real cause.
       markDestinationRoutingBlock: jest.fn().mockResolvedValue(undefined),
+      markSentToChosenShop: jest.fn().mockResolvedValue(undefined),
+      wasSentToChosenShop: jest.fn().mockResolvedValue(false),
       updateSyncStatus: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<IOrderRecordService>;
 

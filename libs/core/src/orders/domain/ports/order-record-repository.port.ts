@@ -336,6 +336,29 @@ export interface OrderRecordRepositoryPort {
   ): Promise<OrderRecord[]>;
 
   /**
+   * One keyset page of the orders of a connection that wait for its shop or its
+   * firm (ADR-093), or had no document because it belonged to no firm. Orders
+   * cancelled meanwhile are left out. Same paging as {@link findHeldByReasonCode}.
+   */
+  findAwaitingShop(
+    sourceConnectionId: string,
+    page: { afterId: string | null; limit: number }
+  ): Promise<OrderRecord[]>;
+
+  /** Connections with at least one order {@link findAwaitingShop} would return. */
+  listConnectionsAwaitingShop(): Promise<string[]>;
+
+  /**
+   * Record that the account's own choice of shop decided where this order goes
+   * (ADR-093), and drop the entries of other shops that never got it. An entry
+   * of a shop that has the order stays.
+   */
+  markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void>;
+
+  /** Whether {@link markSentToChosenShop} ever ran for the order. */
+  wasSentToChosenShop(internalOrderId: string): Promise<boolean>;
+
+  /**
    * Find order records with filters and pagination
    */
   findMany(

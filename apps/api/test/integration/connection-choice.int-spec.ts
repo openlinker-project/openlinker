@@ -13,6 +13,11 @@ import {
 } from '@openlinker/core/mappings';
 import { RETURN_CUSTODY_SERVICE_TOKEN, type IReturnCustodyService } from '@openlinker/core/returns';
 import {
+  ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
+  type IOrderProvisioningResumeService,
+} from '@openlinker/core/orders';
+import { JOB_ENQUEUE_TOKEN, type JobEnqueuePort } from '@openlinker/core/sync';
+import {
   SALES_DOCUMENT_RULES_SERVICE_TOKEN,
   type ISalesDocumentRulesService,
 } from '@openlinker/core/sales-documents';
@@ -147,9 +152,28 @@ describe('Which connection a flow picks', () => {
       const allegro = await accounts.add('channel', 'Allegro', {
         config: { masterCatalogConnectionId: shop.id },
       });
-      await expect(accounts.placeOrder(allegro)).rejects.toThrow(NO_SHOP);
+      const db = harness.getDataSource();
+      const resume = harness
+        .getApp()
+        .get<IOrderProvisioningResumeService>(ORDER_PROVISIONING_RESUME_SERVICE_TOKEN, { strict: false });
+      const enqueue = jest.spyOn(
+        harness.getApp().get<JobEnqueuePort>(JOB_ENQUEUE_TOKEN, { strict: false }),
+        'enqueueJob'
+      );
+      const resumed = async (): Promise<number> => {
+        await resume.resumeOrdersAwaitingShop();
+        return enqueue.mock.calls.length;
+      };
+      expect(await accounts.placeOrder(allegro)).toEqual([]);
       expect(await accounts.routingReason()).toBe('chosen-shop-unavailable');
-      await harness.getDataSource().query(`UPDATE connections SET status = 'active' WHERE id = $1`, [shop.id]);
+      await db.query(
+        `INSERT INTO identifier_mappings ("entityType", "internalId", "externalId", "platformType", "connectionId")
+         VALUES ('Order', 'ol_order_1', 'ext-1', $1, $2)`,
+        [allegro.platformType, allegro.id]
+      );
+      expect(await resumed()).toBe(0);
+      await db.query(`UPDATE connections SET status = 'active' WHERE id = $1`, [shop.id]);
+      expect(await resumed()).toBe(1);
       expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
       expect(await accounts.routingReason()).toBeNull();
     });
@@ -176,6 +200,48 @@ describe('Which connection a flow picks', () => {
       await db.query(`UPDATE connections SET status = 'disabled' WHERE id = $1`, [first.id]);
       await expect(accounts.placeOrder(allegro)).rejects.toThrow(NO_SHOP);
       expect(await accounts.placeOrder(allegro, 'ol_order_2')).toEqual(['Shop 2']);
+    });
+
+    it.each([
+      ['the choice is cleared', `UPDATE connections SET config = '{}' WHERE name = 'Allegro'`],
+      [
+        'its shop stops taking orders',
+        `UPDATE connections SET "enabledCapabilities" = '["ProductMaster"]' WHERE name = 'Shop 1'`,
+      ],
+    ])('should not be placed again after %s', async (_when, change) => {
+      const shop = await accounts.add('shop', 'Shop 1');
+      await accounts.add('shop', 'Shop 2');
+      const allegro = await accounts.add('channel', 'Allegro', {
+        config: { masterCatalogConnectionId: shop.id },
+      });
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
+      await harness.getDataSource().query(change);
+      expect(await accounts.placeOrder(allegro)).toEqual([]);
+      expect((await accounts.placeOrder(allegro, 'ol_order_2')).includes('Shop 2')).toBe(true);
+    });
+
+    it('should still reach a second shop later when nothing was chosen', async () => {
+      await accounts.add('shop', 'Shop 1');
+      const allegro = await accounts.add('channel', 'Allegro');
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
+      await accounts.add('shop', 'Shop 2');
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 2']);
+    });
+
+    it('should drop the failed entry of a shop that no longer gets the order', async () => {
+      const [first, second] = [await accounts.add('shop', 'Shop 1'), await accounts.add('shop', 'Shop 2')];
+      const allegro = await accounts.add('channel', 'Allegro', {
+        config: { masterCatalogConnectionId: first.id },
+      });
+      const db = harness.getDataSource();
+      await accounts.placeOrder(allegro);
+      const entry = (id: string, status: string): object => ({ destinationConnectionId: id, status });
+      await db.query(`UPDATE order_records SET "syncStatus" = $1`, [
+        JSON.stringify([entry(first.id, 'synced'), entry(second.id, 'failed')]),
+      ]);
+      await accounts.placeOrder(allegro);
+      const [{ syncStatus }] = await db.query<{ syncStatus: object[] }[]>(`SELECT "syncStatus" FROM order_records`);
+      expect(syncStatus).toEqual([entry(first.id, 'synced')]);
     });
   });
 

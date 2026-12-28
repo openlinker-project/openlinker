@@ -258,6 +258,8 @@ describe('ShipmentDispatchService', () => {
     };
     orders = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       updateSyncStatus: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(null),

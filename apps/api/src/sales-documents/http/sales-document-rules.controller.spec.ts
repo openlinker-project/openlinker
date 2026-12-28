@@ -34,7 +34,7 @@ describe('SalesDocumentRulesController', () => {
   let capabilityGuard: jest.Mocked<
     Pick<
       SalesDocumentCapabilityGuardService,
-      'assertConnectionSupportsKind' | 'assertSourceConnectionsExist'
+      'assertConnectionSupportsKind' | 'assertSourceConnectionsExist' | 'assertSameFirm'
     >
   >;
   let controller: SalesDocumentRulesController;
