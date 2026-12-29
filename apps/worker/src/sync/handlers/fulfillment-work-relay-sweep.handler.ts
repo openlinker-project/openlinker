@@ -84,7 +84,11 @@
  * That wait ends only when somebody adds a label, so such works would fill an
  * oldest-first page and starve every other one. They therefore do not count
  * against the budget: the run reads another page without them, up to
- * {@link FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX}.
+ * {@link FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX}. A run that stops at that
+ * cap with works still unread logs `fulfillment_relay_reconcile_awaiting_label_cap`,
+ * because everything behind them starves until those labels are bought. A waiting
+ * work is not counted or logged as stuck: it waits on purpose, and its refusal is
+ * already listed for the operator.
  *
  * ## Finding the stuck works by hand
  *
@@ -234,18 +238,24 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
       // lifecycle relay out to N participant adapters, and a page of 25 issued at
       // once would spike a source's rate limit for a recovery nobody is waiting on.
       let waitingOnPage: boolean;
+      let pageFull: boolean;
       do {
+        const pageLimit = limit - (examined.length - tally['awaiting-label']);
         const page = await this.reconcile.listUnrelayedDispatches({
-          limit: limit - (examined.length - tally['awaiting-label']),
+          limit: pageLimit,
           graceMs,
           stuckAfterMs,
           now,
           ...(examined.length === 0 ? {} : { excludeWorkIds: examined.slice() }),
         });
-        stuckCount += page.stuckCount;
+        pageFull = page.candidates.length >= pageLimit;
         waitingOnPage = false;
         for (const candidate of page.candidates) {
-          const outcome = await this.redriveOne(candidate, page.stuckDetail);
+          const outcome = await this.redriveOne(candidate);
+          if (candidate.stuck && outcome !== 'awaiting-label') {
+            stuckCount += 1;
+            this.reportStuck(candidate, page.stuckDetail);
+          }
           tally[outcome] += 1;
           examined.push(candidate.intent.workId);
           waitingOnPage ||= outcome === 'awaiting-label';
@@ -256,6 +266,17 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
         tally['awaiting-label'] < FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX
       );
 
+      if (
+        pageFull &&
+        waitingOnPage &&
+        tally['awaiting-label'] >= FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX
+      ) {
+        this.logger.error(
+          `fulfillment_relay_reconcile_awaiting_label_cap: stopped after ` +
+            `${String(tally['awaiting-label'])} work(s) that wait for a label; newer works were ` +
+            `not read and stay untold until those labels are bought`
+        );
+      }
       this.reportStalledPage(examined.length - tally['awaiting-label'], tally);
 
       this.logger.log(
@@ -311,21 +332,7 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
    * re-driven again. Only a TRANSIENT failure releases and stays, which is exactly
    * the set worth re-driving.
    */
-  private async redriveOne(
-    candidate: UnrelayedDispatchCandidate,
-    stuckDetail: string
-  ): Promise<RelayOutcome> {
-    if (candidate.stuck) {
-      // AC4: a work that cannot be relayed is observable rather than silently
-      // recycled. It is still re-driven below — #1947 classifies
-      // `adapter-unresolved` as transient precisely because a re-auth clears it,
-      // so withholding the attempt would make a recoverable condition permanent.
-      this.logger.error(
-        `fulfillment_relay_reconcile_stuck: work ${candidate.intent.workId} ` +
-          `(order ${candidate.orderId}, shipped ${candidate.shippedAt.toISOString()}): ${stuckDetail}`
-      );
-    }
-
+  private async redriveOne(candidate: UnrelayedDispatchCandidate): Promise<RelayOutcome> {
     try {
       const outcome = await this.router.routeDispatch(candidate.intent.workId);
 
@@ -380,6 +387,20 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
       );
       return 'failed';
     }
+  }
+
+  /**
+   * AC4: a work that cannot be relayed is observable rather than silently
+   * recycled. It was still re-driven — #1947 classifies `adapter-unresolved` as
+   * transient precisely because a re-auth clears it, so withholding the attempt
+   * would make a recoverable condition permanent. Logged after the re-drive,
+   * because only its outcome tells a stuck work from one waiting for its label.
+   */
+  private reportStuck(candidate: UnrelayedDispatchCandidate, stuckDetail: string): void {
+    this.logger.error(
+      `fulfillment_relay_reconcile_stuck: work ${candidate.intent.workId} ` +
+        `(order ${candidate.orderId}, shipped ${candidate.shippedAt.toISOString()}): ${stuckDetail}`
+    );
   }
 
   /**

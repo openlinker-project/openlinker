@@ -23,6 +23,7 @@
 import type { SyncJob } from '@openlinker/core/sync';
 
 import {
+  FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX,
   FULFILLMENT_RELAY_SWEEP_PAGE_LIMIT_DEFAULT,
   FulfillmentWorkRelaySweepHandler,
   fulfillmentRelaySweepLockKey,
@@ -225,7 +226,9 @@ describe('FulfillmentWorkRelaySweepHandler (#2728)', () => {
         expect.objectContaining({ limit: 1, excludeWorkIds: ['ol_work_wait', 'ol_work_1'] })
       );
       expect(
-        logs.some((line) => line.includes('examined=3, relayed=2') && line.includes('awaitingLabel=1'))
+        logs.some(
+          (line) => line.includes('examined=3, relayed=2') && line.includes('awaitingLabel=1')
+        )
       ).toBe(true);
     });
 
@@ -238,6 +241,51 @@ describe('FulfillmentWorkRelaySweepHandler (#2728)', () => {
       await expect(handler.execute(job())).resolves.toEqual({ outcome: 'ok' });
 
       expect(reconcile.listUnrelayedDispatches).toHaveBeenCalledTimes(2);
+      expect(errors).toEqual([]);
+    });
+
+    it('should not log or count a waiting work as stuck, however old it is', async () => {
+      reconcile.listUnrelayedDispatches
+        .mockResolvedValueOnce(page([candidate('ol_work_wait', { stuck: true })]))
+        .mockResolvedValueOnce(page([]));
+      router.routeDispatch.mockResolvedValue(waiting);
+
+      await handler.execute(job());
+
+      expect(errors).toEqual([]);
+      expect(logs.some((line) => line.includes('awaitingLabel=1, stuck=0'))).toBe(true);
+    });
+
+    const fillFrontier = (total: number): void => {
+      const all = Array.from({ length: total }, (_, index) => candidate(`ol_work_${index}`));
+      reconcile.listUnrelayedDispatches.mockImplementation(
+        (input: { limit: number; excludeWorkIds?: readonly string[] }) => {
+          const skip = new Set(input.excludeWorkIds ?? []);
+          return Promise.resolve(
+            page(all.filter((entry) => !skip.has(entry.intent.workId)).slice(0, input.limit))
+          );
+        }
+      );
+      router.routeDispatch.mockResolvedValue(waiting);
+    };
+
+    it('should say so when the cap ends the run with works still unread', async () => {
+      fillFrontier(FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX + 1);
+
+      await expect(handler.execute(job())).resolves.toEqual({ outcome: 'ok' });
+
+      expect(router.routeDispatch).toHaveBeenCalledTimes(
+        FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX
+      );
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('fulfillment_relay_reconcile_awaiting_label_cap');
+    });
+
+    it('should stay quiet when the waiting works run out before the cap', async () => {
+      fillFrontier(FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX - 1);
+
+      await handler.execute(job());
+
       expect(errors).toEqual([]);
     });
   });
