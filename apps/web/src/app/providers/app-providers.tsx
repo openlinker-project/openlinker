@@ -5,11 +5,11 @@ import { ApiClientProvider } from '../api/api-client-provider';
 import { createJwtBearerSessionAdapter } from '../../shared/auth/jwt-bearer-session-adapter';
 import { SessionProvider } from '../../shared/auth/session-provider';
 import { ToastProvider } from '../../shared/ui/toast-provider';
-import { TooltipProvider } from '../../shared/ui/tooltip';
+import { MotionProvider, TooltipProvider } from '@openlinker/ui';
 import { env } from '../../shared/config/env';
 import { isAnalyticsConsentRequiredError } from '../../shared/api/analytics-consent-error';
 import { ThemeProvider } from '../../shared/theme';
-import { LocaleProvider } from '../../shared/i18n';
+import { LocaleKeyed, LocaleProvider } from '../../shared/i18n';
 import { PluginRegistryProvider } from '../../shared/plugins';
 import { plugins } from '../../plugins';
 
@@ -66,17 +66,21 @@ export function AppProviders({ children }: PropsWithChildren): ReactElement {
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <PluginRegistryProvider plugins={plugins}>
-          <SessionProvider adapter={sessionAdapter}>
-            <ToastProvider>
-              <TooltipProvider>
-                <ApiClientProvider client={apiClient}>
-                  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-                </ApiClientProvider>
-              </TooltipProvider>
-            </ToastProvider>
-          </SessionProvider>
-        </PluginRegistryProvider>
+        <MotionProvider>
+          <PluginRegistryProvider plugins={plugins}>
+            <SessionProvider adapter={sessionAdapter}>
+              <ToastProvider>
+                <TooltipProvider>
+                  <ApiClientProvider client={apiClient}>
+                    <QueryClientProvider client={queryClient}>
+                      <LocaleKeyed>{children}</LocaleKeyed>
+                    </QueryClientProvider>
+                  </ApiClientProvider>
+                </TooltipProvider>
+              </ToastProvider>
+            </SessionProvider>
+          </PluginRegistryProvider>
+        </MotionProvider>
       </LocaleProvider>
     </ThemeProvider>
   );

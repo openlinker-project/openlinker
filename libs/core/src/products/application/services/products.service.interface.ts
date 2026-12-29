@@ -16,6 +16,9 @@ import type {
   ProductListSort,
   PaginatedProducts,
   PaginatedProductVariants,
+  VariantPhysicalDimensionsFill,
+  VariantCost,
+  VariantCostFillResult,
 } from '../../domain/types/product.types';
 import type { StoredTaxRate } from '../../domain/types/tax-rate.types';
 import type {
@@ -47,6 +50,40 @@ export interface IProductsService {
    * @param variants - Array of product variant domain entities
    */
   upsertVariants(productId: string, variants: ProductVariant[]): Promise<void>;
+
+  /**
+   * Fill variants' physical data (weight/dimensions) only where the stored
+   * column is still empty (#3650). Never overwrites an existing value, so a
+   * master re-sync cannot undo an operator-typed one. Neutral units: grams and
+   * millimetres, already converted by the adapter. All given variants are
+   * written in one statement; returns how many actually had a column filled.
+   */
+  fillVariantsPhysicalDimensionsIfAbsent(
+    fills: readonly VariantPhysicalDimensionsFill[]
+  ): Promise<number>;
+
+  /**
+   * Record or clear (`null`) a variant's operator-authored net unit cost
+   * (#3588, D27). The pair (amount, currency) is validated here as well as at
+   * HTTP. Throws `ProductVariantNotFoundError` for an unknown id and
+   * `InvalidVariantCostError` for a malformed pair.
+   */
+  recordVariantCost(
+    variantId: string,
+    cost: VariantCost | null,
+    actorUserId: string
+  ): Promise<void>;
+
+  /**
+   * Bulk fill-when-NULL of one cost across many variants (#3588): never
+   * overwrites an existing cost.
+   */
+  fillVariantCostsIfAbsent(
+    variantIds: readonly string[],
+    netUnitCost: string,
+    currency: string,
+    actorUserId: string
+  ): Promise<VariantCostFillResult>;
 
   /**
    * Record what a ProductMaster said about a product's tax rate (#2054).
@@ -107,6 +144,14 @@ export interface IProductsService {
    * don't need a length guard before calling.
    */
   getProductsByIds(ids: string[]): Promise<Product[]>;
+
+  /**
+   * Which of these internal ids have a product row. An identifier mapping can
+   * exist before its product is written, so a caller about to store a row that
+   * references the product asks here first. One id-only query; empty input
+   * returns an empty set without a DB round-trip.
+   */
+  getExistingProductIds(ids: readonly string[]): Promise<Set<string>>;
 
   /**
    * Get a single product variant by internal ID. Returns null when no row
@@ -170,6 +215,27 @@ export interface IProductsService {
   ): Promise<PaginatedProducts>;
 
   /**
+   * The page of {@link listProducts} WITHOUT its total (#2944).
+   *
+   * A paged read stops after its `LIMIT`; the `COUNT` beside it cannot stop at
+   * all, so under the name / SKU `ILIKE` search the count scans the table
+   * however small the page is. Pair with {@link countProducts}, which applies
+   * the identical predicate.
+   */
+  listProductRows(
+    filters: ProductListFilters,
+    pagination: ProductPagination,
+    sort?: ProductListSort
+  ): Promise<Product[]>;
+
+  /**
+   * The total of {@link listProducts} WITHOUT its page (#2944). Takes neither
+   * pagination nor sort - the answer depends on the filters alone, which is
+   * what makes it cacheable per filter combination.
+   */
+  countProducts(filters: ProductListFilters): Promise<number>;
+
+  /**
    * Count variants per product for the given product IDs (#1720 - list-page
    * display enrichment). Returns a Map<productId, count>; products with zero
    * variants are omitted. Empty input returns an empty Map without a DB
@@ -185,6 +251,9 @@ export interface IProductsService {
    */
   getStaleVariantCountsByProductIds(productIds: readonly string[]): Promise<Map<string, number>>;
 
+  /** Which products carry packing steps (product or any variant), one query (#4363). */
+  getProductIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>>;
+
   /**
    * List product variants with optional filters and pagination
    */
@@ -194,6 +263,19 @@ export interface IProductsService {
   ): Promise<PaginatedProductVariants>;
 
   /**
+   * The page of {@link listVariants} WITHOUT its total (#2944) - same rule as
+   * {@link listProductRows}, here under the SKU / EAN / GTIN `ILIKE` search.
+   * Pair with {@link countVariants}.
+   */
+  listVariantRows(
+    filters: ProductVariantListFilters,
+    pagination: ProductPagination
+  ): Promise<ProductVariant[]>;
+
+  /** The total of {@link listVariants} WITHOUT its page (#2944). */
+  countVariants(filters: ProductVariantListFilters): Promise<number>;
+
+  /**
    * Soft-mark every live variant of `productId` NOT in `keepVariantIds` as
    * stale — deleted at the master (#1599). An empty keep-set marks all live
    * variants (product fully removed / 404). Returns the ids newly flipped so
@@ -201,4 +283,11 @@ export interface IProductsService {
    * on the next successful upsert of a reappearing variant.
    */
   markVariantsStaleExcept(productId: string, keepVariantIds: readonly string[]): Promise<string[]>;
+
+  /**
+   * End the ADR-077 tax-basis correction window for these variants. The master
+   * sync calls it only after the corrected price was reported (or found
+   * unchanged), so a failed report leaves the variant pending.
+   */
+  clearPriceBasisPending(variantIds: readonly string[]): Promise<void>;
 }

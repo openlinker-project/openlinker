@@ -84,6 +84,7 @@ export class RelayStatusToSourceExecutorService implements AutomationActionExecu
       return {
         ...step,
         status: 'nothing-to-do',
+        reasonCode: 'relay-not-for-return',
         detail: `Nothing to relay: this automation fired about a ${input.facts.subjectKind}, and the marketplace relay is keyed on an order.`,
       };
     }
@@ -96,6 +97,7 @@ export class RelayStatusToSourceExecutorService implements AutomationActionExecu
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'relay-unavailable',
         detail:
           'The marketplace relay is not available in this process, so nothing was told to the marketplace.',
         // OpenLinker's OWN statement — no third party refused anything, so
@@ -134,6 +136,7 @@ export class RelayStatusToSourceExecutorService implements AutomationActionExecu
       return {
         ...step,
         status: 'nothing-to-do',
+        reasonCode: result.targets.length === 0 ? 'relay-no-participant' : 'relay-none-accepted',
         detail:
           result.targets.length === 0
             ? 'No channel could be told: this order has no participant that accepts status updates.'
@@ -148,6 +151,7 @@ export class RelayStatusToSourceExecutorService implements AutomationActionExecu
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'relay-failed',
         detail: `Telling the marketplace failed: ${message}`,
         // The relay's own words, verbatim — `detail` keeps the OpenLinker
         // sentence for surfaces that want one, and `report` is what a surface

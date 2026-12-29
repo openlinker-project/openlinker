@@ -13,6 +13,10 @@
  * Stock is set via the auto-created `stock_availables` row after create/upsert —
  * PS WS does not accept `quantity` inline on the product body.
  *
+ * `ShopProductVisibilityWriter` (#3962) takes a product deleted at the master
+ * off sale by flipping its `active` flag (read-modify-write, see
+ * `setShopProductVisibility`).
+ *
  * @module libs/integrations/prestashop/src/infrastructure/adapters/product-publisher
  */
 import { Logger } from '@openlinker/shared/logging';
@@ -21,6 +25,7 @@ import type { Connection } from '@openlinker/core/identifier-mapping';
 import {
   type DescriptionFormat,
   ProductPublishRejectedException,
+  ProductPublishTargetNotFoundException,
   type CategoryProvisioner,
   type OfferParameter,
   type ProvisionCategoryCommand,
@@ -28,11 +33,18 @@ import {
   type PublishProductCommand,
   type PublishProductResult,
   type PublishProductStatus,
+  type SetShopProductVisibilityCommand,
   type ShopProductManagerPort,
+  type ShopProductVisibilityWriter,
 } from '@openlinker/core/listings';
 
 import { PRESTASHOP_DESCRIPTION_FORMAT } from './prestashop-description-format';
-import { PrestashopApiException } from '@openlinker/integrations-prestashop';
+import type { PrestashopTaxRateResolver } from '../../provisioners/prestashop-tax-rate.resolver';
+import type { PrestashopSalesCountryResolver } from '../../provisioners/prestashop-sales-country.resolver';
+import {
+  PrestashopApiException,
+  PrestashopResourceNotFoundException,
+} from '@openlinker/integrations-prestashop';
 import { findAcrossPrestashopResourcePages } from '../../http/prestashop-paged-read';
 
 import type { IPrestashopWebserviceClient } from '../../http/prestashop-webservice.client.interface';
@@ -53,12 +65,42 @@ import type {
 
 const DEFAULT_ADAPTER_KEY = 'prestashop.webservice.v1';
 
+/**
+ * Product fields the webservice reports but refuses on a PUT (no setter), plus
+ * `position_in_category`, which IS writable but would move the product inside
+ * its category: a visibility write must change visibility and nothing else.
+ */
+const PRODUCT_FIELDS_NOT_WRITTEN_BACK = [
+  'manufacturer_name',
+  'quantity',
+  'position_in_category',
+] as const;
+
+/**
+ * A multi-language field as the JSON read reports it (`[{ id, value }]`),
+ * which is a different shape from the XML the write sends.
+ */
+function isJsonLangField(value: unknown): value is Array<{ id: string | number; value: unknown }> {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (entry) =>
+        entry !== null &&
+        typeof entry === 'object' &&
+        'id' in entry &&
+        'value' in entry &&
+        Object.keys(entry as object).length === 2,
+    )
+  );
+}
+
 function langField(value: string, languageId = '1'): PrestashopLangField {
   return { language: [{ '@_id': languageId, '#text': value }] };
 }
 
 export class PrestashopProductPublisherAdapter
-  implements ShopProductManagerPort, CategoryProvisioner
+  implements ShopProductManagerPort, CategoryProvisioner, ShopProductVisibilityWriter
 {
   private readonly logger = new Logger(PrestashopProductPublisherAdapter.name);
 
@@ -96,6 +138,13 @@ export class PrestashopProductPublisherAdapter
     // `globalThis.fetch` after construction — the existing spec's pattern —
     // still observes its own stub.
     private readonly fetchImpl?: FetchLike,
+    // ADR-077: `cmd.price` is gross and PrestaShop's `price` field is net, so
+    // the publisher needs the shop's own rate for the sales country. Optional
+    // only so constructions that never publish (tests of other methods) stay
+    // valid; without them `publishProduct` refuses rather than writing gross
+    // into the net field.
+    private readonly taxRateResolver?: PrestashopTaxRateResolver,
+    private readonly salesCountryResolver?: PrestashopSalesCountryResolver,
   ) {}
 
   async publishProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
@@ -110,7 +159,8 @@ export class PrestashopProductPublisherAdapter
         ? await this.provisionFeatures(cmd.parameters, languageId)
         : [];
 
-    const body = this.buildProductBody(cmd, languageId, featureAssociations);
+    const pricing = await this.resolveShopPricing(cmd);
+    const body = this.buildProductBody(cmd, languageId, featureAssociations, pricing);
     const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
 
     this.logger.debug(
@@ -168,6 +218,87 @@ export class PrestashopProductPublisherAdapter
     };
   }
 
+  /**
+   * Visibility-only write (#3962, `ShopProductVisibilityWriter`): set the
+   * product's `active` flag and nothing else.
+   *
+   * The webservice PUT replaces the whole resource, so the product is read and
+   * written back with only `active` changed. Three adjustments keep that
+   * round trip from changing anything else: multi-language fields are turned
+   * from the JSON read shape into the XML write shape (sent as read they would
+   * overwrite the names and descriptions), `associations` are left out so the
+   * shop keeps its own categories, images and stock rows untouched, and the
+   * fields the webservice refuses on a PUT are dropped.
+   *
+   * Inactive rather than deleted, so the product, its history and its mapping
+   * survive and the operator can put it back on sale.
+   */
+  async setShopProductVisibility(cmd: SetShopProductVisibilityCommand): Promise<void> {
+    const productId = cmd.externalProductId;
+    let product: Record<string, unknown>;
+    try {
+      product = await this.client.getResource<Record<string, unknown>>('products', productId);
+    } catch (err) {
+      throw this.toVisibilityError(err, productId);
+    }
+
+    const active = cmd.visible ? '1' : '0';
+    if (String(product.active) === active) {
+      // Already in the requested state: skip the full-body write rather than
+      // risk it for nothing.
+      return;
+    }
+
+    this.logger.debug(
+      `Setting active=${active} for product=${productId} connection=${this.connection.id}`
+    );
+
+    try {
+      await this.client.updateResource('products', productId, {
+        ...this.toWritableProductBody(product),
+        id: productId,
+        active,
+      });
+    } catch (err) {
+      throw this.toVisibilityError(err, productId);
+    }
+  }
+
+  /** The read product as a PUT body: XML lang fields, no associations, no read-only fields. */
+  private toWritableProductBody(product: Record<string, unknown>): Record<string, unknown> {
+    const body: Record<string, unknown> = {};
+    const skipped = new Set<string>([...PRODUCT_FIELDS_NOT_WRITTEN_BACK, 'associations']);
+    for (const [key, value] of Object.entries(product)) {
+      if (skipped.has(key)) continue;
+      body[key] = isJsonLangField(value)
+        ? {
+            language: value.map((entry) => ({
+              '@_id': String(entry.id),
+              '#text':
+                typeof entry.value === 'string' || typeof entry.value === 'number'
+                  ? String(entry.value)
+                  : '',
+            })),
+          }
+        : value;
+    }
+    return body;
+  }
+
+  /** A product gone shop-side is a stale mapping; everything else maps like a publish. */
+  private toVisibilityError(error: unknown, productId: string): unknown {
+    if (
+      error instanceof PrestashopResourceNotFoundException ||
+      (error instanceof PrestashopApiException && error.statusCode === 404)
+    ) {
+      return new ProductPublishTargetNotFoundException(
+        this.connection.adapterKey ?? DEFAULT_ADAPTER_KEY,
+        productId
+      );
+    }
+    return this.toPublishError(error);
+  }
+
   async provisionCategory(cmd: ProvisionCategoryCommand): Promise<ProvisionCategoryResult> {
     const languageId = String((this.connection.config?.langId as number | undefined) ?? 1);
     // PS category tree: id 1 = Root (hidden), id 2 = Home (first visible level).
@@ -216,10 +347,166 @@ export class PrestashopProductPublisherAdapter
     };
   }
 
+  /**
+   * The net price and tax-rule group to write (ADR-077).
+   *
+   * `cmd.price` is what a buyer pays; PrestaShop stores the tax-excluded price
+   * and adds the product's tax group on top. So the net is `gross / (1 + rate)`
+   * at 6 decimals - the precision the order path pins with, enough for
+   * PrestaShop to land back on the exact gross - and the group is written
+   * explicitly, so the rate it adds is the one the net was computed with.
+   *
+   * The group is the operator's `platformParams.id_tax_rules_group` when set
+   * (it must charge the catalogue rate, if one is known), otherwise the active
+   * group whose rule for the sales country charges `cmd.taxRate`. Exemption
+   * codes (`zw`, `np`, `oo`) map to PrestaShop's "No tax" group. A shop with
+   * taxes switched off stores the gross figure as is.
+   *
+   * Every unresolvable case is a terminal refusal (status 0) naming the fix: a
+   * guess here either taxes the buyer twice or not at all. A failed read of
+   * the shop's tax setup is NOT a refusal - it propagates, so the job retries.
+   */
+  private async resolveShopPricing(
+    cmd: PublishProductCommand
+  ): Promise<{ netPrice: string; taxRulesGroupId?: string }> {
+    const gross = cmd.price.amount;
+    if (!this.taxRateResolver || !this.salesCountryResolver) {
+      throw this.refuse(
+        'TAX_SETUP_UNAVAILABLE',
+        'This PrestaShop connection cannot read the shop tax setup, so the price a buyer pays ' +
+          'cannot be turned into the tax-excluded price PrestaShop stores.'
+      );
+    }
+    const configured = this.connection.config?.['salesCountryIso2'];
+    const country = await this.salesCountryResolver.resolve(
+      this.connection.id,
+      typeof configured === 'string' && configured.trim().length > 0 ? configured : undefined,
+      this.client
+    );
+    if (country === null) {
+      throw this.refuse(
+        'SALES_COUNTRY_UNRESOLVED',
+        'No sales country is known for this shop. Set "salesCountryIso2" on the connection ' +
+          '(for example PL) so OpenLinker knows which tax rate the price includes.'
+      );
+    }
+    const operatorGroup = this.readOperatorTaxGroup(cmd);
+    if (!country.taxesEnabled) {
+      return {
+        netPrice: gross.toFixed(6),
+        ...(operatorGroup !== undefined ? { taxRulesGroupId: String(operatorGroup) } : {}),
+      };
+    }
+
+    const catalogueRate = this.parseRateCode(cmd.taxRate);
+    let groupId: number;
+    let rate: number;
+    if (operatorGroup !== undefined) {
+      const resolution = await this.taxRateResolver.resolveTaxRulesGroupRate(
+        operatorGroup,
+        country.countryId,
+        this.connection.id,
+        this.client
+      );
+      if (resolution.kind === 'unknown') {
+        if (resolution.reason === 'transport') {
+          throw new PrestashopApiException(
+            `Could not read tax-rule group ${operatorGroup}: ${resolution.evidence}`,
+            resolution.statusCode
+          );
+        }
+        throw this.refuse(
+          'TAX_GROUP_UNRESOLVED',
+          `Tax-rule group ${operatorGroup} set in platformParams has no usable rate for ` +
+            `${country.iso2}: ${resolution.evidence}.`
+        );
+      }
+      if (catalogueRate !== undefined && Math.abs(resolution.rate - catalogueRate) > 0.000001) {
+        throw this.refuse(
+          'TAX_RATE_CONFLICT',
+          `Tax-rule group ${operatorGroup} charges ${this.percent(resolution.rate)}% in ` +
+            `${country.iso2}, but the catalogue rate for this product is ${cmd.taxRate}%. ` +
+            `Pick a group with the catalogue rate, or fix the rate in the master catalogue.`
+        );
+      }
+      groupId = operatorGroup;
+      rate = resolution.rate;
+    } else if (catalogueRate === 0) {
+      groupId = 0;
+      rate = 0;
+    } else if (catalogueRate !== undefined) {
+      const found = await this.taxRateResolver.findTaxRulesGroupForRate(
+        catalogueRate * 100,
+        country.countryId,
+        this.connection.id,
+        this.client
+      );
+      if (found !== null && typeof found === 'object') {
+        throw new PrestashopApiException(
+          `Could not read the shop's tax-rule groups: ${found.evidence}`,
+          found.statusCode
+        );
+      }
+      if (found === null) {
+        throw this.refuse(
+          'TAX_GROUP_NOT_FOUND',
+          `No active tax-rule group in this shop charges ${cmd.taxRate}% in ${country.iso2}. ` +
+            `Create one, or name a group in platformParams.id_tax_rules_group.`
+        );
+      }
+      groupId = found;
+      rate = catalogueRate;
+    } else {
+      throw this.refuse(
+        'TAX_RATE_MISSING',
+        'The master catalogue holds no tax rate for this product, so the price a buyer pays ' +
+          'cannot be split into PrestaShop\'s tax-excluded price. Sync the product tax rate in ' +
+          'the master, or name a group in platformParams.id_tax_rules_group.'
+      );
+    }
+    return {
+      netPrice: (gross / (1 + rate)).toFixed(6),
+      taxRulesGroupId: String(groupId),
+    };
+  }
+
+  /** `platformParams.id_tax_rules_group` as a non-negative integer, if set. */
+  private readOperatorTaxGroup(cmd: PublishProductCommand): number | undefined {
+    const raw = cmd.platformParams?.['id_tax_rules_group'];
+    if (raw === undefined || raw === null || String(raw).trim() === '') {
+      return undefined;
+    }
+    const n = Number.parseInt(String(raw), 10);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  }
+
+  /**
+   * An ADR-063 rate code as a fraction: `'23'` -> 0.23, exemption codes -> 0,
+   * absent or unreadable -> `undefined`.
+   */
+  private parseRateCode(code: string | undefined): number | undefined {
+    if (code === undefined) return undefined;
+    const trimmed = code.trim().toLowerCase();
+    if (trimmed === 'zw' || trimmed === 'np' || trimmed === 'oo') return 0;
+    const pct = Number.parseFloat(trimmed);
+    return Number.isFinite(pct) && pct >= 0 ? pct / 100 : undefined;
+  }
+
+  private percent(fraction: number): string {
+    return String(Math.round(fraction * 1_000_000) / 10_000);
+  }
+
+  private refuse(code: string, message: string): ProductPublishRejectedException {
+    return new ProductPublishRejectedException(this.connection.adapterKey ?? DEFAULT_ADAPTER_KEY, 0, [
+      { code, message },
+    ]);
+  }
+
   private buildProductBody(
     cmd: PublishProductCommand,
     languageId: string,
-    featureAssociations: PrestashopFeatureAssociation[]
+    featureAssociations: PrestashopFeatureAssociation[],
+    pricing: { netPrice: string; taxRulesGroupId?: string }
   ): PrestashopProductWriteBody {
     const title = cmd.content?.title ?? '';
     const slug = (cmd.content?.seo?.slug ?? this.slugify(title)) || 'product';
@@ -231,7 +518,12 @@ export class PrestashopProductPublisherAdapter
       // Stable idempotency key — see findExistingByReference (#1107). Explicit so
       // it always wins over any un-modeled platformParams.reference.
       reference: cmd.internalVariantId,
-      price: cmd.price.amount.toFixed(2),
+      // Net, computed from the gross catalogue price with the group written
+      // below (ADR-077) - never the gross figure in PrestaShop's net field.
+      price: pricing.netPrice,
+      ...(pricing.taxRulesGroupId !== undefined
+        ? { id_tax_rules_group: pricing.taxRulesGroupId }
+        : {}),
       active: cmd.status === 'published' ? '1' : '0',
       // Fall back to PS Home category (id 2) when no category is provided — '0' is
       // not a valid PS parent and may be rejected. Home is the first visible level
@@ -317,8 +609,14 @@ export class PrestashopProductPublisherAdapter
         return;
       }
 
+      // PS WS PUT takes the FULL resource body: a body of three fields is
+      // refused with 400 (it lacks id_product_attribute, id_shop,
+      // depends_on_stock, out_of_stock), which left a published product at 0.
+      // The read-back row is spread and only `quantity` overlaid, exactly as the
+      // inventory master's adjustment does.
       const saId = String(row.id);
       await this.client.updateResource('stock_availables', saId, {
+        ...row,
         id: saId,
         id_product: productId,
         quantity: String(quantity),

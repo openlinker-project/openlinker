@@ -50,7 +50,7 @@ describe('Connection Capabilities Integration', () => {
     return response.body;
   }
 
-  it('defaults enabledCapabilities to the adapter full supported set', async () => {
+  it('defaults enabledCapabilities to the supported set minus ProductPublisher (master-only for the master+publisher pair, #3985)', async () => {
     const dto = createPrestashopConnectionDto({ name: 'Default caps store' });
     const created = await createConnection(dto);
 
@@ -61,8 +61,11 @@ describe('Connection Capabilities Integration', () => {
       'OrderSource',
       'ProductMaster',
       'ProductPublisher',
+      'ReturnSourceReader',
     ]);
-    expect(created.enabledCapabilities.sort()).toEqual(created.supportedCapabilities.sort());
+    expect(created.enabledCapabilities.sort()).toEqual(
+      created.supportedCapabilities.filter((c) => c !== 'ProductPublisher').sort()
+    );
   });
 
   it('respects explicit enabledCapabilities on create and validates subset', async () => {
@@ -85,7 +88,11 @@ describe('Connection Capabilities Integration', () => {
       enabledCapabilities: ['ProductMaster', 'OfferManager'], // Marketplace not supported by prestashop.webservice.v1
     } as Record<string, unknown>);
 
-    await http.post('/v1/connections').set('Authorization', `Bearer ${token}`).send(dto).expect(400);
+    await http
+      .post('/v1/connections')
+      .set('Authorization', `Bearer ${token}`)
+      .send(dto)
+      .expect(400);
   });
 
   it('allows PATCH to narrow enabledCapabilities', async () => {
@@ -112,6 +119,7 @@ describe('Connection Capabilities Integration', () => {
       'OrderSource',
       'ProductMaster',
       'ProductPublisher',
+      'ReturnSourceReader',
     ]);
   });
 

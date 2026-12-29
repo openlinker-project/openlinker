@@ -1,0 +1,37 @@
+{
+ "http": 0,
+ "body": {
+  "service_id": 12283095,
+  "type": "package",
+  "pickup": {
+   "company": "Sklep Testowy Sp. z o.o.",
+   "name": "Anna Nadawca",
+   "street": "Marszałkowska 10",
+   "postcode": "00-590",
+   "city": "Warszawa",
+   "country_code": "PL",
+   "email": "nadawca@example.com",
+   "phone": "500600700"
+  },
+  "receiver": {
+   "name": "Jan Testowy",
+   "street": "Długa 5",
+   "postcode": "31-147",
+   "city": "Kraków",
+   "country_code": "PL",
+   "email": "jan.testowy@example.com",
+   "phone": "501502503"
+  },
+  "parcels": [
+   {
+    "width": 20,
+    "depth": 30,
+    "height": 10,
+    "weight": 2,
+    "value": 100,
+    "description": "Książki"
+   }
+  ],
+  "user_reference_number": "9f1c2e3d4b5a69788796a5b4c3d2e1f0"
+ }
+}

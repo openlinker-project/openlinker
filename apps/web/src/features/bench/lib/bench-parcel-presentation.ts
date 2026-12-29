@@ -23,11 +23,14 @@
  * @module apps/web/src/features/bench/lib
  */
 import {
+  resolveInvoiceAbsenceAudience,
   resolveSalesDocumentReasonCopy,
+  type InvoiceAbsenceAudience,
   type SalesDocumentGateReasonCopy,
 } from '../../sales-documents';
-import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
-import { benchParcelCopy } from './bench-parcel.copy';
+import type { BenchDocuments, BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
+import { getMessages, interpolate } from '../../../shared/i18n';
+import { describeBenchDocumentCard } from './bench-sales-document';
 
 /** How far one line has got. Never says HOW its units were confirmed. */
 export type BenchLineState = 'verified' | 'in-progress' | 'not-started';
@@ -103,13 +106,47 @@ export function hasBecomeUnpackable(
   return previous.refusal === null;
 }
 
+/** The two hand-offs that end a parcel at this bench from outside (#4354). */
+export type BenchParcelHandOff = 'reassigned' | 'done-elsewhere';
+
+/**
+ * Did the parcel change hands while this person had it open as theirs?
+ *
+ * Only a change between two reads of the SAME parcel counts. The pane is not
+ * remounted when another queue row is opened, so `previous` can be the parcel
+ * shown before; comparing across that switch announced "reassigned" to a
+ * supervisor who had merely opened a parcel that was always someone else's.
+ *
+ * "Theirs" means the open box was assigned to them, or they scanned into an
+ * unassigned one here. A supervisor watching another packer's box, which is a
+ * normal state, never raises either event.
+ */
+export function detectParcelHandOff(
+  previous: BenchParcel | undefined,
+  next: BenchParcel,
+  myUserId: string | null,
+  packingHere: boolean
+): BenchParcelHandOff | null {
+  if (previous === undefined || myUserId === null) return null;
+  if (previous.workId !== next.workId) return null;
+  if (previous.closedAt !== null) return null;
+  const wasMine =
+    previous.assignedToUserId === myUserId || (previous.assignedToUserId === null && packingHere);
+  if (!wasMine) return null;
+  if (next.assignedToUserId !== null && next.assignedToUserId !== myUserId) return 'reassigned';
+  if (next.closedAt !== null && next.packedByUserId !== null && next.packedByUserId !== myUserId) {
+    return 'done-elsewhere';
+  }
+  return null;
+}
+
 /** D2's screen, and the interrupt's own headline, from one refusal vocabulary. */
 export function describeParcelRefusal(refusal: string): {
   readonly title: string;
   readonly body: string;
   readonly interruptTitle: string;
 } {
-  const copy = benchParcelCopy;
+  const copy = getMessages('bench').parcel;
   switch (refusal) {
     case 'held':
       return {
@@ -159,35 +196,140 @@ export function describeVerificationRefusal(
   reason: string | null,
   line: BenchParcelLine | undefined
 ): string {
-  const copy = benchParcelCopy.verify;
+  const copy = getMessages('bench').parcel.verify;
   switch (reason) {
     case 'over-packed':
-      return copy.overPacked({
+      return interpolate(copy.overPacked, {
         required: line?.requiredQuantity ?? 0,
         kept: line?.verifiedQuantity ?? 0,
       });
     case 'not-packable':
       return copy.notPackable;
+    case 'not-claimable-by-viewer':
+      return copy.notYours;
     case 'parcel-closed':
       return copy.parcelClosed;
     case 'no-such-line':
       return copy.noSuchLine;
+    case 'steps-pending':
+      return getMessages('bench').stage.steps.firstTitle;
     default:
       return copy.unknownRefusal;
   }
 }
 
-/** Why a reopen was turned down. `shipped` gets its own words — the box has gone. */
+/**
+ * Why a reopen was turned down. `shipped` gets its own words — the box has
+ * gone. `not-packable` (#3435 review) is the same ADR-074 assignment-lock
+ * reason `describeVerificationRefusal` already renders above — this branch
+ * overloads that one reason across every mutation the lock refuses, rather
+ * than minting a per-method spelling, so the copy is reused verbatim here too.
+ */
 export function describeReopenRefusal(reason: string | null): string {
-  const copy = benchParcelCopy.closed;
+  const copy = getMessages('bench').parcel.closed;
   switch (reason) {
     case 'shipped':
       return copy.reopenShipped;
     case 'not-closed':
       return copy.reopenNotClosed;
+    case 'not-packable':
+      return getMessages('bench').parcel.verify.notPackable;
     default:
       return copy.reopenUnknownRefusal;
   }
+}
+
+/**
+ * Why a completion was refused.
+ *
+ * `not-closed` should never be reachable — the control is offered only on a
+ * closed box — but is named rather than folded into the default: a race with
+ * a reopen from a second terminal is real, and a packer told nothing would
+ * keep pressing a button that cannot work until they reload. `already-completed`
+ * is deliberately NOT an error in the caller's eyes even though it shares this
+ * function with the real refusals — the box really is finished, so the caller
+ * treats that one reason as a reason to move on rather than to stay and retry.
+ */
+export function describeCompletionRefusal(reason: string | null): string {
+  const copy = getMessages('bench').parcel.completion;
+  switch (reason) {
+    case 'not-closed':
+      return copy.refusedNotClosed;
+    case 'already-completed':
+      return copy.refusedAlreadyCompleted;
+    case 'version-conflict':
+      return copy.refusedStale;
+    case 'not-claimable-by-viewer':
+      return copy.refusedLocked;
+    default:
+      return copy.refusedUnknown;
+  }
+}
+
+/**
+ * Why taking back a completion was refused.
+ *
+ * The counterpart to `describeCompletionRefusal`, over the WIDER refusal
+ * union `undoCompletion` shares with it — `not-claimable-by-viewer` is the
+ * same ADR-074 lock, checked at the same seam. `not-completed` should never
+ * be reachable — the control is offered only on a completed box — but is
+ * named rather than folded into the default for the same reason
+ * `describeCompletionRefusal`'s `not-closed` is: a race with a second
+ * terminal is real, and a packer told nothing would keep pressing a button
+ * that cannot work until they reload.
+ */
+export function describeUndoCompletionRefusal(reason: string | null): string {
+  const copy = getMessages('bench').parcel.completion;
+  switch (reason) {
+    case 'not-completed':
+      return copy.undoRefusedNotCompleted;
+    case 'version-conflict':
+      return copy.undoRefusedStale;
+    case 'not-claimable-by-viewer':
+      return copy.undoRefusedLocked;
+    default:
+      return copy.undoRefusedUnknown;
+  }
+}
+
+/**
+ * What a completion confirm must ask about before it may proceed straight
+ * through.
+ *
+ * Reads the SAME two facts the documents panel renders — `state === 'ready'`
+ * from the current documents read, `*PrintedAt` from the parcel itself — so
+ * this can never disagree with what the packer sees on the open box. A
+ * document that is not `ready` (missing, or issued-but-not-printable) is
+ * never reported as "unprinted": there is nothing this bench could print for
+ * it, and naming it here would send the packer looking for a print button
+ * that does not exist.
+ */
+export interface BenchCompletionPrintGaps {
+  readonly invoiceUnprinted: boolean;
+  readonly labelUnprinted: boolean;
+  /** A gift order's priceless slip is ready and was never printed (#4369). */
+  readonly slipUnprinted: boolean;
+}
+
+export function completionPrintGaps(
+  parcel: BenchParcel,
+  documents: BenchDocuments | undefined
+): BenchCompletionPrintGaps {
+  const slipReady = documents?.slip?.state === 'ready';
+  return {
+    slipUnprinted: slipReady && (parcel.slipPrintedAt ?? null) === null,
+    // The card's own decision (#3647), so the confirm names an unprinted
+    // invoice exactly when the panel offers "Print invoice". A receipt has no
+    // print stamp, so it is never reported here as unprinted.
+    // A gift box carries the priceless slip INSTEAD of the invoice, so an unprinted
+    // invoice is never a gap there.
+    invoiceUnprinted:
+      !slipReady &&
+      documents !== undefined &&
+      describeBenchDocumentCard(documents).kind === 'invoice-ready' &&
+      parcel.invoicePrintedAt === null,
+    labelUnprinted: documents?.label.state === 'ready' && parcel.labelPrintedAt === null,
+  };
 }
 
 /**
@@ -208,5 +350,18 @@ export function describeInvoiceBlock(
   return resolveSalesDocumentReasonCopy(
     blockReason as Parameters<typeof resolveSalesDocumentReasonCopy>[0],
     unresolvedReason as Parameters<typeof resolveSalesDocumentReasonCopy>[1]
+  );
+}
+
+/**
+ * Who, if anyone, already knows this box went out without an invoice.
+ *
+ * Delegates for the same reason `describeInvoiceBlock` does — the rule is the
+ * sales-document vocabulary's, not the bench's, and a copy of it here would be
+ * a second answer the guarded one does not govern.
+ */
+export function describeInvoiceAbsenceAudience(blockReason: string | null): InvoiceAbsenceAudience {
+  return resolveInvoiceAbsenceAudience(
+    blockReason as Parameters<typeof resolveInvoiceAbsenceAudience>[0]
   );
 }

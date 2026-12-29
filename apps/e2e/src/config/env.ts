@@ -37,6 +37,16 @@ export interface E2eEnv {
   /** Password for `viewerUser`. Both must be set for the seeded path to engage. */
   viewerPass: string | null;
   /**
+   * Same seeded-account fallback as `viewerUser`, for a pre-existing `packer`
+   * account (#3342/#3343) — some stacks (e.g. a shared demo deployment) run
+   * with self-service registration disabled entirely (`403`), which
+   * `provisionPacker`'s register-then-approve flow cannot work around at all.
+   * Unset ⇒ falls back to registration, matching `viewerUser`'s contract.
+   */
+  packerUser: string | null;
+  /** Password for `packerUser`. Both must be set for the seeded path to engage. */
+  packerPass: string | null;
+  /**
    * Optional pinned order id for post-purchase segments (follow-up). Also the
    * shipping suite's order source (`apps/e2e/tests/shipping/**`) — when unset,
    * shipping specs fall back to the latest `ready` order on the stack (e.g.
@@ -158,9 +168,13 @@ export interface E2eEnv {
    */
   freshAllegroCategoryPath: string[];
   /**
-   * Optional InPost locker id override for label generation (S6). Used when the
-   * buyer-selected pickup point is unusable — Allegro-sandbox lockers are known
-   * not to exist in the InPost sandbox.
+   * InPost locker id used for label generation (S6), when the buyer-selected
+   * pickup point is unusable — Allegro-sandbox lockers are known not to exist
+   * in the InPost sandbox.
+   *
+   * Defaults to a real sandbox APM rather than to `null`, because unset meant
+   * every real-label spec skipped. Set `E2E_PACZKOMAT_ID=none` to get `null`
+   * back on a stack that genuinely has no usable locker.
    */
   paczkomatId: string | null;
   /** Directory holding the `resume` sentinel the manual checkpoints wait on. */
@@ -206,6 +220,40 @@ export interface E2eEnv {
    * variant on (mirrors the `E2E_TEST_RATE_LIMIT` opt-in precedent).
    */
   allowDestructivePrune: boolean;
+  /**
+   * Opt-in for the Subiekt GT suite (`tests/subiekt/**`).
+   *
+   * That suite triggers a real catalogue sweep against a live Subiekt GT
+   * through the bridge - a Windows-only dependency that no CI runner has, and
+   * one whose data is somebody's actual warehouse. It reads and never writes,
+   * but a full sweep on an unsuspecting stack is still load nobody asked for,
+   * so it is opt-in rather than skip-if-absent (`E2E_TEST_RATE_LIMIT`
+   * precedent). Set `E2E_TEST_SUBIEKT=true` to run it.
+   */
+  testSubiekt: boolean;
+  /**
+   * Opt-in for `tests/erli/` (#4456/#4493): publishes real offers to an Erli
+   * SANDBOX connection and waits for Erli's read-after-write lag (about twenty
+   * minutes) before reading the status back. Set `E2E_TEST_ERLI_LIVE=true`.
+   */
+  testErliLive: boolean;
+  /**
+   * The products that suite publishes (`E2E_ERLI_LIVE_PRODUCTS`), comma-
+   * separated `ol_product_x=<category>` entries. Each product must be unlisted
+   * on the Erli connection; `<category>` is the leaf picked in the editor,
+   * optionally preceded by ancestors (`Ładowarki samochodowe > Ładowarki USB`).
+   */
+  erliLiveProducts: readonly string[];
+  /**
+   * Direct Postgres connection string, used ONLY by `tests/sales-documents/`
+   * (#2563 M10) to seed rows for states no HTTP API can put the stack into on
+   * demand — a fabricated order in a country nobody has ordered from yet, in
+   * particular. Every other suite in this package reaches the stack through
+   * OL's own HTTP API by design — see the package doc comment — so this is a
+   * deliberate, narrow exception. Defaults to the plain `demo:up` Postgres
+   * (`localhost:5432`); override when a local stack remaps the host port.
+   */
+  databaseUrl: string;
 }
 
 const DEFAULTS = {
@@ -219,6 +267,7 @@ const DEFAULTS = {
   wcAdminUrl: 'http://localhost:8082/wp-admin',
   wcAdminUser: 'admin',
   wcAdminPass: 'admin123',
+  databaseUrl: 'postgres://postgres:postgres@localhost:5432/openlinker',
 } as const;
 
 function optional(value: string | undefined): string | null {
@@ -280,6 +329,8 @@ export function resolveEnv(): E2eEnv {
     adminPass: process.env.OL_ADMIN_PASS?.trim() || DEFAULTS.adminPass,
     viewerUser: optional(process.env.E2E_VIEWER_USER),
     viewerPass: optional(process.env.E2E_VIEWER_PASS),
+    packerUser: optional(process.env.E2E_PACKER_USER),
+    packerPass: optional(process.env.E2E_PACKER_PASS),
     orderId: orderId && orderId.length > 0 ? orderId : null,
     resumeFromOrder: optional(process.env.E2E_RESUME_FROM_ORDER),
     productSku: optional(process.env.E2E_PRODUCT_SKU),
@@ -299,7 +350,25 @@ export function resolveEnv(): E2eEnv {
       .split('|')
       .map((s) => s.trim())
       .filter((s) => s.length > 0),
-    paczkomatId: optional(process.env.E2E_PACZKOMAT_ID),
+    // Defaulted rather than left optional (#3365 audit). Unset, every spec that
+    // must buy a REAL label skipped - and because the ShipX sandbox enrolls no
+    // courier carrier, a locker is the only way to buy one at all. The single
+    // assertion that the marketplace relay fires without an operator click had
+    // therefore never executed on any run, while the project reported green.
+    // `BIK01M` is a real InPost-sandbox APM this suite has used successfully;
+    // a stack whose organization serves a different set overrides it.
+    //
+    // `none` is the SENTINEL for "this stack has no usable locker", and it
+    // exists because defaulting took that state away: `optional()` maps a blank
+    // value to `undefined`, so an operator clearing the variable to disable
+    // locker dispatch silently got `BIK01M` back. A stack that genuinely cannot
+    // buy a locker label has to be able to say so, and the skip it then
+    // produces is a true statement about the stack rather than the accident
+    // this default was added to remove.
+    paczkomatId:
+      optional(process.env.E2E_PACZKOMAT_ID)?.toLowerCase() === 'none'
+        ? null
+        : (optional(process.env.E2E_PACZKOMAT_ID) ?? 'BIK01M'),
     resumeDir: process.env.E2E_RESUME_DIR?.trim() || DEFAULTS.resumeDir,
     psWebserviceKey: optional(process.env.OL_PS_WEBSERVICE_KEY),
     psAdminUrl: optional(process.env.OL_PS_ADMIN_URL)
@@ -315,5 +384,12 @@ export function resolveEnv(): E2eEnv {
     testRateLimit: process.env.E2E_TEST_RATE_LIMIT?.trim() === 'true',
     testInpostWebhook: process.env.E2E_TEST_INPOST_WEBHOOK?.trim() === 'true',
     allowDestructivePrune: process.env.E2E_ALLOW_DESTRUCTIVE_PRUNE?.trim() === 'true',
+    testSubiekt: process.env.E2E_TEST_SUBIEKT?.trim() === 'true',
+    testErliLive: process.env.E2E_TEST_ERLI_LIVE?.trim() === 'true',
+    erliLiveProducts: (process.env.E2E_ERLI_LIVE_PRODUCTS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id !== ''),
+    databaseUrl: process.env.E2E_DATABASE_URL?.trim() || DEFAULTS.databaseUrl,
   };
 }

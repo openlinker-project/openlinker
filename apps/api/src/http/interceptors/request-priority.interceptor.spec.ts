@@ -18,10 +18,10 @@ import { defer, of } from 'rxjs';
 import { getCurrentPriority, getCurrentRateLimitSignal } from '@openlinker/shared/rate-limit';
 import { RequestPriorityInterceptor } from './request-priority.interceptor';
 
-function makeContext(request: { on?: jest.Mock }): ExecutionContext {
+function makeContext(response: { on?: jest.Mock; writableFinished?: boolean }): ExecutionContext {
   return {
     switchToHttp: () => ({
-      getRequest: () => request,
+      getResponse: () => response,
     }),
   } as unknown as ExecutionContext;
 }
@@ -50,10 +50,11 @@ describe('RequestPriorityInterceptor', () => {
     });
   });
 
-  it("bridges the request's close event to the signal carried in the context", (done) => {
+  it('aborts the signal when the client goes away before the response is finished', (done) => {
     const interceptor = new RequestPriorityInterceptor();
     let closeListener: (() => void) | undefined;
-    const request = {
+    const response = {
+      writableFinished: false,
       on: jest.fn((event: string, listener: () => void) => {
         if (event === 'close') closeListener = listener;
       }),
@@ -68,7 +69,7 @@ describe('RequestPriorityInterceptor', () => {
         }),
     };
 
-    interceptor.intercept(makeContext(request), next).subscribe(() => {
+    interceptor.intercept(makeContext(response), next).subscribe(() => {
       expect(observedSignal).toBeDefined();
       expect(observedSignal?.aborted).toBe(false);
       closeListener?.();
@@ -77,7 +78,33 @@ describe('RequestPriorityInterceptor', () => {
     });
   });
 
-  it('does not throw when the request has no on() method (non-HTTP transport)', (done) => {
+  it('does not abort when the response closes after it was finished (#3608)', (done) => {
+    const interceptor = new RequestPriorityInterceptor();
+    let closeListener: (() => void) | undefined;
+    const response = {
+      writableFinished: true,
+      on: jest.fn((event: string, listener: () => void) => {
+        if (event === 'close') closeListener = listener;
+      }),
+    };
+
+    let observedSignal: AbortSignal | undefined;
+    const next: CallHandler = {
+      handle: () =>
+        defer(() => {
+          observedSignal = getCurrentRateLimitSignal();
+          return of('ok');
+        }),
+    };
+
+    interceptor.intercept(makeContext(response), next).subscribe(() => {
+      closeListener?.();
+      expect(observedSignal?.aborted).toBe(false);
+      done();
+    });
+  });
+
+  it('does not throw when the response has no on() method (non-HTTP transport)', (done) => {
     const interceptor = new RequestPriorityInterceptor();
     const next: CallHandler = { handle: () => defer(() => of('ok')) };
 

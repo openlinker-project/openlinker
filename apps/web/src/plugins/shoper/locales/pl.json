@@ -1,0 +1,175 @@
+{
+  "plugin": {
+    "reauthAction": "Wklej nowy token",
+    "sectionTitle": "Webhooki i zamówienia",
+    "setupCard": {
+      "badge": "Token API",
+      "description": "Połącz sklep Shoper za pomocą jego tokenu API."
+    }
+  },
+  "shoperConnectionActions": {
+    "configure": "Skonfiguruj webhooki",
+    "configuring": "Konfigurowanie...",
+    "currentlyConfigured": "Obecnie skonfigurowane ✓",
+    "description": "Rejestruje webhook w Shoper, aby nowe i zmienione zamówienia oraz produkty od razu trafiały do OpenLinker. Wymaga adresu URL zwrotnego OL oraz włączonej możliwości Źródło zamówień lub Główny katalog produktów; uruchom ponownie po włączeniu jednej z nich.",
+    "endpoint": "Shoper wyśle zdarzenia na",
+    "missingCallback": "Brakuje adresu URL zwrotnego OL, więc webhooków nie da się jeszcze skonfigurować.",
+    "reconfigure": "Skonfiguruj ponownie",
+    "title": "Skonfiguruj webhooki",
+    "toast": {
+      "configured": {
+        "description": "Shoper będzie teraz powiadamiać OpenLinker o utworzeniu lub zmianie zamówienia albo produktu.",
+        "title": "Webhooki skonfigurowane"
+      },
+      "failed": {
+        "goToField": "Przejdź do pola",
+        "missingCallback": "W połączeniu nie ma zapisanego adresu URL zwrotnego OL. Uzupełnij go w ustawieniach połączenia i zapisz zmiany.",
+        "notAccepted": "Shoper nie przyjął rejestracji webhooka.",
+        "title": "Nie udało się zarejestrować webhooka"
+      }
+    }
+  },
+  "shoperConnectionConfig": {
+    "positiveInteger": {
+      "shoperCancelledStatusId": "ID statusu anulowania musi być dodatnią liczbą całkowitą.",
+      "shoperDispatchedStatusId": "ID statusu wysłania musi być dodatnią liczbą całkowitą.",
+      "shoperInProgressStatusId": "ID statusu w realizacji musi być dodatnią liczbą całkowitą.",
+      "shoperParcelShippingId": "ID metody dostawy dla przesyłek musi być dodatnią liczbą całkowitą.",
+      "shoperPaymentId": "ID metody płatności musi być dodatnią liczbą całkowitą.",
+      "shoperShippingId": "ID metody dostawy musi być dodatnią liczbą całkowitą.",
+      "shoperStatusId": "ID statusu zamówienia musi być dodatnią liczbą całkowitą."
+    }
+  },
+  "shoperCredentialsPanel": {
+    "blank": "Token nie może składać się z samych spacji.",
+    "cancel": "Anuluj",
+    "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
+    "done": "Token wymieniony przed chwilą. Połączenie znów jest aktywne.",
+    "doneReplaced": "Token wymieniony przed chwilą.",
+    "doneStill": "Token zapisany, ale połączenie nadal czeka na ponowne logowanie.",
+    "env": "Token jest ustawiony w zmiennej środowiskowej serwera. Wymienia go administrator serwera, a potem ponownie uruchamia API.",
+    "envValue": "Ustawiony na serwerze",
+    "errBody": "Serwer odrzucił wartość. Sprawdź, czy wkleiłeś cały token, i spróbuj ponownie.",
+    "errTitle": "Nie udało się zapisać tokenu",
+    "hideAria": "Ukryj token",
+    "hint": "Zapisujemy tylko token. Pozostałe ustawienia się nie zmieniają.",
+    "how": "Gdzie znajdę token?",
+    "howSteps": {
+      "step1": "W panelu administracyjnym Shoper otwórz Integracje, a potem Dodaj integrację.",
+      "step2": "Nadaj dostęp do produktów, wariantów, stanów, kategorii, stawek VAT, magazynów, zamówień, przesyłek, statusów, klientów, webhooków, dostaw i płatności.",
+      "step3": "Skopiuj token API i wklej go powyżej. Stary token możesz potem usunąć w Shoper."
+    },
+    "label": "Token API",
+    "newLabel": "Nowy token API",
+    "notes": {
+      "missing": "To połączenie nie ma tokenu. Wpisz go, aby móc je włączyć.",
+      "rejected": "Shoper odrzucił zapisany token. Wymień go, aby wznowić synchronizację."
+    },
+    "placeholder": "Wklej token wydany w panelu Shoper",
+    "rotate": "Wymień token",
+    "save": "Zapisz token",
+    "saving": "Zapisywanie...",
+    "showAria": "Pokaż token",
+    "toast": {
+      "description": "Shoper będzie używać nowego tokenu od najbliższej synchronizacji.",
+      "title": "Token API zapisany"
+    }
+  },
+  "shoperOrderDefaultsSection": {
+    "description": "Shoper wymaga tych wartości przy każdym zamówieniu, które OpenLinker tworzy w sklepie. Używamy ich, gdy zamówienie nie ma własnego mapowania.",
+    "fields": {
+      "shoperCancelledStatusId": {
+        "description": "Status, który otrzymuje zamówienie, gdy OpenLinker anuluje je w sklepie. Brak ustawienia: pierwszy aktywny status typu anulowanie.",
+        "label": "Status anulowanych zamówień"
+      },
+      "shoperInProgressStatusId": {
+        "description": "Status, który otrzymuje zamówienie, gdy OpenLinker zgłasza, że jest w realizacji. Brak ustawienia: pierwszy aktywny status w realizacji.",
+        "label": "Status zamówień w realizacji"
+      },
+      "shoperParcelShippingId": {
+        "description": "Używana dla paczki, gdy OpenLinker oznacza zamówienie jako wysłane. Najpierw próbowana jest metoda dostawy z zamówienia. Jeśli Shoper ją odrzuci (dzieje się tak w przypadku niektórych metod zintegrowanych z przewoźnikiem, np. InPost lub DPD), używana jest ta metoda, więc wybierz zwykłą. Brak ustawienia: pierwsza zwykła metoda w sklepie.",
+        "label": "Metoda dostawy dla przesyłek"
+      },
+      "shoperPaymentId": {
+        "description": "Shoper wymaga metody płatności, a OpenLinker nie ma mapowania płatności, więc ta metoda jest używana dla każdego zamówienia.",
+        "label": "Domyślna metoda płatności"
+      },
+      "shoperShippingId": {
+        "description": "Używana, gdy metoda dostawy zamówienia nie ma mapowania. Shoper wymaga jej do utworzenia zamówienia.",
+        "label": "Domyślna metoda dostawy"
+      },
+      "shoperStatusId": {
+        "description": "Używany, gdy status zamówienia nie ma mapowania. Wybierz status, od którego mają zaczynać nowe zamówienia.",
+        "label": "Domyślny status zamówienia"
+      }
+    },
+    "groups": {
+      "newOrders": "Nowe zamówienia",
+      "shipping": "Wysyłka i zmiana statusu"
+    },
+    "lists": {
+      "failed": {
+        "body": "Pola pokazują zapisane wartości i nie da się ich zmienić, dopóki listy się nie wczytają.",
+        "title": "Nie udało się pobrać list ze sklepu Shoper"
+      },
+      "json": {
+        "body": "Popraw składnię w sekcji Zaawansowane. Do tego czasu nie wiemy, które wartości są zapisane.",
+        "title": "Pola są zablokowane przez błąd w konfiguracji JSON"
+      },
+      "loaded": "Listy metod i statusów pobraliśmy ze sklepu.",
+      "loading": "Pobieramy metody dostawy, płatności i statusy ze sklepu Shoper.",
+      "refresh": "Odśwież listy",
+      "retry": "Spróbuj ponownie"
+    },
+    "needsAttention": "Wymaga uwagi",
+    "notReceivingOrders": {
+      "action": "Włącz rolę w przeglądzie połączenia",
+      "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy włączona jest rola Odbiorca zamówień.",
+      "title": "Ten sklep nie przyjmuje zamówień z innych kanałów"
+    },
+    "notSet": "Nie ustawiono",
+    "storedId": "Zapisane ID {id} (brak na liście sklepu)",
+    "summary": "Ustawione {n} z {total}",
+    "title": "Domyślne ustawienia zamówień"
+  },
+  "shoperSetupRoute": {
+    "crumb": "Połącz Shoper"
+  },
+  "shoperShippingNoticeEffect": {
+    "change": "Zmień",
+    "defaultStatus": "przesyłka wysłana (ustawia Shoper)",
+    "failed": "Nie udało się wczytać statusów sklepu.",
+    "forwardOnly": "Zamówienia, które w sklepie są już dalej (np. „zrealizowane”), zostaną bez zmian.",
+    "pickLabel": "Na jaki status zmienić zamówienie w Shoperze",
+    "status": "status „{status}”",
+    "storedId": "status nr {id}"
+  },
+  "shoperStructuredSection": {
+    "callbackUrl": {
+      "copyEndpoint": "Kopiuj adres webhooka",
+      "description": "Adres API OpenLinker dostępny z internetu, np. https://api.twoja-domena.pl. To nie jest adres, który widzisz w pasku przeglądarki. Bez niego nie skonfigurujesz webhooków.",
+      "endpoint": "Shoper wyśle zdarzenia na",
+      "endpointNone": "Uzupełnij adres, aby zobaczyć pełny adres webhooka.",
+      "fieldLabel": "Adres API OpenLinker",
+      "foldDescription": "Wstępnie wypełniony adresem API tej aplikacji i zapisywany razem z tym formularzem. Zmień go tylko wtedy, gdy Shoper ma wysyłać zdarzenia na inny adres API.",
+      "label": "Adres URL zwrotny OL",
+      "needsAttention": "Wymaga uwagi",
+      "notes": {
+        "app": "To adres aplikacji w przeglądarce. Shoper musi wysyłać zdarzenia do API, np. {api}.",
+        "empty": "Pusty adres usunie klucz z konfiguracji, a konfiguracja webhooków przestanie działać.",
+        "saved": "Zapisany w połączeniu.",
+        "seeded": "Domyślny adres API tej aplikacji. Zapiszemy go razem z formularzem.",
+        "unsaved": "Niezapisana zmiana. Zapisz formularz, aby ją zachować."
+      },
+      "unsaved": "niezapisany"
+    },
+    "noWebhookCapability": {
+      "body": "Webhooki dostarczają zamówienia, gdy w tym połączeniu włączono Źródło zamówień, a zmiany produktów, gdy włączono Główny katalog produktów. Najpierw włącz jedną z tych możliwości, a potem skonfiguruj webhooki.",
+      "title": "Nic tutaj nie korzysta z webhooków"
+    },
+    "webhooksBadge": {
+      "off": "Webhooki wyłączone",
+      "on": "Webhooki działają"
+    }
+  }
+}

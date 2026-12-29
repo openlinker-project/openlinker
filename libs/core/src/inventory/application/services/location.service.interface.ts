@@ -11,6 +11,7 @@
 import type { InventoryLocation } from '../../domain/entities/inventory-location.entity';
 import type { LocationBootstrapResult } from '../../domain/types/location-bootstrap.types';
 import type {
+  ResolveMasterLocationInput,
   CreateInventoryLocationInput,
   UpdateInventoryLocationInput,
   InventoryLocationFilters,
@@ -36,8 +37,37 @@ export interface ILocationService {
     input: UpdateInventoryLocationInput
   ): Promise<InventoryLocation>;
 
+  /**
+   * The OL location standing for one of a master's own locations, provisioned
+   * on first sight (ADR-058 decision 1; the multi-location master sync).
+   *
+   * Matched by `(ownerConnectionId = connection, externalRef = the master's
+   * id)`, so a rename or any other operator edit survives every later sync -
+   * only a MISSING row is created, never an existing one rewritten. The
+   * provisioned row is an ordinary warehouse the operator may retire, move or
+   * delete; it is never a stand-in for "the master did not say where".
+   *
+   * @param input.platformType - namespaces the generated code (`SHOPIFY-123`)
+   */
+  resolveMasterLocation(input: ResolveMasterLocationInput): Promise<InventoryLocation>;
+
   /** @returns the location, or `null` when no row carries that id */
   getLocation(id: string): Promise<InventoryLocation | null>;
+
+  /**
+   * Batched by-id read — ONE query for a page of ids (#3426).
+   *
+   * The seam a SIBLING CONTEXT resolves location names through. `fulfillment`
+   * is a registered zero-sibling-edge leaf (ADR-053) and may not read
+   * `inventory` at all, so the Assign Packing Work board composes this join in
+   * `apps/api` — and a cross-context caller reaches an `I*Service`, never a
+   * `*RepositoryPort`. Hence a pass-through method rather than letting that
+   * caller take `LOCATION_REPOSITORY_TOKEN`.
+   *
+   * An id with no row is ABSENT from the result rather than present as a
+   * `null` hole; callers key a `Map` off it.
+   */
+  getLocationsByIds(ids: readonly string[]): Promise<InventoryLocation[]>;
 
   listLocations(
     filters: InventoryLocationFilters,

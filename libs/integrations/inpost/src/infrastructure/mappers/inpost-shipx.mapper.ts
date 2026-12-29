@@ -19,12 +19,15 @@ import type {
   ShipmentInsuredValue,
   ShipmentStatus,
   ShipmentAddress,
+  TrackingException,
   TrackingSnapshot,
   PickupPoint,
   PickupPointAddress,
   PickupPointStatus,
   PickupPointType,
   FindPickupPointsQuery,
+  BookPickupInput,
+  PickupBookingSnapshot,
 } from '@openlinker/core/shipping';
 import { PICKUP_POINT_STATUS, PICKUP_POINT_TYPE } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig, InpostSenderContact } from '../../domain/types/inpost-config.types';
@@ -33,6 +36,9 @@ import type {
   ShipXCod,
   ShipXInsurance,
   ShipXCreateShipmentRequest,
+  ShipXCreateDispatchOrderRequest,
+  ShipXDispatchOrder,
+  ShipXDispatchOrderStatus,
   ShipXPeer,
   ShipXPoint,
   ShipXShipment,
@@ -110,6 +116,19 @@ const SHIPX_STATUS_TO_OL: Readonly<Record<string, ShipmentStatus>> = {
   stack_parcel_in_box_machine_pickup_time_expired: 'failed',
 };
 
+/** ShipX statuses that say more than their bucket does (#4517). */
+const SHIPX_STATUS_TO_EXCEPTION: Readonly<Record<string, TrackingException>> = {
+  returned_to_sender: 'returned',
+  delay_in_delivery: 'delivery-problem',
+  rejected_by_receiver: 'delivery-problem',
+  undelivered: 'delivery-problem',
+  undelivered_wrong_address: 'delivery-problem',
+  undelivered_cod_cash_receiver: 'delivery-problem',
+  pickup_time_expired: 'delivery-problem',
+  stack_parcel_pickup_time_expired: 'delivery-problem',
+  stack_parcel_in_box_machine_pickup_time_expired: 'delivery-problem',
+};
+
 /** Maps a raw ShipX status to an OL bucket; `null` for unknown codes. */
 export function mapShipXStatus(raw: string): ShipmentStatus | null {
   return SHIPX_STATUS_TO_OL[raw] ?? null;
@@ -143,6 +162,9 @@ export function buildCreateShipmentRequest(
     );
   }
 
+  if (cmd.direction === 'return') {
+    return buildReturnLockerRequest(cmd, config);
+  }
   if (cmd.shippingMethod === 'paczkomat') {
     return buildLockerRequest(cmd, sender);
   }
@@ -162,6 +184,7 @@ export function toGenerateLabelResult(shipment: ShipXShipment): GenerateLabelRes
     providerShipmentId: String(shipment.id),
     trackingNumber: shipment.tracking_number,
     labelPdfRef: `shipx:label:${shipment.id}`,
+    ...(shipment.service ? { serviceCode: shipment.service } : {}),
   };
 }
 
@@ -187,6 +210,7 @@ export function toTrackingSnapshot(
     providerStatus,
     carrier: 'inpost',
     ...(trackingNumber ? { trackingNumber } : {}),
+    ...(SHIPX_STATUS_TO_EXCEPTION[providerStatus] ? { exception: SHIPX_STATUS_TO_EXCEPTION[providerStatus] } : {}),
   };
 }
 
@@ -328,10 +352,42 @@ function buildLockerRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): ShipX
   if (cmd.cod) {
     request.cod = toShipXCod(cmd.cod);
   }
-  if (cmd.insuredValue) {
-    request.insurance = toShipXInsurance(cmd.insuredValue);
+  const insured = declaredValue(cmd);
+  if (insured) {
+    request.insurance = toShipXInsurance(insured);
   }
   return request;
+}
+
+/**
+ * A return label (#4624 E5): the buyer drops the parcel at any locker and it
+ * arrives at the merchant's receiving locker. The parties swap - the command's
+ * recipient is the buyer, the connection's sender contact is the destination.
+ */
+function buildReturnLockerRequest(cmd: GenerateLabelCommand, config: InpostConnectionConfig): ShipXCreateShipmentRequest {
+  if (!cmd.paczkomatId) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-paczkomat-id',
+      "the merchant's receiving locker is required for a return label",
+    );
+  }
+  if (!cmd.parcel.template) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-parcel-template',
+      'parcel.template (locker size) is required for a return label',
+    );
+  }
+  const merchant = config.senderAddress;
+  return {
+    sender: toReceiverPeer(cmd, true),
+    receiver: { company_name: merchant.name, email: merchant.email, phone: merchant.phone },
+    parcels: { template: cmd.parcel.template },
+    service: 'inpost_locker_standard',
+    reference: cmd.shipmentId,
+    custom_attributes: { sending_method: 'parcel_locker', target_point: cmd.paczkomatId },
+  };
 }
 
 function buildCourierRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): ShipXCreateShipmentRequest {
@@ -372,8 +428,9 @@ function buildCourierRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): Ship
   if (cmd.cod) {
     request.cod = toShipXCod(cmd.cod);
   }
-  if (cmd.insuredValue) {
-    request.insurance = toShipXInsurance(cmd.insuredValue);
+  const insured = declaredValue(cmd);
+  if (insured) {
+    request.insurance = toShipXInsurance(insured);
   }
   return request;
 }
@@ -413,6 +470,18 @@ function toShipXCod(cod: ShipmentCod): ShipXCod {
  * number, so it is parsed here after validation. A malformed amount or an
  * unsupported currency is a preflight rejection.
  */
+/**
+ * What the parcel is insured for: the value the operator entered, otherwise the
+ * order value. The order value is a default, so a currency ShipX cannot insure
+ * drops it instead of refusing a label nobody asked to insure.
+ */
+function declaredValue(cmd: GenerateLabelCommand): ShipmentInsuredValue | undefined {
+  if (cmd.insuredValue) return cmd.insuredValue;
+  const order = cmd.orderValue;
+  if (!order || !(Number(order.amount) > 0)) return undefined;
+  return SHIPX_INSURANCE_CURRENCIES.includes(order.currency) ? order : undefined;
+}
+
 function toShipXInsurance(insured: ShipmentInsuredValue): ShipXInsurance {
   // Deliberate decimal-string -> JSON-number boundary (see toShipXCod). Safe for
   // 2-decimal PLN values, which round-trip cleanly through IEEE-754.
@@ -486,4 +555,85 @@ function mapPickupPointStatus(raw?: string): PickupPointStatus {
   return normalized.includes('operating') && !normalized.includes('non')
     ? PICKUP_POINT_STATUS.Active
     : PICKUP_POINT_STATUS.TemporarilyUnavailable;
+}
+
+/**
+ * `POST /v1/organizations/{org}/dispatch_orders` body (#831). The courier comes
+ * to the connection's sender address. `input.window` is never sent: ShipX has
+ * no date or time field, InPost assigns the visit. The OL pickup id goes in
+ * `comment`, the only free field, so a duplicate can be recognised in the panel.
+ */
+/** ShipX documents no length for `comment`; a short limit keeps the reference legible. */
+const DISPATCH_COMMENT_MAX = 200;
+
+export function buildDispatchOrderRequest(
+  input: BookPickupInput,
+  config: InpostConnectionConfig,
+): ShipXCreateDispatchOrderRequest {
+  if (input.providerShipmentIds.length === 0) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.empty-pickup-batch',
+      'An InPost courier pickup needs at least one shipment',
+    );
+  }
+  const sender = config.senderAddress;
+  const name = sender.name?.trim();
+  if (!name) {
+    // ShipX requires `name` for the dispatch point; the connection config makes it optional.
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-sender-name',
+      'InPost needs a sender name to order a courier. Set it in the InPost connection settings.',
+    );
+  }
+  return {
+    shipments: [...input.providerShipmentIds],
+    // The courier reads the comment; ours stays after the operator's note, which ShipX caps.
+    comment: [input.contact?.note?.trim(), `OpenLinker ${input.reference}`]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, DISPATCH_COMMENT_MAX),
+    name,
+    phone: input.contact?.phone?.trim() || sender.phone,
+    email: sender.email,
+    address: toShipXAddress(sender.address),
+  };
+}
+
+const DISPATCH_ORDER_STATUS_MAP: Record<ShipXDispatchOrderStatus, PickupBookingSnapshot['status']> = {
+  new: 'requested',
+  sent: 'requested',
+  accepted: 'confirmed',
+  done: 'confirmed',
+  rejected: 'refused',
+  canceled: 'cancelled',
+};
+
+/** Returns null for a status this build does not know; the caller logs and treats it as still pending. */
+export function mapDispatchOrderStatus(raw: string): PickupBookingSnapshot['status'] | null {
+  return Object.prototype.hasOwnProperty.call(DISPATCH_ORDER_STATUS_MAP, raw)
+    ? DISPATCH_ORDER_STATUS_MAP[raw as ShipXDispatchOrderStatus]
+    : null;
+}
+
+export function toPickupBookingSnapshot(
+  order: ShipXDispatchOrder,
+  status: PickupBookingSnapshot['status'],
+): PickupBookingSnapshot {
+  return {
+    status,
+    ref: { commandId: null, pickupId: String(order.id) },
+    // `external_id` is the order number InPost shows; it arrives after ShipX processed the order.
+    carrierPickupReference:
+      order.external_id === undefined || order.external_id === null ? null : String(order.external_id),
+    window: null,
+    refusalReason: status === 'refused' ? dispatchOrderRefusalReason(order) : null,
+  };
+}
+
+function dispatchOrderRefusalReason(order: ShipXDispatchOrder): string {
+  const errors = order.errors;
+  if (typeof errors?.details === 'string' && errors.details.trim()) return errors.details;
+  return errors?.message ?? errors?.error ?? 'InPost rejected the courier pickup';
 }

@@ -169,9 +169,14 @@ const ALLOW_LIST = new Map([
   ],
 
   // apps + worker → sync.SyncJobRepositoryPort — rewire via ISyncJobsService
-  ['apps/api/src/integrations/http/connection.controller.ts', new Set(['SyncJobRepositoryPort'])],
+  // (#3179 moved the connection diagnostics fan-out off the controller and into
+  // ConnectionDiagnosticsService, so the coupling moved with it.)
   [
-    'apps/api/src/integrations/http/connection.controller.spec.ts',
+    'apps/api/src/integrations/application/services/connection-diagnostics.service.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  [
+    'apps/api/src/integrations/application/services/connection-diagnostics.service.spec.ts',
     new Set(['SyncJobRepositoryPort']),
   ],
   ['apps/api/src/sync/http/sync.controller.ts', new Set(['SyncJobRepositoryPort'])],
@@ -182,9 +187,20 @@ const ALLOW_LIST = new Map([
     new Set(['SyncJobRepositoryPort']),
   ],
   ['apps/worker/src/sync/sync-job.runner.ts', new Set(['SyncJobRepositoryPort'])],
+  // #3986: the webhook drain claims queued peer jobs through the same port the runner uses.
+  ['apps/worker/src/sync/handlers/master-product-sync.handler.ts', new Set(['SyncJobRepositoryPort'])],
+  [
+    'apps/worker/src/sync/handlers/__tests__/master-product-sync.handler.spec.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  ['apps/worker/test/integration/hook-sync-scope-claim.int-spec.ts', new Set(['SyncJobRepositoryPort'])],
   ['apps/worker/src/sync/__tests__/sync-job.runner.spec.ts', new Set(['SyncJobRepositoryPort'])],
   [
     'apps/worker/test/integration/allegro-offer-quantity-update-e2e.int-spec.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  [
+    'apps/worker/test/integration/inventory-propagate-offer-key-e2e.int-spec.ts',
     new Set(['SyncJobRepositoryPort']),
   ],
   [
@@ -305,19 +321,11 @@ const ALLOW_LIST = new Map([
 
   // apps → webhooks.WebhookDeliveryRepositoryPort — rewire via IWebhooksService
   //
-  // `webhook-to-job.handler.ts` was deleted by #2280 (routing moved to ingress).
-  // Its coupling transferred verbatim to the one-shot upgrade drain that
-  // replaced it — same repository, same `upsert` call, and the file is itself
-  // scheduled for deletion a release later, so it inherits the entry rather
-  // than justifying a new service seam.
-  [
-    'apps/api/src/webhooks/application/handlers/legacy-inbound-webhook-drain.ts',
-    new Set(['WebhookDeliveryRepositoryPort']),
-  ],
-  [
-    'apps/api/src/webhooks/application/handlers/legacy-inbound-webhook-drain.spec.ts',
-    new Set(['WebhookDeliveryRepositoryPort']),
-  ],
+  // `webhook-to-job.handler.ts` was deleted by #2280 (routing moved to ingress)
+  // and its coupling transferred to the one-shot upgrade drain that replaced
+  // it. #2300 deleted that drain too, so both of those rows are gone — the
+  // remaining pair below is the delivery-query read surface, which is a real
+  // rewire target rather than a scheduled deletion.
   [
     'apps/api/src/webhooks/application/services/webhook-delivery-query.service.ts',
     new Set(['WebhookDeliveryRepositoryPort']),
@@ -429,6 +437,46 @@ const ALLOW_LIST = new Map([
     new Set(['CustomerProjectionRepositoryPort']),
   ],
 
+  // #2944 — ONE int-spec asserts, for all five split reads, that `countMany`
+  // and `findManyRows` describe the same set as `findMany`. It reaches the
+  // repository ports on purpose: the claim IS about repository behaviour under
+  // real SQL, so unlike the rewire debt below this entry has no rewire target
+  // and must NOT be dropped when #722 lands.
+  // #4289: the retention int-spec asserts on stored rows (erase survives
+  // re-ingestion), so it reads the order repository port directly. Permanent.
+  [
+    'apps/api/test/integration/buyer-data-retention.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/paginated-total-split.int-spec.ts',
+    new Set([
+      'OrderRecordRepositoryPort',
+      'CustomerProjectionRepositoryPort',
+      'ProductRepositoryPort',
+      'ProductVariantRepositoryPort',
+      'OfferMappingRepositoryPort',
+    ]),
+  ],
+
+  // The release-center persistence int-spec (#4141) proves partial-index
+  // ON CONFLICT predicates, the cursor row comparison and the per-user row
+  // limit under concurrency, all repository SQL. Like the entry above it has
+  // no rewire target and must NOT be dropped when #722 lands.
+  [
+    'apps/api/test/integration/release-center-persistence.int-spec.ts',
+    new Set(['ReleaseCursorRepositoryPort', 'ReleaseItemStateRepositoryPort']),
+  ],
+
+  // The dead failed-creation guard is a SQL predicate over a LEFT join, so the
+  // int-spec must drive the repository against real Postgres - a service-level
+  // read would not exercise the negated-NULL case it exists to pin. Like the
+  // #2944 row above, it has no rewire target and must NOT be dropped with #722.
+  [
+    'apps/api/test/integration/offer-dead-failed-creation.int-spec.ts',
+    new Set(['OfferMappingRepositoryPort']),
+  ],
+
   // apps → orders.OrderRecordRepositoryPort — rewire via IOrdersService
   ['apps/api/src/orders/http/orders.controller.ts', new Set(['OrderRecordRepositoryPort'])],
   ['apps/api/src/orders/http/orders.controller.spec.ts', new Set(['OrderRecordRepositoryPort'])],
@@ -438,6 +486,27 @@ const ALLOW_LIST = new Map([
   ],
   [
     'apps/api/test/integration/order-health-summary.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  // #4440 - the payment-state filter is a jsonb + `paymentMethod` SQL predicate
+  // only the repository reaches. Like the #2944 row, no rewire target: must
+  // NOT be swept when #722 lands.
+  [
+    'apps/api/test/integration/orders/order-payment-status-filter.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  // #2703/#2704 — asserts the real raw-SQL UPDATE and the `COALESCE ... NOT IN`
+  // filter arm against Postgres, which only the repository reaches.
+  [
+    'apps/api/test/integration/order-destination-routing-block.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  // #3527/#3528 — trigram search + diacritic folding + the tracking-number OR
+  // arm are claims about the repository's real SQL predicate, not about
+  // anything IOrderRecordService exposes distinctly. Like the #2944 row above,
+  // this has no rewire target and must NOT be swept when #722 lands.
+  [
+    'apps/api/test/integration/order-search-text.int-spec.ts',
     new Set(['OrderRecordRepositoryPort']),
   ],
   [
@@ -469,6 +538,14 @@ const ALLOW_LIST = new Map([
     new Set(['OrderRecordRepositoryPort']),
   ],
   [
+    'apps/api/test/integration/orders/tax-coverage-net-excluded.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/analytics/tax-inclusion-setting.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
     'apps/api/test/integration/find-recently-listed-variant-ids.int-spec.ts',
     new Set(['OfferMappingRepositoryPort', 'ShopProductMappingRepositoryPort']),
   ],
@@ -489,6 +566,17 @@ const ALLOW_LIST = new Map([
   [
     'apps/api/test/integration/erli/erli-offers-vertical-slice.int-spec.ts',
     new Set(['OfferStatusSnapshotRepositoryPort']),
+  ],
+
+  // apps → listings.PriceChangeEpisodeRepositoryPort (#3142, ADR-072) — the vertical
+  // slice asserts the episode-pattern conflict-arm write (`upsertOpen`'s
+  // `ON CONFLICT DO UPDATE` against the partial `UQ_price_change_episodes_open`
+  // index) and the reopen-vs-rival-episode race, both of which only the repository
+  // can drive against a real Postgres. Rewire via a read/application service once
+  // #3162's `PriceChangesService` lands (#722).
+  [
+    'apps/api/test/integration/listings-price-change-episode.int-spec.ts',
+    new Set(['PriceChangeEpisodeRepositoryPort']),
   ],
 
   // apps → webhooks.WebhookDeliveryRepositoryPort (#1916) - the status

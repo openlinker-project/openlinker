@@ -1,0 +1,945 @@
+{
+  "brokeredCarrier": {
+    "via": "{carrier} via {connection}"
+  },
+  "cancelError": {
+    "carrierRefused": {
+      "message": "The carrier no longer allows this shipment to be cancelled, usually because the parcel is already confirmed. Cancel the parcel in the carrier's panel or through the carrier's customer service.",
+      "title": "The carrier did not cancel this shipment"
+    },
+    "failed": {
+      "message": "The cancellation may not have reached the carrier. Check the shipment status before you try again.",
+      "title": "Could not cancel the shipment"
+    },
+    "noLongerActive": {
+      "message": "The shipment is already finished or cancelled. Close this window to see its current status.",
+      "title": "This shipment can no longer be cancelled"
+    },
+    "notSupported": {
+      "message": "OpenLinker cannot cancel shipments for this carrier. Cancel the parcel in the carrier's panel.",
+      "title": "This carrier does not support cancelling"
+    }
+  },
+  "cancelShipment": {
+    "alsoOutstanding": "This shipment was already marked as dispatched, so the sales channel has been told the parcel is on its way. OpenLinker cannot take that back for you - tell the channel yourself after cancelling.",
+    "effect": "The label will be voided with {carrier}. This cannot be undone - to ship this order again you'll need to generate a new label."
+  },
+  "courierHandover": {
+    "atDoor": {
+      "label": "Courier today"
+    },
+    "carrierUnknown": "Carrier not known yet",
+    "done": {
+      "badge": "Handed over",
+      "badgeNothing": "Not handed over",
+      "count": {
+        "one": "Handed over {n} parcel at {time}.",
+        "other": "Handed over {n} parcels at {time}."
+      },
+      "download": "Download protocol",
+      "downloadDay": "Protocol for {day}",
+      "downloading": "Downloading...",
+      "noProtocol": "This carrier issues no protocol for these parcels.",
+      "nothing": "None of the selected parcels was handed over.",
+      "outcome": {
+        "already-handed-over": "already handed over: {n}",
+        "not-eligible": "no label or cancelled: {n}",
+        "not-found": "not found: {n}",
+        "other-connection": "from another carrier account: {n}"
+      },
+      "skipped": "Some selected parcels were skipped:"
+    },
+    "dropOff": {
+      "listTitle": "Parcels to drop off",
+      "open": "Mark as sent",
+      "openCount": "Mark as sent ({n})",
+      "text": {
+        "few": "You put {n} parcels in a locker yourself. No courier comes for them.",
+        "many": "You put {n} parcels in a locker yourself. No courier comes for them.",
+        "one": "You put {n} parcel in a locker yourself. No courier comes for it.",
+        "other": "You put {n} parcels in a locker yourself. No courier comes for them."
+      },
+      "title": "You drop these off at a locker"
+    },
+    "dropOffPanel": {
+      "description": "Every parcel is ticked. Untick the ones not yet in the locker.",
+      "submit": {
+        "few": "Mark {n} parcels as sent",
+        "many": "Mark {n} parcels as sent",
+        "one": "Mark {n} parcel as sent",
+        "other": "Mark {n} parcels as sent"
+      },
+      "title": "Dropped off at the locker",
+      "warning": "We will tell the sales channels the parcels were sent. You cannot undo this."
+    },
+    "emptyAction": "Go to orders",
+    "emptyMessage": "A parcel shows up here once you generate a courier label for it.",
+    "emptyTitle": "Nothing waits for the courier",
+    "failedTitle": "Unable to hand the parcels over",
+    "handover": {
+      "allDone": "Every parcel from this card is handed over.",
+      "none": "Nothing is waiting to be handed over.",
+      "open": "Hand over to the courier",
+      "openCount": "Hand over to the courier ({n})",
+      "waiting": {
+        "few": "{n} parcels wait for the courier.",
+        "many": "{n} parcels wait for the courier.",
+        "one": "{n} parcel waits for the courier.",
+        "other": "{n} parcels wait for the courier."
+      }
+    },
+    "loadError": "Unable to load parcels",
+    "manifest": {
+      "age": "Waiting",
+      "ageDays": {
+        "few": "{n} days",
+        "many": "{n} days",
+        "one": "{n} day",
+        "other": "{n} days"
+      },
+      "ageShort": "{n} d",
+      "ageToday": "today",
+      "ageYesterday": "since yesterday",
+      "cod": "Cash on delivery",
+      "copyWaybill": "Copy tracking number",
+      "gabaryt": "size {size}",
+      "groupCovered": "In the pickup {when} ({n})",
+      "groupUncovered": "Without a pickup ({n})",
+      "labelFrom": "Label from {date}",
+      "noCod": "no cash on delivery",
+      "noCodAll": "no cash on delivery",
+      "noWaybill": "no tracking number",
+      "noWeight": "no weight",
+      "oldest": {
+        "one": "Oldest waits {n} day",
+        "other": "Oldest waits {n} days"
+      },
+      "order": "Order",
+      "parcels": {
+        "one": "{n} parcel",
+        "other": "{n} parcels"
+      },
+      "printLabel": "Print label",
+      "rejected": "The carrier refused this parcel",
+      "rejectedCode": "Error code: {code}",
+      "selectAll": "Select all",
+      "title": "Parcels",
+      "total": "Total {parcels}",
+      "track": "Track",
+      "unweighed": "{n} without weight",
+      "waybill": "Tracking number",
+      "weight": "Weight"
+    },
+    "panel": {
+      "cancel": "Cancel",
+      "clearAll": "Untick all",
+      "description": "Every parcel is ticked. Untick the ones the courier does not take.",
+      "selectAll": "Tick all ({n})",
+      "submit": {
+        "few": "Hand over {n} parcels",
+        "many": "Hand over {n} parcels",
+        "one": "Hand over {n} parcel",
+        "other": "Hand over {n} parcels"
+      },
+      "submitNone": "Tick the parcels",
+      "submitProtocol": {
+        "few": "Hand over {n} parcels and get the protocol",
+        "many": "Hand over {n} parcels and get the protocol",
+        "one": "Hand over {n} parcel and get the protocol",
+        "other": "Hand over {n} parcels and get the protocol"
+      },
+      "tally": "{n} of {of} parcels",
+      "title": "Hand over to the courier",
+      "warning": "After the handover we tell the sales channels the parcels were sent. You cannot undo this."
+    },
+    "parcelLabel": "Parcel {order}",
+    "pickup": {
+      "action": {
+        "abandon": "Drop the booking",
+        "cancel": "Cancel the pickup",
+        "missed": "The courier did not come",
+        "rebook": "Book again",
+        "rebookWithout": "Book without them ({n})",
+        "refresh": "Check now",
+        "retry": "Send again"
+      },
+      "actionFailed": "Unable to do that",
+      "book": "Book a pickup",
+      "bookRest": "Book a pickup for the rest ({n})",
+      "cancelAtCarrier": "The carrier accepted the booking. Only the carrier panel can call it off now.",
+      "cannotBook": "Book the pickup in the carrier's panel.",
+      "carrierDetails": "Details from the carrier",
+      "confirm": {
+        "abandon": {
+          "confirm": "Abandon the booking",
+          "description": "We do not know whether {carrier} got the booking, so the courier may come anyway. Check {carrier}'s panel first. The parcels go back to the list without a pickup.",
+          "title": "Abandon the booking?"
+        },
+        "cancel": {
+          "confirm": "Cancel the pickup",
+          "description": "{carrier} will not come ({when}). The parcels go back to the list without a pickup.",
+          "title": "Cancel the courier pickup?"
+        },
+        "keep": "Keep it",
+        "missed": {
+          "confirm": "Yes, it did not come",
+          "description": "We record that {carrier} did not come ({when}). The parcels go back to the list and you book a new pickup.",
+          "title": "The courier did not come?"
+        }
+      },
+      "confirmed": "Courier booked",
+      "covers": "The pickup covers {n} of {of} parcels.",
+      "errors": {
+        "alreadyBooked": "{carrier} already has a courier booked for the marked parcels ({n}), from another order. That courier will collect them: hand them over to him, and book the rest without them.",
+        "senderAddressMismatch": "{carrier} sends a courier to one address only. The marked parcels ({n}) carry another sender address on the label than the pickup address. Book the courier without them, or make their labels again."
+      },
+      "failed": "No answer from the carrier",
+      "failedCheckCarrier": "{carrier} may already have this booking. Check its panel before you drop it or book again.",
+      "failedShort": "The carrier did not answer.",
+      "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
+      "loadErrorBadge": "No data",
+      "loadErrorRetry": "Try again",
+      "loadErrorText": "We do not know whether a courier is booked. Try again before you book another one.",
+      "loadErrorTitle": "Could not load the courier status",
+      "missed": "The courier did not come",
+      "missedText": "The parcels are still waiting. Book a pickup for another time.",
+      "noWindowWhen": "the carrier sets the time",
+      "notBooked": "No pickup booked",
+      "notBookedHint": "Book a pickup, or hand the parcels over if a courier comes every day.",
+      "panel": {
+        "address": "Pickup address",
+        "addressChange": "Change",
+        "addressLink": "Change the address in the connection",
+        "addressNote": "The courier comes to the sender address saved in the {name} connection.",
+        "bookFailed": "Unable to book the courier",
+        "cancel": "Cancel",
+        "cancelWhileWaiting": "You can call it off from OpenLinker only until the carrier accepts it.",
+        "capNote": "One booking carries at most {max} parcels. The first {max} are ticked: book a courier for the rest separately.",
+        "carrierPicks": "The carrier sets the pickup time after the booking. You will see it here once the carrier confirms it.",
+        "day": "Day",
+        "dayOnly": "The carrier gave no hours for this day. You can book a pickup for the day, and the carrier sets the hour.",
+        "dayToday": "Today, {day}",
+        "dayTomorrow": "Tomorrow, {day}",
+        "description": {
+          "one": "The courier collects {n} parcel.",
+          "other": "The courier collects {n} parcels."
+        },
+        "excludedNote": "Parcels the carrier refused are unticked.",
+        "hideParcels": "Hide parcels",
+        "hours": "Hours",
+        "noCancel": "You cannot cancel this booking from OpenLinker.",
+        "noWindows": "The carrier has no free hours on this day. Choose another day.",
+        "noteHint": "For example, the entrance at the back. The courier sees it in the order.",
+        "noteLabel": "Note for the courier",
+        "phoneHint": "Empty: the courier calls the number in the connection's settings.",
+        "phoneLabel": "Phone for the courier",
+        "pickHint": "Choose the pickup hours.",
+        "showParcels": "Show parcels",
+        "submit": "Book a pickup",
+        "submitWhen": "Book a pickup: {when}",
+        "submitting": "Booking...",
+        "term": "When",
+        "title": "Book a pickup",
+        "windowsError": "Unable to get the hours from the carrier",
+        "windowsHint": "The carrier proposes these hours for the chosen day.",
+        "windowsLoading": "Getting the hours from the carrier..."
+      },
+      "partial": "{carrier} took the booking but left out some parcels ({n}). They are marked on the list: book a courier for them separately.",
+      "reference": "booking {ref}",
+      "refused": "Carrier refused",
+      "refusedShort": "The carrier refused the booking.",
+      "refusedText": "The carrier gave no reason.",
+      "requested": "Awaiting confirmation",
+      "requestedWhen": "Booking for {when}.",
+      "ticket": {
+        "alreadyBookedTitle": "{carrier} already has a courier for some parcels",
+        "badgeAlreadyBooked": "Courier already booked",
+        "badgeMissed": "Missed",
+        "booked": "Booked {when}",
+        "bookedLabel": "Ordered",
+        "copyErrorCode": "Copy error code",
+        "copyReference": "Copy booking number",
+        "errorCode": "Error code",
+        "hours": "{h} h",
+        "hoursMinutes": "{h} h {m} min",
+        "in": "in {duration}",
+        "minutes": "{m} min",
+        "now": "The courier may come now, until {to}",
+        "reference": "Booking no.",
+        "refusedBy": "{carrier} refused the booking",
+        "stepNone": "No pickup booked",
+        "subCannotBook": "This carrier takes bookings only in its own panel.",
+        "subOldest": {
+          "one": "The oldest parcel has waited {n} day. Book a pickup, or hand the parcels over if a courier comes every day.",
+          "other": "The oldest parcel has waited {n} days. Book a pickup, or hand the parcels over if a courier comes every day."
+        },
+        "titleFailed": "The carrier did not answer",
+        "titleNone": "No courier booked",
+        "titleRequested": "Waiting for confirmation",
+        "waitingAnswer": "Waiting for the carrier to confirm.",
+        "windowLabel": "Window"
+      },
+      "timeOver": "The pickup time has passed and the parcels are still waiting."
+    },
+    "protocol": {
+      "before": "You get it once the parcels are handed over.",
+      "maybe": "You get the protocol after the handover, if the carrier issues one.",
+      "relay": {
+        "few": "We will tell the sales channels that {n} parcels were sent.",
+        "many": "We will tell the sales channels that {n} parcels were sent.",
+        "one": "We will tell the sales channel that {n} parcel was sent.",
+        "other": "We will tell the sales channels that {n} parcels were sent."
+      }
+    },
+    "protocolIssue": {
+      "failed": "The carrier issued no protocol. The parcels are handed over.",
+      "later": "The carrier issues the protocol on the shipment day. Download it then.",
+      "retry": "Download protocol again",
+      "retrying": "Asking the carrier...",
+      "stillLater": "The carrier has no protocol yet. Try again later."
+    },
+    "rail": {
+      "back": "List",
+      "empty": "Nothing is waiting for a courier.",
+      "groups": {
+        "courier": "Courier comes",
+        "done": "Handed over today",
+        "lockers": "You drop off"
+      },
+      "handed": "Handed over",
+      "label": "Carrier accounts",
+      "oldest": {
+        "one": "oldest {n} day",
+        "other": "oldest {n} days"
+      },
+      "state": {
+        "booked": "Courier booked",
+        "done": "All handed over",
+        "failed": "No answer from the carrier",
+        "lockers": "You drop off at a locker",
+        "missed": "Courier did not come",
+        "none": "No courier booked",
+        "refused": "Carrier refused",
+        "requested": "Awaiting confirmation",
+        "unknown": "Status not loaded"
+      },
+      "toPickup": "To pick up",
+      "today": "today",
+      "tomorrow": "tomorrow"
+    },
+    "readOnly": "Your role can only view shipments.",
+    "refusedTitle": "The carrier did not issue the protocol",
+    "side": {
+      "courier": "Courier",
+      "handedOut": "handed over",
+      "label": "Pickup and documents",
+      "noBooking": "No pickup booked.",
+      "progress": "Parcels"
+    },
+    "steps": {
+      "handedCount": "Handed over {n}/{of}",
+      "handover": "Handover",
+      "label": "Pickup progress",
+      "pickup": "Pickup",
+      "protocol": "Protocol",
+      "ready": {
+        "few": "{n} parcels ready",
+        "many": "{n} parcels ready",
+        "one": "{n} parcel ready",
+        "other": "{n} parcels ready"
+      }
+    },
+    "submitting": "Handing over...",
+    "summary": {
+      "few": "{n} parcels",
+      "many": "{n} parcels",
+      "one": "{n} parcel",
+      "other": "{n} parcels"
+    },
+    "title": "Courier pickup",
+    "today": {
+      "checkAgain": "Check again",
+      "detail": {
+        "carrier": "The carrier confirmed the pickup, with no protocol.",
+        "failed": "The carrier did not issue a protocol.",
+        "later": "The protocol is not ready yet.",
+        "none": "This handover has no protocol.",
+        "ready": "The carrier's protocol is ready.",
+        "reason": "The carrier said: {message}",
+        "title": "Handed over at {time}"
+      },
+      "empty": {
+        "today": "Nothing handed over yet today.",
+        "week": "Nothing handed over in the last 7 days.",
+        "yesterday": "Nothing was handed over that day."
+      },
+      "loadError": "Could not load handovers: {names}.",
+      "loading": "Loading handovers...",
+      "noTracking": "no number",
+      "parcels": {
+        "one": "{n} parcel",
+        "other": "{n} parcels"
+      },
+      "range": {
+        "label": "Date range",
+        "today": "Today",
+        "week": "7 days",
+        "yesterday": "Yesterday"
+      },
+      "state": {
+        "carrier": "Confirmed by the carrier",
+        "carrierNone": "Carrier issues no protocol",
+        "failed": "No protocol",
+        "later": "Protocol later",
+        "none": "No protocol",
+        "ready": "Protocol ready"
+      },
+      "title": {
+        "today": "Handed over today",
+        "week": "Handed over in the last 7 days",
+        "yesterday": "Handed over yesterday"
+      },
+      "tryAgain": "Try again"
+    },
+    "truncated": "Showing the first {n} of {total} parcels. Hand them over to see the rest.",
+    "unchanged": "Nothing changed, the parcels are still waiting. Fix the selection and try again.",
+    "waybill": "Waybill {waybill}"
+  },
+  "handoverProtocol": {
+    "close": "Close",
+    "description": "One protocol for the courier, for the parcels you hand over. Pick the days and the parcels.",
+    "dialogDescription": "Parcels from this connection with a label. Untick the ones the courier does not take.",
+    "download": "Download protocol ({n})",
+    "downloading": "Preparing…",
+    "empty": "No parcels with a label in these days.",
+    "from": "From",
+    "loading": "Loading parcels…",
+    "open": "Prepare protocol",
+    "title": "Handover protocol",
+    "to": "To",
+    "truncated": "Showing the first {n} of {total} parcels. Narrow the dates to see the rest."
+  },
+  "labelCard": {
+    "actions": {
+      "assignCarrier": "Assign a carrier",
+      "changePickup": "Change the pickup point",
+      "changeSize": "Change size",
+      "download": "Download the label (PDF)",
+      "downloadShort": "Download label",
+      "downloading": "Downloading…",
+      "generate": "Generate a label",
+      "generateNew": "Generate a new one",
+      "handedConfirm": {
+        "buyerMail": "The buyer may get a shipping email.",
+        "cancel": "Keep as is",
+        "channelTold": "The sales channel gets a shipping notice with number {tracking}.",
+        "channelToldNamed": "{channel} gets a shipping notice with number {tracking}.",
+        "confirm": "Mark as handed over",
+        "confirming": "Marking…",
+        "onlyIfTaken": "Do this only if the courier really took the parcel.",
+        "title": "Mark the parcel as handed over?"
+      },
+      "markHandedOver": "Mark as handed over",
+      "more": "More actions",
+      "print": "Print",
+      "printFailed": "Could not send the label to the printer. Check the printer and try again.",
+      "regenerate": "Generate again",
+      "switchOn": "Switch the connection on",
+      "void": "Cancel the label",
+      "voidConfirm": {
+        "carrierVoids": "{carrier} cancels this label. It cannot be used again.",
+        "carrierVoidsNoName": "The carrier cancels this label. It cannot be used again.",
+        "channelKnows": "{channel} already has the shipping notice. Cancelling here does not remove the number there: delete it on the order in {channel} yourself.",
+        "channelKnowsNoName": "The sales channel already has the shipping notice. Cancelling here does not remove the number there: delete it on the order in the sales channel yourself.",
+        "confirm": "Cancel the label",
+        "confirming": "Cancelling…",
+        "keep": "Keep the label",
+        "refund": "Whether you get the fee back depends on the carrier.",
+        "title": "Cancel label {tracking}?",
+        "titleNoNumber": "Cancel this label?"
+      },
+      "voidSent": "Cancel the label (sales channel already notified)"
+    },
+    "badge": {
+      "buying": "Generating",
+      "cancelled": "Cancelled",
+      "delivered": "Delivered",
+      "dispatched": "Handed over",
+      "doubt": "Cancellation not confirmed",
+      "failed": "Label failed",
+      "generated": "Label ready",
+      "inTransit": "In transit",
+      "none": "No shipment",
+      "off": "Carrier off",
+      "outside": "Shipped outside OpenLinker",
+      "pending": "Waiting for the label",
+      "returned": "Returned to sender",
+      "shop": "Shop ships",
+      "undelivered": "Not delivered",
+      "unknown": "Unknown state",
+      "unmapped": "No carrier"
+    },
+    "bench": {
+      "adminChooseCarrier": "Choose a carrier",
+      "adminOpenShipping": "Open shipping settings",
+      "changeDimensions": "Change dimensions",
+      "changeSize": "Change size",
+      "failedClosed": "Packed, but no label",
+      "failedCode": "The carrier rejected it with code {code}.",
+      "failedFine": "The parcel is fine. The label has to be generated again, but not from this bench.",
+      "failedHidden": "The carrier gave a reason, but it is not shown at the bench.",
+      "failedOpen": "The carrier rejected the label",
+      "failedQuote": "What the carrier said: “{message}”.",
+      "failedUnknown": "The carrier gave no reason.",
+      "fixInOrder": "Fix it in the order",
+      "metaChosenByRule": "chosen by a shipping rule",
+      "metaShop": "{method} · {shop} ships this method",
+      "metaShopNoName": "{method} · the shop ships this method",
+      "metaSize": "size {size}",
+      "metaUnmapped": "{method} · no carrier is set for this method yet",
+      "noCarrierChip": "no carrier",
+      "none": "The label will be generated later. Pack and close the box as usual.",
+      "offFine": "Pack and close the box as usual.",
+      "offState": "{carrier} is switched off right now. The label will be generated later.",
+      "offStateNoName": "The carrier is switched off right now. The label will be generated later.",
+      "pendingAwaiting": "The label has not arrived yet. Keep packing; it shows up here.",
+      "pendingPurchasing": "The {carrier} label has not arrived yet…",
+      "pendingPurchasingNoCarrier": "The label has not arrived yet…",
+      "print": "Print",
+      "printAgain": "Print again",
+      "printed": "printed",
+      "readyNoTracking": "Label ready · the carrier has not sent the tracking number yet",
+      "shopState": "{shop} prepares the label for this parcel. Pack and close the box as usual.",
+      "shopStateNoName": "The shop prepares the label for this parcel. Pack and close the box as usual.",
+      "title": "Label",
+      "unknownFine": "Ship the parcel.",
+      "unknownState": "This label cannot be shown here",
+      "unmappedFine": "No carrier is set for this shipping method yet. Pack and close the box as usual.",
+      "unmappedState": "The label will be generated later.",
+      "voidedConfirmed": "The old label is cancelled and no new one was generated",
+      "voidedConfirmedFine": "Do not stick the old label on the parcel. The new label will appear here once it is generated.",
+      "voidedDoubt": "The old label may already be cancelled and no new one was generated",
+      "voidedDoubtFine": "The carrier did not confirm the old label was cancelled. Do not stick it on the parcel. The new label will appear here once it is generated."
+    },
+    "callout": {
+      "buying": "Generating the label in {carrier}. The page refreshes by itself.",
+      "buyingNoCarrier": "Generating the label. The page refreshes by itself.",
+      "cancelled": "The label was cancelled. The carrier no longer has this shipment.",
+      "cancelledAt": "The label was cancelled {at}. The carrier no longer has this shipment.",
+      "cancelledChannelKeeps": "{channel} still shows tracking number {tracking}. OpenLinker cannot remove it there: delete it on the order in {channel}, or the buyer may track a parcel that never left.",
+      "cancelledChannelKeepsNoName": "The sales channel still shows tracking number {tracking}. OpenLinker cannot remove it there: delete it on the order in the sales channel, or the buyer may track a parcel that never left.",
+      "deliveryProblemBody": "The carrier reports a problem delivering this parcel. It is still on its way; check the tracking at the carrier.",
+      "deliveryProblemTitle": "Delivery problem",
+      "doubt": "Do not use the old label. Check in the carrier’s own panel whether it was cancelled before generating a new one.",
+      "doubtTitle": "The carrier did not confirm the cancellation",
+      "failedHidden": "The error text is on the order in the OpenLinker app.",
+      "failedNoText": "The carrier gave no reason.",
+      "failedTitle": "The carrier rejected the label",
+      "failedTitleOwn": "OpenLinker did not buy the label",
+      "none": "There is no label yet. Generate it here.",
+      "off": "No label is generated when the box closes. Switch the carrier connection on.",
+      "offTitle": "{carrier} is switched off",
+      "offTitleNoName": "The carrier is switched off",
+      "outside": "The shipment was sent outside OpenLinker. The number came from the sales channel. There is no label here.",
+      "pending": "The label has not arrived yet. The page refreshes by itself.",
+      "returnedBody": "The carrier returned the parcel to the sender. The label was used; to send the goods again, generate a new label.",
+      "returnedTitle": "The parcel came back",
+      "shop": "{shop} handles this delivery method. OpenLinker does not generate a label for it.",
+      "shopNoName": "The shop handles this delivery method. OpenLinker does not generate a label for it.",
+      "undeliveredBody": "Check the tracking at the carrier for the reason. To send the goods again, generate a new label.",
+      "undeliveredTitle": "The carrier could not deliver the parcel",
+      "unknown": "The state of this shipment cannot be shown here.",
+      "unmapped": "Method “{method}” is not assigned to any carrier.",
+      "unmappedChannel": "Method “{method}” from {channel} is not assigned to any carrier.",
+      "unmappedNoMethod": "This delivery method is not assigned to any carrier.",
+      "unmappedTitle": "This delivery method has no carrier"
+    },
+    "details": {
+      "from": "from the integration",
+      "summary": "Details from {provider}"
+    },
+    "facts": {
+      "address": "Delivery address",
+      "addressUnknown": "not shown here",
+      "carrier": "Carrier",
+      "chosenBy": "Chosen by",
+      "chosenByBuyer": "chosen by the buyer",
+      "chosenByDefault": "the default route ({method})",
+      "chosenByDefaultBare": "the default route",
+      "chosenByRule": "a shipping rule ({method})",
+      "chosenByRuleBare": "a shipping rule",
+      "chosenByRuleChannel": "a shipping rule ({channel}, {method})",
+      "delivered": "Delivered",
+      "delivery": "Delivery",
+      "handedOver": "Handed over",
+      "moreDetails": "More details",
+      "notAssigned": "not assigned",
+      "parcel": "Parcel",
+      "pickupPoint": "Pickup point",
+      "shippedThrough": "Shipped through",
+      "size": "Size",
+      "track": "Track",
+      "tracking": "Tracking number",
+      "trackingAfterLabel": "appears with the label",
+      "trackingNotYet": "the carrier has not sent it yet",
+      "trackingShop": "the shop provides it"
+    },
+    "preview": {
+      "alt": "Label {carrier} {tracking}",
+      "loading": "Waiting for the label",
+      "pdfSheet": "The carrier's PDF label"
+    },
+    "rail": {
+      "cancelled": "Cancelled",
+      "created": "Created",
+      "delivered": "Delivered",
+      "doubt": "Cancellation not confirmed",
+      "failed": "Label failed",
+      "handedOver": "Handed over",
+      "inTransit": "In transit",
+      "label": "Stages",
+      "labelled": "Labelled"
+    },
+    "refusal": {
+      "carrierSaid": "What the carrier said",
+      "missingService": "No carrier service is chosen for this delivery method, so OpenLinker did not buy a label.",
+      "missingServiceFix": "Choose the service on the shipping rule (sales channel connection → Mappings → Fulfilment) or set a default service on the shipping connection, then generate the label again.",
+      "pickupPointMissing": "Pickup point {id} does not exist at the carrier.",
+      "pickupPointMissingFix": "Change the pickup point on the order and generate the label again.",
+      "pickupPointMissingNoId": "The pickup point does not exist at the carrier.",
+      "preflightFix": "Fix it on the order or in the connection settings, then generate the label again.",
+      "technical": "Technical details"
+    },
+    "title": "Label"
+  },
+  "labelDownloadError": {
+    "credentialsRejected": {
+      "description": "This is a connection problem, not something a retry fixes. Ask an admin to reconnect this carrier.",
+      "title": "Our stored carrier credentials were rejected"
+    },
+    "network": {
+      "description": "Check your connection and try again.",
+      "title": "Couldn’t reach OpenLinker"
+    },
+    "noLabelYet": {
+      "description": "A label hasn’t been generated for this shipment. Generate one first.",
+      "title": "No label to download yet"
+    },
+    "notFound": {
+      "description": "It may have been removed, or the link is stale. Refresh the order to see its current shipment.",
+      "title": "No shipment matches this id"
+    },
+    "notReady": {
+      "description": "The label was generated - the carrier just needs a moment to prepare the file. Download it again in a minute.",
+      "title": "The carrier is still preparing the label"
+    },
+    "notSupported": {
+      "description": "The label lives with the carrier directly - retrying here will never produce a file.",
+      "title": "This carrier doesn’t provide a downloadable label"
+    },
+    "providerRejected": {
+      "messageWithRef": "{message} (ref: {code})",
+      "title": "The carrier rejected the request"
+    },
+    "unknown": {
+      "description": "Try again in a moment. If it keeps happening, contact support with the order id.",
+      "title": "Something went wrong"
+    }
+  },
+  "processor": {
+    "kinds": {
+      "carrier": "Carrier",
+      "omp": "OMP-fulfilled",
+      "pending": "Pending"
+    }
+  },
+  "shipmentRetryability": {
+    "labels": {
+      "auth": "Connection authentication problem",
+      "permanent": "Needs a fix before retrying",
+      "transient": "Transient - safe to just retry",
+      "unknown": "Cause not classified"
+    }
+  },
+  "shipmentRowDetail": {
+    "actions": {
+      "cancel": "Cancel",
+      "downloadLabel": "Download label",
+      "downloading": "Downloading…",
+      "generateLabel": "Generate label",
+      "markDispatched": "Mark dispatched",
+      "regenerateLabel": "Regenerate label",
+      "reviewConnection": "Review connection settings",
+      "trackParcel": "Track parcel"
+    },
+    "cancelDialog": {
+      "cancelLabel": "Keep",
+      "cancelling": "Cancelling…",
+      "confirm": "Cancel shipment",
+      "title": "Cancel this shipment?"
+    },
+    "carrierFallback": "the carrier",
+    "copiedOrderId": "Copied internal order ID {id}",
+    "copyOrderId": "Copy internal order ID {id}",
+    "fields": {
+      "carrierRejection": "Carrier rejection",
+      "failed": "Failed",
+      "method": "Method",
+      "order": "Order",
+      "paczkomat": "Paczkomat",
+      "provider": "Provider",
+      "rejectionCode": "Rejection code",
+      "requestedAs": "Requested as",
+      "shipmentFailed": "Shipment failed",
+      "tracking": "Tracking"
+    },
+    "noActionsReadOnly": "You do not have permission to act on this shipment.",
+    "noActionsYet": "No actions available for this shipment yet - check back once the carrier status sync catches up.",
+    "notifyDialog": {
+      "cancelLabel": "Cancel",
+      "confirm": "Mark dispatched",
+      "description": "Tells the marketplace the parcel has shipped and updates the fulfilment state. Use it once the parcel has been handed to the carrier, or if the automatic update stalled.",
+      "notifying": "Notifying…",
+      "title": "Manually mark as dispatched?"
+    },
+    "ompNoTracking": "Fulfilled by the destination - no tracking yet.",
+    "postWaybill": {
+      "readOnly": "This parcel already has a live waybill, so it cannot be re-dispatched from here.",
+      "readOnlyWithWaybill": "This parcel already has a live waybill ({waybill}), so it cannot be re-dispatched from here.",
+      "writable": "This parcel already has a live waybill, so it cannot be re-dispatched from here - regenerating would purchase a second label. Void the existing waybill with {carrier} first, then generate a new one.",
+      "writableWithWaybill": "This parcel already has a live waybill ({waybill}), so it cannot be re-dispatched from here - regenerating would purchase a second label. Void the existing waybill with {carrier} first, then generate a new one."
+    },
+    "undeliveredFallback": "The carrier reported this parcel as undelivered or returned - check the tracker."
+  },
+  "shipmentSeverityLabel": {
+    "labels": {
+      "Finish": "Finish",
+      "Fix": "Fix",
+      "Send": "Send",
+      "View": "View"
+    },
+    "srPrefix": "Suggested action:"
+  },
+  "shipmentStatusBadge": {
+    "statuses": {
+      "cancelled": "cancelled",
+      "delivered": "delivered",
+      "dispatched": "dispatched",
+      "draft": "draft",
+      "failed": "failed",
+      "generated": "generated",
+      "in-transit": "in transit"
+    }
+  },
+  "shipmentTriageStrip": {
+    "coarseCode": "(carrier code <code>{code}</code> - {retryability})",
+    "exactCode": "- <code>{code}</code>",
+    "exactCodeWithClass": "- <code>{code}</code> ({retryability})",
+    "headingCode": {
+      "one": "{n} failed shipment on {connection} reports the same rejection code",
+      "other": "{n} failed shipments on {connection} report the same rejection code"
+    },
+    "headingMessage": {
+      "one": "{n} failed shipment on {connection} reports the same carrier message",
+      "other": "{n} failed shipments on {connection} report the same carrier message"
+    },
+    "pageScope": ". Counted across the shipments loaded on this page only. If the cause is a connection-level setting, fixing it once saves regenerating each one.",
+    "reviewConnection": "Review connection settings",
+    "sampleMessage": "- <message>{message}</message>",
+    "showAllFailed": "Show all failed on this connection",
+    "thisConnection": "this connection"
+  },
+  "shipmentsPage": {
+    "attention": {
+      "fix": {
+        "groupCount": {
+          "one": "{n} on {connection}",
+          "other": "{n} on {connection}"
+        },
+        "itemDesc": "The carrier rejected the label. The row says why.",
+        "itemTitle": "Failed shipments",
+        "label": "Failed - needs fixing",
+        "sameProblem": "Same problem on one connection",
+        "settings": "Settings",
+        "short": "to fix",
+        "show": "Show",
+        "unknownConnection": "this connection"
+      },
+      "label": "Needs a look",
+      "relay": {
+        "itemDesc": "The tracking number has not reached the sales channel. The buyer has not been notified.",
+        "itemTitle": "Tracking not sent to channel",
+        "label": "Tracking not sent",
+        "short": "tracking not sent"
+      },
+      "send": {
+        "draftDesc": "No label yet. Generate one to ship.",
+        "draftTitle": "Drafts",
+        "label": "Waiting for you",
+        "readyDesc": "Label printed, parcel not marked as sent.",
+        "readyTitle": "Label ready",
+        "short": "to send"
+      }
+    },
+    "columns": {
+      "action": "Action",
+      "connection": "Connection",
+      "created": "Created",
+      "customer": "Customer",
+      "kind": "Type",
+      "method": "Method",
+      "order": "Order",
+      "processor": "Processor",
+      "status": "Status"
+    },
+    "direction": {
+      "outbound": "Sale",
+      "return": "Return"
+    },
+    "empty": {
+      "clearFilters": "Clear filters",
+      "filtered": "No shipments match the current filters.",
+      "none": "No shipments have been created yet.",
+      "title": "No shipments found"
+    },
+    "error": {
+      "title": "Unable to load shipments"
+    },
+    "eyebrow": "Operations",
+    "filters": {
+      "allConnections": "All connections",
+      "allMethods": "All methods",
+      "allProcessors": "All processors",
+      "anyTracking": "Any tracking",
+      "createdFrom": "Created from",
+      "createdTo": "Created to",
+      "relayStuck": "Tracking not sent to channel",
+      "withTracking": "With tracking",
+      "withoutTracking": "Without tracking"
+    },
+    "handOverAction": "Courier pickup ({n})",
+    "handOverActionPlain": "Courier pickup",
+    "listFilters": {
+      "allFiltersTitle": "All filters",
+      "clearAll": "Clear all",
+      "closeFilters": "Close filters",
+      "connection": "Connection",
+      "filters": "Filters",
+      "filtersTitle": "All filters (F)",
+      "from": "From",
+      "groups": {
+        "created": "Created",
+        "tracking": "Tracking"
+      },
+      "method": "Method",
+      "methodLocked": "A processor already picks the method. Clear Processor to choose one.",
+      "panelHint": "Filters apply as you change them and stay in the address bar. Pick the status in Views.",
+      "pills": {
+        "connection": "Connection",
+        "created": "Created",
+        "createdFrom": "from {date}",
+        "createdTo": "until {date}",
+        "method": "Method",
+        "processor": "Processor",
+        "relay": "Tracking relay",
+        "relayValue": "Not sent to channel",
+        "tracking": "Tracking"
+      },
+      "processor": "Processor",
+      "sectionAny": "Any",
+      "showShipments": {
+        "one": "Show {n} shipment",
+        "other": "Show {n} shipments"
+      },
+      "showShipmentsUnknown": "Show shipments",
+      "sortMenu": {
+        "createdAt": "Newest first",
+        "createdAtAsc": "Oldest first",
+        "shippingMethod": "Method",
+        "status": "Status"
+      },
+      "sortMenuAria": "Sort shipments",
+      "to": "To"
+    },
+    "loading": "Loading shipments…",
+    "pagination": {
+      "next": "Next",
+      "previous": "Previous",
+      "showing": "Showing {from}-{to} of {total}"
+    },
+    "peek": {
+      "created": "Created",
+      "description": "Shipment details. Use the arrow keys or j and k to move between shipments.",
+      "details": "Details",
+      "detailsAria": "Open details for shipment {id}",
+      "kicker": "Shipment",
+      "openOrder": "Open order",
+      "processor": "Processor",
+      "shipmentId": "Shipment ID",
+      "stateAria": "Shipment state",
+      "status": "Status",
+      "tracking": "Tracking"
+    },
+    "statusTabs": {
+      "all": "All shipments",
+      "aria": "Shipments by status",
+      "labels": {
+        "cancelled": "Cancelled",
+        "delivered": "Delivered",
+        "dispatched": "Dispatched",
+        "draft": "Draft",
+        "failed": "Failed",
+        "generated": "Generated",
+        "in-transit": "In transit"
+      }
+    },
+    "tableCaption": "Shipments",
+    "title": "Shipments",
+    "triageOverflow": {
+      "one": "+{n} more group with a shared carrier message.",
+      "other": "+{n} more groups with a shared carrier message."
+    },
+    "views": {
+      "fields": {
+        "method": "Method",
+        "processor": "Processor"
+      },
+      "lockedDescription": "State, error, time",
+      "sorts": {
+        "createdAsc": "Created, oldest first",
+        "createdDesc": "Created, newest first",
+        "methodAsc": "Method",
+        "statusAsc": "Status"
+      }
+    }
+  },
+  "shipmentsTypes": {
+    "deliveryIntents": {
+      "address": "Doorstep address",
+      "pickup_point": "Pickup point"
+    },
+    "shippingMethods": {
+      "kurier": "Kurier",
+      "omp": "OMP-fulfilled",
+      "paczkomat": "Paczkomat",
+      "pickup": "Pickup point"
+    },
+    "waybillRelayReasons": {
+      "adapter-unresolved": "the connection could not be reached",
+      "rejected": "the channel refused the update",
+      "threw": "the order participants could not be resolved"
+    }
+  },
+  "waybillRelayStuckBadge": {
+    "badge": "Tracking not sent",
+    "srDescription": "- {description}",
+    "withCause": {
+      "one": "The tracking number has not reached the sales channel after {n} attempt - last failure: {cause}. The buyer has not been notified.",
+      "other": "The tracking number has not reached the sales channel after {n} attempts - last failure: {cause}. The buyer has not been notified."
+    },
+    "withoutCause": {
+      "one": "The tracking number has not reached the sales channel after {n} attempt. The buyer has not been notified.",
+      "other": "The tracking number has not reached the sales channel after {n} attempts. The buyer has not been notified."
+    }
+  }
+}

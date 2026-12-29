@@ -65,6 +65,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
 import { IntegrationsModule } from '@openlinker/core/integrations';
+import { InventoryModule } from '@openlinker/core/inventory';
 import { InvoicingModule } from '@openlinker/core/invoicing';
 import { OrderChangesModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
@@ -76,11 +77,19 @@ import { ReturnAuthorizeService } from './application/services/return-authorize.
 import { ReturnCorrectionProposalService } from './application/services/return-correction-proposal.service';
 import { ReturnDeclineService } from './application/services/return-decline.service';
 import { ReturnCustodyService } from './application/services/return-custody.service';
+import { ReturnGiftDecisionService } from './application/services/return-gift-decision.service';
+import { ReturnPhotoService } from './application/services/return-photo.service';
+import { ReturnLinePhotoOrmEntity } from './infrastructure/persistence/entities/return-line-photo.orm-entity';
+import { ReturnPhotoRepository } from './infrastructure/persistence/repositories/return-photo.repository';
 import { ReturnRefundService } from './application/services/return-refund.service';
+import { ReturnComplaintService } from './application/services/return-complaint.service';
+import { ReturnExchangeService } from './application/services/return-exchange.service';
 import { ReturnsService } from './application/services/returns.service';
 import { ReturnOrmEntity } from './infrastructure/persistence/entities/return.orm-entity';
 import { ReturnLineOrmEntity } from './infrastructure/persistence/entities/return-line.orm-entity';
 import { ReturnLineEventOrmEntity } from './infrastructure/persistence/entities/return-line-event.orm-entity';
+import { ReturnGiftDecisionOrmEntity } from './infrastructure/persistence/entities/return-gift-decision.orm-entity';
+import { ReturnGiftDecisionRepository } from './infrastructure/persistence/repositories/return-gift-decision.repository';
 import { ReturnRepository } from './infrastructure/persistence/repositories/return.repository';
 import {
   RETURN_AUTHORIZE_SERVICE_TOKEN,
@@ -88,16 +97,30 @@ import {
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURN_DECLINE_SERVICE_TOKEN,
   RETURN_REFUND_SERVICE_TOKEN,
+  RETURN_COMPLAINT_SERVICE_TOKEN,
+  RETURN_EXCHANGE_SERVICE_TOKEN,
   RETURN_INGESTION_SERVICE_TOKEN,
   RETURN_REATTRIBUTION_SERVICE_TOKEN,
   RETURN_REPOSITORY_TOKEN,
   RETURN_STATUS_SYNC_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
+  RETURN_GIFT_DECISION_REPOSITORY_TOKEN,
+  RETURN_GIFT_DECISION_SERVICE_TOKEN,
+  RETURN_PHOTO_REPOSITORY_TOKEN,
+  RETURN_PHOTO_SERVICE_TOKEN,
 } from './returns.tokens';
+
+import { AutomationModule } from '@openlinker/core/automation';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ReturnOrmEntity, ReturnLineOrmEntity, ReturnLineEventOrmEntity]),
+    TypeOrmModule.forFeature([
+      ReturnOrmEntity,
+      ReturnLineOrmEntity,
+      ReturnLineEventOrmEntity,
+      ReturnGiftDecisionOrmEntity,
+      ReturnLinePhotoOrmEntity,
+    ]),
     // #2328 order attribution: `IIdentifierMappingService.getInternalId`.
     // Acyclic — IdentifierMappingModule does not import ReturnsModule.
     IdentifierMappingModule,
@@ -113,10 +136,12 @@ import {
     // real cycle rather than a documented rule. Acyclic: `OrderChangesModule`
     // imports nothing but its own `TypeOrmModule.forFeature`.
     OrderChangesModule,
-    // #2370 restock: a return line carries no product id (`resolvedOrderLineId`
-    // is a by-value reference INTO the order snapshot's jsonb and nothing
-    // populates it yet), so the sku is resolved to a variant through
-    // `IProductsService`. Acyclic — `ProductsModule` does not import this one.
+    // #2370 restock: a return line carries no product id — `resolvedOrderLineId`
+    // is a by-value reference INTO the order snapshot's jsonb, and since #3171
+    // it is written only at ingestion and stays `null` for an orphan or a line
+    // the resolver could not settle — so the sku is resolved to a variant
+    // through `IProductsService`. Acyclic — `ProductsModule` does not import
+    // this one.
     ProductsModule,
     // #2374 the credit-note correction proposal: reads the invoice projection
     // (`IInvoiceService.getLatestIssuedInvoiceForOrder` + its #1297 line
@@ -125,8 +150,29 @@ import {
     // SalesDocumentsModule, none of which reaches this one. Read-only: nothing
     // on this path issues a document.
     InvoicingModule,
+    // #3554: `AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN`, so a receipt fires T6
+    // `return.received`. Acyclic - `AutomationModule` imports no sibling module.
+    AutomationModule,
+    // #3486 restock per owning master: with more than one InventoryMaster
+    // connection, the owner of a line's stock is read from position provenance
+    // through `IInventoryQueryService.resolveStockOwner`. The SIXTH outbound
+    // edge, and acyclic — `InventoryModule` imports Products / Integrations /
+    // IdentifierMapping / Sync / Events, none of which reaches this one.
+    InventoryModule,
   ],
   providers: [
+    // #3943 gift decisions: one table, one service, no module edge.
+    ReturnGiftDecisionRepository,
+    {
+      provide: RETURN_GIFT_DECISION_REPOSITORY_TOKEN,
+      useExisting: ReturnGiftDecisionRepository,
+    },
+    ReturnGiftDecisionService,
+    { provide: RETURN_GIFT_DECISION_SERVICE_TOKEN, useExisting: ReturnGiftDecisionService },
+    ReturnPhotoRepository,
+    { provide: RETURN_PHOTO_REPOSITORY_TOKEN, useExisting: ReturnPhotoRepository },
+    ReturnPhotoService,
+    { provide: RETURN_PHOTO_SERVICE_TOKEN, useExisting: ReturnPhotoService },
     ReturnRepository,
     { provide: RETURN_REPOSITORY_TOKEN, useExisting: ReturnRepository },
     ReturnsService,
@@ -153,6 +199,12 @@ import {
     // of this graph and the `returns -> orders` edge one-way.
     ReturnRefundService,
     { provide: RETURN_REFUND_SERVICE_TOKEN, useExisting: ReturnRefundService },
+    ReturnComplaintService,
+    { provide: RETURN_COMPLAINT_SERVICE_TOKEN, useExisting: ReturnComplaintService },
+    // #4624 E5 the exchange. Adds NO module edge: products, integrations and the
+    // retry classifiers are already imported; the order read is passed by the caller.
+    ReturnExchangeService,
+    { provide: RETURN_EXCHANGE_SERVICE_TOKEN, useExisting: ReturnExchangeService },
     // #2372 the authorize WRITE. Adds NO module edge: it reaches only the
     // repository, `IReturnsService` and `IOrderChangeService`, all already imported
     // above — and it resolves no adapter at all, because an operator-authored
@@ -170,6 +222,8 @@ import {
     },
   ],
   exports: [
+    RETURN_GIFT_DECISION_SERVICE_TOKEN,
+    RETURN_PHOTO_SERVICE_TOKEN,
     RETURN_REPOSITORY_TOKEN,
     RETURNS_SERVICE_TOKEN,
     RETURN_INGESTION_SERVICE_TOKEN,
@@ -177,6 +231,8 @@ import {
     RETURN_DECLINE_SERVICE_TOKEN,
     RETURN_REATTRIBUTION_SERVICE_TOKEN,
     RETURN_CUSTODY_SERVICE_TOKEN,
+    RETURN_COMPLAINT_SERVICE_TOKEN,
+    RETURN_EXCHANGE_SERVICE_TOKEN,
     RETURN_REFUND_SERVICE_TOKEN,
     RETURN_AUTHORIZE_SERVICE_TOKEN,
     RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN,

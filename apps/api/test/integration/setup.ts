@@ -19,6 +19,7 @@ import { VersioningType } from '@nestjs/common';
 import { createIntegrationTestHarness } from '@openlinker/test-kit';
 import { AppModule } from '../../src/app.module';
 import { buildGlobalExceptionFilters } from '../../src/common/filters/global-filters';
+import { createValidationPipe } from '../../src/common/validation/coded-validation.pipe';
 import { API_VERSION } from '../../src/app-info/app-info.types';
 
 const harness = createIntegrationTestHarness({
@@ -28,7 +29,11 @@ const harness = createIntegrationTestHarness({
   // 400/404/409/422/503 rather than a default 500). The list is the FULL set
   // main.ts registers — a partial mirror makes an int-spec assert a 500 the
   // running app never returns, which is a passing test about the wrong app.
+  // The harness's own pipe is off: the pipe main.ts registers is installed in
+  // `configureApp` below, so requests are validated the way the app does it.
+  validationPipe: false,
   configureApp: (app) => {
+    app.useGlobalPipes(createValidationPipe());
     // The SAME roster main.ts registers, from the one producer — a second copy
     // here is a copy that silently stops matching, and this copy is what decides
     // what every status-code assertion in the suite is really testing.
@@ -76,6 +81,21 @@ const harness = createIntegrationTestHarness({
     // about a position and must outlive it), so they are invisible to the
     // CASCADE closure walk and must be listed explicitly.
     'reservation_shortfall_episodes',
+    // #3453 — routed-order sale decrements. No foreign key (an audit record
+    // outlives the order and the work it describes), so the CASCADE closure walk
+    // cannot reach it; a claim left by one case would otherwise make the next
+    // case's decrement a no-op.
+    'inventory_sale_decrements',
+    // #3607 - bundle compositions. No foreign key (a definition is keyed by a
+    // variant id by value), so the CASCADE closure walk cannot reach it.
+    'bundle_definitions',
+    // #3624 - multipack confirmations, keyed by value like the definitions.
+    'multipack_confirmations',
+    // #3565 — the stock movement ledger. No foreign key (an audit record
+    // outlives what it names), so the CASCADE walk cannot reach it.
+    'inventory_movements',
+    // #4062 — what OpenLinker sent each channel. No foreign key either.
+    'channel_quantity_pushes',
     'inventory_items',
     // inventory_locations (#2313) — operator-authored locations. Like
     // category_mappings and fulfillment_routing_rules, its FK lives in the
@@ -94,7 +114,24 @@ const harness = createIntegrationTestHarness({
     // unlisted, a rule leaks into the next case and collides on
     // UQ_oms_routing_rules_live_name.
     'oms_routing_rules',
+    // customer_projections and its two satellites (#2957 review round 3). None
+    // of the three carries an ORM foreign key the CASCADE-closure walk can
+    // reach - `customer_address_projections` and `destination_address_mappings`
+    // hold indexed text references by value, the same choice as
+    // invoice_records / refund_records - so nothing removes them and a prior
+    // case's customers leak into the next one's aggregate. That went unnoticed
+    // until a spec asserted an EXACT count over them; it passed only because
+    // each int-spec file gets its own container and the seed re-upserts three
+    // fixed ids. Children first.
+    'customer_address_projections',
+    'destination_address_mappings',
+    'customer_projections',
     'order_records',
+    // buyer_message_threads (#3608) - buyer-message thread metadata. No ORM
+    // foreign key (a thread outlives its order and connection by value), so the
+    // CASCADE walk cannot reach it; truncate explicitly or a thread leaks into
+    // the next case and collides on UQ_buyer_message_threads_external.
+    'buyer_message_threads',
     // order_line_items (#1985) — the per-line analytics projection. No
     // ORM/migration FK to order_records (plain indexed text column, same
     // choice as invoice_records/refund_records), so nothing cascades from
@@ -117,10 +154,24 @@ const harness = createIntegrationTestHarness({
     // publish attempts. No ORM/migration FK, so nothing cascades from
     // connections; truncate explicitly so each shop-publish case starts clean.
     'listing_creation_records',
+    // price_change_episodes (#3143, ADR-072) — the detected-price-change
+    // aggregate. No ORM/migration FK (an episode is evidence of a past
+    // detection and must survive a re-mapped variant or a deleted
+    // connection), so `truncateTables`' CASCADE closure never reaches it;
+    // truncate explicitly or a leftover OPEN episode collides on the
+    // partial UQ_price_change_episodes_open index in the next case.
+    'price_change_episodes',
+    // price_change_auto_applied_log (#3144, ADR-072 decision 3) — the
+    // automatic-mode audit trail. Same no-FK, reference-by-value posture as
+    // price_change_episodes above, so it is likewise invisible to the
+    // closure walk; truncate explicitly or a prior case's row is still
+    // counted by the next `findRecent` read.
+    'price_change_auto_applied_log',
     // invoice_records (#751) — order- + connection-scoped invoicing projection.
     // No ORM/migration FK; truncate explicitly so each invoicing case (incl.
     // the (connectionId, idempotencyKey) dedup assertion) starts clean.
     'invoice_records',
+    'invoice_marketplace_uploads',
     // fiscal_registration_records (#1908) — order- + connection-scoped
     // fiscalization projection. Its migration declares NO FK by design (same
     // choice as invoice_records), so the table sits outside the CASCADE closure
@@ -128,6 +179,16 @@ const harness = createIntegrationTestHarness({
     // rows would then leak across cases and collide on
     // UQ_fiscal_registration_records_connection_idempotency. Truncate explicitly.
     'fiscal_registration_records',
+    // document_email_deliveries (#3550) — one row per manual document email.
+    // No FK by design (references by value), so it sits outside the CASCADE
+    // closure `truncateTables` walks; truncate explicitly so a case starts clean.
+    'document_email_deliveries',
+    // buyer_email_deliveries (#3554) — one row per automatic buyer email. No FK
+    // by design, so truncate explicitly for the same reason.
+    'buyer_email_deliveries',
+    // mailboxes (#4472) — no FK either; a leftover mailbox would also change
+    // what "no account mailbox" means for the next case.
+    'mailboxes',
     // refund_records (#2036) — order-scoped refund-capture projection. No
     // ORM/migration FK to order_records (plain indexed text column, matching
     // the invoice_records precedent); truncate explicitly so each refund case
@@ -146,6 +207,9 @@ const harness = createIntegrationTestHarness({
     // otherwise acts leak between cases and collide on
     // UQ_return_line_events_line_seq.
     'return_line_events',
+    // return_line_photos (#4624 E3) - the migration's FK to return_lines does
+    // not exist under `synchronize`, so it is listed in its own right.
+    'return_line_photos',
     'return_lines',
     'returns',
     // order_changes (#2333) — the ADR-044 change-proposal record. No FK to
@@ -162,6 +226,31 @@ const harness = createIntegrationTestHarness({
     // because the unique index is partial on OPEN rows, that leak surfaces as a
     // spurious `OrderAlreadyOnHoldError` in an unrelated spec.
     'order_holds',
+    // order_cancellation_signals (#2069) — a durable trace that a source
+    // cancellation arrived for an order OL has not yet ingested. No FK to
+    // order_records (the order_holds precedent of an indexed reference by
+    // value — here there is nothing yet to reference at all), so nothing
+    // cascades in and `truncateTables`' CASCADE walk would never reach it.
+    // Truncate explicitly or a signal from one case still holds the
+    // (sourceConnectionId, externalOrderId) slot in the next.
+    'order_cancellation_signals',
+    // order_unmatched_line_acceptances (#4461) - same no-FK shape as above.
+    'order_unmatched_line_acceptances',
+    // order_column_presets (#3530), order_notes / order_note_revisions
+    // (#3531), order_tags / order_tag_assignments (#3532), order_exports
+    // (#3534) — no FK to order_records or users (the same
+    // indexed-reference-by-value precedent as order_cancellation_signals
+    // above), so nothing cascades in.
+    'order_column_presets',
+    'order_note_revisions',
+    'order_notes',
+    'order_tag_assignments',
+    'order_tags',
+    'order_exports',
+    // Batch issuing (#3583): the items' FK to the run exists in the migration
+    // only, so the synchronize-built schema has none; list both.
+    'sales_document_batch_run_items',
+    'sales_document_batch_runs',
     // automation_* (#2358) — the OMS automation v1 storage. NOTHING here
     // carries an FK: not runs/firings -> automation_rules (a deleted rule must
     // neither destroy its history nor be blocked by it), and not subjectId ->
@@ -173,7 +262,20 @@ const harness = createIntegrationTestHarness({
     // wrong behaviour between test cases.
     'automation_runs',
     'automation_trigger_firings',
+    // promotions (#3935): the gift ledger and application log (no FKs, so explicit).
+    'promotions',
+    'promotion_state',
+    'promotion_grants',
+    'promotion_applications',
+    // release center (#4141): sync-built schema has no FK to users, so explicit.
+    'release_item_states',
+    'user_release_state',
+    'return_gift_decisions',
     'automation_rules',
+    // saved_views (#4241): no FK exists in the synchronize-built schema, so the
+    // users truncate cannot cascade into them - truncate explicitly.
+    'saved_view_defaults',
+    'saved_views',
     // destination_categories (#1979) — the taxonomy projection. Marketplace
     // rows are owner-keyed with NO connectionId, so nothing cascades from
     // connections; truncate explicitly or an owner tree leaks between cases.
@@ -188,10 +290,31 @@ const harness = createIntegrationTestHarness({
     // FK, so it never cascades; a row written by one case would otherwise
     // change what every later case resolves as the reporting currency.
     'reporting_currency_setting',
+    // sales_document_settings (#3941) - the singleton OpenLinker-wide gift form on
+    // documents. No FK, so it never cascades; a saved row would change every later
+    // case's resolved default.
+    'sales_document_settings',
     // operational_settings (#2651) — the singleton sweep-budget / deletion-audit
     // row. No FK, so it never cascades; a row written by one case would
     // otherwise change every later case's resolved budgets.
     'operational_settings',
+    // login_page_settings (#4028) - singleton login-page copy row, no FK.
+    'login_page_settings',
+    // analytics_remediation_runs (#2468) — the Data Coverage remediation audit
+    // ledger. No FK anywhere (its `triggered_by` is a plain text user id, the
+    // invoice_records precedent), so nothing cascades into it — and its partial
+    // unique index admits only ONE open run per category, so a run left behind
+    // by one case makes every later case's `openRun` throw
+    // OpenRemediationRunExistsError. Truncate explicitly.
+    'analytics_remediation_runs',
+    // stream_dead_letters (#2301, D48) — the durable terminal state for a
+    // Redis Stream PEL entry that exhausted recovery. No FK anywhere (stream +
+    // consumer_group + entry_id are plain text, the exchange_rates/
+    // analytics_remediation_runs precedent), so nothing cascades into it; a
+    // row written by one case would otherwise collide on
+    // IDX_stream_dead_letters_stream_group_entry in the next. Truncate
+    // explicitly.
+    'stream_dead_letters',
     // product_content_field FKs to both products + connections, so it goes
     // before them.
     'product_content_field',
@@ -213,6 +336,21 @@ const harness = createIntegrationTestHarness({
     'mcp_tokens',
     'product_variants',
     'products',
+    // shipment_line_events / shipment_lines (#2727) — the line-grain read model.
+    // Both FKs (events -> lines, lines -> shipments, both ON DELETE CASCADE)
+    // live in the MIGRATION rather than the ORM decorators, so the
+    // synchronize-built test schema has no FK at all and `truncateTables`'
+    // CASCADE closure walk can reach NEITHER child from `shipments`. Listed
+    // explicitly, children first, or a line written by one case is still
+    // counted by the next — exactly how `fulfillment_work_verifications` was
+    // found the hard way.
+    'shipment_line_events',
+    'shipment_lines',
+    // courier handovers (#831): the claim's FK to its handover is migration-only.
+    'courier_handover_shipments',
+    'courier_handovers',
+    'courier_pickup_shipments',
+    'courier_pickups',
     // shipments (#763 / #835) — order- + connection-scoped; truncate before
     // connections so the dispatch int-spec starts each case with no rows.
     'shipments',
@@ -238,6 +376,14 @@ const harness = createIntegrationTestHarness({
     // migration-only, so the closure walk cannot reach it. Found the hard way —
     // a verification written by one case was still counted by the next.
     'fulfillment_work_verifications',
+    // fulfillment_work_rejections (#2399) — the append-only exclusion ledger.
+    // Same migration-only FK as every neighbour above, so the closure walk
+    // cannot reach it either. Listed with #2712, whose timeout sweep is the
+    // first thing to write rejection rows from a pass over the WHOLE table:
+    // until then only a per-work read existed, so leftovers were invisible.
+    // A future spec counting rejections unscoped would otherwise see another
+    // case's rows — the way `fulfillment_work_verifications` was found.
+    'fulfillment_work_rejections',
     'fulfillment_works',
     // routing_decisions (#2394) — the routing INTENT row. Carries no FK at all
     // (both its references are cross-aggregate by value), so nothing cascades
@@ -249,6 +395,12 @@ const harness = createIntegrationTestHarness({
     // the migration, not the ORM decorators, so the synchronize-built test
     // schema has no FK to cascade from `connections`.
     'fulfillment_routing_rules',
+    // connection_cursors carries no FK at all — `connectionId` is a bare uuid
+    // column, so nothing cascades into it from `connections`. Listed
+    // explicitly (#3240) or a #2317 provenance-backfill latch cursor written
+    // by one case is still there for the next, and this table is shared
+    // across the whole run via the cross-realm container reuse above.
+    'connection_cursors',
     'connections',
     'users',
   ],
@@ -283,6 +435,7 @@ const harness = createIntegrationTestHarness({
     OL_WOOCOMMERCE_POLL_SCHEDULER_ENABLED: 'false',
     OL_INPOST_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     OL_DPD_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+    OL_DHL_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     // Erli offer-status reconciliation scheduler (#989). Explicitly disabled to
     // match the file's "disable all background schedulers" intent (#991); the
     // offers int-spec drives OfferStatusSyncService directly regardless.

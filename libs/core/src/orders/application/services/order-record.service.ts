@@ -8,19 +8,33 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
-import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
+import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
 import {
-  encodeBuyerTaxIdColumn,
-  readBuyerTaxId,
-} from '../../domain/types/buyer-tax-id.types';
+  buildPaymentMethodFillPatch,
+  normalizeSourcePaymentMethodKey,
+} from '../../domain/types/payment-method-map.types';
+import { PAYMENT_METHOD, type PaymentMethod } from '../../domain/types/payment-method.types';
+import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
+import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
+import { checkPaymentFactsConsistency } from '../../domain/types/payment-facts-consistency.types';
+import { encodeBuyerTaxIdColumn, readBuyerTaxId } from '../../domain/types/buyer-tax-id.types';
+import {
+  encodeBuyerNoteColumn,
+  hasBuyerNoteText,
+  normaliseCountryColumn,
+} from '../../domain/types/buyer-note.types';
+import type { HeldOrderRef } from '../../domain/ports/order-record-repository.port';
 import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
 import { OrderLineItemRepositoryPort } from '../../domain/ports/order-line-item-repository.port';
+import { OrderCancellationSignalRepositoryPort } from '../../domain/ports/order-cancellation-signal-repository.port';
 import { OrderRecord } from '../../domain/entities/order-record.entity';
 import type { OrderSyncStatus, SyncAttempt } from '../../domain/types/order-sync.types';
 import type { IOrderRecordService } from '../interfaces/order-record.service.interface';
 import type { IncomingOrder } from '../../domain/types/incoming-order.types';
 import { OrderRecordNotFoundException } from '../../domain/exceptions/order-record-not-found.exception';
+import { NoBuyerNoteException } from '../../domain/exceptions/no-buyer-note.exception';
 import type {
   FailedSyncValueSummary,
   OrderHealthSummaryFilters,
@@ -28,12 +42,20 @@ import type {
   OrderRecordPagination,
   OrderRecordStatus,
   PaginatedOrderRecords,
+  SalesDocumentMatchedRuleWrite,
 } from '../../domain/types/order-record.types';
 import type { FulfillmentRollupState } from '../../domain/types/order-fulfillment.types';
-import type { FulfillmentBlock } from '@openlinker/core/fulfillment';
+import type { FulfillmentBlock, FulfillmentBlockReason } from '@openlinker/core/fulfillment';
+import type { FulfillmentRoutingSkipReason } from '../../domain/types/fulfillment-routing-eligibility.types';
+import type {
+  AuthorityAttentionOutcome,
+  AuthorityAttentionProducer,
+} from '@openlinker/core/fulfillment-authority';
+import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { IAutomationTriggerEmissionService } from '@openlinker/core/automation';
 import { AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN } from '@openlinker/core/automation';
 import { redactAddress } from '../../domain/order-address-redaction';
+import { MIN_BUYER_DATA_RETENTION_DAYS } from '../../domain/types/order-buyer-data-retention.types';
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import { SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS } from '@openlinker/core/sales-documents';
 import type {
@@ -41,9 +63,14 @@ import type {
   SalesDocumentMarketDiscovery,
 } from '@openlinker/core/sales-documents';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import { getPiiConfig, hashAddress, normalizeAddress } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -55,24 +82,49 @@ import {
   ORDER_FX_STAMP_SERVICE_TOKEN,
   ORDER_LINE_ITEM_REPOSITORY_TOKEN,
   ORDER_RECORD_REPOSITORY_TOKEN,
+  ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN,
 } from '../../orders.tokens';
 import { deriveOrderAnalyticsScalars, deriveOrderLineItems } from '../../domain/order-analytics-projection';
+import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
-import { buildSalesAndChannelAnalytics } from '../../domain/order-sales-aggregation';
+import {
+  buildHourlyTrend,
+  buildSalesAndChannelAnalytics,
+} from '../../domain/order-sales-aggregation';
 import { buildTopProducts } from '../../domain/top-products-aggregation';
 import { buildVariantSales } from '../../domain/variant-sales-aggregation';
+import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
 import type {
   TopProductFilters,
   TopProductsResult,
   VariantSalesResult,
 } from '../../domain/types/top-products.types';
+import type {
+  CoverageDetectionPagination,
+  PaginatedCurrencyMismatchOrders,
+  PaginatedProductMatchingErrorOrders,
+  CoverageConnectionAggregateRow,
+} from '../../domain/types/coverage-detection.types';
 
 /** One day in milliseconds, for the market-discovery window arithmetic (#2518). */
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** Cap on remembered contradictory-payment-facts warnings per process (#3294). */
+const PAYMENT_FACTS_WARNED_ORDERS_MAX = 5000;
+/** Orders one map entry fills per save (#3775); the rest fill on their next sync. */
+const PAYMENT_METHOD_FILL_LIMIT = 1000;
+
 @Injectable()
 export class OrderRecordService implements IOrderRecordService {
   private readonly logger = new Logger(OrderRecordService.name);
+
+  /**
+   * Orders already warned about for contradictory payment facts (#3294), so a
+   * repeat ingestion logs at debug instead of warn. Bounded so a long-running
+   * process cannot grow it without limit; evicting the oldest entry only costs
+   * one more warn for that order.
+   */
+  private readonly paymentFactsWarnedOrderIds = new Set<string>();
 
   constructor(
     @Inject(ORDER_RECORD_REPOSITORY_TOKEN)
@@ -84,8 +136,73 @@ export class OrderRecordService implements IOrderRecordService {
     @Inject(REPORTING_CURRENCY_SETTINGS_SERVICE_TOKEN)
     private readonly reportingCurrencySettings: IReportingCurrencySettingsService,
     @Inject(AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN)
-    private readonly automationEmission: IAutomationTriggerEmissionService
+    private readonly automationEmission: IAutomationTriggerEmissionService,
+    @Inject(ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN)
+    private readonly cancellationSignalRepository: OrderCancellationSignalRepositoryPort
   ) {}
+
+  private rememberPaymentFactsWarning(orderId: string): void {
+    if (this.paymentFactsWarnedOrderIds.size >= PAYMENT_FACTS_WARNED_ORDERS_MAX) {
+      // A Set iterates in insertion order, so the first key is the oldest.
+      for (const oldest of this.paymentFactsWarnedOrderIds) {
+        this.paymentFactsWarnedOrderIds.delete(oldest);
+        break;
+      }
+    }
+    this.paymentFactsWarnedOrderIds.add(orderId);
+  }
+
+  private async countBuyerOrders(order: Order, now: Date): Promise<number | null> {
+    if (!order.customerId) {
+      return null;
+    }
+    try {
+      // B-7: the order's OWN stable instant. `placedAt ?? now` made a source
+      // without `placedAt` (WooCommerce) count every later order and grow on
+      // each re-import. First-seen time (the stored record's `createdAt`) never
+      // moves; `now` is only right for an order never seen before.
+      const existing = order.placedAt ? null : await this.repository.findById(order.id);
+      const instant = order.placedAt ?? existing?.createdAt ?? now;
+      return await this.repository.countEarlierOrdersForCustomer(
+        order.customerId,
+        order.id,
+        instant
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not count earlier orders for customer ${order.customerId} on order ${order.id}; ` +
+          `buyerOrderCount stays unknown: ${(error as Error).message}`
+      );
+      return null;
+    }
+  }
+
+  /**
+   * The PII mode for one order write. An order whose buyer data was already
+   * removed because its source's retention period passed (#4178) is written as
+   * under `OL_STORE_PII=false`, so a re-import never restores what was removed.
+   *
+   * The lookup is skipped for an order placed within the last day: removal
+   * needs the order's anchor (ship-by, else placement, else first sight) to be
+   * older than a retention period, and no source may declare one shorter than
+   * a day (`MIN_BUYER_DATA_RETENTION_DAYS`), so such an order cannot have been
+   * redacted. That keeps the extra read off the common path of a fresh order.
+   */
+  private async resolvePiiConfig(
+    internalOrderId: string,
+    placedAt: Date | string | undefined,
+  ): Promise<ReturnType<typeof getPiiConfig>> {
+    const piiConfig = getPiiConfig();
+    if (!piiConfig.storePii) {
+      return piiConfig;
+    }
+    const placedMs = placedAt === undefined ? Number.NaN : new Date(placedAt).getTime();
+    if (!Number.isNaN(placedMs) && Date.now() - placedMs < MIN_BUYER_DATA_RETENTION_DAYS * MILLISECONDS_PER_DAY) {
+      return piiConfig;
+    }
+    const redacted = await this.repository.isBuyerDataRedacted(internalOrderId);
+    return redacted ? { ...piiConfig, storePii: false } : piiConfig;
+  }
 
   /**
    * Persist order record with PII-aware snapshot
@@ -98,13 +215,18 @@ export class OrderRecordService implements IOrderRecordService {
    * @param sourceConnectionId - Source connection ID (where order originated)
    * @param sourceEventId - Optional source event ID
    */
+  countOrdersForSkusSince(skus: readonly string[], since: Date): Promise<number> {
+    return this.repository.countOrdersMatchingSearchSince(skus, since);
+  }
+
   async persistOrder(
     order: Order,
     sourceConnectionId: string,
     sourceEventId: string | null = null,
-    sourceExternalUrl: string | null = null
+    sourceExternalUrl: string | null = null,
+    lineCostCandidates: ReadonlyMap<string, LineCostCandidate> = new Map()
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(order.id, order.placedAt);
     const now = new Date();
 
     // Create PII-aware order snapshot
@@ -141,6 +263,19 @@ export class OrderRecordService implements IOrderRecordService {
         ...(item.taxSource !== undefined && { taxSource: item.taxSource }),
         ...(item.taxRateReadAt !== undefined && { taxRateReadAt: item.taxRateReadAt }),
         ...(item.taxRateChannel !== undefined && { taxRateChannel: item.taxRateChannel }),
+        // #3365 - the source-reported gross unit price, and the second time
+        // this exact allowlist has lost a field. The warning above was written
+        // about the tax rate; it applies verbatim here, and this omission was
+        // likewise caught by a live run rather than by a unit test: every spec
+        // passed while a PrestaShop order reached the destination adapter with
+        // no gross price and was refused for not having one it HAD reported.
+        ...(item.unitPriceGross !== undefined && { unitPriceGross: item.unitPriceGross }),
+        // #3929 - the third allowlist this projection has had to grow for: a
+        // gift flag or multipack size dropped here is lost at persistence time
+        // and every later read (hold re-check, destination mirror) sees an
+        // ordinary single-unit line. Absent stays absent.
+        ...(item.gift !== undefined && { gift: item.gift }),
+        ...(item.packQuantity !== undefined && { packQuantity: item.packQuantity }),
       })),
       totals: order.totals,
       shippingAddress: piiConfig.storePii
@@ -161,7 +296,24 @@ export class OrderRecordService implements IOrderRecordService {
       // did not supply the flag, so consumers can distinguish "Smart not
       // reported" from "Smart explicitly false".
       ...(order.deliverySmart !== undefined && { deliverySmart: order.deliverySmart }),
+      ...(order.fulfilledBySource !== undefined && {
+        fulfilledBySource: order.fulfilledBySource,
+      }),
       ...(order.paymentStatus !== undefined && { paymentStatus: order.paymentStatus }),
+      // How the buyer pays (#3294) - present-only like paymentStatus, and NOT
+      // PII (a closed four-value vocabulary), so it is kept in both PII modes.
+      ...(order.paymentMethod !== undefined && { paymentMethod: order.paymentMethod }),
+      // The source's own gateway id (#3774) - present-only and NOT PII (a technical
+      // module/gateway name); the discovery read groups on it.
+      ...(order.sourcePaymentMethod !== undefined && {
+        sourcePaymentMethod: order.sourcePaymentMethod,
+      }),
+      // Its display name (#3775) - same present-only, non-PII treatment.
+      ...(order.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: order.sourcePaymentMethodLabel,
+      }),
+      // Whether the buyer asked for an invoice (#4437) - present-only, not PII.
+      ...(order.buyerWantsInvoice !== undefined && { buyerWantsInvoice: order.buyerWantsInvoice }),
       // Marketplace-sourced COD collect amount (#1435) — present-only, like
       // paymentStatus. Read back by `OrderRecord.codToCollect` for the dispatch
       // COD gate; absent for prepaid orders and sources that don't expose it.
@@ -207,6 +359,32 @@ export class OrderRecordService implements IOrderRecordService {
     // dispatchByAt above, from the same already-resolved Order. See ADR-039.
     const analyticsScalars = deriveOrderAnalyticsScalars(order);
 
+    // Contradictory payment facts (#3294): a source adapter reported a method,
+    // a status and a collect amount that cannot all be true. Reported, never
+    // thrown or corrected - the order is the fact, the contradiction is a
+    // defect in an adapter, and refusing the order would lose a paid sale to
+    // surface it. The log is what lets an operator or a maintainer find it.
+    //
+    // `persistOrder` runs on every poll and webhook, so a persistent adapter
+    // defect would repeat the same warning for the same order on every tick and
+    // bury it. The first sighting per order (per process) warns; repeats go to
+    // debug.
+    const paymentFactsViolations = checkPaymentFactsConsistency(order);
+    if (paymentFactsViolations.length > 0) {
+      const message =
+        `order_payment_facts_contradictory: ingested order ${order.id} ` +
+        `(source connection ${sourceConnectionId}): ${paymentFactsViolations.join(', ')} - ` +
+        `paymentMethod=${order.paymentMethod ?? 'absent'} ` +
+        `paymentStatus=${order.paymentStatus ?? 'absent'} ` +
+        `codToCollect=${order.codToCollect === undefined ? 'absent' : 'present'}`;
+      if (this.paymentFactsWarnedOrderIds.has(order.id)) {
+        this.logger.debug(message);
+      } else {
+        this.rememberPaymentFactsWarning(order.id);
+        this.logger.warn(message);
+      }
+    }
+
     // Buyer tax id (#2599) - denormalized so routing and gating never expand
     // JSONB, and so the value outlives the snapshot's PII redaction.
     //
@@ -241,6 +419,25 @@ export class OrderRecordService implements IOrderRecordService {
     // when `OL_PII_HASH_SALT` is unset regardless of the flag, so `hashAddress`
     // introduces no new failure mode on this path.
     const shippingAddressHash = this.deriveShippingAddressHash(order);
+
+    // Buyer note (#3538). The text is free input that bypasses the address
+    // redaction, so it follows the buyer-tax-id rule: stored only when
+    // `storePii`, and read back as "not asserted" otherwise. `hasBuyerNote`
+    // carries no content and is written in both modes, so every surface can say
+    // a note exists without keeping it.
+    const buyerNote = piiConfig.storePii ? encodeBuyerNoteColumn(order.buyerNote) : null;
+    const hasBuyerNote = hasBuyerNoteText(order.buyerNote);
+
+    // Country is not PII and survives redaction (D7); an absent address is
+    // unknown, never a default.
+    const shippingCountry = normaliseCountryColumn(order.shippingAddress?.country);
+    const billingCountry = normaliseCountryColumn(order.billingAddress?.country);
+
+    // How many other, earlier orders this resolved customer has (D7). Computed
+    // here from OpenLinker's own records, never read from a channel; unknown
+    // when the order resolved to no customer. A failed read must not lose the
+    // order, so it degrades to unknown.
+    const buyerOrderCount = await this.countBuyerOrders(order, now);
 
     const orderRecord = new OrderRecord(
       order.id,
@@ -289,14 +486,58 @@ export class OrderRecordService implements IOrderRecordService {
       [],
       buyerTaxId,
       shippingAddressHash,
-      analyticsScalars.totalTaxTreatment
+      analyticsScalars.totalTaxTreatment,
+      // salesDocumentMatchedRuleId, fulfillmentRoutingSkipReason and
+      // fulfillmentBlock: each owned by its own narrow writer, restated only
+      // because the new argument sits past them.
+      null,
+      null,
+      null,
+      // How the buyer pays (#3294). The `'ready'` path only, like the analytics
+      // scalars: an `awaiting_mapping` re-ingestion must not null a value a
+      // previous ready-path write settled. Stored as reported - `null` when the
+      // source said nothing - and read back as `'unknown'` in that case. The
+      // source is authoritative, so a later ready re-ingestion from a source
+      // that omits the field also writes `null` over an earlier value.
+      order.paymentMethod ?? null,
+      // destinationRoutingBlockReason / Detail: owned by their own writer.
+      null,
+      null,
+      buyerNote,
+      hasBuyerNote,
+      // buyerNoteReadAt / buyerNoteReadByUserId: sole writer markBuyerNoteRead.
+      null,
+      null,
+      shippingCountry,
+      billingCountry,
+      buyerOrderCount,
+      // buyerNoteChangedAt .. isGiftOrder: each owned by its own writer, left
+      // at the constructor default only because the new argument sits past them.
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      // Whether the buyer asked for an invoice (#4437), ready path only like paymentMethod.
+      order.buyerWantsInvoice ?? null
     );
 
     // #1985: persist the order record AND its order_line_items rows in one
     // transaction — replaces the prior line-item set for this order so a
     // re-ingested order with a changed item list never leaves stale rows.
-    const lineItems = deriveOrderLineItems(order, sourceConnectionId);
+    const lineItems = deriveOrderLineItems(order, sourceConnectionId, lineCostCandidates);
     const saved = await this.repository.upsertWithLineItems(orderRecord, lineItems);
+    // #4368 - a source may only ASSERT a present, never clear one: the column's sole
+    // writer is otherwise the operator's PATCH, which a re-ingestion must not undo.
+    if (order.isGiftOrder === true) {
+      await this.repository.setGiftOrder(saved.internalOrderId, true);
+    }
     // #2282 (ADR-057): the write path freezes source attribution, so a
     // divergence between what we asked to persist and what came back means a
     // cross-source re-ingestion was refused. Warn rather than throw.
@@ -359,7 +600,7 @@ export class OrderRecordService implements IOrderRecordService {
     sourceConnectionId: string,
     sourceEventId: string | null
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(internalOrderId, incoming.placedAt);
     const now = new Date();
 
     const snapshot: Record<string, unknown> = {
@@ -393,7 +634,22 @@ export class OrderRecordService implements IOrderRecordService {
       metadata: incoming.metadata,
       // See `persistOrder` above for the absent-vs-false rationale.
       ...(incoming.deliverySmart !== undefined && { deliverySmart: incoming.deliverySmart }),
+      ...(incoming.fulfilledBySource !== undefined && {
+        fulfilledBySource: incoming.fulfilledBySource,
+      }),
       ...(incoming.paymentStatus !== undefined && { paymentStatus: incoming.paymentStatus }),
+      // How the buyer pays (#3294) - see persistOrder.
+      ...(incoming.paymentMethod !== undefined && { paymentMethod: incoming.paymentMethod }),
+      // The source's own gateway id (#3774) - see persistOrder.
+      ...(incoming.sourcePaymentMethod !== undefined && {
+        sourcePaymentMethod: incoming.sourcePaymentMethod,
+      }),
+      ...(incoming.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
+      }),
+      ...(incoming.buyerWantsInvoice !== undefined && {
+        buyerWantsInvoice: incoming.buyerWantsInvoice,
+      }),
       // Marketplace-sourced COD collect amount (#1435) — see persistOrder.
       ...(incoming.codToCollect !== undefined && { codToCollect: incoming.codToCollect }),
       ...(incoming.dispatchTime !== undefined && { dispatchTime: incoming.dispatchTime }),
@@ -431,10 +687,25 @@ export class OrderRecordService implements IOrderRecordService {
     // stamping here would be work repeated moments later for the overwhelming
     // majority of orders. An order that never leaves `awaiting_mapping` still
     // carries `totals` in this snapshot and is picked up by the reconcile sweep.
+    //
+    // Consume the early-cancellation signal (#2069) HERE, after the row above
+    // is durably persisted, never before: a failure here leaves the signal
+    // row untouched (a DELETE that throws commits nothing), so a retry — or
+    // simply the next ordinary poll/webhook for this order, since this call
+    // runs unconditionally on every invocation, not only the first — picks it
+    // up again. Consuming before the upsert would risk losing the signal
+    // forever if the upsert itself then failed. `persistOrder` never needs
+    // the same check: its own `upsertWithLineItems()` excludes `cancelledAt`
+    // from its column list, so whatever this write sets here survives it
+    // untouched.
+    const earlySignalAt = await this.cancellationSignalRepository.consume(
+      sourceConnectionId,
+      incoming.externalOrderId
+    );
     const cancellationWrote = await this.recordCancellationIfNeeded(
       internalOrderId,
-      incoming.status === 'cancelled',
-      now
+      incoming.status === 'cancelled' || earlySignalAt !== null,
+      earlySignalAt ?? now
     );
 
     return cancellationWrote ? (await this.repository.findById(internalOrderId)) ?? saved : saved;
@@ -540,7 +811,8 @@ export class OrderRecordService implements IOrderRecordService {
    * re-read here would be immediately stale. The caller owns the single
    * refresh.
    *
-   * @returns whether a cancellation instant was written
+   * @returns whether the returned record is now behind the row (a refresh is
+   * owed): true whenever the order is cancelled, false otherwise
    */
   private async recordCancellationIfNeeded(
     internalOrderId: string,
@@ -550,6 +822,11 @@ export class OrderRecordService implements IOrderRecordService {
     if (!isCancelled) {
       return false;
     }
+    // The boolean from the repository says whether THIS call made the transition
+    // (the public `markCancelled` relies on it to relay a cancellation once). Here
+    // the answer owed to the caller is different: `upsert()`'s record never
+    // carries `cancelledAt`, so it is behind the row on EVERY cancelled
+    // ingestion, including a re-poll of an order that was already stamped.
     await this.repository.markCancelled(internalOrderId, cancelledAt);
     return true;
   }
@@ -610,11 +887,83 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.findByIds(internalOrderIds);
   }
 
+  async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
+    const trimmed = orderNumber.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findInternalIdsByOrderNumber(trimmed, limit);
+  }
+
   async updateFulfillmentState(
     internalOrderId: string,
-    fulfillmentState: FulfillmentRollupState
+    fulfillmentState: FulfillmentRollupState,
+    options?: { trackingKnown?: boolean }
   ): Promise<void> {
+    const enteredDelivered =
+      fulfillmentState === 'delivered' && (await this.repository.enterDelivered(internalOrderId));
     await this.repository.updateFulfillmentState(internalOrderId, fulfillmentState);
+    if (enteredDelivered) await this.notifyDelivered(internalOrderId);
+    if (fulfillmentState !== 'dispatched' && fulfillmentState !== 'delivered') return;
+    // A buyer told "your order shipped" with no tracking number gets no second
+    // email once the number arrives, so a dispatched order waits for it. A
+    // delivered parcel has nothing left to wait for.
+    if (fulfillmentState === 'dispatched' && options?.trackingKnown === false) return;
+    await this.notifyShippedIfPending(internalOrderId);
+  }
+
+  private async notifyDelivered(internalOrderId: string): Promise<void> {
+    const record = await this.repository.findById(internalOrderId);
+    if (record) await this.emitOrderTrigger('order.delivered', record, new Date());
+  }
+
+  async notifyShippedIfPending(internalOrderId: string): Promise<void> {
+    try {
+      if (!(await this.repository.claimShippedNotification(internalOrderId))) return;
+      const record = await this.repository.findById(internalOrderId);
+      if (record) {
+        await this.emitOrderTrigger('order.shipped', record, new Date());
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Could not announce order.shipped for ${internalOrderId}: ${(error as Error).message}`
+      );
+    }
+  }
+
+  async notifyOrderReceived(record: OrderRecord, receivedAt: Date): Promise<void> {
+    // The fact is the BUYER placing the order, not OpenLinker reading it: the
+    // retroactivity floor compares this instant with the rule's creation, so a
+    // first sync of a shop's back catalogue must not read as fresh orders and
+    // email every past buyer (#3554 review).
+    await this.emitOrderTrigger(
+      'order.received',
+      record,
+      record.placedAt ?? record.createdAt,
+      receivedAt
+    );
+  }
+
+  async notifyIngestionTransitions(
+    previous: OrderRecord | null,
+    record: OrderRecord,
+    now: Date
+  ): Promise<void> {
+    // On a first ingestion the fact's instant is the order's own, like
+    // `order.received`: a back catalogue synced for the first time must not
+    // read as fresh payments or cancellations and email every past buyer.
+    const firstSeenAt = previous ? null : (record.placedAt ?? record.createdAt);
+    if (record.paymentStatus === 'paid' && previous?.paymentStatus !== 'paid') {
+      await this.emitOrderTrigger('order.paid', record, firstSeenAt ?? now, now);
+    }
+    if (record.cancelledAt && !previous?.cancelledAt) {
+      await this.emitOrderTrigger('order.cancelled', record, firstSeenAt ?? record.cancelledAt, now);
+    }
+  }
+
+  async notifyDocumentIssued(internalOrderId: string, issuedAt: Date): Promise<void> {
+    const record = await this.repository.findById(internalOrderId);
+    if (record) {
+      await this.emitOrderTrigger('order.document_issued', record, issuedAt);
+    }
   }
 
   async markItemResolutionFailure(
@@ -636,6 +985,43 @@ export class OrderRecordService implements IOrderRecordService {
 
   async getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>> {
     return this.repository.findEarliestOrderDateByConnection(connectionIds);
+  }
+
+  async listObservedSourcePaymentMethods(
+    connectionId: string,
+    since: Date,
+    limit: number
+  ): Promise<ObservedSourcePaymentMethod[]> {
+    return this.repository.listObservedSourcePaymentMethods(connectionId, since, limit);
+  }
+
+  async fillUnknownPaymentMethodForKey(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod
+  ): Promise<number> {
+    const key = normalizeSourcePaymentMethodKey(sourcePaymentMethod);
+    if (key === '' || method === PAYMENT_METHOD.Unknown) {
+      return 0;
+    }
+    const candidates = await this.repository.listPaymentMethodFillCandidates(
+      connectionId,
+      key,
+      PAYMENT_METHOD_FILL_LIMIT
+    );
+    let filled = 0;
+    for (const candidate of candidates) {
+      const patch = buildPaymentMethodFillPatch(candidate, method);
+      if (await this.repository.fillUnknownPaymentMethod(candidate.internalOrderId, method, patch)) {
+        filled += 1;
+      }
+    }
+    if (candidates.length === PAYMENT_METHOD_FILL_LIMIT) {
+      this.logger.warn(
+        `payment_method_fill_capped: ${connectionId}/${key}: filled ${filled} of the first ${PAYMENT_METHOD_FILL_LIMIT}; the rest fill on their next sync`
+      );
+    }
+    return filled;
   }
 
   async countOrdersWithOmsAttention(): Promise<number> {
@@ -663,17 +1049,44 @@ export class OrderRecordService implements IOrderRecordService {
     };
   }
 
+  async getDeliveryCountryFacts(
+    sourceConnectionId: string,
+    since: Date
+  ): Promise<DeliveryCountryFact[]> {
+    return this.repository.getDeliveryCountryFacts(sourceConnectionId, since);
+  }
+
   /**
    * Durably record the instant this order was cancelled (#1984). Thin
    * pass-through to the repository's first-write-wins absolute-set — see
    * {@link OrderRecordRepositoryPort.markCancelled}.
    */
-  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<void> {
-    await this.repository.markCancelled(internalOrderId, cancelledAt);
+  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
+    const transitioned = await this.repository.markCancelled(internalOrderId, cancelledAt);
+    if (transitioned) {
+      // The repository answers true only for the call that stamped the column,
+      // so a redelivered cancel never fires the rule twice.
+      const record = await this.repository.findById(internalOrderId);
+      if (record) await this.emitOrderTrigger('order.cancelled', record, cancelledAt);
+    }
+    return transitioned;
+  }
+
+  async recordEarlyCancellationSignal(
+    sourceConnectionId: string,
+    externalOrderId: string,
+    cancelledAt: Date
+  ): Promise<void> {
+    await this.cancellationSignalRepository.record(
+      sourceConnectionId,
+      externalOrderId,
+      cancelledAt
+    );
   }
 
   async getSalesAndChannelAnalytics(
-    filters: SalesAnalyticsFilters
+    filters: SalesAnalyticsFilters,
+    includeBackfilledPreRollout = false
   ): Promise<SalesAndChannelAnalytics> {
     // Resolved once per read, never per row (#1987 review notes) — every
     // downstream query is scoped against the SAME current-era reporting
@@ -683,9 +1096,17 @@ export class OrderRecordService implements IOrderRecordService {
 
     const [dailyRows, medianOrderValue, netMedianOrderValue, unitsByConnection] =
       await Promise.all([
-        this.repository.getDailyOrderAggregates(filters, currentReportingCurrency),
+        this.repository.getDailyOrderAggregates(
+          filters,
+          currentReportingCurrency,
+          includeBackfilledPreRollout
+        ),
         this.repository.getMedianOrderValue(filters, currentReportingCurrency),
-        this.repository.getNetMedianOrderValue(filters, currentReportingCurrency),
+        this.repository.getNetMedianOrderValue(
+          filters,
+          currentReportingCurrency,
+          includeBackfilledPreRollout
+        ),
         this.lineItemRepository.getUnitsSoldByConnection(filters, currentReportingCurrency),
       ]);
 
@@ -704,6 +1125,25 @@ export class OrderRecordService implements IOrderRecordService {
     });
   }
 
+  async getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]> {
+    const currentReportingCurrency = await this.reportingCurrencySettings.resolve();
+    const rows = await this.repository.getHourlyOrderAggregates(filters, currentReportingCurrency);
+    return buildHourlyTrend(filters.from, filters.to, rows);
+  }
+
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now: Date = new Date()
+  ): Promise<OrderPipelineSummary> {
+    const from =
+      filters.from ??
+      (filters.to
+        ? new Date(filters.to.getTime() - MILLISECONDS_PER_DAY)
+        : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    const to = filters.to ?? new Date(from.getTime() + MILLISECONDS_PER_DAY);
+    return this.repository.countPipeline({ from, to });
+  }
+
   /**
    * Resolves the CURRENT system reporting currency (#2049/ADR-040 bugfix)
    * before ranking, so `revenue` sums only orders stamped in that currency —
@@ -718,17 +1158,22 @@ export class OrderRecordService implements IOrderRecordService {
    * to the current page's `productIds`, which only exist once the ranking
    * query has returned (#2172 review, SUGGESTION 2).
    */
-  async getTopProducts(filters: TopProductFilters): Promise<TopProductsResult> {
+  async getTopProducts(
+    filters: TopProductFilters,
+    includeBackfilledPreRollout = false
+  ): Promise<TopProductsResult> {
     const reportingCurrency = await this.reportingCurrencySettings.resolve();
     const { rows: ranking, total } = await this.lineItemRepository.getTopProductRanking(
       filters,
-      reportingCurrency
+      reportingCurrency,
+      includeBackfilledPreRollout
     );
     const productIds = ranking.map((row) => row.productId);
     const breakdown = await this.lineItemRepository.getProductChannelBreakdown(
       productIds,
       filters,
-      reportingCurrency
+      reportingCurrency,
+      includeBackfilledPreRollout
     );
 
     return buildTopProducts({ ranking, total, breakdown });
@@ -758,17 +1203,94 @@ export class OrderRecordService implements IOrderRecordService {
   }
 
   /**
-   * Record or clear the sales-document block (#2100). Thin pass-through to the
-   * repository's narrow absolute-set — see
-   * {@link OrderRecordRepositoryPort.updateSalesDocumentBlock}. `null` clears,
-   * and is the ordinary path: the auto-issue gate is level-evaluated, so this is
-   * called on every transition with the current answer.
+   * Data Coverage `'currency'` category drill-down (#2464/#2466) —
+   * delegates the page read to {@link
+   * OrderRecordRepositoryPort.findCurrencyMismatchOrders}, then enriches
+   * each row with EVERY distinct product it touches (#2799, corrected per
+   * #2799 review BLOCKING 1) via one batched {@link
+   * OrderLineItemRepositoryPort.findProductRefsByOrderIds} call scoped to
+   * just this page's order ids — never per-row, which would turn a bounded
+   * page read into an N+1. The enrichment lives here rather than inside the
+   * repository because `OrderRecordRepository` has no `order_line_items`
+   * access of its own; this service already composes both repositories for
+   * {@link buildTopProducts}, so the join belongs at the same layer.
+   */
+  async getCurrencyMismatchOrders(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string,
+    pagination: CoverageDetectionPagination
+  ): Promise<PaginatedCurrencyMismatchOrders> {
+    const page = await this.repository.findCurrencyMismatchOrders(
+      filters,
+      currentReportingCurrency,
+      pagination
+    );
+
+    if (page.items.length === 0) {
+      return page;
+    }
+
+    const productRefs = await this.lineItemRepository.findProductRefsByOrderIds(
+      page.items.map((item) => item.internalOrderId)
+    );
+
+    return {
+      ...page,
+      items: page.items.map((item) => ({
+        ...item,
+        lineProducts: productRefs.get(item.internalOrderId) ?? [],
+      })),
+    };
+  }
+
+  /**
+   * Data Coverage `'currency'` category aggregate-by-connection (#2713) —
+   * thin pass-through to {@link
+   * OrderRecordRepositoryPort.findCurrencyMismatchOrdersByConnection}. No
+   * line-item enrichment here (unlike {@link getCurrencyMismatchOrders}) — a
+   * count carries no `productId`/`variantId` to attach.
+   */
+  async getCurrencyMismatchOrdersByConnection(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<CoverageConnectionAggregateRow[]> {
+    return this.repository.findCurrencyMismatchOrdersByConnection(
+      filters,
+      currentReportingCurrency
+    );
+  }
+
+  /**
+   * Data Coverage `'product-matching'` category drill-down (#2466) — thin
+   * pass-through to {@link
+   * OrderRecordRepositoryPort.findProductMatchingErrorOrders}.
+   */
+  async getProductMatchingErrorOrders(
+    filters: OrderHealthSummaryFilters,
+    pagination: CoverageDetectionPagination
+  ): Promise<PaginatedProductMatchingErrorOrders> {
+    return this.repository.findProductMatchingErrorOrders(filters, pagination);
+  }
+
+  /**
+   * Record or clear the sales-document block (#2100), and the rule that decided
+   * this order's document kind (#3186). Thin pass-through to the repository's
+   * narrow absolute-set — see
+   * {@link OrderRecordRepositoryPort.updateSalesDocumentBlock}. `null` clears
+   * `block`, the ordinary path: the auto-issue gate is level-evaluated, so this
+   * is called on every transition with the current answer.
+   *
+   * `matchedRule` carries no default (#3186 review) so that every caller states
+   * whether it decided the rule at all — `{action: 'set'}` for the gate, which
+   * re-decides both, and `{action: 'preserve'}` for a caller that decided only
+   * the block.
    */
   async markSalesDocumentBlock(
     internalOrderId: string,
-    block: SalesDocumentBlock | null
+    block: SalesDocumentBlock | null,
+    matchedRule: SalesDocumentMatchedRuleWrite
   ): Promise<void> {
-    await this.repository.updateSalesDocumentBlock(internalOrderId, block);
+    await this.repository.updateSalesDocumentBlock(internalOrderId, block, matchedRule);
   }
 
   /**
@@ -781,6 +1303,63 @@ export class OrderRecordService implements IOrderRecordService {
     block: FulfillmentBlock | null
   ): Promise<void> {
     await this.repository.updateFulfillmentBlock(internalOrderId, block);
+  }
+
+  /** #3558 — thin read for the stock-change re-route. */
+  async listOrderIdsHeldForVariant(
+    reasons: readonly FulfillmentBlockReason[],
+    variantId: string,
+    limit: number
+  ): Promise<string[]> {
+    return this.repository.listOrderIdsHeldForVariant(reasons, variantId, limit);
+  }
+
+  /** #3485 — thin read for the reroute sweep. */
+  async listOrderIdsByFulfillmentBlockReasons(
+    reasons: readonly FulfillmentBlockReason[],
+    page: { readonly afterOrderId: string | null; readonly limit: number }
+  ): Promise<HeldOrderRef[]> {
+    return this.repository.listOrderIdsByFulfillmentBlockReasons(reasons, page);
+  }
+
+  /**
+   * #3455 — the write half of the intercept's routing-skip report. Thin by
+   * design: the decision belongs to the intercept.
+   */
+  async markFulfillmentRoutingSkip(
+    internalOrderId: string,
+    reason: FulfillmentRoutingSkipReason | null
+  ): Promise<void> {
+    await this.repository.updateFulfillmentRoutingSkipReason(internalOrderId, reason);
+  }
+
+  /**
+   * #2703 / #2704 - the write half of "gate reports, caller persists" for the
+   * destination-routing narrowing. Thin by design, exactly like
+   * {@link markFulfillmentBlock}: the decision belongs to `OrderSyncService`,
+   * this only records it.
+   */
+  async markDestinationRoutingBlock(
+    internalOrderId: string,
+    block: DestinationRoutingBlock | null
+  ): Promise<void> {
+    await this.repository.updateDestinationRoutingBlock(internalOrderId, block);
+  }
+
+  /**
+   * Set or clear one producer's OMS inert state (#2352, first production writer
+   * #2712). A pass-through to the repository's producer-scoped in-Postgres
+   * read-modify-write: the `indeterminate` no-op, the producer-scoped
+   * replacement and the `since` carry-forward all live in ONE statement there,
+   * and re-deciding any of them here would be a second answer to the same
+   * question.
+   */
+  async markOmsAttention<P extends AuthorityAttentionProducer>(
+    internalOrderId: string,
+    producer: P,
+    outcome: AuthorityAttentionOutcome<P>
+  ): Promise<void> {
+    await this.repository.updateOmsAttention(internalOrderId, producer, outcome);
   }
 
   /**
@@ -817,6 +1396,47 @@ export class OrderRecordService implements IOrderRecordService {
   }
 
   /**
+   * Mark this order's buyer note read (#3538). The instant is stamped here, not
+   * taken from the caller. The guarded write reports `false` for an already-read
+   * order and for an absent row alike, so the re-read tells them apart: the
+   * record is returned untouched for the first, `OrderRecordNotFoundException`
+   * thrown for the second.
+   */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord> {
+    const found = await this.repository.setGiftOrder(internalOrderId, isGiftOrder);
+    if (!found) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    const record = await this.repository.findById(internalOrderId);
+    if (!record) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    return record;
+  }
+
+  async setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void> {
+    await this.repository.setUnreadBuyerMessages(internalOrderId, Math.max(0, Math.trunc(count)));
+  }
+
+  async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
+    const current = await this.repository.findById(internalOrderId);
+    if (!current) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    // B-8: there is nothing to read; refuse rather than stamping a marker on an
+    // order that carries no note.
+    if (!current.hasBuyerNote) {
+      throw new NoBuyerNoteException(internalOrderId);
+    }
+    await this.repository.markBuyerNoteRead(internalOrderId, new Date(), readByUserId);
+    const record = await this.repository.findById(internalOrderId);
+    if (!record) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    return record;
+  }
+
+  /**
    * Fire T5 `order.packed`, best-effort (#2360).
    *
    * **Never able to fail the pack.** The operator physically packed a box; an
@@ -831,6 +1451,38 @@ export class OrderRecordService implements IOrderRecordService {
     input: { windowEnd: Date; now: Date; limit: number; offset: number }
   ): Promise<OrderRecord[]> {
     return this.repository.findDispatchDeadlineCandidates(connectionId, input);
+  }
+
+  /**
+   * Fire an order-subject edge trigger, best-effort (#3554: T9-T11, the T5
+   * shape). The write that caused the fact has already committed, so a failed
+   * emission is logged and swallowed rather than failing ingestion, a shipment
+   * projection or a document issue - the safe direction, as for `order.packed`.
+   */
+  private async emitOrderTrigger(
+    trigger:
+      | 'order.received'
+      | 'order.shipped'
+      | 'order.document_issued'
+      | 'order.paid'
+      | 'order.cancelled'
+      | 'order.delivered',
+    record: OrderRecord,
+    occurredAt: Date,
+    now: Date = occurredAt
+  ): Promise<void> {
+    try {
+      await this.automationEmission.emit({
+        trigger,
+        facts: buildOrderAutomationFacts(record, occurredAt),
+        now,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Automation emission failed for ${trigger} on ${record.internalOrderId}: ` +
+          `${(error as Error).message}`
+      );
+    }
   }
 
   private async emitPackedTrigger(record: OrderRecord, packedAt: Date): Promise<void> {
@@ -851,6 +1503,24 @@ export class OrderRecordService implements IOrderRecordService {
           `${(error as Error).message}`
       );
     }
+  }
+
+  /** Merge one operator edit into the overlay (#3542); the repository owns the atomicity. */
+  async applyOrderEdit(input: ApplyOrderEditInput): Promise<OrderRecord | null> {
+    return this.repository.applyOrderEdit(input);
+  }
+
+  countOpenOrdersByBundleVersion(
+    bundleVariantId: string
+  ): Promise<{ version: number; count: number }[]> {
+    return this.repository.countOpenOrdersByBundleVersion(bundleVariantId);
+  }
+
+  async freezeLineExpansion(
+    internalOrderId: string,
+    expansion: LineExpansion
+  ): Promise<LineExpansion> {
+    return this.repository.freezeLineExpansion(internalOrderId, expansion);
   }
 
   /**

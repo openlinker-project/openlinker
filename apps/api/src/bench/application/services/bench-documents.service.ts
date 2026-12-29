@@ -42,18 +42,25 @@ import {
 } from '@openlinker/core/fulfillment';
 import {
   INVOICE_SERVICE_TOKEN,
-  isRegulatoryDocumentReader,
   type IInvoiceService,
-  type InvoicingPort,
+  type InvoiceRecord,
 } from '@openlinker/core/invoicing';
+import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
 import { INTEGRATIONS_SERVICE_TOKEN, IIntegrationsService } from '@openlinker/core/integrations';
-import { ORDER_RECORD_SERVICE_TOKEN, IOrderRecordService } from '@openlinker/core/orders';
+import {
+  ORDER_RECORD_SERVICE_TOKEN,
+  IOrderRecordService,
+  SALES_DOCUMENT_VIEW_SERVICE_TOKEN,
+  type ISalesDocumentViewService,
+} from '@openlinker/core/orders';
 import {
   SHIPMENT_QUERY_SERVICE_TOKEN,
   type IShipmentQueryService,
+  type Shipment,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 
+import { assessInvoicePrintability } from '../../../common/invoicing/assess-invoice-printability';
 import { readOrderReference } from '../bench-order-facts';
 import {
   BENCH_WORK_REQUEST_STATUSES,
@@ -63,11 +70,17 @@ import type { IBenchDocumentsService } from '../interfaces/bench-documents.servi
 import type {
   BenchDocumentsView,
   BenchInvoiceView,
+  BenchLabelPickupPoint,
   BenchLabelView,
+  BenchNoSalesDocumentView,
+  BenchSalesDocumentView,
+  InvoicePrintability,
   BenchUnlabelledParcelListView,
   BenchUnlabelledParcelView,
 } from '../types/bench-parcel.types';
 import { BenchExecutorResolver } from './bench-executor.resolver';
+import { BenchRouteResolver } from './bench-route.resolver';
+import { readBenchLabel } from '../bench-label-shipment';
 
 /**
  * The most finished-and-unlabelled parcels this read will report.
@@ -77,7 +90,29 @@ import { BenchExecutorResolver } from './bench-executor.resolver';
  * box nobody looks for. `total` is reported alongside so the surface can say it
  * is showing part of the set.
  */
+/** The route kinds that buy a label through OpenLinker; `omp_fulfilled` is the shop shipping it. */
+const LABEL_BUYING_KINDS: readonly string[] = ['ol_managed_carrier', 'source_brokered'];
+
 export const BENCH_UNLABELLED_HARD_CAP = FULFILLMENT_WORKLIST_MAX_LIMIT;
+
+/**
+ * The sizes a locker or pickup-point shipment can be bought in. Mirrors the
+ * list the order page's label form offers; a courier shipment is described by
+ * dimensions and a weight instead, so it has none.
+ */
+const POINT_PARCEL_TEMPLATES: readonly string[] = ['small', 'medium', 'large'];
+
+function parcelTemplatesFor(shipment: Shipment): readonly string[] {
+  return shipment.shippingMethod === 'paczkomat' || shipment.shippingMethod === 'pickup'
+    ? POINT_PARCEL_TEMPLATES
+    : [];
+}
+
+function pickupPointOf(shipment: Shipment): BenchLabelPickupPoint | null {
+  return shipment.paczkomatId === null
+    ? null
+    : { id: shipment.paczkomatId, method: shipment.shippingMethod };
+}
 
 @Injectable()
 export class BenchDocumentsService implements IBenchDocumentsService {
@@ -94,19 +129,140 @@ export class BenchDocumentsService implements IBenchDocumentsService {
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orders: IOrderRecordService,
     @Inject(SHIPMENT_QUERY_SERVICE_TOKEN)
-    private readonly shipments: IShipmentQueryService
+    private readonly shipments: IShipmentQueryService,
+    @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
+    private readonly salesDocuments: ISalesDocumentViewService,
+    private readonly routes: BenchRouteResolver
   ) {}
 
   async getDocuments(work: FulfillmentWorkView, canSeeCarrierText: boolean): Promise<BenchDocumentsView> {
-    const [invoice, label] = await Promise.all([
+    const [invoice, salesDocument, label, [order]] = await Promise.all([
       this.describeInvoice(work.orderId),
-      this.describeLabel(work.id, canSeeCarrierText),
+      this.describeSalesDocument(work.orderId),
+      this.describeLabel(work, canSeeCarrierText),
+      this.orders.findByIds([work.orderId]),
     ]);
-    return { workId: work.id, invoice, label };
+    return {
+      workId: work.id,
+      invoice,
+      ...salesDocument,
+      label,
+      slip: { state: order?.isGiftOrder === true ? 'ready' : 'none' },
+    };
+  }
+
+  /**
+   * The order's sales document, of either kind and in any status (#3646).
+   *
+   * Read from the per-order projection the `/orders` row and the order panel
+   * read (ADR-065), so the three surfaces cannot name different documents. The
+   * block reason is reported ONLY when no document of any kind exists: once one
+   * does, a persisted reason is left over from before it, and printing it beside
+   * the document would contradict it.
+   */
+  private async describeSalesDocument(
+    orderId: string
+  ): Promise<{ document: BenchSalesDocumentView | null; noDocument: BenchNoSalesDocumentView | null }> {
+    const view = (await this.salesDocuments.getForOrders([orderId])).get(orderId);
+    const document = view?.document ?? null;
+
+    if (document === null) {
+      return {
+        document: null,
+        noDocument: {
+          documentKind: view?.documentKind ?? null,
+          blockReason: view?.blockReason ?? null,
+          unresolvedReason: view?.unresolvedReason ?? null,
+        },
+      };
+    }
+
+    if (document.kind === 'invoice') {
+      // The projection carries no document bytes, so the record is read only
+      // when it could possibly be printable or linkable.
+      const record =
+        document.status === 'issued'
+          ? await this.invoices.getInvoiceById(document.identity.recordId)
+          : null;
+      const { printable, verificationUrl } =
+        record === null
+          ? { printable: false, verificationUrl: null }
+          : await this.assessPrintability(record);
+      return {
+        document: {
+          kind: 'invoice',
+          recordId: document.identity.recordId,
+          connectionId: document.identity.connectionId,
+          platformType: document.identity.providerType,
+          connectionName: await this.resolveConnectionName(document.identity.connectionId),
+          status: document.status,
+          failureMode: document.failureMode,
+          documentNumber: document.identity.documentNumber,
+          clearanceReference: document.clearanceReference,
+          regulatoryStatus: document.regulatoryStatus,
+          completedAt: document.identity.completedAt,
+          printable,
+          verificationUrl,
+        },
+        noDocument: null,
+      };
+    }
+
+    return {
+      document: {
+        kind: 'fiscal-receipt',
+        recordId: document.identity.recordId,
+        connectionId: document.identity.connectionId,
+        platformType: await this.resolvePlatformType(document.identity.connectionId),
+        connectionName: await this.resolveConnectionName(document.identity.connectionId),
+        status: document.status,
+        failureMode: document.failureMode,
+        documentReference: document.identity.documentNumber,
+        completedAt: document.identity.completedAt,
+        artefacts: document.artefacts,
+      },
+      noDocument: null,
+    };
+  }
+
+  /**
+   * The connection's `platformType`, for picking a per-integration presentation.
+   *
+   * A metadata-only lookup. An unresolvable connection (disabled, deleted)
+   * degrades to `null` and the surface uses its neutral default - a
+   * presentation hint must never blank the rest of the documents read.
+   */
+  private async resolvePlatformType(connectionId: string): Promise<string | null> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return connection.platformType;
+    } catch (error) {
+      this.logger.warn(
+        `Could not resolve connection ${connectionId} for the bench receipt; using the neutral ` +
+          `presentation: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return null;
+    }
+  }
+
+  /**
+   * The operator's own name for the connection, so a packer (who cannot read `GET /connections`)
+   * sees the same chip face the office does. `null` when it cannot be read: a hint, never a blocker.
+   */
+  private async resolveConnectionName(connectionId: string): Promise<string | null> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return connection.name;
+    } catch {
+      return null;
+    }
   }
 
   /**
    * The invoice, and whether the bench can actually print it.
+   *
+   * @deprecated since #3646 - the legacy `invoice` slot, kept verbatim for a
+   * frontend that predates `document`. {@link describeSalesDocument} is the read.
    *
    * `ready` means issued AND printable, deliberately: the machine-readable
    * source document is XML, and a `rendered` document exists only when the
@@ -130,13 +286,15 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       };
     }
 
-    const printable = await this.canRenderDocument(record.connectionId, record.regulatoryStatus);
-    return {
-      state: printable ? 'ready' : 'issued-not-printable',
+    const { printable, verificationUrl } = await this.assessPrintability(record);
+    const identity = {
       invoiceId: record.id,
       documentNumber: record.documentNumber ?? null,
       issuedAt: record.issuedAt?.toISOString() ?? null,
     };
+    if (printable) return { state: 'ready', ...identity };
+    if (verificationUrl !== null) return { state: 'link', verificationUrl, ...identity };
+    return { state: 'issued-not-printable', ...identity };
   }
 
   /**
@@ -148,21 +306,8 @@ export class BenchDocumentsService implements IBenchDocumentsService {
    * degrades to "not printable" rather than failing the read — a disabled
    * invoicing connection must not blank the label half of this surface too.
    */
-  private async canRenderDocument(connectionId: string, regulatoryStatus: string): Promise<boolean> {
-    if (regulatoryStatus !== 'accepted') return false;
-    try {
-      const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
-        connectionId,
-        'Invoicing'
-      );
-      return isRegulatoryDocumentReader(adapter);
-    } catch (error) {
-      this.logger.warn(
-        `Could not resolve the invoicing adapter for connection ${connectionId}; reporting the ` +
-          `invoice as not printable at the bench: ${error instanceof Error ? error.message : String(error)}`
-      );
-      return false;
-    }
+  private assessPrintability(record: InvoiceRecord): Promise<InvoicePrintability> {
+    return assessInvoicePrintability(this.integrations, record, this.logger);
   }
 
   /**
@@ -172,43 +317,118 @@ export class BenchDocumentsService implements IBenchDocumentsService {
    * a split order has one shipment per parcel, and answering with the order's
    * would put another box's tracking number on this one's screen.
    */
-  private async describeLabel(workId: string, canSeeCarrierText: boolean): Promise<BenchLabelView> {
-    const byWork = await this.shipments.findByFulfillmentWorkIds([workId], 'outbound');
-    const shipments = byWork.get(workId) ?? [];
-    if (shipments.length === 0) return { state: 'none' };
-
-    const ready = shipments.find((shipment) => shipment.providerShipmentId !== null);
-    if (ready !== undefined) {
-      return {
-        state: 'ready',
-        shipmentId: ready.id,
-        carrier: ready.carrier,
-        trackingNumber: ready.trackingNumber,
-      };
+  private async describeLabel(
+    work: FulfillmentWorkView,
+    canSeeCarrierText: boolean
+  ): Promise<BenchLabelView> {
+    const byWork = await this.shipments.findByFulfillmentWorkIds([work.id], 'outbound');
+    const shipments = byWork.get(work.id) ?? [];
+    if (shipments.length === 0) {
+      return (await this.isAwaitingPurchase(work))
+        ? { state: 'pending', phase: 'awaiting-purchase', carrier: null }
+        : { state: 'none' };
     }
 
-    // Packed and unlabelled — the state Surface F exists for. Newest first, so
-    // the reason shown is the most recent attempt's rather than the first.
-    const latest = [...shipments].sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    )[0];
+    const reading = readBenchLabel(shipments);
+    switch (reading.kind) {
+      case 'none':
+        return { state: 'none' };
+      case 'ready':
+        return {
+          state: 'ready',
+          shipmentId: reading.shipment.id,
+          carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
+          trackingNumber: reading.shipment.trackingNumber,
+          parcel: reading.shipment.parcel,
+          parcelTemplates: parcelTemplatesFor(reading.shipment),
+          pickupPoint: pickupPointOf(reading.shipment),
+        };
+      case 'purchasing':
+        return {
+          state: 'pending',
+          phase: 'purchasing',
+          carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
+          pickupPoint: pickupPointOf(reading.shipment),
+        };
+      case 'voided':
+        return {
+          state: 'voided',
+          voidState: reading.voidState,
+          shipmentId: reading.shipment.id,
+          trackingNumber: reading.shipment.trackingNumber,
+        };
+      case 'failed': {
+        const latest = reading.shipment;
+        return {
+          state: 'unavailable',
+          shipmentId: latest.id,
+          carrier: latest.carrier,
+          ...(await this.carrierConnection(latest.connectionId)),
+          providerCode: latest.providerCode,
+          // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
+          // rejection text may embed address fragments, and a `packer` holds no
+          // permissions at all. `providerCode` above is a short discriminator and
+          // is never redacted - the same distinction that DTO already draws.
+          carrierMessage: canSeeCarrierText ? latest.errorMessage : null,
+          // So the surface can say "hidden from your role" rather than "the
+          // carrier gave no reason", which for a packer would otherwise be false
+          // whenever a reason exists.
+          carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
+          pickupPoint: pickupPointOf(latest),
+          failedAt: latest.failedAt?.toISOString() ?? null,
+        };
+      }
+    }
+  }
 
-    return {
-      state: 'unavailable',
-      shipmentId: latest.id,
-      carrier: latest.carrier,
-      providerCode: latest.providerCode,
-      // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
-      // rejection text may embed address fragments, and a `packer` holds no
-      // permissions at all. `providerCode` above is a short discriminator and is
-      // never redacted — the same distinction that DTO already draws.
-      carrierMessage: canSeeCarrierText ? latest.errorMessage : null,
-      // So the surface can say "hidden from your role" rather than "the carrier
-      // gave no reason", which for a packer would otherwise be false whenever a
-      // reason exists.
-      carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
-      failedAt: latest.failedAt?.toISOString() ?? null,
-    };
+  /**
+   * The carrier connection behind a label, for the chip's dot (#4340). The id
+   * and platform type are not secret; a failed read yields nulls so the chip
+   * falls back to a plain name instead of failing the documents read.
+   */
+  private async carrierConnection(
+    connectionId: string
+  ): Promise<{ carrierConnectionId: string | null; carrierPlatformType: string | null }> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return { carrierConnectionId: connectionId, carrierPlatformType: connection.platformType };
+    } catch {
+      return { carrierConnectionId: null, carrierPlatformType: null };
+    }
+  }
+
+  /**
+   * No shipment yet, but auto-dispatch (#3340) will buy one: the connection that
+   * holds the work opted in, and the route resolves to a carrier that is
+   * switched on. Anything else is the ordinary "dispatch prints it" state, so a
+   * failed read answers `false` rather than promising a label.
+   */
+  private async isAwaitingPurchase(work: FulfillmentWorkView): Promise<boolean> {
+    if (work.assignedConnectionId === null) return false;
+    try {
+      const { connection } = await this.integrations.getAdapter(work.assignedConnectionId);
+      if (!readAutoDispatchConfig(connection.config).enabled) return false;
+      const [order] = await this.orders.findByIds([work.orderId]);
+      if (order === undefined) return false;
+      const route = await this.routes.resolve({
+        sourceConnectionId: order.sourceConnectionId,
+        sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
+        methodLabel: order.sourceDeliveryMethodName ?? null,
+      });
+      return (
+        route !== null &&
+        route.processorAvailable &&
+        LABEL_BUYING_KINDS.includes(route.processorKind)
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not tell whether auto-dispatch will buy the label for work ${work.id}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      return false;
+    }
   }
 
   async listUnlabelled(): Promise<BenchUnlabelledParcelListView> {
@@ -270,11 +490,11 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       // shipment at all is: a closed box nothing has been bought for is exactly
       // as stuck as one whose carrier refused, and hiding it would leave it on
       // a floor with nobody looking for it.
-      if (shipments.some((shipment) => shipment.providerShipmentId !== null)) continue;
-
-      const latest = [...shipments].sort(
-        (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-      )[0];
+      // The same reading the label card uses, so a box whose label was voided
+      // and not replaced is listed here instead of passing for labelled.
+      const reading = readBenchLabel(shipments);
+      if (reading.kind === 'ready' || reading.kind === 'purchasing') continue;
+      const latest = reading.kind === 'none' ? undefined : reading.shipment;
       const parcelIds = siblings.get(work.orderId) ?? [work.id];
       const index = parcelIds.indexOf(work.id);
 

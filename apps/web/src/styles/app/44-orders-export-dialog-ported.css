@@ -1,0 +1,123 @@
+/* ============================================================
+   ORDERS EXPORT DIALOG (#3534/#3535, #3507 PR 8, mockup M5)
+
+   Ported class for class from the page <style> of
+   `docs/plans/mockups/oms-mvp/m5-orders-export.html`, so the committed mockup
+   and the live dialog share one box model. Not ported: the mockup-only bar
+   offset, the preview table and the "rows per line item" radios (no backend
+   field for either yet).
+   ============================================================ */
+
+.export-dialog { padding-bottom: 0; }
+
+/* The long configuration dialog keeps its footer (and the Export button) in view while it scrolls. */
+.export-dialog .dialog__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-bottom: 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.export-dialog__summary { font-size: 0.75rem; }
+.export-dialog__top { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-6); }
+@media (min-width: 768px) {
+  .export-dialog__top { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
+.export-dialog__stack { display: grid; gap: var(--space-4); }
+/* The CSV separator is a fact of the file, not a choice - stated, not drawn as a control. */
+.export-dialog__fact { margin: 0; font-size: 0.8125rem; color: var(--text-primary); }
+.export-dialog__notice { margin-bottom: var(--space-4); }
+.export-dialog .dialog-section__head .mono { text-transform: none; letter-spacing: 0; margin-left: 6px; font-weight: 500; }
+.export-dialog .form-field > .segmented-control { justify-self: start; }
+
+/* Scope options reuse the marketplace-picker option card. */
+.export-scope { margin: 0; }
+.export-scope .marketplace-picker__option { padding: var(--space-2) var(--space-3); align-items: flex-start; }
+.export-scope__lead { display: flex; gap: var(--space-2); align-items: flex-start; min-width: 0; }
+.export-scope__lead input { margin-top: 3px; }
+.export-scope__hint { font-size: 0.75rem; }
+.export-scope__count { font-size: 0.8125rem; color: var(--text-primary); white-space: nowrap; padding-top: 1px; }
+.export-scope__option--disabled { cursor: not-allowed; opacity: 0.62; }
+.export-scope__option--disabled:hover { background: var(--bg-surface); }
+.export-scope__dates { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.export-scope__dates .form-field { flex: 1 1 130px; gap: var(--space-1); }
+.export-scope__dates .form-field__label { font-size: 0.75rem; color: var(--text-muted); }
+
+/* Columns picker. */
+.export-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; margin-bottom: var(--space-4); }
+.export-presets__select { flex: 1 1 240px; max-width: 340px; }
+.export-presets__save { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; flex: 1 1 100%; }
+.export-presets__save .control { max-width: 260px; }
+.export-presets__note { flex: 1 1 100%; }
+.export-columns { display: grid; gap: var(--space-4) var(--space-5); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.export-columns fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; align-content: start; }
+.export-columns legend { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 0; margin-bottom: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
+.export-columns legend .mono { font-weight: 400; color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
+.export-check { display: flex; gap: var(--space-2); align-items: center; font-size: 0.8125rem; color: var(--text-secondary); cursor: pointer; }
+.export-check--disabled { color: var(--text-disabled); cursor: not-allowed; }
+.export-columns__hint { font-size: 0.75rem; color: var(--text-muted); margin: 2px 0 0; }
+.export-columns__empty { margin-top: var(--space-3); }
+
+.export-pii { display: flex; gap: var(--space-2); align-items: flex-start; cursor: pointer; }
+.export-pii input { margin-top: 3px; }
+.export-pii__text { display: grid; gap: 2px; font-size: 0.8125rem; color: var(--text-primary); font-weight: 500; }
+.export-pii + .alert { margin-top: var(--space-3); }
+
+/* Preparing / ready / error: the 520px card, as in M5. */
+.export-progress { display: grid; gap: var(--space-1); margin: var(--space-5) 0 var(--space-4); }
+.export-progress__row { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 0.8125rem; flex-wrap: wrap; }
+/* The run reports no progress (no backend field yet), so the bar is
+   indeterminate rather than a number it would have to invent. */
+.export-progress__fill { width: 40%; animation: export-progress-slide 1.4s var(--ease-standard) infinite; }
+@keyframes export-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .export-progress__fill { width: 100%; opacity: 0.45; animation: none; }
+}
+.export-small-dialog .dialog__body { display: grid; gap: var(--space-3); margin-top: var(--space-4); font-size: 0.875rem; }
+.export-small-dialog .key-value-list { margin-top: var(--space-4); }
+.export-heading-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+
+/* Phone: the configuration dialog is a full-screen sheet; its footer stays on
+   the bottom edge, clear of the home indicator. */
+@media (max-width: 767.98px) {
+  .dialog__content.export-dialog {
+    top: 0;
+    left: 0;
+    transform: none;
+    width: calc(100 * var(--ui-vw));
+    max-width: calc(100 * var(--ui-vw));
+    height: calc(100 * var(--ui-dvh));
+    max-height: calc(100 * var(--ui-dvh));
+    border: 0;
+    border-radius: 0;
+    padding: var(--space-4) var(--space-4) 0;
+    display: flex;
+    flex-direction: column;
+    animation-name: export-dialog-sheet-in;
+  }
+  .export-dialog__body { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .export-dialog .dialog__footer {
+    margin: auto calc(var(--space-4) * -1) 0;
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+}
+@keyframes export-dialog-sheet-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (max-width: 480px) {
+  /* The shared footer stacks every action full-width at this size; with a
+     summary line plus two actions that is three rows of a sticky bar. Keep the
+     summary on its own line and the two actions side by side instead. */
+  .export-dialog .dialog__footer { flex-direction: row; align-items: center; row-gap: var(--space-2); }
+  .export-dialog .dialog__footer .export-dialog__summary { flex: 1 1 100%; }
+  .export-dialog .dialog__footer-group { flex: 1 1 100%; flex-direction: row; }
+  .export-dialog .dialog__footer-group .button { flex: 1 1 0; width: auto; }
+}
+

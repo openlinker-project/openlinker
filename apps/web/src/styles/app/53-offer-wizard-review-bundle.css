@@ -1,0 +1,147 @@
+/* ===== offer wizard review in the bundle mockup's shape (#3520) ===== */
+.bulk-review__summary--chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:0;border:0;background:none}
+.bulk-review__summary--chips .n{font-family:var(--font-mono)}
+.bulk-review__banner{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+.bundle-stock b{font-family:var(--font-mono);font-size:.875rem}
+.bundle-stock small{color:var(--status-warning-fg);font-weight:600}
+.bulk-review__c-cat{min-width:0;overflow:hidden}
+.bundle-stock small{max-width:none;white-space:normal;text-align:right}
+.pm-rail .pm-log li{grid-template-columns:minmax(0,1fr)}.pm-log .cx-tag{white-space:normal;height:auto;justify-self:start;padding-block:2px}
+
+/* ── Gift marker chip on the bench and elsewhere (#3935) ─────────────────── */
+.gift-chip {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--status-info-border);
+  border-radius: var(--radius-control);
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+
+
+/* ── Stock movement peek (#3935) ─────────────────────────────────────────── */
+.stock-movement-peek__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.stock-movement-peek__facts dd { margin: var(--space-1) 0 0; }
+.stock-movement-peek__order { display: grid; gap: var(--space-1); }
+.stock-movement__gift-source { font-size: 0.8125rem; }
+
+/* Order peek: bundle components under their line (#3935). */
+.order-peek-items__row--component { background: var(--bg-surface-hover); }
+.order-peek-items__component { padding-left: var(--space-4); }
+.bundle-chip {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-soft-strong);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.returns-detail__disclosure-summary { cursor: pointer; font-weight: 600; }
+.returns-detail__disclosure[open] > .returns-detail__disclosure-summary { margin-bottom: var(--space-3); }
+.returns-decline--header { display: inline-flex; }
+.returns-detail__notes { display: grid; gap: var(--space-3); }
+.returns-detail__notes:empty { display: none; }
+
+/* Order peek: the mockup's who / where / by when / document block (#3935). */
+.peek-glance {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.peek-glance dd { margin: var(--space-1) 0 0; min-width: 0; }
+
+/* A labelled date input inside the joined filter group (#3935). */
+.joined-filters__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border-right: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.joined-filters__field .control { height: 1.625rem; border: none; background: none; padding: 0 var(--space-1); }
+.joined-filters__field:last-child { border-right: none; }
+
+/* ---- Product overview (#3935): the "More" disclosure keeps wide stock panels inside the column ---- */
+.pm-col{min-width:0}
+.pm-more{min-width:0;overflow-x:auto;display:grid;gap:var(--space-4)}
+.pm-disc__body>div{min-width:0}
+
+/* ---- Offer wizard review in the catalog mockup's column order and set layout (#3935) ---- */
+@media (min-width:1024px){.bulk-review__table--with-category .bulk-review__grid{grid-template-columns:4.75rem minmax(0,2.1fr) minmax(0,1.5fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,1.3fr) 4rem}
+.bulk-review__table--with-category .bulk-review__c-stock{text-align:left;padding-left:var(--space-4)}}
+.bulk-review__table--with-category .bulk-review__c-status{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.bulk-review__lead{gap:var(--space-2)}
+.bulk-review__toggle-spacer{display:inline-block;width:1.25rem;flex:none}
+.bulk-review__chk{margin-right:var(--space-1)}
+.bulk-review__table--with-category .bulk-chip--warning:is(button){background:var(--status-warning-soft)}
+.bulk-review__c-stock .bundle-stock{display:grid;gap:2px;justify-items:start}
+.bulk-review__c-stock .bundle-stock b,.bulk-review__c-stock .bundle-stock>span:first-child{font-family:var(--font-mono);font-weight:600}
+.bundle-comp-panel{padding:var(--space-3) var(--space-4) var(--space-4) 4.75rem;background:var(--bg-shell)}
+.bundle-comp .bundle-comp__list>li{grid-template-columns:auto minmax(0,1fr) auto}
+.bundle-comp .bundle-comp__ean{margin:var(--space-2) 0 0}
+.bundle-comp__problem{display:block;font-size:.75rem;color:var(--status-error-fg)}
+@media (width<=720px){.bundle-comp-panel{padding-left:var(--space-4)}}
+.bulk-review__name .t{display:grid;gap:2px;justify-items:start}
+.bulk-review__name .t small{white-space:normal}
+.bulk-review__name .cx-mosaic{flex:none}
+.bulk-review__table--with-category .bulk-review__c-status .bulk-chip:not(.bulk-chip--head){font-family:var(--font-sans);text-transform:none;letter-spacing:0;font-weight:500;font-size:.75rem}
+.bulk-editor__headtext{display:grid;gap:2px;min-width:0}
+.bulk-editor__headtext .eyebrow{margin:0}
+@media (width<=720px){
+  .bulk-review__table--with-category .bulk-review__grid{grid-template-columns:2.75rem minmax(0,1fr) auto;grid-template-areas:"lead name name" "lead cat cat" "lead status status" "lead stock price" "lead action action"}
+  .bulk-review__table--with-category .bulk-review__c-status{grid-area:status;flex-direction:row;flex-wrap:wrap;justify-self:start;align-self:start}
+  .bulk-review__table--with-category .bulk-review__c-stock{padding-left:0;align-self:center}
+  .bulk-review__table--with-category .bulk-review__c-price{justify-self:end;align-self:center}
+  .bulk-review__table--with-category .bulk-review__c-action{justify-self:start}
+  .bundle-comp-panel{padding-right:var(--space-4);min-width:0;overflow:hidden}
+  .bundle-comp .bundle-comp__list>li{grid-template-columns:auto minmax(0,1fr)}
+  .bundle-comp .bundle-comp__list .cx-wm{grid-column:1/-1;justify-content:flex-start}
+  .bundle-comp__category{flex-wrap:wrap}
+}
+.pm-facts dd{min-width:0;margin:0;overflow-wrap:anywhere}
+.pm-kpi[data-tone=error] .pm-kpi__n{color:var(--status-error-fg)}
+.pm-kpi[data-tone=warning] .pm-kpi__n{color:var(--status-warning-fg)}
+.pm-kpi[data-tone=success] .pm-kpi__n{color:var(--status-success-fg)}
+
+/* ---- Wizard shell in the catalog mockup's flat shape (#3935): stepper and destination bar ---- */
+.bulk-wizard__stepper .setup-stepper__indicator{width:1.375rem;height:1.375rem;font-family:var(--font-mono);font-size:.6875rem}
+.bulk-wizard__stepper .setup-stepper__step--done .setup-stepper__indicator{background:var(--status-success-soft);border-color:var(--status-success-border);color:var(--status-success-strong)}
+.bulk-wizard__stepper .setup-stepper__step--current .setup-stepper__indicator{background:var(--accent-primary);border-color:var(--accent-primary);color:var(--text-on-primary);box-shadow:none}
+.bulk-wizard__stepper .setup-stepper__step--current .setup-stepper__label{font-weight:600;color:var(--text-primary)}
+.bulk-wizard__stepper .setup-stepper__label{font-size:.8125rem}
+.bulk-wizard__stepper .setup-stepper__connector{width:1.5rem;height:1px;background:var(--border-default)}
+.bulk-destbar{border-left-width:1px;box-shadow:none}
+.bulk-destbar__main{justify-content:space-between;padding:var(--space-2) var(--space-4)}
+.bulk-destbar__label{white-space:nowrap}
+.bulk-destbar__actions{margin-left:auto;display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.bulk-destbar__toggle{margin-left:0}
+.bulk-destbar__name{font-size:.8125rem}
+.bulk-wizard__body--flat{background:none;border:0;padding:0;box-shadow:none}
+.bulk-review__header{padding:0}
+/* Category cell in the mockup's shape: the whole path, then where it came from as a plain note (#3935) */
+.review-cat__leaf.cx-cat{font-weight:500;white-space:normal;overflow-wrap:anywhere}
+.review-cat__source.cx-sub{padding:0;border:0;background:none;font-family:var(--font-sans);text-transform:none;letter-spacing:0;font-size:.75rem;color:var(--text-muted);font-weight:400}
+.bulk-review__header,.bulk-review__toolbar{justify-content:flex-start;width:100%}
+.bulk-review__filter{max-width:26rem}
+.bulk-wizard__stepper{margin-bottom:0}
+

@@ -29,7 +29,8 @@ import {
 } from '@openlinker/core/products';
 import { EventPublisherPort, EVENT_PUBLISHER_TOKEN } from '@openlinker/core/events';
 import { SyncJobQueuePort, SYNC_JOB_QUEUE_TOKEN } from '@openlinker/core/sync';
-import { INVENTORY_SERVICE_TOKEN } from '../../inventory.tokens';
+import { INVENTORY_SERVICE_TOKEN, LOCATION_SERVICE_TOKEN } from '../../inventory.tokens';
+import { ILocationService } from './location.service.interface';
 import { IInventoryService } from './inventory.service.interface';
 import type {
   InventoryMasterPort,
@@ -37,14 +38,28 @@ import type {
 } from '../../domain/ports/inventory-master.port';
 import { InventoryItem as InventoryItemDomainEntity } from '../../domain/entities/inventory-item.entity';
 import type { PruneStaleVariantsResult } from '../../domain/types/inventory.types';
+import { readStockLocationOverride } from '../../domain/types/stock-location-override.types';
 import { isBulkInventoryReader } from '../../domain/ports/capabilities/bulk-inventory-reader.capability';
+import { isInventoryEventTargetResolver } from '../../domain/ports/capabilities/inventory-event-target-resolver.capability';
 import type {
   IMasterInventorySyncService,
   MasterInventoryBatchSyncFailure,
   MasterInventoryBatchSyncResult,
+  MasterInventorySyncOptions,
   MasterInventorySyncResult,
 } from './master-inventory-sync.service.interface';
 import { Logger } from '@openlinker/shared/logging';
+
+/**
+ * Set-membership stand-in for a product-level position's `null` variant id.
+ *
+ * The pooled and located key sets are compared against each other (#3206), and
+ * `null` is a legitimate member of both — a `Set<string | null>` would compare
+ * fine, but the sentinel predates this and both sides must spell it the SAME
+ * way or a product-level row would never be recognised as contradicted. Kept
+ * as one constant so they cannot drift.
+ */
+const PRODUCT_LEVEL_VARIANT_KEY = '__product_level__';
 
 @Injectable()
 export class MasterInventorySyncService implements IMasterInventorySyncService {
@@ -77,19 +92,78 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
     // runs for it and nothing would propagate. The enqueue below closes that
     // transition gap.
     @Inject(SYNC_JOB_QUEUE_TOKEN)
-    private readonly jobQueue: SyncJobQueuePort
+    private readonly jobQueue: SyncJobQueuePort,
+    // A master that names its own locations (`Inventory.masterLocation`) has
+    // them resolved - and provisioned on first sight - to OL locations here.
+    @Inject(LOCATION_SERVICE_TOKEN)
+    private readonly locationService: ILocationService
   ) {}
 
   async syncFromMasterByExternalId(
     connectionId: string,
-    externalId: string
+    externalId: string,
+    options: MasterInventorySyncOptions = {}
   ): Promise<MasterInventorySyncResult> {
     const inventoryAdapter =
       await this.integrationsService.getCapabilityAdapter<InventoryMasterPort>(
         connectionId,
         'InventoryMaster'
       );
-    return this.syncOneFromMaster(connectionId, externalId, inventoryAdapter);
+    let productExternalId = externalId;
+    if (isInventoryEventTargetResolver(inventoryAdapter)) {
+      const resolved = await inventoryAdapter.resolveEventProductExternalId(externalId);
+      if (resolved === null) {
+        this.logger.log(
+          `master_inventory_event_not_applicable connection=${connectionId} externalId=${externalId}`
+        );
+        return {
+          internalProductId: '',
+          itemsWritten: 0,
+          availableQuantity: 0,
+          reservedQuantity: 0,
+          masterDeleted: false,
+          pruneSkipped: false,
+          skipped: 'event-not-applicable',
+        };
+      }
+      productExternalId = resolved;
+    }
+    const internalProductId = await this.resolveInternalProductId(connectionId, productExternalId);
+    const existing = await this.productsService.getExistingProductIds([internalProductId]);
+    if (!existing.has(internalProductId)) {
+      this.logger.log(
+        `master_inventory_product_not_synced connection=${connectionId} externalId=${productExternalId} internalProductId=${internalProductId}`
+      );
+      return {
+        internalProductId,
+        itemsWritten: 0,
+        availableQuantity: 0,
+        reservedQuantity: 0,
+        masterDeleted: false,
+        pruneSkipped: false,
+        skipped: 'product-not-synced',
+      };
+    }
+    const overrideLocationId = await this.resolveStockLocationOverride(connectionId);
+    return this.syncOneFromMaster(
+      connectionId,
+      productExternalId,
+      internalProductId,
+      inventoryAdapter,
+      overrideLocationId,
+      options.syncRunId ?? null
+    );
+  }
+
+  /**
+   * Read the connection's `stockLocationOverride` (#3206) once per sync call
+   * (batch or single), never once per inventory row — `getAdapter` is a
+   * metadata-only lookup, but there is no reason to repeat it N times for one
+   * connection's page.
+   */
+  private async resolveStockLocationOverride(connectionId: string): Promise<string | null> {
+    const { connection } = await this.integrationsService.getAdapter(connectionId);
+    return readStockLocationOverride(connection.config);
   }
 
   /**
@@ -107,87 +181,102 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
    * it declared nothing. Neither can change the outcome of a single product,
    * only the number of requests spent on it.
    *
-   * The rung takes INTERNAL product ids, so the mappings are resolved before
-   * the warm-up rather than inside it. That resolution is exactly what the
-   * per-product body would have done anyway (`getOrCreateInternalId` is
-   * idempotent), so nothing is spent twice.
+   * The rung takes INTERNAL product ids, so the page's mappings are resolved
+   * first. One query then tells which of those products have a catalogue row,
+   * and only they are read from the master: `inventory_items.productId`
+   * references that row, so stock read for a product without one cannot be
+   * stored. The rest are reported in `skippedExternalIds`. If that query fails,
+   * the whole page fails and the job retries it.
    */
   async syncFromMasterByExternalIds(
     connectionId: string,
-    externalIds: readonly string[]
+    externalIds: readonly string[],
+    options: MasterInventorySyncOptions = {}
   ): Promise<MasterInventoryBatchSyncResult> {
     const inventoryAdapter =
       await this.integrationsService.getCapabilityAdapter<InventoryMasterPort>(
         connectionId,
         'InventoryMaster'
       );
+    const overrideLocationId = await this.resolveStockLocationOverride(connectionId);
+
+    const results: MasterInventorySyncResult[] = [];
+    const failures: MasterInventoryBatchSyncFailure[] = [];
+
+    const mapped: { externalId: string; internalProductId: string }[] = [];
+    for (const externalId of externalIds) {
+      try {
+        mapped.push({
+          externalId,
+          internalProductId: await this.resolveInternalProductId(connectionId, externalId),
+        });
+      } catch (error) {
+        failures.push(this.toBatchFailure(externalId, error));
+      }
+    }
+
+    const existing = await this.productsService.getExistingProductIds(
+      mapped.map((one) => one.internalProductId)
+    );
+    const syncable = mapped.filter((one) => existing.has(one.internalProductId));
+    const skippedExternalIds = mapped
+      .filter((one) => !existing.has(one.internalProductId))
+      .map((one) => one.externalId);
 
     let prefetched = false;
-    if (isBulkInventoryReader(inventoryAdapter) && externalIds.length > 0) {
+    if (isBulkInventoryReader(inventoryAdapter) && syncable.length > 0) {
       try {
-        const internalProductIds = await this.resolveInternalProductIds(connectionId, externalIds);
-        await inventoryAdapter.prefetchInventory(internalProductIds);
+        await inventoryAdapter.prefetchInventory(syncable.map((one) => one.internalProductId));
         prefetched = true;
       } catch (error) {
         this.logger.warn(
-          `master_inventory_bulk_prefetch_failed connection=${connectionId} products=${String(externalIds.length)} - falling back to per-product reads: ${(error as Error).message}`
+          `master_inventory_bulk_prefetch_failed connection=${connectionId} products=${String(syncable.length)} - falling back to per-product reads: ${(error as Error).message}`
         );
       }
     }
 
-    const results: MasterInventorySyncResult[] = [];
-    const failures: MasterInventoryBatchSyncFailure[] = [];
-    for (const externalId of externalIds) {
+    for (const { externalId, internalProductId } of syncable) {
       // Per product, so one failure costs one product rather than the page. The
       // caller re-enqueues what failed as an ordinary per-product job.
       try {
-        results.push(await this.syncOneFromMaster(connectionId, externalId, inventoryAdapter));
+        results.push(
+          await this.syncOneFromMaster(
+            connectionId,
+            externalId,
+            internalProductId,
+            inventoryAdapter,
+            overrideLocationId,
+            options.syncRunId ?? null
+          )
+        );
       } catch (error) {
-        failures.push({
-          externalId,
-          message: error instanceof Error ? error.message : String(error),
-        });
+        failures.push(this.toBatchFailure(externalId, error));
       }
     }
 
-    return { results, failures, prefetched };
+    return { results, failures, skippedExternalIds, prefetched };
   }
 
-  /**
-   * Internal product ids for a page, in the order the page named them.
-   *
-   * An id that cannot be resolved is dropped rather than throwing: the warm-up
-   * is best-effort by contract, and the per-product body resolves the same
-   * mapping again and reports whatever it finds.
-   */
-  private async resolveInternalProductIds(
-    connectionId: string,
-    externalIds: readonly string[]
-  ): Promise<string[]> {
-    const internalProductIds: string[] = [];
-    for (const externalId of externalIds) {
-      internalProductIds.push(
-        await this.identifierMapping.getOrCreateInternalId(
-          CORE_ENTITY_TYPE.Product,
-          externalId,
-          connectionId
-        )
-      );
-    }
-    return internalProductIds;
+  private toBatchFailure(externalId: string, error: unknown): MasterInventoryBatchSyncFailure {
+    return { externalId, message: error instanceof Error ? error.message : String(error) };
+  }
+
+  private resolveInternalProductId(connectionId: string, externalId: string): Promise<string> {
+    return this.identifierMapping.getOrCreateInternalId(
+      CORE_ENTITY_TYPE.Product,
+      externalId,
+      connectionId
+    );
   }
 
   private async syncOneFromMaster(
     connectionId: string,
     externalId: string,
-    inventoryAdapter: InventoryMasterPort
+    internalProductId: string,
+    inventoryAdapter: InventoryMasterPort,
+    overrideLocationId: string | null,
+    syncRunId: string | null
   ): Promise<MasterInventorySyncResult> {
-    const internalProductId = await this.identifierMapping.getOrCreateInternalId(
-      CORE_ENTITY_TYPE.Product,
-      externalId,
-      connectionId
-    );
-
     // One Inventory per variant — per-combination rows for multi-variant
     // products, the synthetic variant for simple products (#823). The sync
     // writes one variant-keyed canonical row per entry. A master-side deletion
@@ -215,18 +304,44 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
     // location - so it double-counts stock and is repaired below.
     const locatedVariantKeys: (string | null)[] = [];
     const pooledVariantKeys = new Set<string>();
+    // Complete location sets, per variant (multi-location pruning, below).
+    const completeLocationSets = new Map<string, { variantKey: string | null; locationIds: string[] }>();
     for (const inventory of inventories) {
       const inventoryItem = await this.toDomainInventoryItem(
         inventory,
         internalProductId,
-        connectionId
+        connectionId,
+        overrideLocationId
       );
-      await this.inventoryService.setInventory(inventoryItem, connectionId);
-      currentVariantIds.push(inventoryItem.productVariantId);
-      if ((inventory.locationId ?? null) !== null) {
-        locatedVariantKeys.push(inventoryItem.productVariantId);
+      // Without a run id the call is exactly the pre-#4062 one, so the row is
+      // recorded as before (reason and source kind default to master_sync).
+      if (syncRunId === null) {
+        await this.inventoryService.setInventory(inventoryItem, connectionId);
       } else {
-        pooledVariantKeys.add(inventoryItem.productVariantId ?? '__product_level__');
+        await this.inventoryService.setInventory(inventoryItem, connectionId, {
+          reason: 'master_sync',
+          sourceKind: 'master_sync',
+          syncRunId,
+        });
+      }
+      currentVariantIds.push(inventoryItem.productVariantId);
+      // Effective location — an override folded in by `toDomainInventoryItem`
+      // makes this position "located" for the #2322 pooled-row repair below
+      // exactly as a real adapter-reported location would, since from the
+      // repair's perspective the two are indistinguishable (#3206).
+      if (inventoryItem.locationId !== null) {
+        locatedVariantKeys.push(inventoryItem.productVariantId);
+        if (inventory.locationSetComplete === true) {
+          const key = inventoryItem.productVariantId ?? PRODUCT_LEVEL_VARIANT_KEY;
+          const set = completeLocationSets.get(key) ?? {
+            variantKey: inventoryItem.productVariantId,
+            locationIds: [],
+          };
+          set.locationIds.push(inventoryItem.locationId);
+          completeLocationSets.set(key, set);
+        }
+      } else {
+        pooledVariantKeys.add(inventoryItem.productVariantId ?? PRODUCT_LEVEL_VARIANT_KEY);
       }
       availableQuantity += inventoryItem.availableQuantity;
       reservedQuantity += inventoryItem.reservedQuantity;
@@ -272,7 +387,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
     // enforcement runs after the whole loop - but it means the master
     // contradicted itself, so it is reported separately from the ordinary case.
     const contradicted = locatedVariantKeys.filter((key) =>
-      pooledVariantKeys.has(key ?? '__product_level__')
+      pooledVariantKeys.has(key ?? PRODUCT_LEVEL_VARIANT_KEY)
     );
     if (contradicted.length > 0) {
       this.logger.warn(
@@ -292,6 +407,50 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
             // `InventoryMaster` claiming the id. With a rival present the claim
             // cannot be attributed, so the repair falls back to strict matching
             // rather than staling a row it cannot prove is its own.
+            { sourceConnectionId: connectionId, includeUnattributedProvenance: !pruneSkipped }
+          );
+
+    // #3206 - the MIRROR of the repair above, in the located-to-pooled
+    // direction, and the reason ADR-058's "reversal is half free" note no
+    // longer holds. `markStaleExceptVariants` prunes per VARIANT, so it keeps
+    // every location row of a variant the master still reports: without this
+    // pass, a source that stops locating (an operator clearing
+    // `stockLocationOverride`, or a location that stops resolving) re-creates
+    // and un-stales its pooled row through the ordinary upsert while the
+    // abandoned located row stays live - and `getPromisableQuantities` sums
+    // across every location in `global` scope (#2321), so the variant's
+    // available-to-promise DOUBLES with every counter internally consistent and
+    // nothing logged.
+    //
+    // The contradicted set is SUBTRACTED, and that subtraction is load-bearing:
+    // a variant reported both pooled and located in one payload is already
+    // staled from the pooled side above ("located wins"), so staling it from
+    // this side too would leave the variant with no live position at all - a
+    // known zero that #1689 turns into paused offers for stock that is there.
+    //
+    // Unlike its mirror, this pass DOES cost a round-trip on the ordinary
+    // pooled-only sync (both in-tree adapters report no location, so the keys
+    // are never empty). Accepted deliberately: it is one local indexed UPDATE
+    // beside the already-unconditional `pruneStaleVariants`, on a per-product
+    // path whose cost is dominated by the adapter's own platform call - and the
+    // only way to skip it is a read that answers "does a located row exist",
+    // which costs the same round-trip it would save.
+    const locatedKeySet = new Set(
+      locatedVariantKeys.map((key) => key ?? PRODUCT_LEVEL_VARIANT_KEY)
+    );
+    const pooledOnlyVariantKeys = [...pooledVariantKeys]
+      .filter((key) => !locatedKeySet.has(key))
+      .map((key) => (key === PRODUCT_LEVEL_VARIANT_KEY ? null : key));
+
+    const locatedStaleResult =
+      pooledOnlyVariantKeys.length === 0
+        ? { markedCount: 0, variantIds: [] }
+        : await this.inventoryService.staleLocatedPositionsForSource(
+            internalProductId,
+            pooledOnlyVariantKeys,
+            // Same INVARIANT as the mirror above: the unattributed claim is
+            // safe only where this connection is the sole `InventoryMaster`
+            // claiming the id.
             { sourceConnectionId: connectionId, includeUnattributedProvenance: !pruneSkipped }
           );
 
@@ -384,8 +543,42 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       );
     }
 
+    // The mirror needs its own enqueue for the same reason (#3206). The pooled
+    // row IS written by `setInventory` above, but that write's no-change guard
+    // can legitimately skip the propagation enqueue while THIS pass removes the
+    // located row from the aggregate - so the destination would keep selling
+    // the doubled number until an unrelated quantity change.
+    if (locatedStaleResult.markedCount > 0) {
+      await this.enqueueAggregatePropagation(
+        internalProductId,
+        locatedStaleResult.variantIds,
+        locatedStaleResult.markedProductLevel === true
+      );
+    }
+
+    // Multi-location pruning: a variant reported with a declared-complete
+    // location set loses (soft-stale, no event) its own rows at any location the
+    // pull no longer names - the per-variant prune above keeps every location
+    // row of a variant still reported. Same provenance invariant as the repairs:
+    // the unattributed claim holds only without a rival master.
+    const unreportedStaleResult =
+      completeLocationSets.size === 0
+        ? { markedCount: 0, variantIds: [] }
+        : await this.inventoryService.staleUnreportedLocationsForSource(
+            internalProductId,
+            [...completeLocationSets.values()],
+            { sourceConnectionId: connectionId, includeUnattributedProvenance: !pruneSkipped }
+          );
+    if (unreportedStaleResult.markedCount > 0) {
+      await this.enqueueAggregatePropagation(
+        internalProductId,
+        unreportedStaleResult.variantIds,
+        unreportedStaleResult.markedProductLevel === true
+      );
+    }
+
     this.logger.debug(
-      `Master inventory sync complete (connection: ${connectionId}, externalId: ${externalId}, internalProductId: ${internalProductId}, itemsWritten=${inventories.length}, markedStale=${pruneResult.markedCount}, pooledPositionsStaled=${pooledStaleResult.markedCount}, pruneSkipped=${pruneSkipped}, available=${availableQuantity}, reserved=${reservedQuantity})`
+      `Master inventory sync complete (connection: ${connectionId}, externalId: ${externalId}, internalProductId: ${internalProductId}, itemsWritten=${inventories.length}, markedStale=${pruneResult.markedCount}, pooledPositionsStaled=${pooledStaleResult.markedCount}, locatedPositionsStaled=${locatedStaleResult.markedCount}, pruneSkipped=${pruneSkipped}, available=${availableQuantity}, reserved=${reservedQuantity})`
     );
 
     return {
@@ -396,6 +589,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       masterDeleted: false,
       pruneSkipped,
       pooledPositionsStaled: pooledStaleResult.markedCount,
+      locatedPositionsStaled: locatedStaleResult.markedCount,
     };
   }
 
@@ -488,6 +682,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
         masterDeleted: true,
         pruneSkipped: true,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       };
     }
 
@@ -543,6 +738,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       masterDeleted: true,
       pruneSkipped,
       pooledPositionsStaled: 0,
+      locatedPositionsStaled: 0,
     };
   }
 
@@ -596,9 +792,24 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
   private async toDomainInventoryItem(
     inventory: InventoryPortInterface,
     productId: string,
-    connectionId: string
+    connectionId: string,
+    overrideLocationId: string | null
   ): Promise<InventoryItemDomainEntity> {
     const variantId = await this.resolveVariantId(inventory, productId);
+
+    // The adapter's own answer always wins (#3206) — the override only fills
+    // the gap when the master reports nothing at all, per
+    // `readStockLocationOverride`'s docblock. Computed once, and both sites
+    // below (the lookup and the constructed row) must use this SAME value or
+    // the upsert would look up one location and write another.
+    // A master-named location (`masterLocation`) ranks between the two: it is
+    // the master's own answer, resolved to an OL row, and the operator's
+    // override only fills the gap when the master says nothing.
+    const effectiveLocationId =
+      inventory.locationId ??
+      (await this.resolveMasterLocationId(inventory, connectionId)) ??
+      overrideLocationId ??
+      null;
 
     // Provenance-scoped (#2320) and load-bearing: `existing?.id` below is
     // reused as the row identity, so an unscoped lookup would hand this
@@ -607,7 +818,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
     const existing = await this.inventoryService.getInventory(
       productId,
       variantId,
-      inventory.locationId ?? null,
+      effectiveLocationId,
       connectionId
     );
 
@@ -622,7 +833,7 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       variantId,
       availableQuantity,
       inventory.reserved ?? 0,
-      inventory.locationId ?? null,
+      effectiveLocationId,
       inventory.updatedAt ?? new Date(),
       // `isStale` must now be passed explicitly to reach `sourceConnectionId`.
       // `false` is the constructor default this call site previously relied on,
@@ -630,6 +841,23 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       false,
       connectionId
     );
+  }
+
+  private async resolveMasterLocationId(
+    inventory: InventoryPortInterface,
+    connectionId: string
+  ): Promise<string | null> {
+    if (inventory.masterLocation === undefined) {
+      return null;
+    }
+    const { connection } = await this.integrationsService.getAdapter(connectionId);
+    const location = await this.locationService.resolveMasterLocation({
+      connectionId,
+      platformType: connection.platformType,
+      externalRef: inventory.masterLocation.ref,
+      name: inventory.masterLocation.name,
+    });
+    return location.id;
   }
 
   /**

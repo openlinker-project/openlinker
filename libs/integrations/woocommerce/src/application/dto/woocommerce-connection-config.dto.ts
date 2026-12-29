@@ -37,6 +37,7 @@
  */
 import type { ValidatorConstraintInterface } from 'class-validator';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsUrl,
@@ -108,4 +109,11 @@ export class WooCommerceConnectionConfigDto {
   @ValidateNested()
   @Type(() => WooCommerceOrdersConfigDto)
   orders?: WooCommerceOrdersConfigDto;
+
+  // #4624 E2: opt in to refunding the buyer from OpenLinker through
+  // WooCommerce. Off by default: an operator who refunds in the shop admin and
+  // confirms in OpenLinker would otherwise refund twice.
+  @IsOptional()
+  @IsBoolean()
+  refundsEnabled?: boolean;
 }

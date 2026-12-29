@@ -18,7 +18,17 @@
 # is what makes a demo deployment's links visually distinguishable from
 # production's. All three default to empty, which yields the plain
 # production card — see apps/web/.env.example.
-FROM node:22.23.1-alpine3.24 AS build
+#
+# VITE_OL_OMS_ROUTING_UI_ENABLED=true exposes the OMS routing configuration
+# screens (inventory locations, sourcing rules); unset keeps them hidden (#3634).
+#
+# VITE_OL_AI_UI_ENABLED=true exposes the AI assistant UI (AI sidebar group,
+# Suggest with AI, AI description toggles); unset keeps it hidden (#4549).
+#
+# VITE_OL_SEO_INDEXABLE=true (together with VITE_OG_SITE_URL) makes the build
+# indexable by search engines, with a canonical and demo title. Unset — the
+# default for every self-hosted instance — emits `noindex` (#3709).
+FROM node:22.23.4-alpine3.24 AS build
 
 # Pinned to match the repo's packageManager field (package.json).
 RUN npm install -g pnpm@10.33.4
@@ -26,22 +36,32 @@ RUN npm install -g pnpm@10.33.4
 WORKDIR /app
 
 # Workspace manifests + the shared tsconfig the web tsconfig extends.
-# @openlinker/web has no workspace dependencies, so only its own
-# package.json is needed for install resolution.
+# @openlinker/web depends on one workspace package, @openlinker/ui (the design
+# system, consumed from source), so both manifests are needed for install.
 COPY package.json pnpm-workspace.yaml .npmrc pnpm-lock.yaml tsconfig.base.json ./
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
-# Only apps/web is present as a workspace member (it has no @openlinker/*
-# deps), so the workspace here is a strict subset of the lockfile's importer
+# Only apps/web and libs/ui are present as workspace members, so the
+# workspace here is a strict subset of the lockfile's importer
 # set. --no-frozen-lockfile lets pnpm resolve that subset instead of erroring;
 # without it a CI=true build (pnpm auto-enables --frozen-lockfile) would fail.
 # --ignore-scripts: skips the root husky `prepare` hook (not needed in Docker).
 RUN pnpm install --no-frozen-lockfile --ignore-scripts
 
+COPY libs/ui ./libs/ui
 COPY apps/web ./apps/web
+# The release center is built from release-please's changelog (#4144); the
+# build fails loudly when this file is missing.
+COPY CHANGELOG.md ./CHANGELOG.md
 
 ARG VITE_API_BASE_URL=http://localhost:3000
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+# Labels the top-bar environment badge (#4432). Defaults to development so a
+# plain local build and staging keep the Dev badge; the demo deploy passes demo.
+ARG VITE_APP_ENV=development
+ENV VITE_APP_ENV=$VITE_APP_ENV
 
 ARG VITE_OG_TITLE_PREFIX=
 ENV VITE_OG_TITLE_PREFIX=$VITE_OG_TITLE_PREFIX
@@ -49,8 +69,35 @@ ARG VITE_OG_BADGE_TEXT=
 ENV VITE_OG_BADGE_TEXT=$VITE_OG_BADGE_TEXT
 ARG VITE_OG_SITE_URL=
 ENV VITE_OG_SITE_URL=$VITE_OG_SITE_URL
+ARG VITE_OL_OMS_ROUTING_UI_ENABLED=
+ENV VITE_OL_OMS_ROUTING_UI_ENABLED=$VITE_OL_OMS_ROUTING_UI_ENABLED
+ARG VITE_OL_AI_UI_ENABLED=
+ENV VITE_OL_AI_UI_ENABLED=$VITE_OL_AI_UI_ENABLED
+ARG VITE_OL_SEO_INDEXABLE=
+ENV VITE_OL_SEO_INDEXABLE=$VITE_OL_SEO_INDEXABLE
+# Used only when the browser asks for no language the app ships (#3890).
+ARG VITE_DEFAULT_UI_LOCALE=en
+ENV VITE_DEFAULT_UI_LOCALE=$VITE_DEFAULT_UI_LOCALE
+# The commit this image is built from (#4466): open tabs compare it to notice a
+# release, and Settings shows it. There is no .git in the build context, so an
+# empty value falls back to the build time.
+ARG VITE_BUILD_ID=
+ENV VITE_BUILD_ID=$VITE_BUILD_ID
 
 RUN pnpm --filter @openlinker/web build
+
+# X-Robots-Tag for the nginx stage (#3709). The meta tag only covers HTML, so a
+# non-indexable build also sends the header, which reaches every response
+# (assets, robots.txt, the og:image). The decision is read back from the BUILT
+# index.html rather than re-deriving it from the build args here: og-meta.ts
+# stays the one place the rule lives. It fails closed - only an explicit
+# `index, follow` meta leaves the header out, so a changed or missing tag
+# still yields `noindex`.
+RUN if grep -q '<meta name="robots" content="index, follow"' apps/web/dist/index.html; then \
+      : > apps/web/x-robots-tag.conf; \
+    else \
+      echo 'add_header X-Robots-Tag "noindex, nofollow" always;' > apps/web/x-robots-tag.conf; \
+    fi
 
 # Runtime stage — nginx serving the static bundle, as a non-root user (#1411).
 # nginxinc/nginx-unprivileged is the official image built for exactly this:
@@ -59,6 +106,10 @@ RUN pnpm --filter @openlinker/web build
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# Outside conf.d/ on purpose: nginx auto-includes conf.d/*.conf at http level,
+# where a bare add_header would apply on its own; nginx.conf includes it by
+# path inside each block instead.
+COPY --from=build /app/apps/web/x-robots-tag.conf /etc/nginx/snippets/x-robots-tag.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 
 EXPOSE 8080

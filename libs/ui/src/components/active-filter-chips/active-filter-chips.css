@@ -1,0 +1,35 @@
+/* active-filter-chips: moved verbatim from the app stylesheet, original order kept. */
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  height: var(--control-h-xs);
+  padding: 0 3px 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.filter-chip__label { color: var(--text-muted); }
+.filter-chip__value { display: inline-flex; align-items: center; color: var(--text-primary); font-weight: 500; }
+@media (max-width: 767.98px) {
+.active-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+}
+@media (max-width: 767.98px) {
+.active-filters > * { flex: none; }
+}

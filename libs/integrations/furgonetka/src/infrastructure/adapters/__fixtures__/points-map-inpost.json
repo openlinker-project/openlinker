@@ -1,0 +1,159 @@
+{
+ "http": 200,
+ "body": {
+  "recentlySelectedPoints": [],
+  "points": [
+   {
+    "code": "KRA80M",
+    "name": "InPost Paczkomat KRA80M",
+    "original_name": "",
+    "active": true,
+    "opening_hours": {
+     "monday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "tuesday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "wednesday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "thursday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "friday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "saturday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     },
+     "sunday": {
+      "start_hour": "00:00",
+      "end_hour": "23:59"
+     }
+    },
+    "max_supported_weight": null,
+    "max_supported_dimensions": null,
+    "cod": true,
+    "type": "PACZKOMAT",
+    "service": "inpost",
+    "is_send_point": true,
+    "is_delivery_point": true,
+    "description": "Przy wjeździe na parking od strony ul. Worcella",
+    "coordinates": {
+     "latitude": 50.06646,
+     "longitude": 19.94355
+    },
+    "distance": 0.33616117723951383,
+    "address": {
+     "postcode": "31-154",
+     "street": "Worcella 6",
+     "city": "Kraków",
+     "country_code": "PL",
+     "province": "",
+     "house_number": null
+    },
+    "phone": null,
+    "photos": [],
+    "point_type_str": "Paczkomat",
+    "email": null,
+    "boxes_specification": null,
+    "holiday": false,
+    "service_type": "parcel_machine",
+    "holiday_period": null,
+    "furgonetka_point": false,
+    "facebook_url": null,
+    "google_url": null,
+    "digital_label": false,
+    "food": false,
+    "is_poczta_points_partner": null,
+    "label": null,
+    "original_point_id": null
+   },
+   {
+    "code": "POP-KRA186",
+    "name": "InPost PaczkoPunkt POP-KRA186",
+    "original_name": "",
+    "active": true,
+    "opening_hours": {
+     "monday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "tuesday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "wednesday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "thursday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "friday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "saturday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     },
+     "sunday": {
+      "start_hour": "06:00",
+      "end_hour": "23:00"
+     }
+    },
+    "max_supported_weight": null,
+    "max_supported_dimensions": null,
+    "cod": true,
+    "type": "POP",
+    "service": "inpost",
+    "is_send_point": true,
+    "is_delivery_point": true,
+    "description": "SHOT, Punkt, Punkt",
+    "coordinates": {
+     "latitude": 50.06718,
+     "longitude": 19.94423
+    },
+    "distance": 0.37742055879993497,
+    "address": {
+     "postcode": "31-156",
+     "street": "Kurniki 7",
+     "city": "Kraków",
+     "country_code": "PL",
+     "province": "",
+     "house_number": null
+    },
+    "phone": null,
+    "photos": [],
+    "point_type_str": "Paczkomat",
+    "email": null,
+    "boxes_specification": null,
+    "holiday": false,
+    "service_type": "service_point",
+    "holiday_period": null,
+    "furgonetka_point": false,
+    "facebook_url": null,
+    "google_url": null,
+    "digital_label": false,
+    "food": false,
+    "is_poczta_points_partner": null,
+    "label": null,
+    "original_point_id": null
+   }
+  ],
+  "coordinates": {
+   "latitude": "50.0670900000000",
+   "longitude": "19.9389400000000"
+  },
+  "searchedPointId": null
+ }
+}

@@ -19,6 +19,7 @@
 
 export const RETURN_STAGE_VALUES = [
   'declined',
+  'cancelled',
   'not_returned',
   'partially_received',
   'received_awaiting_disposition',

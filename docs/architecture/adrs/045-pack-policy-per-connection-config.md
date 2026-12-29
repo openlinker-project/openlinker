@@ -1,8 +1,9 @@
 # ADR-045: Pack policy as a validated per-connection config pair (flow entity deferred)
 
-- **Status**: Proposed — **not scheduled.** The dispatch gate was cut with Wave 2 of the #1032
-  programme, so no issue currently implements `verificationMode` / `dispatchGate`. The decision
-  stands as the right shape *if* pack policy is built; nothing depends on it today.
+- **Status**: Proposed - partly shipped. The validated-config-key shape is accepted and shipped
+  for the bench policy `config.packPolicy = { doneCheck, afterDone, shelf }` on the OMS (holder)
+  connection (see Amendment, #4387). `verificationMode` / `dispatchGate` stay **not scheduled**:
+  the dispatch gate was cut with Wave 2 of the #1032 programme, so no issue implements them.
 - **Date**: 2026-08-13
 - **Authors**: @piotrswierzy
 
@@ -68,6 +69,33 @@ Accepted until observed otherwise.
   or require an explicit remap (Camunda's mapping-or-reject).
 - Every surveyed platform stamps the selection key at creation and none re-evaluates it mid-order.
   The universally-avoided outcome is an order sitting in a status the config no longer contains.
+
+## Amendment (#4387): the bench pack policy
+
+The shape this ADR chose (a validated key on `Connection.config`, JSONB, no migration) is
+applied to three bench rules that have a real requirement now, not to `verificationMode` /
+`dispatchGate`: `config.packPolicy = { doneCheck, afterDone, shelf }` on the OMS (holder)
+connection.
+
+- **`doneCheck`** (`printed | none`, default `printed`): what is checked before "Mark as done".
+- **`afterDone`** (`stay | nextMine | nextFree`, default `stay`): what the bench opens after
+  "Mark as done".
+- **`shelf`** (`hold | report`, default `hold`): what a packer does when a product cannot be found.
+  Both options depend on packer write routes owned by the pack bench epic (a hold is
+  `@Roles('admin')` and `packerNotes` is read-only today), so this page stores the choice before
+  the bench can act on it.
+- **Validation lives in the OMS plugin's config shape validator**, registered in
+  `createOmsPlugin(...).register(host)` for `OMS_ADAPTER_KEY`, not in `ConnectionService` like
+  `autoDispatch`: only the OMS executor uses these keys. An absent key passes (every existing OMS
+  connection) and reads as the defaults; an unknown value or sub-key is refused with a named path.
+- **Per connection, not per user and not per device.** Two OMS connections can differ. Device
+  settings (print mode, auto-print, sound) stay per bench in localStorage (ADR-071).
+- **The bench reads the policy from the parcel projection**
+  (`BenchParcelView.packingPolicy`), because a packer cannot read a connection, and keeps what it
+  read when the parcel opened: a change applies from the next parcel opened.
+- **"When the label is bought" is not a new key.** It is `autoDispatch.enabled` (#3340) on the
+  holder connection, applied from the next accepted order; the parcel projection reports it as
+  the boolean `labelAtAcceptance`, never the size, weight or box.
 
 ## References
 

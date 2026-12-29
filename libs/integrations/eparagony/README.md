@@ -1,7 +1,9 @@
 # @openlinker/integrations-eparagony
 
-eparagony.pl fiscalization adapter for OpenLinker — registers a completed sale as a
-Polish fiscal e-receipt with the seller's own online fiscal printer.
+eparagony.pl fiscalization **and invoicing** adapter for OpenLinker — registers a
+completed sale as a Polish fiscal e-receipt with the seller's own online fiscal
+printer, and (since #3192) can also issue a VAT invoice through the same vendor
+relaying it to KSeF (Poland's national e-invoicing hub).
 
 ## Adapter
 
@@ -10,7 +12,15 @@ Polish fiscal e-receipt with the seller's own online fiscal printer.
 | **Adapter key** | `eparagony.documents.v3` |
 | **Platform type** | `eparagony` |
 | **Package** | `@openlinker/integrations-eparagony` |
-| **Capability** | `Fiscalization` |
+| **Capabilities** | `Fiscalization`, `FiscalRegistrationLocator`, `Invoicing`, `RegulatoryStatusReader`, `CorrectionIssuer` |
+
+One connection can carry both the receipts lane and the invoicing lane — they share the
+same OAuth credentials and the same `POST /documents` endpoint, only the document kind
+in the request body differs (`eReceipt` vs `eInvoice` vs `eCorrectiveInvoice`). Each lane is enabled
+independently on the connection (`enabledCapabilities` is stamped at connection create
+and never retro-filled, so an existing receipts-only connection does **not** silently
+gain the invoicing lane) — enabling one role never routes anything to it by itself; a
+sales-document routing rule still decides which orders reach which connection.
 
 ## What this adapter is, and is not
 
@@ -36,7 +46,60 @@ No device/peripheral sub-capability is implemented: `print` and `fiscalize` are 
 inside the `eReceipt` request payload, not separate endpoints, so there is nothing for a
 device sub-capability to call. See [ADR-042 § Decision 5](../../../docs/architecture/adrs/042-fiscalization-capability.md).
 
+**Invoicing**: `EparagonyInvoicingAdapter` implements `InvoicingPort` (`issueInvoice`,
+`getInvoice`, `upsertCustomer`), `RegulatoryStatusReader` (`getClearanceStatus`) and
+`CorrectionIssuer` (`issueCorrection`, #3193) over the vendor's `eInvoice` /
+`eCorrectiveInvoice` document kinds, each relayed to KSeF via `eInvoicingHub: "KSEF"` on
+the document body. `upsertCustomer` is a pure identity echo — no network call, a
+deterministic id derived from the buyer's tax number (or a per-connection guest handle
+when absent), mirroring the KSeF adapter's own precedent.
+
+`issueCorrection` composes the vendor's `eCorrectiveInvoice` body from the ORIGINAL
+document's issuance-time line snapshot (`IssueCorrectionCommand.originalDocument`,
+#1297) — `correctedMetadata` links the correction to the original **by invoice number**
+(never by KSeF number or `documentToken`, which are the relay's and this integration's
+own identifiers), and `correctingMetadata` states the post-correction totals. A line no
+correction entry names carries through unchanged into the "after" state, because those
+two blocks state the document's full totals rather than a diff.
+
+Unlike a plain invoice, a correction requires the connection to configure `merchantTIN`
+**and** `merchantName` **and** a complete `merchantAddress` — the vendor's
+`correctingMetadata` has no fallback to the account's own registered identity the way a
+plain invoice's `metadata` does, so a connection missing any of them is refused pre-call
+with a message naming the field to set. The correction derives its own `documentToken` /
+`transactionToken` from a `correction`-namespaced registration key, so an
+idempotency-key-less correction on the same order never collides with the original
+invoice's token — which the vendor dedupes on, and would otherwise answer with the
+original document.
+
+**Status mapping** (`RegulatoryStatusReader`):
+
+| vendor `status` | vendor `processingMode` | neutral `RegulatoryStatus` |
+|---|---|---|
+| `OFFLINE` | `KSEF` | `pending-submission` — KSeF relay accepted, not yet cleared |
+| `CONFIRMED` | `KSEF` | `accepted` — KSeF assigned a number (verified against the spec only; the sandbox never observed this arm reach it before staying `OFFLINE` indefinitely) |
+| `CONFIRMED` | `NONE` | `not-applicable` — no KSeF relay was requested for this document |
+
+`cleared` is deliberately never emitted here — that value is reserved for a genuine
+split-clearance regime, and eparagony relays to the same authority (KSeF) the KSeF
+adapter itself talks to directly, so both adapters must report KSeF's terminal success
+under the same neutral value (`accepted`).
+
+**No retry control on a `pending-submission`/`in-doubt` invoice.** The vendor's API has
+no call that triggers or re-triggers KSeF submission — an invoice waiting on the
+authority is a waiting state, not a failed one, and resubmitting a fiscal document is a
+legal event, not a safe "try again."
+
 ## Credentials & config
+
+Ten of the eleven config keys below have a form field on the connection's Edit page
+(`apps/web/src/plugins/eparagony/`, #3266) — `environment` / `posId` on the guided setup
+wizard, and `print` / `paymentForm` / `paymentName` / `defaultTaxRateCode` /
+`statusPollTimeoutMs` / `fiscalDeviceUniqueNumber` / `apiBaseUrl` / `authBaseUrl` on the
+connection's structured section. Only `taxRates` remains raw-JSON-only, deliberately: it
+describes the seller's physical device programming rather than a product's VAT rate, and
+OpenLinker cannot observe the device to validate it. The JSON below is still the ground
+truth for what each key means and accepts.
 
 **Credentials**:
 ```json
@@ -72,11 +135,48 @@ found it unenforced on GET requests, so a connection without it still works.
 | `paymentForm` | one of the vendor's Polish payment-form labels (optional, default `Przelew`) | Purely descriptive; the vendor rejects a document whose declared payment amount ≠ the sale value regardless of the label |
 | `paymentName` | string (optional) | Free-text payment descriptor (card scheme, PSP) |
 | `statusPollTimeoutMs` | number (optional) | Bounded by the adapter to stay inside core's supported provider round-trip ceiling |
-| `fiscalDeviceUniqueNumber` | string (optional) | **Diagnostic only** — used by "Test connection" to report device liveness. Never sent on a document |
+| `fiscalDeviceUniqueNumber` | string (optional) | **Diagnostic only** - used by "Test connection" to report device liveness (needs the `printer_get` scope, requested only then). Never sent on a document |
 | `apiBaseUrl` / `authBaseUrl` | https URL (optional) | Overrides for either host; intended for testing |
+| `merchantTIN` | string (optional, **required to issue an invoice**) | Seller NIP. Validated by the vendor against the taxpayer registered on the eparagony account, **not by checksum** — a wrong value fails every invoice on the connection, not one order. Connection config, never order data |
+| `merchantName` | string (optional, required to issue an invoice) | Seller legal name stamped on the invoice |
+| `merchantAddress` | `{ street, number, postalCode, city, country }` (optional, required to issue an invoice) | Seller address. A cleared value is stored as an explicit `null` and read as absent — never crashes document composition |
+| `eInvoicingHubEnabled` | boolean (optional) | Relay issued invoices to KSeF. Requires the KSeF permission grant below; without it, or with this off, the invoice is still issued but stays `not-applicable` on the regulatory axis |
+
+All four invoice-lane keys are optional at the shape validator, since every connection
+created before #3192 is receipts-only — what actually gates issuing an invoice is the
+adapter refusing pre-call (`EparagonyConfigException`) when a required field is
+missing, not the config validator.
+
+**Invoice line tax rate.** An invoice line uses a different vocabulary than a receipt
+line: `23`, `8`, `5`, `3`, `ZRD`, `ZRICS`, `ZRE`, `EP`, `RCP`, `NS1`, `NS2` — the
+receipt-side `taxRates`/`defaultTaxRateCode` letter-code table above does not apply to
+invoices.
+
+### Invoicing keys (#3192)
+
+Invoice-only. Every connection that exists today is receipts-only and carries none of
+them, which is why all four are optional on the type — making `merchantTIN` required
+would break the config shape of every shipped connection. **The connection form does not
+render these**, so today the raw JSON editor is the route to all four; the shape
+validator is the only check in front of it.
+
+| Field | Values | Notes |
+|---|---|---|
+| `merchantTIN` | non-empty string (optional) | **The SELLER's tax number, mandatory on every invoice.** Stamped on the document and validated against the registered account rather than by checksum, so a wrong value fails *every* invoice on the connection rather than one order. Absent, the adapter refuses before anything is sent, naming this field — it does not let the vendor answer with an opaque `errorCode: 41` |
+| `merchantName` | non-empty string (optional) | The seller's registered name. Absent, the vendor falls back to the name on the account. OpenLinker never derives it: the neutral issue command describes the buyer and the goods and carries no seller party at all |
+| `merchantAddress` | `{ street, number, postalCode, city, country }` + optional `apartment` (optional) | The seller's registered address, in the vendor's own five-part shape. **All five parts are required together** — a partial object is refused by the validator and ignored by the mapper, because `street` + `number` are concatenated into the persisted issued-document snapshot and a missing half would render there as literal text an operator reads as the real address |
+| `eInvoicingHubEnabled` | boolean (optional, default `false`) | Ask the vendor to relay every invoice to the national e-invoicing hub (KSeF). **Must be a real boolean** — the string `"true"` is refused rather than coerced, because it would read as `false` and issue the invoice *outside* the hub with no error anywhere, which is a legally different document. Relaying also requires the seller to have granted the vendor a permission in the authority's own app **and** activated the integration in the vendor's panel; OpenLinker can observe neither, and with the prerequisites missing the vendor refuses the document outright. With it off an invoice reports `not-applicable` clearance, which is a complete successful outcome and not a degraded one |
 
 ## Notable implementation details
 
+- **A vendor-side `ERROR` cannot be retried from the product.** The document token is a
+  pure function of `(connectionId, registrationKey)` and the vendor holds the failed
+  document under it forever, so every retry hits `DOCUMENT_ALREADY_EXISTS`, polls,
+  re-reads `ERROR` and throws the identical rejection. `failureMode: 'rejected'` means
+  "safe to re-attempt" (nothing was double-issued), **not** "a retry will behave
+  differently" — and the bulk retry path deliberately reuses `record.idempotencyKey`, so
+  no product surface mints a fresh key. Fix the reported problem and issue under a new
+  registration key.
 - **The vendor's contract is not frozen.** New fields may appear without notice on any
   response, and the documented error-code list is not exhaustive (`errorCode: 92` was
   observed live for a missing document, undocumented in the vendor's own spec). Every
@@ -91,11 +191,28 @@ found it unenforced on GET requests, so a connection without it still works.
   idempotencyKey)` via a namespaced SHA-256 digest shaped as a UUID
   (`document-token.policy.ts`). Same inputs, same token, forever — this is what makes
   `FiscalRegistrationLocator` implementable against this vendor at all.
-- **The `Idempotency-Key` HTTP header carries the derived `documentToken`, never core's
-  raw `idempotencyKey`.** The vendor requires that header to match `/^[0-9A-Za-z_-]+$/`;
-  core's key (`fiscal:{connectionId}:{orderId}`) contains colons and fails it outright.
-  `documentToken` is already a deterministic derivation of the same pair, in a
-  vendor-compliant character set — verified against the live sandbox.
+- **Two keys, two jobs.** The body's `documentToken` is stable per sale and is the
+  exactly-once guard: the vendor never lets one token hold a second document
+  (`errorCode: 118`, which the adapter resolves by reading that document). The
+  `Idempotency-Key` HTTP header is only a per-REQUEST replay guard, derived from the
+  token plus a digest of the exact body (`deriveRequestIdempotencyKey`) - never core's
+  raw `idempotencyKey`, whose colons fail the vendor's `/^[0-9A-Za-z_-]+$/` rule, and
+  never the token itself. The vendor remembers a key even when it REFUSED the request,
+  so a header equal to the token turned every corrected retry after a refusal into a
+  `422` "key used with different data" (observed live after fixing a refused seller tax
+  number). A transport retry sends the same body and so replays under the same key.
+- **A `422` is settled by the token, not reported blindly.** It proves an earlier
+  request under the key, not a document. The adapter reads the token's status: a
+  document there is resolved like `118`; the vendor's own "unknown document" answer
+  (`92`/`100`) means nothing was created and is reported `rejected`; anything else stays
+  `in-doubt`, declared as an inconclusive answer rather than a timeout.
+- **Refusals carry the vendor's code, and a few carry a specific sentence.** The
+  operator-facing reason is fixed text plus the numeric `errorCode`, never the vendor's
+  message (which can quote the submitted document). A short curated table matches the
+  EXACT vendor message for refusals whose meaning is known - `errorCode: 41` +
+  "Incorrect merchantTIN" becomes "The seller tax number on this connection is not the
+  one registered with your eparagony account" and is classified as a refused
+  connection setting, so the order panel links to the connection rather than the order.
 - **`registerTransaction` blocks on a bounded status poll.** `POST /documents` returns
   `202 Accepted` before the device has printed or registered anything, and `registered`
   is terminal in core, so returning at `202` would report a completed registration that

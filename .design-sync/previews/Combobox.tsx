@@ -1,4 +1,4 @@
-import { Combobox } from '@openlinker/web';
+import { Combobox } from '@openlinker/ui';
 
 /**
  * Combobox is a controlled Radix-Popover trigger + virtualized listbox. The

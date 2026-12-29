@@ -29,10 +29,10 @@ describe('MasterInventorySyncHandler', () => {
     handler = new MasterInventorySyncHandler(masterInventorySync);
   });
 
-  const createJob = (): SyncJob =>
+  const createJob = (jobType = 'master.inventory.syncByExternalId'): SyncJob =>
     ({
       id: 'job-1',
-      jobType: 'master.inventory.syncByExternalId',
+      jobType,
       connectionId: 'conn-1',
       payload: { schemaVersion: 1, externalId: 'ext-9', objectType: 'Inventory' },
       idempotencyKey: 'key',
@@ -62,6 +62,16 @@ describe('MasterInventorySyncHandler', () => {
     await expect(handler.execute(createJob())).resolves.toEqual({ outcome: 'ok' });
   });
 
+  it('should name the job as the sync run its stock movements share', async () => {
+    masterInventorySync.syncFromMasterByExternalId.mockResolvedValueOnce(result(false));
+
+    await handler.execute(createJob());
+
+    expect(masterInventorySync.syncFromMasterByExternalId).toHaveBeenCalledWith('conn-1', 'ext-9', {
+      syncRunId: 'job-1',
+    });
+  });
+
   it('returns outcome=business_failure when the product was deleted at the master', async () => {
     masterInventorySync.syncFromMasterByExternalId.mockResolvedValueOnce(result(true));
 
@@ -80,5 +90,38 @@ describe('MasterInventorySyncHandler', () => {
     masterInventorySync.syncFromMasterByExternalId.mockRejectedValueOnce(new Error('ECONNRESET'));
 
     await expect(handler.execute(createJob())).rejects.toBeInstanceOf(SyncJobExecutionError);
+  });
+
+  describe('when the product has no catalogue row yet (#4610)', () => {
+    beforeEach(() => {
+      masterInventorySync.syncFromMasterByExternalId.mockResolvedValue({
+        ...result(false),
+        itemsWritten: 0,
+        skipped: 'product-not-synced',
+      });
+    });
+
+    it('should retry a stock event, because nothing else brings that change soon', async () => {
+      const run = handler.execute(createJob('master.inventory.syncByExternalId'));
+
+      await expect(run).rejects.toBeInstanceOf(SyncJobExecutionError);
+      // The dead row must name the product and the #4610 skip, not read as a sync bug.
+      await expect(run).rejects.toThrow(/externalId: ext-9.*product-not-synced/);
+    });
+
+    it('should end a sweep child ok, because the next sweep cycle reads the product again', async () => {
+      await expect(
+        handler.execute(createJob('master.inventory.syncFromSweep'))
+      ).resolves.toEqual({ outcome: 'ok' });
+    });
+  });
+
+  it('should end ok when the event concerns nothing this connection tracks', async () => {
+    masterInventorySync.syncFromMasterByExternalId.mockResolvedValue({
+      ...result(false),
+      skipped: 'event-not-applicable',
+    });
+
+    await expect(handler.execute(createJob())).resolves.toEqual({ outcome: 'ok' });
   });
 });

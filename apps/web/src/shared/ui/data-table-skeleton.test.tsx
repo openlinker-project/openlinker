@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { DataTableSkeleton, type DataTableSkeletonColumn } from './data-table-skeleton';
-import type { DataTableColumn } from './data-table';
+import type { DataTableColumn } from '@openlinker/ui';
 
 type Row = { id: string };
 

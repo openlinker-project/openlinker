@@ -245,6 +245,29 @@ describe('InfaktHttpClient', () => {
       });
     });
 
+    it('should name the refused fields, never their values, on a 422 validation body (#4624)', async () => {
+      fetchMock.mockResolvedValue(
+        fakeResponse(
+          422,
+          '{"errors":{"services":[{"tax_symbol":["is not included in the list"]}],"client_tax_code":["5252556107 invalid"]}}',
+        ),
+      );
+      const error = await client.post('async/invoices.json', {}).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        reason: 'inFakt refused these fields: services.tax_symbol, client_tax_code.',
+        reasonIsOperatorSafe: true,
+        failureMode: 'rejected',
+      });
+      expect(JSON.stringify((error as InfaktApiError).reason)).not.toContain('5252556107');
+    });
+
+    it('should leave the reason unset when the 422 body lists no fields', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(422, '{"error":"invalid"}'));
+      const error = await client.post('invoices.json', {}).catch((e: unknown) => e);
+      expect((error as InfaktApiError).reason).toBeUndefined();
+      expect((error as InfaktApiError).reasonIsOperatorSafe).toBeUndefined();
+    });
+
     it('should throw InfaktApiError with statusCode on a 500 response', async () => {
       fetchMock.mockResolvedValue(fakeResponse(500, '{"error":"internal"}'));
       await expect(client.get('invoices/x.json')).rejects.toMatchObject({ statusCode: 500 });
@@ -255,6 +278,22 @@ describe('InfaktHttpClient', () => {
       await expect(client.get('invoices/x.json')).rejects.toMatchObject({
         statusCode: 502,
         responseBody: '<html>Bad Gateway</html>',
+      });
+    });
+
+    it('should lead the error message with the withheld resource when a known resource answers 403 (#4459)', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(403, '{"error":"forbidden"}'));
+      await expect(client.post('async/corrective_invoices.json', {})).rejects.toMatchObject({
+        statusCode: 403,
+        message:
+          'Missing permission: Faktury korygujące (corrective_invoices). Infakt API POST async/corrective_invoices.json failed with status 403',
+      });
+    });
+
+    it('should keep the plain error message when an unknown resource answers 403', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(403, '{"error":"forbidden"}'));
+      await expect(client.get('some/path.json')).rejects.toMatchObject({
+        message: 'Infakt API GET some/path.json failed with status 403',
       });
     });
 

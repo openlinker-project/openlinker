@@ -12,7 +12,13 @@
  * @see {@link SyncJobsService} for the implementation
  */
 import type { SyncJob } from '../../domain/entities/sync-job.entity';
-import type { JobType } from '../../domain/types/sync-job.types';
+import type {
+  JobType,
+  PaginatedSyncJobs,
+  SyncJobFilters,
+  SyncJobPagination,
+  SyncJobRetentionStatus,
+} from '../../domain/types/sync-job.types';
 import type { SchedulerTaskConfig } from '../../domain/types/scheduler-task.types';
 import type { ScheduleJobInput } from './sync-jobs.types';
 
@@ -57,6 +63,15 @@ export interface ISyncJobsService {
   findJobByIdempotencyKey(idempotencyKey: string): Promise<SyncJob | null>;
 
   /**
+   * A filtered, paged read of jobs, newest first (#2729).
+   *
+   * The seam a sibling context uses for "what happened to my jobs of type X on
+   * connection Y" (the auto-dispatch refusal read) without reaching the
+   * repository port. A pure read: it requeues and re-drives nothing.
+   */
+  findJobs(filters: SyncJobFilters, pagination: SyncJobPagination): Promise<PaginatedSyncJobs>;
+
+  /**
    * Requeue every job left `running` past the lock timeout — the fleet-level
    * recovery sweep for a worker that died holding jobs (#2279's
    * `StuckJobRecoveryService`, extracted from `SyncJobRunner` for the
@@ -73,6 +88,27 @@ export interface ISyncJobsService {
   requeueStuckJobs(timeoutMinutes: number): Promise<number>;
 
   /**
+   * Delete one batch of terminal `sync_jobs` rows older than `olderThan`
+   * (#2946) — the `maintenance`-role retention sweep's cross-context seam
+   * into this port, matching `requeueStuckJobs`. See
+   * `SyncJobRepositoryPort.pruneTerminalJobs` for the full contract
+   * (positive `succeeded | dead` whitelist, single-batch, caller loops).
+   */
+  pruneTerminalJobs(
+    status: SyncJobRetentionStatus,
+    olderThan: Date,
+    batchSize: number
+  ): Promise<number>;
+
+  /**
+   * Discard a connection's queued jobs of the given types (#4460) - the
+   * cross-context seam for "this capability was switched off".
+   *
+   * @returns Number of jobs discarded.
+   */
+  discardQueuedJobs(connectionId: string, jobTypes: readonly JobType[]): Promise<number>;
+
+  /**
    * Find the most recently succeeded job for a connection + job type,
    * ordered by completion time (`updatedAt`) — the cross-context read seam
    * for "when did this connection last successfully run job X" (#1982,
@@ -80,6 +116,18 @@ export interface ISyncJobsService {
    * succeeded job exists yet.
    */
   findLastSucceededJob(connectionId: string, jobType: JobType): Promise<SyncJob | null>;
+
+  /**
+   * The newest queued or running job of a type on a connection whose payload
+   * carries `payloadKey` = `value` (#4458). A miss is "probably not", never a
+   * guarantee: a job still in the stream has no row yet.
+   */
+  findActiveJobByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null>;
 
   /**
    * Find the registered scheduler task for a platform + job type, but only

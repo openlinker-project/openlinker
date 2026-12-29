@@ -1,0 +1,52 @@
+/* filter-sheet: moved verbatim from the app stylesheet, original order kept. */
+.filter-section { border-bottom: 1px solid var(--border-subtle); }
+.filter-section > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  cursor: pointer;
+}
+.filter-section > summary::-webkit-details-marker { display: none; }
+.filter-section > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-control); }
+.filter-section__title { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+.filter-section__summary {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.filter-section__summary--on { color: var(--accent-primary-soft-strong); font-weight: 500; }
+.filter-section__chev { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-out); }
+.filter-section[open] .filter-section__chev { transform: rotate(90deg); }
+.filter-section select { width: 100%; max-width: none; min-height: 44px; }
+.sheet__grabber {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-inner);
+  background: var(--border-strong);
+}
+.sheet__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sheet__footer {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+.sheet__footer > button { flex: 1 1 0; min-height: 44px; }

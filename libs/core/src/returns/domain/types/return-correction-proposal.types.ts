@@ -45,7 +45,7 @@ export type ReturnCorrectionLineStatus = (typeof ReturnCorrectionLineStatusValue
 /**
  * Why a disposed line carries no proposal.
  *
- * Four values rather than one, because each is a DIFFERENT operator action
+ * Five values rather than one, because each is a DIFFERENT operator action
  * (#2231's rule: a closed union that can only say "excluded" tells an operator
  * nothing they can act on).
  *
@@ -63,12 +63,19 @@ export type ReturnCorrectionLineStatus = (typeof ReturnCorrectionLineStatusValue
  *   rule 1). OL does not know the goods were accepted back, so crediting for them
  *   would be a guess. The remediation is the same attestation a block already
  *   has, after which the proposal can be re-opened.
+ * - `ambiguous-invoice-line` (#3312) — the return line's order-line join is
+ *   itself unresolved, or it is resolved but no single invoice line can be
+ *   identified from it or from the line's name. The operator must check the
+ *   invoice by hand; this is never a picker — `status: 'ambiguous'` is retired
+ *   as a live outcome (#3091 kept the candidate-picker interaction itself
+ *   retired, and this reason is what replaces its only remaining producer).
  */
 export const ReturnCorrectionNoMatchReasonValues = [
   'no-line-name',
   'no-line-by-name',
   'quantity-exceeds-invoiced',
   'disposition-not-confirmed',
+  'ambiguous-invoice-line',
 ] as const;
 
 export type ReturnCorrectionNoMatchReason =
@@ -94,6 +101,10 @@ export type ReturnCorrectionNoMatchReason =
  *   prevent.
  * - `no-disposed-lines` — nothing has been disposed yet, so there is nothing to
  *   credit.
+ * - `awaiting-provider` — an earlier correction for this order ended in doubt
+ *   (the provider may have created it after OpenLinker stopped waiting). No
+ *   proposal until it is resolved: diffing against the document before it
+ *   would credit the same units twice (#4624 live run).
  */
 export const ReturnCorrectionProposalOutcomeValues = [
   'proposed',
@@ -101,6 +112,7 @@ export const ReturnCorrectionProposalOutcomeValues = [
   'no-invoice',
   'no-line-snapshot',
   'no-disposed-lines',
+  'awaiting-provider',
 ] as const;
 
 export type ReturnCorrectionProposalOutcome =
@@ -154,6 +166,58 @@ export interface ReturnCorrectionProposalLine {
    * is evidence the operator may act on; it is never grounds for OL to pick.
    */
   candidatesPriceOrRateDiffer: boolean;
+  /**
+   * Set when part of this line came back as individual bundle COMPONENTS (#3933).
+   * The set stays one invoice line, so that part is credited as an amount on the
+   * line, not as fewer units: `amountGross` is the sum of the returned
+   * components' shares of the set price, computed at return time.
+   */
+  componentCredit?: ReturnCorrectionComponentCredit | null;
+  /**
+   * Set when this entry credits ONE component line of a set the invoice
+   * presented as its components (each at its own rate). Such an entry is
+   * credited as units of that line, so `componentCredit` is never attached.
+   */
+  componentVariantId?: string | null;
+}
+
+export interface ReturnCorrectionComponentCredit {
+  /** Bundle units whose components came back partially (excluded from the quantity cut). */
+  units: number;
+  amountGross: number;
+  variantIds: string[];
+  /** Per returned component: the set units it came back for. */
+  components?: { variantId: string; bundleUnits: number }[];
+}
+
+/**
+ * Whether the invoice's delivery charge can be credited too (#3290).
+ *
+ * - `creditable` - the invoice carries a paid delivery charge; `candidates`
+ *   lists its line(s) (a mixed-rate basket prints one per rate). Crediting it is
+ *   the operator's choice: OpenLinker knows what was charged, not which delivery
+ *   option was the cheapest one offered, so it never adds it on its own.
+ * - `no-delivery` - the invoice carries no separate paid delivery charge (free
+ *   delivery, or delivery folded into the product prices).
+ * - `already-credited` - the delivery line is on the document but an earlier
+ *   correction already brought it to zero.
+ * - `unidentifiable` - the invoice was issued before OpenLinker marked its
+ *   delivery lines, so which line is delivery cannot be said; never guessed
+ *   from a line's name.
+ */
+export const ReturnCorrectionDeliveryStatusValues = [
+  'creditable',
+  'no-delivery',
+  'already-credited',
+  'unidentifiable',
+] as const;
+
+export type ReturnCorrectionDeliveryStatus = (typeof ReturnCorrectionDeliveryStatusValues)[number];
+
+export interface ReturnCorrectionDelivery {
+  status: ReturnCorrectionDeliveryStatus;
+  /** The delivery line(s) to bring to zero; empty unless `creditable`. */
+  candidates: ReturnCorrectionCandidate[];
 }
 
 /**
@@ -171,6 +235,8 @@ export interface ReturnCorrectionProposal {
   /** ISO 4217, echoed from the snapshot. Core neither converts nor rounds. */
   currency: string;
   lines: ReturnCorrectionProposalLine[];
+  /** Kept apart from `lines`: a delivery credit has no return line behind it. */
+  delivery: ReturnCorrectionDelivery;
 }
 
 /** What {@link IReturnCorrectionProposalService.buildProposal} answers. */

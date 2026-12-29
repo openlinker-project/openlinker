@@ -26,7 +26,7 @@ import {
 } from '../infrastructure/http/allegro-hosts';
 import type { QuantityPollConfig } from '../infrastructure/adapters/allegro-offer-manager.adapter';
 import { AllegroOfferManagerAdapter } from '../infrastructure/adapters/allegro-offer-manager.adapter';
-import { AllegroOrderSourceAdapter } from '../infrastructure/adapters/allegro-order-source.adapter';
+import { AllegroOrderSourceAdapter, AllegroRefundingOrderSourceAdapter } from '../infrastructure/adapters/allegro-order-source.adapter';
 import { AllegroDeliveryShippingAdapter } from '../infrastructure/adapters/allegro-delivery-shipping.adapter';
 import type { TokenRefreshResult } from '../infrastructure/http/allegro-http-client.types';
 import type { AllegroTokenRefreshService } from '../infrastructure/token-refresh/allegro-token-refresh.service';
@@ -151,7 +151,10 @@ export class AllegroAdapterFactory implements IAllegroAdapterFactory {
       // required above, so it is always a concrete value here.
       config.environment
     );
-    const orderSourceAdapter = new AllegroOrderSourceAdapter(connection.id, httpClient, connection);
+    // #4624 E2: refunds go to Allegro only on a connection that opted in.
+    const orderSourceAdapter = config.refundsEnabled === true
+      ? new AllegroRefundingOrderSourceAdapter(connection.id, httpClient, connection)
+      : new AllegroOrderSourceAdapter(connection.id, httpClient, connection);
 
     // #833 — Allegro Delivery / Allegro One source-brokered shipping. Uses the
     // api host client; hosted on the same (source) connection, which is what

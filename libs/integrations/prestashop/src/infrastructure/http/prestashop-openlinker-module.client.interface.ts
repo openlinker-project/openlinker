@@ -70,11 +70,20 @@ export interface ImportOrderInput {
   amountPaid: number;
   /**
    * Payment-method label recorded on the order's `payment` field. The adapter
-   * sends `'Check payment'` to match the actual payment module the endpoint
-   * delegates to (`ps_checkpayment`), keeping provenance consistent with the
-   * pre-ADR-016 WS path. The controller falls back to `'OpenLinker'` if absent.
+   * sends the operator's payment mapping for the source payment type (#3474)
+   * and otherwise `'Check payment'`, which matches the payment module the
+   * endpoint delegates to (`ps_checkpayment`) and the pre-ADR-016 WS path. It
+   * is only a label; the module comes from {@link paymentModule}. The controller falls
+   * back to `'OpenLinker'` if absent.
    */
   paymentMethod: string;
+  /**
+   * Payment module technical name (e.g. `ps_wirepayment`) the order is imported
+   * with (#3988); the endpoint then records it as `orders.module` and replaces
+   * the label with the module's display name. Omit for the default
+   * `ps_checkpayment`. A module build that predates the field ignores it.
+   */
+  paymentModule?: string;
   /** OL order reference, used as the PS order `reference` + retry dedup key. */
   orderReference: string;
   /**
@@ -104,7 +113,42 @@ export interface ImportOrderResult {
 /**
  * Client contract for HMAC-signed writes to the OpenLinker PS module.
  */
-export interface IPrestashopOpenLinkerModuleClient {
+/** One merchandise-return line as the module's `returns` endpoint reports it (#4624). */
+export interface PrestashopModuleReturnLine {
+  readonly idOrderDetail: number;
+  readonly productId: number;
+  readonly productAttributeId: number;
+  readonly reference: string;
+  readonly name: string;
+  readonly quantity: number;
+  readonly unitPriceTaxIncl: number;
+}
+
+/** One merchandise return (`ps_order_return`) with its lines (#4624). */
+export interface PrestashopModuleReturn {
+  readonly id: number;
+  readonly idOrder: number;
+  /** `ps_order_return.state`: 1 waiting for confirmation ... 5 completed. */
+  readonly state: number;
+  readonly question: string;
+  readonly dateAdd: string;
+  readonly dateUpd: string;
+  readonly lines: readonly PrestashopModuleReturnLine[];
+}
+
+/** One return by id, or the returns after an id, ascending. */
+export type PrestashopModuleReturnsQuery = { readonly id: number } | { readonly sinceId: number; readonly limit: number };
+
+/** The module's buyer-reply endpoint (#3608, module 1.12.0), as the buyer-messaging adapter needs it. */
+export interface PrestashopBuyerReplyPort {
+  postBuyerMessage(input: {
+    idCustomerThread: number;
+    message: string;
+  }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }>;
+}
+
+export interface IPrestashopOpenLinkerModuleClient extends PrestashopBuyerReplyPort {
+
   /**
    * Write a per-cart shipping cost into the OL module's sidecar table via
    * its HMAC-authed front controller. Idempotent: re-writing the same
@@ -143,4 +187,11 @@ export interface IPrestashopOpenLinkerModuleClient {
    * advertising - a downgrade - flips it back on its next response.
    */
   supportsLinePrices(): boolean;
+
+  /**
+   * Read merchandise returns with their lines (#4624, module 1.12.0). Throws
+   * `PrestashopOlModuleException` when the module refuses, is older than
+   * 1.12.0 (no such controller), or answers something that is not the envelope.
+   */
+  readReturns(query: PrestashopModuleReturnsQuery): Promise<PrestashopModuleReturn[]>;
 }

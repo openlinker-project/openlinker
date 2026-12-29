@@ -1,13 +1,15 @@
-import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, matchRoutes, type RouteObject } from 'react-router-dom';
 
-import { benchRoute } from './routes/bench.route';
+import { benchReturnsRoute, benchRoute } from './routes/bench.route';
 import { confirmEmailRoute } from './routes/confirm-email.route';
+import { changePasswordRoute } from './routes/change-password.route';
 import { consentRoute } from './routes/consent.route';
 import { forgotPasswordRoute } from './routes/forgot-password.route';
 import { loginRoute } from './routes/login.route';
-import { registerRoute } from './routes/register.route';
 import { resetPasswordRoute } from './routes/reset-password.route';
 import { rootRoute } from './routes/root.route';
+import { installShellHandoverMotion, isBenchPathname } from './shell-motion';
+import { PageLoadError } from './new-version';
 
 /**
  * Guest routes — anonymous entry points. Exported solely so the route-lazy
@@ -17,7 +19,6 @@ import { rootRoute } from './routes/root.route';
  */
 export const guestRoutes: RouteObject[] = [
   loginRoute,
-  registerRoute,
   forgotPasswordRoute,
   resetPasswordRoute,
   confirmEmailRoute,
@@ -50,6 +51,27 @@ export const guestRoutes: RouteObject[] = [
  * Exported so `route-lazy.test.ts` can iterate these alongside the other
  * three groups; not a runtime API.
  */
-export const standaloneRoutes: RouteObject[] = [consentRoute, benchRoute];
+export const standaloneRoutes: RouteObject[] = [
+  changePasswordRoute,
+  consentRoute,
+  benchRoute,
+  benchReturnsRoute,
+];
 
-export const appRouter = createBrowserRouter([...guestRoutes, ...standaloneRoutes, rootRoute]);
+/** Pages that render under neither `AppShell` nor the bench layout: no handover motion there. */
+const outsideShellRoutes: RouteObject[] = [...guestRoutes, changePasswordRoute, consentRoute];
+
+/**
+ * Leaving for `/bench` and coming back animate the shell's parts instead of
+ * jumping (#4340); see `shell-motion.ts`.
+ */
+export const appRouter = installShellHandoverMotion(
+  createBrowserRouter([
+    // The last resort for pages outside the shell and for the shell itself (#4466).
+    { errorElement: <PageLoadError />, children: [...guestRoutes, ...standaloneRoutes, rootRoute] },
+  ]),
+  {
+    isBenchPath: isBenchPathname,
+    isOutsideShell: (pathname) => matchRoutes(outsideShellRoutes, pathname) !== null,
+  }
+);

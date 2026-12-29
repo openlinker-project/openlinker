@@ -33,13 +33,19 @@ import {
   CORE_ENTITY_TYPE,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
 } from '@openlinker/core/identifier-mapping';
-import { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import {
+  IIdentifierMappingService,
+  isUnmatchedProductId,
+} from '@openlinker/core/identifier-mapping';
 import {
   INTEGRATIONS_SERVICE_TOKEN,
   type AdapterMetadata,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
+import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
+import { withOverReturnCap } from './return-over-return-guard';
+import { ReturnLineNotFoundError } from '../../domain/exceptions/return-line-not-found.error';
 import { ReturnMatchRefusedError } from '../../domain/exceptions/return-match-refused.error';
 import { ReturnNotAttributedError } from '../../domain/exceptions/return-not-attributed.error';
 import { ReturnRecordRefusedError } from '../../domain/exceptions/return-record-refused.error';
@@ -51,6 +57,7 @@ import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port'
 import type { IncomingReturn, IncomingReturnLine } from '../../domain/types/incoming-return.types';
 import type { ReturnDownstreamTrigger } from '../../domain/types/return-trigger.types';
 import type {
+  OpenReturnOrderSummary,
   ReturnBucketCounts,
   ReturnDeclineAvailability,
   ReturnIngestionAvailability,
@@ -58,15 +65,28 @@ import type {
   ReturnStageCounts,
 } from '../../domain/types/return-query.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../../domain/types/return-query.types';
+import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
+import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
 import type { UpsertReturnLineInput } from '../../domain/types/return-upsert.types';
 import { RETURN_REPOSITORY_TOKEN } from '../../returns.tokens';
 import type {
   IReturnsService,
   MatchOrphanToOrderInput,
   RecordReturnInput,
+  ReturnOrderLineResolutionSummary,
   UpsertReturnObservationResult,
 } from './returns.service.interface';
+import { findLineRemovedByEdit } from '../../domain/domain-services/return-line-removed-by-edit.domain-service';
+import {
+  resolveReturnLineOrderLine,
+  suggestReturnLineOrderLine,
+} from '../../domain/domain-services/return-order-line-resolution.domain-service';
+import type {
+  ResolvableOrderLine,
+  ReturnOrderLineSuggestion,
+} from '../../domain/domain-services/return-order-line-resolution.domain-service';
 
 /**
  * The two advertised-without-dispatch sub-capability names this service reads
@@ -81,6 +101,14 @@ import type {
  */
 const RETURN_SOURCE_READER_CAPABILITY = 'ReturnSourceReader';
 const RETURN_DECLINER_CAPABILITY = 'ReturnDecliner';
+const RETURN_AUTHORIZER_CAPABILITY = 'ReturnAuthorizer';
+const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
+/**
+ * Answer period for a complaint the operator records. 14 days is the Polish
+ * consumer-law default (no answer = accepted); shortcut: one value for every
+ * market, a per-market setting replaces it when a second market needs another.
+ */
+const COMPLAINT_ANSWER_DAYS = 14;
 
 @Injectable()
 export class ReturnsService implements IReturnsService {
@@ -96,7 +124,10 @@ export class ReturnsService implements IReturnsService {
     // a new CONSTRUCTOR dependency but no new module edge — and it is used only
     // for metadata reads, never to construct an adapter.
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrationsService: IIntegrationsService
+    private readonly integrationsService: IIntegrationsService,
+    // #4624: serializes the over-return cap per order (read-then-insert).
+    @Inject(SYNC_LOCK_TOKEN)
+    private readonly lock: SyncLockPort
   ) {}
 
   async upsertFromObservation(
@@ -126,14 +157,227 @@ export class ReturnsService implements IReturnsService {
       rawStatus: observation.rawStatus,
       rawPayload: this.buildRawPayload(observation),
       openedAt: this.parseOpenedAt(externalReturnId, observation.createdAt),
+      cancelledAtSource: observation.isCancelledAtSource === true,
+      declinedAtSource: observation.isDeclinedAtSource === true,
+      ...(observation.complaint
+        ? {
+            kind: 'complaint' as const,
+            deadlineAt: observation.complaint.deadlineAt
+              ? new Date(observation.complaint.deadlineAt)
+              : null,
+            deadlineEffect: observation.complaint.deadlineEffect ?? null,
+            customerWants: observation.complaint.customerWants ?? null,
+          }
+        : {}),
       lines: observation.lines.map((line, index) => this.toLineInput(line, index)),
     });
 
     return { record, attributed: internalOrderId !== null };
   }
 
+  claimExchange(returnId: string, connectionId: string): Promise<boolean> {
+    return this.repository.claimExchange(returnId, connectionId);
+  }
+
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<boolean> {
+    return this.repository.recordExchangeCreated(returnId, externalOrderId);
+  }
+
+  releaseExchange(returnId: string): Promise<void> {
+    return this.repository.releaseExchange(returnId);
+  }
+
   async getReturn(id: string): Promise<ReturnRecord | null> {
     return this.repository.findById(id);
+  }
+
+  getExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>> {
+    return this.repository.findExternalReturnIds(ids);
+  }
+
+  async findReturnIdsByExternalReturnId(externalReturnId: string, limit = 50): Promise<string[]> {
+    const trimmed = externalReturnId.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findIdsByExternalReturnId(trimmed, limit);
+  }
+
+  /** See {@link IReturnsService.resolveOrderLinesForReturn}. */
+  async resolveOrderLinesForReturn(
+    returnId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<ReturnOrderLineResolutionSummary> {
+    const summary: ReturnOrderLineResolutionSummary = {
+      resolved: 0,
+      alreadyResolved: 0,
+      catalogIdentityBackfilled: 0,
+      unresolved: {},
+      skipped: null,
+    };
+
+    const record = await this.repository.findById(returnId);
+    if (record === null) {
+      // A named zero summary, not a throw. An unknown id is a state the caller
+      // reports, and failing the surrounding sync job here would trade a
+      // missing attribution for a lost return. `skipped` is what keeps the
+      // zeros from reading as "every line was examined and none resolved".
+      return { ...summary, skipped: 'unknown-return' };
+    }
+    if (orderLines.length === 0) {
+      return { ...summary, skipped: 'no-order-lines' };
+    }
+    if (record.lines.length === 0) {
+      return { ...summary, skipped: 'no-return-lines' };
+    }
+
+    for (const line of record.lines) {
+      // Already answered — never re-run the MATCH rule (#3171's claim is
+      // fill-in-when-NULL and would return `false` anyway). But a line
+      // resolved before #3450 added catalogue identity carries no
+      // `resolvedProductId`; backfill it from the SAME order line the row
+      // already names, rather than re-deriving a match that could land on a
+      // different line if the order has since changed.
+      if (line.resolvedOrderLineId !== null) {
+        summary.alreadyResolved += 1;
+
+        if (line.resolvedProductId === null) {
+          const matched = orderLines.find((candidate) => candidate.id === line.resolvedOrderLineId);
+          // #4280: a line accepted without a catalogue match carries a synthetic
+          // product id; copying it onto the return line would denormalise a
+          // value that names no product.
+          const matchedProductId = isUnmatchedProductId(matched?.productId)
+            ? undefined
+            : matched?.productId;
+          if (
+            matched !== undefined &&
+            (matchedProductId !== undefined || matched.variantId !== undefined)
+          ) {
+            const backfilled = await this.repository.backfillResolvedCatalogIdentity(line.id, {
+              productId: matchedProductId,
+              variantId: matched.variantId,
+            });
+            if (backfilled) {
+              summary.catalogIdentityBackfilled += 1;
+            }
+          }
+        }
+
+        continue;
+      }
+
+      const resolution = resolveReturnLineOrderLine(
+        {
+          sku: line.sku,
+          offerId: line.offerId,
+          unitPrice: this.readReportedUnitPrice(record, line.lineIndex),
+        },
+        orderLines
+      );
+
+      if (resolution.status === 'unresolved') {
+        summary.unresolved[resolution.reason] = (summary.unresolved[resolution.reason] ?? 0) + 1;
+        continue;
+      }
+
+      const claimed = await this.repository.claimOrderLineResolution(
+        line.id,
+        resolution.orderLineId,
+        {
+          productId: isUnmatchedProductId(resolution.productId) ? undefined : resolution.productId,
+          variantId: resolution.variantId,
+        }
+      );
+      if (claimed) {
+        summary.resolved += 1;
+      } else {
+        summary.alreadyResolved += 1;
+      }
+    }
+
+    return summary;
+  }
+
+  /** See {@link IReturnsService.suggestOrderLineForReturnLine}. */
+  async suggestOrderLineForReturnLine(
+    returnLineId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<ReturnOrderLineSuggestion & { alreadyResolvedOrderLineId: string | null }> {
+    const found = await this.repository.findLine(returnLineId);
+    if (found === null) {
+      throw new ReturnLineNotFoundError(returnLineId);
+    }
+    const { line, record } = found;
+    const suggestion = suggestReturnLineOrderLine(
+      {
+        sku: line.sku,
+        offerId: line.offerId,
+        unitPrice: this.readReportedUnitPrice(record, line.lineIndex),
+      },
+      orderLines
+    );
+    return { ...suggestion, alreadyResolvedOrderLineId: line.resolvedOrderLineId };
+  }
+
+  /** See {@link IReturnsService.confirmOrderLineForReturnLine}. */
+  async confirmOrderLineForReturnLine(
+    returnLineId: string,
+    orderLineId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<{ claimed: boolean; known: boolean }> {
+    const found = await this.repository.findLine(returnLineId);
+    if (found === null) {
+      throw new ReturnLineNotFoundError(returnLineId);
+    }
+    const chosen = orderLines.find((candidate) => candidate.id === orderLineId);
+    if (chosen === undefined) {
+      return { claimed: false, known: false };
+    }
+    const claimed = await this.repository.claimOrderLineResolution(returnLineId, orderLineId, {
+      productId: chosen.productId,
+      variantId: chosen.variantId,
+    });
+    return { claimed, known: true };
+  }
+
+  /**
+   * The source's own per-unit price for one line, read back out of the raw
+   * payload `upsertFromSource` stored it in (`buildRawPayload`'s per-line
+   * `extras.unitPrice`).
+   *
+   * `ReturnLine` carries no price column — deliberately, per ADR-060: the
+   * aggregate records custody and disposition, not money the source decided.
+   * The value is nonetheless the only tie-breaker between two order lines
+   * selling the same SKU, so it is read from the one place it was kept rather
+   * than promoted to a column this rule is the sole consumer of.
+   *
+   * Matched on the entry's own `lineIndex`, NEVER on its array position:
+   * `buildRawPayload` drops every line that carried no extras, so the stored
+   * array is sparse relative to the return's lines and positional indexing
+   * would silently read one line's price onto another — a wrong resolution
+   * rather than a missing one.
+   *
+   * Fail-safe: anything not a finite number reads as "not reported", which the
+   * rule then treats as an absent axis rather than a zero price.
+   */
+  private readReportedUnitPrice(record: ReturnRecord, lineIndex: number): number | null {
+    const payload = record.rawPayload;
+    if (payload === null) {
+      return null;
+    }
+    const lines = payload.lines;
+    if (!Array.isArray(lines)) {
+      return null;
+    }
+    const entry = lines.find((candidate): candidate is Record<string, unknown> => {
+      if (typeof candidate !== 'object' || candidate === null) {
+        return false;
+      }
+      return (candidate as Record<string, unknown>).lineIndex === lineIndex;
+    });
+    if (entry === undefined) {
+      return null;
+    }
+    const value = entry.unitPrice;
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
 
   async listOrphanReturns(limit: number, offset: number): Promise<ReturnRecord[]> {
@@ -164,6 +408,28 @@ export class ReturnsService implements IReturnsService {
     return this.repository.countReturnsBySegment(filter);
   }
 
+  async countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts> {
+    return this.repository.countReturnsByTab(filter);
+  }
+
+  async listLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>> {
+    return this.repository.findLinesForReturns(returnIds);
+  }
+
+  async reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport> {
+    return this.repository.reasonsReport(since, topLimit);
+  }
+
+  async listOpenReturnOrderIds(): Promise<string[]> {
+    return this.repository.findOpenReturnOrderIds();
+  }
+
+  async getOpenReturnSummariesForOrders(
+    internalOrderIds: readonly string[]
+  ): Promise<Map<string, OpenReturnOrderSummary>> {
+    return this.repository.findOpenReturnSummariesForOrders(internalOrderIds);
+  }
+
   /**
    * Manifest-first, adapter-free (#2334). See `ReturnIngestionAvailability`.
    *
@@ -188,6 +454,35 @@ export class ReturnsService implements IReturnsService {
     const nameById = await this.resolveConnectionNames();
     const nameFor = (returnId: string): string | null =>
       nameById.get(sourceConnectionIdByReturn.get(returnId) ?? '') ?? null;
+
+    return {
+      entries: entries.map((entry) => ({
+        ...entry,
+        sourceConnectionName: nameFor(entry.returnId),
+      })),
+      returns: contexts.map(({ sourceConnectionId: _ignored, ...context }) => ({
+        ...context,
+        sourceConnectionName: nameFor(context.returnId),
+      })),
+    };
+  }
+
+  /** See {@link IReturnsService.listReturnEventsForReturn}. */
+  async listReturnEventsForReturn(returnId: string): Promise<ReturnTimelineForOrder> {
+    const { entries, sourceConnectionIdByReturn, contexts } =
+      await this.repository.findTimelineEntriesForReturn(returnId);
+
+    // An empty projection means the RETURN does not exist — the join is a LEFT
+    // JOIN off `returns`, so a real return with no acts still yields one row.
+    // Reported as not-found rather than as an empty history, which would render
+    // a timeline for a return that is not there.
+    if (contexts.length === 0) {
+      throw new ReturnNotFoundError(returnId);
+    }
+
+    const nameById = await this.resolveConnectionNames();
+    const nameFor = (id: string): string | null =>
+      nameById.get(sourceConnectionIdByReturn.get(id) ?? '') ?? null;
 
     return {
       entries: entries.map((entry) => ({
@@ -280,6 +575,39 @@ export class ReturnsService implements IReturnsService {
     }
 
     return { supported: true, reason: null };
+  }
+
+  async getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability> {
+    if (record.origin === 'operator_authored') {
+      return { supported: true, reason: null };
+    }
+    if ((record.externalReturnId?.trim() ?? '') === '') {
+      return { supported: false, reason: 'no-source-return-id' };
+    }
+    try {
+      const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
+      return adapter.metadata.supportedCapabilities.includes(RETURN_AUTHORIZER_CAPABILITY)
+        ? { supported: true, reason: null }
+        : { supported: false, reason: 'source-declares-no-authorize' };
+    } catch (error) {
+      this.logger.warn(
+        `Cannot determine authorize support for return ${record.id}; reporting it as available so ` +
+          `the attempt can surface the real reason: ${(error as Error).message}`
+      );
+      return { supported: true, reason: null };
+    }
+  }
+
+  async isCommissionClaimSupported(record: ReturnRecord): Promise<boolean> {
+    if (record.internalOrderId === null || record.externalOrderId === null) {
+      return false;
+    }
+    try {
+      const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
+      return adapter.metadata.supportedCapabilities.includes(COMMISSION_CLAIMER_CAPABILITY);
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -393,13 +721,78 @@ export class ReturnsService implements IReturnsService {
       throw new ReturnRecordRefusedError('order-not-on-connection');
     }
 
+    // E-14: refuse a line an OpenLinker edit removed. Only a positive match
+    // against a zeroed channel line refuses; an unknown sku passes as before.
+    if (input.orderLines !== undefined) {
+      for (const line of input.lines) {
+        const removed = findLineRemovedByEdit(
+          { sku: line.sku, name: line.name },
+          input.orderLines.removedByEdit,
+          input.orderLines.live
+        );
+        if (removed !== null) {
+          throw new ReturnRecordRefusedError(
+            'line-removed-by-edit',
+            removed.name ?? removed.sku ?? line.name ?? line.sku
+          );
+        }
+      }
+    }
+
+    // #4624: resolve each line to the order line it returns (the #3171 rule),
+    // so the correction proposal can match it by id, and refuse a return of
+    // more units than were sold unless the operator says it is deliberate.
+    const resolvable = input.resolvableOrderLines ?? [];
+    const resolutions = input.lines.map((line) =>
+      resolvable.length === 0
+        ? null
+        : resolveReturnLineOrderLine({ sku: line.sku, offerId: null, unitPrice: null }, resolvable)
+    );
+    const orderLineOf = (index: number): (ResolvableOrderLine & { name?: string }) | null => {
+      const resolution = resolutions[index];
+      if (resolution === null || resolution === undefined || resolution.status !== 'resolved') {
+        return null;
+      }
+      return resolvable.find((candidate) => candidate.id === resolution.orderLineId) ?? null;
+    };
+    if (resolvable.length === 0) {
+      return this.persistRecordedReturn(input, onConnection.externalId, orderLineOf);
+    }
+
+    // Only resolved lines are counted; an unresolved one is not checked rather
+    // than guessed. The persist resolves the lines inside the lock, which is
+    // what makes the new units count for the next caller.
+    const adding = new Map<string, number>();
+    input.lines.forEach((line, index) => {
+      const orderLine = orderLineOf(index);
+      if (orderLine !== null) {
+        adding.set(orderLine.id, (adding.get(orderLine.id) ?? 0) + line.quantityAdvised);
+      }
+    });
+    return withOverReturnCap(
+      { lock: this.lock, repository: this.repository },
+      {
+        internalOrderId: input.internalOrderId,
+        adding,
+        orderLines: resolvable,
+        acknowledgeOverReturn: input.acknowledgeOverReturn,
+      },
+      () => this.persistRecordedReturn(input, onConnection.externalId, orderLineOf)
+    );
+  }
+
+  private async persistRecordedReturn(
+    input: RecordReturnInput,
+    externalOrderId: string,
+    orderLineOf: (index: number) => (ResolvableOrderLine & { name?: string }) | null
+  ): Promise<ReturnRecord> {
     const record = await this.repository.create({
       sourceConnectionId: input.sourceConnectionId,
       // NEVER synthesised. An operator-authored return has no source and must not
       // pretend to have one; the partial unique index exists so this is NULL.
       externalReturnId: null,
       internalOrderId: input.internalOrderId,
-      externalOrderId: onConnection.externalId,
+      externalOrderId,
       origin: 'operator_authored',
       rawStatus: null,
       rawPayload: null,
@@ -409,18 +802,39 @@ export class ReturnsService implements IReturnsService {
       authorizedAt: null,
       declinedAt: null,
       closedAt: null,
+      ...(input.complaint
+        ? {
+            complaint: {
+              deadlineAt: new Date(Date.now() + COMPLAINT_ANSWER_DAYS * 86_400_000),
+              deadlineEffect: 'deemed-accepted' as const,
+              customerWants: input.complaint.customerWants,
+            },
+          }
+        : {}),
       lines: input.lines.map((line, index) => ({
         lineIndex: index,
         externalLineId: null,
         resolvedOrderLineId: null,
         offerId: null,
         sku: line.sku,
-        name: line.name,
+        name: line.name ?? orderLineOf(index)?.name ?? null,
         reason: line.reason,
         quantityAdvised: line.quantityAdvised,
         note: line.note,
       })),
     });
+
+    // Through the SAME fill-in-when-NULL claim automatic resolution uses, so
+    // the catalogue identity lands with it (#3450).
+    for (const line of record.lines) {
+      const orderLine = orderLineOf(line.lineIndex);
+      if (orderLine !== null) {
+        await this.repository.claimOrderLineResolution(line.id, orderLine.id, {
+          productId: isUnmatchedProductId(orderLine.productId) ? undefined : orderLine.productId,
+          variantId: orderLine.variantId,
+        });
+      }
+    }
 
     this.logger.log(
       `Recorded operator-authored return ${record.id} for order ${input.internalOrderId} ` +
@@ -556,7 +970,9 @@ export class ReturnsService implements IReturnsService {
       name: line.name ?? null,
       reason: toRefundReasonOrOther(line.reasonRaw),
       quantityAdvised: line.quantity,
-      note: null,
+      note: line.buyerComment ?? null,
+      sourceReasonCode: line.reasonCode ?? line.reasonRaw ?? null,
+      sourceReasonLabel: line.reasonLabel ?? null,
     };
   }
 }

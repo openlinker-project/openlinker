@@ -94,6 +94,13 @@ export interface ReturnListItem {
   authorizedAt: string | null;
   declinedAt: string | null;
   closedAt: string | null;
+  /** #4624: when OpenLinker first saw the channel report the return cancelled. */
+  sourceCancelledAt: string | null;
+  /** `complaint` for a defect claim (#4624 E4). Absent from an older API reads as `return`. */
+  kind?: 'return' | 'complaint';
+  complaint?: ReturnComplaint | null;
+  /** #4624 E5: the replacement order of an exchange. */
+  exchange?: { connectionId: string; externalOrderId: string | null; requestedAt: string; createdAt: string | null } | null;
   createdAt: string;
   updatedAt: string;
   /** The rollup `deriveReturnStage` reads. See {@link ReturnCounters}. */
@@ -109,6 +116,8 @@ export interface ReturnListItem {
    * badge and is counted through the list's `droppedCount`.
    */
   restockBlocked: boolean | null;
+  /** What the row shows (#4624 E7); absent when the server did not send it. */
+  summary?: ReturnListSummary;
 }
 
 /**
@@ -146,6 +155,27 @@ export interface PaginatedReturns {
   counts: ReturnBucketCounts;
   stageCounts: ReturnStageCounts | null;
   segmentCounts: ReturnSegmentCounts | null;
+  /** The list tabs (#4624): scoped with `tab` removed; null when not sent. */
+  tabCounts: ReturnTabCounts | null;
+}
+
+export const RETURN_LIST_TAB_VALUES = ['todo', 'dispute', 'transit', 'closed'] as const;
+export type ReturnListTab = (typeof RETURN_LIST_TAB_VALUES)[number];
+export type ReturnTabCounts = Record<ReturnListTab, number>;
+
+/** What a list row shows about a return (#4624 E7), read from its lines and order. */
+export interface ReturnListSummary {
+  /** The number the operator knows the return by. */
+  number: string;
+  product: string | null;
+  more: number;
+  imageUrl: string | null;
+  /** Gross, for the announced units; null when a line has no price. */
+  amount: number | null;
+  currency: string | null;
+  buyer: string | null;
+  /** ISO. Refund due by; null for a complaint, before arrival, and once money moved. */
+  refundDueAt: string | null;
 }
 
 /**
@@ -162,6 +192,13 @@ export interface ReturnIngestionAvailability {
 export interface ReturnFilters {
   sourceConnectionId?: string;
   bucket?: ReturnBucket;
+  /**
+   * One order's returns (#2640) — the order-detail returns panel.
+   *
+   * A separate dimension from `bucket`, mirroring `ReturnListFilter`: it is
+   * never written as `bucket: 'attributed'` on the caller's behalf.
+   */
+  internalOrderId?: string;
   createdFrom?: string;
   createdTo?: string;
   /** #2378 — the worklist strip. One dimension; never translated into `bucket`. */
@@ -172,6 +209,10 @@ export interface ReturnFilters {
   /** The SOURCE's own opened instant — never OpenLinker's ingestion clock. */
   openedFrom?: string;
   openedTo?: string;
+  /** #4624 E7: one list tab. */
+  tab?: ReturnListTab;
+  /** #4624 E7: number, reference, SKU or product name. */
+  search?: string;
 }
 
 /** Coercion for an UNTRUSTED money-state param. */
@@ -283,6 +324,13 @@ export interface ReturnLine {
   receivedAt: string | null;
   disposedAt: string | null;
   note: string | null;
+  /** The source's own reason code and label (#4624). Optional so older fixtures still type-check. */
+  sourceReasonCode?: string | null;
+  sourceReasonLabel?: string | null;
+  /** #4624 E2: the marketplace commission claim, verbatim. Optional for older fixtures. */
+  commissionClaimId?: string | null;
+  commissionClaimStatus?: string | null;
+  commissionClaimedAt?: string | null;
 }
 
 /**
@@ -315,6 +363,16 @@ export interface ReturnDeclineAvailability {
   reason: ReturnDeclineUnsupportedReason | string | null;
 }
 
+/**
+ * Whether OpenLinker can approve this return (#4624): always for one an
+ * operator recorded, and for a channel return only when the channel takes an
+ * approval (Shopify `returnApproveRequest`). Resolved server-side.
+ */
+export interface ReturnAuthorizeAvailability {
+  supported: boolean;
+  reason: 'no-source-return-id' | 'source-declares-no-authorize' | string | null;
+}
+
 /** The hydrated aggregate: the list header, its lines, and the decline fact. */
 /**
  * Where a restock WOULD land, mirror of core's `ReturnRestockTargetStatus`.
@@ -329,6 +387,9 @@ export const RETURN_RESTOCK_TARGET_STATUS_VALUES = [
   'ambiguous-inventory-master',
   'no-inventory-master',
   'adapter-unresolved',
+  'no-position',
+  'unattributed-owner',
+  'ambiguous-owner',
 ] as const;
 export type ReturnRestockTargetStatus = (typeof RETURN_RESTOCK_TARGET_STATUS_VALUES)[number];
 
@@ -337,8 +398,13 @@ export interface ReturnRestockTarget {
   /** Set only when `status` is `resolved`. `null` is "not reported", never a name. */
   connectionId: string | null;
   connectionName: string | null;
-  /** Set only on `ambiguous-inventory-master`. */
+  /** Set only on `ambiguous-inventory-master` (connections) or `ambiguous-owner` (owners). */
   candidateCount: number | null;
+  /**
+   * #4624: the master is this return's own source and can restock a return
+   * handled in its own admin, so the dispose form warns before restocking.
+   */
+  sourceRestocksOnReturn?: boolean;
 }
 
 /** A refused restock, keyed to its LINE — see `returnLineId`. */
@@ -415,6 +481,8 @@ export interface ReturnCorrectionProposalLine {
   noMatchExplanation: string | null;
   /** Evidence that the choice changes the amount — never a tie-break. */
   candidatesPriceOrRateDiffer: boolean;
+  /** Part of this line came back as bundle components (#3933): credited as an amount. */
+  componentCredit?: { units: number; amountGross: number; variantIds: string[] } | null;
 }
 
 export interface ReturnCorrectionProposal {
@@ -425,23 +493,51 @@ export interface ReturnCorrectionProposal {
   invoiceDocumentNumber: string | null;
   currency: string;
   lines: ReturnCorrectionProposalLine[];
+  /**
+   * The invoice's delivery charge (#3290). `creditable` lists the line(s) an
+   * operator may choose to credit; any other status says why there is none.
+   * An absent field (older API) reads as `unidentifiable`.
+   */
+  delivery: { status: string; candidates: ReturnCorrectionCandidate[] };
 }
 
 export interface ReturnCorrectionProposalResult {
   /** `proposed`, or a named reason there is nothing to correct. */
   outcome: string;
   proposal: ReturnCorrectionProposal | null;
+  /**
+   * The ADR-044 change-proposal row id. Always `null` on the GET preview (it
+   * persists nothing) and on any outcome with nothing to confirm.
+   */
+  changeId: string | null;
+  /**
+   * `false` when an identical open proposal was reused rather than opened.
+   * Meaningless on the GET preview, which never opens or reuses a row.
+   */
+  opened: boolean;
 }
 
 export interface ReturnDetail extends ReturnListItem {
   lines: ReturnLine[];
-  declineAvailability: ReturnDeclineAvailability;
   /**
-   * Where a restock would land (#2380). Never derived client-side: the
+   * #4624: the refusal OpenLinker sent, with its reason and the message to the
+   * buyer. `null` when OpenLinker sent none; optional for older fixtures.
+   */
+  decline?: { reasonCode: string; reason: string | null; comment: string | null } | null;
+  declineAvailability: ReturnDeclineAvailability;
+  authorizeAvailability: ReturnAuthorizeAvailability;
+  /** #4624 E2: whether the channel takes a commission claim. Optional for older fixtures. */
+  commissionClaimSupported?: boolean;
+  /**
+   * Where a restock would land, PER LINE (#2380, widened #3486/#3498 review).
+   * Keyed by return-line id — never one shared answer for the whole return,
+   * because with several `InventoryMaster` connections the owner is resolved
+   * per line from position provenance, and two lines can legitimately
+   * restock into two different connections. Never derived client-side: the
    * resolver's candidate ordering is not reproducible here, so a local pick
    * could name a connection the write never touches.
    */
-  restockTarget: ReturnRestockTarget;
+  restockTargets: Record<string, ReturnRestockTarget>;
   /**
    * Refused restocks nobody has attested yet (#2381). The source for the
    * persistent per-line notice — NOT the dispose response, which describes an
@@ -497,6 +593,54 @@ export interface DisposeReturnLineInput {
   quantity: number;
   disposition: ReturnDisposition;
   note?: string;
+  /** Bundle lines only (#3933): the component variants that came back. Absent means all. */
+  returnedVariantIds?: string[];
+  /** Retry a restock the master definitely refused, after fixing the cause (#4624). */
+  retryBlocked?: boolean;
+}
+
+export interface BundleReturnComponent {
+  variantId: string;
+  sku: string | null;
+  perUnit: number;
+  standaloneUnitPriceGross: number | null;
+  shareGross: number | null;
+  shareBasis: string | null;
+}
+
+/** What a (partial) return of a bundle line is worth. A read; nothing is written. */
+export interface BundleReturnPreview {
+  isBundle: boolean;
+  paidPerUnitGross: number | null;
+  components: BundleReturnComponent[];
+  /** `no-split-basis` or `bad-total`; null when the split could be computed. */
+  splitRefusal: string | null;
+  splitRefusalVariantIds: string[];
+  returnedShareGross: number | null;
+  /** The Allegro formula as a hint. Never applied by default. */
+  allegroRefundHintGross: number | null;
+}
+
+/** The Allegro formula as a hint for a partially returned bundle (#3933). */
+export interface BundleRefundHint {
+  applicable: boolean;
+  hintGross: number | null;
+  paidForSetGross: number | null;
+  keptStandaloneGross: number | null;
+}
+
+export interface ReturnOrderLineCandidate {
+  id: string;
+  price: number;
+  quantity: number;
+  sku: string | null;
+}
+
+export interface ReturnOrderLineSuggestion {
+  candidates: ReturnOrderLineCandidate[];
+  suggestedOrderLineId: string | null;
+  basis: string | null;
+  alreadyResolvedOrderLineId: string | null;
 }
 
 export interface ConfirmReturnRefundInput {
@@ -504,6 +648,8 @@ export interface ConfirmReturnRefundInput {
   currency: string;
   reason: string;
   note?: string;
+  /** Record a refund past the order's total (#3289). Per request only. */
+  acknowledgeAboveCeiling?: boolean;
 }
 
 export interface ConfirmReturnRefundResult {
@@ -520,6 +666,8 @@ export interface ConfirmReturnRefundResult {
    */
   refundRecordWritten: boolean;
   refundRecordId: string | null;
+  /** The channel's own words about the refund, verbatim (#4624 E2). */
+  providerMessage: string | null;
 }
 
 export interface AttestReturnLineStockInput {
@@ -563,6 +711,8 @@ export interface DisposeReturnLineResult {
   line: ReturnLineCounters;
   eventId: string;
   restockBlocked: ReturnRestockBlocked | null;
+  /** Bundle restocks (#3933): every component whose write was refused. */
+  restockBlockedComponents: ReturnRestockBlocked[];
 }
 
 export interface MarkReturnLineNotReturnedResult {
@@ -587,13 +737,21 @@ export const DECLINE_RETURN_OUTCOME_VALUES = [
 ] as const;
 export type DeclineReturnOutcome = (typeof DECLINE_RETURN_OUTCOME_VALUES)[number];
 
+export const ReturnDeclineReasonValues = [
+  'damaged',
+  'wrong_item',
+  'business_buyer',
+  'late',
+  'other',
+  'replacement_sent',
+  'repaired',
+  'part_sent',
+] as const;
+/** OpenLinker's own reason; the channel's adapter turns it into its code (#4624 E4). */
+export type ReturnDeclineReason = (typeof ReturnDeclineReasonValues)[number];
+
 export interface DeclineReturnInput {
-  /**
-   * The SOURCE's own rejection code, opaque to OpenLinker. No endpoint
-   * publishes the accepted vocabulary, so this is operator-entered and the
-   * adapter's refusal — which names what it accepts — is the feedback loop.
-   */
-  reasonCode: string;
+  reason: ReturnDeclineReason;
   comment?: string;
 }
 
@@ -604,6 +762,102 @@ export interface DeclineReturnResult {
   declinedAt: string | null;
   /** Present only for `refused`. The source's own words, rendered verbatim. */
   refusalReason: string | null;
+}
+
+/**
+ * How an authorize attempt ended — mirror of core's `AuthorizeReturnOutcomeValues`.
+ *
+ * `already-authorized` is a SUCCESS, not a refusal — the act is idempotent, so
+ * a caller must not render it as an error.
+ */
+export const AUTHORIZE_RETURN_OUTCOME_VALUES = ['authorized', 'already-authorized'] as const;
+export type AuthorizeReturnOutcome = (typeof AUTHORIZE_RETURN_OUTCOME_VALUES)[number];
+
+/**
+ * Coercion for a value read off the wire — `outcome` is parsed as `z.string()`
+ * (a build-predates-the-value must still round-trip; see
+ * `return-write.schema.ts`), so this is what lets a caller branch on
+ * `already-authorized` — a SUCCESS, never an error — without re-deriving the
+ * membership test at each call site.
+ */
+export function isAuthorizeReturnOutcome(
+  value: string | null | undefined,
+): value is AuthorizeReturnOutcome {
+  return (
+    value !== null &&
+    value !== undefined &&
+    (AUTHORIZE_RETURN_OUTCOME_VALUES as readonly string[]).includes(value)
+  );
+}
+
+export interface AuthorizeReturnResult {
+  outcome: AuthorizeReturnOutcome | string;
+  /** The ADR-044 change-proposal row this act was recorded as. */
+  changeId: string | null;
+  /** OpenLinker's own instant — this write crosses no source boundary. */
+  authorizedAt: string | null;
+}
+
+export interface MatchReturnToOrderInput {
+  /**
+   * The internal OpenLinker order id, never a number an operator types. Proved
+   * through `identifier_mappings` — an id OpenLinker never minted is refused
+   * with `reason: 'unknown-order'` (400).
+   */
+  internalOrderId: string;
+}
+
+export interface MatchReturnToOrderResult {
+  returnId: string;
+  /**
+   * The attributed order. Attribution is MONOTONIC — there is no unmatch, so
+   * this value can be filled in once and never changed.
+   */
+  internalOrderId: string | null;
+  /** ISO-8601. Null when no operator matched it. */
+  matchedAt: string | null;
+}
+
+/**
+ * One line of an operator-authored return, mirroring `RecordReturnLineDto`.
+ *
+ * `reason` widens to `| string` even though the backend validates it against
+ * the closed `RefundReasonValues` — a caller composing this input already read
+ * the vocabulary off `ReturnLineReason`, and widening here only protects a
+ * value this build predates from failing to compile, never from failing the
+ * request.
+ */
+export interface RecordReturnLineInput {
+  sku?: string | null;
+  name?: string | null;
+  reason: ReturnLineReason | string;
+  quantityAdvised: number;
+  note?: string | null;
+}
+
+export interface RecordReturnInput {
+  /** The order this return is recorded against. */
+  internalOrderId: string;
+  /**
+   * The channel the return is recorded against. REQUIRED and validated
+   * server-side, never guessed — OpenLinker checks the order actually maps
+   * there.
+   */
+  sourceConnectionId: string;
+  lines: RecordReturnLineInput[];
+  /** Record it even when more units of a line would come back than were sold (#4624). */
+  acknowledgeOverReturn?: boolean;
+  /** #4624 E4: record a complaint (answer due in 14 days) instead of a return. */
+  kind?: 'complaint';
+}
+
+export interface RecordReturnResult {
+  returnId: string;
+  internalOrderId: string | null;
+  /** Always `operator_authored` on this route. */
+  origin: ReturnOrigin | string;
+  /** ISO-8601. */
+  openedAt: string;
 }
 
 /**
@@ -632,4 +886,55 @@ export interface ReturnTimelineEntry {
   refundExecutedBy: string | null;
   amount: string | null;
   currency: string | null;
+}
+
+/** One line's commission claim answer (#4624 E2). */
+export interface CommissionClaimLineResult {
+  lineId: string;
+  outcome: string;
+  claimId: string | null;
+  status: string | null;
+  message: string | null;
+}
+
+export interface CommissionClaimResult {
+  supported: boolean;
+  lines: CommissionClaimLineResult[];
+}
+
+/** A complaint's state (#4624 E4). Vocabulary mirrors core's return-complaint.types. */
+export interface ReturnComplaint {
+  deadlineAt: string | null;
+  deadlineEffect: 'deemed-accepted' | 'channel-decides' | string | null;
+  customerWants: ComplaintRemedy | string | null;
+  itemReturn: ComplaintItemReturn | string | null;
+  itemReturnAt: string | null;
+  decision: ComplaintDecision | string | null;
+  decisionAt: string | null;
+  decisionMessage: string | null;
+}
+
+export type ComplaintRemedy = 'repair' | 'exchange' | 'refund' | 'partial_refund';
+export type ComplaintDecision = ComplaintRemedy | 'reject';
+export type ComplaintItemReturn = 'free_label' | 'seller_label' | 'custom' | 'not_required';
+
+export interface DecideComplaintInput {
+  decision: ComplaintDecision;
+  message: string;
+  partialRefundAmount?: string;
+  partialRefundCurrency?: string;
+  rejectReason?: string;
+}
+
+/** `GET /returns/report` (#4624 E7). */
+export interface ReturnReport {
+  days: number;
+  returnCount: number;
+  units: number;
+  /** Returned over sold units, percent; null when sales could not be read. */
+  returnRate: number | null;
+  byReason: Array<{ reason: string; units: number; share: number }>;
+  topProducts: Array<{ productId: string; name: string | null; imageUrl: string | null; units: number; returnRate: number | null; reason: string | null }>;
+  openToReceiveHours: number | null;
+  receiveToRefundHours: number | null;
 }

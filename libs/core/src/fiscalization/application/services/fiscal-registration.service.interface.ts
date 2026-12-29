@@ -10,10 +10,13 @@
 import type { SalesDocumentInFlight } from '@openlinker/core/sales-documents';
 
 import type { FiscalRegistrationRecord } from '../../domain/entities/fiscal-registration-record.entity';
+import type { FiscalRegistrationKeysetPage } from '../../domain/ports/fiscal-registration-record-repository.port';
 import type { FiscalRegistrationRequestAccepted } from '../../domain/types/fiscal-registration-request.types';
 import type { FiscalRegistrationProgress } from '../../domain/types/fiscal-registration-progress.types';
 import type {
   FiscalReconcileOutcome,
+  FiscalRegistrationKeysetCursor,
+  FiscalRegistrationListFilters,
   RegisterTransactionCommand,
 } from '../../domain/types/fiscalization.types';
 
@@ -89,8 +92,13 @@ export interface IFiscalRegistrationService {
    *   - `registered`                    -> returned verbatim;
    *   - a live in-flight lease          -> returned as-is, no second call;
    *   - an `in-doubt` failure           -> returned as-is for reconciliation;
-   *   - `pending` / expired lease /
-   *     a terminal `rejected` failure   -> re-attemptable under the same key.
+   *   - `pending` / expired lease       -> re-attemptable under the same key;
+   *   - a terminal `rejected` failure   -> throws
+   *     `FiscalRegistrationAttemptClosedException` (#3960). A refusal is final
+   *     under its key and nothing is sent; the next attempt is started by
+   *     `requestRegistration` under a new key. Thrown rather than returned so a
+   *     job still queued under the refused key ends as a terminal refusal
+   *     instead of a plain success.
    *
    * Never throws on a provider rejection: the outcome is persisted on the record
    * and the record is returned, so a failure surfaces on the order with an
@@ -101,8 +109,9 @@ export interface IFiscalRegistrationService {
    * of operation, and a caller must not port assumptions across: an HTTP 200 here
    * says the request was handled, NOT that the sale was registered. A caller -
    * including the FE - reads `status` / `failureMode`, never the status code.
-   * A refusal (missing key, order already registered) still throws, because
-   * nothing was attempted and there is no record to reason about.
+   * A refusal (missing key, order already registered, an attempt already
+   * refused under this key) still throws, because nothing was attempted by this
+   * call.
    */
   register(cmd: RegisterTransactionCommand): Promise<FiscalRegistrationRecord>;
 
@@ -169,6 +178,19 @@ export interface IFiscalRegistrationService {
    */
   assertRegistrable(orderId: string, requestedConnectionId: string): Promise<void>;
 
+  /**
+   * Cross-order operational list (#3306) - every registration record matching
+   * `filters`, newest-first, keyset-paginated. NEVER queries the
+   * provider/adapter. Backs the merged `GET /sales-documents` read alongside
+   * `IInvoiceService.listInvoicesKeyset` - see
+   * `libs/core/src/orders/application/services/sales-document-view.service.ts`
+   * for how the two are merged.
+   */
+  listRegistrationsKeyset(
+    filters: FiscalRegistrationListFilters,
+    opts: { limit: number; cursor?: FiscalRegistrationKeysetCursor },
+  ): Promise<FiscalRegistrationKeysetPage>;
+
   /** Every registration record held by an order, across connections, newest-first. */
   getByOrderId(orderId: string): Promise<FiscalRegistrationRecord[]>;
 
@@ -181,6 +203,19 @@ export interface IFiscalRegistrationService {
    * are absent; returns `[]` for an empty input.
    */
   getByOrderIds(orderIds: readonly string[]): Promise<FiscalRegistrationRecord[]>;
+
+  /**
+   * Recent registration records for ONE connection, newest-first, capped at
+   * `limit` (#3179). Backs the connection health/diagnostics read: a document
+   * registration is real activity on that connection even when it left no
+   * trace in that read's own recent `sync_jobs` window (the job aged out, or
+   * the record predates job-based dispatch, #2525). Returns `[]` for a
+   * connection with no records.
+   */
+  listRecentByConnectionId(
+    connectionId: string,
+    limit: number,
+  ): Promise<FiscalRegistrationRecord[]>;
 
   /**
    * Is a registration for this order being attempted RIGHT NOW (#2521, ADR-042

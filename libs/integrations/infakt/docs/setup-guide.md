@@ -85,6 +85,9 @@ and the picked account's number and bank name.
 
 After submitting, the connection is created and a **Test connection** affordance
 appears — use it to confirm the API key is valid before relying on the connection.
+inFakt exposes no permission list for an API key and no KSeF status, so the test can
+only prove the key works and may read clients (Kontrahenci). It lists the key's other
+permissions and the KSeF lane as unchecked: a KSeF problem shows only at the first send.
 
 ![Connection created](./assets/03-infakt-connection-created.png)
 

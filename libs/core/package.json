@@ -24,10 +24,25 @@
       "require": "./dist/currency/index.js",
       "default": "./dist/currency/index.js"
     },
+    "./currency/testing": {
+      "types": "./dist/currency/testing/index.d.ts",
+      "require": "./dist/currency/testing/index.js",
+      "default": "./dist/currency/testing/index.js"
+    },
+    "./login-page-settings": {
+      "types": "./dist/login-page-settings/index.d.ts",
+      "require": "./dist/login-page-settings/index.js",
+      "default": "./dist/login-page-settings/index.js"
+    },
     "./operational-settings": {
       "types": "./dist/operational-settings/index.d.ts",
       "require": "./dist/operational-settings/index.js",
       "default": "./dist/operational-settings/index.js"
+    },
+    "./saved-views": {
+      "types": "./dist/saved-views/index.d.ts",
+      "require": "./dist/saved-views/index.js",
+      "default": "./dist/saved-views/index.js"
     },
     "./integrations": {
       "types": "./dist/integrations/index.d.ts",
@@ -79,6 +94,11 @@
       "require": "./dist/fulfillment-authority/index.js",
       "default": "./dist/fulfillment-authority/index.js"
     },
+    "./release-center": {
+      "types": "./dist/release-center/index.d.ts",
+      "require": "./dist/release-center/index.js",
+      "default": "./dist/release-center/index.js"
+    },
     "./sales-documents": {
       "types": "./dist/sales-documents/index.d.ts",
       "require": "./dist/sales-documents/index.js",
@@ -109,6 +129,11 @@
       "require": "./dist/returns/index.js",
       "default": "./dist/returns/index.js"
     },
+    "./orders/testing": {
+      "types": "./dist/orders/testing/index.d.ts",
+      "require": "./dist/orders/testing/index.js",
+      "default": "./dist/orders/testing/index.js"
+    },
     "./returns/testing": {
       "types": "./dist/returns/testing/index.d.ts",
       "require": "./dist/returns/testing/index.js",
@@ -118,6 +143,16 @@
       "types": "./dist/returns/orm-entities.d.ts",
       "require": "./dist/returns/orm-entities.js",
       "default": "./dist/returns/orm-entities.js"
+    },
+    "./buyer-messages": {
+      "types": "./dist/buyer-messages/index.d.ts",
+      "require": "./dist/buyer-messages/index.js",
+      "default": "./dist/buyer-messages/index.js"
+    },
+    "./buyer-messages/orm-entities": {
+      "types": "./dist/buyer-messages/orm-entities.d.ts",
+      "require": "./dist/buyer-messages/orm-entities.js",
+      "default": "./dist/buyer-messages/orm-entities.js"
     },
     "./products": {
       "types": "./dist/products/index.d.ts",
@@ -149,6 +184,11 @@
       "require": "./dist/events/index.js",
       "default": "./dist/events/index.js"
     },
+    "./events/orm-entities": {
+      "types": "./dist/events/orm-entities.d.ts",
+      "require": "./dist/events/orm-entities.js",
+      "default": "./dist/events/orm-entities.js"
+    },
     "./events/testing": {
       "types": "./dist/events/testing/index.d.ts",
       "require": "./dist/events/testing/index.js",
@@ -173,6 +213,11 @@
       "types": "./dist/listings/services/index.d.ts",
       "require": "./dist/listings/services/index.js",
       "default": "./dist/listings/services/index.js"
+    },
+    "./listings/testing": {
+      "types": "./dist/listings/testing/index.d.ts",
+      "require": "./dist/listings/testing/index.js",
+      "default": "./dist/listings/testing/index.js"
     },
     "./customers": {
       "types": "./dist/customers/index.d.ts",
@@ -254,6 +299,11 @@
       "require": "./dist/catalog-trust/index.js",
       "default": "./dist/catalog-trust/index.js"
     },
+    "./promotions": {
+      "types": "./dist/promotions/index.d.ts",
+      "require": "./dist/promotions/index.js",
+      "default": "./dist/promotions/index.js"
+    },
     "./automation": {
       "types": "./dist/automation/index.d.ts",
       "require": "./dist/automation/index.js",
@@ -273,7 +323,8 @@
   },
   "dependencies": {
     "@openlinker/shared": "workspace:*",
-    "cron": "3.1.3"
+    "cron": "3.1.3",
+    "nodemailer": "6.9.14"
   },
   "peerDependencies": {
     "@nestjs/common": "^10.0.0",
@@ -293,6 +344,7 @@
     "@babel/core": "^7.28.5",
     "@babel/preset-env": "^7.29.7",
     "@types/jest": "29.5.12",
+    "@types/nodemailer": "6.4.15",
     "@types/node": "20.11.30",
     "@typescript-eslint/eslint-plugin": "7.3.1",
     "@typescript-eslint/parser": "7.3.1",

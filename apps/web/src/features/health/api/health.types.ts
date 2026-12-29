@@ -23,6 +23,8 @@ export interface ConnectionHealthEntry {
   platformType: string;
   status: ServiceStatus;
   message?: string;
+  /** Known cause with copy of its own. `held-in-own-queue`: the system was not asked in time. */
+  reason?: 'held-in-own-queue';
 }
 
 export interface DevStackHealth {

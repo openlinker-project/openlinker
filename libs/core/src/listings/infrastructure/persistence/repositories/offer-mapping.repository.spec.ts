@@ -151,6 +151,12 @@ describe('OfferMappingRepository', () => {
       return calls.find((call) => call[1]?.search !== undefined);
     }
 
+    /** The `andWhere` call carrying the lifecycle narrowing, if one was emitted. */
+    function findLifecycleCall(qb: ListQb): AndWhereCall | undefined {
+      const calls = qb.andWhere.mock.calls as AndWhereCall[];
+      return calls.find((call) => typeof call[0] === 'string' && call[0].includes('oss.'));
+    }
+
     function buildListQb(rows: Array<Record<string, unknown>>, total = rows.length): ListQb {
       const qb: ListQb = {
         leftJoin: jest.fn(),
@@ -559,6 +565,200 @@ describe('OfferMappingRepository', () => {
         expect(findSearchCall(qb)).toBeDefined();
         expect(findLifecycleCall(qb)).toBeDefined();
       });
+    });
+
+    describe('the two-stage split (#2944)', () => {
+      // This is the only one of the five repositories whose three reads do not
+      // share a single builder path: `buildFilteredQuery` deliberately OMITS
+      // the lifecycle narrowing so `countByLifecycle` can partition the
+      // un-narrowed set, and `buildListQuery` adds it back. So `countMany`
+      // pointed at the inner builder would silently drop a filter the page
+      // applied - the exact defect the epic exists to prevent, and one no
+      // shared-builder argument rules out here (#2957 review, SUGGESTION 6).
+
+      it('applies the lifecycle narrowing on countMany, not only on the page', async () => {
+        const qb = buildListQb([]);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(qb);
+
+        await repository.countMany({ lifecycle: 'Active' });
+
+        // Break by starting `countMany` from `buildFilteredQuery`: the
+        // lifecycle predicate disappears and this fails.
+        expect(findLifecycleCall(qb)).toBeDefined();
+        expect(qb.getCount).toHaveBeenCalledTimes(1);
+      });
+
+      it('emits the SAME predicate sequence on the page and on the count', async () => {
+        const pageQb = buildListQb([]);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(pageQb);
+        await repository.findManyRows(
+          { connectionId: 'conn-1', search: 'terra', lifecycle: 'Draft' },
+          { limit: 20, offset: 0 }
+        );
+
+        const countQb = buildListQb([]);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(countQb);
+        await repository.countMany({ connectionId: 'conn-1', search: 'terra', lifecycle: 'Draft' });
+
+        expect(countQb.andWhere.mock.calls).toEqual(pageQb.andWhere.mock.calls);
+      });
+
+      it('windows and orders the page, and does NEITHER on the count', async () => {
+        const pageQb = buildListQb([]);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(pageQb);
+        await repository.findManyRows({}, { limit: 20, offset: 40 });
+        expect(pageQb.limit).toHaveBeenCalledWith(20);
+        expect(pageQb.offset).toHaveBeenCalledWith(40);
+        expect(pageQb.orderBy).toHaveBeenCalled();
+
+        const countQb = buildListQb([]);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(countQb);
+        await repository.countMany({});
+        // A count carrying `LIMIT 20` answers 20 for every large result set.
+        expect(countQb.limit).not.toHaveBeenCalled();
+        expect(countQb.offset).not.toHaveBeenCalled();
+        expect(countQb.orderBy).not.toHaveBeenCalled();
+        expect(countQb.getRawMany).not.toHaveBeenCalled();
+      });
+
+      it('COUNTS BEFORE it pages, which is what makes one shared builder safe', async () => {
+        // `findMany` reuses ONE builder for both statements, so the count must
+        // be taken before `fetchListPage` attaches `limit`/`offset`/`orderBy`.
+        // Invert the two lines in `findMany` and the count answers the page
+        // size instead of the result-set size. Cloning would remove the
+        // ordering requirement, and is declined for the reason recorded in
+        // `fetchListPage`'s docblock.
+        const qb = buildListQb([], 137);
+        (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(qb);
+        const order: string[] = [];
+        qb.getCount.mockImplementation(() => {
+          order.push('count');
+          return Promise.resolve(137);
+        });
+        qb.limit.mockImplementation(() => {
+          order.push('limit');
+          return qb;
+        });
+
+        const page = await repository.findMany({}, { limit: 20, offset: 0 });
+
+        expect(page.total).toBe(137);
+        expect(order).toEqual(['count', 'limit']);
+      });
+    });
+  });
+
+  describe('needs-a-look filters and counts (#4045)', () => {
+    type AttentionQb = {
+      leftJoin: jest.Mock;
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      select: jest.Mock;
+      addSelect: jest.Mock;
+      groupBy: jest.Mock;
+      getRawOne: jest.Mock;
+      getRawMany: jest.Mock;
+      getQueryAndParameters: jest.Mock;
+      getCount: jest.Mock;
+    };
+
+    function buildQb(results: { one?: unknown; many?: unknown[] } = {}): AttentionQb {
+      const qb: AttentionQb = {
+        leftJoin: jest.fn(),
+        where: jest.fn(),
+        andWhere: jest.fn(),
+        select: jest.fn(),
+        addSelect: jest.fn(),
+        groupBy: jest.fn(),
+        getRawOne: jest.fn().mockResolvedValue(results.one ?? { count: '0' }),
+        getRawMany: jest.fn().mockResolvedValue(results.many ?? []),
+        getQueryAndParameters: jest.fn().mockReturnValue(['SELECT inner', { entityType: 'Offer' }]),
+        getCount: jest.fn().mockResolvedValue(0),
+      };
+      for (const key of ['leftJoin', 'where', 'andWhere', 'select', 'addSelect', 'groupBy'] as const) {
+        qb[key].mockReturnValue(qb);
+      }
+      return qb;
+    }
+
+    const whereClauses = (qb: AttentionQb): string[] =>
+      (qb.andWhere.mock.calls as unknown[][]).map((call) => String(call[0]));
+
+    it('should keep only stale variants the channel still sells for staleSignal=selling', async () => {
+      const qb = buildQb();
+      ormRepository.createQueryBuilder.mockReturnValue(qb as never);
+
+      await repository.countMany({ staleSignal: 'selling' });
+
+      expect(whereClauses(qb)).toContain('(pv."isStale" = true AND ocs."availableQuantity" > 0)');
+    });
+
+    it('should keep only listings with an account-scoped problem for shopBlocked, guarding non-arrays', async () => {
+      const qb = buildQb();
+      ormRepository.createQueryBuilder.mockReturnValue(qb as never);
+
+      await repository.countMany({ shopBlocked: true });
+
+      const clause = whereClauses(qb).find((c) => c.includes('validationProblems'));
+      expect(clause).toContain("vp ->> 'scope' = 'account'");
+      expect(clause).toContain("jsonb_typeof(oss.\"statusDetails\" -> 'validationProblems') = 'array'");
+    });
+
+    it('should not emit either predicate when neither filter is set', async () => {
+      const qb = buildQb();
+      ormRepository.createQueryBuilder.mockReturnValue(qb as never);
+
+      await repository.countMany({});
+
+      expect(whereClauses(qb).some((c) => c.includes('isStale') || c.includes('validationProblems'))).toBe(false);
+    });
+
+    it('should count each number with its own filter removed and group problems per connection', async () => {
+      const sellingQb = buildQb({ one: { count: '2' } });
+      const innerQb = buildQb();
+      const blockedQb = buildQb({
+        many: [
+          { connectionId: 'conn-a', count: '1' },
+          { connectionId: 'conn-b', count: '4' },
+        ],
+      });
+      // The derived-table query is built first, then the two counts.
+      ormRepository.createQueryBuilder
+        .mockReturnValueOnce(innerQb as never)
+        .mockReturnValueOnce(sellingQb as never)
+        .mockReturnValueOnce(blockedQb as never);
+      const query = jest.fn().mockResolvedValue([
+        { connectionId: 'conn-b', code: 'shopKyc', message: 'Verify the shop.', count: '4' },
+        { connectionId: 'conn-b', code: null, message: 'Shop paused.', count: '1' },
+        { connectionId: 'conn-a', code: ' ', message: 'Shop blocked.', count: '1' },
+      ]);
+      (ormRepository as unknown as { manager: { query: jest.Mock } }).manager = { query };
+
+      const counts = await repository.countAttention({ staleSignal: 'selling', shopBlocked: true, search: 'x' });
+
+      expect(counts).toEqual({
+        sellingDeletedProduct: 2,
+        shopBlocked: 5,
+        shopBlockedByConnection: [
+          {
+            connectionId: 'conn-b',
+            count: 4,
+            problems: [{ code: 'shopKyc', message: 'Verify the shop.' }, { message: 'Shop paused.' }],
+          },
+          { connectionId: 'conn-a', count: 1, problems: [{ message: 'Shop blocked.' }] },
+        ],
+      });
+      // The selling count drops staleSignal; the blocked count keeps
+      // shopBlocked as its own predicate exactly once, and both keep search.
+      expect(whereClauses(sellingQb).filter((c) => c.includes('isStale'))).toHaveLength(1);
+      expect(whereClauses(blockedQb).filter((c) => c.includes('validationProblems'))).toHaveLength(1);
+      expect(whereClauses(blockedQb).some((c) => c.includes('isStale'))).toBe(true);
+      const problemSql = String((query.mock.calls as unknown[][])[0]?.[0]);
+      expect(problemSql).toContain('FROM (SELECT inner) t');
+      // Same non-array guard as the shopBlocked predicate, and the cap in SQL.
+      expect(problemSql).toContain(`jsonb_typeof(t."problems") = 'array'`);
+      expect(problemSql).toContain('ROW_NUMBER() OVER (PARTITION BY g."connectionId"');
+      expect(problemSql).toContain('WHERE rn <= 5');
     });
   });
 
@@ -1005,6 +1205,87 @@ describe('OfferMappingRepository', () => {
           listedVariants: 2,
         },
       ]);
+    });
+  });
+
+  describe('refused-at-creation offers (E2E-25)', () => {
+    interface CountQb {
+      select: jest.Mock;
+      addSelect: jest.Mock;
+      leftJoin: jest.Mock;
+      innerJoin: jest.Mock;
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      groupBy: jest.Mock;
+      getRawMany: jest.Mock;
+    }
+
+    function buildCountQb(rows: Array<Record<string, unknown>>): CountQb {
+      const qb = {} as CountQb;
+      for (const method of [
+        'select',
+        'addSelect',
+        'leftJoin',
+        'innerJoin',
+        'where',
+        'andWhere',
+        'groupBy',
+      ] as const) {
+        qb[method] = jest.fn().mockReturnValue(qb);
+      }
+      qb.getRawMany = jest.fn().mockResolvedValue(rows);
+      return qb;
+    }
+
+    function deadOfferCall(qb: CountQb): [string, Record<string, unknown>] | undefined {
+      return (qb.andWhere.mock.calls as Array<[string, Record<string, unknown>]>).find(
+        ([sql]) => typeof sql === 'string' && sql.includes('offer_creation_records')
+      );
+    }
+
+    it('should leave an inactive offer whose latest creation the marketplace refused out of the duplicate count', async () => {
+      const qb = buildCountQb([{ internalId: 'ol_variant_1', count: '1' }]);
+      (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(qb);
+
+      await repository.countByConnectionAndVariants('conn-uuid', ['ol_variant_1']);
+
+      const call = deadOfferCall(qb);
+      expect(call).toBeDefined();
+      const [sql, parameters] = call as [string, Record<string, unknown>];
+      // Negated, and null-safe over the LEFT join: a mapping with no snapshot
+      // row must still count.
+      expect(sql.startsWith('NOT (COALESCE(snapshot."publicationStatus" = ')).toBe(true);
+      expect(sql).toContain('ORDER BY ocr."createdAt" DESC');
+      expect(sql).toContain('LIMIT 1');
+      expect(parameters).toEqual({
+        deadOfferInactiveStatus: 'inactive',
+        deadOfferFailedStatus: 'failed',
+        deadOfferUnknownOutcomeCodes: [
+          'OFFER_CREATION_JOB_DEAD',
+          'POLL_TIMEOUT',
+          'OFFER_POLL_NOT_SUPPORTED',
+          'PRODUCT_REMOVED',
+        ],
+      });
+    });
+
+    it('should return the dead offer ids for one variant with the same predicate, not negated', async () => {
+      const qb = buildCountQb([{ externalId: 'allegro-offer-dead' }]);
+      (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(qb);
+
+      const ids = await repository.findDeadFailedCreationOfferIds('conn-uuid', 'ol_variant_1');
+
+      expect(ids).toEqual(['allegro-offer-dead']);
+      expect(qb.innerJoin).toHaveBeenCalledWith(
+        OfferStatusSnapshotOrmEntity,
+        'snapshot',
+        expect.any(String)
+      );
+      const [sql] = deadOfferCall(qb) as [string, Record<string, unknown>];
+      expect(sql.startsWith('(COALESCE(snapshot."publicationStatus" = ')).toBe(true);
+      expect(qb.andWhere).toHaveBeenCalledWith('mapping.internalId = :internalId', {
+        internalId: 'ol_variant_1',
+      });
     });
   });
 });

@@ -11,15 +11,14 @@
  * @module apps/api/src/products/http
  */
 import {
-  BadRequestException,
   Controller,
   Get,
   Query,
   Param,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Inject,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -29,11 +28,15 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import {
+  BUNDLE_DEFINITION_SERVICE_TOKEN,
   PRODUCTS_SERVICE_TOKEN,
   IProductsService,
+  type IBundleDefinitionService,
   TAX_RATE_JOURNAL_SERVICE_TOKEN,
   ITaxRateJournalService,
+  resolveVariantDefaultImages,
 } from '@openlinker/core/products';
 import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
@@ -42,11 +45,20 @@ import {
 import type {
   Product,
   ProductVariant,
+  ProductListFilters,
+  ProductVariantListFilters,
   ProductListSort,
   TaxRateJournalEntry,
 } from '@openlinker/core/products';
 import { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
-import { IInventoryQueryService, INVENTORY_QUERY_SERVICE_TOKEN } from '@openlinker/core/inventory';
+import {
+  AVAILABILITY_SERVICE_TOKEN,
+  IAvailabilityService,
+  IInventoryQueryService,
+  INVENTORY_QUERY_SERVICE_TOKEN,
+  MAX_STOCK_VIEW_VARIANT_IDS,
+  type PromisableQuantity,
+} from '@openlinker/core/inventory';
 import {
   IOfferMappingsService,
   OFFER_MAPPINGS_SERVICE_TOKEN,
@@ -55,9 +67,27 @@ import {
 } from '@openlinker/core/listings';
 import type { ProductListingsCoverage } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
+import { ProductImageProxyService } from '../application/services/product-image-proxy.service';
+import { variantImageProxyPaths } from './product-image-path';
 import { ListProductsQueryDto } from './dto/list-products-query.dto';
+import { CountProductsQueryDto } from './dto/count-products-query.dto';
+import { CountProductVariantsQueryDto } from './dto/count-product-variants-query.dto';
+import { PaginatedTotalResponseDto } from '../../common/dto/paginated-total-response.dto';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
+import {
+  productImageNotFound,
+  productImageNotReady,
+  productNotFound,
+  productVariantImageNotFound,
+  productVariantNotFound,
+} from './products-errors';
+import { RATE_LIMIT_BUSY_RETRY_AFTER_SECONDS } from '../../common/filters/rate-limit-busy.filter';
 import { ListProductVariantsQueryDto } from './dto/list-product-variants-query.dto';
-import { ProductResponseDto } from './dto/product-response.dto';
+import {
+  ProductResponseDto,
+  type BundleComponentRefDto,
+  type ProductBundleSummaryDto,
+} from './dto/product-response.dto';
 import type { ProductVariantResponseDto } from './dto/product-variant-response.dto';
 import { ProductVariantSummaryResponseDto } from './dto/product-variant-summary-response.dto';
 import { PaginatedProductsResponseDto } from './dto/paginated-products-response.dto';
@@ -70,6 +100,11 @@ import { AnyRole } from '../../auth/decorators/any-role.decorator';
 
 const MAX_VARIANTS_IN_DETAIL = 100;
 
+interface ProductAtp {
+  availableToPromise: number | null;
+  provenance: 'computed' | 'authority' | 'unknown';
+}
+
 // Cap on the number of connection ids accepted through the `unlistedOn` CSV
 // (#1720) - the realistic marketplace-connection count is single digits.
 const MAX_UNLISTED_ON_CONNECTION_IDS = 20;
@@ -80,6 +115,44 @@ const MAX_UNLISTED_ON_CONNECTION_IDS = 20;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * The image galleries of the products a page of variants belongs to, in ONE
+ * read. Skipped entirely when every variant carries pictures of its own - the
+ * product's are then never consulted.
+ */
+async function loadProductImages(
+  productsService: IProductsService,
+  variants: readonly ProductVariant[]
+): Promise<Map<string, readonly string[] | null>> {
+  const ids = [
+    ...new Set(variants.filter((v) => (v.images?.length ?? 0) === 0).map((v) => v.productId)),
+  ];
+  if (ids.length === 0) return new Map();
+  const products = await productsService.getProductsByIds(ids);
+  return new Map(products.map((p) => [p.id, p.images]));
+}
+
+/** A picture that must wait for the shop: the client may ask again after the hint. */
+function refuseNotReady(response: Response, index: string): never {
+  response.setHeader('Retry-After', String(RATE_LIMIT_BUSY_RETRY_AFTER_SECONDS));
+  throw productImageNotReady(index);
+}
+
+/** Headers for an image streamed through the proxy routes. */
+function sendImage(response: Response, image: { bytes: Buffer; contentType: string }): void {
+  response.setHeader('Content-Type', image.contentType);
+  response.setHeader('Content-Length', String(image.bytes.byteLength));
+  // Private: the route is behind auth, so a shared cache must not keep it.
+  // An hour is long enough to spare the shop a request per table render and
+  // short enough that a replaced photo appears without a hard refresh.
+  response.setHeader('Cache-Control', 'private, max-age=3600');
+  // Belt-and-braces beside the service's own raster allow-list: stops a
+  // mislabelled body being sniffed into HTML by a browser that ignores the
+  // declared Content-Type.
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.end(image.bytes);
+}
+
+/**
  * Shared variant-to-DTO mapper.
  *
  * Timestamps are optional on the ProductVariant interface because adapters
@@ -88,7 +161,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * guaranteed present — non-null assertion crashes loudly if the invariant ever
  * breaks, which is preferable to silently emitting a 1970 epoch date.
  */
-function variantToDto(variant: ProductVariant): ProductVariantResponseDto {
+function variantToDto(
+  variant: ProductVariant,
+  productImages: readonly string[] | null | undefined
+): ProductVariantResponseDto {
   return {
     id: variant.id,
     productId: variant.productId,
@@ -100,6 +176,11 @@ function variantToDto(variant: ProductVariant): ProductVariantResponseDto {
     // normalised to `null` at the wire boundary so the FE sees a consistent
     // nullable shape.
     price: variant.price ?? null,
+    images: variant.images ?? null,
+    // Proxy paths over the RESOLVED list (own images, else the product's), so
+    // a browser never needs a shop url and the index it holds is the index the
+    // variant image route resolves.
+    ...variantImageProxyPaths(variant, productImages),
     // #2255 — the variant's own OVERRIDE, and only that. An absent override
     // means the product's rate applies, which the table renders as "inherited"
     // rather than as a gap; conflating the two would send the operator to fix
@@ -136,6 +217,26 @@ function toTaxRateJournalEntryDto(entry: TaxRateJournalEntry): TaxRateJournalEnt
   };
 }
 
+/**
+ * The one DTO-to-filters mapping the variant lists have (#2957 review round 5,
+ * I5).
+ *
+ * Shared by all four variant routes - `GET /products/:productId/variants` and
+ * its `/count`, `GET /variants/search` and its `/count` - so a count cannot
+ * apply a different filter set than the page it accompanies. Before this the
+ * literal was written four times, identical only because
+ * `ListProductVariantsQueryDto` happens to carry nothing beyond `search`.
+ *
+ * `productId` is a path parameter rather than a query field, so it is passed
+ * separately; the search-scoped routes omit it and read across every product.
+ */
+function toProductVariantFilters(
+  query: CountProductVariantsQueryDto,
+  productId?: string
+): ProductVariantListFilters {
+  return productId === undefined ? { search: query.search } : { productId, search: query.search };
+}
+
 @ApiBearerAuth()
 @ApiTags('products')
 @Controller('products')
@@ -149,6 +250,10 @@ export class ProductsController {
     private readonly identifierMapping: IdentifierMappingPort,
     @Inject(INVENTORY_QUERY_SERVICE_TOKEN)
     private readonly inventoryQuery: IInventoryQueryService,
+    // #3621 - the list's available-to-promise column reads the availability
+    // seam, never the buffer helpers (no-direct-buffer-read.spec.ts).
+    @Inject(AVAILABILITY_SERVICE_TOKEN)
+    private readonly availability: IAvailabilityService,
     @Inject(OFFER_MAPPINGS_SERVICE_TOKEN)
     private readonly offerMappings: IOfferMappingsService,
     @Inject(SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN)
@@ -156,7 +261,14 @@ export class ProductsController {
     // #2250 - the provenance read. A plain query through the context's own
     // service interface; no new service and no new context for a read.
     @Inject(TAX_RATE_JOURNAL_SERVICE_TOKEN)
-    private readonly taxRateJournal: ITaxRateJournalService
+    private readonly taxRateJournal: ITaxRateJournalService,
+    // #3340 follow-up — a concrete class, not a token: the proxy is an
+    // interface-layer concern with one implementation and no port, exactly
+    // like the trust-panel services one directory over.
+    private readonly productImages: ProductImageProxyService,
+    // #3624 - which listed products are bundles, for the list's bundle marks.
+    @Inject(BUNDLE_DEFINITION_SERVICE_TOKEN)
+    private readonly bundleDefinitions: IBundleDefinitionService
   ) {}
 
   @AnyRole()
@@ -164,7 +276,9 @@ export class ProductsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'List products',
-    description: 'Returns a paginated list of products. Supports search by name or SKU.',
+    description:
+      'Returns a paginated list of products. Supports search by name or SKU. ' +
+      'Set `?withTotal=false` to get the page WITHOUT its total: the `total` field is omitted entirely (never `0`) and the count this list cannot serve from an index is skipped. Fetch the number separately from `GET /products/count` (#2944).',
   })
   @ApiResponse({
     status: 200,
@@ -172,44 +286,48 @@ export class ProductsController {
     type: PaginatedProductsResponseDto,
   })
   async listProducts(@Query() query: ListProductsQueryDto): Promise<PaginatedProductsResponseDto> {
-    const {
-      search,
-      stock,
-      taxRateState,
-      connectionId,
-      sort,
-      dir,
-      hideFullyStale,
-      limit = 20,
-      offset = 0,
-    } = query;
+    // Only what this handler reads directly. Every FILTER now travels through
+    // `toProductListFilters`, so re-listing them here would be a third place
+    // the DTO's field names appear and a third place they can drift.
+    const { sort, dir, withTotal, limit = 20, offset = 0 } = query;
 
-    const unlistedOnConnectionIds = this.parseUnlistedOn(query.unlistedOn);
     const sortSpec: ProductListSort | undefined = sort
       ? { field: sort, dir: dir ?? 'desc' }
       : undefined;
+    const filters = this.toProductListFilters(query);
 
-    const { items, total } = await this.productsService.listProducts(
-      {
-        search,
-        stock,
-        taxRateState,
-        unlistedOnConnectionIds,
-        sourceConnectionId: connectionId,
-        hideFullyStale,
-      },
-      { limit, offset },
-      sortSpec
-    );
+    // `?withTotal=false` skips the COUNT entirely and the response OMITS
+    // `total` rather than reporting 0 (#2944) - an absent total and a genuine
+    // zero must stay distinguishable, or a client renders "0 products" for a
+    // number it simply did not ask for. The second stage is `/products/count`.
+    // Two branches rather than one `total?: number` local, so the response
+    // literally does not carry the key when it was not asked for - see the
+    // same note in `orders.controller.ts`.
+    let rows: Product[];
+    let total: number | undefined;
+    let omitTotal = false;
+    if (withTotal === false) {
+      rows = await this.productsService.listProductRows(filters, { limit, offset }, sortSpec);
+      omitTotal = true;
+    } else {
+      const page = await this.productsService.listProducts(filters, { limit, offset }, sortSpec);
+      rows = page.items;
+      total = page.total;
+    }
 
-    const dtos = items.map((p) => this.toProductDto(p));
+    const dtos = rows.map((p) => this.toProductDto(p));
 
     // Display enrichment (#1720): page-scoped cross-context reads composed
     // at the interface layer - stock aggregates (inventory), listings
     // coverage (listings), variant counts (products), and source external
     // ids (identifier mapping), all in parallel.
-    if (items.length > 0) {
-      const ids = items.map((p) => p.id);
+    if (rows.length > 0) {
+      const ids = rows.map((p) => p.id);
+      // ONE variants read for the page, shared by the ATP and the bundle marks.
+      const pageVariants = this.productsService.getVariantsByProductIds(ids);
+      // A rejection is handled inside each consumer's own try/catch; this keeps
+      // an unobserved rejection from surfacing before either awaits it.
+      pageVariants.catch(() => undefined);
       const [
         aggregates,
         offerCoverage,
@@ -217,6 +335,10 @@ export class ProductsController {
         variantCounts,
         staleVariantCounts,
         externalIdLists,
+        atpByProduct,
+        bundleByProduct,
+        usedInBundles,
+        withPackingSteps,
       ] = await Promise.all([
         this.inventoryQuery.getProductStockAggregates(ids),
         this.offerMappings.countListedVariantsByProducts(ids),
@@ -231,6 +353,12 @@ export class ProductsController {
         Promise.all(
           ids.map((id) => this.identifierMapping.getExternalIds(CORE_ENTITY_TYPE.Product, id))
         ),
+        // #3621 - ONE batched read for the whole page, never per product.
+        this.resolveProductAtp(ids, pageVariants),
+        this.resolveBundleMarks(ids, pageVariants),
+        this.resolveUsedInBundlesCounts(pageVariants),
+        // ONE EXISTS query for the page (#4363): the packing-steps marker, no per-row read.
+        this.productsService.getProductIdsWithPackingSteps(ids),
       ]);
 
       const aggregateByProduct = new Map(aggregates.map((a) => [a.productId, a]));
@@ -246,12 +374,19 @@ export class ProductsController {
         // Products with no inventory rows have no aggregate row - zero-fill
         // for display (no stock = 0 available / 0 reserved, never written).
         dto.totalAvailable = aggregate?.totalAvailable ?? 0;
+        const atp = atpByProduct.get(dto.id) ?? { availableToPromise: null, provenance: 'unknown' as const };
+        dto.availableToPromise = atp.availableToPromise;
+        dto.atpProvenance = atp.provenance;
         dto.totalReserved = aggregate?.totalReserved ?? 0;
         dto.stockUpdatedAt = aggregate?.stockUpdatedAt
           ? aggregate.stockUpdatedAt.toISOString()
           : null;
         dto.variantCount = variantCounts.get(dto.id) ?? 0;
+        dto.hasPackingSteps = withPackingSteps.has(dto.id);
         dto.staleVariantCount = staleVariantCounts.get(dto.id) ?? 0;
+        dto.bundle = bundleByProduct.get(dto.id) ?? null;
+        const usedInCount = usedInBundles?.get(dto.id);
+        if (usedInBundles !== null) dto.usedInBundlesCount = usedInCount ?? 0;
         dto.listingsCoverage = coverageByProduct.get(dto.id) ?? [];
         dto.externalIds = externalIdLists[i].map((e) => this.toExternalIdDto(e));
       });
@@ -259,9 +394,237 @@ export class ProductsController {
 
     return {
       items: dtos,
-      total,
+      ...(omitTotal ? {} : { total }),
       limit,
       offset,
+    };
+  }
+
+  /**
+   * How many live bundles use each listed product as a component (#3935), from
+   * one reverse lookup for the whole page. `null` when the read failed: a
+   * missing chip is not a claim that the product is in no bundle.
+   */
+  private async resolveUsedInBundlesCounts(
+    pageVariants: Promise<ProductVariant[]>
+  ): Promise<Map<string, number> | null> {
+    try {
+      const variants = await pageVariants;
+      const definitions = await chunkedRead(
+        variants.map((v) => v.id),
+        (ids) => this.bundleDefinitions.findCurrentContainingComponents(ids)
+      );
+      const productByVariant = new Map(variants.map((v) => [v.id, v.productId]));
+      const bundlesByProduct = new Map<string, Set<string>>();
+      for (const definition of definitions) {
+        for (const component of definition.components) {
+          const productId = productByVariant.get(component.variantId);
+          if (productId === undefined) continue;
+          const set = bundlesByProduct.get(productId) ?? new Set<string>();
+          set.add(definition.variantId);
+          bundlesByProduct.set(productId, set);
+        }
+      }
+      return new Map([...bundlesByProduct].map(([id, set]) => [id, set.size]));
+    } catch (error) {
+      this.logger.error(
+        'product_list_used_in_bundles_failed - listing without the in-bundle count',
+        (error as Error).stack
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Which products on the page are bundles, and what limits them (#3624).
+   * Page-scoped, batched reads only. A failed read degrades to "no marks" and
+   * logs: the list must stay usable, and a missing mark is not a claim.
+   */
+  private async resolveBundleMarks(
+    productIds: readonly string[],
+    pageVariants: Promise<ProductVariant[]>
+  ): Promise<Map<string, ProductBundleSummaryDto>> {
+    const marks = new Map<string, ProductBundleSummaryDto>();
+    try {
+      const variants = await pageVariants;
+      const definitions = await chunkedRead(
+        variants.map((v) => v.id),
+        (ids) => this.bundleDefinitions.findCurrentByVariantIds(ids)
+      );
+      if (definitions.length === 0) {
+        return marks;
+      }
+      const productByVariant = new Map(variants.map((v) => [v.id, v.productId]));
+      const componentIds = [
+        ...new Set(definitions.flatMap((d) => d.components.map((c) => c.variantId))),
+      ];
+      // A page can carry far more component variants than one IN-list should:
+      // chunk at the same cap resolveProductAtp uses.
+      const [availability, componentVariants] = await Promise.all([
+        chunkedRead(componentIds, (ids) => this.inventoryQuery.getAvailabilityByVariantIds(ids)),
+        chunkedRead(componentIds, (ids) => this.productsService.getVariantsByIds(ids)),
+      ]);
+      const products = await chunkedRead(
+        [...new Set(componentVariants.map((v) => v.productId))],
+        (ids) => this.productsService.getProductsByIds(ids)
+      );
+      const nameByProduct = new Map(products.map((p) => [p.id, p.name]));
+      const variantById = new Map(componentVariants.map((v) => [v.id, v]));
+      const atpByVariant = new Map<string, number | null>(
+        availability.map((a) => [a.productVariantId, a.availableToPromise])
+      );
+      const ref = (variantId: string): BundleComponentRefDto => {
+        const variant = variantById.get(variantId);
+        return {
+          variantId,
+          name: variant === undefined ? null : nameByProduct.get(variant.productId) ?? null,
+          sku: variant?.sku ?? null,
+        };
+      };
+      for (const definition of definitions) {
+        const productId = productByVariant.get(definition.variantId);
+        if (productId === undefined) {
+          continue;
+        }
+        let limitedBy: BundleComponentRefDto | null = null;
+        let unknownComponent: BundleComponentRefDto | null = null;
+        let fewest = Number.POSITIVE_INFINITY;
+        for (const component of definition.components) {
+          const atp = atpByVariant.get(component.variantId) ?? null;
+          if (atp === null) {
+            unknownComponent ??= ref(component.variantId);
+            continue;
+          }
+          const supported = Math.floor(atp / component.quantity);
+          if (supported < fewest) {
+            fewest = supported;
+            limitedBy = ref(component.variantId);
+          }
+        }
+        marks.set(productId, {
+          variantId: definition.variantId,
+          componentCount: definition.components.length,
+          limitedBy: unknownComponent === null ? limitedBy : null,
+          unknownComponent,
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `product_list_bundle_marks_failed products=${String(productIds.length)} - listing without bundle marks`,
+        (error as Error).stack
+      );
+    }
+    return marks;
+  }
+
+  /**
+   * Product-level available-to-promise for one page (#3621): the sum of its
+   * variants' global-scope ATP, from one variants read and one availability
+   * read for the whole page.
+   *
+   * **`null` is never a zero.** One unknown variant makes the product unknown
+   * (a sum over a partly-unknown set would assert a figure OpenLinker cannot
+   * stand behind), and so does a product with no variants (its stock is not
+   * variant-keyed, so this read cannot speak for it). A failed read degrades
+   * the whole page to unknown rather than failing the product list.
+   */
+  private async resolveProductAtp(
+    productIds: readonly string[],
+    pageVariants: Promise<ProductVariant[]>
+  ): Promise<Map<string, ProductAtp>> {
+    const result = new Map<string, ProductAtp>();
+    const unknown: ProductAtp = { availableToPromise: null, provenance: 'unknown' };
+    try {
+      const variants = await pageVariants;
+      const variantIds = variants.map((v) => v.id);
+      // Chunked at the same 200-id cap the stock view and the availability
+      // endpoint use, run sequentially: a page of 100 products can carry far
+      // more variants than that, and one unbounded IN-list is what the cap
+      // exists to prevent. Any failed chunk degrades the WHOLE page (below).
+      const promisable: PromisableQuantity[] = [];
+      for (let i = 0; i < variantIds.length; i += MAX_STOCK_VIEW_VARIANT_IDS) {
+        promisable.push(
+          ...(await this.availability.getPromisableQuantities({
+            variantIds: variantIds.slice(i, i + MAX_STOCK_VIEW_VARIANT_IDS),
+            scope: { kind: 'global' },
+          }))
+        );
+      }
+      const atpByVariant = new Map(promisable.map((p) => [p.productVariantId, p]));
+      const variantsByProduct = new Map<string, ProductVariant[]>();
+      for (const variant of variants) {
+        const list = variantsByProduct.get(variant.productId) ?? [];
+        list.push(variant);
+        variantsByProduct.set(variant.productId, list);
+      }
+
+      for (const productId of productIds) {
+        const productVariants = variantsByProduct.get(productId) ?? [];
+        const answers = productVariants.map((v) => atpByVariant.get(v.id));
+        if (
+          productVariants.length === 0 ||
+          answers.some((a) => a === undefined || a.quantity === null)
+        ) {
+          result.set(productId, unknown);
+          continue;
+        }
+        const total = answers.reduce((sum, a) => sum + (a?.quantity ?? 0), 0);
+        const allAuthority = answers.every((a) => a?.provenance === 'authority');
+        result.set(productId, {
+          availableToPromise: total,
+          provenance: allAuthority ? 'authority' : 'computed',
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `product_list_atp_read_failed products=${String(productIds.length)} - reporting unknown for the page`,
+        (error as Error).stack
+      );
+      return new Map(productIds.map((id) => [id, unknown]));
+    }
+    return result;
+  }
+
+  @AnyRole()
+  @Get('count')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Count products matching the filters',
+    description:
+      'The total for the same filters `GET /products` accepts, without a page. Paired with ' +
+      '`GET /products?withTotal=false` so the list renders its rows without waiting for a count ' +
+      'that cannot stop early (#2944). Takes no limit/offset/sort - the answer depends on the ' +
+      'filters alone.',
+  })
+  @ApiResponse({ status: 200, description: 'Row count', type: PaginatedTotalResponseDto })
+  async countProducts(@Query() query: CountProductsQueryDto): Promise<PaginatedTotalResponseDto> {
+    // The SAME mapper the list uses (#2944 review): `OmitType` keeps the query
+    // surfaces from drifting and `buildFilteredQuery` keeps the SQL from
+    // drifting, and this closes the DTO-to-filters step in between.
+    const total = await this.productsService.countProducts(this.toProductListFilters(query));
+    return { total };
+  }
+
+  /**
+   * The one DTO-to-filters mapping this list has (#2944 review).
+   *
+   * Shared by `GET /products` and `GET /products/count`, so the count cannot
+   * apply a different filter set than the page. `sort` is deliberately absent:
+   * unlike `/orders`, this list carries it as a separate argument rather than
+   * as a filter field, so a count neither receives it nor needs to ignore it.
+   */
+  private toProductListFilters(
+    query: CountProductsQueryDto & Partial<Pick<ListProductsQueryDto, 'sort' | 'dir'>>
+  ): ProductListFilters {
+    return {
+      search: query.search,
+      stock: query.stock,
+      taxRateState: query.taxRateState,
+      unlistedOnConnectionIds: this.parseUnlistedOn(query.unlistedOn),
+      sourceConnectionId: query.connectionId,
+      hideFullyStale: query.hideFullyStale,
+      bundleFilter: query.bundles,
+      productId: query.productId,
     };
   }
 
@@ -283,8 +646,12 @@ export class ProductsController {
     if (ids.length === 0) return undefined;
     const invalid = ids.filter((id) => !UUID_RE.test(id));
     if (invalid.length > 0) {
-      throw new BadRequestException(
-        `unlistedOn must be a CSV of connection UUIDs; invalid entries: ${invalid.join(', ')}`
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        `unlistedOn must be a CSV of connection UUIDs; invalid entries: ${invalid.join(', ')}`,
+        undefined,
+        { fields: [{ path: 'unlistedOn', code: 'isUuid' }] }
       );
     }
     return ids.slice(0, MAX_UNLISTED_ON_CONNECTION_IDS);
@@ -322,9 +689,49 @@ export class ProductsController {
   ): Promise<ProductVariantSummaryResponseDto> {
     const variant = await this.productsService.getVariant(variantId);
     if (!variant) {
-      throw new NotFoundException(`Variant not found: ${variantId}`);
+      throw productVariantNotFound(variantId, `Variant not found: ${variantId}`);
     }
-    return this.toVariantSummaryDto(variant);
+    const productImages = await loadProductImages(this.productsService, [variant]);
+    return this.toVariantSummaryDto(variant, productImages.get(variant.productId));
+  }
+
+  /**
+   * One picture of a variant's resolved list (its own, else the product's).
+   * Declared next to `variants/:variantId` and BEFORE `:productId/images/:index`:
+   * `variants/<id>/images/<n>` has the same shape as that route with
+   * productId = 'variants', so order decides which handler gets it.
+   */
+  @AnyRole()
+  @Get('variants/:variantId/images/:index')
+  @ApiOperation({
+    summary: "Get one of a variant's images",
+    description:
+      "Streams the picture at `index` of the variant's resolved list (its own images, or " +
+      "the product's when it has none) from the shop, through OpenLinker. Only an index is " +
+      'accepted, never a url.',
+  })
+  @ApiParam({ name: 'variantId', description: 'Internal variant ID (e.g. ol_variant_...)' })
+  @ApiParam({ name: 'index', description: 'Zero-based index into the resolved image list' })
+  @ApiResponse({ status: 200, description: 'The image bytes' })
+  @ApiResponse({ status: 404, description: 'No such variant, image, or the shop did not answer' })
+  @ApiResponse({ status: 503, description: 'Not fetched from the shop yet; ask again later' })
+  async getVariantImage(
+    @Param('variantId') variantId: string,
+    @Param('index') index: string,
+    @Res() response: Response
+  ): Promise<void> {
+    const parsed = Number(index);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      throw productVariantImageNotFound(variantId, index);
+    }
+
+    const result = await this.productImages.getVariantImage(variantId, parsed);
+    if (result.kind === 'failure') {
+      if (result.reason === 'not-ready') refuseNotReady(response, index);
+      throw productVariantImageNotFound(variantId, index);
+    }
+
+    sendImage(response, result.image);
   }
 
   @AnyRole()
@@ -340,7 +747,7 @@ export class ProductsController {
   async getProduct(@Param('id') id: string): Promise<ProductResponseDto> {
     const product = await this.productsService.getProduct(id);
     if (!product) {
-      throw new NotFoundException(`Product not found: ${id}`);
+      throw productNotFound(id);
     }
 
     // Load variants
@@ -361,9 +768,19 @@ export class ProductsController {
       ...variants.map((v) => this.identifierMapping.getExternalIds(CORE_ENTITY_TYPE.Product, v.id)),
     ]);
 
+    // The default-images rule needs EVERY sibling (an image is a sibling's when
+    // that sibling names it), so a capped page is completed before resolving.
+    const siblings =
+      variantCount > variants.length
+        ? await this.productsService.getVariantsByProductId(id)
+        : variants;
+
     const variantDtos = variants.map((v, i) => {
-      const dto = this.toVariantDto(v);
+      const dto = this.toVariantDto(v, product.images);
       dto.externalIds = variantExternalIdResults[i].map((e) => this.toExternalIdDto(e));
+      // Resolved here so the browser shows the list the offer builder will
+      // publish without holding a copy of the rule (#591: no core import).
+      dto.defaultImages = resolveVariantDefaultImages(v, siblings, product.images);
       return dto;
     });
 
@@ -373,12 +790,62 @@ export class ProductsController {
     return dto;
   }
 
+  /**
+   * One of the product's own pictures, fetched by OpenLinker and handed on.
+   *
+   * `@AnyRole()` matches `GET /products/:id` above — a product's photo is no
+   * more sensitive than the product — and that audience deliberately includes
+   * `packer`, who has no other permission at all and needs to see what the
+   * thing in their hand should look like.
+   *
+   * The service explains why this exists rather than a plain stored url, and
+   * why `index` and never a caller-supplied url. A picture that is not fetched
+   * yet answers 503, which the web app asks for again. Every other failure
+   * answers 404: the distinctions between them (shop down, wrong content type,
+   * bad url) are operator diagnostics, in the log, not something a browser
+   * painting an `<img>` can act on differently.
+   */
+  @AnyRole()
+  @Get(':productId/images/:index')
+  @ApiOperation({
+    summary: "Get one of a product's images",
+    description:
+      "Streams the product's image at `index` from the shop, through OpenLinker. " +
+      'The image url itself is never accepted from the caller — only an index into ' +
+      "the product's own stored images (#3340 follow-up).",
+  })
+  @ApiParam({ name: 'productId', description: 'Internal product ID (e.g. ol_product_...)' })
+  @ApiParam({ name: 'index', description: 'Zero-based index into the product images array' })
+  @ApiResponse({ status: 200, description: 'The image bytes' })
+  @ApiResponse({ status: 404, description: 'No such product, image, or the shop did not answer' })
+  @ApiResponse({ status: 503, description: 'Not fetched from the shop yet; ask again later' })
+  async getProductImage(
+    @Param('productId') productId: string,
+    @Param('index') index: string,
+    @Res() response: Response
+  ): Promise<void> {
+    const parsed = Number(index);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      throw productImageNotFound(productId, index);
+    }
+
+    const result = await this.productImages.getImage(productId, parsed);
+    if (result.kind === 'failure') {
+      if (result.reason === 'not-ready') refuseNotReady(response, index);
+      throw productImageNotFound(productId, index);
+    }
+
+    sendImage(response, result.image);
+  }
+
   @AnyRole()
   @Get(':productId/variants')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'List variants for a product',
-    description: 'Returns a paginated list of variants belonging to a specific product.',
+    description:
+      'Returns a paginated list of variants belonging to a specific product. ' +
+      'Set `?withTotal=false` to get the page WITHOUT its total: the `total` field is omitted entirely (never `0`) and the count this list cannot serve from an index is skipped. Fetch the number separately from `GET /products/:productId/variants/count` (#2944).',
   })
   @ApiParam({ name: 'productId', description: 'Internal product ID (e.g. ol_product_...)' })
   @ApiResponse({
@@ -390,19 +857,56 @@ export class ProductsController {
     @Param('productId') productId: string,
     @Query() query: ListProductVariantsQueryDto
   ): Promise<PaginatedProductVariantsResponseDto> {
-    const { search, limit = 20, offset = 0 } = query;
+    const { withTotal, limit = 20, offset = 0 } = query;
+
+    // `?withTotal=false` omits `total` rather than reporting 0 (#2944); the
+    // second stage is `GET /products/:productId/variants/count`.
+    if (withTotal === false) {
+      const rows = await this.productsService.listVariantRows(
+        toProductVariantFilters(query, productId),
+        { limit, offset }
+      );
+      const rowImages = await loadProductImages(this.productsService, rows);
+      return {
+        items: rows.map((v) => this.toVariantDto(v, rowImages.get(v.productId))),
+        limit,
+        offset,
+      };
+    }
 
     const { items, total } = await this.productsService.listVariants(
-      { productId, search },
+      toProductVariantFilters(query, productId),
       { limit, offset }
     );
+    const itemImages = await loadProductImages(this.productsService, items);
 
     return {
-      items: items.map((v) => this.toVariantDto(v)),
+      items: items.map((v) => this.toVariantDto(v, itemImages.get(v.productId))),
       total,
       limit,
       offset,
     };
+  }
+
+  @AnyRole()
+  @Get(':productId/variants/count')
+  @HttpCode(HttpStatus.OK)
+  @ApiParam({ name: 'productId', description: 'Internal product ID (e.g. ol_product_...)' })
+  @ApiOperation({
+    summary: 'Count variants for a product',
+    description:
+      'The total for the same filters `GET /products/:productId/variants` accepts, without a ' +
+      'page (#2944).',
+  })
+  @ApiResponse({ status: 200, description: 'Row count', type: PaginatedTotalResponseDto })
+  async countVariantsByProduct(
+    @Param('productId') productId: string,
+    @Query() query: CountProductVariantsQueryDto
+  ): Promise<PaginatedTotalResponseDto> {
+    const total = await this.productsService.countVariants(
+      toProductVariantFilters(query, productId)
+    );
+    return { total };
   }
 
   /**
@@ -448,7 +952,7 @@ export class ProductsController {
     // indistinguishable from a mistyped id.
     const product = await this.productsService.getProduct(productId);
     if (!product) {
-      throw new NotFoundException(`Product not found: ${productId}`);
+      throw productNotFound(productId);
     }
 
     const entries = await this.taxRateJournal.getLatestPerConnection(productId, variantId ?? null);
@@ -471,6 +975,7 @@ export class ProductsController {
       images: product.images,
       categories: product.categories ?? null,
       ...(product.features ? { features: product.features } : {}),
+      ...(product.categoryBreadcrumb ? { categoryBreadcrumb: product.categoryBreadcrumb } : {}),
       // #2255 — `undefined` and `null` are collapsed to `null` here on purpose:
       // the wire has one absence, and the STATE lives in `taxRateReadAt`.
       taxRate: product.taxRate ?? null,
@@ -482,8 +987,11 @@ export class ProductsController {
     };
   }
 
-  private toVariantDto(variant: ProductVariant): ProductVariantResponseDto {
-    return variantToDto(variant);
+  private toVariantDto(
+    variant: ProductVariant,
+    productImages: readonly string[] | null | undefined
+  ): ProductVariantResponseDto {
+    return variantToDto(variant, productImages);
   }
 
   /**
@@ -495,7 +1003,10 @@ export class ProductsController {
    * variant came off the wire (JSONB column reads, future projections,
    * etc.) — `Object.values` would otherwise rely on insertion order.
    */
-  private toVariantSummaryDto(variant: ProductVariant): ProductVariantSummaryResponseDto {
+  private toVariantSummaryDto(
+    variant: ProductVariant,
+    productImages: readonly string[] | null | undefined
+  ): ProductVariantSummaryResponseDto {
     const attributeValues = Object.entries(variant.attributes ?? {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, v]) => (typeof v === 'string' ? v.trim() : ''))
@@ -506,6 +1017,7 @@ export class ProductsController {
       sku: variant.sku,
       ean: variant.ean ?? null,
       name: attributeValues.length > 0 ? attributeValues.join(' / ') : undefined,
+      ...variantImageProxyPaths(variant, productImages),
       isStale: variant.isStale ?? false,
       staleAt: variant.staleAt?.toISOString() ?? null,
     };
@@ -545,7 +1057,9 @@ export class VariantsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Search variants',
-    description: 'Search variants across all products by SKU, EAN, or GTIN.',
+    description:
+      'Search variants across all products by SKU, EAN, or GTIN. ' +
+      'Set `?withTotal=false` to get the page WITHOUT its total: the `total` field is omitted entirely (never `0`) and the count this list cannot serve from an index is skipped. Fetch the number separately from `GET /variants/search/count` (#2944).',
   })
   @ApiResponse({
     status: 200,
@@ -555,19 +1069,71 @@ export class VariantsController {
   async searchVariants(
     @Query() query: ListProductVariantsQueryDto
   ): Promise<PaginatedProductVariantsResponseDto> {
-    const { search, limit = 20, offset = 0 } = query;
+    const { withTotal, limit = 20, offset = 0 } = query;
 
-    const { items, total } = await this.productsService.listVariants({ search }, { limit, offset });
+    // `?withTotal=false` omits `total` rather than reporting 0 (#2944); the
+    // second stage is `GET /variants/search/count`. This is the variant read
+    // with the non-sargable predicate - the SKU / EAN / GTIN `ILIKE` - so it
+    // is the one where the split earns its keep.
+    if (withTotal === false) {
+      const rows = await this.productsService.listVariantRows(toProductVariantFilters(query), {
+        limit,
+        offset,
+      });
+      const rowImages = await loadProductImages(this.productsService, rows);
+      return {
+        items: rows.map((v) => this.toVariantDto(v, rowImages.get(v.productId))),
+        limit,
+        offset,
+      };
+    }
+
+    const { items, total } = await this.productsService.listVariants(
+      toProductVariantFilters(query),
+      { limit, offset }
+    );
+    const itemImages = await loadProductImages(this.productsService, items);
 
     return {
-      items: items.map((v) => this.toVariantDto(v)),
+      items: items.map((v) => this.toVariantDto(v, itemImages.get(v.productId))),
       total,
       limit,
       offset,
     };
   }
 
-  private toVariantDto(variant: ProductVariant): ProductVariantResponseDto {
-    return variantToDto(variant);
+  @AnyRole()
+  @Get('search/count')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Count variants matching a search',
+    description:
+      'The total for the same filters `GET /variants/search` accepts, without a page (#2944).',
+  })
+  @ApiResponse({ status: 200, description: 'Row count', type: PaginatedTotalResponseDto })
+  async countSearchVariants(
+    @Query() query: CountProductVariantsQueryDto
+  ): Promise<PaginatedTotalResponseDto> {
+    const total = await this.productsService.countVariants(toProductVariantFilters(query));
+    return { total };
   }
+
+  private toVariantDto(
+    variant: ProductVariant,
+    productImages: readonly string[] | null | undefined
+  ): ProductVariantResponseDto {
+    return variantToDto(variant, productImages);
+  }
+}
+
+/** Runs `read` over `ids` in `MAX_STOCK_VIEW_VARIANT_IDS`-sized chunks, sequentially. */
+export async function chunkedRead<T>(
+  ids: readonly string[],
+  read: (chunk: string[]) => Promise<readonly T[]>
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += MAX_STOCK_VIEW_VARIANT_IDS) {
+    out.push(...(await read(ids.slice(i, i + MAX_STOCK_VIEW_VARIANT_IDS))));
+  }
+  return out;
 }

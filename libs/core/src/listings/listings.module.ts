@@ -29,6 +29,8 @@ import { OfferMappingSyncService } from './application/services/offer-mapping-sy
 import { OfferMappingsService } from './application/services/offer-mappings.service';
 import { CategoryResolutionService } from './application/services/category-resolution.service';
 import { AttributeProjectionService } from './application/services/attribute-projection.service';
+import { BundleOfferPreviewService } from './application/services/bundle-offer-preview.service';
+import { AttributeProjectionPreviewService } from './application/services/attribute-projection-preview.service';
 import { OfferMappingRepository } from './infrastructure/persistence/repositories/offer-mapping.repository';
 import { ShopProductMappingRepository } from './infrastructure/persistence/repositories/shop-product-mapping.repository';
 import { PublishedVariantsService } from './application/services/published-variants.service';
@@ -53,6 +55,9 @@ import { BulkShopPublishRetryService } from './application/services/bulk-shop-pu
 import { ShopStatusSyncService } from './application/services/shop-status-sync.service';
 import { ShopProductStatusSnapshotOrmEntity } from './infrastructure/persistence/entities/shop-product-status-snapshot.orm-entity';
 import { ShopProductStatusSnapshotRepository } from './infrastructure/persistence/repositories/shop-product-status-snapshot.repository';
+import { ListingSaleHoldOrmEntity } from './infrastructure/persistence/entities/listing-sale-hold.orm-entity';
+import { ListingSaleHoldRepository } from './infrastructure/persistence/repositories/listing-sale-hold.repository';
+import { ListingSaleStatusService } from './application/services/listing-sale-status.service';
 import { SellerPoliciesCacheOrmEntity } from './infrastructure/persistence/entities/seller-policies-cache.orm-entity';
 import { SellerPoliciesCacheRepository } from './infrastructure/persistence/repositories/seller-policies-cache.repository';
 import { SellerPoliciesService } from './application/services/seller-policies.service';
@@ -71,6 +76,7 @@ import { OfferStatusPollService } from './application/services/offer-status-poll
 import { OfferStatusSyncService } from './application/services/offer-status-sync.service';
 import { OfferQuantityAckReconcileService } from './application/services/offer-quantity-ack-reconcile.service';
 import { OfferStatusReadService } from './application/services/offer-status-read.service';
+import { OfferCommercialReadService } from './application/services/offer-commercial-read.service';
 import { OfferStockRestoreService } from './application/services/offer-stock-restore.service';
 import { OfferStatusSnapshotOrmEntity } from './infrastructure/persistence/entities/offer-status-snapshot.orm-entity';
 import { OfferStatusSnapshotRepository } from './infrastructure/persistence/repositories/offer-status-snapshot.repository';
@@ -79,6 +85,14 @@ import { OfferCommercialSnapshotRepository } from './infrastructure/persistence/
 import { StaleOfferPauseService } from './application/services/stale-offer-pause.service';
 import { CoverageGapReadService } from './application/services/coverage-gap-read.service';
 import { StockAtRiskReadService } from './application/services/stock-at-risk-read.service';
+import { PriceChangeEpisodeOrmEntity } from './infrastructure/persistence/entities/price-change-episode.orm-entity';
+import { PriceChangeEpisodeRepository } from './infrastructure/persistence/repositories/price-change-episode.repository';
+import { PriceChangeDetectionService } from './application/services/price-change-detection.service';
+import { PriceChangeAutoAppliedLogOrmEntity } from './infrastructure/persistence/entities/price-change-auto-applied-log.orm-entity';
+import { PriceChangeAutoAppliedLogRepository } from './infrastructure/persistence/repositories/price-change-auto-applied-log.repository';
+import { PriceChangeApplyService } from './application/services/price-change-apply.service';
+import { PriceChangesService } from './application/services/price-changes.service';
+import { DestinationCurrencyResolutionService } from './application/services/destination-currency-resolution.service';
 import {
   OFFER_LINKING_SERVICE_TOKEN,
   OFFER_MAPPING_SYNC_SERVICE_TOKEN,
@@ -90,6 +104,8 @@ import {
   BULK_LISTING_PROGRESS_SERVICE_TOKEN,
   CATEGORY_RESOLUTION_SERVICE_TOKEN,
   ATTRIBUTE_PROJECTION_SERVICE_TOKEN,
+  ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN,
+  BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN,
   OFFER_BUILDER_SERVICE_TOKEN,
   OFFER_CREATION_EXECUTION_SERVICE_TOKEN,
   OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
@@ -99,6 +115,7 @@ import {
   OFFER_STATUS_SYNC_SERVICE_TOKEN,
   OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN,
   OFFER_STATUS_READ_SERVICE_TOKEN,
+  OFFER_COMMERCIAL_READ_SERVICE_TOKEN,
   OFFER_STATUS_SNAPSHOT_REPOSITORY_TOKEN,
   OFFER_COMMERCIAL_SNAPSHOT_REPOSITORY_TOKEN,
   SELLER_POLICIES_SERVICE_TOKEN,
@@ -122,10 +139,18 @@ import {
   PUBLISHED_VARIANTS_SERVICE_TOKEN,
   SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN,
   STALE_OFFER_PAUSE_SERVICE_TOKEN,
+  LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+  LISTING_SALE_STATUS_SERVICE_TOKEN,
   COVERAGE_GAP_READ_SERVICE_TOKEN,
   STOCK_AT_RISK_READ_SERVICE_TOKEN,
   DESTINATION_TAXONOMY_SERVICE_TOKEN,
   DESTINATION_CATEGORY_REPOSITORY_TOKEN,
+  PRICE_CHANGE_EPISODE_REPOSITORY_TOKEN,
+  PRICE_CHANGE_DETECTION_SERVICE_TOKEN,
+  PRICE_CHANGE_AUTO_APPLIED_LOG_REPOSITORY_TOKEN,
+  PRICE_CHANGE_APPLY_SERVICE_TOKEN,
+  PRICE_CHANGES_SERVICE_TOKEN,
+  DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN,
 } from './listings.tokens';
 
 // Re-export tokens for convenience
@@ -171,6 +196,8 @@ export {
   PUBLISHED_VARIANTS_SERVICE_TOKEN,
   SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN,
   STALE_OFFER_PAUSE_SERVICE_TOKEN,
+  LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+  LISTING_SALE_STATUS_SERVICE_TOKEN,
   COVERAGE_GAP_READ_SERVICE_TOKEN,
   STOCK_AT_RISK_READ_SERVICE_TOKEN,
 } from './listings.tokens';
@@ -187,7 +214,10 @@ export {
       OfferStatusSnapshotOrmEntity,
       OfferCommercialSnapshotOrmEntity,
       ShopProductStatusSnapshotOrmEntity,
+      ListingSaleHoldOrmEntity,
       DestinationCategoryOrmEntity,
+      PriceChangeEpisodeOrmEntity,
+      PriceChangeAutoAppliedLogOrmEntity,
     ]),
     IntegrationsModule,
     IdentifierMappingModule,
@@ -211,6 +241,8 @@ export {
     OfferMappingsService,
     CategoryResolutionService,
     AttributeProjectionService,
+    AttributeProjectionPreviewService,
+    BundleOfferPreviewService,
     OfferMappingRepository,
     OfferCreationRecordRepository,
     BulkListingBatchRepository,
@@ -227,6 +259,8 @@ export {
     BulkShopPublishRetryService,
     ShopStatusSyncService,
     ShopProductStatusSnapshotRepository,
+    ListingSaleHoldRepository,
+    ListingSaleStatusService,
     OfferCreationEnqueueService,
     BulkListingSubmitService,
     BulkListingRetryService,
@@ -234,6 +268,7 @@ export {
     OfferStatusSyncService,
     OfferQuantityAckReconcileService,
     OfferStatusReadService,
+    OfferCommercialReadService,
     OfferStatusSnapshotRepository,
     OfferCommercialSnapshotRepository,
     SellerPoliciesCacheRepository,
@@ -252,6 +287,36 @@ export {
     StaleOfferPauseService,
     CoverageGapReadService,
     StockAtRiskReadService,
+    PriceChangeEpisodeRepository,
+    {
+      provide: PRICE_CHANGE_EPISODE_REPOSITORY_TOKEN,
+      useExisting: PriceChangeEpisodeRepository,
+    },
+    DestinationCurrencyResolutionService,
+    {
+      provide: DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN,
+      useExisting: DestinationCurrencyResolutionService,
+    },
+    PriceChangeDetectionService,
+    {
+      provide: PRICE_CHANGE_DETECTION_SERVICE_TOKEN,
+      useExisting: PriceChangeDetectionService,
+    },
+    PriceChangeAutoAppliedLogRepository,
+    {
+      provide: PRICE_CHANGE_AUTO_APPLIED_LOG_REPOSITORY_TOKEN,
+      useExisting: PriceChangeAutoAppliedLogRepository,
+    },
+    PriceChangeApplyService,
+    {
+      provide: PRICE_CHANGE_APPLY_SERVICE_TOKEN,
+      useExisting: PriceChangeApplyService,
+    },
+    PriceChangesService,
+    {
+      provide: PRICE_CHANGES_SERVICE_TOKEN,
+      useExisting: PriceChangesService,
+    },
     {
       provide: OFFER_LINKING_SERVICE_TOKEN,
       useExisting: OfferLinkingService,
@@ -305,6 +370,14 @@ export {
       useExisting: AttributeProjectionService,
     },
     {
+      provide: ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN,
+      useExisting: AttributeProjectionPreviewService,
+    },
+    {
+      provide: BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN,
+      useExisting: BundleOfferPreviewService,
+    },
+    {
       provide: OFFER_BUILDER_SERVICE_TOKEN,
       useExisting: OfferBuilderService,
     },
@@ -349,6 +422,14 @@ export {
       useExisting: ShopProductStatusSnapshotRepository,
     },
     {
+      provide: LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+      useExisting: ListingSaleHoldRepository,
+    },
+    {
+      provide: LISTING_SALE_STATUS_SERVICE_TOKEN,
+      useExisting: ListingSaleStatusService,
+    },
+    {
       provide: OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
       useExisting: OfferCreationEnqueueService,
     },
@@ -375,6 +456,10 @@ export {
     {
       provide: OFFER_STATUS_READ_SERVICE_TOKEN,
       useExisting: OfferStatusReadService,
+    },
+    {
+      provide: OFFER_COMMERCIAL_READ_SERVICE_TOKEN,
+      useExisting: OfferCommercialReadService,
     },
     {
       provide: OFFER_STATUS_SNAPSHOT_REPOSITORY_TOKEN,
@@ -451,6 +536,9 @@ export {
     // needed it until the MCP `project_attributes` tool (#1488), which made the
     // omission a boot failure rather than a latent gap.
     ATTRIBUTE_PROJECTION_SERVICE_TOKEN,
+    // #3995 - the offer wizard's per-variant rule preview.
+    ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN,
+  BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN,
     OFFER_BUILDER_SERVICE_TOKEN,
     OFFER_CREATION_EXECUTION_SERVICE_TOKEN,
     OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
@@ -460,6 +548,7 @@ export {
     OFFER_STATUS_SYNC_SERVICE_TOKEN,
     OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN,
     OFFER_STATUS_READ_SERVICE_TOKEN,
+    OFFER_COMMERCIAL_READ_SERVICE_TOKEN,
     SELLER_POLICIES_SERVICE_TOKEN,
     SELLER_POLICIES_CACHE_TOKEN,
     RESPONSIBLE_PRODUCER_SERVICE_TOKEN,
@@ -481,10 +570,20 @@ export {
     PUBLISHED_VARIANTS_SERVICE_TOKEN,
     SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN,
     STALE_OFFER_PAUSE_SERVICE_TOKEN,
+    LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+    LISTING_SALE_STATUS_SERVICE_TOKEN,
+  LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+  LISTING_SALE_STATUS_SERVICE_TOKEN,
     COVERAGE_GAP_READ_SERVICE_TOKEN,
     STOCK_AT_RISK_READ_SERVICE_TOKEN,
     DESTINATION_TAXONOMY_SERVICE_TOKEN,
     DESTINATION_CATEGORY_REPOSITORY_TOKEN,
+    PRICE_CHANGE_EPISODE_REPOSITORY_TOKEN,
+    PRICE_CHANGE_DETECTION_SERVICE_TOKEN,
+    PRICE_CHANGE_AUTO_APPLIED_LOG_REPOSITORY_TOKEN,
+    PRICE_CHANGE_APPLY_SERVICE_TOKEN,
+    PRICE_CHANGES_SERVICE_TOKEN,
+    DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN,
   ],
 })
 export class ListingsModule {}

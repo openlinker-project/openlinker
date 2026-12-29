@@ -5,6 +5,9 @@
  */
 
 export const ATTRIBUTE_PROJECTION_SERVICE_TOKEN = Symbol('IAttributeProjectionService');
+export const ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN = Symbol(
+  'IAttributeProjectionPreviewService'
+);
 export const OFFER_LINKING_SERVICE_TOKEN = Symbol('OfferLinkingService');
 export const OFFER_MAPPING_SYNC_SERVICE_TOKEN = Symbol('OfferMappingSyncService');
 export const OFFER_MAPPINGS_SERVICE_TOKEN = Symbol('IOfferMappingsService');
@@ -14,6 +17,7 @@ export const BULK_LISTING_BATCH_REPOSITORY_TOKEN = Symbol('BulkListingBatchRepos
 export const BULK_BATCH_ADVANCEMENT_REPOSITORY_TOKEN = Symbol('BulkBatchAdvancementRepositoryPort');
 export const BULK_LISTING_PROGRESS_SERVICE_TOKEN = Symbol('IBulkListingProgressService');
 export const CATEGORY_RESOLUTION_SERVICE_TOKEN = Symbol('ICategoryResolutionService');
+export const BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN = Symbol('IBundleOfferPreviewService');
 export const OFFER_BUILDER_SERVICE_TOKEN = Symbol('IOfferBuilderService');
 export const OFFER_CREATION_EXECUTION_SERVICE_TOKEN = Symbol('IOfferCreationExecutionService');
 export const OFFER_CREATION_ENQUEUE_SERVICE_TOKEN = Symbol('IOfferCreationEnqueueService');
@@ -26,6 +30,7 @@ export const OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN = Symbol(
   'IOfferQuantityAckReconcileService'
 );
 export const OFFER_STATUS_READ_SERVICE_TOKEN = Symbol('IOfferStatusReadService');
+export const OFFER_COMMERCIAL_READ_SERVICE_TOKEN = Symbol('IOfferCommercialReadService');
 export const OFFER_STATUS_SNAPSHOT_REPOSITORY_TOKEN = Symbol('OfferStatusSnapshotRepositoryPort');
 // Channel-side price/quantity snapshot (#2024)
 export const OFFER_COMMERCIAL_SNAPSHOT_REPOSITORY_TOKEN = Symbol(
@@ -59,6 +64,9 @@ export const SHOP_STATUS_SYNC_SERVICE_TOKEN = Symbol('IShopStatusSyncService');
 export const SHOP_PRODUCT_STATUS_SNAPSHOT_REPOSITORY_TOKEN = Symbol(
   'ShopProductStatusSnapshotRepositoryPort',
 );
+// Listings taken off sale after a master deletion (#3962)
+export const LISTING_SALE_HOLD_REPOSITORY_TOKEN = Symbol('ListingSaleHoldRepositoryPort');
+export const LISTING_SALE_STATUS_SERVICE_TOKEN = Symbol('IListingSaleStatusService');
 
 // Shop-side global attribute read (#1835)
 export const SHOP_ATTRIBUTE_READ_SERVICE_TOKEN = Symbol('IShopAttributeReadService');
@@ -83,3 +91,14 @@ export const STALE_OFFER_PAUSE_SERVICE_TOKEN = Symbol('IStaleOfferPauseService')
 export const COVERAGE_GAP_READ_SERVICE_TOKEN = Symbol('ICoverageGapReadService');
 // Needs-attention aggregates — stock at risk (#1983)
 export const STOCK_AT_RISK_READ_SERVICE_TOKEN = Symbol('IStockAtRiskReadService');
+// Recurring price propagation (#3142, ADR-072)
+export const PRICE_CHANGE_EPISODE_REPOSITORY_TOKEN = Symbol('PriceChangeEpisodeRepositoryPort');
+export const PRICE_CHANGE_DETECTION_SERVICE_TOKEN = Symbol('IPriceChangeDetectionService');
+export const PRICE_CHANGE_AUTO_APPLIED_LOG_REPOSITORY_TOKEN = Symbol('PriceChangeAutoAppliedLogRepositoryPort');
+// Price-change apply orchestration (#3144, extracted per #3161 review)
+export const PRICE_CHANGE_APPLY_SERVICE_TOKEN = Symbol('IPriceChangeApplyService');
+export const PRICE_CHANGES_SERVICE_TOKEN = Symbol('IPriceChangesService');
+// Destination currency resolution (#3203)
+export const DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN = Symbol(
+  'IDestinationCurrencyResolutionService'
+);

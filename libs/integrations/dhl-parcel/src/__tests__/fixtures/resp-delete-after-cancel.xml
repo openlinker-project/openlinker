@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns1="https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1"><SOAP-ENV:Body><ns1:deleteShipmentsResponse><deleteShipmentsResult><item><id>90041427052</id><result>true</result><error xsi:nil="true"/></item></deleteShipmentsResult></ns1:deleteShipmentsResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

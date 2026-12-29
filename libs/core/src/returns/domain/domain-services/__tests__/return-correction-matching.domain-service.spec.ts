@@ -8,7 +8,9 @@
  * @module libs/core/src/returns/domain/domain-services/__tests__
  */
 import {
+  classifyReturnCorrectionDelivery,
   classifyReturnCorrectionLines,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   normalizeCorrectionLineName,
 } from '../return-correction-matching.domain-service';
@@ -16,7 +18,10 @@ import type {
   CorrectionReturnLineInput,
   CorrectionSnapshotLine,
 } from '../return-correction-matching.domain-service';
-import { ReturnCorrectionNoMatchReasonValues } from '../../types/return-correction-proposal.types';
+import {
+  ReturnCorrectionDeliveryStatusValues,
+  ReturnCorrectionNoMatchReasonValues,
+} from '../../types/return-correction-proposal.types';
 
 function line(overrides: Partial<CorrectionReturnLineInput> = {}): CorrectionReturnLineInput {
   return {
@@ -26,13 +31,12 @@ function line(overrides: Partial<CorrectionReturnLineInput> = {}): CorrectionRet
     sku: 'W-1',
     quantityDisposed: 1,
     hasUnconfirmedDisposition: false,
+    resolvedOrderLineId: null,
     ...overrides,
   };
 }
 
-function snapshotLine(
-  overrides: Partial<CorrectionSnapshotLine> = {}
-): CorrectionSnapshotLine {
+function snapshotLine(overrides: Partial<CorrectionSnapshotLine> = {}): CorrectionSnapshotLine {
   return { name: 'Widget', quantity: 3, unitPriceGross: 123.45, taxRate: '23', ...overrides };
 }
 
@@ -92,27 +96,185 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
     });
   });
 
-  describe('ambiguous — the whole point of the feature', () => {
+  describe('id-first matching (#3312)', () => {
+    it('should match deterministically by orderLineId when it disagrees with what by-name would pick', () => {
+      // Two identically-named snapshot lines — by-name alone would be
+      // ambiguous. The id resolves to exactly one of them.
+      const [result] = classifyReturnCorrectionLines(
+        [line({ resolvedOrderLineId: 'order-item-2' })],
+        [
+          snapshotLine({ orderLineId: 'order-item-1' }),
+          snapshotLine({ orderLineId: 'order-item-2' }),
+        ]
+      );
+
+      expect(result.status).toBe('matched');
+      expect(result.selectedOriginalLineNumber).toBe(2);
+      expect(result.candidates).toHaveLength(1);
+    });
+
+    it('should never consult the by-name index once the id resolves', () => {
+      // The id-matched line and the by-name-matched line have DIFFERENT
+      // names — if the by-name index were consulted, this would resolve to
+      // 'no-line-by-name' instead of a match.
+      const [result] = classifyReturnCorrectionLines(
+        [line({ name: 'Widget', resolvedOrderLineId: 'order-item-1' })],
+        [snapshotLine({ name: 'Completely Different Name', orderLineId: 'order-item-1' })]
+      );
+
+      expect(result.status).toBe('matched');
+      expect(result.selectedOriginalLineNumber).toBe(1);
+    });
+
+    it('should report quantity-exceeds-invoiced via the id path exactly as the by-name path does', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line({ quantityDisposed: 4, resolvedOrderLineId: 'order-item-1' })],
+        [snapshotLine({ quantity: 3, orderLineId: 'order-item-1' })]
+      );
+
+      expect(result.status).toBe('no-match');
+      expect(result.noMatchReason).toBe('quantity-exceeds-invoiced');
+    });
+
+    it('should treat document lines sharing one orderLineId as one logical line and credit the 1-unit remainder part first (E-45 split)', () => {
+      const results = classifyReturnCorrectionLines(
+        [line({ resolvedOrderLineId: 'order-item-1', quantityDisposed: 2 })],
+        [
+          snapshotLine({ quantity: 2, orderLineId: 'order-item-1' }),
+          snapshotLine({ quantity: 1, unitPriceGross: 56.93, orderLineId: 'order-item-1' }),
+        ]
+      );
+
+      expect(
+        results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])
+      ).toEqual([
+        [2, 1, 0],
+        [1, 1, 1],
+      ]);
+      expect(results.every((r) => r.status === 'matched' && r.returnLineId === 'line-1')).toBe(
+        true
+      );
+    });
+
+    it('should match by name across split parts sharing one orderLineId and credit the remainder part first when the return has no resolved id (E-45 split, by name)', () => {
+      const results = classifyReturnCorrectionLines(
+        [line({ resolvedOrderLineId: null, quantityDisposed: 2 })],
+        [
+          snapshotLine({ quantity: 2, orderLineId: 'order-item-1' }),
+          snapshotLine({ quantity: 1, orderLineId: 'order-item-1' }),
+        ]
+      );
+
+      expect(
+        results.map((r) => [r.selectedOriginalLineNumber, r.quantityDisposed, r.newQuantity])
+      ).toEqual([
+        [2, 1, 0],
+        [1, 1, 1],
+      ]);
+    });
+
+    it('should stay ambiguous by name when same-name candidates carry different orderLineIds (E-45 split, by name)', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line()],
+        [
+          snapshotLine({ orderLineId: 'order-item-1' }),
+          snapshotLine({ orderLineId: 'order-item-2' }),
+        ]
+      );
+
+      expect(result.noMatchReason).toBe('ambiguous-invoice-line');
+    });
+
+    it('should report quantity-exceeds-invoiced when the split parts together invoiced fewer units than returned (E-45 split)', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line({ resolvedOrderLineId: 'order-item-1', quantityDisposed: 4 })],
+        [
+          snapshotLine({ quantity: 2, orderLineId: 'order-item-1' }),
+          snapshotLine({ quantity: 1, orderLineId: 'order-item-1' }),
+        ]
+      );
+
+      expect(result.noMatchReason).toBe('quantity-exceeds-invoiced');
+    });
+
+    it('should fall through to by-name matching when resolvedOrderLineId matches no snapshot line', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line({ name: 'Widget', resolvedOrderLineId: 'order-item-does-not-exist' })],
+        [snapshotLine({ name: 'Widget' })]
+      );
+
+      expect(result.status).toBe('matched');
+      expect(result.selectedOriginalLineNumber).toBe(1);
+    });
+
+    it('should fall through to by-name matching for a pre-#3312 snapshot (every orderLineId undefined) — byte-identical to resolvedOrderLineId: null', () => {
+      const withId = classifyReturnCorrectionLines(
+        [line({ name: 'Widget', resolvedOrderLineId: 'order-item-1' })],
+        [snapshotLine({ name: 'Widget' })]
+      );
+      const withoutId = classifyReturnCorrectionLines(
+        [line({ name: 'Widget', resolvedOrderLineId: null })],
+        [snapshotLine({ name: 'Widget' })]
+      );
+
+      expect(withId).toEqual(withoutId);
+    });
+
+    it('should fall through to by-name matching when resolvedOrderLineId is null (routine, not only historical)', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line({ name: 'Widget', resolvedOrderLineId: null })],
+        [snapshotLine({ name: 'Widget', orderLineId: 'order-item-1' })]
+      );
+
+      expect(result.status).toBe('matched');
+    });
+
+    it('should still exit at disposition-not-confirmed ahead of the id lookup', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [
+          line({
+            hasUnconfirmedDisposition: true,
+            resolvedOrderLineId: 'order-item-1',
+          }),
+        ],
+        [snapshotLine({ orderLineId: 'order-item-1' })]
+      );
+
+      expect(result.status).toBe('no-match');
+      expect(result.noMatchReason).toBe('disposition-not-confirmed');
+    });
+
+    it('should still exit at no-line-name ahead of the id lookup', () => {
+      const [result] = classifyReturnCorrectionLines(
+        [line({ name: null, resolvedOrderLineId: 'order-item-1' })],
+        [snapshotLine({ orderLineId: 'order-item-1' })]
+      );
+
+      expect(result.status).toBe('no-match');
+      expect(result.noMatchReason).toBe('no-line-name');
+    });
+  });
+
+  describe('ambiguous-invoice-line — the residual case (#3312, formerly status: ambiguous)', () => {
     it('should list EVERY candidate and select none when one order repeats the same offer', () => {
       const [result] = classifyReturnCorrectionLines(
         [line()],
         [snapshotLine(), snapshotLine({ name: 'Other' }), snapshotLine()]
       );
 
-      expect(result.status).toBe('ambiguous');
+      expect(result.status).toBe('no-match');
+      expect(result.noMatchReason).toBe('ambiguous-invoice-line');
       expect(result.candidates.map((c) => c.originalLineNumber)).toEqual([1, 3]);
       expect(result.selectedOriginalLineNumber).toBeNull();
       expect(result.newQuantity).toBeNull();
     });
 
-    it('should stay ambiguous even when every candidate would credit the same amount', () => {
-      const [result] = classifyReturnCorrectionLines(
-        [line()],
-        [snapshotLine(), snapshotLine()]
-      );
+    it('should stay unresolved even when every candidate would credit the same amount', () => {
+      const [result] = classifyReturnCorrectionLines([line()], [snapshotLine(), snapshotLine()]);
 
       // Reporting the coincidence is allowed; acting on it is not.
-      expect(result.status).toBe('ambiguous');
+      expect(result.status).toBe('no-match');
+      expect(result.noMatchReason).toBe('ambiguous-invoice-line');
       expect(result.candidatesPriceOrRateDiffer).toBe(false);
       expect(result.selectedOriginalLineNumber).toBeNull();
     });
@@ -222,10 +384,7 @@ describe('classifyReturnCorrectionLines (#2374)', () => {
     });
 
     it('should carry the unit through only when the snapshot declared one', () => {
-      const [withUnit] = classifyReturnCorrectionLines(
-        [line()],
-        [snapshotLine({ unit: 'szt' })]
-      );
+      const [withUnit] = classifyReturnCorrectionLines([line()], [snapshotLine({ unit: 'szt' })]);
       const [withoutUnit] = classifyReturnCorrectionLines([line()], [snapshotLine()]);
 
       expect(withUnit.candidates[0].unit).toBe('szt');
@@ -282,4 +441,132 @@ describe('describeCorrectionNoMatchReason (#2374)', () => {
       expect(copy.toLowerCase()).not.toMatch(/ksef|nip|faktura|vat|kor/);
     }
   );
+});
+
+describe('classifyReturnCorrectionLines - a set presented as its components', () => {
+  // Set line `set` of 2 units: component a (2 per set) at 23, component b (1 per set) at 8.
+  const componentLines = (): CorrectionSnapshotLine[] => [
+    snapshotLine({
+      name: 'Soap',
+      quantity: 4,
+      taxRate: '23',
+      orderLineId: 'set~c:a',
+      bundleSetQuantity: 2,
+    }),
+    snapshotLine({
+      name: 'Book',
+      quantity: 2,
+      taxRate: '8',
+      orderLineId: 'set~c:b',
+      bundleSetQuantity: 2,
+    }),
+  ];
+
+  it('should credit EVERY component line when a whole set comes back', () => {
+    const results = classifyReturnCorrectionLines(
+      [line({ name: 'Gift set', quantityDisposed: 1, resolvedOrderLineId: 'set' })],
+      componentLines()
+    );
+
+    expect(
+      results.map((r) => [r.componentVariantId, r.selectedOriginalLineNumber, r.newQuantity])
+    ).toEqual([
+      ['a', 1, 2],
+      ['b', 2, 1],
+    ]);
+    expect(results.every((r) => r.status === 'matched')).toBe(true);
+  });
+
+  it('should credit only the returned component line for a component returned on its own', () => {
+    const results = classifyReturnCorrectionLines(
+      [
+        line({
+          name: 'Gift set',
+          quantityDisposed: 0,
+          resolvedOrderLineId: 'set',
+          partialComponents: [{ variantId: 'b', bundleUnits: 1 }],
+        }),
+      ],
+      componentLines()
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      componentVariantId: 'b',
+      selectedOriginalLineNumber: 2,
+      newQuantity: 1,
+      status: 'matched',
+    });
+  });
+
+  it('should not guess when a component line does not say how many set units it covers', () => {
+    const [result] = classifyReturnCorrectionLines(
+      [line({ name: 'Gift set', quantityDisposed: 1, resolvedOrderLineId: 'set' })],
+      [snapshotLine({ name: 'Soap', quantity: 4, orderLineId: 'set~c:a' })]
+    );
+
+    expect(result.status).toBe('no-match');
+    expect(result.noMatchReason).toBe('ambiguous-invoice-line');
+  });
+});
+
+describe('classifyReturnCorrectionDelivery (#3290)', () => {
+  const product = (name: string): CorrectionSnapshotLine => ({
+    name,
+    quantity: 2,
+    unitPriceGross: 50,
+    taxRate: '23',
+    lineKind: 'product',
+  });
+  const delivery = (
+    quantity: number,
+    unitPriceGross: number,
+    taxRate = '23'
+  ): CorrectionSnapshotLine => ({
+    name: 'Dostawa',
+    quantity,
+    unitPriceGross,
+    taxRate,
+    lineKind: 'delivery',
+  });
+
+  it('should offer every paid delivery line when a mixed-rate basket split it', () => {
+    const result = classifyReturnCorrectionDelivery([
+      product('Kubek'),
+      delivery(1, 9.2),
+      delivery(1, 3.1, '8'),
+    ]);
+    expect(result.status).toBe('creditable');
+    expect(result.candidates.map((c) => c.originalLineNumber)).toEqual([2, 3]);
+  });
+
+  it('should refuse to guess on a snapshot issued before lines were marked, even with a line named like delivery', () => {
+    const unmarked = [
+      { name: 'Kubek', quantity: 1, unitPriceGross: 10, taxRate: '23' },
+      { name: 'Shipping', quantity: 1, unitPriceGross: 9, taxRate: '23' },
+    ];
+    expect(classifyReturnCorrectionDelivery(unmarked)).toEqual({
+      status: 'unidentifiable',
+      candidates: [],
+    });
+  });
+
+  it('should report no delivery when the invoice printed free delivery or none at all', () => {
+    expect(classifyReturnCorrectionDelivery([product('Kubek'), delivery(1, 0)]).status).toBe(
+      'no-delivery'
+    );
+    expect(classifyReturnCorrectionDelivery([product('Kubek')]).status).toBe('no-delivery');
+  });
+
+  it('should report a delivery an earlier correction brought to zero as already credited', () => {
+    expect(classifyReturnCorrectionDelivery([product('Kubek'), delivery(0, 9.2)]).status).toBe(
+      'already-credited'
+    );
+  });
+
+  it('should describe every status', () => {
+    for (const status of ReturnCorrectionDeliveryStatusValues) {
+      expect(describeCorrectionDeliveryStatus(status).length).toBeGreaterThan(0);
+    }
+  });
 });

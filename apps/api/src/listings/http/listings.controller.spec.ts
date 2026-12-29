@@ -33,6 +33,9 @@ import {
   IdentifierMapping,
 } from '@openlinker/core/identifier-mapping';
 import {
+  ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN,
+  BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN,
+  MasterCatalogConnectionNotConfiguredException,
   CATEGORY_RESOLUTION_SERVICE_TOKEN,
   OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
   OFFER_CREATION_RECORD_REPOSITORY_TOKEN,
@@ -52,6 +55,7 @@ import type {
   IOfferStatusReadService,
   IOfferStatusSyncService,
   IPublishedVariantsService,
+  IAttributeProjectionPreviewService,
   ISellerPoliciesService,
   IResponsibleProducerService,
   IDeliveryPriceListService,
@@ -83,6 +87,8 @@ describe('ListingsController', () => {
   let productVariantRepository: jest.Mocked<ProductVariantRepositoryPort>;
   let categoryResolution: jest.Mocked<ICategoryResolutionService>;
   let offerStatusRead: jest.Mocked<IOfferStatusReadService>;
+  let attributeProjectionPreview: jest.Mocked<IAttributeProjectionPreviewService>;
+  let bundleOfferPreview: { preview: jest.Mock };
   let offerStatusSync: jest.Mocked<Pick<IOfferStatusSyncService, 'refreshOne'>>;
   let publishedVariants: jest.Mocked<IPublishedVariantsService>;
 
@@ -149,9 +155,15 @@ describe('ListingsController', () => {
     repository = {
       findById: jest.fn(),
       findMany: jest.fn(),
+      findManyRows: jest.fn(),
+      countMany: jest.fn(),
       findMappingPage: jest.fn(),
       countByLifecycle: jest.fn().mockResolvedValue(emptyOfferLifecycleCounts()),
+      countAttention: jest
+        .fn()
+        .mockResolvedValue({ sellingDeletedProduct: 0, shopBlocked: 0, shopBlockedByConnection: [] }),
       countByConnectionAndVariants: jest.fn().mockResolvedValue(new Map<string, number>()),
+      findDeadFailedCreationOfferIds: jest.fn().mockResolvedValue([]),
       countListedVariantsByProducts: jest.fn().mockResolvedValue([]),
       findStaleMappedVariants: jest.fn().mockResolvedValue([]),
       findRecentlyListedVariantIds: jest.fn().mockResolvedValue([]),
@@ -165,6 +177,7 @@ describe('ListingsController', () => {
       updateStatus: jest.fn(),
       updateExternalOfferId: jest.fn(),
       updateExternalIdAndStatus: jest.fn(),
+      markFailedIfPending: jest.fn(),
       findByBulkBatchId: jest.fn(),
       updateClassificationReport: jest.fn(),
       resetForRetry: jest.fn(),
@@ -188,6 +201,9 @@ describe('ListingsController', () => {
     } as unknown as jest.Mocked<IIntegrationsService>;
     productVariantRepository = {
       findById: jest.fn().mockResolvedValue(null),
+      setPackingSteps: jest.fn(),
+      getPackingSteps: jest.fn(),
+      findPackingStepsForVariants: jest.fn(),
       findByProductId: jest.fn(),
       findByProductIds: jest.fn(),
       countByProductIds: jest.fn().mockResolvedValue(new Map<string, number>()),
@@ -199,10 +215,17 @@ describe('ListingsController', () => {
       upsert: jest.fn(),
       upsertMany: jest.fn(),
       findMany: jest.fn(),
+      findManyRows: jest.fn(),
+      countMany: jest.fn(),
       markStaleExceptVariants: jest.fn(),
+      clearPriceBasisPending: jest.fn(),
     recordTaxRate: jest.fn(),
     findTaxRate: jest.fn(),
     clearTaxRate: jest.fn(),
+    recordPhysicalDimensions: jest.fn(),
+    fillPhysicalDimensionsIfAbsent: jest.fn(),
+    recordCost: jest.fn(),
+    fillCostIfAbsent: jest.fn(),
     };
     categoryResolution = {
       resolveCategory: jest.fn(),
@@ -219,6 +242,8 @@ describe('ListingsController', () => {
     publishedVariants = {
       getPublishedVariantIds: jest.fn(),
     };
+    attributeProjectionPreview = { preview: jest.fn() };
+    bundleOfferPreview = { preview: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ListingsController],
@@ -236,6 +261,11 @@ describe('ListingsController', () => {
         { provide: OFFER_STATUS_READ_SERVICE_TOKEN, useValue: offerStatusRead },
         { provide: OFFER_STATUS_SYNC_SERVICE_TOKEN, useValue: offerStatusSync },
         { provide: PUBLISHED_VARIANTS_SERVICE_TOKEN, useValue: publishedVariants },
+        { provide: BUNDLE_OFFER_PREVIEW_SERVICE_TOKEN, useValue: bundleOfferPreview },
+        {
+          provide: ATTRIBUTE_PROJECTION_PREVIEW_SERVICE_TOKEN,
+          useValue: attributeProjectionPreview,
+        },
       ],
     }).compile();
 
@@ -319,9 +349,14 @@ describe('ListingsController', () => {
       // thread 3) - the counts aggregate is now OFF by default, since three
       // other callers (product drawer, nav badge probe) share this endpoint
       // and never render a tab bar to pay the second full scan for.
+      //
+      // They mock `findManyRows`, not `findMany` (#2944). This branch reads
+      // the page ALONE and derives `total` from the buckets, so there is no
+      // longer a `skipTotal` option and no `total: -1` sentinel for a caller
+      // to forget to substitute.
 
       it('should carry a per-bucket count alongside the page', async () => {
-        repository.findMany.mockResolvedValue({ items: [], total: -1 });
+        repository.findManyRows.mockResolvedValue([]);
         repository.countByLifecycle.mockResolvedValue({
           Active: 4,
           Invalid: 1,
@@ -339,6 +374,57 @@ describe('ListingsController', () => {
           Ended: 0,
           Unsynced: 90,
         });
+      });
+
+      it('should carry the needs-a-look counts beside the buckets (#4045)', async () => {
+        repository.findManyRows.mockResolvedValue([]);
+        repository.countAttention.mockResolvedValue({
+          sellingDeletedProduct: 2,
+          shopBlocked: 3,
+          shopBlockedByConnection: [
+            { connectionId: 'conn-1', count: 3, problems: [{ code: 'shopKyc', message: 'Verify the shop.' }] },
+          ],
+        });
+
+        const result = await controller.listOfferMappings({
+          includeLifecycleCounts: true,
+          lifecycle: 'Active',
+          shopBlocked: true,
+        });
+
+        expect(result.attentionCounts).toEqual({
+          sellingDeletedProduct: 2,
+          shopBlocked: 3,
+          shopBlockedByConnection: [
+            { connectionId: 'conn-1', count: 3, problems: [{ code: 'shopKyc', message: 'Verify the shop.' }] },
+          ],
+        });
+        // Counted like the tabs: membership filters yes, the selected tab no.
+        expect(repository.countAttention).toHaveBeenCalledWith(
+          expect.not.objectContaining({ lifecycle: expect.anything() }),
+        );
+        expect(repository.countAttention).toHaveBeenCalledWith(expect.objectContaining({ shopBlocked: true }));
+      });
+
+      it('should answer the needs-a-look counts from the count route too (#4045)', async () => {
+        const result = await controller.countOfferMappings({ includeLifecycleCounts: true });
+
+        expect(result.attentionCounts).toEqual({
+          sellingDeletedProduct: 0,
+          shopBlocked: 0,
+          shopBlockedByConnection: [],
+        });
+      });
+
+      it('should forward the two attention filters to the page (#4045)', async () => {
+        repository.findManyRows.mockResolvedValue([]);
+
+        await controller.listOfferMappings({ staleSignal: 'selling', shopBlocked: true, withTotal: false });
+
+        expect(repository.findManyRows).toHaveBeenCalledWith(
+          expect.objectContaining({ staleSignal: 'selling', shopBlocked: true }),
+          { limit: 20, offset: 0 },
+        );
       });
 
       it('should not compute lifecycleCounts, or ask findMany to skip its own total, when not requested', async () => {
@@ -362,7 +448,7 @@ describe('ListingsController', () => {
       // `apps/api/test/integration/listings/offer-lifecycle-counts.int-spec.ts`.
 
       it('should apply the same search and connection filters to the counts as to the list', async () => {
-        repository.findMany.mockResolvedValue({ items: [], total: -1 });
+        repository.findManyRows.mockResolvedValue([]);
 
         await controller.listOfferMappings({
           connectionId: 'conn-1',
@@ -378,7 +464,7 @@ describe('ListingsController', () => {
       });
 
       it('should narrow only the list by the selected tab, never the counts', async () => {
-        repository.findMany.mockResolvedValue({ items: [], total: -1 });
+        repository.findManyRows.mockResolvedValue([]);
         repository.countByLifecycle.mockResolvedValue({
           ...emptyOfferLifecycleCounts(),
           Ended: 300,
@@ -390,13 +476,14 @@ describe('ListingsController', () => {
           includeLifecycleCounts: true,
         });
 
-        // The third arg tells `findMany` to skip its own now-redundant
-        // `getCount()` - `total` is derived from `countByLifecycle` instead.
-        expect(repository.findMany).toHaveBeenCalledWith(
+        // `findManyRows`, not `findMany` (#2944): this branch reads the page
+        // alone and derives `total` from `countByLifecycle`, so there is no
+        // now-redundant `getCount()` to opt out of and no third argument.
+        expect(repository.findManyRows).toHaveBeenCalledWith(
           expect.objectContaining({ lifecycle: 'Ended' }),
-          { limit: 20, offset: 0 },
-          { skipTotal: true }
+          { limit: 20, offset: 0 }
         );
+        expect(repository.findMany).not.toHaveBeenCalled();
         // Forwarding it here would zero every other tab the moment one is clicked.
         expect(repository.countByLifecycle).toHaveBeenCalledWith(
           expect.not.objectContaining({ lifecycle: expect.anything() as unknown })
@@ -404,7 +491,7 @@ describe('ListingsController', () => {
       });
 
       it('should report the selected bucket size as total so paging inside a tab works', async () => {
-        repository.findMany.mockResolvedValue({ items: [], total: -1 });
+        repository.findManyRows.mockResolvedValue([]);
         repository.countByLifecycle.mockResolvedValue({
           ...emptyOfferLifecycleCounts(),
           Ended: 300,
@@ -422,7 +509,7 @@ describe('ListingsController', () => {
       });
 
       it('should report the sum across every bucket as total when no tab is selected', async () => {
-        repository.findMany.mockResolvedValue({ items: [], total: -1 });
+        repository.findManyRows.mockResolvedValue([]);
         repository.countByLifecycle.mockResolvedValue({
           Active: 4,
           Invalid: 1,
@@ -438,10 +525,10 @@ describe('ListingsController', () => {
 
       it('should issue the list and the counts concurrently rather than back to back', async () => {
         let listSettled = false;
-        repository.findMany.mockImplementation(async () => {
+        repository.findManyRows.mockImplementation(async () => {
           await Promise.resolve();
           listSettled = true;
-          return { items: [], total: -1 };
+          return [];
         });
         repository.countByLifecycle.mockImplementation(() => {
           // Reached before the list resolved: the two are not chained.
@@ -1050,13 +1137,30 @@ describe('ListingsController', () => {
       );
     });
 
-    it('propagates upstream errors that are not CategoryNotFoundException', async () => {
+    it('names the missing category by code, category and connection (#3865)', async () => {
+      const fetch = jest.fn().mockRejectedValue(new CategoryNotFoundException('999999', 'allegro'));
+      integrationsService.getCapabilityAdapter.mockResolvedValue(makeAdapter(true, fetch));
+
+      await expect(controller.getCategoryParameters('conn-1', '999999')).rejects.toMatchObject({
+        response: {
+          statusCode: 404,
+          code: 'MARKETPLACE_CATEGORY_NOT_FOUND',
+          params: { categoryId: '999999', connectionId: 'conn-1' },
+        },
+      });
+    });
+
+    it('should answer 502 with a code when the marketplace fails to give the parameters', async () => {
       const fetch = jest.fn().mockRejectedValue(new Error('upstream-503'));
       integrationsService.getCapabilityAdapter.mockResolvedValue(makeAdapter(true, fetch));
 
-      await expect(controller.getCategoryParameters('conn-1', '257933')).rejects.toThrow(
-        'upstream-503'
-      );
+      await expect(controller.getCategoryParameters('conn-1', '257933')).rejects.toMatchObject({
+        response: {
+          statusCode: 502,
+          code: 'MARKETPLACE_CATEGORY_PARAMETERS_UNAVAILABLE',
+          params: { categoryId: '257933', connectionId: 'conn-1' },
+        },
+      });
     });
   });
 
@@ -1203,6 +1307,91 @@ describe('ListingsController', () => {
     });
   });
 
+  describe('previewAttributeProjection (#3995)', () => {
+    it('should pass items through and return entries keyed by variantId in input order', async () => {
+      attributeProjectionPreview.preview.mockResolvedValue({
+        entries: [
+          {
+            internalVariantId: 'v1',
+            categoryId: 'cat-1',
+            status: 'ok',
+            parameters: [{ id: 'p1', valuesIds: ['d1'], section: 'product' }],
+            unresolvedRequired: [],
+            restrictionIssues: [],
+            origins: [],
+          },
+          { internalVariantId: 'v2', categoryId: 'cat-1', status: 'failed', reason: 'variant-not-found' },
+        ],
+      });
+
+      const result = await controller.previewAttributeProjection('conn-1', {
+        items: [
+          { variantId: 'v1', categoryId: 'cat-1', ean: '5901234123457' },
+          { variantId: 'v2', categoryId: 'cat-1' },
+        ],
+      });
+
+      expect(attributeProjectionPreview.preview).toHaveBeenCalledWith({
+        connectionId: 'conn-1',
+        items: [
+          { internalVariantId: 'v1', categoryId: 'cat-1', ean: '5901234123457' },
+          { internalVariantId: 'v2', categoryId: 'cat-1' },
+        ],
+      });
+      expect(result.entries.map((e) => [e.variantId, e.status])).toEqual([
+        ['v1', 'ok'],
+        ['v2', 'failed'],
+      ]);
+      expect(result.entries[0]).not.toHaveProperty('internalVariantId');
+    });
+
+    it('should answer 422 when the connection has no master catalogue', async () => {
+      attributeProjectionPreview.preview.mockRejectedValue(
+        new MasterCatalogConnectionNotConfiguredException('conn-1')
+      );
+
+      await expect(
+        controller.previewAttributeProjection('conn-1', {
+          items: [{ variantId: 'v1', categoryId: 'cat-1' }],
+        })
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+  });
+
+  describe('previewBundleOffers (#3520)', () => {
+    it('should pass items through and key entries by variantId', async () => {
+      bundleOfferPreview.preview.mockResolvedValue({
+        entries: [
+          { internalVariantId: 'b1', status: 'not-a-bundle' },
+          { internalVariantId: 'b2', status: 'failed', reason: 'preview-failed' },
+        ],
+      });
+
+      const result = await controller.previewBundleOffers('conn-1', {
+        items: [{ variantId: 'b1', categoryId: 'cat-1' }, { variantId: 'b2' }],
+      });
+
+      expect(bundleOfferPreview.preview).toHaveBeenCalledWith({
+        connectionId: 'conn-1',
+        items: [{ internalVariantId: 'b1', categoryId: 'cat-1' }, { internalVariantId: 'b2' }],
+      });
+      expect(result.entries.map((e) => [e.variantId, e.status])).toEqual([
+        ['b1', 'not-a-bundle'],
+        ['b2', 'failed'],
+      ]);
+      expect(result.entries[0]).not.toHaveProperty('internalVariantId');
+    });
+
+    it('should answer 422 when the connection has no master catalogue', async () => {
+      bundleOfferPreview.preview.mockRejectedValue(
+        new MasterCatalogConnectionNotConfiguredException('conn-1')
+      );
+      await expect(
+        controller.previewBundleOffers('conn-1', { items: [{ variantId: 'b1' }] })
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+  });
+
   describe('resolveCategoriesBatch (#795)', () => {
     it('maps null EANs through and converts the service Map to a results record', async () => {
       const serviceResult = new Map<string, EanMatchResult>([
@@ -1275,7 +1464,24 @@ describe('ListingsController', () => {
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
+    it('sends PROVIDER_CAPABILITY_UNSUPPORTED naming the missing capability (#3865)', async () => {
+      categoryResolution.resolveCategoriesBatch.mockRejectedValue(
+        new AdapterCapabilityNotSupportedException('conn-1', 'EanCategoryMatcher')
+      );
+
+      await expect(
+        controller.resolveCategoriesBatch('conn-1', { items: [{ variantId: 'v1', ean: '590' }] })
+      ).rejects.toMatchObject({
+        response: {
+          statusCode: 422,
+          code: 'PROVIDER_CAPABILITY_UNSUPPORTED',
+          params: { capability: 'EanCategoryMatcher', connectionId: 'conn-1' },
+        },
+      });
+    });
+
     it('propagates non-capability errors (e.g. connection not found) untouched', async () => {
+
       categoryResolution.resolveCategoriesBatch.mockRejectedValue(
         new ConnectionNotFoundException('conn-missing')
       );
@@ -1287,7 +1493,6 @@ describe('ListingsController', () => {
       ).rejects.toBeInstanceOf(ConnectionNotFoundException);
     });
   });
-
 
   // ─── NDJSON category-resolution stream (#2209, epic #2205) ──────────────────
   //
@@ -1399,7 +1604,8 @@ describe('ListingsController', () => {
           kind: 'done',
           resolvedCount: 1,
           unresolvedCount: 1,
-          completion: 'complete', catalogueLookupPerformed: true
+          completion: 'complete',
+          catalogueLookupPerformed: true,
         })
       );
       const res = makeRes();
@@ -1514,7 +1720,8 @@ describe('ListingsController', () => {
         kind: 'done',
         resolvedCount: 1,
         unresolvedCount: 0,
-        completion: 'failed', catalogueLookupPerformed: true
+        completion: 'failed',
+        catalogueLookupPerformed: true,
       });
       expect(res.writableEnded).toBe(true);
     });
@@ -1538,7 +1745,8 @@ describe('ListingsController', () => {
         kind: 'done',
         resolvedCount: 1,
         unresolvedCount: 1,
-        completion: 'failed', catalogueLookupPerformed: true
+        completion: 'failed',
+        catalogueLookupPerformed: true,
       });
     });
 
@@ -1570,7 +1778,8 @@ describe('ListingsController', () => {
         kind: 'done',
         resolvedCount: 1,
         unresolvedCount: 0,
-        completion: 'complete', catalogueLookupPerformed: true
+        completion: 'complete',
+        catalogueLookupPerformed: true,
       });
       expect(jest.getTimerCount()).toBe(0);
     });
@@ -1625,7 +1834,8 @@ describe('ListingsController', () => {
         kind: 'done',
         resolvedCount: 1,
         unresolvedCount: 0,
-        completion: 'aborted', catalogueLookupPerformed: true
+        completion: 'aborted',
+        catalogueLookupPerformed: true,
       });
       // The close listener is detached, so a reused socket cannot abort a later
       // request through this handler's controller.
@@ -1721,7 +1931,8 @@ describe('ListingsController', () => {
           kind: 'done',
           resolvedCount: 0,
           unresolvedCount: 0,
-          completion: 'complete', catalogueLookupPerformed: true
+          completion: 'complete',
+          catalogueLookupPerformed: true,
         })();
       });
       const res = makeRes();
@@ -2016,9 +2227,159 @@ describe('ListingsController', () => {
     it('throws 404 when live status is unavailable', async () => {
       offerStatusSync.refreshOne.mockResolvedValue(null);
 
-      await expect(controller.refreshOfferStatus('conn-1', '7781896308', body)).rejects.toBeInstanceOf(
-        NotFoundException
-      );
+      await expect(
+        controller.refreshOfferStatus('conn-1', '7781896308', body)
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+  describe('the two-stage read (#2944)', () => {
+    const BUCKETS = { Active: 4, Invalid: 1, Draft: 2, Ended: 0, Unsynced: 90 };
+
+    it('reads the page ALONE and omits total when withTotal=false', async () => {
+      repository.findManyRows.mockResolvedValue([mockListItem]);
+
+      const result = await controller.listOfferMappings({
+        withTotal: false,
+        limit: 5,
+        offset: 40,
+      });
+
+      expect(repository.findManyRows).toHaveBeenCalledTimes(1);
+      // The page WINDOW too - see the orders sibling (#2957 review round 6, I5).
+      expect(repository.findManyRows.mock.calls[0][1]).toStrictEqual({ limit: 5, offset: 40 });
+      expect(repository.findMany).not.toHaveBeenCalled();
+      expect(repository.countByLifecycle).not.toHaveBeenCalled();
+      // `in`, not truthiness: `total: 0` passes the latter and is the exact
+      // failure the omission exists to prevent.
+      expect('total' in result).toBe(false);
+    });
+
+    it('windows the buckets branch at the offset it was given', async () => {
+      // The `includeLifecycleCounts` arm is a SECOND rows-only read, rewritten
+      // by this change from `findMany(..., {skipTotal:true})` to
+      // `findManyRows(filters, {limit, offset})` - and it carried no window
+      // assertion at all, so `offset` -> `0` passed all 102 tests (#2957 review
+      // round 7, I3). That is page 2 showing page 1's rows beneath a correct
+      // tab bar, indefinitely.
+      repository.findManyRows.mockResolvedValue([]);
+
+      await controller.listOfferMappings({
+        includeLifecycleCounts: true,
+        limit: 5,
+        offset: 40,
+      });
+
+      expect(repository.findManyRows.mock.calls[0][1]).toStrictEqual({ limit: 5, offset: 40 });
+    });
+
+    it('DECLINES includeLifecycleCounts under withTotal=false, as the route description says', async () => {
+      // Both aggregates moved to `/listings/count`. Answering one of them here
+      // would put the second full scan back on the rows-only path.
+      repository.findManyRows.mockResolvedValue([]);
+
+      const result = await controller.listOfferMappings({
+        withTotal: false,
+        includeLifecycleCounts: true,
+      });
+
+      expect(repository.countByLifecycle).not.toHaveBeenCalled();
+      expect(result.lifecycleCounts).toBeUndefined();
+      expect('total' in result).toBe(false);
+    });
+
+    it('counts a SELECTED tab through the buckets, exactly as the list route does', async () => {
+      // `deriveTotal` is shared by both routes on purpose. If the count route
+      // derived its own answer, a tab's size could differ between the pager and
+      // the tab badge for the same filters, one request apart.
+      repository.findManyRows.mockResolvedValue([]);
+      repository.countByLifecycle.mockResolvedValue(BUCKETS);
+
+      const listed = await controller.listOfferMappings({
+        lifecycle: 'Draft',
+        includeLifecycleCounts: true,
+      });
+      const counted = await controller.countOfferMappings({
+        lifecycle: 'Draft',
+        includeLifecycleCounts: true,
+      });
+
+      expect(listed.total).toBe(2);
+      expect(counted.total).toBe(2);
+      expect(counted.lifecycleCounts).toEqual(BUCKETS);
+      // The buckets are never narrowed by the selected tab - #2029's rule.
+      expect(repository.countByLifecycle).toHaveBeenLastCalledWith({
+        connectionId: undefined,
+        internalId: undefined,
+        search: undefined,
+      });
+    });
+
+    it('maps the DTO to filters with ONE function, so list and count cannot drift', async () => {
+      // The assertion `orders` and `products` already had, and `listings` did
+      // not (#2957 review round 4, I2) - this controller wrote its filter
+      // literal FOUR times across two handlers, so a fifth membership filter
+      // added to the list would have been silently dropped from the count.
+      repository.findManyRows.mockResolvedValue([]);
+      repository.countMany.mockResolvedValue(9);
+      const query = {
+        connectionId: 'conn-1',
+        internalId: 'ol_variant_1',
+        search: 'terra',
+        lifecycle: 'Draft' as const,
+        staleSignal: 'selling' as const,
+        shopBlocked: true,
+      };
+
+      await controller.listOfferMappings({ ...query, withTotal: false, limit: 20, offset: 0 });
+      await controller.countOfferMappings({ ...query });
+
+      const [listFilters] = repository.findManyRows.mock.calls[0];
+      const [countFilters] = repository.countMany.mock.calls[0];
+      expect(countFilters).toEqual(listFilters);
+      // `toStrictEqual`, not `toEqual` (#2957 review round 5, I3). `toEqual`
+      // treats a received key holding `undefined` as absent, so a new filter
+      // read from an unset query field would produce `{..., newFilter:
+      // undefined}` and satisfy a literal that omits it - which is the exact
+      // scenario this assertion is written for, and the likely one, since
+      // whoever adds a filter is unlikely to also extend the query above.
+      // `toStrictEqual` fails on that extra key, which is the property claimed.
+      //
+      // `lifecycle` is set rather than left undefined for the same reason: with
+      // it undefined, deleting `lifecycle: query.lifecycle` from the mapper
+      // passed both assertions.
+      expect(countFilters).toStrictEqual({
+        connectionId: 'conn-1',
+        internalId: 'ol_variant_1',
+        search: 'terra',
+        lifecycle: 'Draft',
+        staleSignal: 'selling',
+        shopBlocked: true,
+      });
+    });
+
+    it('sums the buckets when NO tab is selected', async () => {
+      repository.countByLifecycle.mockResolvedValue(BUCKETS);
+
+      const counted = await controller.countOfferMappings({ includeLifecycleCounts: true });
+
+      expect(counted.total).toBe(97);
+    });
+
+    it('asks countMany, not the buckets, when the buckets were not requested', async () => {
+      // The cheaper path: one narrowed count instead of five bucket counts, for
+      // a caller that renders no tab bar.
+      repository.countMany.mockResolvedValue(11);
+
+      const counted = await controller.countOfferMappings({ lifecycle: 'Active', search: 'terra' });
+
+      expect(counted).toEqual({ total: 11 });
+      expect(repository.countMany).toHaveBeenCalledWith({
+        connectionId: undefined,
+        internalId: undefined,
+        search: 'terra',
+        lifecycle: 'Active',
+      });
+      expect(repository.countByLifecycle).not.toHaveBeenCalled();
     });
   });
 });

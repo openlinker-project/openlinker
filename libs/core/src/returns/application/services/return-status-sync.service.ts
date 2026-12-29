@@ -51,8 +51,14 @@ import { isReturnSourceReader } from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
 import type { ReturnSourceSweepFilter } from '../../domain/types/return-sweep.types';
-import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
+import {
+  RETURN_REPOSITORY_TOKEN,
+  RETURNS_SERVICE_TOKEN,
+  RETURN_REFUND_SERVICE_TOKEN,
+} from '../../returns.tokens';
 import { IReturnsService } from './returns.service.interface';
+import { IReturnRefundService } from './return-refund.service.interface';
+import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type {
   IReturnStatusSyncService,
   ReturnStatusSyncOptions,
@@ -72,7 +78,9 @@ export class ReturnStatusSyncService implements IReturnStatusSyncService {
     @Inject(RETURN_REPOSITORY_TOKEN)
     private readonly repository: ReturnRepositoryPort,
     @Inject(RETURNS_SERVICE_TOKEN)
-    private readonly returnsService: IReturnsService
+    private readonly returnsService: IReturnsService,
+    @Inject(RETURN_REFUND_SERVICE_TOKEN)
+    private readonly returnRefunds: IReturnRefundService
   ) {}
 
   async sync(
@@ -107,7 +115,7 @@ export class ReturnStatusSyncService implements IReturnStatusSyncService {
 
     // A stored offset past the (possibly shrunk) total would page past the end
     // and read nothing, run after run, with no signal — so wrap before reading.
-    const offset = (options.offset ?? 0) >= total ? 0 : (options.offset ?? 0);
+    const offset = (options.offset ?? 0) >= total ? 0 : options.offset ?? 0;
     const candidates = await this.repository.findForSourceSweep(filter, options.limit, offset);
 
     let updated = 0;
@@ -122,6 +130,7 @@ export class ReturnStatusSyncService implements IReturnStatusSyncService {
           externalReturnId: candidate.externalReturnId,
         });
         const result = await this.returnsService.upsertFromObservation(connectionId, observation);
+        await this.applySourceSettlement(result.record.id, observation);
         updated += 1;
         if (result.attributed) {
           attributed += 1;
@@ -227,5 +236,23 @@ export class ReturnStatusSyncService implements IReturnStatusSyncService {
       nextOffset: 0,
       terminalVocabularyDeclared,
     };
+  }
+
+  /**
+   * #3449: the channel settled the return's money on its own. Best effort: the
+   * return is already saved, and the next sync reads the settlement again.
+   */
+  private async applySourceSettlement(
+    returnId: string,
+    observation: IncomingReturn
+  ): Promise<void> {
+    if (!observation.settledAtSource) return;
+    try {
+      await this.returnRefunds.settleFromSource(returnId, observation.settledAtSource);
+    } catch (error) {
+      this.logger.warn(
+        `Return ${returnId}: channel settlement not applied: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 }

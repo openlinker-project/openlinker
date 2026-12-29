@@ -6,9 +6,9 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-keys';
-import type { SalesDocumentRule } from '../api/sales-document-rules.types';
+import type { SalesDocumentChannelRule } from '../api/sales-document-channel.types';
 
-export function useSalesDocumentRulesQuery(country: string): UseQueryResult<SalesDocumentRule[]> {
+export function useSalesDocumentRulesQuery(country: string): UseQueryResult<SalesDocumentChannelRule[]> {
   const apiClient = useApiClient();
   return useQuery({
     queryKey: salesDocumentRulesQueryKeys.rules(country),

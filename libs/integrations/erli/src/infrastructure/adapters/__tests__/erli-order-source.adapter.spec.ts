@@ -94,6 +94,40 @@ describe('ErliOrderSourceAdapter', () => {
     adapter = new ErliOrderSourceAdapter(CONNECTION_ID, client);
   });
 
+  describe('headCursor (#4228)', () => {
+    it('should return the highest message id and never mark anything read', async () => {
+      client.get.mockResolvedValue(
+        ok([
+          inboxWire({ id: '00000100', orderId: 'order-a', type: 'orderCreated' }),
+          inboxWire({ id: '00000105', orderId: 'order-b', type: 'orderStatusChanged' }),
+          inboxWire({ id: '00000102', orderId: 'order-c', type: 'orderCreated' }),
+        ]),
+      );
+
+      await expect(adapter.headCursor()).resolves.toBe('00000105');
+      expect(client.get).toHaveBeenCalledWith('/inbox');
+      expect(client.post).not.toHaveBeenCalled();
+    });
+
+    it('should return null for an empty inbox', async () => {
+      client.get.mockResolvedValue(ok([]));
+
+      await expect(adapter.headCursor()).resolves.toBeNull();
+    });
+
+    it('should throw when the inbox body is not an array', async () => {
+      client.get.mockResolvedValue(ok({ nope: true }));
+
+      await expect(adapter.headCursor()).rejects.toThrow('not an array');
+    });
+
+    it('should propagate a read failure', async () => {
+      client.get.mockRejectedValue(new Error('boom'));
+
+      await expect(adapter.headCursor()).rejects.toThrow('boom');
+    });
+  });
+
   describe('listOrderFeed', () => {
     it('should map unread order events (from the top-level array) to OrderFeedItems', async () => {
       client.get.mockResolvedValue(
@@ -403,6 +437,55 @@ describe('ErliOrderSourceAdapter', () => {
       expect(JSON.stringify(incoming)).not.toMatch(/ol_[a-z]+_/);
     });
 
+    it("should read the order's payment record and report PayU's methodCode (#3774)", async () => {
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 77, status: 'COMPLETED' } }))
+        .mockResolvedValueOnce(ok({ id: 77, methodCode: 'PAYU.blik', methodName: 'BLIK' }));
+
+      const incoming = await adapter.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(client.get).toHaveBeenNthCalledWith(2, '/payments/operations/77', { queryParams: { type: 'payment' } });
+      expect(incoming.paymentMethod).toBe('online');
+      expect(incoming.sourcePaymentMethod).toBe('PAYU.blik');
+    });
+
+    it('should fill a method Erli leaves unknown from the operator map (#3774)', async () => {
+      const mapped = new ErliOrderSourceAdapter(
+        CONNECTION_ID,
+        client,
+        undefined,
+        undefined,
+        undefined,
+        new Map([['payu.dp', 'online' as const]]),
+      );
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 78 } }))
+        .mockResolvedValueOnce(ok({ id: 78, methodCode: 'PAYU.dp' }));
+
+      const incoming = await mapped.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(incoming.paymentMethod).toBe('online');
+      expect(incoming.sourcePaymentMethod).toBe('PAYU.dp');
+    });
+
+    it('should keep the order and leave the method unknown when the payment record cannot be read (#3774)', async () => {
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 79 } }))
+        .mockRejectedValueOnce(new Error('503'));
+
+      const incoming = await adapter.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(incoming.paymentMethod).toBe('unknown');
+      expect(incoming).not.toHaveProperty('sourcePaymentMethod');
+    });
+
+    it('should classify only the codes whose meaning Erli states (#3774)', () => {
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.c')).toBe('online');
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.b')).toBe('bank_transfer');
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.ai')).toBe('unknown');
+      expect(adapter.classifyPlatformPaymentMethod('other')).toBe('unknown');
+    });
+
     it('should reject a malformed wire order (missing items) with a field-level ErliApiException and no PII body', async () => {
       const malformed = buildErliOrder();
       delete (malformed as { items?: unknown }).items;
@@ -678,6 +761,17 @@ describe('ErliOrderSourceAdapter', () => {
       expect(client.post).not.toHaveBeenCalled();
     });
 
+    it.each(['delivered', 'in-progress'] as const)(
+      '%s: declines — Erli order-status enum has no such member (#3526)',
+      async (type) => {
+        const result = await adapter.write({ type, externalOrderId: ORDER_ID });
+
+        expect(result.outcome).toBe('unsupported');
+        expect(client.patch).not.toHaveBeenCalled();
+        expect(client.post).not.toHaveBeenCalled();
+      }
+    );
+
     // #1198: `cancelled` now triggers stock-restore instead of unconditional
     // `unsupported`. The nested describe below covers the full test matrix.
     describe('cancelled — stock-restore (#1198)', () => {
@@ -720,6 +814,8 @@ describe('ErliOrderSourceAdapter', () => {
         const result = await wiredAdapter.write({ type: 'cancelled', externalOrderId: ORDER_ID });
 
         expect(result.outcome).toBe('applied');
+        expect(result.scope).toBe('stock-only');
+        expect(client.patch).not.toHaveBeenCalled();
         expect(inventoryQuery.getAvailabilityByVariantIds).toHaveBeenCalledWith([OFFER_ID]);
         expect(offerManager.restoreStockOnCancellation).toHaveBeenCalledWith([
           { externalOfferId: OFFER_ID, quantity: 5 },
@@ -838,6 +934,57 @@ describe('ErliOrderSourceAdapter', () => {
       );
     });
 
+    it.each([
+      ['ups', 'ups', {}],
+      ['gls', 'gls', {}],
+      ['poczta-polska', 'pocztaPolska', {}],
+      ['dhl', 'dhl', {}],
+      ['orlen', 'orlen', {}],
+      // Erli's swagger requires `status` for these vendors (#4448).
+      ['ambro-express', 'ambroExpress', { status: 'sent' }],
+      ['fedex', 'fedex', { status: 'sent' }],
+    ])(
+      'registers a broker shipment with carrier %s under Erli vendor %s (#4496)',
+      async (carrier, vendor, extra) => {
+        client.patch.mockResolvedValue(ok(undefined, 200));
+        client.post.mockResolvedValue(ok(undefined, 202));
+
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: ORDER_ID,
+          trackingNumber: 'WB-FAKE-123',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+
+        expect(client.post).toHaveBeenCalledWith(
+          '/shipping/external',
+          [{ vendor, orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', ...extra }],
+          { idempotent: true },
+        );
+      },
+    );
+
+    it.each([
+      ['meest', { platformType: 'furgonetka', carrier: 'meest' }],
+      ['a broker with no carrier yet', { platformType: 'furgonetka' }],
+    ])('sends a carrier Erli does not know (%s) as ownTransport with a status (#4448)', async (_label, hint) => {
+      client.patch.mockResolvedValue(ok(undefined, 200));
+      client.post.mockResolvedValue(ok(undefined, 202));
+
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: ORDER_ID,
+        trackingNumber: 'WB-FAKE-123',
+        carrier: hint,
+      });
+
+      expect(client.post).toHaveBeenCalledWith(
+        '/shipping/external',
+        [{ vendor: 'ownTransport', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', status: 'sent' }],
+        { idempotent: true },
+      );
+    });
+
     it('omits the tracking attach when trackingNumber is absent (Erli-managed)', async () => {
       client.patch.mockResolvedValue(ok(undefined, 200));
 
@@ -945,5 +1092,36 @@ describe('ErliOrderSourceAdapter', () => {
       expect(emitted).not.toContain('WB-FAKE-789');
       expect(emitted).not.toContain(ORDER_ID);
     });
+  });
+});
+
+describe('ErliOrderSourceAdapter - return comments (#3608)', () => {
+  it('should read the buyer comment and reason of each return', async () => {
+    const client = makeClient();
+    client.get.mockResolvedValue(
+      ok(
+        buildErliOrder({
+          returns: [
+            { reason: 'itemDamaged', comment: ' Pęknięta obudowa ', created: '2026-12-01T10:00:00Z' },
+            { reason: 'resign' },
+          ],
+        })
+      )
+    );
+    const comments = await new ErliOrderSourceAdapter(CONNECTION_ID, client).getBuyerReturnComments({
+      externalOrderId: 'order-1',
+    });
+    expect(comments).toEqual([
+      { text: 'Pęknięta obudowa', reason: 'itemDamaged', createdAt: '2026-12-01T10:00:00Z' },
+      { text: '', reason: 'resign', createdAt: null },
+    ]);
+  });
+
+  it('should answer no comments for an order without returns', async () => {
+    const client = makeClient();
+    client.get.mockResolvedValue(ok(buildErliOrder()));
+    await expect(
+      new ErliOrderSourceAdapter(CONNECTION_ID, client).getBuyerReturnComments({ externalOrderId: 'order-1' })
+    ).resolves.toEqual([]);
   });
 });

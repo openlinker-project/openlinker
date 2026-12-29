@@ -45,9 +45,16 @@ import type {
   OrderPickupPointType,
   OrderShipping,
   OrderStatus,
+  PaymentMethod,
   PaymentStatus,
 } from '@openlinker/core/orders';
-import { readSourceBuyerTaxId } from '@openlinker/core/orders';
+import {
+  PAYMENT_METHOD,
+  readSourceBuyerNote,
+  resolveSourcePaymentMethod,
+  readSourceBuyerTaxId,
+  toCodToCollect,
+} from '@openlinker/core/orders';
 
 import type {
   ErliOrder,
@@ -57,6 +64,7 @@ import type {
   ErliOrderPickupPlace,
   ErliOrderStatus,
 } from './erli-order.types';
+import { classifyErliPaymentMethodCode, type ErliPaymentRecord } from './erli-payment-method';
 import { toNeutralTaxRate } from './erli-tax-rate.mapper';
 
 /** Erli prices are integer minor units (grosze); the neutral DTO is decimal PLN. */
@@ -69,9 +77,22 @@ function toMajorUnits(minor: number | undefined): number {
  *
  * Raw passthrough only — no identifier mapping (#995). Pure + total.
  */
-export function mapErliOrderToIncomingOrder(order: ErliOrder): IncomingOrder {
+export function mapErliOrderToIncomingOrder(
+  order: ErliOrder,
+  payment?: ErliPaymentRecord,
+  paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
+): IncomingOrder {
   const items = order.items.map(mapItem);
   const nowIso = new Date().toISOString();
+  const totals = mapTotals(order);
+  const paymentStatus = derivePaymentStatus(order.status, order.delivery.cod);
+  // The courier collects the whole order on delivery (#3294): nothing is paid
+  // in advance on a COD order, and Erli states no separate "amount to collect".
+  // Only for an order that is actually COD-committed (`paymentStatus === 'cod'`,
+  // i.e. `purchased`), so a pending, cancelled or returned COD order never
+  // carries an amount a label could pre-fill.
+  const codToCollect =
+    paymentStatus === 'cod' ? toCodToCollect(totals.total, totals.currency) : undefined;
 
   return {
     externalOrderId: order.id,
@@ -80,12 +101,19 @@ export function mapErliOrderToIncomingOrder(order: ErliOrder): IncomingOrder {
     // (#995, email_fallback). The email rides the typed field, never metadata.
     customerEmail: order.user.email,
     items,
-    totals: mapTotals(order),
+    totals,
     shippingAddress: mapAddress(order.user.deliveryAddress),
     billingAddress: mapAddress(order.user.invoiceAddress, { isInvoiceAddress: true }),
+    // No `buyerWantsInvoice` (#4437): Erli sends no explicit invoice flag, and an
+    // invoice address alone is not that statement, so the fact stays unknown.
     shipping: mapShipping(order.delivery),
     pickupPoint: mapPickupPoint(order.delivery.pickupPlace),
-    paymentStatus: derivePaymentStatus(order.status, order.delivery.cod),
+    paymentStatus,
+    ...derivePaymentMethod(order.delivery.cod, payment, paymentMethodMap),
+    // The buyer's checkout comment (#3538). The mapper reads the whole order
+    // resource, so an absent or blank `comment` means the buyer left none.
+    buyerNote: readSourceBuyerNote(order.comment) ?? null,
+    ...(codToCollect === undefined ? {} : { codToCollect }),
     placedAt: order.purchasedAt,
     // Derived ship-by (#1776) is attached by ErliOrderSourceAdapter.getOrder
     // (needs per-offer GETs → I/O), never in this pure mapper.
@@ -123,6 +151,40 @@ function mapStatus(status: ErliOrderStatus): OrderStatus {
     default:
       return 'pending';
   }
+}
+
+/**
+ * Derives the neutral payment method (#3294, #3774).
+ *
+ * `delivery.cod: true` is cash on delivery and nothing overrides it. Otherwise
+ * the payment record's `methodCode` (fetched by the adapter) is the answer and
+ * the identifier reported for the operator's map; without a record the method
+ * stays `unknown` rather than a guess, since a wrong `online` on a transfer
+ * order would select a wrong invoice payment form.
+ */
+function derivePaymentMethod(
+  cod: boolean,
+  payment: ErliPaymentRecord | undefined,
+  map: ReadonlyMap<string, PaymentMethod>,
+): { paymentMethod: PaymentMethod; sourcePaymentMethod?: string; sourcePaymentMethodLabel?: string } {
+  if (cod) {
+    return { paymentMethod: PAYMENT_METHOD.CashOnDelivery };
+  }
+  const code = payment?.methodCode?.trim();
+  if (code === undefined || code === '') {
+    return { paymentMethod: PAYMENT_METHOD.Unknown };
+  }
+  const { method } = resolveSourcePaymentMethod({
+    platformMethod: classifyErliPaymentMethodCode(code),
+    sourcePaymentMethod: code,
+    map,
+  });
+  const label = payment?.methodName?.trim();
+  return {
+    paymentMethod: method,
+    sourcePaymentMethod: code,
+    ...(label !== undefined && label !== '' && { sourcePaymentMethodLabel: label }),
+  };
 }
 
 /**

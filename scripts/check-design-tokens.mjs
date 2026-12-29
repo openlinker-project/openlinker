@@ -20,12 +20,12 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { readAppStylesheet } from './lib/read-app-stylesheet.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 const TOKENS_FILE = resolve(ROOT, 'apps/web/src/shared/theme/tokens.ts');
-const CSS_FILE = resolve(ROOT, 'apps/web/src/index.css');
 
 // Catches every `'<name>': 'var(--<name>)',` entry in the catalog.
 const CATALOG_ENTRY_RE = /'([a-zA-Z0-9-]+)':\s*'var\(--([a-zA-Z0-9-]+)\)'/g;
@@ -51,7 +51,8 @@ function extractCatalogTokens() {
 }
 
 function extractCssDeclarations() {
-  const source = readFileSync(CSS_FILE, 'utf8');
+  // index.css is a list of imports; read it with them inlined.
+  const source = readAppStylesheet();
   const declarations = new Set();
   let match;
   while ((match = CSS_DECL_RE.exec(source)) !== null) {

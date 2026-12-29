@@ -31,6 +31,8 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     createdAt: '2026-07-24T09:11:00.000Z',
     updatedAt: '2026-07-24T09:12:00.000Z',
     orderSummary: null,
+    // #2073 waybill-relay failure history — none by default.
+    waybillRelay: null,
     ...overrides,
   };
 }
@@ -64,6 +66,12 @@ describe('deriveSeverityLabel', () => {
     expect(
       deriveSeverityLabel(makeShipment({ status: 'generated', errorMessage: null }), true)
     ).toBe('Send');
+  });
+
+  it('should read View for a generated return label - the buyer sends it, not the shop', () => {
+    expect(
+      deriveSeverityLabel(makeShipment({ status: 'generated', errorMessage: null, direction: 'return' }), true)
+    ).toBe('View');
   });
 
   it('should read View for the carrier-tracked statuses with nothing to action', () => {

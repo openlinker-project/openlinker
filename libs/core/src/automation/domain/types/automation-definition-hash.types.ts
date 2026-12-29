@@ -72,6 +72,8 @@ function withSortedKeys(value: unknown): unknown {
 export function canonicalizeAutomationDefinition(definition: AutomationRuleDefinition): string {
   const conditions = [...definition.conditions]
     .sort((a, b) => a.field.localeCompare(b.field))
+    // A channel list is a set: the same channels in another order are the same rule.
+    .map((c) => (c.field === 'sourceConnection' && c.op === 'in' ? { ...c, value: [...c.value].sort() } : c))
     .map(withSortedKeys);
 
   return JSON.stringify({

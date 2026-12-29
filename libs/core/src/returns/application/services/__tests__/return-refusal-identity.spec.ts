@@ -84,12 +84,13 @@ describe('return refusal identity (#2332 x #2333)', () => {
     const repository = {
       findById: jest.fn().mockResolvedValue(orphan()),
       claimDeclinedAt: jest.fn(),
+      claimDeclineAccepted: jest.fn(),
     } as unknown as ReturnRepositoryPort;
 
     const returns = new ReturnsService(repository, { getInternalId: jest.fn() } as never, {
       getAdapter: jest.fn(),
       listCapabilityAdapters: jest.fn(),
-    } as never);
+    } as never, { acquire: jest.fn(() => Promise.resolve('token')), release: jest.fn(() => Promise.resolve(true)) } as never);
     const integrations = { getCapabilityAdapter: jest.fn() };
     const decline = new ReturnDeclineService(
       repository,

@@ -25,6 +25,14 @@ WooCommerce REST API v3 adapter for OpenLinker — product catalog, inventory, a
 
 See [`docs/capabilities.md`](../../../docs/capabilities.md) for the full sub-capability catalog.
 
+The order processor also declares `OrderCreateStockEffect`. WooCommerce lowers stock only when an order reaches a
+paid-like status (`processing` / `completed` / `on-hold`, or `set_paid`), only with `woocommerce_manage_stock = yes`,
+and only for products that manage stock - so a `pending` order OpenLinker creates for an unpaid sale lowers nothing.
+Because that is a fact about the order rather than the store, the adapter answers from the created order itself:
+`true` only when every line in the `POST /orders` response carries the `_reduced_stock` item meta WooCommerce writes
+when it takes a line out of stock. Anything else - and an adapter that created no order, since core also asks after
+a skipped create - answers `false`, keeping the order's holds until dispatch.
+
 `ShopCategoryBrowser`, `ShopAttributeReader`, and `CategoryProvisioner` are
 sub-capabilities of `ShopProductManagerPort` implemented on the same
 `ProductPublisher` adapter instance; call sites narrow with
@@ -74,7 +82,7 @@ Generate at **WooCommerce → Settings → Advanced → REST API**.
 |---|---|---|
 | `siteUrl` | HTTPS URL (**required**) | The store's base URL. Must include the `https://` protocol (Basic Auth would leak credentials over plain http); the adapter appends the `wc/v3` REST paths itself |
 | `inventory` | Object (optional) | Inventory tuning: `unmanagedStockQuantity` (integer >= 0, default 1000) - the quantity reported for in-stock products with stock management disabled |
-| `orders` | Object (optional) | Order-ingestion tuning: `initialSyncFrom` (parseable date string, e.g. `"2024-01-01"`) - the earliest order date picked up by the first sync |
+| `orders` | Object (optional) | Order-ingestion tuning: `initialSyncFrom` (parseable date string, e.g. `"2024-01-01"`) - the earliest order date picked up by an `all` history read. It no longer decides where a new connection starts: the operator's explicit choice (`now` by default, `from` a date, or `all`) does, and `now` seeds at the real newest order. `from` dates are read in UTC because the REST API exposes no site time zone, so a site east of UTC can miss the first hours of the chosen day. `from` filters by last MODIFIED time, so it also brings older orders changed since the chosen day. There is no window import (`OrderWindowReader`) on WooCommerce. |
 
 ## Product publish field mapping
 
@@ -88,17 +96,17 @@ empty string or zero), so an upsert never clears a field the operator did not to
 | `sku` | master variant | `sku` |
 | `barcode` (GTIN/EAN) | master variant (`gtin` ?? `ean`) | `global_unique_id` (WooCommerce 9.2+) |
 | `weight` | master variant (`weight`) ?? product | `weight` (string) |
-| `price` | operator override ?? master | `regular_price` |
+| `price` | operator override ?? master | `regular_price` (converted to the store's basis - see Prices and tax below) |
 | `stock` | operator | `stock_quantity` (+ `manage_stock: true`) |
 | `status` | operator | `status` (`publish` / `draft`) |
 | `content.title` | operator ?? master | `name` |
 | `content.description` | operator ?? master | `description` |
 | `content.shortDescription` | operator | `short_description` |
 | `content.tags` | operator | `tags` (`[{ name }]`, created on demand) |
-| `content.imageUrls` | operator ?? master | `images` (**create only** — see Publish correctness below) |
+| `content.imageUrls` | operator ?? master | `images` (on create, and on upsert only when the list changed - see Publish correctness below) |
 | `content.seo.slug` | operator | `slug` (suffixed per-item — see below) |
 | `content.seo.title` / `content.seo.description` | operator | `meta_data` (see SEO below) |
-| `commerce.salePrice.amount` | operator | `sale_price` (store currency applies; amount only) |
+| `commerce.salePrice.amount` | operator | `sale_price` (store currency applies; amount only; converted like `price`) |
 | `commerce.saleStartsAt` / `saleEndsAt` | operator (UTC ISO-8601) | `date_on_sale_from_gmt` / `date_on_sale_to_gmt` (UTC; the site-local `date_on_sale_from`/`_to` are deliberately not used so the store timezone can't shift the window) |
 | `commerce.dimensions` | operator | `dimensions.{length,width,height}` (strings) |
 | `commerce.taxClass` | operator | `tax_class` |
@@ -109,6 +117,29 @@ empty string or zero), so an upsert never clears a field the operator did not to
 The table above describes a **single-variant / simple** product — one OL
 variant, one WooCommerce `type:'simple'` product. A **multi-variant** product
 publishes differently; see the next section.
+
+## Prices and tax (#3737, ADR-077)
+
+Every price inside OpenLinker is the price **with VAT** - what a buyer pays -
+and excludes promotions. A WooCommerce store keeps whatever its own setting
+**WooCommerce → Settings → Tax → Prices entered with tax** says. This adapter
+converts at the boundary, in both directions, with the store's own rate:
+
+- **Reading (product master)**: OpenLinker reads `regular_price` (never the
+  sale-inclusive `price`). If the store has taxes switched off, enters prices
+  with tax, or the product is `tax_status` `none` / `shipping`, the figure is
+  used as is. Otherwise it is grossed up with the rate the store's tax table
+  gives the product's tax class in the store's base country, rounded to the
+  store's price decimals. A variation with tax class `parent` uses its parent's
+  class.
+- **Writing (publisher and price updates)**: the same rule in reverse. Into a
+  store that enters prices without tax, `regular_price` and `sale_price` are
+  written as net, to 6 decimals, so WooCommerce's own gross lands back on the
+  exact OpenLinker price.
+- When no single rate applies (no rule for the class and the store's country,
+  or the store names no base country), a read reports **no price** - never a
+  net one - and a write is refused with `TAX_RATE_UNRESOLVED`. A failed request
+  to the store is retried instead, so a network error never blanks a price.
 
 ## Variable products / variations (#1836)
 
@@ -138,7 +169,7 @@ to create or reuse the parent.
 | `price` / `sku` / `stock` / `barcode` / `weight` / commerce fields | Each sibling's variation | Same field names, on `products/{parentId}/variations[/{variationId}]` |
 | This variant's own attribute values | Each sibling's variation | `attributes[]` entries with a singular `option` (not the parent's plural `options`) |
 | `content.seo.slug` | Parent | `slug`, suffixed with the **group id** (not the variant id) — every sibling resolves to the same stable slug regardless of which one triggers the parent upsert |
-| Image | Each sibling's variation | Single `image: { src }` (create-only, same re-import-churn guard as the simple-product path) |
+| Image | Each sibling's variation | Single `image: { src }` (same changed-only guard as the simple-product path) |
 
 **Mapping model.** No schema change — the existing variant-keyed `ShopProduct`
 identifier mapping already supports a second row keyed on the *product's*
@@ -202,10 +233,15 @@ The publisher/offer-manager enforce these correctness rules (#1846):
   slug (`-2`/`-3`). The variant id (not the SKU) is used because it is immutable
   for the life of the variant - a SKU can be gained after the first publish,
   which would drift the WC permalink on a later upsert.
-- **Images (create only).** `images` are sent only on create. WooCommerce
-  sideloads media by `src` and re-imports it on every update, so re-sending on
-  upsert churns/duplicates media; image updates on upsert need media-id tracking
-  and are a deferred enhancement.
+- **Images (sent only when changed).** WooCommerce sideloads media by `src` and
+  re-imports it on every write that carries it, so re-sending an unchanged list
+  would duplicate media. Every write that sends images also stamps a sha256 of
+  the URL list as the `_openlinker_images` post meta (on the product, the
+  variable parent, or the variation). An upsert reads that meta first and sends
+  images only when the fingerprint differs or is absent (a product published
+  before this existed gets its images once, then is stamped). An empty list is
+  never sent on upsert, so a re-publish never clears a gallery. Replaced media
+  stays in the WordPress library.
 
 ## Documentation
 

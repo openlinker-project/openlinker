@@ -1,0 +1,137 @@
+{
+  "actions": {
+    "description": "Lets Furgonetka send parcel status changes to OpenLinker as they happen.",
+    "install": "Install tracking webhook",
+    "installed": "The tracking webhook is installed.",
+    "installing": "Installing...",
+    "reinstall": "Install again",
+    "title": "Tracking webhook",
+    "toast": {
+      "failedTitle": "Webhook not installed",
+      "installed": "Furgonetka will now send parcel status changes.",
+      "installedTitle": "Tracking webhook installed",
+      "notAccepted": "Furgonetka did not accept the webhook."
+    }
+  },
+  "apiErrors": {
+    "OAUTH_ADAPTER_NOT_REGISTERED": "Furgonetka sign-in is not set up on this OpenLinker server. Ask your administrator to add the Furgonetka OAuth app credentials.",
+    "OAUTH_CODE_EXCHANGE_FAILED": "Furgonetka could not confirm the authorization. Try again.",
+    "OAUTH_CODE_EXCHANGE_REJECTED": "Furgonetka refused the authorization code. The code is valid for only 30 seconds, so start the connection again."
+  },
+  "callback": {
+    "alreadyUsed": "This authorization was already used or has expired. If the connection was created, you will find it on the connections list.",
+    "alreadyUsedTitle": "Authorization no longer valid",
+    "description": "Finishing the connection to your Furgonetka account.",
+    "expired": "Furgonetka refused the authorization code. The code is valid for only 30 seconds, so try again.",
+    "failedPrefix": "The connection could not be completed: {message}",
+    "failedTitle": "Connection not completed",
+    "loading": "Confirming the authorization with Furgonetka.",
+    "loadingTitle": "Connecting",
+    "missing": "The address Furgonetka sent you back to has no authorization code. Start the connection again.",
+    "missingTitle": "No authorization code",
+    "startOver": "Try again",
+    "title": "Furgonetka authorization",
+    "viewAll": "All connections"
+  },
+  "callbackRoute": {
+    "crumb": "Furgonetka authorization"
+  },
+  "configForm": {
+    "callbackUrl": {
+      "description": "The public address Furgonetka sends tracking updates to.",
+      "label": "OpenLinker public API address"
+    },
+    "codIban": {
+      "description": "The bank account cash on delivery is paid out to.",
+      "label": "Cash on delivery account (IBAN)"
+    },
+    "companyId": {
+      "description": "Only when your account manages several companies.",
+      "label": "Company id"
+    },
+    "defaultServices": {
+      "catalogFailed": "The service list could not be loaded. Type the service code instead.",
+      "courier": "Default service for courier delivery",
+      "description": "Used when a routing rule names no service.",
+      "none": "No default",
+      "pickup": "Default service for pickup points",
+      "title": "Default carrier services",
+      "unavailable": "{id} (no longer offered)"
+    },
+    "sender": {
+      "city": "City",
+      "company": "Company",
+      "countryCode": "Country code",
+      "description": "Printed on every label as the sender. Leave all fields empty to use the address stored in Furgonetka.",
+      "email": "Email",
+      "name": "Contact name",
+      "phone": "Phone",
+      "postcode": "Postcode",
+      "street": "Street and number",
+      "title": "Sender address"
+    }
+  },
+  "connectionConfig": {
+    "companyIdInvalid": "Enter a whole number greater than 0.",
+    "countryCode": "Use a two-letter country code, for example PL.",
+    "emailInvalid": "Enter an email address.",
+    "senderPartRequired": "Required for a sender address."
+  },
+  "credentials": {
+    "authorized": "Authorized with Furgonetka",
+    "description": "Furgonetka signs OpenLinker in with OAuth. No password is stored here; re-authorize to sign in again.",
+    "label": "Furgonetka account",
+    "missing": "Not authorized. Re-authorize to sign in again.",
+    "reauthorize": "Re-authorize"
+  },
+  "plugin": {
+    "setupCard": {
+      "badge": "OAuth 2.0",
+      "description": "Buy labels from DPD, UPS, InPost and other carriers through one Furgonetka account."
+    }
+  },
+  "settings": {
+    "sectionTitle": "Furgonetka settings"
+  },
+  "setup": {
+    "backLabel": "All platforms",
+    "companyId": {
+      "description": "Only when your Furgonetka account manages several companies. Leave empty otherwise.",
+      "invalid": "Enter a whole number greater than 0.",
+      "label": "Company id"
+    },
+    "description": "Sign in to Furgonetka to let OpenLinker buy labels and track parcels for the carriers your account offers.",
+    "environment": {
+      "description": "Sandbox uses the Furgonetka test system. No real parcels are ordered there.",
+      "label": "Environment",
+      "production": "Production",
+      "sandbox": "Sandbox"
+    },
+    "eyebrow": "Shipping",
+    "name": {
+      "description": "How this connection is named across OpenLinker.",
+      "label": "Connection name",
+      "placeholder": "Furgonetka"
+    },
+    "reauth": {
+      "body": "Sign in again with the same Furgonetka account. The connection keeps its settings and history.",
+      "title": "Re-authorize this connection"
+    },
+    "redirectNote": "You will sign in on the Furgonetka site and come back here.",
+    "startFailed": "The connection could not be started",
+    "submit": "Connect with Furgonetka",
+    "submitting": "Opening Furgonetka...",
+    "title": "Connect Furgonetka"
+  },
+  "setupRoute": {
+    "crumb": "Connect Furgonetka"
+  },
+  "shipmentDetails": {
+    "cod": "Cash on delivery",
+    "none": "none",
+    "notStored": "not stored",
+    "packageId": "Furgonetka package",
+    "service": "Service",
+    "waybill": "Waybill"
+  }
+}

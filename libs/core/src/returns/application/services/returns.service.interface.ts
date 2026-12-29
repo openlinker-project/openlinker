@@ -13,18 +13,28 @@
  * @module libs/core/src/returns/application/services
  */
 import type { RefundReason } from '@openlinker/core/orders/types';
+import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type { ReturnDownstreamTrigger } from '../../domain/types/return-trigger.types';
 import type {
+  OpenReturnOrderSummary,
   ReturnBucketCounts,
   ReturnDeclineAvailability,
   ReturnIngestionAvailability,
   ReturnListFilter,
   ReturnStageCounts,
 } from '../../domain/types/return-query.types';
+import type { ComplaintRemedy } from '../../domain/types/return-complaint.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../../domain/types/return-query.types';
+import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
+import type {
+  ResolvableOrderLine,
+  ReturnOrderLineSuggestion,
+  ReturnOrderLineUnresolvedReason,
+} from '../../domain/domain-services/return-order-line-resolution.domain-service';
 
 /**
  * What one ingested observation did.
@@ -51,8 +61,13 @@ export interface UpsertReturnObservationResult {
  * Deliberately narrower than `CreateReturnLineInput`: an operator supplies what the
  * goods ARE and how many are coming back, and nothing else. `lineIndex` is assigned
  * by position, `externalLineId` / `offerId` are source provenance a return with no
- * source cannot have, and `resolvedOrderLineId` has no populator anywhere in the
- * tree (it is a by-value reference into the order snapshot's jsonb).
+ * source cannot have, and `resolvedOrderLineId` is **core-resolved, never
+ * operator-supplied** — it is a by-value reference into the order snapshot's
+ * jsonb, so there is no value an operator could meaningfully type even if the
+ * field were offered. Since #3171 it does have a populator,
+ * `ReturnOrderLineResolverService`, but that runs only on the marketplace
+ * per-return sync path; an operator-authored return's lines therefore stay
+ * `null`, a stated limitation rather than a gap in the model.
  */
 export interface RecordReturnLineInput {
   sku: string | null;
@@ -61,6 +76,14 @@ export interface RecordReturnLineInput {
   /** Positive whole units. Refused otherwise — see `ReturnRecordRefusedError`. */
   quantityAdvised: number;
   note: string | null;
+}
+
+/** The order's lines as the caller knows them (E-14). */
+export interface RecordReturnOrderLines {
+  /** Channel lines an OpenLinker edit lowered to quantity 0. */
+  removedByEdit: ReadonlyArray<{ sku: string | null; name: string | null }>;
+  /** Lines still live after edits; a shared identity keeps a return acceptable. */
+  live: ReadonlyArray<{ sku: string | null; name: string | null }>;
 }
 
 /**
@@ -80,6 +103,26 @@ export interface RecordReturnInput {
   internalOrderId: string;
   sourceConnectionId: string;
   lines: RecordReturnLineInput[];
+  /**
+   * The order's lines, supplied by the caller (E-14): `returns` takes no orders
+   * service, so the interface layer that already holds the order composes this.
+   * Absent means "not checked", never "nothing removed".
+   */
+  orderLines?: RecordReturnOrderLines;
+  /**
+   * The order's commercial lines (#4624). With them each returned line is
+   * resolved to its order line at creation (the #3171 rule), takes the order
+   * line's name when it carries none, and is checked against the units sold.
+   * Absent means "not checked", as before.
+   */
+  resolvableOrderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  /** Record the return even when it returns more units than were sold. */
+  acknowledgeOverReturn?: boolean;
+  /**
+   * #4624 E4: record a complaint instead of a return. The answer is due in 14
+   * days, and no answer by then counts as accepted (the consumer-law default).
+   */
+  complaint?: { customerWants: ComplaintRemedy | null };
   /** The operator. Nullable so a future non-interactive writer is expressible. */
   actorUserId: string | null;
 }
@@ -89,6 +132,73 @@ export interface MatchOrphanToOrderInput {
   returnId: string;
   internalOrderId: string;
   actorUserId: string | null;
+}
+
+/**
+ * Why a pass examined no lines at all (#3171 review, SUGGESTION 4). A pass-level
+ * vocabulary, deliberately NOT folded into
+ * {@link ReturnOrderLineUnresolvedReason}, which is per-LINE and counts lines
+ * the rule looked at and could not settle.
+ *
+ * It exists because the three arms below all produce an all-zero summary, which
+ * without a discriminator reads identically to "the return had lines and none of
+ * them resolved" — a caller holding only the summary could not tell "we did not
+ * try" from "we tried and nothing matched". Reported, never inferred from the
+ * zeros.
+ */
+export const ReturnOrderLineResolutionSkipReasonValues = [
+  /** The id resolved to no return row. */
+  'unknown-return',
+  /**
+   * The caller supplied no candidate order lines — an order whose snapshot
+   * yielded none usable. Never "the order has none"; see `OrderRecord.orderItems`.
+   */
+  'no-order-lines',
+  /** The return row exists and carries no lines. */
+  'no-return-lines',
+] as const;
+
+export type ReturnOrderLineResolutionSkipReason =
+  (typeof ReturnOrderLineResolutionSkipReasonValues)[number];
+
+/**
+ * What one resolution pass did (#3171). Returned rather than logged-and-dropped
+ * so the CALLER can report it: under Option B the worker composes this step, and
+ * a summary that never reaches the job result would make a missing call look
+ * identical to a return whose lines genuinely could not be resolved.
+ */
+export interface ReturnOrderLineResolutionSummary {
+  /** Lines this pass newly resolved. */
+  resolved: number;
+  /**
+   * Lines a concurrent pass (or an earlier run) had already resolved. Not a
+   * failure — the desired end state was reached either way.
+   */
+  alreadyResolved: number;
+  /**
+   * Of `alreadyResolved`, how many had their `resolvedProductId` /
+   * `resolvedVariantId` filled in JUST NOW (#3450) — an already-resolved line
+   * from before those columns existed, or one whose first resolution predates
+   * this pass ever populating them. `claimOrderLineResolution`'s `IS NULL`
+   * guard on `resolvedOrderLineId` means such a line is never re-entered
+   * through the normal `resolved` branch, so this counter is the ONLY signal
+   * that the backfill arm (rather than a no-op skip) ran for a given pass.
+   * Always `<= alreadyResolved`.
+   *
+   * Like the rest of this summary it is logged and backs no operator surface
+   * or metric (the standing #3171 gap): grepping the log for this counter is
+   * the only way to see whether re-driving the pass is still finding legacy
+   * lines to heal.
+   */
+  catalogIdentityBackfilled: number;
+  /** Lines left `null`, keyed by why. Reported, never defaulted. */
+  unresolved: Partial<Record<ReturnOrderLineUnresolvedReason, number>>;
+  /**
+   * Set when the pass examined no lines, and `null` when it examined at least
+   * one. `null` plus three zeros therefore cannot occur: a pass that looked at a
+   * line always reports it under one of the three fields above.
+   */
+  skipped: ReturnOrderLineResolutionSkipReason | null;
 }
 
 export interface IReturnsService {
@@ -110,6 +220,26 @@ export interface IReturnsService {
 
   /** Hydrated aggregate, lines included and ordered by `lineIndex`. */
   getReturn(id: string): Promise<ReturnRecord | null>;
+
+  /**
+   * #4624 E5: claim the one exchange a return may have, before its replacement
+   * order is created; `false` when one was already asked for.
+   */
+  claimExchange(returnId: string, connectionId: string): Promise<boolean>;
+  /** The replacement order exists at its destination under this number. */
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<boolean>;
+  /** The create failed: free the claim for a retry. */
+  releaseExchange(returnId: string): Promise<void>;
+
+  /**
+   * The source-assigned return numbers of these returns, keyed by return id
+   * (#4416) - one batched header read, never a per-row `getReturn`. A return
+   * without an external id maps to `null`; an unknown id is absent.
+   */
+  getExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>>;
+
+  /** Ids of the returns carrying exactly this source number (#4416). Blank answers `[]`. */
+  findReturnIdsByExternalReturnId(externalReturnId: string, limit?: number): Promise<string[]>;
 
   /**
    * The operator's orphan bucket — returns OL could not attribute to an order,
@@ -199,6 +329,32 @@ export interface IReturnsService {
    */
   countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts>;
 
+  /** How many returns sit in each list tab (#4624 E7), over `filter` with `tab` removed. */
+  countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts>;
+
+  /** The lines of several returns at once, keyed by return id (#4624 E7). */
+  listLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
+  /** The reasons report over returns opened since `since` (#4624 E7). */
+  reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport>;
+
+  /**
+   * All internal order ids currently carrying an `all_open` return (#2998) —
+   * backs the `/orders?openReturn=` server-side filter. See
+   * `OpenReturnOrderSummary` for why "open" is the returns list's own
+   * `all_open` segment predicate, reused rather than redefined.
+   */
+  listOpenReturnOrderIds(): Promise<string[]>;
+
+  /**
+   * Per-order open-return summary for a PAGE of order ids (#2998) — the
+   * `/orders` Status-group badge. ONE query for the whole page, never a
+   * per-row lookup (the `getLatestInvoicesForOrders` precedent). An order
+   * absent from the map has no open return.
+   */
+  getOpenReturnSummariesForOrders(
+    internalOrderIds: readonly string[]
+  ): Promise<Map<string, OpenReturnOrderSummary>>;
+
   /**
    * Can anything in this deployment ingest returns at all? (#2334, for #2335.)
    *
@@ -239,6 +395,22 @@ export interface IReturnsService {
    */
   listReturnEventsForOrder(internalOrderId: string): Promise<ReturnTimelineForOrder>;
 
+  /**
+   * One RETURN's activity, oldest first (#2646) — the return-detail timeline.
+   *
+   * Same two sources, same projection and same connection-name resolution as
+   * {@link IReturnsService.listReturnEventsForOrder}; the refund entry is
+   * likewise composed one layer up, for the same `OrdersModule` reason.
+   *
+   * **Works for an orphan**, which is the whole reason it exists rather than
+   * the order-scoped read being reused: an orphan has no order to key on.
+   *
+   * Raises {@link ReturnNotFoundError} for a return id that names nothing —
+   * never an empty timeline, which would render a history for a return that
+   * does not exist.
+   */
+  listReturnEventsForReturn(returnId: string): Promise<ReturnTimelineForOrder>;
+
   getReturnIngestionAvailability(): Promise<ReturnIngestionAvailability>;
 
   /**
@@ -256,6 +428,21 @@ export interface IReturnsService {
    * true` rather than disabling the action on a hiccup.
    */
   getDeclineAvailability(record: ReturnRecord): Promise<ReturnDeclineAvailability>;
+
+  /**
+   * Whether the authorize action may be offered for this return (#4624). An
+   * operator-authored return always may; a source-ingested one only when its
+   * source declares `ReturnAuthorizer`. An unknown reports supported, exactly
+   * as {@link getDeclineAvailability} does.
+   */
+  getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability>;
+
+  /**
+   * #4624 E2: whether the return's channel takes a commission claim
+   * (`CommissionRefundClaimer` in its manifest). Read from the manifest, so no
+   * adapter is built; an unreadable connection reports false.
+   */
+  isCommissionClaimSupported(record: ReturnRecord): Promise<boolean>;
 
   /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the
@@ -287,9 +474,14 @@ export interface IReturnsService {
    *     rows sum back to the counters, and a header-level attribution has neither a
    *     line nor a quantity.
    *
-   * Line resolution is deliberately NOT re-run: nothing in the tree populates
-   * `ReturnLine.resolvedOrderLineId`, so there is no resolution to re-run and
-   * inventing one here would be a second, undesigned mapping.
+   * **Line resolution is not re-triggered by this action** — `resolvedOrderLineId`
+   * (#3171) is populated by `ReturnOrderLineResolverService`, whose only caller is
+   * the `marketplace.return.sync` per-return path, which this does not invoke. The
+   * `marketplace.returns.statusSync` lifecycle re-read does not resolve either
+   * (`ReturnStatusSyncResult` reports counters and carries no list of the returns
+   * it touched), so a manually-matched orphan's lines stay unresolved until that
+   * per-return sync runs for the return again rather than immediately — a stated
+   * limitation rather than a gap in the model.
    *
    * @throws {ReturnNotFoundError} the id resolves to no row.
    * @throws {ReturnMatchRefusedError} already attributed (including a lost race), or
@@ -324,4 +516,56 @@ export interface IReturnsService {
    *   named connection.
    */
   recordReturn(input: RecordReturnInput): Promise<ReturnRecord>;
+
+  /**
+   * Resolve each of this return's lines to the order line it came from (#3171),
+   * persisting `ReturnLine.resolvedOrderLineId` — the value
+   * `reservations.orderLineId` and `shipment_lines.lineId` already key on.
+   *
+   * The order's lines arrive as an **argument**, never read from here: `returns`
+   * takes no `orders` service, so the caller that already holds the order
+   * composes this step. `OrderRecord.orderItems` is the intended source and is
+   * structurally assignable to `ResolvableOrderLine[]`.
+   *
+   * Idempotent and safe to re-run: every write is a fill-in-when-NULL claim, so
+   * a second pass reports `alreadyResolved` and changes nothing. An unresolved
+   * line is left `null` and counted by reason — the matcher's `ambiguous` path
+   * must stay reachable for a line this rule honestly cannot settle.
+   *
+   * Returns a summary for an unknown return id rather than throwing: this runs
+   * after ingestion on a best-effort footing, and failing a sync job over an
+   * attribution nicety would trade a missing field for a lost return. That
+   * summary carries a `skipped` reason, so "no line was examined" never reads as
+   * "every line was examined and none resolved".
+   */
+  resolveOrderLinesForReturn(
+    returnId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<ReturnOrderLineResolutionSummary>;
+
+  /**
+   * Candidates and a suggestion for a return line whose order line is still
+   * unresolved (#3933). A read: nothing is written, and the operator confirms
+   * through {@link confirmOrderLineForReturnLine}. Order data enters as an
+   * argument because `returns` takes no orders-module edge.
+   */
+  suggestOrderLineForReturnLine(
+    returnLineId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<ReturnOrderLineSuggestion & { alreadyResolvedOrderLineId: string | null }>;
+
+  /**
+   * The operator's confirmation of one order line for a return line. Goes through
+   * the SAME fill-in-when-NULL claim as automatic resolution, so a confirmation
+   * can never overwrite an answer. `orderLineId` must be one of `orderLines`.
+   *
+   * @returns `claimed: false` when the line was already resolved (by a peer or an
+   *   earlier run); the stored answer is unchanged.
+   * @throws {ReturnLineNotFoundError}
+   */
+  confirmOrderLineForReturnLine(
+    returnLineId: string,
+    orderLineId: string,
+    orderLines: readonly ResolvableOrderLine[]
+  ): Promise<{ claimed: boolean; known: boolean }>;
 }

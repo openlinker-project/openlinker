@@ -56,6 +56,7 @@ describe('SalesDocumentRuleRepository', () => {
             provenance: existingRule.provenance,
             createdAt: existingRule.createdAt,
             updatedAt: existingRule.updatedAt,
+            status: 'active',
           },
         ]),
       };
@@ -72,6 +73,7 @@ describe('SalesDocumentRuleRepository', () => {
           effectiveFrom: new Date('2026-01-01T00:00:00.000Z'),
           effectiveTo: null,
           provenance: null,
+          status: 'active',
         }),
       ).rejects.toThrow(SalesDocumentRuleConflictException);
     });
@@ -94,6 +96,7 @@ describe('SalesDocumentRuleRepository', () => {
           effectiveFrom: new Date('2026-01-01T00:00:00.000Z'),
           effectiveTo: null,
           provenance: null,
+          status: 'active',
         }),
       ).rejects.toThrow('connection terminated unexpectedly');
     });
@@ -122,6 +125,108 @@ describe('SalesDocumentRuleRepository', () => {
       expect(ormRepository.find).toHaveBeenCalledWith({
         where: { country: In(['PL', 'DE', '*']) },
       });
+    });
+  });
+
+  describe('findByIds (#3186)', () => {
+    it('reads nothing for an empty input', async () => {
+      const ormRepository = { find: jest.fn() };
+      const repository = new SalesDocumentRuleRepository(
+        ormRepository as unknown as ConstructorParameters<typeof SalesDocumentRuleRepository>[0],
+      );
+
+      await expect(repository.findByIds([])).resolves.toEqual([]);
+      expect(ormRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('issues ONE query for every rule id in the batch', async () => {
+      const ormRepository = { find: jest.fn().mockResolvedValue([]) };
+      const repository = new SalesDocumentRuleRepository(
+        ormRepository as unknown as ConstructorParameters<typeof SalesDocumentRuleRepository>[0],
+      );
+
+      await repository.findByIds(['rule-1', 'rule-2']);
+
+      expect(ormRepository.find).toHaveBeenCalledTimes(1);
+      expect(ormRepository.find).toHaveBeenCalledWith({
+        where: { id: In(['rule-1', 'rule-2']) },
+      });
+    });
+  });
+
+  describe('update (#4488)', () => {
+    const write = {
+      conditions: [],
+      conditionsHash: 'hash-2',
+      documentKind: 'invoice',
+      connectionId: 'conn_2',
+      effectiveFrom: new Date('2026-02-01T00:00:00.000Z'),
+      effectiveTo: null,
+      status: 'draft' as const,
+    };
+
+    it('should return null for an unknown rule', async () => {
+      const ormRepository = { findOne: jest.fn().mockResolvedValue(null), save: jest.fn() };
+      const repository = new SalesDocumentRuleRepository(ormRepository as never);
+
+      await expect(repository.update('nope', write)).resolves.toBeNull();
+      expect(ormRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should write every editable field and keep the country', async () => {
+      const stored = {
+        id: 'rule-1',
+        country: 'PL',
+        conditions: [],
+        conditionsHash: 'hash-1',
+        documentKind: 'fiscal-receipt',
+        connectionId: 'conn_1',
+        effectiveFrom: '2026-01-01',
+        effectiveTo: null,
+        provenance: null,
+        status: 'active',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const ormRepository = {
+        findOne: jest.fn().mockResolvedValue({ ...stored }),
+        save: jest.fn((entity: unknown) => Promise.resolve(entity)),
+      };
+      const repository = new SalesDocumentRuleRepository(ormRepository as never);
+
+      const saved = await repository.update('rule-1', write);
+
+      expect(saved).toMatchObject({
+        country: 'PL',
+        connectionId: 'conn_2',
+        conditionsHash: 'hash-2',
+        status: 'draft',
+      });
+      expect(ormRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ effectiveFrom: '2026-02-01', status: 'draft' }),
+      );
+    });
+
+    it('should read an unrecognised stored status as a draft, which routes nothing', async () => {
+      const ormRepository = {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'rule-1',
+          country: 'PL',
+          conditions: [],
+          conditionsHash: 'h',
+          documentKind: 'invoice',
+          connectionId: 'c',
+          effectiveFrom: '2026-01-01',
+          effectiveTo: null,
+          provenance: null,
+          status: 'weird',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      };
+      const repository = new SalesDocumentRuleRepository(ormRepository as never);
+
+      await expect(repository.findById('rule-1')).resolves.toMatchObject({ status: 'draft' });
     });
   });
 });

@@ -1,0 +1,162 @@
+/* peek-button: moved verbatim from the app stylesheet, original order kept. */
+.peek-button {
+  --switch-hue: var(--accent-primary);
+  --switch-tint: color-mix(in oklab, var(--switch-hue) 13%, var(--bg-surface));
+  --switch-edge: color-mix(in oklab, var(--switch-hue) 55%, var(--border-subtle));
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  /* Never squeezed by a flex row (the sidebar header): the name needs room. */
+  flex: none;
+}
+.peek-button__peek {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* Its own width, not the trigger's: a positioned box otherwise shrinks to
+     its container and squeezes the flag and name. */
+  width: max-content;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px 5px 6px;
+  border: 1px solid var(--switch-edge);
+  border-radius: var(--radius-pill);
+  background: var(--switch-tint);
+  box-shadow: 0 4px 12px -6px color-mix(in oklab, var(--switch-hue) 45%, transparent);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out) 80ms;
+}
+.peek-button__peek > * {
+  flex: none;
+}
+.peek-button--reveal-end .peek-button__peek {
+  right: auto;
+  left: 0;
+}
+.peek-button__peek .peek-button__chevron {
+  margin-left: 6px;
+  transform: rotate(var(--peek-chevron, 0deg));
+}
+.peek-button__reveal {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns var(--duration-fast) var(--ease-standard);
+}
+.peek-button__reveal-clip {
+  min-width: 0;
+  overflow: hidden;
+}
+.peek-button__reveal-name {
+  display: block;
+  padding-left: 7px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
+  .peek-button__peek {
+  opacity: 1;
+  transition: opacity 80ms var(--ease-out);
+}
+.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
+  .peek-button__reveal {
+  grid-template-columns: 1fr;
+  transition: grid-template-columns var(--duration-slow) var(--ease-out);
+}
+.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
+  .peek-button__reveal-name {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-normal) var(--ease-out) 60ms,
+    transform var(--duration-slow) var(--ease-out) 40ms;
+}
+@media (hover: none) {
+.peek-button__peek {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.peek-button__peek,
+  .peek-button__reveal,
+  .peek-button__reveal-name {
+    transition: none !important;
+  }
+}
+.peek-button__trigger {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+.peek-button__trigger:hover,
+.peek-button__trigger[aria-expanded='true'] {
+  border-color: var(--accent-primary);
+}
+.peek-button__trigger:focus-visible,
+.peek-button__trigger[aria-expanded='true'] {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.peek-button__icon {
+  display: inline-grid;
+  place-items: center;
+  perspective: 120px;
+  width: 22px;
+  height: 15px;
+}
+.peek-button__icon-face {
+  display: block;
+}
+.peek-button__chevron {
+  width: 10px;
+  height: 10px;
+  color: var(--text-muted);
+}
+@media (hover: none) and (pointer: coarse) {
+.peek-button--touch .peek-button__trigger {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    height: 40px;
+    gap: 8px;
+    padding: 0 12px 0 11px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+.peek-button--touch .peek-button__trigger::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+.peek-button--touch .peek-button__icon {
+    width: 26px;
+    height: 18px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+.peek-button--touch .peek-button__chevron {
+    width: 11px;
+    height: 11px;
+  }
+}

@@ -31,8 +31,8 @@ export class OfferLifecycleCountsResponseDto implements Record<OfferLifecycle, n
   @ApiProperty({
     description:
       'Offers the channel validator rejected (they carry messages). Named Invalid, not Inactive ' +
-      "(#2032 review thread 9) - Allegro's own INACTIVE already means \"not live\", which this " +
-      "bucket is not. NOTE: these still count as already-listed for the duplicate guard, so " +
+      '(#2032 review thread 9) - Allegro\'s own INACTIVE already means "not live", which this ' +
+      'bucket is not. NOTE: these still count as already-listed for the duplicate guard, so ' +
       'their variants cannot be re-listed through the offer wizard - only Ended can.',
   })
   Invalid!: number;
@@ -64,16 +64,59 @@ export class OfferLifecycleCountsResponseDto implements Record<OfferLifecycle, n
   Unsynced!: number;
 }
 
+export class OfferAccountProblemResponseDto {
+  @ApiPropertyOptional({ description: "The platform's own code; absent when it reported none" })
+  code?: string;
+
+  @ApiProperty({ description: 'The operator-facing sentence' })
+  message!: string;
+}
+
+export class OfferShopBlockedConnectionResponseDto {
+  @ApiProperty()
+  connectionId!: string;
+
+  @ApiProperty({ description: 'Listings on this connection with an account-scoped problem' })
+  count!: number;
+
+  @ApiProperty({
+    type: [OfferAccountProblemResponseDto],
+    description: 'Distinct account-scoped problems on this connection, most widespread first (up to 5)',
+  })
+  problems!: OfferAccountProblemResponseDto[];
+}
+
+/**
+ * The listings page's "Needs a look" numbers (#4045). Each is counted under the
+ * same filters as the list with its own filter removed.
+ */
+export class OfferAttentionCountsResponseDto {
+  @ApiProperty({ description: 'Live offers selling a product deleted in the shop (`staleSignal=selling`)' })
+  sellingDeletedProduct!: number;
+
+  @ApiProperty({ description: 'Listings blocked by an account-scoped problem (`shopBlocked=true`)' })
+  shopBlocked!: number;
+
+  @ApiProperty({ type: [OfferShopBlockedConnectionResponseDto] })
+  shopBlockedByConnection!: OfferShopBlockedConnectionResponseDto[];
+}
+
 export class PaginatedOfferMappingsResponseDto {
   @ApiProperty({ type: [OfferMappingResponseDto] })
   items!: OfferMappingResponseDto[];
 
-  @ApiProperty({
+  /**
+   * Absent - not `0` - when the caller passed `?withTotal=false` (#2944). A
+   * caller that reads it as a row count must therefore treat `undefined` as
+   * "not asked for", never as "none matched".
+   */
+  @ApiPropertyOptional({
     description:
       'Total number of offer mappings matching the filters - including `lifecycle`, so it is the ' +
-      'size of the selected tab when one is selected and paging inside a tab stays correct.',
+      'size of the selected tab when one is selected and paging inside a tab stays correct. ' +
+      'Omitted when ?withTotal=false.',
   })
-  total!: number;
+  total?: number;
 
   @ApiPropertyOptional({
     type: OfferLifecycleCountsResponseDto,
@@ -86,6 +129,13 @@ export class PaginatedOfferMappingsResponseDto {
       'it costs a second full scan a caller with no tab bar to feed must not pay for.',
   })
   lifecycleCounts?: OfferLifecycleCountsResponseDto;
+
+  @ApiPropertyOptional({
+    type: OfferAttentionCountsResponseDto,
+    description:
+      '"Needs a look" counts (#4045). Present only when the request set `includeLifecycleCounts`.',
+  })
+  attentionCounts?: OfferAttentionCountsResponseDto;
 
   @ApiProperty({ description: 'Page size used for this response' })
   limit!: number;

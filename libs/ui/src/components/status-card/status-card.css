@@ -1,0 +1,230 @@
+/* status-card: moved verbatim from the app stylesheet, original order kept. */
+@keyframes status-card-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+.status-card {
+  display: grid;
+  min-width: 0;
+}
+.status-card--panel {
+  gap: 14px;
+  padding: 18px 20px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+.status-card--compact {
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-callout);
+  background: var(--bg-surface);
+  box-shadow: var(--elev-1);
+  justify-items: start;
+}
+.status-card__head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.status-card--panel .status-card__head {
+  gap: 10px;
+}
+.status-card--panel .status-card__head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.status-card--panel .status-card__ico {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control-lg);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  flex: none;
+}
+.status-card--compact .status-card__head {
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 2px;
+  font-size: 14px;
+}
+.status-card--compact .status-card__ico {
+  display: inline-flex;
+  align-items: center;
+}
+.status-card--compact .status-card__head > b {
+  flex: 1;
+  min-width: 0;
+}
+.status-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font: 600 11px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+.status-card__badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.status-card__badge--ok {
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+.status-card__badge--wait {
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+}
+.status-card__badge--warn {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+.status-card__badge--err {
+  background: var(--status-error-soft);
+  color: var(--status-error-fg);
+}
+.status-card__badge.is-pulse i {
+  animation: status-card-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+.status-card__badge.is-pulse i {
+    animation: none;
+  }
+}
+.status-card__nochip {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+}
+.status-card__meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  font-size: 13.5px;
+}
+.status-card__state code {
+  font-size: 13px;
+}
+.status-card__state--bad {
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
+.status-card__right {
+  margin-left: auto;
+  text-align: right;
+}
+.status-card__fine {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__reason {
+  color: var(--text-primary);
+}
+.status-card__raw {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__raw summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.status-card__raw p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+/* Who buys the label and why: kept for the curious, folded away by default. */
+.status-card__more {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-2);
+}
+.status-card__more summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.status-card__more[open] summary {
+  margin-bottom: var(--space-2);
+}
+.status-card__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-muted);
+}
+.status-card__dot--ok {
+  background: var(--status-success);
+}
+.status-card__dot--warn {
+  background: var(--status-warning-fg);
+}
+.status-card__dot--err {
+  background: var(--status-error-fg);
+}
+.status-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.status-card__link {
+  text-decoration: none;
+  /* Quiet at rest whether it is an <a> or a <button>: the global button rule's
+     shadow drew a frame around the buttons only (#4340). The focus ring stays. */
+  box-shadow: none;
+}
+.status-card__link:is(:hover, :active):not(:disabled) {
+  background: var(--bg-hover-soft);
+  color: var(--text-primary);
+}
+.status-card__link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.status-card__chip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}

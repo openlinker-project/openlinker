@@ -275,3 +275,87 @@ the append-only rule this design defers to (`README.md:40`) binds an **accepted*
 change): the "proposal, not a recorded refinement" preamble is gone, and ADR-014's own
 `Proposed`-while-its-decisions-shipped status is resolved to **Accepted**. Doing only the first would
 have cleared this proposal by leaving a second bookkeeping gap behind.
+
+---
+
+## Amendment (#3365, 2026-09-25): reading a gross amount the source reported is not computing tax
+
+**Status: Accepted.** Narrows nothing in Decisions 1-3; it corrects a *premise* that had grown around
+them and had hardened into a documented permanent limitation.
+
+**What was believed.** `describeNetPricedOrderRefusal` (`@openlinker/core/sales-documents`, #2835)
+refused every order whose source prices its lines net, on the grounds that a fiscal document's lines
+are gross by contract and core may not compute `net x (1 + rate)` to get there. That reasoning is
+correct and is unchanged. What was wrong was the sentence beside it, which called the refusal "a
+PERMANENT limitation of a net-line-price source (PrestaShop, WooCommerce)" - i.e. it treated *prices
+its lines net* and *cannot tell us a gross amount* as the same fact.
+
+**What is actually true.** Both shipped sources report gross amounts already, and both mappers threw
+them away:
+
+| source | reports | what the mapper read |
+|---|---|---|
+| PrestaShop | `order_detail.unit_price_tax_incl`, `orders.total_shipping_tax_incl` | `product_price`, `total_shipping` (both net) |
+| WooCommerce | `line_items[].total` + `total_tax`, `shipping_total` + `shipping_tax` | `price` (net) |
+
+Verified live against a running shop rather than inferred from a schema: one row carried
+`product_price = 1499.000000` beside `unit_price_tax_incl = 1843.770000`, and 1843.77 is that same
+order's `total_paid_tax_incl`. The webservice returns the field on the read OpenLinker already makes
+(`display=full` is this client's default), so nothing extra is fetched.
+
+**The distinction this amendment records.** *Computing* tax means applying a rate to an amount.
+*Carrying* an amount the source itself computed is transcription. ADR-063 § 5 already draws the line
+in those terms - core "may group and divide amounts; it may never compute tax" - so summing two
+components a platform reported (`total + total_tax`) and dividing by a quantity are on the permitted
+side, and no rate is read on any path this change touches.
+
+**What follows.**
+
+- `OrderItem.unitPriceGross` and `OrderTotals.shippingGross` are additive carriers for a
+  source-reported gross figure. They are SECOND fields, never a redefinition of `price` / `shipping`,
+  because `taxTreatment` describes those two and also drives destination-side net conversion
+  (PrestaShop `specific_price` pinning, the ADR-063 net-sales path). Moving gross into `price` would
+  silently re-price those; adding a field beside it cannot.
+- The guard is narrowed, not relaxed: it refuses when the source prices net **and** reports no gross.
+  EVERY line must carry one - a document mixing real gross lines with net ones relabelled gross is
+  the same corruption, merely partial - and gross shipping is required whenever the order charges
+  shipping at all.
+- `taxTreatment` is untouched and still says what it always said. An order from a source that reports
+  only net is refused exactly as before, with the same force.
+- One rule, one place. The Subiekt destination adapter had grown a private copy of the same
+  `taxTreatment === 'exclusive'` test; it now asks the shared function, which is why
+  `NetPricedOrderRefusalActionValues` gained a third, deliberately platform-neutral value. A private
+  copy would have kept refusing orders the shared rule had started admitting, with nothing anywhere
+  to say why.
+
+**What this does NOT do.** It adds no conversion, no rate lookup and no arithmetic involving a rate.
+It does not make `OL_TAX_RATE_STRICT_ENABLED` safe to turn on - that is a separate decision resting on
+catalogue coverage. And it says nothing about a source that reports neither a gross line price nor a
+rate: that order is still held, which is Decision 2 working as intended.
+
+## Amendment (#3737, 2026-10-12): the catalogue side gets the same basis rule
+
+This ADR fixed the tax basis of ORDER amounts. Catalogue prices had none, and a net PrestaShop price reached Allegro as a gross offer price. [ADR-077](./077-catalogue-prices-are-gross.md) makes a catalogue price gross. Conversion is adapter-owned, the pattern Decision 3 already uses for order lines.
+
+## Amendment (#3543, 2026-10-26): a discount is a money event recorded in OpenLinker
+
+This ADR makes the source price authoritative **for ingestion**: the lines OpenLinker stores are what the buyer was charged on the channel, and a destination never substitutes its own catalogue price. It said nothing about an order that is discounted **after** import, because until the OMS there was no one in OpenLinker who could discount it. With the OMS on, an operator can (decision D10). The rule that keeps both statements true:
+
+1. **Ingestion is unchanged.** The channel's line prices and totals are stored as reported, and a re-ingestion never overwrites, removes or re-derives a discount. `order_records.orderSnapshot` stays the channel original.
+2. **A discount is a money event, not a price rewrite.** It is an order-level amount in the order currency, kept in the order-edits overlay (`order_records.orderEdits.discount`, the #3542 mechanism) and merged over the channel snapshot when a record is read. Every document, label and surface therefore reads the discounted figures, while the channel's own figures stay readable beside them (`edits.totals.channelTotal` vs `total`). **One discount per order**: a second replaces the first and never stacks; `0` removes it.
+3. **The split is derived, not stored as truth.** The amount is distributed across the lines that remain with `distributeOrderDiscount` (exact in the currency's minor unit, remainder on the largest line - the `splitShippingAcrossRates` rule), each line's gross unit price falls by its share, and `total`, `subtotal` and `totals.discountTotal` are restated and a cash-on-delivery amount falls by the same figure. The lines therefore still sum to the total (the invoice and fiscal mappers' arithmetic guard keeps holding), within the per-unit rounding those guards already tolerate. `tax` is NOT restated: core computes none (ADR-063).
+4. **What it does to money follows what the buyer has done.** Unpaid or cash on delivery: the amount to collect falls, no refund exists. Paid: a refund intent for the difference is opened (`order.discount_refund`), bounded by the per-order refund ceiling (#3289); payment stays "Paid" until the seller confirms they refunded on the channel, which records the `RefundRecord` (OpenLinker executes no refund, ADR-056). A document not yet issued is issued at the discounted price; an issued invoice gets a correction proposal (`order.discount_correction`) the operator confirms, because a correction sent to a tax authority cannot be withdrawn. A fiscal receipt cannot be corrected (ADR-042), so a discount on a paid order with a registered receipt is refused.
+
+What this does NOT change: Decision 1 still binds destinations (`createOrder` prices at the lines it is given - which, after an operator discount, are the discounted ones, deliberately), and the per-line tax-rate amendment above is untouched. A line-level price override is out of scope; the discount is order-level.
+
+## Amendment (#4280): a line may be stored without a catalogue match
+
+This ADR makes the source authoritative for what an order line costs and is called, and says a destination never substitutes its own catalogue price. It did not say whether a line may exist at all without a catalogue product behind it, because until now ingestion refused one: an unmapped line ended in `awaiting_mapping` before `persistOrder`.
+
+With `Connection.config.catalogueMode = 'none'` on the SOURCE connection that refusal is lifted, on these terms:
+
+1. **The line is still the channel's statement.** Name, SKU, quantity, gross unit price and the channel's own tax rate are stored as reported. Nothing about pricing changes; only the identity of the product behind the line is absent.
+2. **The identity is a placeholder, not a product.** `productId = unmatched:<connectionId>:<externalOfferId>`, no `variantId`. It satisfies the `NOT NULL` column and the unified line type with no migration, and is deterministic so re-ingestion reproduces it. Every consumer that looks a product up by id skips it through the single `isUnmatchedProductId` predicate.
+3. **Only a mapping gap is accepted.** A line whose variant exists and was removed at its master (`source_deleted`) stays a hold, and an install that never sets the key keeps today's self-healing `awaiting_mapping`.
+4. **The catalogue rate is not consulted.** The shop rung of the per-line tax-rate chain has no product to read, so the channel's rate (or none) stands, and no provenance journal row is written for a product that does not exist.
+5. **Assumption: no product-mapped destination.** `catalogueMode: none` presumes every destination is catalogue-less too. A destination whose `OrderProcessor` needs a product mapping (for example a Subiekt ERP) throws not-mapped for the synthetic id, so such a connection must not be a destination of a `none` source. Guarding that at configuration time is a follow-up.

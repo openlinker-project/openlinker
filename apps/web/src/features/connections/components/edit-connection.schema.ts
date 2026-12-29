@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BuyerDataOverride } from '../../buyer-data';
 import type {
   ConnectionConfigContribution,
   PluginEditConnectionFields,
@@ -6,6 +7,17 @@ import type {
 import type { UpdateConnectionInput } from '../api/connections.types';
 import { POLISH_VOIVODESHIP_VALUES } from '../types/polish-voivodeship.types';
 import { INVOICE_TRIGGER_MODEL_VALUES } from '../types/invoice-trigger-model.types';
+import { writeTriggerModelForKind } from '../lib/resolve-trigger-model-for-kind';
+import { CatalogueModeValues, type CatalogueMode } from '../lib/catalogue-mode';
+import { schemaMessage } from '../lib/schema-message';
+import {
+  SHIPPING_CONFIG_KEY,
+  TRACKING_NOTICE_MOMENT_CONFIG_KEY,
+  TrackingNoticeMomentValues,
+  type TrackingNoticeMoment,
+} from '../lib/shipping-notice-moment';
+
+const msg = schemaMessage('editConnectionSchema');
 
 /**
  * Connection-level seller-defaults schema (#430 / #445). Each sub-field is
@@ -26,7 +38,7 @@ const allegroSellerLocationSchema = z.object({
   city: z.string().trim().max(200).optional(),
   postCode: z
     .union([
-      z.string().regex(/^\d{2}-\d{3}$/, 'Postcode must use the PL format NN-NNN'),
+      z.string().regex(/^\d{2}-\d{3}$/, msg('postcodeFormat')),
       z.literal(''),
     ])
     .optional(),
@@ -55,7 +67,7 @@ const allegroSafetyInformationSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['attachments'],
-        message: 'Add at least one attachment when "Provide safety information (file)" is selected.',
+        message: msg('attachmentRequired').error(),
       });
     }
   });
@@ -86,7 +98,7 @@ const inpostAddressSchema = z.object({
   city: z.string().trim().max(200).optional(),
   postCode: z
     .union([
-      z.string().regex(/^\d{2}-\d{3}$/, 'Postcode must use the PL format NN-NNN'),
+      z.string().regex(/^\d{2}-\d{3}$/, msg('postcodeFormat')),
       z.literal(''),
     ])
     .optional(),
@@ -101,14 +113,16 @@ const inpostAddressSchema = z.object({
         .string()
         .trim()
         .transform((v) => v.toUpperCase())
-        .pipe(z.string().regex(/^[A-Z]{2}$/, 'Country must be an ISO 3166-1 alpha-2 code (e.g. PL)')),
+        .pipe(z.string().regex(/^[A-Z]{2}$/, msg('countryCode'))),
     ])
     .optional(),
 });
 
 const inpostSenderAddressSchema = z.object({
+  // Allegro Delivery only; InPost never sets it, so its saves are unchanged.
+  company: z.string().trim().max(200).optional(),
   name: z.string().trim().max(200).optional(),
-  email: z.union([z.string().trim().email('Enter a valid email'), z.literal('')]).optional(),
+  email: z.union([z.string().trim().email(msg('emailInvalid')), z.literal('')]).optional(),
   phone: z.string().trim().max(30).optional(),
   address: inpostAddressSchema.optional(),
 });
@@ -127,8 +141,8 @@ const rateLimitFormSchema = z.object({
     .union([
       z
         .string()
-        .regex(/^[1-9]\d*$/, 'Must be a positive whole number')
-        .refine((v) => Number(v) <= 6000, 'Must be at most 6000'),
+        .regex(/^[1-9]\d*$/, msg('positiveWholeNumber'))
+        .refine((v) => Number(v) <= 6000, msg('atMost6000')),
       z.literal(''),
     ])
     .optional(),
@@ -136,8 +150,8 @@ const rateLimitFormSchema = z.object({
     .union([
       z
         .string()
-        .regex(/^[1-9]\d*$/, 'Must be a positive whole number')
-        .refine((v) => Number(v) <= 64, 'Must be at most 64'),
+        .regex(/^[1-9]\d*$/, msg('positiveWholeNumber'))
+        .refine((v) => Number(v) <= 64, msg('atMost64')),
       z.literal(''),
     ])
     .optional(),
@@ -156,8 +170,8 @@ const stockPolicyFormSchema = z.object({
     .union([
       z
         .string()
-        .regex(/^\d+$/, 'Must be a whole number, 0 or more')
-        .refine((v) => Number(v) <= 100000, 'Must be at most 100000'),
+        .regex(/^\d+$/, msg('wholeNumberOrZero'))
+        .refine((v) => Number(v) <= 100000, msg('atMost100000')),
       z.literal(''),
     ])
     .optional(),
@@ -165,8 +179,8 @@ const stockPolicyFormSchema = z.object({
     .union([
       z
         .string()
-        .regex(/^\d+$/, 'Must be a whole number, 0 or more')
-        .refine((v) => Number(v) <= 100000, 'Must be at most 100000'),
+        .regex(/^\d+$/, msg('wholeNumberOrZero'))
+        .refine((v) => Number(v) <= 100000, msg('atMost100000')),
       z.literal(''),
     ])
     .optional(),
@@ -186,6 +200,19 @@ const stockPolicyFormSchema = z.object({
  * neutral config keys, which is what covers the raw JSON editor on this very
  * form and every non-browser caller.
  */
+/**
+ * Per-connection stock-location override (#3206/#3207) - platform-neutral,
+ * flat string field. An operator ASSERTION ("all of this connection's
+ * currently un-located stock physically lives here"), not a detected fact -
+ * the server (`ConnectionService.validateStockLocationOverride`) is the only
+ * place the location id is actually checked for existence/active status, so
+ * this schema stays a plain non-empty-string check and lets the 400 surface
+ * as a field-level error on submit (see `EditConnectionForm.onSubmit`).
+ */
+const stockLocationOverrideFormSchema = z
+  .union([z.string().trim().min(1), z.literal('')])
+  .optional();
+
 const pricingRuleFormSchema = z
   .object({
     type: z
@@ -196,7 +223,7 @@ const pricingRuleFormSchema = z
         // Any decimal precision the backend accepts. A tighter rule rejected a
         // value already stored on the connection, which blocked every save on
         // the page until the operator fixed a field they never set.
-        z.string().regex(/^\d+(\.\d+)?$/, 'Must be a number, 0 or more'),
+        z.string().regex(/^\d+(\.\d+)?$/, msg('numberOrZero')),
         z.literal(''),
       ])
       .optional(),
@@ -212,7 +239,7 @@ const pricingRuleFormSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['percent'],
-        message: 'Enter a percentage',
+        message: msg('percentRequired').error(),
       });
       return;
     }
@@ -220,15 +247,14 @@ const pricingRuleFormSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['percent'],
-        message:
-          'A margin must be below 100%. To add more than the catalogue price, use a markup instead.',
+        message: msg('marginTooHigh').error(),
       });
     }
   });
 
 export const editConnectionSchema = z
   .object({
-    name: z.string().trim().min(1, 'Connection name is required'),
+    name: z.string().trim().min(1, msg('nameRequired')),
     baseUrl: z.string().trim().optional(),
     // WooCommerce-only structured field surfacing `config.siteUrl` — the key
     // the WooCommerce backend config DTO validates (#975). Mirrors the setup
@@ -237,8 +263,8 @@ export const editConnectionSchema = z
     siteUrl: z
       .union([
         z
-          .url('Site URL must be a valid URL (e.g. https://shop.example.com)')
-          .refine((value) => value.startsWith('https://'), 'Site URL must use HTTPS'),
+          .url(msg('siteUrlInvalid'))
+          .refine((value) => value.startsWith('https://'), msg('siteUrlHttps')),
         z.literal(''),
       ])
       .optional(),
@@ -248,25 +274,25 @@ export const editConnectionSchema = z
     storefrontBaseUrl: z
       .union([
         z
-          .url('Storefront URL must be a valid URL')
+          .url(msg('storefrontUrlInvalid'))
           .refine(
             (value) => value.startsWith('http://') || value.startsWith('https://'),
-            'Storefront URL must use http:// or https://',
+            msg('storefrontUrlProtocol'),
           ),
         z.literal(''),
       ])
       .optional(),
     // OL's URL from PrestaShop's perspective — used by the webhook auto-install
-    // flow (#168). FE pre-fills this from `window.location.origin` on first
-    // render when empty so most operators don't have to think about it; dev
+    // flow (#168). FE pre-fills this with the API address the web app calls on
+    // first render when empty so most operators don't have to think about it; dev
     // override is `http://host.docker.internal:3000`.
     openlinkerCallbackBaseUrl: z
       .union([
         z
-          .url('Callback URL must be a valid URL')
+          .url(msg('callbackUrlInvalid'))
           .refine(
             (value) => value.startsWith('http://') || value.startsWith('https://'),
-            'Callback URL must use http:// or https://',
+            msg('callbackUrlProtocol'),
           ),
         z.literal(''),
       ])
@@ -275,22 +301,25 @@ export const editConnectionSchema = z
     // key `ErliWebhookProvisioningAdapter` reads (distinct from PrestaShop's
     // `openlinkerCallbackBaseUrl`; the two integrations chose different wire
     // key names before this field existed on the FE, so both are kept
-    // verbatim rather than unified). FE pre-fills from `window.location.origin`
+    // verbatim rather than unified). FE pre-fills from the web app's API address
     // via `getCallbackUrlDefault`, same convenience as PrestaShop's field.
     callbackBaseUrl: z
       .union([
         z
-          .url('Callback URL must be a valid URL')
+          .url(msg('callbackUrlInvalid'))
           .refine(
             (value) => value.startsWith('http://') || value.startsWith('https://'),
-            'Callback URL must use http:// or https://',
+            msg('callbackUrlProtocol'),
           ),
         z.literal(''),
       ])
       .optional(),
     masterCatalogConnectionId: z
-      .union([z.string().uuid('Product catalog must be a valid connection ID'), z.literal('')])
+      .union([z.string().uuid(msg('productCatalogInvalid')), z.literal('')])
       .optional(),
+    // #4281: `config.catalogueMode` (#4280). Defaults to `linked`, which is what a
+    // missing key means, so the form never reports a spurious change.
+    catalogueMode: z.enum(CatalogueModeValues).optional(),
     // PrestaShop-only structured field surfacing `config.defaultCarrierId`
     // (#517). Stored as a string on the form so the same `<Select>`
     // primitive can serve both this field and the per-method mapping
@@ -299,9 +328,9 @@ export const editConnectionSchema = z
     // refused with a Zod refine.
     defaultCarrierId: z
       .union([
-        z.string().refine((v) => v === '' || /^[1-9]\d*$/.test(v.trim()), {
-          message: 'Default carrier ID must be a positive integer.',
-        }),
+        z
+          .string()
+          .refine((v) => v === '' || /^[1-9]\d*$/.test(v.trim()), msg('defaultCarrierInvalid')),
         z.literal(''),
       ])
       .optional(),
@@ -312,9 +341,9 @@ export const editConnectionSchema = z
     // submit. Empty clears the override so the adapter default (1000) applies.
     unmanagedStockQuantity: z
       .union([
-        z.string().refine((v) => v === '' || /^[1-9]\d*$/.test(v.trim()), {
-          message: 'Unmanaged stock quantity must be a positive integer.',
-        }),
+        z
+          .string()
+          .refine((v) => v === '' || /^[1-9]\d*$/.test(v.trim()), msg('unmanagedStockInvalid')),
         z.literal(''),
       ])
       .optional(),
@@ -325,7 +354,7 @@ export const editConnectionSchema = z
     configText: z
       .string()
       .trim()
-      .min(2, 'Configuration JSON is required')
+      .min(2, msg('configRequired'))
       .refine((value) => {
         try {
           JSON.parse(value);
@@ -333,7 +362,7 @@ export const editConnectionSchema = z
         } catch {
           return false;
         }
-      }, 'Configuration must be valid JSON'),
+      }, msg('configInvalid')),
     adapterKey: z.string().trim().optional(),
     // #430 — Allegro-only structured fields. Always optional at the form
     // level; the BE DTO validates strict shape on PATCH.
@@ -344,10 +373,10 @@ export const editConnectionSchema = z
     subiektBridgeUrl: z
       .union([
         z
-          .url('Bridge URL must be a valid URL')
+          .url(msg('bridgeUrlInvalid'))
           .refine(
             (value) => value.startsWith('http://') || value.startsWith('https://'),
-            'Bridge URL must use http:// or https://',
+            msg('bridgeUrlProtocol'),
           ),
         z.literal(''),
       ])
@@ -396,6 +425,18 @@ export const editConnectionSchema = z
     // Per-connection stock publish policy + pricing rule (#2610) — platform-neutral.
     stockPolicy: stockPolicyFormSchema.optional(),
     pricingRule: pricingRuleFormSchema.optional(),
+    // Per-connection stock-location override (#3206/#3207) — platform-neutral.
+    stockLocationOverride: stockLocationOverrideFormSchema,
+    // Per-connection "this system packs and ships orders itself" flag (#2118) — platform-neutral.
+    fulfilmentOwnedByDestination: z.boolean().nullable().optional(),
+    // "When the buyer pays later" (#3963) — platform-neutral.
+    paymentWriteback: z
+      .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
+      .optional(),
+    // When a sales channel gets the tracking number (#4465).
+    trackingNoticeMoment: z.enum(TrackingNoticeMomentValues).optional(),
+    // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
+    buyerDataRetention: z.custom<BuyerDataOverride | null>().optional(),
   });
 
 /**
@@ -461,6 +502,8 @@ export type StructuredConfigPatch = {
   /** Erli webhook callback URL — `config.callbackBaseUrl` (#1454 follow-up). */
   callbackBaseUrl?: string;
   masterCatalogConnectionId?: string;
+  /** `config.catalogueMode` (#4281). `linked` is written as an explicit `null`. */
+  catalogueMode?: CatalogueMode;
   /**
    * PrestaShop fallback carrier id (#517). Empty string clears the key;
    * a non-empty value is coerced to a positive integer. Values that fail
@@ -496,10 +539,10 @@ export type StructuredConfigPatch = {
    */
   subiektBridgeUrl?: string;
   /**
-   * #759 — Subiekt invoice trigger model → NESTED `config.invoicing.triggerModel`
-   * (NOT a flat key — the live BE reader `getInvoiceTriggerModel` reads the
-   * nested path). Empty string clears the key and drops an emptied `invoicing`
-   * object; sibling `invoicing` keys are preserved. Mirrors `unmanagedStockQuantity`.
+   * #759 / #3582 — Subiekt invoice trigger model → kind-scoped
+   * `config.salesDocument.triggerModels.invoice` (the legacy
+   * `config.invoicing.triggerModel` is removed on write). Empty string clears
+   * the entry and drops emptied objects; sibling keys are preserved.
    */
   subiektTriggerModel?: string;
   /**
@@ -560,6 +603,37 @@ export type StructuredConfigPatch = {
    * (see `rateLimit` for why not a delete).
    */
   pricingRule?: PricingRuleFormValues | null;
+  /**
+   * Per-connection stock-location override — flat `config.stockLocationOverride`
+   * (#3206/#3207). Platform-neutral. An empty selection writes an EXPLICIT
+   * `null` rather than deleting the key (see `rateLimit` for why not a delete).
+   */
+  stockLocationOverride?: string | null;
+  /**
+   * Per-connection display flag — flat `config.fulfilmentOwnedByDestination`
+   * (#2118). Platform-neutral. Written as an explicit boolean, never deleted:
+   * `false` is the same "off" statement an absent key makes, and writing it
+   * keeps the shallow-spread merge honest (see `rateLimit`).
+   */
+  fulfilmentOwnedByDestination?: boolean | null;
+  /**
+   * "When the buyer pays later" (#3963) — flat `config.paymentWriteback`.
+   * Platform-neutral. `paidStateId: ''` is written as `null` (the shop's own
+   * default paid state).
+   */
+  paymentWriteback?: { mode: 'mark-paid' | 'leave'; paidStateId: string };
+  /**
+   * When a sales channel gets the tracking number (#4465) — nested
+   * `config.shipping.trackingNoticeMoment`. Written as an explicit value; other
+   * keys in the `shipping` namespace are kept.
+   */
+  trackingNoticeMoment?: TrackingNoticeMoment;
+  /**
+   * Per-connection buyer data rules (#4289) - flat `config.buyerDataRetention`.
+   * `null` inherits the general rules and is written as an explicit `null`, never
+   * a deleted key (see `rateLimit`).
+   */
+  buyerDataRetention?: BuyerDataOverride | null;
 };
 
 /**
@@ -600,6 +674,27 @@ export interface RateLimitFormValues {
  */
 export type EditConnectionStructuredPatch = StructuredConfigPatch &
   Partial<PluginEditConnectionFields>;
+
+/** Config key a platform stores its OpenLinker callback URL under. */
+export type CallbackUrlConfigKey = 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
+
+/**
+ * #4451 - the edit form pre-fills the callback URL field with the platform's
+ * default when the connection has none, but submit sends `configText`, not the
+ * field. Without this, a pre-filled value the operator never touched is shown as
+ * if it were set and silently dropped on save. Seeding the same value into the
+ * JSON at hydration makes what the field shows and what Save sends agree.
+ */
+export function seedCallbackUrlDefault(
+  config: Record<string, unknown>,
+  key: CallbackUrlConfigKey,
+  fallback: string | undefined,
+): Record<string, unknown> {
+  const current = config[key];
+  if (typeof current === 'string' && current.length > 0) return config;
+  if (!fallback) return config;
+  return mergeStructuredIntoConfig(config, { [key]: fallback });
+}
 
 /**
  * Merge structured inputs into a raw config object. Preserves unknown keys so
@@ -685,6 +780,13 @@ export function mergeStructuredIntoConfig(
   if (structured.masterCatalogConnectionId !== undefined) {
     next.masterCatalogConnectionId = structured.masterCatalogConnectionId;
   }
+  // #4281: the default is written as an explicit `null`, never by deleting the
+  // key (#2016). The submit merge is a shallow spread over the freshly fetched
+  // config, so a deleted key would let a stale `'none'` survive; every reader
+  // (core `readCatalogueMode`, the service validator) treats `null` as absent.
+  if (structured.catalogueMode !== undefined) {
+    next.catalogueMode = structured.catalogueMode === 'none' ? 'none' : null;
+  }
   if (structured.defaultCarrierId !== undefined) {
     if (structured.defaultCarrierId.length === 0) {
       delete next.defaultCarrierId;
@@ -717,24 +819,31 @@ export function mergeStructuredIntoConfig(
       next.subiektBridgeUrl = structured.subiektBridgeUrl;
     }
   }
-  // #759 — Subiekt invoice trigger model: NESTED under `config.invoicing`
-  // (clone of the `inventory` block above). Preserve sibling invoicing keys;
-  // drop the `invoicing` object entirely when clearing leaves it empty. The
-  // BE reader `getInvoiceTriggerModel` reads exactly `config.invoicing.triggerModel`.
+  // #759 / #3582 — Subiekt invoice trigger model: written to the kind-scoped
+  // `config.salesDocument.triggerModels.invoice`, the key the BE gate reads
+  // first. A write to the legacy `config.invoicing.triggerModel` would be
+  // shadowed the moment the sales-documents table set a kind-scoped value, so
+  // the form would report "saved" while nothing changed. The legacy key is
+  // dropped here too: Subiekt issues only invoices, so it was the invoice
+  // fallback and nothing else, and leaving it would make clearing the field
+  // fall back to the old value instead of to `manual`. Sibling `invoicing`
+  // keys are preserved; an emptied `invoicing` object is dropped.
   if (structured.subiektTriggerModel !== undefined) {
     const invoicing: Record<string, unknown> =
       typeof next.invoicing === 'object' && next.invoicing !== null
         ? { ...(next.invoicing as Record<string, unknown>) }
         : {};
-    if (structured.subiektTriggerModel.length === 0) {
-      delete invoicing.triggerModel;
-    } else {
-      invoicing.triggerModel = structured.subiektTriggerModel;
-    }
+    delete invoicing.triggerModel;
     if (Object.keys(invoicing).length === 0) {
       delete next.invoicing;
     } else {
       next.invoicing = invoicing;
+    }
+    const written = writeTriggerModelForKind(next, 'invoice', structured.subiektTriggerModel);
+    if (written.salesDocument === undefined) {
+      delete next.salesDocument;
+    } else {
+      next.salesDocument = written.salesDocument;
     }
   }
   // #759 — Subiekt capability toggles: whole-object under `config.capabilities`
@@ -856,28 +965,108 @@ export function mergeStructuredIntoConfig(
         threshold === undefined || threshold === '' ? null : Number.parseInt(threshold, 10);
     }
   }
-  // Pricing rule (#2610). Whole-object key; an empty `type` means the operator
-  // wants the catalogue price untouched, which is an explicit `null` (see the
-  // rateLimit clause for why not a delete). `percent` is omitted for
-  // `passthrough` - the core helper ignores it there, and writing a stale
-  // percentage into a passthrough rule invites a later misreading.
+  // Pricing rule (#2610, widened by #3142 ADR-072 decision 2). An empty
+  // `type` means the operator wants the catalogue price untouched, which is
+  // an explicit `null` for the DEFAULT rule (see the rateLimit clause for why
+  // not a delete). `percent` is omitted for `passthrough` - the core helper
+  // ignores it there, and writing a stale percentage into a passthrough rule
+  // invites a later misreading.
+  //
+  // This form edits only the destination-level DEFAULT rule -
+  // `structured.pricingRule` never carries `sourceOverrides` (a separate
+  // per-source picker, #3149). `base.pricingRule` may already hold the #3142
+  // nested `{ default, sourceOverrides }` shape with real overrides in it, so
+  // writing the flat legacy shape back unconditionally would SILENTLY DESTROY
+  // every per-source override the first time an operator saved an unrelated
+  // field on this page. When overrides exist they are preserved by re-nesting
+  // the edited default underneath them; only when there is nothing to
+  // preserve does this write the flat legacy shape, matching the pre-#3142
+  // wire format byte-for-byte for every connection that never used overrides.
   if (structured.pricingRule !== undefined) {
-    if (structured.pricingRule === null || !structured.pricingRule.type) {
-      next.pricingRule = null;
-    } else {
-      const rule: Record<string, unknown> = { type: structured.pricingRule.type };
+    const existingContainer =
+      typeof base.pricingRule === 'object' && base.pricingRule !== null
+        ? (base.pricingRule as Record<string, unknown>)
+        : null;
+    // `readPricingRuleConfig` (core) recognises the nested shape by
+    // `'default' in candidate || 'sourceOverrides' in candidate` - a legacy
+    // flat rule can never carry either key. Testing only `'default' in
+    // existingContainer` here missed a headless `{ sourceOverrides: {...} }`
+    // container (no `default` key): `existingSourceOverrides` resolved to
+    // `null` even though real overrides were present, so this clause -
+    // written specifically to preserve per-source overrides - destroyed them
+    // the moment such a connection saved any unrelated field on this page.
+    const existingSourceOverrides =
+      existingContainer &&
+      ('default' in existingContainer || 'sourceOverrides' in existingContainer) &&
+      typeof existingContainer.sourceOverrides === 'object' &&
+      existingContainer.sourceOverrides !== null &&
+      Object.keys(existingContainer.sourceOverrides as Record<string, unknown>).length > 0
+        ? (existingContainer.sourceOverrides as Record<string, unknown>)
+        : null;
+
+    let defaultRule: Record<string, unknown> | null = null;
+    if (structured.pricingRule !== null && structured.pricingRule.type) {
+      defaultRule = { type: structured.pricingRule.type };
       if (
         structured.pricingRule.type !== 'passthrough' &&
         structured.pricingRule.percent !== undefined &&
         structured.pricingRule.percent !== ''
       ) {
-        rule.percent = Number(structured.pricingRule.percent);
+        defaultRule.percent = Number(structured.pricingRule.percent);
       }
       if (structured.pricingRule.rounding) {
-        rule.rounding = structured.pricingRule.rounding;
+        defaultRule.rounding = structured.pricingRule.rounding;
       }
-      next.pricingRule = rule;
     }
+
+    next.pricingRule = existingSourceOverrides
+      ? { default: defaultRule, sourceOverrides: existingSourceOverrides }
+      : defaultRule;
+  }
+  // Stock-location override (#3206/#3207). Platform-neutral, one flat key. An
+  // empty selection writes an EXPLICIT `null` rather than deleting the key -
+  // same shallow-spread reason as rateLimit/stockPolicy above. Trimmed to
+  // match `readStockLocationOverride`'s own trim (core), so a value that
+  // round-trips through this form never differs from what the core reader
+  // sees, and an unrelated save never blanks an already-stored id (the
+  // server-side guard only re-validates the id when its trimmed value CHANGES).
+  if (structured.stockLocationOverride !== undefined) {
+    const trimmed =
+      typeof structured.stockLocationOverride === 'string' ? structured.stockLocationOverride.trim() : '';
+    next.stockLocationOverride = trimmed.length === 0 ? null : trimmed;
+  }
+  // "This system packs and ships orders itself" (#2118). One flat boolean; only
+  // `true` is a statement, everything else is written as an explicit `false`.
+  if (structured.fulfilmentOwnedByDestination !== undefined) {
+    next.fulfilmentOwnedByDestination = structured.fulfilmentOwnedByDestination === true;
+  }
+  // "When the buyer pays later" (#3963). Written whole, never deleted, so the
+  // shallow-spread merge stays honest (see `rateLimit`).
+  if (structured.paymentWriteback !== undefined) {
+    const stateId = structured.paymentWriteback.paidStateId.trim();
+    next.paymentWriteback = {
+      mode: structured.paymentWriteback.mode,
+      paidStateId: stateId.length === 0 ? null : stateId,
+    };
+  }
+  // When a sales channel gets the tracking number (#4465). The value lives
+  // inside the `shipping` namespace, which the shallow spread above would
+  // replace whole, so the namespace's other keys are carried over by hand. A
+  // namespace that is not a plain object reads as the default in core and is
+  // replaced. The default is written explicitly, never deleted (see `rateLimit`).
+  if (structured.trackingNoticeMoment !== undefined) {
+    const existing = base[SHIPPING_CONFIG_KEY];
+    const namespace =
+      typeof existing === 'object' && existing !== null && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {};
+    next[SHIPPING_CONFIG_KEY] = {
+      ...namespace,
+      [TRACKING_NOTICE_MOMENT_CONFIG_KEY]: structured.trackingNoticeMoment,
+    };
+  }
+  if (structured.buyerDataRetention !== undefined) {
+    next.buyerDataRetention = structured.buyerDataRetention;
   }
   // Platform-owned assembly pass (#1330): plugin field names on the patch are
   // assembled by the platform contribution with the same partial-patch
@@ -934,6 +1123,7 @@ function pruneEmptyInpostSenderAddress(
   values: InpostSenderAddressFormValues,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (values.company && values.company.length > 0) out.company = values.company;
   if (values.name && values.name.length > 0) out.name = values.name;
   if (values.email && values.email.length > 0) out.email = values.email;
   if (values.phone && values.phone.length > 0) out.phone = values.phone;

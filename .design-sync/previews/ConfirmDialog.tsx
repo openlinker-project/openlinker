@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@openlinker/web';
+import { ConfirmDialog } from '@openlinker/ui';
 
 const noop = () => {};
 

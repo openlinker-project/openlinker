@@ -53,6 +53,35 @@ Three reasons, in order of weight:
 - **Terminal switching exceeds a few times per shift.** Password friction then defeats attribution, and the PIN option returns.
 - **#2079 is judged too large to precede this wave.** The device principal becomes the cheaper path, and this decision should be re-taken rather than worked around.
 
+## Amendment (#3653, 2026-10-05): the in-bench handover is retired; D13 is stated at sign-in
+
+**What changed.** The bench's own two-step "Switch packer" handover (#2413) is removed. The bench now renders the application's topbar, and a packer leaves the way they leave any page: **Sign out** in the user menu, which clears the session and the query cache and goes to `/login`. The next packer signs in, and a packer's session is sent back to `/bench`. The idle lock (A3) is unchanged: it still clears the session in place and keeps the bench body mounted under the sign-in overlay.
+
+**How D13 is satisfied without it.** D13 itself is unchanged: the last verifier owns the parcel. What the handover screen added was *telling* the incoming packer so before they took a box on. That statement now lives on the bench's sign-in overlay (`benchIdentityCopy.signIn.attribution`): *the next person to finish an open box is the one recorded as having packed it; check what has already been verified before you take it on.* That overlay is where a packer signs in whenever the bench locked under someone else. That is the idle-lock case, the one this ADR's Consequences name as the mis-attribution risk at an unattended shared terminal.
+
+**What is given up, stated so it is not rediscovered as a regression.**
+
+- **The explicit pause is gone.** The handover screen showed the incoming packer what had been verified *before* the outgoing session cleared. Nothing already verified is lost on the round trip, because each unit is recorded server-side as it is scanned (E1), so the parcel reopens with its verified lines. But no screen now makes the incoming packer stop and look before scanning.
+- **The explicit sign-out path does not show the line.** `/login` is the application-wide sign-in page and stays bench-agnostic. An incoming packer reaches the D13 statement only when the bench locked first, not when the outgoing packer signed out deliberately.
+- **Story A2 is satisfied by the round trip, not in place.** "Switching user is reachable from the packing surface without returning to the application shell" now holds only for the lock path. The user menu is on the bench's own topbar, but signing out leaves `/bench` for `/login`.
+
+**Revisit when** inherited boxes are found closed under a packer who did not know they were taking them on, or terminal switching outgrows D16's "a few times a shift". Either brings back an in-bench switch, and the D13 statement must move with it.
+
+## Amendment (#2729, 2026-10-22): reacting to the system-driven close is not a bench "close" operation, and the bench may buy a label for a box that has none
+
+Two additions, both about *labels*, neither about *closing*. The guard `no-parcel-commit-route.spec.ts` stays as written: no route path under `bench/` gains a `close`, `commit`, `finish` or `seal` verb, and `parcelClosedAt` is still written only by the last verification (D18).
+
+**1. A connection may choose to buy its label when the parcel closes (`autoDispatch.trigger = 'on-parcel-closed'`, decision D1).** The close is **system-driven**: the last verification closes the parcel inside the transaction that records it, and `FulfillmentParcelClosureNotifierService` is already called from that point to tell the order's channel the parcel shipped (#3525). Enqueueing `fulfillment.work.autoDispatch` from the same point is a *reaction* to an event the system produced, not a way for a person to close a box, so it is not the operation this ADR forbids and it adds no route, verb, or principal. It is best-effort and never propagates, as everything in that notifier is: the close has committed, and a failed enqueue costs one manual label. The default stays `on-accept`, so no existing connection changes behaviour.
+
+**2. `POST /bench/work/:workId/label` buys the label for a parcel that has none, when the holder's automatic labels are off (D46).** `packer` may call it, for the same reasons `label/replace` (#3654) is open to `packer`, and narrower still:
+
+- **The body is empty.** A packer supplies no parcel at all: the weight, box and template come from the connection's configured defaults (#3571), and the recipient is derived from the order, through the *same* decision automatic dispatch makes (`planAutoDispatch`, `@openlinker/core/shipping`). A packer therefore cannot steer a paid label to an address or a size of their choosing.
+- **It is a refusal-first route.** It refuses, with a named reason and nothing bought, while automatic labels are on (the job buys it, and a manual buy would race it), when a label already exists (replacing one is `label/replace`), and on every refusal the shared decision makes (`no-weight`, `no-address`, `no-dimensions`).
+- **It is not a close.** A packed-but-unlabelled box (story F4) is exactly the case it serves, and it never touches `parcelClosedAt` or any scan.
+- **It is serialised per work** and goes through `IShipmentDispatchService`, which takes the per-order lock, so it also serialises against auto-dispatch and the operator routes.
+
+The route is added to `EXPECTED_BENCH_WRITES` and to `packer-exclusion.spec.ts` by name, as a decision rather than an exemption.
+
 ## References
 
 - #2080 (this decision), #2079 (the guard), #1032 § 6C/6D (the superseded design)

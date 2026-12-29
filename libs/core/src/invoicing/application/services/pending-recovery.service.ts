@@ -63,6 +63,7 @@ import {
 } from './invoice-sweep-support';
 import type { InvoiceRecord } from '../../domain/entities/invoice-record.entity';
 import { InvoiceRecordRepositoryPort } from '../../domain/ports/invoice-record-repository.port';
+import { resolveInDoubtRecord } from './pending-document-resolution';
 import { INVOICE_RECORD_REPOSITORY_TOKEN } from '../../invoicing.tokens';
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import { isRegulatoryRecordLocator } from '../../domain/ports/capabilities/regulatory-record-locator.capability';
@@ -122,6 +123,7 @@ export class PendingRecoveryService implements IPendingRecoveryService {
       recovered: 0,
       reissued: 0,
       markedInDoubt: 0,
+      resolvedInDoubt: 0,
       errors: 0,
       total: 0,
     };
@@ -148,6 +150,22 @@ export class PendingRecoveryService implements IPendingRecoveryService {
     // pending-submission document accruing toward its next-business-day
     // transmission deadline is surfaced even when auto-resubmission is disabled.
     await this.warnOnLingeringPendingSubmission(connectionId);
+
+    // In-doubt asynchronous attempts (#4624): ask the provider what became of
+    // the task. Per-record errors are counted like every other arm here.
+    for (const record of await this.repo.findResolvableInDoubt(connectionId, opts.limit)) {
+      try {
+        const resolved = await resolveInDoubtRecord(this.repo, adapter, record, this.logger);
+        if (resolved !== record) {
+          result.resolvedInDoubt += 1;
+        }
+      } catch (error) {
+        result.errors += 1;
+        this.logger.error(
+          `In-doubt resolution failed (connection=${connectionId}, record=${record.id}): ${sanitizeError(error)}`,
+        );
+      }
+    }
 
     // `olderThan` = now - safety margin. The repo predicate gates both the
     // `pending` (updatedAt) and `issuing` (leaseExpiresAt) arms by this instant,
@@ -338,6 +356,14 @@ export class PendingRecoveryService implements IPendingRecoveryService {
    * number when present, else the provider's own number. The issue-date window is
    * anchored on the record's issue/last-touch instant with a generous margin,
    * because a crashed attempt may not have persisted `issuedAt`.
+   *
+   * `idempotencyKey` (#3389) is always included when the record has one: it is
+   * the ONLY reliable locate key for a self-numbering provider, since
+   * `documentNumber` is structurally unknown for exactly the crash this method
+   * exists to recover from (see `RegulatoryLocateCriteria`'s own docblock). A
+   * `DocumentNumberConsumer` adapter (KSeF) simply ignores the field — it already
+   * has a documentNumber to match on and ADR-026 keeps the choice of which
+   * criterion to use adapter-local.
    */
   private buildCriteria(record: InvoiceRecord): RegulatoryLocateCriteria {
     const anchor = record.issuedAt ?? record.updatedAt;
@@ -345,6 +371,7 @@ export class PendingRecoveryService implements IPendingRecoveryService {
       documentNumber: record.documentNumber ?? record.providerInvoiceNumber ?? undefined,
       issuedFrom: new Date(anchor.getTime() - LOCATE_DATE_WINDOW_MS),
       issuedTo: new Date(anchor.getTime() + LOCATE_DATE_WINDOW_MS),
+      idempotencyKey: record.idempotencyKey ?? undefined,
     };
   }
 

@@ -114,6 +114,25 @@ describe('BulkBatchProgressTable', () => {
     expect(screen.queryByRole('button', { name: /Failure details/ })).not.toBeInTheDocument();
   });
 
+  it('shows a created offer\'s note, e.g. a parameter not sent (#4456)', () => {
+    const message = 'Parameter 12345 was not sent to Erli: it has no value Erli can take.';
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({
+            status: 'draft',
+            externalOfferId: 'ERLI-7',
+            errors: [{ field: 'parameters.12345', code: 'PARAMETER_NOT_SENT', message }],
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('ERLI-7')).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Failure details/ })).not.toBeInTheDocument();
+  });
+
   it('marks an already-existing (reused) offer as a success and links to it (#1096)', () => {
     renderWithProviders(
       <BulkBatchProgressTable
@@ -189,6 +208,23 @@ describe('BulkBatchProgressTable', () => {
       'href',
       '/listings/bulk-create/wizard?variantIds=ol_variant_abc',
     );
+  });
+
+  it('should point an account-level row at the batch notice and drop its fix link (#4004)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({ productId: 'ol_product_1', errors: [{ code: 'Blocked', message: 'Account blocked' }] }),
+        ]}
+        buildFixUrl={(record) => `/listings/bulk-create/wizard?variantIds=${record.internalVariantId}`}
+        accountLevelRecordIds={new Set(['r-1'])}
+        accountLevelRowLabel="Account cannot sell - see above"
+      />,
+    );
+
+    expect(screen.getByText('Account cannot sell - see above')).toBeInTheDocument();
+    expect(screen.queryByText('Fix this one')).not.toBeInTheDocument();
+    expect(screen.getByText('Details')).toBeInTheDocument();
   });
 
   it('omits the per-row fix action when the record resolves to no fix URL (#2234)', () => {

@@ -17,6 +17,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const WEB_SRC = join(__dirname, '..', '..');
 
@@ -51,7 +52,7 @@ function whoDecidesClassNames(source: string): string[] {
 
 describe('who-decides stylesheet coverage', () => {
   it('defines a rule for every who-decides-* class the feature renders', () => {
-    const css = readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+    const css = readAppStylesheet();
     const sources = [
       ...collectSources(join(WEB_SRC, 'features', 'fulfillment-authority')),
       join(WEB_SRC, 'pages', 'settings', 'who-decides-page.tsx'),
@@ -109,7 +110,7 @@ describe('who-decides stylesheet coverage', () => {
    * up in a class-name check, and both look like a broken page.
    */
   it('references only declared custom properties from who-decides rules', () => {
-    const css = readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+    const css = readAppStylesheet();
 
     const declared = new Set<string>();
     for (const match of css.matchAll(/--([a-zA-Z0-9-]+)\s*:/g)) declared.add(match[1]);
@@ -138,7 +139,7 @@ describe('who-decides stylesheet coverage', () => {
    * candidate link list, at every breakpoint.
    */
   it('does not assign two who-decides row parts to one grid area', () => {
-    const css = readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+    const css = readAppStylesheet();
 
     const areaOf = (className: string): string[] => {
       const areas: string[] = [];
@@ -176,7 +177,7 @@ describe('who-decides stylesheet coverage', () => {
    * ever moves, instead of pinning a number that would then be wrong.
    */
   it('reflows on the same breakpoint the shared table primitive uses', () => {
-    const css = readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+    const css = readAppStylesheet();
 
     // Brace-matched, so only a media block's OWN body is searched — the
     // `ConnectionFold.test.tsx` primitive. A naive `split('@media ')` sweeps up

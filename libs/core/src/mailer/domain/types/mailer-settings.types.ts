@@ -14,8 +14,8 @@ export type MailerTransport = (typeof MailerTransportValues)[number];
 
 /**
  * Non-secret settings fields, as written by `PUT /mailer-settings`. The SMTP
- * password is deliberately absent — it is written separately via
- * `PUT /mailer-settings/credentials` into the encrypted credentials store.
+ * password is deliberately absent — it lives in the encrypted credentials
+ * store under `mailer:smtp-password`, falling back to `MAIL_SMTP_PASSWORD`.
  */
 export interface MailerSettingsInput {
   transport: MailerTransport;

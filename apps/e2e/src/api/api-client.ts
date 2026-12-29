@@ -15,18 +15,42 @@
  */
 import { ApiError } from './api-error';
 import type {
+  SourceFulfillmentView,
+  FulfillmentWorkPage,
+  AutomationRuleView,
+  AutomationRuleWriteInput,
+  BuyerEmailDeliveryView,
+  MailboxListView,
+  MailboxView,
+  MailboxWriteInput,
+  DocumentEmailDeliveryView,
+  AnalyticsCoverageView,
+  AnalyticsRangeQuery,
+  AnalyticsRemediationRun,
+  AnalyticsSettingsView,
+  CurrencyMismatchOrder,
+  CurrencySettingsView,
+  ProductMatchingOrder,
+  TaxCoverageOrder,
+  TaxRerunBackfillResult,
+  UpdateAnalyticsSettingsInput,
   ProductContentState,
   ApproveUserInput,
+  UserSummary,
   BulkBatchSummary,
+  ProductOfferStatus,
   DescriptionFormatView,
   BulkIssueInvoicesInput,
   BulkIssueInvoicesResult,
+  CancelShipmentResult,
   CategoryMappingInput,
   CategoryParameter,
   CategoryParametersResponse,
   Connection,
   ConnectionFilters,
   CreateConnectionInput,
+  ShippingServiceOption,
+  ConnectionSyncStatus,
   UpdateConnectionInput,
   InstallWebhooksResult,
   DispatchResult,
@@ -47,6 +71,7 @@ import type {
   ListListingsQuery,
   ListOrdersQuery,
   ListProductsQuery,
+  ListStockMovementsQuery,
   ListUsersQuery,
   LoginResponse,
   MarkInvoicePaidInput,
@@ -55,16 +80,33 @@ import type {
   OfferCreationStatus,
   OfferMapping,
   OrderHealthSummary,
+  StockCorrectionInput,
+  StockCorrectionOutcome,
+  StockCorrectionResult,
+  StockCorrectionConflict,
+  StockCorrectionTarget,
+  StockMovement,
   OrderRecord,
   Paginated,
+  PickupPoint,
+  PickupPointSearchQuery,
   Product,
   ProductVariant,
   RawResponse,
   RawTextResponse,
+  ConnectionTestResult,
+  ListShipmentsQuery,
   RegisterInput,
   RotateWebhookSecretResponse,
   RoutingRule,
   RoutingRuleInput,
+  SalesDocumentCountryAcknowledgment,
+  SalesDocumentCountryDefault,
+  SalesDocumentMarketsResponse,
+  SalesDocumentRule,
+  AcceptedFiscalRegistration,
+  FiscalRegistrationProgressView,
+  FiscalRegistrationRecordSummary,
   SendInvoiceEmailInput,
   SendInvoiceEmailResult,
   Shipment,
@@ -74,6 +116,16 @@ import type {
   SystemConfig,
   UserListResponse,
   WebhookDeliverySummary,
+  SalesDocumentBatchOverview,
+  SalesDocumentBatchRun,
+  SalesDocumentBatchRunDetail,
+  OrderSyncStartInput,
+  CourierHandover,
+  CourierHandoverResult,
+  CourierPickup,
+  PickupCapabilities,
+  PickupWindow,
+  PickupWindowsAnswer,
 } from './api.types';
 
 const API_VERSION_PREFIX = '/v1';
@@ -395,6 +447,15 @@ export class ApiClient {
         body: JSON.stringify(input),
         skipAuth: true,
       }),
+    /**
+     * `GET /auth/me` — the currently authenticated user, resolved server-side
+     * from THIS client's own bearer token. The one honest way to prove a
+     * provisioned account's `id` (read back from the admin's user list) is
+     * the same principal a login actually authenticates as, rather than two
+     * independently-derived values that merely happen to both be non-null
+     * (#3385 review).
+     */
+    me: (): Promise<UserSummary> => this.request<UserSummary>('/auth/me'),
   };
 
   // ── Users (admin only) ────────────────────────────────────────────────────
@@ -422,6 +483,81 @@ export class ApiClient {
       this.request<void>(`/users/${userId}`, { method: 'DELETE' }),
   };
 
+  // ── Pack bench (#3342/#3343) ────────────────────────────────────────────
+  bench = {
+    /**
+     * `GET /bench/work` — the install-WIDE worklist (unscoped by packer
+     * identity, spec D2), used by the pack-bench mockup-parity spec to check
+     * whether the worklist is genuinely empty before asserting the
+     * not-routed empty state, since another connection's accepted work is
+     * outside any one seed's control on a shared stack.
+     */
+    listWork: (): Promise<{ works: unknown[] }> =>
+      this.request<{ works: unknown[] }>('/bench/work'),
+  };
+
+  // ── Fulfilment works (#3458) ────────────────────────────────────────────
+  fulfillment = {
+    /** `GET /fulfillment/works?orderId=` - the work objects routing made for one order. */
+    listWorksForOrder: (orderId: string): Promise<FulfillmentWorkPage> =>
+      this.request<FulfillmentWorkPage>(`/fulfillment/works${buildQuery({ orderId, limit: 50 })}`),
+  };
+
+  // ── Automations + buyer emails (#3554) ──────────────────────────────────
+  automations = {
+    /** `GET /automations?trigger=` — the rules on one trigger. */
+    listByTrigger: (trigger: string): Promise<AutomationRuleView[]> =>
+      this.request<AutomationRuleView[]>(`/automations?trigger=${encodeURIComponent(trigger)}`),
+    /** `GET /automations/:id` — one rule, its full definition included. */
+    getById: (ruleId: string): Promise<AutomationRuleView> =>
+      this.request<AutomationRuleView>(`/automations/${ruleId}`),
+    /** `POST /automations` - a new rule (#4472 e2e). */
+    create: (body: AutomationRuleWriteInput & { moneyAcknowledged?: boolean }): Promise<AutomationRuleView> =>
+      this.request<AutomationRuleView>('/automations', { method: 'POST', body: JSON.stringify(body) }),
+    /** `DELETE /automations/:id`. */
+    remove: (ruleId: string): Promise<void> =>
+      this.request<void>(`/automations/${ruleId}`, { method: 'DELETE' }),
+    /** `GET /automations/:id/runs` - the rule's recent firings, each with its step results. */
+    runs: (ruleId: string): Promise<{ runs: Array<{ id: string; outcome: string; subjectId: string; steps: Array<Record<string, unknown>> }> }> =>
+      this.request(`/automations/${ruleId}/runs`),
+    /** `PUT /automations/:id` — a full replace; used to arm or disarm a rule. */
+    replace: (ruleId: string, body: AutomationRuleWriteInput): Promise<AutomationRuleView> =>
+      this.request<AutomationRuleView>(`/automations/${ruleId}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+  };
+
+  // ── Mailboxes (#4472) ─────────────────────────────────────────────────
+  mailboxes = {
+    /** `GET /mailer/mailboxes` — every mailbox, what uses it, and the account-email pick. */
+    list: (): Promise<MailboxListView> => this.request<MailboxListView>('/mailer/mailboxes'),
+    /** `POST /mailer/mailboxes` — add one; the password is stored encrypted. */
+    create: (input: MailboxWriteInput): Promise<MailboxView> =>
+      this.request<MailboxView>('/mailer/mailboxes', { method: 'POST', body: JSON.stringify(input) }),
+    /** `DELETE /mailer/mailboxes/:id` — refused with 409 while anything sends from it. */
+    remove: (mailboxId: string): Promise<void> =>
+      this.request<void>(`/mailer/mailboxes/${mailboxId}`, { method: 'DELETE' }),
+    /** `PUT /mailer/account-mailbox` — the mailbox for OpenLinker account emails. */
+    setAccount: (mailboxId: string | null): Promise<{ accountMailboxId: string | null }> =>
+      this.request<{ accountMailboxId: string | null }>('/mailer/account-mailbox', {
+        method: 'PUT',
+        body: JSON.stringify({ mailboxId }),
+      }),
+  };
+
+  buyerEmails = {
+    /** `GET /orders/:id/document-emails` — the order's manual sales-document emails (#3550). */
+    documentEmailsForOrder: (internalOrderId: string): Promise<DocumentEmailDeliveryView[]> =>
+      this.request<DocumentEmailDeliveryView[]>(`/orders/${internalOrderId}/document-emails`),
+    /** `GET /invoices/:id/attachment` — what can be attached for the document (#3548). */
+    invoiceAttachment: (invoiceId: string): Promise<{ state: string }> =>
+      this.request<{ state: string }>(`/invoices/${invoiceId}/attachment`),
+    /** `GET /orders/:id/buyer-emails` — the order's automatic buyer emails, newest first. */
+    forOrder: (internalOrderId: string): Promise<BuyerEmailDeliveryView[]> =>
+      this.request<BuyerEmailDeliveryView[]>(`/orders/${internalOrderId}/buyer-emails`),
+  };
+
   // ── AI provider settings (admin only) ─────────────────────────────────────
   aiProviderSettings = {
     /** Admin-only read; the E2E specs assert only on the resolved/failed status. */
@@ -436,6 +572,12 @@ export class ApiClient {
       ),
     getById: (connectionId: string): Promise<Connection> =>
       this.request<Connection>(`/connections/${connectionId}`),
+    /** Probe the connection (`POST /connections/:id/test`); a failed probe is a 200 with `success: false`. */
+    test: (connectionId: string): Promise<ConnectionTestResult> =>
+      this.request<ConnectionTestResult>(`/connections/${connectionId}/test`, { method: 'POST' }),
+    /** Disable a connection (`PATCH /connections/:id/disable`); `archive` requires it first. */
+    disable: (connectionId: string): Promise<Connection> =>
+      this.request<Connection>(`/connections/${connectionId}/disable`, { method: 'PATCH' }),
     /** Create a connection (admin). Throws `ApiError` (400) on an invalid config/capability set. */
     create: (input: CreateConnectionInput): Promise<Connection> =>
       this.request<Connection>('/connections', {
@@ -448,6 +590,18 @@ export class ApiClient {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
+    /** `GET /connections/:id/sync-status` - queue health plus `orderSyncStartedAt` (#4228). */
+    getSyncStatus: (connectionId: string): Promise<ConnectionSyncStatus> =>
+      this.request<ConnectionSyncStatus>(`/connections/${connectionId}/sync-status`),
+    /** `POST /connections/:id/order-sync/restart` - restart the order sync from a new start (#4228). */
+    restartOrderSync: (connectionId: string, start: OrderSyncStartInput): Promise<unknown> =>
+      this.request<unknown>(`/connections/${connectionId}/order-sync/restart`, {
+        method: 'POST',
+        body: JSON.stringify(start),
+      }),
+    /** Soft-delete a DISABLED connection (`PATCH /connections/:id/archive`); idempotent. */
+    archive: (connectionId: string): Promise<unknown> =>
+      this.request<unknown>(`/connections/${connectionId}/archive`, { method: 'PATCH' }),
     /**
      * Rotate the connection's webhook secret (admin). Returns the new plaintext
      * secret ONCE — the E2E webhook spec uses it to compute the OL-HMAC
@@ -469,12 +623,25 @@ export class ApiClient {
   products = {
     list: (query?: ListProductsQuery): Promise<Paginated<Product>> =>
       this.request<Paginated<Product>>(
-        `/products${buildQuery({ search: query?.search, limit: query?.limit, offset: query?.offset })}`,
+        `/products${buildQuery({ search: query?.search, limit: query?.limit, offset: query?.offset, connectionId: query?.connectionId })}`,
       ),
     getById: (productId: string): Promise<Product> =>
       this.request<Product>(`/products/${productId}`),
     listVariants: (productId: string): Promise<Paginated<ProductVariant>> =>
       this.request<Paginated<ProductVariant>>(`/products/${productId}/variants`),
+  };
+
+  // ── Bundle definitions (#4559) ───────────────────────────────────────────
+  bundleDefinitions = {
+    /** Make `variantId` a bundle of `components` (`POST /bundle-definitions`). */
+    create: (variantId: string, components: { variantId: string; quantity: number }[]): Promise<unknown> =>
+      this.request<unknown>('/bundle-definitions', {
+        method: 'POST',
+        body: JSON.stringify({ variantId, components }),
+      }),
+    /** Retire the bundle definition of `variantId`; the variant is a plain product again. */
+    remove: (variantId: string): Promise<void> =>
+      this.request<void>(`/bundle-definitions/${variantId}`, { method: 'DELETE' }),
   };
 
   // ── Content (per-product, per-channel descriptions) ─────────────────────
@@ -500,10 +667,75 @@ export class ApiClient {
       this.request<InventoryAvailabilityResponse>(
         `/inventory/availability${buildQuery({ productVariantIds: variantIds.join(',') })}`,
       ).then((response) => response.items),
+    correctionTarget: (variantId: string): Promise<StockCorrectionTarget> =>
+      this.request<StockCorrectionTarget>(`/inventory/${variantId}/correction-target`),
+    /**
+     * Correct one variant's stock in its product master. A refusal decided
+     * BEFORE the master (409: insufficient-stock, confirmation-required, ...)
+     * is returned as a `conflict` rather than thrown, because specs assert on
+     * those bodies; every other failure still throws `ApiError`.
+     */
+    correct: async (
+      variantId: string,
+      input: StockCorrectionInput,
+    ): Promise<StockCorrectionOutcome> => {
+      try {
+        const result = await this.request<StockCorrectionResult>(
+          `/inventory/${variantId}/adjust`,
+          { method: 'POST', body: JSON.stringify(input) },
+        );
+        return { kind: 'result', result };
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          return { kind: 'conflict', conflict: error.body as StockCorrectionConflict };
+        }
+        throw error;
+      }
+    },
+    movements: (query?: ListStockMovementsQuery): Promise<Paginated<StockMovement>> =>
+      this.request<Paginated<StockMovement>>(
+        `/inventory/movements${buildQuery({
+          productVariantId: query?.productVariantId,
+          kind: query?.kind,
+          limit: query?.limit,
+        })}`,
+      ),
   };
 
   // ── Listings (offers) ───────────────────────────────────────────────────
   listings = {
+    /**
+     * Force a live read of one offer's status from the channel, which also
+     * refreshes its commercial snapshot (#1760/#2024).
+     *
+     * Without this a caller reads whatever the hourly rolling scan last wrote,
+     * so a freshly propagated quantity would not be visible for up to an hour.
+     */
+    refreshOfferStatus: (
+      connectionId: string,
+      externalOfferId: string,
+      internalVariantId: string,
+    ): Promise<{ publicationStatus: string | null }> =>
+      this.request<{ publicationStatus: string | null }>(
+        `/listings/connections/${connectionId}/offers/${encodeURIComponent(
+          externalOfferId,
+        )}/refresh-status`,
+        { method: 'POST', body: JSON.stringify({ internalVariantId }) },
+      ),
+
+    /**
+     * The persisted live status of every offer mapped to a product's variants,
+     * with the refusals the channel reported (#1760/#2231). Read after
+     * `refreshOfferStatus` to see what the channel said, not only its status.
+     */
+    productOfferStatus: (
+      productId: string,
+      connectionId: string,
+    ): Promise<ProductOfferStatus[]> =>
+      this.request<ProductOfferStatus[]>(
+        `/listings/products/${encodeURIComponent(productId)}/offer-status?connectionId=${connectionId}`,
+      ),
+
     /**
      * A bulk offer-creation batch and its per-record failure reasons.
      *
@@ -608,10 +840,46 @@ export class ApiClient {
         method: 'POST',
         body: JSON.stringify({ connectionId, variantIds }),
       }).then((response) => response.publishedVariantIds),
+
+    /**
+     * Publish one variant to a shop connection
+     * (`POST /listings/connections/:id/shop-publish`).
+     *
+     * Enqueues and returns immediately (202) - the `ShopProduct` mapping the
+     * publish writes appears only once the job has run, so a caller waits by
+     * polling `publishedVariants` above rather than by reading this result.
+     */
+    shopPublish: (
+      connectionId: string,
+      body: {
+        internalVariantId: string;
+        status: string;
+        stock: number;
+        /**
+         * A money OBJECT, not a number: `PublishPriceDto` is
+         * `{amount, currency}` and a bare number is rejected with
+         * "nested property price must be either object or array".
+         */
+        price?: { amount: number; currency: string };
+      },
+    ): Promise<{ jobId: string; listingCreationRecordId: string }> =>
+      this.request<{ jobId: string; listingCreationRecordId: string }>(
+        `/listings/connections/${encodeURIComponent(connectionId)}/shop-publish`,
+        { method: 'POST', body: JSON.stringify(body) },
+      ),
   };
 
   // ── Orders ──────────────────────────────────────────────────────────────
   orders = {
+    /**
+     * Ask the SOURCE marketplace what it says about the order (#3365).
+     *
+     * The only read in this client that reaches an external system's own view
+     * of an order. Every other order assertion in the suite reads an
+     * OpenLinker row.
+     */
+    sourceFulfillment: (internalOrderId: string): Promise<SourceFulfillmentView> =>
+      this.request<SourceFulfillmentView>(`/orders/${internalOrderId}/source-fulfillment`),
     list: (query?: ListOrdersQuery): Promise<Paginated<OrderRecord>> =>
       this.request<Paginated<OrderRecord>>(
         `/orders${buildQuery({
@@ -624,6 +892,27 @@ export class ApiClient {
       ),
     getById: (internalOrderId: string): Promise<OrderRecord> =>
       this.request<OrderRecord>(`/orders/${internalOrderId}`),
+    /** `POST /orders/:id/holds` - put the order on hold as the signed-in user (#4472 e2e). */
+    placeHold: (internalOrderId: string, reason: string, note?: string): Promise<{ hold: { id: string } }> =>
+      this.request<{ hold: { id: string } }>(`/orders/${internalOrderId}/holds`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, ...(note ? { note } : {}) }),
+      }),
+    /** `POST /orders/:id/holds/:holdId/release` - lift it again. */
+    releaseHold: (internalOrderId: string, holdId: string, note?: string): Promise<unknown> =>
+      this.request<unknown>(`/orders/${internalOrderId}/holds/${holdId}/release`, {
+        method: 'POST',
+        body: JSON.stringify(note ? { note } : {}),
+      }),
+    /** Record a refund against an order (#2036); used to drive the DEF-26 gate. */
+    recordRefund: (
+      internalOrderId: string,
+      input: { amount: string; currency: string; reason: string; note?: string; idempotencyKey?: string },
+    ): Promise<{ id: string }> =>
+      this.request<{ id: string }>(`/orders/${internalOrderId}/refunds`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
     /**
      * Per-health-bucket counts plus the orthogonal sales-document block count
      * (#929/#2100). Deliberately un-scoped here: the endpoint is not
@@ -631,6 +920,106 @@ export class ApiClient {
      */
     statusSummary: (): Promise<OrderHealthSummary> =>
       this.request<OrderHealthSummary>('/orders/status-summary'),
+  };
+
+  // ── Sales-document markets + routing (#2563 M10, ADR-066) ────────────────
+  salesDocuments = {
+    /** GET /sales-documents/markets — configured + detected markets, merged. */
+    markets: (): Promise<SalesDocumentMarketsResponse> =>
+      this.request<SalesDocumentMarketsResponse>('/sales-documents/markets'),
+    /** PUT /sales-documents/country-defaults — insert-or-replace, keyed on (country, documentKind). */
+    upsertCountryDefault: (input: {
+      country: string;
+      documentKind: string;
+      connectionId: string;
+    }): Promise<SalesDocumentCountryDefault> =>
+      this.request<SalesDocumentCountryDefault>('/sales-documents/country-defaults', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    deleteCountryDefault: (id: string): Promise<void> =>
+      this.request<void>(`/sales-documents/country-defaults/${id}`, { method: 'DELETE' }),
+    acknowledgeNoDocument: (country: string): Promise<SalesDocumentCountryAcknowledgment> =>
+      this.request<SalesDocumentCountryAcknowledgment>(
+        `/sales-documents/countries/${country}/acknowledgment`,
+        { method: 'PUT' },
+      ),
+    clearAcknowledgment: (country: string): Promise<void> =>
+      this.request<void>(`/sales-documents/countries/${country}/acknowledgment`, {
+        method: 'DELETE',
+      }),
+    /**
+     * GET /sales-documents/rules?country= — the rules the ENGINE will read.
+     * Used to read back a rule the composer saved through the browser, which is
+     * the only evidence that a UI save reached persistence rather than a cache.
+     */
+    rules: (country: string): Promise<SalesDocumentRule[]> =>
+      this.request<SalesDocumentRule[]>(`/sales-documents/rules${buildQuery({ country })}`),
+    deleteRule: (ruleId: string): Promise<void> =>
+      this.request<void>(`/sales-documents/rules/${ruleId}`, { method: 'DELETE' }),
+    /** POST /sales-documents/rules - create a routing rule (#3585 golden path). */
+    createRule: (input: {
+      country: string;
+      conditions: unknown[];
+      documentKind: string;
+      connectionId: string;
+      effectiveFrom: string;
+    }): Promise<SalesDocumentRule> =>
+      this.request<SalesDocumentRule>('/sales-documents/rules', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  };
+
+  // ── Batched sales-document issuing (#3583/#3585) ─────────────────────────
+  salesDocumentBatches = {
+    /** GET /sales-documents/batches/:connectionId - schedules, queue counts, running run. */
+    overview: (connectionId: string): Promise<SalesDocumentBatchOverview> =>
+      this.request<SalesDocumentBatchOverview>(`/sales-documents/batches/${connectionId}`),
+    /** GET .../runs - newest first. */
+    runs: (connectionId: string): Promise<{ runs: SalesDocumentBatchRun[]; total: number }> =>
+      this.request<{ runs: SalesDocumentBatchRun[]; total: number }>(
+        `/sales-documents/batches/${connectionId}/runs`,
+      ),
+    /** GET .../runs/:runId - each order's result and outcome. */
+    run: (connectionId: string, runId: string): Promise<SalesDocumentBatchRunDetail> =>
+      this.request<SalesDocumentBatchRunDetail>(
+        `/sales-documents/batches/${connectionId}/runs/${runId}`,
+      ),
+  };
+
+  // ── Fiscal registrations (#1908, ADR-042) ────────────────────────────────
+  fiscalRegistrations = {
+    /**
+     * POST /fiscal-registrations — **202**, and the 202 is the whole contract:
+     * the request is recorded and a `fiscalization.register` job enqueued, so a
+     * success here never means the sale was registered. The cross-kind 409
+     * (#2157/#3184) is raised HERE rather than by a job failing out of sight,
+     * which is what makes it assertable from a spec.
+     */
+    register: (input: {
+      connectionId: string;
+      orderId: string;
+    }): Promise<AcceptedFiscalRegistration> =>
+      this.request<AcceptedFiscalRegistration>('/fiscal-registrations', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    /**
+     * GET /orders/:orderId/fiscal-registration - the poll target for a registration
+     * that outlives the request that asked for it. A pure read: `progress` is
+     * `registered` only once the provider accepted the sale, and `record` is null
+     * while the job is still queued.
+     */
+    progress: (orderId: string, connectionId: string): Promise<FiscalRegistrationProgressView> =>
+      this.request<FiscalRegistrationProgressView>(
+        `/orders/${orderId}/fiscal-registration${buildQuery({ connectionId })}`,
+      ),
+    /** Every fiscal-registration record an order holds, newest first, across connections. */
+    listForOrder: (orderId: string): Promise<FiscalRegistrationRecordSummary[]> =>
+      this.request<FiscalRegistrationRecordSummary[]>(
+        `/fiscal-registrations${buildQuery({ orderId })}`,
+      ),
   };
 
   // ── Invoices ────────────────────────────────────────────────────────────
@@ -692,6 +1081,9 @@ export class ApiClient {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    /** The authority's public verification link (KSeF KOD I), built server-side (DEF-02/03). */
+    verificationLink: (invoiceId: string): Promise<{ url: string | null }> =>
+      this.request<{ url: string | null }>(`/invoices/${invoiceId}/verification-link`),
     /** Re-send a rejected document to the tax authority (#1121). */
     resendToKsef: (invoiceId: string): Promise<InvoiceRecord> =>
       this.request<InvoiceRecord>(`/invoices/${invoiceId}/resend-to-ksef`, { method: 'POST' }),
@@ -740,6 +1132,22 @@ export class ApiClient {
       }
     },
     getById: (id: string): Promise<Shipment> => this.request<Shipment>(`/shipments/${id}`),
+    list: (query: ListShipmentsQuery = {}): Promise<Paginated<Shipment>> =>
+      this.request<Paginated<Shipment>>(
+        `/shipments${buildQuery({
+          orderId: query.orderId,
+          connectionId: query.connectionId,
+          status: query.status,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+    /** The label as text, for formats whose bytes are text (ZPL). */
+    getLabelText: (id: string): Promise<RawTextResponse> =>
+      this.requestRawText(`/shipments/${id}/label`),
+    /** Every shipment of an order, newest first (cancelled and delivered ones too). */
+    listForOrder: async (orderId: string): Promise<Shipment[]> =>
+      (await this.request<{ items: Shipment[] }>(`/shipments${buildQuery({ orderId, limit: '50' })}`)).items,
     /** Retrieve the generated label bytes (PDF/ZPL/PNG). */
     getLabel: (id: string): Promise<RawResponse> => this.requestRaw(`/shipments/${id}/label`),
     /** Generate a carrier label for an order (mutating — attended run only). */
@@ -751,9 +1159,13 @@ export class ApiClient {
     /** Mark a shipment dispatched (mutating — attended run only). */
     notifyDispatched: (id: string): Promise<Shipment> =>
       this.request<Shipment>(`/shipments/${id}/notify-dispatched`, { method: 'POST' }),
-    /** Cancel a not-yet-dispatched shipment (mutating — attended run only). */
-    cancel: (id: string): Promise<Shipment> =>
-      this.request<Shipment>(`/shipments/${id}/cancel`, { method: 'POST' }),
+    /**
+     * Cancel a shipment (mutating — attended run only). Returns the cancelled
+     * row plus `cancelledAfterDispatch` (#3365) - NOT a bare `Shipment`; see
+     * `CancelShipmentResult`.
+     */
+    cancel: (id: string): Promise<CancelShipmentResult> =>
+      this.request<CancelShipmentResult>(`/shipments/${id}/cancel`, { method: 'POST' }),
     /**
      * Download the carrier handover protocol over a set of dispatched shipments
      * (POST /shipments/bulk/protocol) — binary response, metadata-only like
@@ -762,6 +1174,57 @@ export class ApiClient {
      */
     generateProtocol: (shipmentIds: string[]): Promise<RawResponse> =>
       this.requestRawPost('/shipments/bulk/protocol', { shipmentIds }),
+  };
+
+  // ── Courier pickup + handover (#831) ───────────────────────────────────
+  courierPickups = {
+    capabilities: (connectionId: string, carrier?: string): Promise<PickupCapabilities> =>
+      this.request<PickupCapabilities>(`/courier-pickups/capabilities${buildQuery({ connectionId, carrier })}`),
+    windows: (input: { connectionId: string; shipmentIds: string[]; readyDate?: string }): Promise<PickupWindowsAnswer> =>
+      this.request<PickupWindowsAnswer>('/courier-pickups/windows', { method: 'POST', body: JSON.stringify(input) }),
+    /** Books a REAL courier visit at the carrier (mutating). */
+    book: (input: {
+      connectionId: string;
+      shipmentIds: string[];
+      readyDate?: string;
+      window?: PickupWindow;
+    }): Promise<CourierPickup> =>
+      this.request<CourierPickup>('/courier-pickups', { method: 'POST', body: JSON.stringify(input) }),
+    list: (connectionId: string, since?: string): Promise<CourierPickup[]> =>
+      this.request<CourierPickup[]>(`/courier-pickups${buildQuery({ connectionId, since })}`),
+    refresh: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/refresh`, { method: 'POST' }),
+    cancel: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/cancel`, { method: 'POST' }),
+    missed: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/missed`, { method: 'POST' }),
+  };
+
+  courierHandovers = {
+    /** Claims the parcels, stores the carrier protocol, relays "sent" (mutating). */
+    create: (connectionId: string, shipmentIds: string[]): Promise<CourierHandoverResult> =>
+      this.request<CourierHandoverResult>('/courier-handovers', {
+        method: 'POST',
+        body: JSON.stringify({ connectionId, shipmentIds }),
+      }),
+    list: (connectionId: string, since?: string): Promise<CourierHandover[]> =>
+      this.request<CourierHandover[]>(`/courier-handovers${buildQuery({ connectionId, since })}`),
+    protocol: (id: string): Promise<RawResponse> => this.requestRaw(`/courier-handovers/${id}/protocol`),
+  };
+
+  // ── Pickup points ───────────────────────────────────────────────────────
+  pickupPoints = {
+    /** `GET /pickup-points` - a carrier connection's points near a postcode or city. */
+    search: (query: PickupPointSearchQuery): Promise<PickupPoint[]> =>
+      this.request<PickupPoint[]>(
+        `/pickup-points${buildQuery({
+          connectionId: query.connectionId,
+          postalCode: query.postalCode,
+          city: query.city,
+          searchText: query.searchText,
+          limit: query.limit,
+        })}`,
+      ),
   };
 
   // ── Sync jobs ───────────────────────────────────────────────────────────
@@ -821,6 +1284,12 @@ export class ApiClient {
       this.request<unknown[]>(`/connections/${connectionId}/mappings/options/destination/order-statuses`),
   };
 
+  // ── Broker carrier services (#4497) ─────────────────────────────────────
+  shippingServices = {
+    list: (connectionId: string): Promise<{ services: ShippingServiceOption[] }> =>
+      this.request<{ services: ShippingServiceOption[] }>(`/connections/${connectionId}/shipping-services`),
+  };
+
   // ── Routing rules ───────────────────────────────────────────────────────
   routingRules = {
     list: (connectionId: string): Promise<RoutingRule[]> =>
@@ -829,6 +1298,96 @@ export class ApiClient {
       this.request<RoutingRule[]>(`/connections/${connectionId}/routing-rules`, {
         method: 'PUT',
         body: JSON.stringify({ items }),
+      }),
+  };
+
+  // ── Analytics (#2482) ────────────────────────────────────────────────────
+  analytics = {
+    getSettings: (): Promise<AnalyticsSettingsView> =>
+      this.request<AnalyticsSettingsView>('/analytics/settings'),
+    updateSettings: (input: UpdateAnalyticsSettingsInput): Promise<void> =>
+      this.request<void>('/analytics/settings', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    getCoverage: (query: AnalyticsRangeQuery): Promise<AnalyticsCoverageView> =>
+      this.request<AnalyticsCoverageView>(
+        `/analytics/coverage${buildQuery({
+          from: query.from,
+          to: query.to,
+          sourceConnectionId: query.sourceConnectionId,
+        })}`,
+      ),
+    /** POST /analytics/coverage/currency/recalculate — opens a remediation run. */
+    recalculateCurrency: (query: AnalyticsRangeQuery): Promise<AnalyticsRemediationRun> =>
+      this.request<AnalyticsRemediationRun>('/analytics/coverage/currency/recalculate', {
+        method: 'POST',
+        body: JSON.stringify(query),
+      }),
+    /** POST /analytics/coverage/currency/cancel — recovers a run stranded at `in-progress`. */
+    cancelCurrencyRun: (): Promise<AnalyticsRemediationRun> =>
+      this.request<AnalyticsRemediationRun>('/analytics/coverage/currency/cancel', { method: 'POST' }),
+    getCurrencyRunStatus: (runId: string): Promise<AnalyticsRemediationRun> =>
+      this.request<AnalyticsRemediationRun>(`/analytics/coverage/currency/status/${runId}`),
+    /** GET /analytics/coverage/currency/orders — the detail-currency modal's paginated list. */
+    getCurrencyMismatchOrders: (
+      query: AnalyticsRangeQuery & { limit?: number; offset?: number },
+    ): Promise<Paginated<CurrencyMismatchOrder>> =>
+      this.request<Paginated<CurrencyMismatchOrder>>(
+        `/analytics/coverage/currency/orders${buildQuery({
+          from: query.from,
+          to: query.to,
+          sourceConnectionId: query.sourceConnectionId,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+    /** GET /analytics/coverage/tax/orders — backs detail-tax / detail-novat / detail-postrollout. */
+    getTaxCoverageOrders: (
+      query: AnalyticsRangeQuery & {
+        category: 'tax-a' | 'tax-b' | 'tax-c';
+        limit?: number;
+        offset?: number;
+      },
+    ): Promise<Paginated<TaxCoverageOrder>> =>
+      this.request<Paginated<TaxCoverageOrder>>(
+        `/analytics/coverage/tax/orders${buildQuery({
+          category: query.category,
+          from: query.from,
+          to: query.to,
+          sourceConnectionId: query.sourceConnectionId,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+    /** POST /analytics/coverage/tax/rerun-backfill — category-C "sync the catalog now". */
+    rerunTaxBackfill: (internalOrderIds: string[]): Promise<TaxRerunBackfillResult> =>
+      this.request<TaxRerunBackfillResult>('/analytics/coverage/tax/rerun-backfill', {
+        method: 'POST',
+        body: JSON.stringify({ internalOrderIds }),
+      }),
+    /** GET /analytics/coverage/matching/orders — the detail-mapping modal's paginated list. */
+    getMatchingCoverageOrders: (
+      query: AnalyticsRangeQuery & { limit?: number; offset?: number },
+    ): Promise<Paginated<ProductMatchingOrder>> =>
+      this.request<Paginated<ProductMatchingOrder>>(
+        `/analytics/coverage/matching/orders${buildQuery({
+          from: query.from,
+          to: query.to,
+          sourceConnectionId: query.sourceConnectionId,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+  };
+
+  // ── Currency settings (#2482 — currency-mismatch fixture) ────────────────
+  currencySettings = {
+    get: (): Promise<CurrencySettingsView> => this.request<CurrencySettingsView>('/currency-settings'),
+    setReportingCurrency: (reportingCurrency: string): Promise<CurrencySettingsView> =>
+      this.request<CurrencySettingsView>('/currency-settings/reporting-currency', {
+        method: 'PUT',
+        body: JSON.stringify({ reportingCurrency }),
       }),
   };
 }

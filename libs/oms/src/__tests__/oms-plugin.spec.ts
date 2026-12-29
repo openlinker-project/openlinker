@@ -3,6 +3,8 @@
  *
  * @module libs/oms/src/__tests__
  */
+import type { HostServices } from '@openlinker/plugin-sdk';
+import { OmsConnectionConfigShapeValidatorAdapter } from '../packing/oms-connection-config-shape-validator.adapter';
 import { OlFulfillmentExecutorAdapter } from '../execution/ol-fulfillment-executor.adapter';
 import { createOmsPlugin, omsAdapterManifest } from '../oms.plugin';
 import { OMS_ADAPTER_KEY, OMS_BRAND, OMS_PLATFORM_TYPE } from '../oms.constants';
@@ -11,6 +13,10 @@ describe('omsAdapterManifest', () => {
   it('should register under the versioned OMS adapter key and platform type', () => {
     expect(omsAdapterManifest.adapterKey).toBe(OMS_ADAPTER_KEY);
     expect(omsAdapterManifest.platformType).toBe(OMS_PLATFORM_TYPE);
+  });
+
+  it('should declare itself non-archivable so it can only be disabled (#3657)', () => {
+    expect(omsAdapterManifest.archivable).toBe(false);
   });
 
   it('should declare requiresCredentials false', () => {
@@ -51,11 +57,23 @@ describe('createOmsPlugin', () => {
     expect(createOmsPlugin().manifest).toBe(omsAdapterManifest);
   });
 
-  it('should register no side registrations', () => {
-    // No connection tester, scheduler task, webhook translator or shape
-    // validator exists to register. `createNestAdapterModule` optional-chains
-    // `plugin.register?.(host)`, so absence is supported.
-    expect(createOmsPlugin().register).toBeUndefined();
+  it('should register only the config shape validator, at the OMS adapter key (#4393)', () => {
+    const configValidators = { register: jest.fn() };
+    const other = { register: jest.fn() };
+    const host = {
+      connectionConfigShapeValidatorRegistry: configValidators,
+      connectionTesterRegistry: other,
+      retryClassifierRegistry: other,
+      webhookEventTranslatorRegistry: other,
+    } as unknown as HostServices;
+
+    createOmsPlugin().register?.(host);
+
+    expect(configValidators.register).toHaveBeenCalledWith(
+      OMS_ADAPTER_KEY,
+      expect.any(OmsConnectionConfigShapeValidatorAdapter),
+    );
+    expect(other.register).not.toHaveBeenCalled();
   });
 
   it('should resolve the OL executor for FulfillmentExecutor', async () => {

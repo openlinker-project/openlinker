@@ -22,6 +22,10 @@ describe('cod-currencies — per-carrier sets (drift guard)', () => {
     expect(COD_CURRENCIES_BY_PLATFORM.inpost).toEqual(['PLN']);
   });
 
+  it('should carry DHL PLN-only (mirrors the DHL Parcel mapper preflight)', () => {
+    expect(COD_CURRENCIES_BY_PLATFORM.dhl).toEqual(['PLN']);
+  });
+
   it('should expose the union as the fallback vocabulary', () => {
     expect(COD_CURRENCY_VALUES).toEqual(['PLN', 'EUR', 'RON', 'CZK']);
   });

@@ -6,6 +6,7 @@
 import { ErliApiException } from '../../../domain/exceptions/erli-api.exception';
 import { ErliAuthenticationException } from '../../../domain/exceptions/erli-authentication.exception';
 import { ErliConfigException } from '../../../domain/exceptions/erli-config.exception';
+import { ErliMissingScopeException } from '../../../domain/exceptions/erli-missing-scope.exception';
 import { ErliNetworkException } from '../../../domain/exceptions/erli-network.exception';
 import { ErliRateLimitException } from '../../../domain/exceptions/erli-rate-limit.exception';
 import { ErliRetryClassifierAdapter } from '../erli-retry-classifier.adapter';
@@ -35,5 +36,11 @@ describe('ErliRetryClassifierAdapter', () => {
 
   it('should leave an unrecognized error retryable (default)', () => {
     expect(classifier.isNonRetryable(new Error('?'))).toBe(false);
+  });
+
+  it('should mark a missing key scope non-retryable', () => {
+    expect(classifier.isNonRetryable(new ErliMissingScopeException('no scope', 'hook', 403))).toBe(
+      true
+    );
   });
 });

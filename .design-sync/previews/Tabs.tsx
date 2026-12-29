@@ -1,4 +1,4 @@
-import { KeyValueList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/web';
+import { KeyValueList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/ui';
 
 export const ConnectionDetail = () => (
   <Tabs defaultValue="overview">
@@ -84,4 +84,35 @@ export const ListingsFilters = () => (
       <p className="muted-text">Mapped, but no publication status has been read yet.</p>
     </TabsContent>
   </Tabs>
+);
+
+export const UnavailableTabs = () => (
+  <>
+    <p id="tabs-preview-unavailable" className="muted-text">
+      Status, Delivery and Payments need a product catalogue.
+    </p>
+    <Tabs defaultValue="fulfillment">
+      <TabsList>
+        <TabsTrigger value="fulfillment">Fulfillment</TabsTrigger>
+        <TabsTrigger value="status" disabled aria-describedby="tabs-preview-unavailable">
+          Status
+        </TabsTrigger>
+        <TabsTrigger value="carriers" disabled aria-describedby="tabs-preview-unavailable">
+          Delivery
+        </TabsTrigger>
+        <TabsTrigger value="payments" disabled aria-describedby="tabs-preview-unavailable">
+          Payments
+        </TabsTrigger>
+        <TabsTrigger value="delivery-on-documents">Delivery on documents</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="fulfillment">
+        <p className="muted-text">Which carrier ships each delivery method.</p>
+      </TabsContent>
+
+      <TabsContent value="delivery-on-documents">
+        <p className="muted-text">How delivery reads on invoices and receipts.</p>
+      </TabsContent>
+    </Tabs>
+  </>
 );

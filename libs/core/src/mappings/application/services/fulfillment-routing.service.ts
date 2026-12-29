@@ -31,13 +31,26 @@ import {
   type CandidateProcessor,
   FULFILLMENT_PROCESSOR_KIND,
   FulfillmentProcessorKindValues,
+  normalizeParcelProfile,
   type FulfillmentProcessorKind,
   type FulfillmentRoutingQuery,
   type FulfillmentRoutingResolution,
   type FulfillmentRoutingRuleInput,
 } from '../../domain/types/fulfillment-routing.types';
 import { IncompatibleProcessorException } from '../../domain/exceptions/incompatible-processor.exception';
+import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-parcel-profile.exception';
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
+import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
+import { ProviderServiceCatalogUnavailableException } from '../../domain/exceptions/provider-service-catalog-unavailable.exception';
+// Type-only: `shipping` value-imports this context (MappingsModule, tokens), so a
+// value import of its guard here would close a CJS module-load cycle.
+import type {
+  ShippingServiceCatalogReader,
+  ShippingServiceOption,
+} from '@openlinker/core/shipping';
+
+/** Per-call catalog cache: `null` = the processor exposes no catalog. */
+type CatalogCache = Map<string, ShippingServiceOption[] | null>;
 
 /**
  * Capability a connection must declare to be an `omp_fulfilled` processor.
@@ -135,11 +148,24 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     // here keeps the `(source, method)` unique constraint and the connection FKs
     // from surfacing as raw QueryFailedErrors.
     this.assertNoDuplicateMethods(items);
+    this.assertValidParcelProfiles(items);
     // The source must resolve to a known connection; getAdapter throws
     // ConnectionNotFoundException / ConnectionDisabledException otherwise.
     await this.integrations.getAdapter(sourceConnectionId);
+    const catalogs: CatalogCache = new Map();
+    let saved: FulfillmentRoutingRule[] | undefined;
     for (const item of items) {
       await this.assertCompatible(sourceConnectionId, item);
+      // Only rules naming a new or changed service pay for a live catalog read:
+      // an unchanged one was checked when saved (and `resolveService` still
+      // refuses a since-withdrawn id at label time), so a broker outage does not
+      // block saving edits to unrelated rules.
+      if (item.providerServiceId != null) {
+        saved ??= await this.repository.findBySourceConnectionId(sourceConnectionId);
+        if (!this.isUnchangedService(saved, item)) {
+          await this.assertKnownProviderService(item, item.providerServiceId, catalogs);
+        }
+      }
     }
     return this.repository.replaceForConnection(sourceConnectionId, items);
   }
@@ -227,6 +253,8 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       processorConnectionId: rule.processorConnectionId,
       source: 'rule',
       processorAvailable: activeProcessorIds.has(rule.processorConnectionId),
+      parcelProfile: rule.parcelProfile,
+      providerServiceId: rule.providerServiceId,
     };
   }
 
@@ -242,6 +270,8 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       source: 'default',
       // No processor to gate on the default fallback — always available.
       processorAvailable: true,
+      parcelProfile: null,
+      providerServiceId: null,
     };
   }
 
@@ -267,6 +297,90 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     if (!compatible) {
       throw new IncompatibleProcessorException(processorConnectionId, processorKind, reason);
     }
+  }
+
+  /**
+   * A rule's `providerServiceId` must name a service in its processor's catalog
+   * (#4497). A processor with no catalog - an OMP, or an own-contract carrier
+   * that does not implement `ShippingServiceCatalogReader` - accepts none, since
+   * the id would be silently ignored at label time.
+   */
+  private async assertKnownProviderService(
+    item: FulfillmentRoutingRuleInput,
+    providerServiceId: string,
+    catalogs: CatalogCache,
+  ): Promise<void> {
+    const { sourceDeliveryMethodId, processorKind, processorConnectionId } = item;
+    const unknownService = (reason: string): UnknownProviderServiceException =>
+      new UnknownProviderServiceException(
+        sourceDeliveryMethodId,
+        processorConnectionId,
+        providerServiceId,
+        reason,
+      );
+    if (processorKind === FULFILLMENT_PROCESSOR_KIND.OmpFulfilled) {
+      throw unknownService('an OMP-fulfilled processor generates no label and takes no service');
+    }
+    let services = catalogs.get(processorConnectionId);
+    if (services === undefined) {
+      services = await this.readCatalog(item);
+      catalogs.set(processorConnectionId, services);
+    }
+    if (services === null) {
+      throw unknownService('the processor exposes no shipping-service catalog');
+    }
+    if (!services.some((service) => service.id === providerServiceId)) {
+      throw unknownService("the id is not in the processor's shipping-service catalog");
+    }
+  }
+
+  /**
+   * Read a processor's live catalog, or `null` when it has none. A failed read
+   * is a provider condition, not a bad rule, so it surfaces as a retryable
+   * `ProviderServiceCatalogUnavailableException` instead of an unmapped 500.
+   */
+  private async readCatalog(
+    item: FulfillmentRoutingRuleInput,
+  ): Promise<ShippingServiceOption[] | null> {
+    const { sourceDeliveryMethodId, processorConnectionId } = item;
+    const adapter = await this.integrations.getCapabilityAdapter<unknown>(
+      processorConnectionId,
+      SHIPPING_PROVIDER_MANAGER_CAPABILITY,
+    );
+    // Inline method probe mirroring `isShippingServiceCatalogReader` - see the
+    // type-only import above for why the guard itself cannot be imported here.
+    const listShippingServices = (adapter as Partial<ShippingServiceCatalogReader> | null)
+      ?.listShippingServices;
+    if (typeof listShippingServices !== 'function') {
+      return null;
+    }
+    try {
+      return await listShippingServices.call(adapter);
+    } catch (error) {
+      this.logger.warn(
+        `Shipping-service catalog read failed for processor ${processorConnectionId}: ` +
+          (error instanceof Error ? error.message : String(error)),
+      );
+      throw new ProviderServiceCatalogUnavailableException(
+        sourceDeliveryMethodId,
+        processorConnectionId,
+        error,
+      );
+    }
+  }
+
+  /** True when the saved rule for this method already names the same processor + service. */
+  private isUnchangedService(
+    saved: FulfillmentRoutingRule[],
+    item: FulfillmentRoutingRuleInput,
+  ): boolean {
+    return saved.some(
+      (rule) =>
+        rule.sourceDeliveryMethodId === item.sourceDeliveryMethodId &&
+        rule.processorKind === item.processorKind &&
+        rule.processorConnectionId === item.processorConnectionId &&
+        rule.providerServiceId === item.providerServiceId,
+    );
   }
 
   /**
@@ -337,6 +451,14 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
    * Reject a replace batch that maps the same `sourceDeliveryMethodId` to more
    * than one processor — the persisted shape is one rule per `(source, method)`.
    */
+  private assertValidParcelProfiles(items: FulfillmentRoutingRuleInput[]): void {
+    for (const { sourceDeliveryMethodId, parcelProfile } of items) {
+      if (normalizeParcelProfile(parcelProfile) === 'incomplete-dimensions') {
+        throw new InvalidParcelProfileException(sourceDeliveryMethodId);
+      }
+    }
+  }
+
   private assertNoDuplicateMethods(items: FulfillmentRoutingRuleInput[]): void {
     const seen = new Set<string>();
     for (const { sourceDeliveryMethodId } of items) {

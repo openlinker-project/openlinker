@@ -47,6 +47,12 @@ export interface PendingRecoveryResult {
   reissued: number;
   /** `issuing` records marked `failed` in-doubt (not found / no locator) for manual review. */
   markedInDoubt: number;
+  /**
+   * `failed` / `in-doubt` records with a provider task reference whose task the
+   * provider has since finished (#4624): recorded as issued or as a definite
+   * refusal, never sent again.
+   */
+  resolvedInDoubt: number;
   /** Records whose recovery threw (counted, sweep continued, left for the next run). */
   errors: number;
   /** Total stuck records matching the query (for coverage logging). */

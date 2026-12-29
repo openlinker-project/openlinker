@@ -47,8 +47,6 @@ filed about is still held.
 ### 2. Trim the streams that grew unbounded
 
 ```
-XTRIM events.inbound.webhooks       MAXLEN ~ 50000
-XTRIM events.inbound.webhooks.dead  MAXLEN ~ 10000
 XTRIM jobs.sync                     MINID  ~ <now_ms - 14 days>
 XTRIM events.master.deletion.dead   MINID  ~ <now_ms - 30 days>
 ```
@@ -57,11 +55,27 @@ XTRIM events.master.deletion.dead   MINID  ~ <now_ms - 30 days>
 match `libs/shared/src/redis/stream-retention.ts`; treat that file as the source
 of truth if these drift.
 
+### 2b. Delete the retired webhook streams
+
+```
+DEL events.inbound.webhooks
+DEL events.inbound.webhooks.dead
+```
+
+These are **deleted, not trimmed** (#2300). #2280 moved webhook routing to
+ingress, retiring the only writer, and #2300 removed the one-shot drain that was
+their last reader — so neither stream can receive another entry and neither
+appears in `stream-retention.ts` any more. Trimming them to a cap would leave a
+permanently frozen residue; a `DEL` reclaims all of it.
+
+A long-lived stack may still hold real entries here, which is why this is a step
+rather than a note. See *Webhook-stream sunset* below for the one precondition.
+
 Check what you are dealing with first:
 
 ```
-XLEN events.inbound.webhooks
-MEMORY USAGE events.inbound.webhooks
+XLEN jobs.sync
+MEMORY USAGE jobs.sync
 INFO memory
 ```
 
@@ -98,8 +112,6 @@ than by count:
 | Stream | Bound | Rough worst case |
 |---|---|---|
 | `jobs.sync` | 14 days | **unbounded by count** — ~700k entries (~350 MB) at 50k jobs/day |
-| `events.inbound.webhooks` | 50 000 entries | 100–250 MB (payloads run 2–5 KB) |
-| `events.inbound.webhooks.dead` | 10 000 entries | 20–50 MB (carries the original entry again) |
 | `events.master.deletion` | 10 000 entries | ~5 MB |
 | `events.master.deletion.dead` | 30 days | small, but unbounded by count |
 | `healthcheck` | 1 entry (exact) | negligible |
@@ -139,27 +151,118 @@ commits straight to `sync_jobs` in the same transaction as its
 and the trim-vs-TTL reasoning still governs the stream's remaining non-webhook
 writers (scheduler, cron sweeps, API-triggered enqueues).
 
-## Webhook-stream sunset (#2280)
+## Poison entries — the `stream_dead_letters` table (#2301)
 
-`events.inbound.webhooks` no longer receives writes — routing runs at ingress
-and no event is published. The always-on `webhook-handler` consumer loop is
-retired; the only remaining reader is the one-shot `LegacyInboundWebhookDrain`,
-which runs at every api boot and drains any pre-upgrade backlog (the group's
-full PEL plus unread entries) into durable `sync_jobs` / `webhook_deliveries`
-rows. Practical consequences:
+A **poison entry** is a stream entry whose handler keeps throwing, so it stays
+in the consumer group's Pending Entries List and every recovery pass retries it.
+Before #2301 that retry never ended, and the only trace was one log line from a
+counter that reset on every worker restart. It now has a **terminal, queryable
+home in Postgres**.
 
-- **Do not delete the stream or the `webhook-handler` group until at least one
-  post-upgrade api boot has completed cleanly** (look for the
-  `Legacy inbound-webhook drain: … routed, … deadlettered` log line, or the
-  `nothing to drain` debug line). A transiently-failing entry is left un-ACKed
-  and retried on the next boot.
-- After a clean drain, `DEL events.inbound.webhooks` (which also removes the
-  group) and `DEL events.inbound.webhooks.dead` are safe and reclaim their
-  memory; the retention caps for both become irrelevant. A later release removes
-  the drain and the stream names.
-- If you skip the manual `DEL`, nothing breaks — the streams simply sit at
-  whatever size the last trim left them, since a stream with no writes is never
-  trimmed again (lazy trimming, above).
+**What happens.** The two consumers that still own a PEL — `job-intake` (stream
+`jobs.sync`) and `master-deletion-offer-pause` (stream `events.master.deletion`)
+— count failed recovery attempts per entry in Redis
+(`poison:{stream}:{group}:{entryId}`, a 7-day sliding TTL, so a restart no
+longer resets the count). When an entry reaches `MAX_RECOVERY_ATTEMPTS` (10):
+
+1. the worker logs `Stream entry <id> has now failed recovery 10 times (…);
+   writing it to stream_dead_letters and acking it`;
+2. it writes one `stream_dead_letters` row with the entry's **raw stream fields**,
+   exactly as Redis returned them, plus the attempt count and the last error;
+3. **only then** it `XACK`s the entry.
+
+A failed write leaves the entry pending, and the next recovery pass tries again.
+A crash between the write and the `XACK` redelivers the entry, and the row is
+re-written in place (one row per `(stream, consumer_group, entry_id)`;
+`first_seen_at` keeps the first sighting, `attempts` / `last_error` /
+`last_seen_at` track the latest). Recovery passes run at most every 5 minutes
+per worker, so an entry is dead-lettered after at least ~50 minutes of
+continuous failure. A transient fault (a database blip, a marketplace timeout)
+normally clears well before then.
+
+**What it is not.** A *malformed* master-deletion event, one that cannot be
+parsed at all, does **not** land here. It is moved to the
+`events.master.deletion.dead` Redis stream on its first read (see the sizing
+table above), and that stream remains its only record. A *trimmed* entry,
+whose body retention removed before it was processed, is acked and logged
+(`Discarding trimmed stream entry …`), not recorded. If one does reach the
+table, its `raw_fields` is `{}`.
+
+### Finding them
+
+- **UI:** *Diagnostics > Jobs & Logs*, section **Poison stream entries**. The
+  heading shows the total. The list is read-only (most recently seen first,
+  with stream, consumer group, entry id, attempts and last error), and there is
+  no replay action yet.
+- **API:** `GET /sync/stream-dead-letters?stream=jobs.sync&limit=20&offset=0`
+  and `GET /sync/stream-dead-letters/count?stream=…` (admin, operator, viewer).
+  The list returns `rawFields` as stored.
+- **SQL:**
+
+  ```sql
+  SELECT stream, consumer_group, entry_id, attempts, last_error,
+         first_seen_at, last_seen_at, raw_fields
+  FROM stream_dead_letters
+  ORDER BY last_seen_at DESC;
+  ```
+
+### Using them during recovery
+
+A row means the entry has been **acked**: Redis will not redeliver it, and
+nothing replays it automatically. The row is the record of work that did not
+happen. Recovery is operator-driven:
+
+1. **Fix the cause first.** `last_error` is the error from the latest attempt.
+   Ten identical errors over ~50 minutes point to a deterministic fault (a bad
+   payload or a handler bug), not to a flaky dependency.
+2. **`jobs.sync` rows** (`consumer_group = 'job-intake'`): the entry *was* the
+   job, and normally no `sync_jobs` row exists for it. `raw_fields` carries
+   `jobType`, `connectionId`, `payloadJson` and `idempotencyKey`. Look the key
+   up in `sync_jobs` first, since the insert is idempotent on it, and a row
+   there means the job did land and only the `XACK` kept failing. Otherwise,
+   re-trigger the work through the normal path. A re-enqueue that carries the **same**
+   `idempotencyKey` no-ops with `{isExisting: true}` while
+   `jobdedup:<idempotencyKey>` is alive (7 days), so `DEL` that key first.
+   Recurring jobs whose key changes per tick need nothing: the next tick
+   enqueues a fresh job.
+3. **`events.master.deletion` rows** (`consumer_group =
+   'master-deletion-offer-pause'`): `raw_fields` is the event envelope, and
+   `payloadJson` names the deleted master product (`internalProductId`,
+   `variantIds`) whose marketplace offers were due to be paused. Those offers
+   were **not** paused. Check them on the marketplace and pause any that are
+   still live.
+4. **Housekeeping.** Nothing else reads this table and it has no foreign keys,
+   so deleting a row you have dealt with is safe. Nothing prunes it on its own.
+   That is deliberate, and the reasoning is on
+   `StreamDeadLetterRepositoryPort`.
+
+## Webhook-stream sunset — completed (#2280, #2300)
+
+`events.inbound.webhooks` and `events.inbound.webhooks.dead` are **retired**.
+#2280 moved routing to ingress, so nothing publishes to either; #2300 deleted
+`LegacyInboundWebhookDrain`, their last reader, and removed both names from
+`libs/shared/src/redis/stream-retention.ts`. Neither stream has a writer, a
+reader or a declared retention bound any more.
+
+**The version floor.** The drain shipped in **v0.8.0** and ran at every api boot
+through v0.10.0. An operator upgrading to the release carrying #2300 must have
+**booted v0.8.0, v0.9.0 or v0.10.0 at least once** — that boot is what drained
+any pre-#2280 backlog into durable `sync_jobs` / `webhook_deliveries` rows.
+Upgrading straight from **v0.7.0 or earlier** skips every release that carried
+the drain and can strand that backlog: those webhooks were recorded `published`
+with no job, so the source's redelivery bounces off the Postgres gate without
+creating one. If you are on v0.7.0 or earlier, boot any of v0.8.0–v0.10.0 once
+and confirm the `Legacy inbound-webhook drain: … routed, … deadlettered` log
+line (or the `nothing to drain` debug line) before upgrading further.
+
+Practical consequences:
+
+- `DEL events.inbound.webhooks` (which also removes the `webhook-handler`
+  consumer group) and `DEL events.inbound.webhooks.dead` are safe once that
+  boot has happened, and reclaim all their memory — see § 2b above.
+- If you skip the `DEL`, nothing breaks — the streams simply sit at whatever
+  size the last trim left them, since a stream with no writes is never trimmed
+  again (lazy trimming, above). They are inert, not dangerous.
 
 ## Related
 

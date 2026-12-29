@@ -77,9 +77,11 @@
  */
 import type {
   DispatchCarrierHint,
+  EmbeddedReturnsReader,
   IncomingOrder,
   MappingOption,
   OrderDispatchWindow,
+  OrderFeedBootstrap,
   OrderFeedEventType,
   OrderFeedInput,
   OrderFeedItem,
@@ -88,8 +90,15 @@ import type {
   OrderSourcePort,
   OrderStatusWriteback,
   OrderWritebackResult,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
+  ReturnSourceReader,
   SourceOptionsReader,
+  BuyerReturnCommentReader,
 } from '@openlinker/core/orders';
+import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
+import { erliReturnKeysOf, mapErliReturn, parseErliReturnKey } from './erli-return.mapper';
+import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type {
   OfferManagerPort,
@@ -100,11 +109,18 @@ import { Logger } from '@openlinker/shared/logging';
 import { addWorkingDays } from '@openlinker/shared/date';
 import type { ErliDispatchTime } from '../../domain/types/erli-connection.types';
 import type { ErliProductResource } from './erli-product.types';
+import {
+  classifyErliPaymentMethodCode,
+  erliPaymentPath,
+  type ErliPaymentRecord,
+} from './erli-payment-method';
 import { ERLI_PRODUCT_ID_PATTERN, erliProductPath } from '../../erli.constants';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
 import {
   ERLI_EXTERNAL_SHIPPING_PATH,
+  ERLI_VENDORS_REQUIRING_STATUS,
+  resolveErliVendor,
   ERLI_OL_TO_ORDER_STATUS,
   erliOrderStatusPath,
   type ErliExternalShipmentBody,
@@ -152,7 +168,15 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader
+  implements
+    OrderSourcePort,
+    OrderStatusWriteback,
+    SourceOptionsReader,
+    OrderFeedBootstrap,
+    ReturnSourceReader,
+    EmbeddedReturnsReader,
+    PlatformPaymentMethodClassifier,
+    BuyerReturnCommentReader
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -178,7 +202,34 @@ export class ErliOrderSourceAdapter
      * (no fabrication).
      */
     private readonly defaultDispatchTime?: ErliDispatchTime,
+    /** The operator's payment map (#3774), read once by the factory. */
+    private readonly paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
   ) {}
+
+  /**
+   * Newest inbox message id, so a fresh connection starts from "now" (#4228).
+   * Read-only: this is a plain `GET /inbox` and NEVER marks anything read. The
+   * next real poll acks everything up to the seeded cursor, which is intended -
+   * those messages are history the operator chose not to import. Only the
+   * unread inbox (server cap 500) is visible, so on a very backlogged shop the
+   * seed is the newest id within that window. Returns null for an empty inbox.
+   */
+  async headCursor(): Promise<string | null> {
+    const response = await this.httpClient.get<unknown>(ERLI_INBOX_PATH);
+    const rawMessages: unknown = response.data;
+    if (!Array.isArray(rawMessages)) {
+      throw new ErliApiException('Erli inbox response is not an array', response.status);
+    }
+
+    let head: string | null = null;
+    for (const candidate of rawMessages) {
+      const msg = this.validateInboxMessage(candidate);
+      if (msg && (head === null || msg.id > head)) {
+        head = msg.id;
+      }
+    }
+    return head;
+  }
 
   /**
    * Read Erli's unread inbox and emit neutral `OrderFeedItem`s. Ack-on-next-read:
@@ -293,6 +344,53 @@ export class ErliOrderSourceAdapter
    * the sync job fails terminally without a retry-storm (no special handling
    * needed — same propagate-and-classify shape as Allegro).
    */
+  /**
+   * Erli has no returns feed (#4624): a return exists only inside its order, and
+   * the inbox that announces orders is consumed by the order poll. Returns are
+   * found by `listReturnIdsForOrder` after each order sync, so this feed is
+   * empty and keeps its cursor.
+   */
+  listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    return Promise.resolve({ items: [], nextCursor: input.fromCursor });
+  }
+
+  /** The keys of the returns Erli reports inside this order (#4624). */
+  async listReturnIdsForOrder(input: { externalOrderId: string }): Promise<string[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    return erliReturnKeysOf(assertErliOrder(response.data));
+  }
+
+  /** One return by its `erli:{orderId}:{index}` key, read from its order (#4624). */
+  async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    const key = parseErliReturnKey(input.externalReturnId);
+    if (key === null) {
+      throw new ErliApiException(`Not an Erli return key: ${input.externalReturnId}`, 404);
+    }
+    const response = await this.httpClient.get<unknown>(erliOrderPath(key.orderId));
+    const mapped = mapErliReturn(assertErliOrder(response.data), key.index);
+    if (mapped === null) {
+      throw new ErliApiException(`Erli order ${key.orderId} has no return at ${key.index}`, 404);
+    }
+    return mapped;
+  }
+
+  /**
+   * What the buyer wrote when filing a return (#3608). Erli passes no buyer
+   * messages; a return's comment and reason code are the only buyer words
+   * after the order besides the checkout comment. Read-only.
+   */
+  async getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    const order = assertErliOrder(response.data);
+    return (order.returns ?? [])
+      .filter((r) => (r.comment?.trim() ?? '') !== '' || typeof r.reason === 'string')
+      .map((r) => ({
+        text: r.comment?.trim() ?? '',
+        reason: r.reason ?? null,
+        createdAt: r.created ?? null,
+      }));
+  }
+
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
     let response;
     try {
@@ -305,13 +403,48 @@ export class ErliOrderSourceAdapter
     }
 
     const order = assertErliOrder(response.data);
-    const incoming = mapErliOrderToIncomingOrder(order);
+    const payment = await this.readPayment(order);
+    const incoming = mapErliOrderToIncomingOrder(order, payment, this.paymentMethodMap);
     // Ship-by (#1776) is derived HERE, post-mapping, because resolving the
     // authoritative per-offer handling time needs per-offer product GETs (I/O) —
     // the mapper stays pure. Absent inputs leave the window unmapped (no
     // fabrication); the derived window is marked `estimated: true`.
     const dispatchTime = await this.deriveDispatchWindow(order);
     return dispatchTime !== undefined ? { ...incoming, dispatchTime } : incoming;
+  }
+
+  /**
+   * What Erli itself says a payment `methodCode` means (#3774); see
+   * `erli-payment-method.ts`. Cash on delivery has no payment record and is
+   * read per order from `delivery.cod`.
+   */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyErliPaymentMethodCode(sourcePaymentMethod);
+  }
+
+  /**
+   * The order's payment record (#3774), which carries PayU's `methodCode`. A COD
+   * order has none. Best-effort: a failed read leaves the method `unknown` and
+   * never fails the order, which is the answer the order had before this read.
+   */
+  private async readPayment(order: ErliOrder): Promise<ErliPaymentRecord | undefined> {
+    const paymentId = order.payment?.id;
+    if (order.delivery.cod || typeof paymentId !== 'number') {
+      return undefined;
+    }
+    try {
+      const response = await this.httpClient.get<unknown>(erliPaymentPath(paymentId), {
+        queryParams: { type: 'payment' },
+      });
+      const body = response.data;
+      return typeof body === 'object' && body !== null ? (body as ErliPaymentRecord) : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `Erli payment ${String(paymentId)} of order ${order.id} could not be read; ` +
+          `its payment method stays unknown (connection: ${this.connectionId}): ${(error as Error).message}`,
+      );
+      return undefined;
+    }
   }
 
   /**
@@ -517,6 +650,12 @@ export class ErliOrderSourceAdapter
    *   either `offerManager` or `inventoryQuery` is absent (pre-wired callers and
    *   tests that don't set up those deps), `applied` on success, `rejected` on any
    *   error (order-fetch failure, inventory-read failure, or stock-write failure).
+   * - `delivered` / `in-progress` (#3526) → DECLINED (`unsupported`).
+   *   `erli-fulfillment.types.ts`'s own `ERLI_OL_TO_ORDER_STATUS` docblock
+   *   already records this: Erli's order-status enum is
+   *   `pending | purchased | cancelled | returned` — no `delivered` member at
+   *   all, and "processing" is already the ordinary `purchased` state with no
+   *   distinct status to push for it.
    *
    * `externalOrderId` is resolved upstream by the relay (this adapter does no
    * identifier mapping). Log hygiene: NEVER log `trackingNumber` / `externalOrderId`
@@ -524,6 +663,23 @@ export class ErliOrderSourceAdapter
    */
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {
     switch (event.type) {
+      case 'delivered':
+      case 'paid': {
+        // #3963: a marketplace is where a payment comes FROM; never a target.
+        return {
+          outcome: 'unsupported',
+          detail: 'Erli is the source of the payment; nothing to write back',
+        };
+      }
+      case 'in-progress': {
+        return {
+          outcome: 'unsupported',
+          detail: `Erli order-status enum has no '${event.type}' member`,
+        };
+      }
+
+      // The cancel reason stays in OpenLinker (#3540): Erli has no confirmed cancel
+      // call, only the stock restore below, so `event.reason` has no field to ride.
       case 'cancelled': {
         if (!this.offerManager || !this.inventoryQuery) {
           return {
@@ -538,7 +694,19 @@ export class ErliOrderSourceAdapter
             this.offerManager,
             this.inventoryQuery,
           );
-          return { outcome: 'applied' };
+          // `stock-only`, not `channel` (#3540): Erli's order-status enum lists
+          // `cancelled`, but its write is unconfirmed (the same #992 provisional
+          // state that gates the `sent` push above) and no cancel endpoint is
+          // documented anywhere in this package or ADR-025. Calling an
+          // unconfirmed endpoint against a live buyer order is the wrong risk to
+          // take, so OL does the part it can verify - restoring stock - and says
+          // so, letting an operator-facing surface avoid claiming that Erli was
+          // told. Revisit when #992 confirms the status write.
+          return {
+            outcome: 'applied',
+            scope: 'stock-only',
+            detail: 'Stock restored; Erli has no confirmed cancel call, so the order stays open there.',
+          };
         } catch (error) {
           const detail = error instanceof Error ? error.message : String(error);
           this.logger.warn(
@@ -705,12 +873,19 @@ export class ErliOrderSourceAdapter
     //    (omit-on-absence, §5.4) via POST /shipping/external. Erli requires a
     //    `vendor` per entry, so we register only when the carrier hint also
     //    carries a platformType (a real non-Erli shipment always does). Absent
-    //    tracking is the natural Erli-managed case — nothing to register.
-    const vendor = carrier?.platformType;
+    //    tracking is the natural Erli-managed case - nothing to register. A
+    //    broker's platformType is not an Erli vendor, so the real carrier wins
+    //    when Erli has a token for it (#4496).
+    const vendor = resolveErliVendor(carrier);
     if (trackingNumber && vendor) {
       // Body is an ARRAY of shipment entries (#992).
       const shipmentBody: ErliExternalShipmentBody[] = [
-        { vendor, orderId: externalOrderId, trackingNumber },
+        {
+          vendor,
+          orderId: externalOrderId,
+          trackingNumber,
+          ...(ERLI_VENDORS_REQUIRING_STATUS.has(vendor) ? { status: 'sent' as const } : {}),
+        },
       ];
       try {
         await this.httpClient.post(ERLI_EXTERNAL_SHIPPING_PATH, shipmentBody, { idempotent: true });

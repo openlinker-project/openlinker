@@ -165,6 +165,17 @@ describe('evaluateAutomationRules', () => {
     expect(evaluation.matches).toBe(true);
   });
 
+  it('should read a holdReason condition as false on null (no open hold) and unknown on undefined', () => {
+    const condition = [{ field: 'holdReason', op: 'eq', value: 'payment-review' }] as never;
+    const r = rule({ trigger: 'order.hold.placed', conditions: condition });
+    const none = evaluateOne(r, { ...FACTS, holdReason: null }, 'order.hold.placed');
+    expect(none.matches).toBe(false);
+    expect(none.nonFiringReason).not.toBe('condition-fact-unknown');
+    const unseen = evaluateOne(r, { ...FACTS, holdReason: undefined }, 'order.hold.placed');
+    expect(unseen.matches).toBe(false);
+    expect(unseen.nonFiringReason).toBe('condition-fact-unknown');
+  });
+
   describe('non-firing reasons are observable, never silent', () => {
     const NON_FIRING_CASES: ReadonlyArray<readonly [string, AutomationTrigger, AutomationRule]> = [
       ['trigger-mismatch', 'order.packed', rule({ trigger: 'return.received' })],
@@ -226,6 +237,15 @@ describe('evaluateAutomationRules', () => {
       const evaluation = evaluateOne(rule(), { subjectKind, subjectId, country });
       expect(evaluation.nonFiringReason).toBe('fact-time-unknown');
     });
+  });
+
+  it('should match an order from one of the listed channels and not from another (#4472)', () => {
+    const listed = evaluateOne(
+      rule({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['conn-shop', 'conn-allegro'] }] }),
+    );
+    expect(listed.conditionTraces.map((t) => t.outcome)).toEqual(['true']);
+    const other = evaluateOne(rule({ conditions: [{ field: 'sourceConnection', op: 'in', value: ['conn-shop'] }] }));
+    expect(other.conditionTraces.map((t) => t.outcome)).toEqual(['false']);
   });
 
   describe('the trace is built for every IN-SCOPE rule (review finding 1)', () => {

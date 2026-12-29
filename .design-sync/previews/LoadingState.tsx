@@ -1,4 +1,4 @@
-import { LoadingState } from '@openlinker/web';
+import { LoadingState } from '@openlinker/ui';
 
 export const Default = () => (
   <LoadingState

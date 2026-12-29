@@ -1,0 +1,131 @@
+/* segmented-switch: moved verbatim from the app stylesheet, original order kept. */
+.segmented-switch__track {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+.segmented-switch__option,
+.segmented-switch__option:hover,
+.segmented-switch__option:active {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--duration-normal) var(--ease-out);
+}
+.segmented-switch__option:hover {
+  color: var(--text-primary);
+}
+.segmented-switch__option:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.segmented-switch__thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow:
+    0 1px 2px rgb(15 18 26 / 0.08),
+    0 0 0 1px var(--border-default);
+}
+.segmented-switch__thumb--slide {
+  inset: auto;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - (var(--seg-count) - 1) * 2px) / var(--seg-count));
+  transform: translateX(calc(var(--seg-index) * (100% + 2px)));
+  transition: transform 340ms cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+.segmented-switch__thumb--slide {
+    transition: none;
+  }
+}
+.segmented-switch__icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  scale: 0.86;
+  transition: scale var(--duration-normal) var(--ease-out);
+}
+.segmented-switch__option[aria-checked='true'] .segmented-switch__icon {
+  scale: 1;
+  color: var(--accent-primary);
+}
+.segmented-switch__icon svg {
+  width: 16px;
+  height: 16px;
+}
+.segmented-switch__caption {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 22px;
+  /* --text-muted was 4.4:1 on the dark menu, under the 4.5:1 AA floor for
+     11px text (WCAG 1.4.3); the chosen name steps up to --text-primary. */
+  color: var(--text-secondary);
+}
+.segmented-switch__names {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 4px 4px 0;
+}
+.segmented-switch__name {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--duration-normal) var(--ease-out);
+}
+.segmented-switch__name[data-state='active'] {
+  color: var(--text-primary);
+}
+.segmented-switch__name[data-state='pointed'] {
+  color: var(--text-primary);
+}
+.segmented-switch--sm .segmented-switch__option,
+.segmented-switch--sm .segmented-switch__option:hover,
+.segmented-switch--sm .segmented-switch__option:active {
+  height: var(--control-h-xs);
+  border-radius: var(--radius-inner);
+}
+.segmented-switch--sm .segmented-switch__track {
+  border-radius: var(--radius-control);
+}
+.segmented-switch--sm .segmented-switch__thumb {
+  border-radius: var(--radius-inner);
+}
+.segmented-switch--sm .segmented-switch__icon svg {
+  width: 14px;
+  height: 14px;
+}
+.segmented-switch--sm .segmented-switch__caption {
+  font-size: 10.5px;
+  line-height: 18px;
+}
+.segmented-switch--sm .segmented-switch__names {
+  padding-top: 2px;
+}
+.segmented-switch--sm .segmented-switch__name {
+  overflow: visible;
+  text-overflow: clip;
+}

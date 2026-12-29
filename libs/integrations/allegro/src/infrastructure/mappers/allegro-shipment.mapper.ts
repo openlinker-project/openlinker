@@ -17,6 +17,7 @@ import type {
 } from '@openlinker/core/shipping';
 
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
+import type { AllegroSenderContact } from '../../domain/types/allegro-config.types';
 import type {
   AllegroCreateShipmentInput,
   AllegroShipmentCommandError,
@@ -79,11 +80,27 @@ function gramsToKg(grams: number): number {
  * Throws `ShippingProviderRejectionException` (readable) on pre-flight gaps
  * the Allegro create requires: the resolved provider delivery-method id, and
  * parcel dimensions + weight (Allegro has no locker size-template abstraction,
- * so dimensions are mandatory — see #833 Q7). `sender` is intentionally omitted
- * — Allegro brokers "Wysyłam z Allegro" and defaults the sender from the seller
- * account (#833 Q6); if a sandbox probe shows it required, add it here.
+ * so dimensions are mandatory — see #833 Q7), and the sender. `sender` IS required
+ * by Allegro's create-command (live sandbox probe: 400 `input.sender`; the
+ * original assumption that Allegro defaults it from the seller account was
+ * wrong), so it comes from the connection's `senderAddress`.
  */
-export function buildCreateShipmentInput(cmd: GenerateLabelCommand): AllegroCreateShipmentInput {
+export function buildCreateShipmentInput(
+  cmd: GenerateLabelCommand,
+  sender: AllegroSenderContact | null,
+  missingSenderFields: readonly string[] = [],
+): AllegroCreateShipmentInput {
+  if (!sender) {
+    throw new ShippingProviderRejectionException(
+      'allegro',
+      'preflight.missing-sender-address',
+      (missingSenderFields.length > 0
+        ? `The Allegro connection sender address (config.senderAddress) is incomplete, missing: ${missingSenderFields.join(', ')}; `
+        : `The Allegro connection has no sender address (config.senderAddress); `) +
+        `Allegro Delivery requires one to create shipment ${cmd.shipmentId}`,
+    );
+  }
+
   if (!cmd.deliveryMethodId) {
     throw new ShippingProviderRejectionException(
       'allegro',
@@ -107,7 +124,7 @@ export function buildCreateShipmentInput(cmd: GenerateLabelCommand): AllegroCrea
   const receiver: AllegroShipmentParty = {
     name: resolveReceiverName(cmd.recipient),
     email: cmd.recipient.email,
-    phone: cmd.recipient.phone,
+    phone: toAllegroPhone(cmd.recipient.phone, address?.countryCode ?? 'PL'),
     ...(address
       ? {
           street: `${address.street} ${address.buildingNumber}`.trim(),
@@ -122,6 +139,7 @@ export function buildCreateShipmentInput(cmd: GenerateLabelCommand): AllegroCrea
   return {
     deliveryMethodId: cmd.deliveryMethodId,
     receiver,
+    sender: toAllegroSenderParty(sender),
     referenceNumber: cmd.shipmentId,
     packages: [
       {
@@ -133,6 +151,39 @@ export function buildCreateShipmentInput(cmd: GenerateLabelCommand): AllegroCrea
       },
     ],
     labelFormat: ALLEGRO_SHIPMENT_LABEL_FORMAT,
+  };
+}
+
+/** Country calling codes for the markets Allegro Delivery serves. */
+const CALLING_CODE: Readonly<Record<string, string>> = { PL: '48', CZ: '420', SK: '421', HU: '36' };
+
+/**
+ * Allegro Delivery refuses a phone without the international prefix ("Numer
+ * telefonu musi zawierać prefiks międzynarodowy", sandbox 2026-12-15), and a
+ * shop or marketplace usually stores the bare national number. A number that
+ * already carries `+` or `00` is only cleaned; a bare one gets the prefix of
+ * the address's country. An unknown country is left as written.
+ */
+export function toAllegroPhone(raw: string, countryCode: string): string {
+  const compact = raw.replace(/[\s().-]/g, '');
+  if (compact.startsWith('+')) return compact;
+  if (compact.startsWith('00')) return `+${compact.slice(2)}`;
+  const code = CALLING_CODE[countryCode.toUpperCase()];
+  if (!code || !/^\d+$/.test(compact)) return raw;
+  return compact.startsWith(code) && compact.length > 9 ? `+${compact}` : `+${code}${compact}`;
+}
+
+/** The connection sender as an Allegro `AddressDto`; also the courier pickup address (#831). */
+export function toAllegroSenderParty(sender: AllegroSenderContact): AllegroShipmentParty {
+  return {
+    ...(sender.name ? { name: sender.name } : {}),
+    ...(sender.company ? { company: sender.company } : {}),
+    email: sender.email,
+    phone: toAllegroPhone(sender.phone, sender.address.countryCode),
+    street: `${sender.address.street} ${sender.address.buildingNumber}`.trim(),
+    postalCode: sender.address.postCode,
+    city: sender.address.city,
+    countryCode: sender.address.countryCode,
   };
 }
 
@@ -199,6 +250,9 @@ const ALLEGRO_CARRIER_ID_MAP: Record<string, string> = {
   POCZTA_POLSKA: 'poczta-polska',
   UPS: 'ups',
   PACKETA: 'packeta',
+  GLS: 'gls',
+  FEDEX: 'fedex',
+  AMBRO_EXPRESS: 'ambro-express',
 };
 
 export function normalizeAllegroCarrierId(raw: string | undefined): string | undefined {
@@ -268,4 +322,67 @@ export function formatCommandErrors(errors: readonly AllegroShipmentCommandError
   return errors
     .map((e) => e.userMessage ?? e.message ?? e.code ?? 'unknown error')
     .join('; ');
+}
+
+/**
+ * Read the connection's sender from its untyped config blob. Returns `null`
+ * unless every field Allegro requires is present - a half-filled sender sent to
+ * Allegro would be rejected with a less useful message than the pre-call refusal.
+ */
+export function listMissingAllegroSenderFields(
+  config: Record<string, unknown> | undefined,
+): string[] {
+  const raw = config?.senderAddress;
+  if (typeof raw !== 'object' || raw === null) {
+    return [];
+  }
+  const sender = raw as Record<string, unknown>;
+  const addressRaw = sender.address;
+  const a =
+    typeof addressRaw === 'object' && addressRaw !== null
+      ? (addressRaw as Record<string, unknown>)
+      : {};
+  const present = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+  const missing: string[] = [];
+  if (!present(sender.email)) missing.push('email');
+  if (!present(sender.phone)) missing.push('phone');
+  for (const key of ['street', 'buildingNumber', 'city', 'postCode', 'countryCode']) {
+    if (!present(a[key])) missing.push(`address.${key}`);
+  }
+  return missing;
+}
+
+export function readAllegroSender(config: Record<string, unknown> | undefined): AllegroSenderContact | null {
+  const raw = config?.senderAddress;
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
+  const sender = raw as Record<string, unknown>;
+  const address = sender.address;
+  if (typeof address !== 'object' || address === null) {
+    return null;
+  }
+  const a = address as Record<string, unknown>;
+  const text = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+
+  const email = text(sender.email);
+  const phone = text(sender.phone);
+  const street = text(a.street);
+  const buildingNumber = text(a.buildingNumber);
+  const city = text(a.city);
+  const postCode = text(a.postCode);
+  const countryCode = text(a.countryCode);
+  if (!email || !phone || !street || !buildingNumber || !city || !postCode || !countryCode) {
+    return null;
+  }
+  const name = text(sender.name);
+  const company = text(sender.company);
+  return {
+    ...(name ? { name } : {}),
+    ...(company ? { company } : {}),
+    email,
+    phone,
+    address: { street, buildingNumber, city, postCode, countryCode },
+  };
 }

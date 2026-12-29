@@ -11,8 +11,10 @@
 import type { PickupPointType } from '@openlinker/core/shipping';
 import type { TaxRateSource } from '@openlinker/core/products';
 
+import type { PaymentMethod } from './payment-method.types';
 import type { PaymentStatus } from './payment-status.types';
 import type { CodToCollect } from './cod-to-collect.types';
+import type { LineGift } from './incoming-order.types';
 
 /**
  * Order status values
@@ -123,8 +125,31 @@ export interface Order {
    * predating the Smart! program.
    */
   deliverySmart?: boolean;
+  /**
+   * The source says it ships this order itself (#3636), carried through from
+   * `IncomingOrder`. Absent means "not asserted", never "the seller ships".
+   */
+  fulfilledBySource?: true;
   /** Source-reported payment status (#928); absent when the source did not report it. */
   paymentStatus?: PaymentStatus;
+  /** How the buyer pays (#3294); see `IncomingOrder.paymentMethod`. Absent = not reported. */
+  paymentMethod?: PaymentMethod;
+  /** Carried through from `IncomingOrder` (#4368); only ever `true`. */
+  isGiftOrder?: true;
+  /** Whether the buyer asked for an invoice (#4437); see `IncomingOrder.buyerWantsInvoice`. Absent = not reported. */
+  buyerWantsInvoice?: boolean;
+  /**
+   * Carried through from `IncomingOrder`. The buyer's checkout message to the seller (#3538). Three states, like
+   * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the
+   * source asserted the buyer left none, absent means the adapter could not
+   * read the field - never "no note". Coerce a raw source value with
+   * `readSourceBuyerNote`. Free text, so it is PII-gated at persistence.
+   */
+  buyerNote?: string | null;
+  /** Source's own opaque payment-method id (#3474); see `IncomingOrder.sourcePaymentMethod`. */
+  sourcePaymentMethod?: string;
+  /** Display name for `sourcePaymentMethod` (#3775); see `IncomingOrder.sourcePaymentMethodLabel`. */
+  sourcePaymentMethodLabel?: string;
   /**
    * Marketplace-sourced cash-on-delivery collect amount (#1435). Present only
    * for a cash-on-delivery order whose source exposes the collectable amount
@@ -242,6 +267,33 @@ export interface OrderItem {
   sku?: string;
 
   /**
+   * The gross (tax-inclusive) UNIT price the SOURCE itself reported for this
+   * line, when it reports one. Absent means the source did not.
+   *
+   * It exists because a document's lines are gross by contract
+   * (`InvoiceLine.unitPriceGross`, `FiscalTransactionLine.unitPriceGross`) and
+   * `price` is net on a net-priced source, so without a carrier those sources
+   * could not produce a document at all. `describeNetPricedOrderRefusal`
+   * (`@openlinker/core/sales-documents`) names this exact escape hatch: the
+   * refusal "clears only if the source adapter itself starts reporting gross
+   * line prices". This field is how an adapter reports them.
+   *
+   * **Carrying a reported figure is not computing tax.** ADR-063 § 5 forbids
+   * core from `net * (1 + rate)`; nothing here multiplies by a rate. An adapter
+   * reads the value its platform already stores (PrestaShop
+   * `order_detail.unit_price_tax_incl`) or sums components the platform already
+   * reported (WooCommerce `total + total_tax`, divided by quantity) - summing
+   * and dividing are exactly what ADR-063 permits.
+   *
+   * It is a SECOND field rather than a change to `price` on purpose. `price`
+   * and `totals.taxTreatment` describe each other, and `taxTreatment` also
+   * drives destination-side net conversion (PrestaShop `specific_price`
+   * pinning, the ADR-063 net-sales path). Moving gross into `price` would
+   * silently re-price those paths; adding a field beside it cannot.
+   */
+  unitPriceGross?: number;
+
+  /**
    * Source-reported display label, propagated from `IncomingOrderItem.name`
    * by `OrderIngestionService.buildUnifiedOrder`. Optional because not every
    * order-source adapter populates it.
@@ -307,6 +359,16 @@ export interface OrderItem {
    * on the very rows it describes.
    */
   taxRateChannel?: string;
+
+  /** Present when the line is a gift. Absent means an ordinary line. */
+  gift?: LineGift;
+
+  /**
+   * Units of the mapped variant per sold unit (e.g. an Allegro multipack).
+   * Absent means 1. A value above 1 on a variant with no bundle definition
+   * holds the order, since reserving or shipping one unit would under-deliver.
+   */
+  packQuantity?: number;
 }
 
 /**
@@ -370,6 +432,54 @@ export interface OrderTotals {
    * gross `total`) and sets this field too (#2836), mirroring PrestaShop.
    */
   totalTaxTreatment?: PriceTaxTreatment;
+
+  /**
+   * Gross (tax-inclusive) shipping as the SOURCE reported it, when it reports
+   * it. Absent means it did not; `shipping` stays whatever `taxTreatment` says
+   * it is and is untouched by this field.
+   *
+   * The per-line counterpart of `OrderItem.unitPriceGross`, and needed for the
+   * same reason: a document's shipping line is gross, so on a net-priced source
+   * composing it from `shipping` would mislabel a net figure. PrestaShop reports
+   * `total_shipping_tax_incl`; WooCommerce reports `shipping_total` and
+   * `shipping_tax` separately and the adapter sums them.
+   *
+   * Distinct from `totalTaxTreatment`, which says how `total` ALONE expresses
+   * tax and carries no shipping figure of its own.
+   */
+  shippingGross?: number;
+
+  /**
+   * The VAT rate the SOURCE charged on delivery, as a percent-as-string code
+   * (`'23'`, `'8'`, `'0'`; ADR-063 vocabulary). Absent means the source did not
+   * report exactly one rate - never `0`. Carried, never computed (ADR-063): it
+   * only lets a document state the delivery rate when the basket's items carry
+   * none, and an operator `fixed` delivery rate always wins over it.
+   */
+  shippingTaxRate?: string;
+
+  /**
+   * A whole-order discount the SOURCE applied and did NOT put on any line,
+   * as the source itself reports it. Absent means it reported none - never
+   * that there was none, and never `0`.
+   *
+   * It exists because such a discount is otherwise invisible in an order's own
+   * arithmetic: PrestaShop applies a `CartRule` outside
+   * `OrderDetail::setSpecificPrice()`, so the per-line `reduction_*` fields
+   * read `0.00` while `total` is net of it. The lines then sum to more than the
+   * total, and a document composed from them asks the buyer for more than they
+   * were charged.
+   *
+   * Carried, never acted on. OpenLinker does not apportion it across the lines:
+   * it does not know which lines it belonged to, and FA(3) can only express a
+   * discount per line (`P_10`, inside `FaWiersz`), so folding it in would mean
+   * inventing an attribution for a legal document. What it does is let a
+   * refusal say WHY the figures disagree instead of only that they do.
+   *
+   * The source's own figure, on the same terms as `shippingGross` - gross when
+   * the source reports it gross, and never derived here.
+   */
+  discountTotal?: number;
 }
 
 export interface Address {

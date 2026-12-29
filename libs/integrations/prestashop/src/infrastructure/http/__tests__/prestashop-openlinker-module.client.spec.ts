@@ -12,6 +12,7 @@ import { createHmac } from 'crypto';
 
 import type { WebhookSecretProviderPort } from '@openlinker/core/integrations';
 
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { PrestashopOpenLinkerModuleClient } from '../prestashop-openlinker-module.client';
 import { PrestashopOlModuleException } from '../../../domain/exceptions/prestashop-ol-module.exception';
 
@@ -154,6 +155,20 @@ describe('PrestashopOpenLinkerModuleClient', () => {
       await expect(
         client.writeCartShipping({ idCart, amountTaxExcl: 1, amountTaxIncl: 1 })
       ).resolves.toBeUndefined();
+    });
+
+    it('should pass a rate-limit wait error through unchanged when the call never left the queue', async () => {
+      const notSent = new RateLimitAbortedError();
+      (global.fetch as jest.Mock).mockRejectedValue(notSent);
+
+      await expect(
+        client.writeCartShipping({
+          idCart,
+          amountTaxExcl: 12.2,
+          amountTaxIncl: 15.0,
+          source: 'allegro:order:abc',
+        })
+      ).rejects.toBe(notSent);
     });
 
     it('should map a fetch network failure to PrestashopOlModuleException with status=0', async () => {
@@ -319,6 +334,26 @@ describe('PrestashopOpenLinkerModuleClient', () => {
       paymentMethod: 'Check payment',
       orderReference: 'OLREF01',
     };
+
+    it('should send payment_module only when a module is given (#3988)', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        status: 200,
+        text: jest.fn().mockResolvedValue(
+          JSON.stringify({ ok: true, id_order: 77, reference: 'ABCDEFGHI', already_existed: false })
+        ),
+      });
+
+      await client.importOrder({ ...input, paymentModule: 'ps_wirepayment' });
+      await client.importOrder(input);
+
+      const bodies = (
+        (global.fetch as jest.Mock).mock.calls as Array<[string, RequestInit]>
+      ).map(
+        (c) => JSON.parse(c[1].body as string) as Record<string, unknown>
+      );
+      expect(bodies[0].payment_module).toBe('ps_wirepayment');
+      expect(bodies[1]).not.toHaveProperty('payment_module');
+    });
 
     it('should return the created order on a well-formed envelope', async () => {
       // Arrange

@@ -37,39 +37,80 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { INVOICE_SERVICE_TOKEN, IInvoiceService } from '@openlinker/core/invoicing';
-import type { InvoiceRecord } from '@openlinker/core/invoicing';
+import type { InvoiceRecord, InvoiceRecordFilters, InvoiceStatus } from '@openlinker/core/invoicing';
 import {
   FISCAL_REGISTRATION_SERVICE_TOKEN,
+  FiscalRegistrationRecordNotFoundException,
   IFiscalRegistrationService,
+  selectHandoverArtefact,
+  summarizeFiscalArtefacts,
 } from '@openlinker/core/fiscalization';
-import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
+import type {
+  FiscalArtefact,
+  FiscalRegistrationListFilters,
+  FiscalRegistrationRecord,
+  FiscalRegistrationStatus,
+} from '@openlinker/core/fiscalization';
 import {
   ISalesDocumentRulesService,
   SALES_DOCUMENT_RULES_SERVICE_TOKEN,
+  decideLiveOrderIssuance,
+  deriveAfterIssueAttention,
   chooseSalesDocumentDecision,
+  expandSalesDocumentRoutingCandidates,
   readSalesDocumentRouting,
+  SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
+  SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
+  toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 import type {
   SalesDocumentDecision,
   SalesDocumentIdentity,
   SalesDocumentKind,
+  SalesDocumentMatchedRuleView,
   SalesDocumentOrderFacts,
   SalesDocumentOtherRecord,
   SalesDocumentRecordView,
   SalesDocumentRoutingCandidate,
+  SalesDocumentRoutingTrace,
+  SalesDocumentRule,
   SalesDocumentView,
 } from '@openlinker/core/sales-documents';
 
 import type { ISalesDocumentViewService } from '../interfaces/sales-document-view.service.interface';
 import type { OrderRecord } from '../../domain/entities/order-record.entity';
 import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
-import { ORDER_RECORD_REPOSITORY_TOKEN } from '../../orders.tokens';
+import { ORDER_RECORD_REPOSITORY_TOKEN, ORDER_REFUND_SERVICE_TOKEN } from '../../orders.tokens';
+import { IOrderRefundService } from '../interfaces/order-refund.service.interface';
+import { toLiveOrderIssuanceFacts } from '../../domain/live-order-issuance-facts';
 import { PriceTaxTreatmentValues } from '../../domain/types/order.types';
 import { buyerHasTaxId } from '../../domain/types/buyer-tax-id.types';
+import { salesDocumentPlacedAt } from '../../domain/order-from-ready-snapshot';
+import type {
+  SalesDocumentListFilters,
+  SalesDocumentListItem,
+  SalesDocumentListPage,
+  SalesDocumentListPagination,
+} from '../../domain/types/sales-document-list.types';
+import {
+  SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+  type SalesDocumentOrderCheckFilters,
+  type SalesDocumentOrderCheckItem,
+  type SalesDocumentOrderCheckOutcome,
+  type SalesDocumentOrderCheckPage,
+  type SalesDocumentOrderCheckPagination,
+} from '../../domain/types/sales-document-order-check.types';
+import {
+  mergeSalesDocumentPages,
+  type MergeCandidate,
+  type SourcePage,
+} from '../../domain/sales-document-page-merge';
 
 /** Capability names a connection must enable to be a routing candidate at all. */
 const INVOICING_CAPABILITY = 'Invoicing';
 const FISCALIZATION_CAPABILITY = 'Fiscalization';
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * One record of either kind, reduced to what ordering and grouping need.
@@ -97,18 +138,159 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     private readonly connections: ConnectionPort,
     @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
     private readonly salesDocumentRules: ISalesDocumentRulesService,
+    @Inject(ORDER_REFUND_SERVICE_TOKEN)
+    private readonly refunds: IOrderRefundService,
   ) {}
 
   async getForOrders(orderIds: readonly string[]): Promise<Map<string, SalesDocumentView>> {
+    return this.buildViews(orderIds, false);
+  }
+
+  /**
+   * Cross-order operational list (#3306) - see the interface docblock. Four
+   * steps: fetch each source's own keyset page (skipping a source the `kind`
+   * filter excludes, or one already reported exhausted); merge them with the
+   * pure {@link mergeSalesDocumentPages}; batch-resolve the merged page's
+   * orders for their amount AND their full sibling-record set (reusing
+   * `groupRankedRecords`, the SAME grouping `getForOrders` uses, scoped to
+   * just this page's orders rather than a caller-supplied set); assemble the
+   * wire shape.
+   */
+  async listSalesDocuments(
+    filters: SalesDocumentListFilters,
+    pagination: SalesDocumentListPagination,
+  ): Promise<SalesDocumentListPage> {
+    const { limit } = pagination;
+    const incomingInvoiceCursor = pagination.cursor?.invoice;
+    const incomingFiscalCursor = pagination.cursor?.fiscal;
+
+    const wantInvoice = filters.kind !== 'fiscal-receipt' && incomingInvoiceCursor !== null;
+    const wantFiscal = filters.kind !== 'invoice' && incomingFiscalCursor !== null;
+
+    const [invoicePage, fiscalPage] = await Promise.all([
+      wantInvoice
+        ? this.invoices.listInvoicesKeyset(toInvoiceListFilter(filters), {
+            limit,
+            cursor: incomingInvoiceCursor ?? undefined,
+          })
+        : Promise.resolve({ items: [], nextCursor: null }),
+      wantFiscal
+        ? this.fiscalRegistrations.listRegistrationsKeyset(toFiscalListFilter(filters), {
+            limit,
+            cursor: incomingFiscalCursor ?? undefined,
+          })
+        : Promise.resolve({ items: [], nextCursor: null }),
+    ]);
+
+    type ListSource = 'invoice' | 'fiscal-receipt';
+    type ListMergeItem =
+      | (MergeCandidate<'invoice'> & { record: InvoiceRecord })
+      | (MergeCandidate<'fiscal-receipt'> & { record: FiscalRegistrationRecord });
+
+    const sourcePages: Record<ListSource, SourcePage<ListSource, ListMergeItem>> = {
+      invoice: {
+        items: invoicePage.items.map((record) => ({
+          source: 'invoice' as const,
+          createdAt: record.createdAt,
+          id: record.id,
+          record,
+        })),
+        ownNextCursor: invoicePage.nextCursor,
+      },
+      'fiscal-receipt': {
+        items: fiscalPage.items.map((record) => ({
+          source: 'fiscal-receipt' as const,
+          createdAt: record.createdAt,
+          id: record.id,
+          record,
+        })),
+        ownNextCursor: fiscalPage.nextCursor,
+      },
+    };
+
+    const merged = mergeSalesDocumentPages<ListSource, ListMergeItem>(
+      sourcePages,
+      { invoice: incomingInvoiceCursor, 'fiscal-receipt': incomingFiscalCursor },
+      limit,
+    );
+
+    const nextCursor = {
+      invoice: merged.nextCursor.invoice,
+      fiscal: merged.nextCursor['fiscal-receipt'],
+    };
+
+    if (merged.items.length === 0) {
+      return { items: [], nextCursor };
+    }
+
+    const orderIds = [...new Set(merged.items.map((item) => item.record.orderId))];
+    const [orderRecords, invoicesForOrders, fiscalForOrders] = await Promise.all([
+      this.orderRecords.findByIds(orderIds),
+      this.invoices.listInvoicesForOrders(orderIds),
+      this.fiscalRegistrations.getByOrderIds(orderIds),
+    ]);
+    const orderRecordById = new Map(orderRecords.map((record) => [record.internalOrderId, record]));
+    // Reuse the SAME grouping `buildViews` uses - the duplicate signal must
+    // never be computed a second, possibly-drifting way.
+    const rankedByOrderId = groupRankedRecords(invoicesForOrders, fiscalForOrders);
+
+    const items: SalesDocumentListItem[] = merged.items.map((mergedItem) => {
+      const ranked =
+        mergedItem.source === 'invoice'
+          ? toRankedInvoice(mergedItem.record)
+          : toRankedFiscal(mergedItem.record);
+      const orderId = mergedItem.record.orderId;
+      const orderRecord = orderRecordById.get(orderId) ?? null;
+      const siblings = rankedByOrderId.get(orderId) ?? [];
+      // "Other" = held on any OTHER connection than THIS row's own - a
+      // duplicate is a fact about the ORDER, not about which record happens
+      // to be this row's "winner" (unlike `otherRecords` on the per-order
+      // projection, which is relative to one designated winner).
+      const otherRecordCount = siblings.filter(
+        (sibling) => sibling.connectionId !== ranked.connectionId,
+      ).length;
+      return {
+        orderId,
+        connectionId: ranked.connectionId,
+        document: ranked.view,
+        amount:
+          orderRecord && orderRecord.totalAmount !== null && orderRecord.currency !== null
+            ? { value: orderRecord.totalAmount, currency: orderRecord.currency }
+            : null,
+        otherRecordCount,
+      };
+    });
+
+    return { items, nextCursor };
+  }
+
+  /**
+   * The one assembly path behind both reads (#2517). `includeMatchedRule`
+   * decides ONLY whether the "Why this kind?" disclosure (#3186) is resolved —
+   * a second assembly path would be how the row and the panel stop agreeing
+   * about the same order, which is the property `getForOrder`'s own doc comment
+   * names.
+   *
+   * It is off for the list because `matchedRule` is a DETAIL-only disclosure
+   * (#3186 review, the #2349/#2350 convention): the paged row renders nothing
+   * from it, so resolving it there would put a full conditions array on every
+   * row of every page plus one extra `IN (...)` read per page, for a sentence
+   * nothing on that surface shows.
+   */
+  private async buildViews(
+    orderIds: readonly string[],
+    includeMatchedRule: boolean,
+  ): Promise<Map<string, SalesDocumentView>> {
     const uniqueIds = [...new Set(orderIds)];
     if (uniqueIds.length === 0) {
       return new Map();
     }
 
-    const [records, invoiceRecords, fiscalRecords] = await Promise.all([
+    const [records, invoiceRecords, fiscalRecords, refundSummaries] = await Promise.all([
       this.orderRecords.findByIds(uniqueIds),
       this.invoices.listInvoicesForOrders(uniqueIds),
       this.fiscalRegistrations.getByOrderIds(uniqueIds),
+      this.refunds.getRefundSummariesForOrders(uniqueIds),
     ]);
 
     const rankedByOrderId = groupRankedRecords(invoiceRecords, fiscalRecords);
@@ -118,6 +300,18 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     const prospectiveKinds = await this.resolveProspectiveKinds(
       records.filter((record) => !rankedByOrderId.has(record.internalOrderId)),
     );
+    // The rule (#3186) that decided each order's document kind, batch-loaded
+    // ONCE for the whole page rather than one read per row — mirrors
+    // `resolveProspectiveKinds`' own batching rationale. Skipped entirely on
+    // the list path, which renders none of it.
+    const matchedRulesById = includeMatchedRule
+      ? await this.loadMatchedRules(records)
+      : new Map<string, SalesDocumentMatchedRuleView>();
+    // DETAIL-ONLY like the matched rule (#4489): the current rules' answer for
+    // every order on the page, with or without a document.
+    const traces = includeMatchedRule
+      ? await this.traceOrders(records)
+      : new Map<string, SalesDocumentRoutingTrace>();
 
     const views = new Map<string, SalesDocumentView>();
     for (const record of records) {
@@ -131,19 +325,197 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
         blockReason: record.salesDocumentBlockReason,
         unresolvedReason: record.salesDocumentUnresolvedReason,
         blockDetail: record.salesDocumentBlockDetail,
+        blockParams: record.salesDocumentBlockParams,
         // Only records on a DIFFERENT connection: an older attempt on the
         // winner's own connection is that document's history, not a second
         // document, and `SalesDocumentOtherRecord` describes the latter.
         otherRecords: rest
           .filter((other) => winner !== undefined && other.connectionId !== winner.connectionId)
           .map(toOtherRecord),
+        // `null` covers BOTH "no rule ever decided this order's kind" and "one
+        // did, but has since been deleted" — see `SalesDocumentMatchedRuleView`'s
+        // own doc comment for why a surface must not tell the two apart. On the
+        // list path it additionally means "this read did not resolve it", which
+        // is why only the detail surface may render an explanation from it.
+        matchedRule:
+          !includeMatchedRule || record.salesDocumentMatchedRuleId === null
+            ? null
+            : (matchedRulesById.get(record.salesDocumentMatchedRuleId) ?? null),
+        // DEF-26: the same live-order gate the issue paths ask, applied to an
+        // order that already has a document.
+        afterIssueAttention: deriveAfterIssueAttention(
+          decideLiveOrderIssuance(
+            toLiveOrderIssuanceFacts(record, refundSummaries.get(record.internalOrderId) ?? null),
+          ),
+          winner?.blocksFurtherIssuance === true,
+        ),
+        ...(includeMatchedRule
+          ? { trace: traces.get(record.internalOrderId) ?? null, traceFacts: toOrderFacts(record) }
+          : {}),
       });
     }
     return views;
   }
 
+  /**
+   * Batch-resolve every distinct `salesDocumentMatchedRuleId` on this page of
+   * records (#3186) into its {@link SalesDocumentMatchedRuleView} projection, in
+   * ONE call to the rule store. A record whose matched rule has since been
+   * deleted is simply absent from the returned map — `getForOrders` reads that
+   * identically to "no rule ever matched".
+   */
+  private async loadMatchedRules(
+    records: readonly OrderRecord[],
+  ): Promise<Map<string, SalesDocumentMatchedRuleView>> {
+    const ruleIds = [
+      ...new Set(
+        records
+          .map((record) => record.salesDocumentMatchedRuleId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    if (ruleIds.length === 0) {
+      return new Map();
+    }
+    const rules = await this.salesDocumentRules.getRulesByIds(ruleIds);
+    return new Map(rules.map((rule) => [rule.id, toMatchedRuleView(rule)]));
+  }
+
+  /**
+   * What real orders get under the CURRENT rules, and why (#4489) - see the
+   * interface docblock. A fixed number of queries per call: the page, the
+   * counts and the capped waiting set in parallel, then the page's records of
+   * both kinds and ONE batched trace over the page plus the waiting set.
+   */
+  async checkOrders(
+    filters: SalesDocumentOrderCheckFilters,
+    pagination: SalesDocumentOrderCheckPagination,
+    now: Date = new Date(),
+  ): Promise<SalesDocumentOrderCheckPage> {
+    const since = new Date(now.getTime() - SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS * MILLISECONDS_PER_DAY);
+    const tab = filters.tab ?? 'waiting';
+    const [pageRows, counts, waitingRows] = await Promise.all([
+      this.orderRecords.findSalesDocumentOrderCheckPage({
+        filters,
+        since,
+        limit: pagination.limit + 1,
+        cursor: pagination.cursor,
+      }),
+      this.orderRecords.countSalesDocumentOrderCheck(filters, since),
+      this.orderRecords.findSalesDocumentOrderCheckPage({
+        filters: { ...filters, tab: 'waiting' },
+        since,
+        limit: SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP + 1,
+      }),
+    ]);
+
+    const pageSlice = pageRows.slice(0, pagination.limit);
+    const page = pageSlice.map((row) => row.record);
+    const waiting = waitingRows.slice(0, SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP).map((row) => row.record);
+    const pageIds = page.map((record) => record.internalOrderId);
+    // A waiting order holds no document by definition, so that tab skips both reads.
+    const [invoiceRecords, fiscalRecords, traces] = await Promise.all([
+      tab === 'waiting' ? Promise.resolve([]) : this.invoices.listInvoicesForOrders(pageIds),
+      tab === 'waiting' ? Promise.resolve([]) : this.fiscalRegistrations.getByOrderIds(pageIds),
+      this.traceOrders([...page, ...waiting], now),
+    ]);
+    const rankedByOrderId = groupRankedRecords(invoiceRecords, fiscalRecords);
+
+    const items: SalesDocumentOrderCheckItem[] = [];
+    for (const record of page) {
+      const facts = toOrderFacts(record);
+      const trace = traces.get(record.internalOrderId);
+      // The repository scope guarantees both; a record that still lacks them
+      // cannot be explained, so it is left out rather than shown half-empty.
+      if (facts === null || trace === undefined) continue;
+      // Only a record that blocks issuance is a document: a rejected failure
+      // left none, and the repository counts that order as waiting.
+      const issuedRecord = rankedByOrderId
+        .get(record.internalOrderId)
+        ?.find((ranked) => ranked.blocksFurtherIssuance);
+      items.push({
+        orderId: record.internalOrderId,
+        orderNumber: record.orderNumber ?? null,
+        buyer: record.buyerName ?? null,
+        placedAt: salesDocumentPlacedAt(record),
+        facts,
+        trace,
+        issued:
+          issuedRecord === undefined
+            ? null
+            : {
+                number: issuedRecord.view.identity.documentNumber,
+                kind: issuedRecord.view.kind,
+                connectionId: issuedRecord.connectionId,
+              },
+      });
+    }
+
+    const last = pageSlice[pageSlice.length - 1];
+    return {
+      items,
+      summary: {
+        waiting: counts.waiting,
+        issued: counts.issued,
+        outcomes: countOutcomes(
+          waiting.flatMap((record) => {
+            const trace = traces.get(record.internalOrderId);
+            return trace === undefined ? [] : [trace.decision];
+          }),
+        ),
+        outcomesCapped: waitingRows.length > SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+      },
+      nextCursor:
+        pageRows.length > pagination.limit && last !== undefined
+          ? { at: last.cursorAt, id: last.record.internalOrderId }
+          : null,
+      windowDays: SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
+      since,
+    };
+  }
+
+  /**
+   * The current rules' trace for every record that carries routing facts,
+   * in ONE batched evaluation (#4489). A record without facts is absent.
+   */
+  private async traceOrders(
+    records: readonly OrderRecord[],
+    now?: Date,
+  ): Promise<Map<string, SalesDocumentRoutingTrace>> {
+    const entries = new Map<string, SalesDocumentOrderFacts>();
+    for (const record of records) {
+      const facts = toOrderFacts(record);
+      if (facts !== null) entries.set(record.internalOrderId, facts);
+    }
+    const orderIds = [...entries.keys()];
+    const traces = await this.salesDocumentRules.traceRoutingBatch([...entries.values()], now);
+    return new Map(orderIds.map((orderId, index) => [orderId, traces[index]]));
+  }
+
   async getForOrder(orderId: string): Promise<SalesDocumentView | null> {
-    return (await this.getForOrders([orderId])).get(orderId) ?? null;
+    return (await this.buildViews([orderId], true)).get(orderId) ?? null;
+  }
+
+  async getReceiptHandoverArtefact(orderId: string): Promise<FiscalArtefact | null> {
+    // The SAME winner the projection names, so a surface that offered "open the
+    // receipt" off `getForOrders` is served that receipt and not another one.
+    const view = (await this.buildViews([orderId], false)).get(orderId);
+    const document = view?.document ?? null;
+    if (document === null || document.kind !== 'fiscal-receipt' || document.status !== 'registered') {
+      return null;
+    }
+    let record: FiscalRegistrationRecord;
+    try {
+      record = await this.fiscalRegistrations.getById(document.identity.recordId);
+    } catch (error) {
+      // A record gone between the projection read and this one is a receipt
+      // that no longer exists - the route's advertised 404, not a 500.
+      if (error instanceof FiscalRegistrationRecordNotFoundException) {
+        return null;
+      }
+      throw error;
+    }
+    return selectHandoverArtefact(record.artefacts);
   }
 
   /**
@@ -208,11 +580,14 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
    * The install's sales-document candidate connections, reduced to what the
    * resolve depends on.
    *
-   * Mirrors `AutoIssueTriggerService`'s own candidate build, including
-   * `selfRoutesDocumentKind: false`: no adapter in this repo declares
-   * `SelfRoutingDocumentKind` (#2158 shipped the mechanism, not a consumer),
-   * and constructing every candidate's adapter to ask a question that can only
-   * answer `false` would turn a list read into per-connection I/O.
+   * Mirrors `AutoIssueTriggerService`'s own candidate build — both call the
+   * shared `expandSalesDocumentRoutingCandidates` (#3195), so a dual-role
+   * `documentKind: 'both'` connection expands into the identical two rows on
+   * both sides — including `selfRoutesDocumentKind: false`: no adapter in this
+   * repo declares `SelfRoutingDocumentKind` (#2158 shipped the mechanism, not
+   * a consumer), and constructing every candidate's adapter to ask a question
+   * that can only answer `false` would turn a list read into per-connection
+   * I/O.
    */
   private async loadRoutingCandidates(): Promise<SalesDocumentRoutingCandidate[]> {
     const connections = await this.connections.list({ status: 'active' });
@@ -222,15 +597,16 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
           connection.enabledCapabilities.includes(INVOICING_CAPABILITY) ||
           connection.enabledCapabilities.includes(FISCALIZATION_CAPABILITY),
       )
-      .map((connection: Connection) => {
+      .flatMap((connection: Connection) => {
         const routing = readSalesDocumentRouting(connection.config);
-        return {
+        return expandSalesDocumentRoutingCandidates({
           connectionId: connection.id,
           documentKind: routing.documentKind,
-          isPrimary: routing.isPrimary,
+          // #4488: routing no longer reads `config.invoicing.isPrimary`.
+          isPrimary: false,
           enabledCapabilities: connection.enabledCapabilities,
           selfRoutesDocumentKind: false,
-        };
+        });
       });
   }
 }
@@ -246,6 +622,29 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
  */
 function toDocumentKind(decision: SalesDocumentDecision | null): SalesDocumentKind | null {
   return decision !== null && decision.kind === 'route' ? decision.documentKind : null;
+}
+
+/**
+ * Group decisions into outcome buckets, biggest first (#4489). A route keys
+ * on kind and connection, never on the rule that matched, so two rules
+ * sending orders to the same place are one bucket; a held order keys on its
+ * reason.
+ */
+function countOutcomes(decisions: readonly SalesDocumentDecision[]): SalesDocumentOrderCheckOutcome[] {
+  const buckets = new Map<string, SalesDocumentOrderCheckOutcome>();
+  for (const decision of decisions) {
+    const bucket: SalesDocumentDecision =
+      decision.kind === 'route'
+        ? { kind: 'route', documentKind: decision.documentKind, connectionId: decision.connectionId }
+        : decision;
+    const key =
+      bucket.kind === 'unresolved'
+        ? `unresolved:${bucket.reason}`
+        : `${bucket.kind}:${bucket.kind === 'route' ? bucket.documentKind : ''}:${bucket.connectionId}`;
+    const existing = buckets.get(key);
+    buckets.set(key, { decision: bucket, count: (existing?.count ?? 0) + 1 });
+  }
+  return [...buckets.values()].sort((left, right) => right.count - left.count);
 }
 
 /**
@@ -276,18 +675,23 @@ function toDocumentKind(decision: SalesDocumentDecision | null): SalesDocumentKi
  * while the gate itself resolves it as gross, and the two must agree - see
  * the country-address comment above, whose argument binds identically here.
  */
-function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
-  const country = readDeliveryCountry(record.orderSnapshot);
-  if (country === null || record.totalAmount === null || record.currency === null) {
+export function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
+  if (record.totalAmount === null || record.currency === null) {
     return null;
   }
   const totalTaxTreatment = record.totalTaxTreatment ?? record.taxTreatment;
   return {
-    country,
+    // No delivery country reads as Rest of world, as in `toSalesDocumentOrderFacts`.
+    country: readDeliveryCountry(record.orderSnapshot) ?? SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
     totalGross: record.totalAmount,
     currency: record.currency,
     ...(isTaxTreatment(totalTaxTreatment) ? { taxTreatment: totalTaxTreatment } : {}),
     buyerHasTaxId: buyerHasTaxId(record.buyerTaxIdState),
+    sourceConnectionId: toSalesDocumentSourceConnectionId(record.sourceConnectionId),
+    ...(record.paymentMethodOrUnknown !== 'unknown' ? { paymentMethod: record.paymentMethodOrUnknown } : {}),
+    ...(record.buyerWantsInvoice !== null ? { buyerWantsInvoice: record.buyerWantsInvoice } : {}),
+    // #4488: the instant the gate's facts builder reads off the `Order`.
+    placedAt: salesDocumentPlacedAt(record),
   };
 }
 
@@ -379,6 +783,9 @@ function toRankedInvoice(record: InvoiceRecord): RankedRecord {
 }
 
 function toRankedFiscal(record: FiscalRegistrationRecord): RankedRecord {
+  // The count is read off the summaries so the two are one fact: a future
+  // filter on the summaries cannot leave the count describing a different list.
+  const artefacts = summarizeFiscalArtefacts(record.artefacts);
   return {
     orderId: record.orderId,
     connectionId: record.connectionId,
@@ -392,7 +799,8 @@ function toRankedFiscal(record: FiscalRegistrationRecord): RankedRecord {
       failureReason: record.failureReason,
       // `0` on a registered row is a SUCCESS - a pure reporting regime returns
       // identifiers and no artefact at all.
-      artefactCount: record.artefacts?.length ?? 0,
+      artefactCount: artefacts?.length ?? 0,
+      artefacts,
       identity: toIdentity({
         recordId: record.id,
         connectionId: record.connectionId,
@@ -431,11 +839,51 @@ function toIdentity(input: {
   };
 }
 
+/** Reduce a full `SalesDocumentRule` to what the "Why this kind?" disclosure renders (#3186). */
+function toMatchedRuleView(rule: SalesDocumentRule): SalesDocumentMatchedRuleView {
+  return {
+    id: rule.id,
+    country: rule.country,
+    conditions: rule.conditions,
+    documentKind: rule.documentKind,
+    connectionId: rule.connectionId,
+  };
+}
+
 function toOtherRecord(ranked: RankedRecord): SalesDocumentOtherRecord {
   return {
     recordId: ranked.id,
     connectionId: ranked.connectionId,
     kind: ranked.view.kind,
     blocksFurtherIssuance: ranked.blocksFurtherIssuance,
+  };
+}
+
+/**
+ * Project the merged list's neutral filters onto invoicing's own shape
+ * (#3306). `status` is passed through with an unsafe cast rather than
+ * validated against `InvoiceStatus` here - a value naming a fiscal-only
+ * status simply matches no invoice row, which is the documented,
+ * accepted behaviour (`SalesDocumentListFilters`'s own doc comment).
+ */
+function toInvoiceListFilter(filters: SalesDocumentListFilters): InvoiceRecordFilters {
+  return {
+    status: filters.status as InvoiceStatus | undefined,
+    connectionId: filters.connectionId,
+    issuedFrom: filters.issuedFrom,
+    issuedTo: filters.issuedTo,
+    taxId: filters.taxId,
+    search: filters.search,
+  };
+}
+
+/** The fiscal-side counterpart of {@link toInvoiceListFilter}. */
+function toFiscalListFilter(filters: SalesDocumentListFilters): FiscalRegistrationListFilters {
+  return {
+    status: filters.status as FiscalRegistrationStatus | undefined,
+    connectionId: filters.connectionId,
+    createdFrom: filters.issuedFrom,
+    createdTo: filters.issuedTo,
+    search: filters.search,
   };
 }

@@ -1,0 +1,5 @@
+/* form-error-summary: moved verbatim from the app stylesheet, original order kept. */
+.form-error-summary__list {
+  margin: 0;
+  padding-left: 1rem;
+}

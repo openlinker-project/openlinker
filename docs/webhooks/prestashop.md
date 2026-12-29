@@ -6,7 +6,7 @@ This guide explains how to configure and use PrestaShop webhooks with OpenLinker
 
 ## Prerequisites
 
-1. **PrestaShop Installation**: PrestaShop 1.7+ with webhook module installed
+1. **PrestaShop Installation**: PrestaShop 1.7.6 or later with the OpenLinker module installed
 2. **OpenLinker Connection**: Active PrestaShop connection configured in OpenLinker
 3. **Webhook Secret**: Shared secret configured in both PrestaShop and OpenLinker
 
@@ -169,10 +169,12 @@ Triggered when a new order is created.
 }
 ```
 
-**Result**: Triggers `prestashop.order.syncByExternalId` job to fetch full order data.
+**Result**: Triggers `marketplace.order.sync` job to fetch full order data.
 
 #### `order.status_changed`
-Triggered when order status changes.
+Triggered when the shop adds a row to the order's status history. This includes a status set through the webservice, by OpenLinker or by another tool.
+
+A new order sends only `order.created`. The module does not queue `order.status_changed` while an `order.created` event for the same order waits to be sent, because the sync job reads the current status in any case. When a cart splits into several orders, each of them sends its own `order.created`.
 
 **Payload**:
 ```json
@@ -186,12 +188,12 @@ Triggered when order status changes.
     "externalId": "67890"
   },
   "payload": {
-    "status": "shipped"
+    "newStatusId": 4
   }
 }
 ```
 
-**Result**: Triggers `prestashop.order.syncByExternalId` job to sync order status.
+**Result**: Triggers `marketplace.order.sync` job to read the current order.
 
 ## Webhook Signature Generation
 
@@ -245,10 +247,15 @@ headers['X-OpenLinker-Signature'] = `sha256=${signature}`;
      }'
    ```
 
-3. **Verify**:
-   - Check application logs for "Published webhook event"
-   - Check Redis stream: `XREAD STREAMS events.inbound.webhooks 0`
-   - Check job queue: `XREAD STREAMS jobs.sync 0`
+3. **Verify** — in Postgres, not Redis. Since #2280 the delivery row and the
+   `sync_jobs` work row commit in one transaction at ingress, so the pair is the
+   authoritative record (the inbound Redis stream was retired by #2300):
+   ```sql
+   SELECT status, "dlqReason", "downstreamJobType", "downstreamJobId"
+     FROM webhook_deliveries WHERE "eventId" = '<eventId>';
+   SELECT "jobType", status FROM sync_jobs
+     WHERE "idempotencyKey" = 'prestashop:<connectionId>:<eventId>';
+   ```
 
 ## Event Deduplication
 

@@ -66,13 +66,15 @@ jobs:
           secret-path: "prestashop"
 
       - name: Build web
-        run: docker build --build-arg VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }} -f apps/web/Dockerfile . --tag openlinker-web:latest --tag openlinker-web:${{ github.sha }}
+        run: docker build --build-arg VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }} --build-arg VITE_BUILD_ID=${{ github.sha }} -f apps/web/Dockerfile . --tag openlinker-web:latest --tag openlinker-web:${{ github.sha }}
       - name: Build worker
         run: docker build -f Dockerfile --target worker . --tag openlinker-worker:latest --tag openlinker-worker:${{ github.sha }}
       - name: Build api
         run: docker build -f Dockerfile --target production . --tag openlinker-api:latest --tag openlinker-api:${{ github.sha }}
+      # The `migrate` stage is the api image plus the migration command: it
+      # shares every layer with openlinker-api, so it costs no extra disk.
       - name: Build migrate
-        run: docker build -f Dockerfile --target base . --tag openlinker-migrate:latest --tag openlinker-migrate:${{ github.sha }}
+        run: docker build -f Dockerfile --target migrate . --tag openlinker-migrate:latest --tag openlinker-migrate:${{ github.sha }}
 
       - name: Sync prestashop module
         run: rsync -avz --delete ./apps/prestashop-module/ ${{ secrets.PROJECT_DIR }}/data/prestashop_openlinker_module/
@@ -94,5 +96,14 @@ jobs:
         working-directory: ${{ secrets.PROJECT_DIR }}
         run: docker compose up -d
 
+      # `docker image prune -f` removes only untagged images, and every build is
+      # tagged with its commit sha, so old builds stayed on disk for ever. Drop
+      # the sha tags of earlier builds of our own images first; `latest` and
+      # this build's sha stay, and no other image on the host is touched.
       - name: Prune old images # save space on server
-        run: docker image prune -f
+        run: |
+          docker images --format '{{.Repository}}:{{.Tag}}' \
+            | grep -E '^openlinker-(web|worker|api|migrate):' \
+            | grep -v -E ':(latest|${{ github.sha }})$' \
+            | xargs -r docker rmi || true
+          docker image prune -f

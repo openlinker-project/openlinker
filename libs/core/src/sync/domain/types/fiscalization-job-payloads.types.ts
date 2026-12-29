@@ -68,4 +68,23 @@ export interface FiscalizationRegisterPayloadV1 {
    * coerces it through the union's guard.
    */
   taxRateEra?: string;
+  /**
+   * The buyer's tax number (#3187, ADR-073 decision 1) - a bare value, never a
+   * tagged `TaxIdentifier`. Present only when there is a real number to send;
+   * absent for both the "asserted none" and "not asserted" states, which carry
+   * nothing a receipt can transmit.
+   */
+  buyerTaxId?: string;
+}
+
+/**
+ * Payload for `fiscalization.registration.reconcile` - the automatic re-check of
+ * a connection's in-doubt fiscal registrations. Carries only the page size; the
+ * age window is the worker's env setting, and the walk is an intra-run keyset,
+ * so there is no persisted cursor.
+ */
+export interface FiscalizationRegistrationReconcilePayloadV1 {
+  schemaVersion: 1;
+  /** Page size of the keyset walk. */
+  limit: number;
 }

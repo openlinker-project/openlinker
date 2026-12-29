@@ -133,7 +133,11 @@ describe('AutomationDispatchService', () => {
 
     const run = runs[0];
     expect(run.steps).toHaveLength(2);
-    expect(run.steps[1]).toMatchObject({ action: 'relay-status-to-source', status: 'skipped' });
+    expect(run.steps[1]).toMatchObject({
+      action: 'relay-status-to-source',
+      status: 'skipped',
+      reasonCode: 'skipped-after-failure',
+    });
   });
 
   it('should report done when every step ran', async () => {

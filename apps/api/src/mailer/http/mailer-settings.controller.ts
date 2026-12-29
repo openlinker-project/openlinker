@@ -1,25 +1,21 @@
 /**
  * Mailer Settings Controller
  *
- * Admin-only REST surface for the DB-backed mailer/SMTP settings.
- * Mirrors `AiProviderSettingsController` one-for-one: non-secret settings
- * are readable/writable via `GET`/`PUT /mailer-settings`, and the SMTP
- * password is write-only via a separate `PUT`/`DELETE /mailer-settings/credentials`
- * pair so it never round-trips through a response body.
+ * Admin-only REST surface for the legacy DB-backed mailer/SMTP settings, which
+ * only serve an install with no mailbox yet (#4472). Non-secret settings are
+ * readable/writable via `GET`/`PUT /mailer-settings`.
  *
- * Endpoints:
- *
- *   GET    /mailer-settings              — non-secret settings view
- *   PUT    /mailer-settings              — update transport/host/port/secure/from
- *   PUT    /mailer-settings/credentials  — set/rotate the SMTP password
- *   DELETE /mailer-settings/credentials  — clear the SMTP password
+ * The old `PUT`/`DELETE /mailer-settings/credentials` routes are gone: they
+ * wrote the `mailer:smtp-password` credential that mailboxes migrated from
+ * these settings still read, so they were a hidden second writer of those
+ * mailboxes' password. Passwords are now set per mailbox under
+ * Settings -> Mailboxes.
  *
  * @module apps/api/src/mailer/http
  */
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -37,7 +33,6 @@ import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { MailerSettingsResponseDto } from './dto/mailer-settings-response.dto';
-import { SetMailerCredentialsDto } from './dto/set-mailer-credentials.dto';
 import { UpdateMailerSettingsDto } from './dto/update-mailer-settings.dto';
 
 @ApiBearerAuth()
@@ -82,34 +77,5 @@ export class MailerSettingsController {
       },
       user?.id
     );
-  }
-
-  @Roles('admin')
-  @Put('credentials')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Set or rotate the SMTP password' })
-  @ApiResponse({ status: 204, description: 'Password stored encrypted' })
-  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
-  async setCredentials(
-    @Body() dto: SetMailerCredentialsDto,
-    @CurrentUser() user: AuthenticatedUser,
-    @Res({ passthrough: true }) res: Response
-  ): Promise<void> {
-    res.setHeader('Cache-Control', 'no-store');
-    await this.settings.setSmtpPassword(dto.password, user?.id);
-  }
-
-  @Roles('admin')
-  @Delete('credentials')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Clear the stored SMTP password (falls back to env or none)' })
-  @ApiResponse({ status: 204, description: 'Password cleared' })
-  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
-  async clearCredentials(
-    @CurrentUser() user: AuthenticatedUser,
-    @Res({ passthrough: true }) res: Response
-  ): Promise<void> {
-    res.setHeader('Cache-Control', 'no-store');
-    await this.settings.clearSmtpPassword(user?.id);
   }
 }

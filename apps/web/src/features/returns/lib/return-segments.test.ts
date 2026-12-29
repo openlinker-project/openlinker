@@ -4,7 +4,7 @@
  * @module apps/web/src/features/returns/lib
  */
 import { describe, expect, it } from 'vitest';
-import { MetricCardToneValues } from '../../../shared/ui/metric-card';
+import { MetricCardToneValues } from '@openlinker/ui';
 import {
   ATTENTION_WORTHY_RETURN_SEGMENTS,
   RETURN_SEGMENT_LABELS,

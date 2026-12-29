@@ -24,10 +24,15 @@
  * @module libs/core/src/shipping/domain/entities
  */
 
+import type { DeliveredRelayState } from '../types/delivered-relay.types';
+import type { WaybillRelayFailure } from '../types/waybill-relay-failure.types';
+import type { ShipmentCod } from '../types/shipment-cod.types';
+import type { ShipmentParcelRecord } from '../types/shipment-parcel-record.types';
 import type { ShipmentDirection } from '../types/shipment-direction.types';
 import type { ShipmentStatus } from '../types/shipment-status.types';
 import type { ShippingMethod } from '../types/shipping-method.types';
 import type { DeliveryIntent } from '../types/delivery-intent.types';
+import type { ShipmentLabelReason } from '../types/shipment-label-reason.types';
 
 export class Shipment {
   constructor(
@@ -167,5 +172,58 @@ export class Shipment {
     //
     // Appended last for the same anti-collision rationale as every field above.
     public readonly fulfillmentWorkId: string | null,
+    // Consecutive waybill-relay failures, or `null` when there are none (#2073).
+    //
+    // ONE value object rather than five positional fields, and that is a
+    // measured choice: there is no shared `Shipment` fixture in this repo -
+    // eleven specs each hand-roll a private `makeShipment` - so five
+    // same-typed nullable slots would be sixty edits with five chances to
+    // misplace one. `null` is the single representation of healthy, so a
+    // caller tests one thing rather than comparing a count to zero.
+    //
+    // A DISPLAY fact, never a gate: the relay's own control flow does not read
+    // it, and `waybillRelayFailure.connectionId` in particular is not consulted
+    // when deciding what to retry. Per-target notify state is #861.
+    //
+    // Appended last for the same anti-collision rationale as every field above.
+    public readonly waybillRelayFailure: WaybillRelayFailure | null,
+    // Whether the `delivered` lifecycle event reached the order's participants,
+    // and how often it failed to (#3506, G02-7). ONE value object for three
+    // columns, for the same reason as `waybillRelayFailure` above. Meaningful
+    // only on a `delivered` row; `NO_DELIVERED_RELAY_STATE` everywhere else.
+    // A DISPLAY fact: the re-drive pass selects by query, not by reading this.
+    // Appended last for the same anti-collision rationale as every field above.
+    public readonly deliveredRelay: DeliveredRelayState,
+    // When a void the carrier did not confirm was recorded (#4334). The row
+    // stays in its old status because the carrier may or may not have voided it,
+    // so this is the only trace that the label must not be trusted. Optional
+    // and last so existing construction sites keep compiling; `null` = no
+    // in-doubt void.
+    public readonly voidInDoubtAt: Date | null = null,
+    // The parcel the label was bought with (#4336). `null` for a shipment that
+    // predates the columns - nothing is backfilled.
+    public readonly parcel: ShipmentParcelRecord | null = null,
+    // The carrier service the label was bought for (#4337), as the carrier names
+    // it. `null` when the carrier reported none or the row predates the column.
+    public readonly serviceCode: string | null = null,
+    // Cash on delivery the label was bought with (#4337); `null` = none. The
+    // amount is a decimal string, like the command it came from.
+    public readonly cod: ShipmentCod | null = null,
+    // Why this label was added after the order's first one (#4467); `null` for
+    // an ordinary first label. Decides whether its events reach the channel.
+    public readonly labelReason: ShipmentLabelReason | null = null,
+    // The shipment this one replaced (#4467), set only for a `replacement`.
+    // Reference by value, like `fulfillmentWorkId`: the cancelled row stays.
+    public readonly replacesShipmentId: string | null = null,
+    // When a replacement took over from this label although the carrier did not
+    // cancel it (#4467). The label still exists at the carrier, but it no
+    // longer counts for the order: not active, not relayed, not in the rollup.
+    public readonly supersededAt: Date | null = null,
+    // The carrier's per-field rejection reasons (#4462) from the same
+    // `ShippingProviderRejectionException` that produced `errorMessage`, e.g.
+    // `{ 'custom_attributes.target_point': ['does_not_exist'] }`. Persisted so a
+    // reload, or a label dispatched from outside the order form, still says
+    // which field to fix. `null` = none reported.
+    public readonly providerFieldErrors: Record<string, string[]> | null = null,
   ) {}
 }

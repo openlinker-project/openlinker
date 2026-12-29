@@ -75,6 +75,7 @@ interface ReservationLedger {
   releaseHeld(input: ReleaseReservationInput): Promise<Reservation>;
   findHeld(key: ReservationKey): Promise<Reservation | null>;
   listHeldByOrderRecordId(orderRecordId: string): Promise<readonly Reservation[]>;
+  promoteHeldToPublished(orderRecordId: string): Promise<number>;
 }
 
 const EXPIRES_AT = new Date('2027-01-01T00:00:00.000Z');
@@ -372,6 +373,46 @@ describe('Reservation ledger (#2343)', () => {
         n: number;
       }[];
       expect(rows[0].n).toBe(2);
+    });
+  });
+
+  // #4463 - an operator sent the order to packing, so OpenLinker now executes it.
+  describe('promotion to published', () => {
+    it('should re-stamp only the order\'s held diagnostic rows, once', async () => {
+      const a = await seedPosition(dataSource, 10);
+      const b = await seedPosition(dataSource, 10);
+      const c = await seedPosition(dataSource, 10);
+      const orderRecordId = 'ol_order_promote';
+
+      await reservations.claimHeld([
+        claim({ inventoryItemId: a.inventoryItemId, orderRecordId, orderLineId: 'l1', atpEffect: 'diagnostic' }),
+        claim({ inventoryItemId: b.inventoryItemId, orderRecordId, orderLineId: 'l2', atpEffect: 'diagnostic' }),
+      ]);
+      await reservations.claimHeld([
+        claim({ inventoryItemId: c.inventoryItemId, orderLineId: 'other', atpEffect: 'diagnostic' }),
+      ]);
+      await reservations.releaseHeld({
+        orderRecordId,
+        orderLineId: 'l2',
+        inventoryItemId: b.inventoryItemId,
+        terminalStatus: 'released',
+      });
+
+      await expect(reservations.promoteHeldToPublished(orderRecordId)).resolves.toBe(1);
+      await expect(reservations.promoteHeldToPublished(orderRecordId)).resolves.toBe(0);
+
+      const rows = (await dataSource.query(
+        `SELECT "orderRecordId", "orderLineId", "status", "atpEffect" FROM "reservations" ORDER BY "orderLineId"`,
+      )) as { orderRecordId: string; orderLineId: string; status: string; atpEffect: string }[];
+      expect(rows).toEqual([
+        { orderRecordId, orderLineId: 'l1', status: 'held', atpEffect: 'published' },
+        // A terminal row is history and keeps the stamp it ended with.
+        { orderRecordId, orderLineId: 'l2', status: 'released', atpEffect: 'diagnostic' },
+        // Another order is untouched.
+        { orderRecordId: 'ol_order_res_1', orderLineId: 'other', status: 'held', atpEffect: 'diagnostic' },
+      ]);
+      // The counter sums both stamps, so a re-stamp does not move it.
+      expect(await readCounter(dataSource, a.inventoryItemId)).toBe(1);
     });
   });
 

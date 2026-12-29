@@ -234,7 +234,7 @@ describe('Erli Offers Vertical Slice Integration (#991)', () => {
     expect(groupedBody.externalVariantGroup).toEqual({
       id: PARENT_PRODUCT_ID,
       source: 'integration',
-      attributes: [0],
+      attributes: ['thumbnail', 0],
     });
     expect(groupedBody.attributes).toBeUndefined();
 

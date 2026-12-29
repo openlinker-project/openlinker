@@ -1,0 +1,2028 @@
+{
+  "generatedAt": "2026-12-22T18:27:11.522Z",
+  "startedAt": "2026-12-22T17:12:25.218Z",
+  "durationMs": 1836958.478,
+  "commit": "3add0963b",
+  "branch": "4624-rma-returns-e2e",
+  "totals": {
+    "all": 216,
+    "passed": 213,
+    "failed": 0,
+    "skipped": 3,
+    "flaky": 0
+  },
+  "parity": {
+    "total": 168,
+    "within": 168,
+    "worst": 0.0025387783474872124,
+    "budget": 0.01
+  },
+  "specs": [
+    {
+      "file": "rma/allegro-path.spec.ts",
+      "tests": [
+        {
+          "title": "Allegro: a buyer return is received, restocked, refunded to Allegro and corrected in one click",
+          "status": "passed",
+          "durationMs": 22859,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "Allegro: a received return is refused from the return page with a reason",
+          "status": "skipped",
+          "durationMs": 269,
+          "reason": "no second untouched Allegro buyer return left; make one in the sandbox buyer account",
+          "error": null
+        },
+        {
+          "title": "Allegro: a buyer discussion shows under \"W sporze\"",
+          "status": "skipped",
+          "durationMs": 205,
+          "reason": "no Allegro discussion yet; open \"Mam problem z zamówieniem\" -> parcel did not arrive in the sandbox buyer account",
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e0-regressions.spec.ts",
+      "tests": [
+        {
+          "title": "E0-1 Shopify: a declined return leaves the receiving worklist",
+          "status": "passed",
+          "durationMs": 50787,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E0-2 inFakt: a return correction is never issued twice, and the next one builds on it",
+          "status": "passed",
+          "durationMs": 14054,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E0-3 WooCommerce: a refund after completion is not a cancellation",
+          "status": "passed",
+          "durationMs": 14133,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E0-4/5 Shoper: a recorded return is matched to its order line and capped at the units sold",
+          "status": "passed",
+          "durationMs": 1731,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E0-7 inFakt: a 4xx names the fields inFakt refused",
+          "status": "passed",
+          "durationMs": 26661,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+          "status": "passed",
+          "durationMs": 70174,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e1-ingestion.spec.ts",
+      "tests": [
+        {
+          "title": "E1-approve Shopify: a requested return is approved at Shopify from OpenLinker",
+          "status": "passed",
+          "durationMs": 50487,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist",
+          "status": "passed",
+          "durationMs": 241352,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E1-reason Allegro: a re-read keeps the buyer reason and comment apart",
+          "status": "passed",
+          "durationMs": 1558,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E1-ingest Erli: a return inside an Erli order is found by the order fetch",
+          "status": "passed",
+          "durationMs": 1819,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E1-ingest PrestaShop: a merchandise return arrives with its line and follows its state",
+          "status": "passed",
+          "durationMs": 74004,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e2-money.spec.ts",
+      "tests": [
+        {
+          "title": "E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
+          "status": "passed",
+          "durationMs": 13208,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E2 Allegro: a refund confirmed in OpenLinker is sent to Allegro by returned line",
+          "status": "skipped",
+          "durationMs": 298,
+          "reason": "no Allegro return with a resolved line and no refund left on this stack",
+          "error": null
+        },
+        {
+          "title": "K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
+          "status": "passed",
+          "durationMs": 65234,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E2 Allegro: the commission claim is filed from the return page",
+          "status": "passed",
+          "durationMs": 1660,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e3-receiving.spec.ts",
+      "tests": [
+        {
+          "title": "D3, D4, D5, E1 PrestaShop: more units than announced, condition and photo, back to stock",
+          "status": "passed",
+          "durationMs": 41871,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "D1, D2, E4 PrestaShop: fewer units than announced; a restock the shop cannot place is settled by hand",
+          "status": "passed",
+          "durationMs": 36341,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E2 PrestaShop: a damaged unit is scrapped and the shop stock does not move",
+          "status": "passed",
+          "durationMs": 38115,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there",
+          "status": "passed",
+          "durationMs": 91774,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
+          "status": "passed",
+          "durationMs": 83314,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e4-complaints.spec.ts",
+      "tests": [
+        {
+          "title": "E4 Allegro: a claim is answered and decided from OpenLinker",
+          "status": "passed",
+          "durationMs": 2280,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
+          "status": "passed",
+          "durationMs": 7564,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e5-create.spec.ts",
+      "tests": [
+        {
+          "title": "E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
+          "status": "passed",
+          "durationMs": 2593,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e5-exchange.spec.ts",
+      "tests": [
+        {
+          "title": "E5 PrestaShop: an exchange creates a paid replacement order in the shop",
+          "status": "passed",
+          "durationMs": 41424,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E5 PrestaShop: a dearer exchange goes through after the operator confirms the top-up, unpaid",
+          "status": "passed",
+          "durationMs": 49822,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E5 Shopify: an exchange creates a paid replacement order in Shopify",
+          "status": "passed",
+          "durationMs": 6255,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e5-labels.spec.ts",
+      "tests": [
+        {
+          "title": "E5 InPost: a return label is bought from the return page",
+          "status": "passed",
+          "durationMs": 11964,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e5-receive-unknown.spec.ts",
+      "tests": [
+        {
+          "title": "E5 PrestaShop: an unannounced parcel is matched to its order and opened",
+          "status": "passed",
+          "durationMs": 2652,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e6-documents.spec.ts",
+      "tests": [
+        {
+          "title": "E6 inFakt: the correction credits the returned unit and the delivery, then goes to the buyer by e-mail",
+          "status": "passed",
+          "durationMs": 15303,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e7-channel-refunds.spec.ts",
+      "tests": [
+        {
+          "title": "E7 channel refund on shopify: refunded",
+          "status": "passed",
+          "durationMs": 1907,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E7 channel refund on prestashop: refunded",
+          "status": "passed",
+          "durationMs": 1641,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E7 channel refund on allegro: refunded",
+          "status": "passed",
+          "durationMs": 1693,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E7 channel refund on allegro: denied",
+          "status": "passed",
+          "durationMs": 1522,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e7-detail.spec.ts",
+      "tests": [
+        {
+          "title": "E7 detail: refusal note, no raw ids in the details panel, prices on shop returns",
+          "status": "passed",
+          "durationMs": 2811,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e7-list.spec.ts",
+      "tests": [
+        {
+          "title": "E7 list: tabs partition the returns, search finds a buyer, CSV exports the ticked rows",
+          "status": "passed",
+          "durationMs": 3899,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/e7-rules-report.spec.ts",
+      "tests": [
+        {
+          "title": "E7 rules: a return rule is switched off and on from the returns list",
+          "status": "passed",
+          "durationMs": 4363,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "E7 report: reasons, most returned products and times from the live returns",
+          "status": "passed",
+          "durationMs": 2165,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/erli-path.spec.ts",
+      "tests": [
+        {
+          "title": "Erli: a buyer return is fetched with its order, received, restocked, refunded and corrected",
+          "status": "passed",
+          "durationMs": 3736,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/mockup-baselines.spec.ts",
+      "tests": [
+        {
+          "title": "should render every mockup state when shown at desktop in light",
+          "status": "passed",
+          "durationMs": 46708,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "should render every mockup state when shown at desktop in dark",
+          "status": "passed",
+          "durationMs": 47301,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "should render every mockup state when shown at phone in light",
+          "status": "passed",
+          "durationMs": 44460,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "should render every mockup state when shown at phone in dark",
+          "status": "passed",
+          "durationMs": 44236,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/pixel-parity.spec.ts",
+      "tests": [
+        {
+          "title": "list matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3924,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3680,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3420,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3472,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-loading matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2944,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-loading matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 2905,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-loading matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2756,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-loading matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2683,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-empty matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2866,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-empty matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 2886,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-empty matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2751,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-empty matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2707,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-error matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2850,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-error matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 2959,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-error matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2743,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-error matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2708,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-selected matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 4486,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-selected matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 4279,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-selected matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 4584,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "list-selected matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 4580,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "create matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 4057,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "create matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 4223,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "create matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 3672,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "create matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 3683,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "rules matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 4082,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "rules matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3941,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "rules matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3662,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "rules matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3551,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "report matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2928,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "report matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3010,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "report matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2623,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "report matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2684,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-scan matches the mockup at desktop in light @E3",
+          "status": "passed",
+          "durationMs": 2685,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-scan matches the mockup at desktop in dark @E3",
+          "status": "passed",
+          "durationMs": 2859,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-scan matches the mockup at phone in light @E3",
+          "status": "passed",
+          "durationMs": 2544,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-scan matches the mockup at phone in dark @E3",
+          "status": "passed",
+          "durationMs": 2521,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-item matches the mockup at desktop in light @E3",
+          "status": "passed",
+          "durationMs": 2899,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-item matches the mockup at desktop in dark @E3",
+          "status": "passed",
+          "durationMs": 3086,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-item matches the mockup at phone in light @E3",
+          "status": "passed",
+          "durationMs": 2637,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-item matches the mockup at phone in dark @E3",
+          "status": "passed",
+          "durationMs": 2676,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-complaint matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 3052,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-complaint matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 2982,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-complaint matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2635,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-complaint matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2669,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-exchange matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 3000,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-exchange matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 2925,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-exchange matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 2673,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-exchange matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 2770,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-qty matches the mockup at desktop in light @E3",
+          "status": "passed",
+          "durationMs": 3013,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-qty matches the mockup at desktop in dark @E3",
+          "status": "passed",
+          "durationMs": 2993,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-qty matches the mockup at phone in light @E3",
+          "status": "passed",
+          "durationMs": 2661,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-qty matches the mockup at phone in dark @E3",
+          "status": "passed",
+          "durationMs": 2694,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over matches the mockup at desktop in light @E3",
+          "status": "passed",
+          "durationMs": 3172,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over matches the mockup at desktop in dark @E3",
+          "status": "passed",
+          "durationMs": 3164,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over matches the mockup at phone in light @E3",
+          "status": "passed",
+          "durationMs": 2811,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over matches the mockup at phone in dark @E3",
+          "status": "passed",
+          "durationMs": 2758,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-add matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3146,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-add matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3197,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-add matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3034,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-add matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2839,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-back matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3057,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-back matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3255,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-back matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2945,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-back matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2928,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-hold matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3325,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-hold matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3114,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-hold matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2910,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-over-done-hold matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2996,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-hold matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 3115,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-hold matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 3033,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-hold matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2757,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-hold matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2921,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-add matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 2976,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-add matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 2981,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-add matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2811,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-add matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2721,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-back matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 2970,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-back matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 2907,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-back matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 2881,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-back matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 2805,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-sent matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 2953,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-sent matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 2978,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-sent matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 2795,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-over-sent matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 2736,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-done matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3412,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-done matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3607,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-done matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3167,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-done matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3110,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3544,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3440,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3219,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3389,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-add matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3516,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-add matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3309,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-add matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3031,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-add matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2979,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-back matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3139,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-back matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3345,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-back matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3088,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-back matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3001,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-hold matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 3300,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-hold matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3174,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-hold matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 3036,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-closed-hold matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 3532,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-unknown matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 3100,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-unknown matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 3071,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-unknown matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 2981,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "receive-unknown matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 2918,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refund matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 3120,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refund matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 3180,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refund matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2988,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refund matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2913,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-company matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 3169,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-company matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 3358,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-company matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2918,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-company matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2897,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 3870,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 3903,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 3355,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 3382,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange-other matches the mockup at desktop in light @E5",
+          "status": "passed",
+          "durationMs": 3870,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange-other matches the mockup at desktop in dark @E5",
+          "status": "passed",
+          "durationMs": 4112,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange-other matches the mockup at phone in light @E5",
+          "status": "passed",
+          "durationMs": 3305,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-exchange-other matches the mockup at phone in dark @E5",
+          "status": "passed",
+          "durationMs": 3341,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refuse matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 3476,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refuse matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 3337,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refuse matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2901,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-refuse matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2926,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-resolve matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 3512,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-resolve matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 3273,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-resolve matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2947,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-resolve matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 3132,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-dispute matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 2979,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-dispute matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 2995,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-dispute matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2886,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-dispute matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2745,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-done matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 3081,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-done matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 3223,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-done matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2824,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-done matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2848,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "complaint matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 3104,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "complaint matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 3288,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "complaint matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2782,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "complaint matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2767,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 2989,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 2962,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2704,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2747,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro-decide matches the mockup at desktop in light @E4",
+          "status": "passed",
+          "durationMs": 3164,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro-decide matches the mockup at desktop in dark @E4",
+          "status": "passed",
+          "durationMs": 2976,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro-decide matches the mockup at phone in light @E4",
+          "status": "passed",
+          "durationMs": 2764,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "claim-allegro-decide matches the mockup at phone in dark @E4",
+          "status": "passed",
+          "durationMs": 2889,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-channel-done matches the mockup at desktop in light @E2",
+          "status": "passed",
+          "durationMs": 2953,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-channel-done matches the mockup at desktop in dark @E2",
+          "status": "passed",
+          "durationMs": 2988,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-channel-done matches the mockup at phone in light @E2",
+          "status": "passed",
+          "durationMs": 2666,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-channel-done matches the mockup at phone in dark @E2",
+          "status": "passed",
+          "durationMs": 2877,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-request matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2914,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-request matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 2974,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-request matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2892,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-request matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2719,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-cancelled matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2898,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-cancelled matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3021,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-cancelled matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2849,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-cancelled matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2721,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-ps matches the mockup at desktop in light @E7",
+          "status": "passed",
+          "durationMs": 2903,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-ps matches the mockup at desktop in dark @E7",
+          "status": "passed",
+          "durationMs": 3201,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-ps matches the mockup at phone in light @E7",
+          "status": "passed",
+          "durationMs": 2689,
+          "reason": null,
+          "error": null
+        },
+        {
+          "title": "detail-ps matches the mockup at phone in dark @E7",
+          "status": "passed",
+          "durationMs": 2679,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/prestashop-path.spec.ts",
+      "tests": [
+        {
+          "title": "PrestaShop: a return from the shop is received, restocked, refunded and corrected in one click",
+          "status": "passed",
+          "durationMs": 44386,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/shoper-path.spec.ts",
+      "tests": [
+        {
+          "title": "Shoper: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+          "status": "passed",
+          "durationMs": 31165,
+          "reason": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "rma/woocommerce-path.spec.ts",
+      "tests": [
+        {
+          "title": "WooCommerce: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+          "status": "passed",
+          "durationMs": 26456,
+          "reason": null,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "feature": "path",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "buyer return ol_return_85ac27cffba942ed81f899bee11f3016: received and restocked, one click refunded 50.85 PLN to Allegro by line; Korekta faktury wystawiona i wysłana e-mailem.",
+      "test": "rma/allegro-path.spec.ts > RMA Allegro path (#4624) > Allegro: a buyer return is received, restocked, refunded to Allegro and corrected in one click",
+      "at": "2026-12-22T17:12:51.916Z",
+      "shot": "shots/final/path-allegro.png"
+    },
+    {
+      "feature": "E0-1",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "return ol_return_49390dc924364c79a880076a45dd4af6 declined in Shopify through OpenLinker; absent from needs_receiving",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-1 Shopify: a declined return leaves the receiving worklist",
+      "at": "2026-12-22T17:55:42.256Z",
+      "shot": "shots/final/E0-1-shopify.png"
+    },
+    {
+      "feature": "E0-2",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "Shoper order 46 x2, inFakt invoice 7726ca91-6a43-4e94-b9f0-28e99aa014d2; return 1 -> one correction (issued at once), the same key again creates none; return 2 proposes 1 -> 0 against the correction",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-2 inFakt: a return correction is never issued twice, and the next one builds on it",
+      "at": "2026-12-22T17:55:56.325Z",
+      "shot": "shots/final/E0-2-shoper.png"
+    },
+    {
+      "feature": "E0-3",
+      "platform": "woocommerce",
+      "status": "ok",
+      "note": "WC order 86 completed then fully refunded with restock; OpenLinker cancelledAt stays null",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-3 WooCommerce: a refund after completion is not a cancellation",
+      "at": "2026-12-22T17:56:10.341Z",
+      "shot": "shots/final/E0-3-woocommerce.png"
+    },
+    {
+      "feature": "E0-4-5",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "recorded line resolved to order line 28 with name \"Sylveco krem pod oczy łagodzący\"; a further unit refused 409 over-returned",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-4/5 Shoper: a recorded return is matched to its order line and capped at the units sold",
+      "at": "2026-12-22T17:56:12.058Z",
+      "shot": "shots/final/E0-4-5-shoper.png"
+    },
+    {
+      "feature": "E1-approve",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "Shopify return 42422075673 (order #1227) REQUESTED -> approved from OpenLinker -> OPEN",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-approve Shopify: a requested return is approved at Shopify from OpenLinker",
+      "at": "2026-12-22T17:58:38.749Z",
+      "shot": "shots/final/E1-approve-shopify.png"
+    },
+    {
+      "feature": "E1-cancelled",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "Shopify return 42422141209 cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist",
+      "at": "2026-12-22T18:02:39.224Z",
+      "shot": "shots/final/E1-cancelled-shopify.png"
+    },
+    {
+      "feature": "E1-reason",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "Allegro return be19968b-66f2-4268-85a0-1bcf8200649e: reason code kept on the line, comment as the line note, status COMMISSION_REFUNDED",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-reason Allegro: a re-read keeps the buyer reason and comment apart",
+      "at": "2026-12-22T18:02:40.796Z",
+      "shot": "shots/final/E1-reason-allegro.png"
+    },
+    {
+      "feature": "E1-ingest",
+      "platform": "erli",
+      "status": "ok",
+      "note": "Erli order 260917x10001: returns[0] -> erli:260917x10001:0, reason resign, 1 unit; bank account not stored",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest Erli: a return inside an Erli order is found by the order fetch",
+      "at": "2026-12-22T18:02:42.602Z",
+      "shot": "shots/final/E1-ingest-erli.png"
+    },
+    {
+      "feature": "E1-ingest",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "PrestaShop return 70 on order 56: line and buyer question read through module 1.12.0; state 1 -> 2 followed by the status re-read; 2 return events in the module outbox",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest PrestaShop: a merchandise return arrives with its line and follows its state",
+      "at": "2026-12-22T18:03:54.834Z",
+      "shot": "shots/final/E1-ingest-prestashop.png"
+    },
+    {
+      "feature": "E2-refund-from-ol",
+      "platform": "woocommerce",
+      "status": "ok",
+      "note": "WC order 88 (bank transfer), refund 79.99 confirmed in OpenLinker: one refund in the shop, a second confirm answers 409",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
+      "at": "2026-12-22T18:04:09.462Z",
+      "shot": "shots/final/E2-refund-from-ol-woocommerce.png"
+    },
+    {
+      "feature": "E4-complaint",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "complaint ol_return_13e35a14030447f4b19131c7988e0687: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Allegro: a claim is answered and decided from OpenLinker",
+      "at": "2026-12-22T18:10:08.925Z",
+      "shot": "shots/final/E4-complaint-allegro.png"
+    },
+    {
+      "feature": "E4-complaint",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "operator complaint ol_return_e9d0c7fe07864c8fab837543229a24ec on Shoper order 47: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
+      "at": "2026-12-22T18:10:16.486Z",
+      "shot": "shots/final/E4-complaint-shoper.png"
+    },
+    {
+      "feature": "E5-create",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "new return on Shoper order 18 with \"Kod InPost dla klienta\": return label ol_shipment_a34bf3a00906489abfe6dc0ed7f5b431 (no number yet) to locker BAL01G",
+      "test": "rma/e5-create.spec.ts > RMA E5 new return > E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
+      "at": "2026-12-22T18:10:19.103Z",
+      "shot": "shots/final/E5-create-shoper.png"
+    },
+    {
+      "feature": "E5-exchange",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "return ol_return_c83a8206b85b43c49e314c01591c941e: exchange created PrestaShop order 58 (6d1b93f81): soap Lavender x1, paid 29.000000; the 31.27 difference recorded as a refund",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: an exchange creates a paid replacement order in the shop",
+      "at": "2026-12-22T18:11:00.319Z",
+      "shot": "shots/final/E5-exchange-prestashop.png"
+    },
+    {
+      "feature": "E5-exchange-topup",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "return ol_return_bee5dd654df943ba9b097e50cb13cc7f: a dearer exchange confirmed in the modal created PrestaShop order 60 in an unpaid state (Awaiting check payment); no refund recorded. Wymiana utworzona: zamówienie 60, czeka na dopłatę 439,72 zł.",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: a dearer exchange goes through after the operator confirms the top-up, unpaid",
+      "at": "2026-12-22T18:11:50.011Z",
+      "shot": "shots/final/E5-exchange-topup-prestashop.png"
+    },
+    {
+      "feature": "E5-exchange",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "return ol_return_7b109a24b9e54c578111664c289c6084: exchange created Shopify order #1231 (19129491915033), OL-BULK-0810 x1, PAID 10.99",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 Shopify: an exchange creates a paid replacement order in Shopify",
+      "at": "2026-12-22T18:11:56.119Z",
+      "shot": "shots/final/E5-exchange-shopify.png"
+    },
+    {
+      "feature": "E5-return-label",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "return ol_return_c0a853da963743c1ba43836a9cedb398: InPost return label 15026419 to locker BAL01G, direction return, PDF downloaded",
+      "test": "rma/e5-labels.spec.ts > RMA E5 labels > E5 InPost: a return label is bought from the return page",
+      "at": "2026-12-22T18:25:48.466Z",
+      "shot": "shots/final/E5-return-label-shoper.png"
+    },
+    {
+      "feature": "E5-receive-unknown",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "parcel on no list matched to order ZLMHTIVAM: return ol_return_5fac013fc3d5453f9f8789adb734eed1 recorded with 1 line(s) and opened for checking",
+      "test": "rma/e5-receive-unknown.spec.ts > RMA E5 parcel on no list > E5 PrestaShop: an unannounced parcel is matched to its order and opened",
+      "at": "2026-12-22T18:11:59.675Z",
+      "shot": "shots/final/E5-receive-unknown-prestashop.png"
+    },
+    {
+      "feature": "E6-documents",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "Shoper order 52 (1 unit + 14.99 delivery), inFakt invoice 92f77ce2-f02d-41a0-b050-092124b1de58; correction 24e8bb6e-5e30-4942-b19d-c532ef145b10 credits the unit and the delivery line(s) 2; delivery then reads already-credited; e-mail sent via provider to jan.testowy@example.com",
+      "test": "rma/e6-documents.spec.ts > RMA E6 documents (#4624) > E6 inFakt: the correction credits the returned unit and the delivery, then goes to the buyer by e-mail",
+      "at": "2026-12-22T18:26:03.675Z",
+      "shot": "shots/final/E6-documents-shoper.png"
+    },
+    {
+      "feature": "E7-channel-refund",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "refund made in the Shopify admin, one line item named; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on shopify: refunded",
+      "at": "2026-12-22T18:12:02.496Z",
+      "shot": "shots/final/E7-channel-refund-shopify.png"
+    },
+    {
+      "feature": "E7-channel-refund",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "credit slip on the PrestaShop order; the OpenLinker attempt (triggered) is answered by it; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on prestashop: refunded",
+      "at": "2026-12-22T18:12:04.091Z",
+      "shot": "shots/final/E7-channel-refund-prestashop.png"
+    },
+    {
+      "feature": "E7-channel-refund",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "Allegro reports the return finished (now COMMISSION_REFUNDED); read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: refunded",
+      "at": "2026-12-22T18:12:05.810Z",
+      "shot": "shots/final/E7-channel-refund-allegro.png"
+    },
+    {
+      "feature": "E7-channel-refusal",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "Allegro reports the refund REJECTED; read by the order/return sync, every line denied",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: denied",
+      "at": "2026-12-22T18:12:07.383Z",
+      "shot": "shots/final/E7-channel-refusal-allegro.png"
+    },
+    {
+      "feature": "E7-detail",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "refused return ol_return_14d0bcfb9d1e420ab41654b02c02a1dc shows its message to the buyer; its details panel has no raw id; every PrestaShop return from the shop has a price",
+      "test": "rma/e7-detail.spec.ts > RMA E7 return page > E7 detail: refusal note, no raw ids in the details panel, prices on shop returns",
+      "at": "2026-12-22T18:26:06.524Z",
+      "shot": "shots/final/E7-detail-prestashop.png"
+    },
+    {
+      "feature": "E7-list",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "tabs {\"todo\":49,\"dispute\":0,\"transit\":119,\"closed\":107} sum to 275; \"Testowa\" found 3 return(s) through their orders; CSV of the ticked row downloaded; sorted by amount [82.99,82.99]; the \"W sporze\" view asks for tab=dispute; the sidebar opens the receiving screen",
+      "test": "rma/e7-list.spec.ts > RMA E7 returns list > E7 list: tabs partition the returns, search finds a buyer, CSV exports the ticked rows",
+      "at": "2026-12-22T18:12:11.845Z",
+      "shot": "shots/final/E7-list-shopify.png"
+    },
+    {
+      "feature": "E7-rules",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "rule \"Buyer email: return received\" switched on and back from the returns rules dialog",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 rules: a return rule is switched off and on from the returns list",
+      "at": "2026-12-22T18:12:16.220Z",
+      "shot": "shots/final/E7-rules-shopify.png"
+    },
+    {
+      "feature": "E7-report",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "90 days: 274 returns, 3 reason(s), 3 top product(s), return rate 155.7%",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 report: reasons, most returned products and times from the live returns",
+      "at": "2026-12-22T18:12:18.370Z",
+      "shot": "shots/final/E7-report-shopify.png"
+    },
+    {
+      "feature": "path",
+      "platform": "erli",
+      "status": "ok",
+      "note": "Erli order 261222x10015: return erli:261222x10015:0 fetched with the order, received and restocked in PrestaShop (+1), refund of 49.90 PLN recorded (Erli has no refund API, the money goes back in the Erli panel), inFakt correction issued. OpenLinker does not change the Erli order status to \"returned\".",
+      "test": "rma/erli-path.spec.ts > RMA Erli path (#4624) > Erli: a buyer return is fetched with its order, received, restocked, refunded and corrected",
+      "at": "2026-12-22T18:12:22.140Z",
+      "shot": "shots/final/path-erli.png"
+    },
+    {
+      "feature": "path",
+      "platform": "shoper",
+      "status": "ok",
+      "note": "Shoper order 53, inFakt invoice 49/12/2026; return recorded in OpenLinker, received and restocked in Shoper (47 -> 48); one click recorded the 42.00 PLN refund and issued correction cd2509e1-bb6d-400a-9b96-a38acf98034c",
+      "test": "rma/shoper-path.spec.ts > RMA Shoper path (#4624) > Shoper: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T18:26:37.566Z",
+      "shot": "shots/final/path-shoper.png"
+    },
+    {
+      "feature": "path",
+      "platform": "woocommerce",
+      "status": "ok",
+      "note": "WC order 90, inFakt invoice 47/12/2026; return recorded in OpenLinker, 1 unit received and restocked in the shop (5 -> 6); one click refunded 79.99 PLN in WooCommerce and issued correction 33c04858-a8ad-45d9-818c-3f7255f37989",
+      "test": "rma/woocommerce-path.spec.ts > RMA WooCommerce path (#4624) > WooCommerce: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T18:22:13.493Z",
+      "shot": "shots/final/path-woocommerce.png"
+    },
+    {
+      "feature": "E0-7",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "inFakt 422 on a PrestaShop order: OpenLinker stores and shows the refused field names",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-7 inFakt: a 4xx names the fields inFakt refused",
+      "at": "2026-12-22T17:56:38.599Z",
+      "shot": "shots/final/E0-7-prestashop.png"
+    },
+    {
+      "feature": "E0-6",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "restock of a Shopify return into Shopify asks to confirm the units are not on stock yet",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-22T17:57:43.804Z",
+      "shot": "shots/final/E0-6-shopify.png"
+    },
+    {
+      "feature": "E0-8a",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "blocked restock shows the master refusal as the cause and offers \"Spróbuj ponownie\"",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-22T17:57:45.634Z",
+      "shot": "shots/final/E0-8a-shopify.png"
+    },
+    {
+      "feature": "E0-8b",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "after fixing the location, \"Spróbuj ponownie\" restocked: Shopify available 3 -> 4",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-22T17:57:48.532Z",
+      "shot": "shots/final/E0-8b-shopify.png"
+    },
+    {
+      "feature": "K1-close",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "Shopify return 42422468889: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
+      "at": "2026-12-22T18:05:14.761Z",
+      "shot": "shots/final/K1-close-shopify.png"
+    },
+    {
+      "feature": "E2-commission",
+      "platform": "allegro",
+      "status": "ok",
+      "note": "return ol_return_85ac27cffba942ed81f899bee11f3016: claimed before; claim ids: 75f2ffc6-1c44-40ad-8571-3168ffa19fc6",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: the commission claim is filed from the return page",
+      "at": "2026-12-22T18:05:16.431Z",
+      "shot": "shots/final/E2-commission-allegro.png"
+    },
+    {
+      "feature": "D3-E1",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "PrestaShop return 71: 2 announced, 3 in the parcel; 2 new to stock (PrestaShop stock 34 -> 36), 1 set aside to send back, condition and 1 photo recorded",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D3, D4, D5, E1 PrestaShop: more units than announced, condition and photo, back to stock",
+      "at": "2026-12-22T18:05:58.083Z",
+      "shot": "shots/final/D3-E1-prestashop.png"
+    },
+    {
+      "feature": "D1-D2-E4",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "PrestaShop return 72: 2 announced, 1 in the parcel, 1 still expected; the restock was refused (ambiguous-product), the bench said so on close, and the operator marked it handled by hand",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D1, D2, E4 PrestaShop: fewer units than announced; a restock the shop cannot place is settled by hand",
+      "at": "2026-12-22T18:06:34.301Z",
+      "shot": "shots/final/D1-D2-E4-prestashop.png"
+    },
+    {
+      "feature": "E2",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "PrestaShop return 73: damaged unit scrapped; PrestaShop stock unchanged at 36",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E2 PrestaShop: a damaged unit is scrapped and the shop stock does not move",
+      "at": "2026-12-22T18:07:12.292Z",
+      "shot": "shots/final/E2-prestashop.png"
+    },
+    {
+      "feature": "E3-double-stock",
+      "platform": "shopify",
+      "status": "ok",
+      "note": "Shopify return 42422599961: the bench summary asked to confirm Shopify had not restocked it already; restocked through OpenLinker, Shopify available 3 -> 4",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there",
+      "at": "2026-12-22T18:08:43.704Z",
+      "shot": "shots/final/E3-double-stock-shopify.png"
+    },
+    {
+      "feature": "E3-bench",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "a packer received PrestaShop return 74 at /bench/returns: stock 36 -> 37; the return page stays closed to the role",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
+      "at": "2026-12-22T18:10:03.334Z",
+      "shot": "shots/final/E3-bench-prestashop.png"
+    },
+    {
+      "feature": "path",
+      "platform": "prestashop",
+      "status": "ok",
+      "note": "PS order UZSEGWGED, inFakt invoice 46/12/2026; return 77 from the shop received and restocked (34 -> 35); one click recorded the 60.27 PLN refund and issued correction 875989d2-916f-4e43-9115-de6bb03279a9",
+      "test": "rma/prestashop-path.spec.ts > RMA PrestaShop path (#4624) > PrestaShop: a return from the shop is received, restocked, refunded and corrected in one click",
+      "at": "2026-12-22T18:21:45.836Z",
+      "shot": "shots/final/path-prestashop.png"
+    }
+  ]
+}

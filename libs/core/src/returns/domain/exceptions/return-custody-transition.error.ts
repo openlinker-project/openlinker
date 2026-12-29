@@ -45,6 +45,8 @@ export const ReturnCustodyRefusalReasonValues = [
    * than establishing whether a zero-advised line is reachable at all.
    */
   'nothing-advised',
+  /** #4624 E3: more units parked than are received and still undisposed. */
+  'over-set-aside',
 ] as const;
 
 export type ReturnCustodyRefusalReason = (typeof ReturnCustodyRefusalReasonValues)[number];

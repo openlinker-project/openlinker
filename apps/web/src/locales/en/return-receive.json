@@ -1,0 +1,207 @@
+{
+  "box": {
+    "add": "Add a product not in the return",
+    "addContended": "The product was not added: someone else is recording a return for this order. Try again in a moment.",
+    "addHint": "Name or SKU of the product that was in the parcel",
+    "addOverReturned": "The product was not added: returns for every sold unit of it are already recorded. Add it anyway only if the parcel really holds more.",
+    "addSubmit": "Add",
+    "addUnknownOrderLine": "The product was not added: it points at a line that is not on this order.",
+    "checked": "of {total} checked",
+    "close": "Close parcel",
+    "collapse": "Collapse",
+    "expand": "Show",
+    "stockNote": "Units back to stock go on sale when the parcel is closed.",
+    "title": "Parcel"
+  },
+  "closed": {
+    "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
+    "blockedPacker": "Parcel #{id}: {count} pcs did not reach stock because {cause} Pass it to whoever handles returns.",
+    "contended": "Parcel #{id} was not saved in full: someone else is recording a return for this order. Try again in a moment.",
+    "error": "Could not save parcel #{id}: {message}",
+    "factAside": "{count} pcs off stock",
+    "factStock": "+{count} pcs in stock",
+    "next": "Next on the list:",
+    "openReturn": "Open return",
+    "overReturned": "Parcel #{id} was not saved in full: returns for every sold unit of an item are already recorded. Save it anyway only if the parcel really holds more.",
+    "overReturnedConfirm": "Save anyway",
+    "retry": "Try again",
+    "title": "Parcel #{id} closed",
+    "undo": "Undo",
+    "unknownOrderLine": "Parcel #{id} was not saved in full: a product points at a line that is not on this order."
+  },
+  "conditions": {
+    "damaged": "Damaged",
+    "new": "New, tagged",
+    "opened": "Opened, unused",
+    "used": "Signs of use"
+  },
+  "defect": {
+    "no": "No defect visible",
+    "service": "Needs a service check",
+    "yes": "Yes, there is a defect"
+  },
+  "fates": {
+    "dispose": {
+      "hint": "Written off stock",
+      "label": "Dispose"
+    },
+    "hold": {
+      "hint": "Off sale. Later outlet, supplier or disposal",
+      "label": "Decide later"
+    },
+    "repair": {
+      "hint": "Returns after repair",
+      "label": "Repair"
+    },
+    "stock": {
+      "hint": "Back on sale",
+      "label": "Back to stock"
+    }
+  },
+  "inspect": {
+    "addNote": "Add a note",
+    "allSame": "All in the same condition",
+    "checked": "Checked",
+    "checking": "Checking",
+    "close": "Close parcel",
+    "dock": "Scan the next product",
+    "dockConfirm": "Confirm manually",
+    "dockPlaceholder": "Scan or type an EAN",
+    "finish": "Finish checking",
+    "inBox": "in the parcel, {advised} announced, {ordered} ordered",
+    "inBoxOne": "of 1 in the parcel",
+    "kind": "Return",
+    "kinds": {
+      "complaint": "Complaint",
+      "exchange": "Exchange"
+    },
+    "less": "Fewer",
+    "lessSign": "−",
+    "missing": "Not in the parcel",
+    "missingHint": "Marked as not in the parcel.",
+    "missingToggle": "This is not in the parcel",
+    "missingUndo": "It is here",
+    "more": "More",
+    "moreSign": "+",
+    "nextPiece": "Next unit",
+    "nextProduct": "Next product",
+    "noReason": "No reason given",
+    "notePlaceholder": "Note for this unit",
+    "piece": "Unit {n}",
+    "pieces": "Units",
+    "qtyLabel": "Units in the parcel",
+    "quote": "“{text}”",
+    "serial": "Serial number",
+    "waiting": "Waiting"
+  },
+  "page": {
+    "loadError": "Could not load parcels: {message}",
+    "loading": "Loading the parcel.",
+    "title": "Receive returns"
+  },
+  "photo": {
+    "add": "Add photo",
+    "added": "Photos: {count}",
+    "failed": "Could not add the photo: {message}"
+  },
+  "scan": {
+    "error": "Search failed: {message}",
+    "hint": "Waybill, return code or product EAN.",
+    "label": "Code from the label",
+    "noMatch": "Nothing matches “{code}”. Pick a parcel from the list.",
+    "open": "Open",
+    "placeholder": "Scan or type",
+    "title": "Scan the parcel label"
+  },
+  "steps": {
+    "condition": "What condition is it in?",
+    "defect": "Is a defect visible?",
+    "defectPhoto": "Photo of the defect",
+    "defectPlaceholder": "Describe the defect you see",
+    "defectSeen": "What you see",
+    "fate": "What should happen to it?",
+    "fateNote": "Suggested from the condition.",
+    "optional": "optional",
+    "photo": "Photo"
+  },
+  "summary": {
+    "back": "Back to checking",
+    "close": "Close parcel",
+    "effectSetAside": "Off stock <b>{count} pcs</b>",
+    "effectStock": "Stock <b>+{count} pcs</b>",
+    "effectStockTarget": "In {connection}",
+    "effectWaits": "Return #{id} waits for settlement on the return page",
+    "effects": "When the parcel is closed",
+    "missingWhere": "no refund",
+    "nameCount": "{name} × {count}",
+    "shelfBack": "To send back",
+    "shelfBackWhere": "off stock, back to the buyer",
+    "shelfDispose": "Dispose",
+    "shelfDisposeWhere": "written off stock",
+    "shelfHold": "Decide later",
+    "shelfHoldWhere": "off stock",
+    "shelfMissing": "Not in the parcel",
+    "shelfRepair": "Repair",
+    "shelfRepairWhere": "off stock, for repair",
+    "shelfStock": "Back to stock",
+    "shelfStockWhere": "back on sale",
+    "surplus": "{count} pcs over the announcement",
+    "title": "Parcel #{id} checked",
+    "units": "Units"
+  },
+  "surplus": {
+    "add": {
+      "hint": "Unit to stock, refund for {count} pcs",
+      "label": "Add to the return"
+    },
+    "addCapped": "Refund for at most {ordered} pcs, the ordered amount",
+    "back": {
+      "hint": "Unit off stock, label on the return page",
+      "label": "Send back to the buyer"
+    },
+    "hold": {
+      "hint": "Unit off stock, decision on the return page",
+      "label": "To clarify"
+    },
+    "label": "What to do with the surplus",
+    "moreThanOrdered": "More than ordered ({ordered} pcs)",
+    "title": "{count} pcs over the announcement"
+  },
+  "switcher": {
+    "delivered": "Delivered {when}",
+    "empty": "Nothing matches.",
+    "listLabel": "Parcels to receive",
+    "next": "Next parcel",
+    "noWaybill": "No waybill",
+    "pick": "Pick a parcel",
+    "position": "{n} of {total}",
+    "prev": "Previous parcel",
+    "search": "Search by number, name or product",
+    "title": {
+      "one": "{name} and {count} more",
+      "other": "{name} and {count} more"
+    },
+    "titleQty": "{name}, {count} pcs",
+    "unknown": "A parcel arrived that is not on the list",
+    "waiting": {
+      "one": "{count} waiting",
+      "other": "{count} waiting"
+    },
+    "waybill": "Waybill {waybill}"
+  },
+  "unknown": {
+    "empty": "No order found.",
+    "error": "Order search failed: {message}",
+    "hint": "Search by name, e-mail or order number.",
+    "label": "Name, e-mail or order number",
+    "noOrder": "Back to scanning",
+    "none": "No order?",
+    "pick": "Pick",
+    "products": {
+      "one": "{n} product",
+      "other": "{n} products"
+    },
+    "recordError": "Could not record the return: {message}",
+    "title": "Which order is this parcel for?"
+  }
+}

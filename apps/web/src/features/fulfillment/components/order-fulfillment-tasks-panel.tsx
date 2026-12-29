@@ -19,6 +19,11 @@
  * because a request timed out — a false claim, on the surface whose whole job is
  * explaining why work is stopped.
  *
+ * With `hideWhenEmpty` (#3505 — routing is not switched on) the first three
+ * states render no section at all; only an order that actually has tasks shows
+ * them. The "unknown is never none" rule still holds: nothing is CLAIMED, the
+ * section is simply absent.
+ *
  * ## The version sent is the version RENDERED
  *
  * `expectedVersion` is read off the task object the button was rendered from,
@@ -28,59 +33,108 @@
  * @module apps/web/src/features/fulfillment/components
  */
 import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { useToast } from '../../../shared/ui/toast-provider';
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@openlinker/ui';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';
-import type {
-  ApplyFulfillmentTaskActionRequest,
-  FulfillmentTask,
-  FulfillmentTaskHold,
-} from '../api/fulfillment.types';
-import { useFulfillmentTaskActionMutation } from '../hooks/use-fulfillment-task-action-mutation';
+import { useFulfillmentTaskActionRunner } from '../hooks/use-fulfillment-task-action-runner';
 import { useOrderFulfillmentTasksQuery } from '../hooks/use-order-fulfillment-tasks-query';
-import {
-  describeFulfillmentActionError,
-  readFulfillmentConflict,
-} from '../lib/fulfillment-conflict';
-import { fulfillmentActionLabel } from '../lib/fulfillment-task.copy';
+import { useSendToPackingMutation } from '../hooks/use-send-to-packing-mutation';
+import type { SendOrderToPackingResult } from '../../orders';
 import { FulfillmentTaskActions } from './fulfillment-task-actions';
-import {
-  FulfillmentTaskActionDialog,
-  type FulfillmentTaskActionMode,
-} from './fulfillment-task-action-dialog';
+import { FulfillmentTaskActionDialog } from './fulfillment-task-action-dialog';
 import { FulfillmentTaskCard } from './fulfillment-task-card';
 
 export interface OrderFulfillmentTasksPanelProps {
   internalOrderId: string;
+  /**
+   * Render nothing unless the order HAS fulfilment tasks (#3505) — for a
+   * caller that knows routing is not switched on. Then a loading, failed or
+   * empty read is not worth a section: the panel would be explaining a feature
+   * the install does not use. An order routed while routing WAS on still shows
+   * its tasks (and their actions), because hiding those would be a false
+   * "there are none".
+   */
+  hideWhenEmpty?: boolean;
+  /**
+   * Set when the order was deliberately not routed because it came from the
+   * operator's own shop (`own-shop-order`, #4452). The empty state then says
+   * where the order is packed instead of pointing at the shipping address and
+   * the location rules, which would send the operator after the wrong cause.
+   * One quiet line: the Packing panel above carries the answer and its link.
+   */
+  ownShopSkip?: OwnShopSkipNotice | null;
+  /**
+   * What the order record says about its routing (#4463). Decides whether an
+   * order with no tasks may be sent to packing from here, and why not.
+   */
+  routing?: OrderRoutingFacts;
 }
 
-interface PendingForm {
-  mode: FulfillmentTaskActionMode;
-  task: FulfillmentTask;
-  hold?: FulfillmentTaskHold;
-  /**
-   * The failure of THIS form's own submit, if it has had one.
-   *
-   * Deliberately not `mutation.error`: one mutation object serves every task
-   * and every mode, so a dismissed force-cancel failure on task A was still
-   * `isError` when the hold dialog opened on task B — the dialog rendered
-   * "Could not put this fulfilment task on hold" before anything was
-   * submitted. A fabricated failure is the worst possible output from a panel
-   * whose job is explaining why work is stopped, so the error is scoped to the
-   * form that earned it and dies with it.
-   */
-  error?: unknown;
+/** What the own-shop notice names (#4452). */
+export interface OwnShopSkipNotice {
+  /** Its name, or `null` while connections are unknown. */
+  connectionName: string | null;
+  /** Whether that connection is still marked as packed in the shop. */
+  stillMarked: boolean;
+  /** Where the "packed in the shop" setting is changed. */
+  changeHref?: string;
+}
+
+/** The order-record facts the send-to-packing action reads (#4463). */
+export interface OrderRoutingFacts {
+  /** The order already left the warehouse: there is nothing to pack. */
+  shipped: boolean;
+  /** A persisted fulfilment block: routing holds the order and explains it elsewhere. */
+  blockReason: string | null;
+  /** A persisted skip reason other than `own-shop-order` (that one has `ownShopSkip`). */
+  skipReason: string | null;
+}
+
+const NO_ROUTING_FACTS: OrderRoutingFacts = { shipped: false, blockReason: null, skipReason: null };
+
+/** The shop already has the order: sending it needs the operator's explicit take-over. */
+const MIRRORED_SKIP = 'mirrored-before-routing';
+
+/** `routing-refused` carrying unfulfillable lines: the order waits for stock. */
+function isWaitingForStock(result: SendOrderToPackingResult): boolean {
+  return (
+    result.outcome === 'held' &&
+    result.reason === 'routing-refused' &&
+    (result.detail ?? '').startsWith('plan-carries-unfulfillable')
+  );
 }
 
 export function OrderFulfillmentTasksPanel({
   internalOrderId,
-}: OrderFulfillmentTasksPanelProps): ReactElement {
+  hideWhenEmpty = false,
+  ownShopSkip = null,
+  routing = NO_ROUTING_FACTS,
+}: OrderFulfillmentTasksPanelProps): ReactElement | null {
+  const copy = useMessages('fulfillment').orderFulfillmentTasksPanel;
+  const send = copy.sendToPacking;
+  const sendToPacking = useSendToPackingMutation();
+  // The last answer for THIS order; the panel is keyed per order by its caller.
+  const [sent, setSent] = useState<SendOrderToPackingResult | null>(null);
+  const [takeOverOpen, setTakeOverOpen] = useState(false);
   const query = useOrderFulfillmentTasksQuery(internalOrderId);
-  const mutation = useFulfillmentTaskActionMutation();
-  const { showToast } = useToast();
+  // The 409 contract, the busy/pending state and the dialog submit all live in
+  // the runner (#3257) — this panel was one of the two copies it replaced.
+  // `resolveOrderId` keeps the panel's own id as the context field rather than
+  // the task's; the two disagreed before the extraction and the field is inert
+  // either way (the mutation strips it), so the difference is preserved rather
+  // than quietly resolved.
+  const actions = useFulfillmentTaskActionRunner({ resolveOrderId: () => internalOrderId });
   const demoMode = useDemoMode();
   // `orders:write` is held by exactly `admin` + `operator`, which is precisely
   // the action route's `@Roles('admin', 'operator')`. Deliberately WITHOUT the
@@ -89,68 +143,195 @@ export function OrderFulfillmentTasksPanel({
   // fulfilment action from the operators the route exists to serve.
   const write = useWriteAccess('orders:write', demoMode);
 
-  const [pendingForm, setPendingForm] = useState<PendingForm | null>(null);
-  /** Which task has an action in flight — so only its controls disable. */
-  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  /** No tasks: say why, and offer the action when routing could take the order now. */
+  function renderNotOnBench(): ReactElement {
+    if (routing.shipped) return <p className="text-muted">{send.shipped}</p>;
 
-  const run = (
-    task: FulfillmentTask,
-    action: string,
-    body: Omit<ApplyFulfillmentTaskActionRequest, 'expectedVersion'>,
-    onDone?: () => void,
-    /**
-     * Present on the dialog path. A failure the dialog will render as its own
-     * Alert is NOT also toasted — the operator is still in the form and the
-     * remedy is usually in it (the `PlaceOrderHoldDialog` precedent). A
-     * conflict is the exception: the form closes, so the toast is the signal.
-     */
-    onFailure?: (error: unknown) => void
-  ): void => {
-    setBusyTaskId(task.id);
-    mutation.mutate(
-      {
-        workId: task.id,
-        action,
-        orderId: internalOrderId,
-        // The token as RENDERED — see the module docblock.
-        expectedVersion: task.version,
-        ...body,
-      },
-      {
-        onSuccess: () => {
-          showToast({ tone: 'success', description: `${fulfillmentActionLabel(action)} applied.` });
-          onDone?.();
-        },
-        onError: (error) => {
-          const conflict = readFulfillmentConflict(error);
-          // A version conflict is retryable against the REFRESHED task, so the
-          // form closes and the operator re-reads. Keeping it open would invite
-          // a resubmit carrying the same stale token.
-          const closesTheForm = conflict !== null || onFailure === undefined;
-          if (closesTheForm) {
-            showToast({
-              // A stale token is the guard working, not a fault: the surface
-              // has already refreshed itself and the operator can simply look
-              // again. An illegal action, and every other failure, is an error.
-              tone: conflict?.retryable === true ? 'warning' : 'error',
-              description: describeFulfillmentActionError(
-                error,
-                `Could not ${fulfillmentActionLabel(action).toLowerCase()} this fulfilment task.`
-              ),
-            });
-          }
-          if (conflict) {
-            onDone?.();
-            return;
-          }
-          onFailure?.(error);
-        },
-        onSettled: () => {
-          setBusyTaskId(null);
-        },
-      }
+    // Routed, and the task read has not caught up yet: say so rather than
+    // offering the button again for an order that is already on its way.
+    if (sent?.outcome === 'routed' || sent?.outcome === 'already-routed') {
+      return (
+        <p className="send-to-packing__done" role="status">
+          {sent.outcome === 'routed' ? send.routedUnnamed : send.alreadyRouted}{' '}
+          <Link className="link" to="/bench">
+            {send.openBench}
+          </Link>
+        </p>
+      );
+    }
+
+    if (ownShopSkip?.stillMarked) {
+      const own = copy.ownShop;
+      return (
+        <div className="own-shop-skip" data-testid="own-shop-skip-notice">
+          <p className="text-muted">
+            {ownShopSkip.connectionName
+              ? interpolate(own.empty, { connection: ownShopSkip.connectionName })
+              : own.emptyUnnamed}
+          </p>
+          {ownShopSkip.changeHref ? (
+            <Link className="link" to={ownShopSkip.changeHref}>
+              {send.changeSetting}
+            </Link>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (routing.blockReason !== null && sent === null) {
+      return <p className="text-muted">{send.waitingForRouting}</p>;
+    }
+    if (routing.skipReason !== null && sent === null) {
+      const skipCopy = send.skip as Record<string, string | undefined>;
+      const text = <p className="text-muted">{skipCopy[routing.skipReason] ?? copy.empty}</p>;
+      return routing.skipReason === MIRRORED_SKIP ? (
+        <div className="send-to-packing">
+          {text}
+          {renderTakeOver()}
+        </div>
+      ) : (
+        text
+      );
+    }
+
+    const reason = ownShopSkip
+      ? ownShopSkip.connectionName
+        ? interpolate(send.arrivedWhileShopPacked, { connection: ownShopSkip.connectionName })
+        : send.arrivedWhileShopPackedUnnamed
+      : send.arrivedBeforePacking;
+
+    return (
+      <div className="send-to-packing">
+        <p>{send.notOnBench}</p>
+        <p className="text-muted">{reason}</p>
+        {sent !== null ? (
+          renderSentOutcome(sent)
+        ) : write.visible ? (
+          <div className="send-to-packing__action">
+            <Button
+              tone="secondary"
+              disabled={write.demoReadOnly || sendToPacking.isPending}
+              aria-busy={sendToPacking.isPending || undefined}
+              onClick={() => {
+                sendToPacking.mutate({ internalOrderId }, { onSuccess: setSent });
+              }}
+            >
+              {sendToPacking.isPending ? send.pending : send.action}
+            </Button>
+            {/* One line for the hint, the wait and the error, so the card never jumps. */}
+            <p
+              className={
+                sendToPacking.isError
+                  ? 'send-to-packing__msg send-to-packing__msg--error'
+                  : 'send-to-packing__msg text-muted'
+              }
+              role={sendToPacking.isError ? 'alert' : 'status'}
+            >
+              {sendToPacking.isPending
+                ? send.choosing
+                : sendToPacking.isError
+                  ? send.failed
+                  : send.hint}
+            </p>
+          </div>
+        ) : (
+          <p className="text-muted">{send.readOnly}</p>
+        )}
+      </div>
     );
-  };
+  }
+
+  /** An answer that created no task: held, skipped or refused, said in place. */
+  function renderSentOutcome(result: SendOrderToPackingResult): ReactElement {
+    if (isWaitingForStock(result)) {
+      return (
+        <Alert tone="warning" title={send.waitingForStockTitle}>
+          {send.waitingForStock}
+        </Alert>
+      );
+    }
+    const byReason = (table: Record<string, string | undefined>): string =>
+      (result.reason ? table[result.reason] : undefined) ?? send.failed;
+    const text =
+      result.outcome === 'held'
+        ? send.held
+        : result.outcome === 'skipped'
+          ? byReason(send.skip as Record<string, string | undefined>)
+          : result.outcome === 'refused'
+            ? byReason(send.refused as Record<string, string | undefined>)
+            : send.failed;
+    return (
+      <>
+        <p className="text-muted" role="status">
+          {text}
+        </p>
+        {result.outcome === 'skipped' && result.reason === MIRRORED_SKIP ? renderTakeOver() : null}
+      </>
+    );
+  }
+
+  /**
+   * The shop already has this order. Sending it anyway is the operator's call,
+   * made in a confirm that says what they take on: not packing it in the shop.
+   */
+  function renderTakeOver(): ReactElement | null {
+    if (!write.visible) return null;
+    return (
+      <>
+        <div className="send-to-packing__action">
+          <Button
+            tone="secondary"
+            disabled={write.demoReadOnly || sendToPacking.isPending}
+            onClick={() => {
+              setTakeOverOpen(true);
+            }}
+          >
+            {send.takeOver}
+          </Button>
+        </div>
+        <Dialog open={takeOverOpen} onOpenChange={setTakeOverOpen}>
+          <DialogContent className="order-hold-dialog">
+            <DialogTitle>{send.takeOverTitle}</DialogTitle>
+            <DialogDescription>{send.takeOverBody}</DialogDescription>
+            {sendToPacking.isError ? (
+              <p className="send-to-packing__msg send-to-packing__msg--error" role="alert">
+                {send.failed}
+              </p>
+            ) : null}
+            <DialogFooter>
+              <Button
+                type="button"
+                tone="secondary"
+                onClick={() => {
+                  setTakeOverOpen(false);
+                }}
+              >
+                {send.takeOverCancel}
+              </Button>
+              <Button
+                tone="primary"
+                disabled={sendToPacking.isPending}
+                aria-busy={sendToPacking.isPending || undefined}
+                onClick={() => {
+                  sendToPacking.mutate(
+                    { internalOrderId, takeOverFromShop: true },
+                    {
+                      onSuccess: (result) => {
+                        setSent(result);
+                        setTakeOverOpen(false);
+                      },
+                    }
+                  );
+                }}
+              >
+                {sendToPacking.isPending ? send.pending : send.takeOverConfirm}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
 
   const body = ((): ReactElement => {
     if (!internalOrderId) {
@@ -158,10 +339,10 @@ export function OrderFulfillmentTasksPanel({
       // leaves `isPending` and would report "Loading…" for ever — a fourth
       // state ("never asked") wearing the first one's clothes. Unreachable
       // from the order-detail page, and stated rather than left as a trap.
-      return <p className="text-muted">No order to look fulfilment tasks up for.</p>;
+      return <p className="text-muted">{copy.noOrder}</p>;
     }
     if (query.isPending) {
-      return <p className="text-muted">Loading fulfilment tasks…</p>;
+      return <p className="text-muted">{copy.loading}</p>;
     }
     if (query.isError) {
       // NEVER the empty state: a read that failed says nothing about whether
@@ -177,27 +358,37 @@ export function OrderFulfillmentTasksPanel({
                 void query.refetch();
               }}
             >
-              Retry
+              {copy.retry}
             </Button>
           }
         >
-          Could not load this order&rsquo;s fulfilment tasks.
+          {copy.loadFailed}
         </Alert>
       );
     }
 
     const tasks = query.data?.works ?? [];
     if (tasks.length === 0) {
-      return (
-        <p className="text-muted">
-          No fulfilment tasks &mdash; this order was not routed to one. That is normal unless
-          fulfilment routing is switched on.
-        </p>
-      );
+      return renderNotOnBench();
     }
 
+    const location =
+      (sent?.outcome === 'routed' ? sent.locationNames?.join(', ') : undefined) ||
+      (tasks[0]?.locationName ?? null);
     return (
       <>
+        {sent?.outcome === 'routed' || sent?.outcome === 'already-routed' ? (
+          <p className="send-to-packing__done" role="status">
+            {sent.outcome === 'already-routed'
+              ? send.alreadyRouted
+              : location
+                ? interpolate(send.routed, { location })
+                : send.routedUnnamed}{' '}
+            <Link className="link" to="/bench">
+              {send.openBench}
+            </Link>
+          </p>
+        ) : null}
         <ul className="fulfilment-task-list">
           {tasks.map((task) => (
             <FulfillmentTaskCard
@@ -208,18 +399,18 @@ export function OrderFulfillmentTasksPanel({
                   task={task}
                   visible={write.visible}
                   readOnly={write.demoReadOnly}
-                  busy={busyTaskId === task.id}
+                  busy={actions.busyTaskId === task.id}
                   onInvoke={(action) => {
-                    run(task, action, {});
+                    actions.run(task, action, {});
                   }}
                   onHold={() => {
-                    setPendingForm({ mode: 'hold', task });
+                    actions.openForm({ mode: 'hold', task });
                   }}
                   onReleaseHold={(hold) => {
-                    setPendingForm({ mode: 'release_hold', task, hold });
+                    actions.openForm({ mode: 'release_hold', task, hold });
                   }}
                   onForceCancel={() => {
-                    setPendingForm({ mode: 'force_cancel', task });
+                    actions.openForm({ mode: 'force_cancel', task });
                   }}
                 />
               }
@@ -228,46 +419,38 @@ export function OrderFulfillmentTasksPanel({
         </ul>
         {query.data && query.data.total > tasks.length ? (
           <p className="text-muted">
-            Showing {tasks.length} of {query.data.total} fulfilment tasks for this order.
+            {interpolate(copy.showing, { shown: tasks.length, total: query.data.total })}
           </p>
         ) : null}
       </>
     );
   })();
 
+  // Decided after every hook above has run, so toggling the prop never changes
+  // the hook order.
+  const hasTasks = (query.data?.works.length ?? 0) > 0;
+  if (hideWhenEmpty && (query.isPending || query.isError || !hasTasks)) {
+    return null;
+  }
+
   return (
     <section className="detail-section" id="fulfilment-tasks" tabIndex={-1}>
-      <h3 className="detail-section__title">Fulfilment tasks</h3>
+      <h3 className="detail-section__title">{copy.title}</h3>
       {body}
 
-      {pendingForm ? (
+      {actions.pendingForm ? (
         <FulfillmentTaskActionDialog
           // Remount per (task, mode, hold) so a draft never carries across.
-          key={`${pendingForm.task.id}:${pendingForm.mode}:${pendingForm.hold?.id ?? ''}`}
+          key={`${actions.pendingForm.task.id}:${actions.pendingForm.mode}:${actions.pendingForm.hold?.id ?? ''}`}
           open
-          mode={pendingForm.mode}
-          holdId={pendingForm.hold?.id}
-          submitting={busyTaskId === pendingForm.task.id}
-          error={pendingForm.error ?? null}
+          mode={actions.pendingForm.mode}
+          holdId={actions.pendingForm.hold?.id}
+          submitting={actions.busyTaskId === actions.pendingForm.task.id}
+          error={actions.pendingForm.error ?? null}
           onOpenChange={(open) => {
-            if (!open) setPendingForm(null);
+            if (!open) actions.closeForm();
           }}
-          onSubmit={(actionBody) => {
-            // Clear this form's previous failure on resubmit, so a corrected
-            // note does not keep the old Alert on screen while it is in flight.
-            setPendingForm((current) => (current ? { ...current, error: undefined } : current));
-            run(
-              pendingForm.task,
-              pendingForm.mode,
-              actionBody,
-              () => {
-                setPendingForm(null);
-              },
-              (error) => {
-                setPendingForm((current) => (current ? { ...current, error } : current));
-              }
-            );
-          }}
+          onSubmit={actions.submitForm}
         />
       ) : null}
     </section>

@@ -16,6 +16,7 @@ import type {
   OrderPickupPoint,
 } from '../types/order.types';
 import type { OrderStatus } from './order.types';
+import type { PaymentMethod } from './payment-method.types';
 import type { PaymentStatus } from './payment-status.types';
 
 /**
@@ -45,6 +46,24 @@ export interface OrderCreate {
   orderNumber?: string;
 
   /**
+   * OpenLinker's own id for this order - the one identifier that is ALWAYS
+   * present, whatever the source reported.
+   *
+   * It exists because `orderNumber` is optional and a destination that needs a
+   * stable idempotency key had nothing else to reach for. The Subiekt adapter
+   * stamps `orderRef` from it, and the bridge uses that value both to serialize
+   * a create and to find an already-created document - so an absent key there
+   * means an UNLOCKED, UNDEDUPED create, and a timeout retry mints a second
+   * sales order for one sale. Erli's order source reports no `orderNumber` at
+   * all (zero occurrences in the package), so that was not hypothetical.
+   *
+   * Optional on the TYPE so an out-of-tree caller compiled against the older
+   * shape still satisfies it; every in-tree caller populates it, and an adapter
+   * that needs a key should refuse rather than fall back to an empty one.
+   */
+  internalOrderId?: string;
+
+  /**
    * Order status
    */
   status: OrderStatus;
@@ -58,6 +77,18 @@ export interface OrderCreate {
    * Order line items
    */
   items: OrderItem[];
+
+  /**
+   * The order's PHYSICAL lines (#3607, ADR-083), present only when a bundle or
+   * multipack expanded at least one line. Each component carries
+   * `parentLineId` (the commercial line it came from), and a gift slot is
+   * flagged `giftSlot`. A destination that moves stock off the document it
+   * creates (Subiekt) sells these instead of `items`; a destination that
+   * mirrors the commercial order ignores the field. Absent means the physical
+   * list equals `items`. `shareGross` is the gross value core assigned this component
+   * out of its set line (0 for a gift slot); absent when no split could be weighted.
+   */
+  physicalItems?: Array<OrderItem & { parentLineId?: string; giftSlot?: boolean; shareGross?: number }>;
 
   /**
    * Order totals
@@ -110,6 +141,22 @@ export interface OrderCreate {
    * than guessing zero and leaving every order looking unpaid.
    */
   paymentStatus?: PaymentStatus;
+
+  /**
+   * How the buyer pays (#3294), carried through so a destination can record the
+   * real method instead of a hardcoded one. Absent means the source did not
+   * report it; `'unknown'` means it could not be mapped with confidence. Either
+   * way the destination keeps its own default - it never infers a method.
+   */
+  paymentMethod?: PaymentMethod;
+
+  /**
+   * The source's own payment-method id (#3474), e.g. Allegro `payment.type`.
+   * Opaque - never interpreted by core. A destination that lets the operator
+   * map source payment types to its own payment methods uses it as the lookup
+   * key, scoped by `source.connectionId`; one that does not ignores it.
+   */
+  sourcePaymentMethod?: string;
 
   /**
    * Optional metadata for the order

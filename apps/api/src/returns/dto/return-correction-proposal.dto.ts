@@ -12,11 +12,13 @@
  *
  * @module apps/api/src/returns/dto
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ReturnCorrectionDeliveryStatusValues,
   ReturnCorrectionLineStatusValues,
   ReturnCorrectionNoMatchReasonValues,
   ReturnCorrectionProposalOutcomeValues,
+  type ReturnCorrectionDeliveryStatus,
   type ReturnCorrectionLineStatus,
   type ReturnCorrectionNoMatchReason,
   type ReturnCorrectionProposalOutcome,
@@ -91,6 +93,39 @@ export class ReturnCorrectionProposalLineDto {
       'never grounds for OpenLinker to pick one.',
   })
   candidatesPriceOrRateDiffer!: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Set when part of this line came back as individual bundle components (#3933). The set ' +
+      'stays ONE invoice line, so that part is credited as an amount on the line rather than as ' +
+      'fewer units: the sum of the returned components\' shares of the set price, computed at ' +
+      'return time.',
+  })
+  componentCredit?: {
+    units: number;
+    amountGross: number;
+    variantIds: string[];
+  } | null;
+}
+
+export class ReturnCorrectionDeliveryDto {
+  @ApiProperty({
+    enum: ReturnCorrectionDeliveryStatusValues,
+    description:
+      'Whether the invoice delivery charge can be credited too (#3290). Crediting it is the ' +
+      'operator\'s choice, never added on its own.',
+  })
+  status!: ReturnCorrectionDeliveryStatus;
+
+  @ApiProperty({ description: 'Operator-facing sentence for `status`, from the one core helper.' })
+  explanation!: string;
+
+  @ApiProperty({
+    type: [ReturnCorrectionCandidateDto],
+    description: 'The delivery line(s) to bring to zero; empty unless `creditable`.',
+  })
+  candidates!: ReturnCorrectionCandidateDto[];
 }
 
 export class ReturnCorrectionProposalBodyDto {
@@ -103,6 +138,9 @@ export class ReturnCorrectionProposalBodyDto {
 
   @ApiProperty({ type: [ReturnCorrectionProposalLineDto] })
   lines!: ReturnCorrectionProposalLineDto[];
+
+  @ApiProperty({ type: ReturnCorrectionDeliveryDto })
+  delivery!: ReturnCorrectionDeliveryDto;
 }
 
 export class ReturnCorrectionProposalResponseDto {

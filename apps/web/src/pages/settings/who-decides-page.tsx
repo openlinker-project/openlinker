@@ -13,18 +13,25 @@
  * @module apps/web/src/pages/settings
  */
 import type { ReactElement } from 'react';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { HelpLink } from '../../shared/ui/help-link';
+import { SettingsPageFrame } from '@openlinker/ui';
+import { useMessages } from '../../shared/i18n';
 import { WhoDecidesPanel, WHO_DECIDES_PAGE_COPY } from '../../features/fulfillment-authority';
 
 export function WhoDecidesPage(): ReactElement {
+  const tpl = useMessages('settings').template.whoDecides;
   return (
-    <PageLayout
+    <SettingsPageFrame
+      wide
       eyebrow={WHO_DECIDES_PAGE_COPY.eyebrow}
       title={WHO_DECIDES_PAGE_COPY.title}
       description={WHO_DECIDES_PAGE_COPY.lede}
+      short={tpl.short}
       backTo={{ to: '/settings', label: WHO_DECIDES_PAGE_COPY.backLabel }}
-    >
-      <WhoDecidesPanel />
-    </PageLayout>
+      headerExtra={<HelpLink surfaceKey="who-decides" />}
+      sections={[
+        { id: 'decides', label: tpl.short, title: tpl.title, hint: tpl.hint, children: <WhoDecidesPanel /> },
+      ]}
+    />
   );
 }

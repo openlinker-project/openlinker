@@ -1,0 +1,15 @@
+/* tooltip: moved verbatim from the app stylesheet, original order kept. */
+.tooltip__content {
+  max-width: 280px;
+  padding: 4px var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-inverse);
+  background: var(--text-primary);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-md);
+  z-index: 60;
+}
+.tooltip__arrow {
+  fill: var(--text-primary);
+}

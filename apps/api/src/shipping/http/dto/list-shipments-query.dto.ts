@@ -63,6 +63,39 @@ export class ListShipmentsQueryDto {
   @IsBoolean()
   hasTracking?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'true → only shipments a carrier issued (a provider shipment id exists); false → only rows without one. Backs the Processor = carrier filter (#839, #4043); before #4043 the web app sent it and this API refused it as an unknown parameter.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  hasProviderShipmentId?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'true -> only parcels still waiting to be handed to the courier (#831): outbound, carrier-issued, generated or dispatched, not replaced, and in no courier handover yet. Narrows any status or direction filter sent with it (a status outside generated/dispatched, or direction=return, gives none). false applies no filter.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  awaitingHandover?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'true → only shipments whose waybill relay has failed at least OL_WAYBILL_RELAY_FAILURE_ALERT_THRESHOLD times in a row (#2073) — the needs-attention bucket for a relay the marketplace never received. false is accepted and, like omitting the parameter, applies no filter: there is no meaningful "not stuck" cohort to select, since a shipment with no failures and one with two are equally not-escalated.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  waybillRelayStuck?: boolean;
+
   @ApiPropertyOptional({ description: 'Inclusive lower bound on createdAt (ISO-8601)' })
   @IsOptional()
   @IsDateString()

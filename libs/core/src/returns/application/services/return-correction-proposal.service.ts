@@ -53,7 +53,11 @@ import { INVOICE_SERVICE_TOKEN, type IInvoiceService } from '@openlinker/core/in
 import { ORDER_CHANGE_SERVICE_TOKEN, type IOrderChangeService } from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 
-import { classifyReturnCorrectionLines } from '../../domain/domain-services/return-correction-matching.domain-service';
+import {
+  classifyReturnCorrectionDelivery,
+  classifyReturnCorrectionLines,
+  summarizeComponentCredits,
+} from '../../domain/domain-services/return-correction-matching.domain-service';
 import type { CorrectionReturnLineInput } from '../../domain/domain-services/return-correction-matching.domain-service';
 import { ReturnNotAttributedError } from '../../domain/exceptions/return-not-attributed.error';
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
@@ -127,8 +131,11 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       `Proposed a correction of invoice ${proposal.invoiceRecordId} for return ` +
         `${proposal.returnId}: ` +
         `${proposal.lines.filter((line) => line.status === 'matched').length} matched, ` +
-        `${proposal.lines.filter((line) => line.status === 'ambiguous').length} ambiguous, ` +
-        `${proposal.lines.filter((line) => line.status === 'no-match').length} excluded ` +
+        // `status: 'ambiguous'` is retired as a live matcher outcome (#3312) —
+        // the residual case now arrives as `no-match` / `ambiguous-invoice-line`
+        // and is counted here so the log line does not silently under-report it.
+        `${proposal.lines.filter((line) => line.noMatchReason === 'ambiguous-invoice-line').length} ambiguous, ` +
+        `${proposal.lines.filter((line) => line.status === 'no-match' && line.noMatchReason !== 'ambiguous-invoice-line').length} excluded ` +
         `(change ${changeId}). Nothing has been issued.`
     );
 
@@ -183,6 +190,20 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       return { outcome: 'no-disposed-lines', proposal: null, changeId: null, opened: false };
     }
 
+    const latestAttempt = await this.invoices.getLatestInvoiceForOrder(internalOrderId);
+    if (
+      latestAttempt !== null &&
+      latestAttempt.status === 'failed' &&
+      latestAttempt.failureMode === 'in-doubt' &&
+      latestAttempt.documentType === 'corrected'
+    ) {
+      this.logger.warn(
+        `Correction ${latestAttempt.id} for order ${internalOrderId} is in doubt; no proposal for ` +
+          `return ${record.id} until the provider answers`
+      );
+      return { outcome: 'awaiting-provider', proposal: null, changeId: null, opened: false };
+    }
+
     const invoice = await this.invoices.getLatestIssuedInvoiceForOrder(internalOrderId);
     if (invoice === null) {
       this.logger.debug(
@@ -203,12 +224,41 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       return { outcome: 'no-line-snapshot', proposal: null, changeId: null, opened: false };
     }
 
-    const lines = classifyReturnCorrectionLines(
+    // Bundle components that came back one by one are credited as an amount on
+    // the set's single invoice line, never as fewer units (#3933).
+    const credits = summarizeComponentCredits(
+      (await this.repository.findComponentActsForReturn(record.id)).map((act) => ({
+        returnLineId: act.returnLineId,
+        componentGroup: act.componentGroup,
+        componentVariantId: act.componentVariantId,
+        componentShareGross: act.componentShareGross,
+        quantity: act.quantity,
+        confirmed: ['applied', 'deduplicated', 'handled_manually'].includes(act.restockState),
+      }))
+    );
+
+    const classified = classifyReturnCorrectionLines(
       candidateLines.map((line) =>
-        toMatcherInput(line, linesWithUnconfirmedDisposition.has(line.id))
+        toMatcherInput(
+          line,
+          linesWithUnconfirmedDisposition.has(line.id),
+          credits.get(line.id)?.units ?? 0,
+          credits.get(line.id)?.components ?? []
+        )
       ),
       snapshot.lines
     );
+    const lines = classified.map((entry) => {
+      const credit = credits.get(entry.returnLineId);
+      const creditable =
+        entry.status !== 'no-match' || entry.noMatchReason === 'ambiguous-invoice-line';
+      // An entry crediting a component LINE already carries its units; the
+      // amount credit is for sets the invoice kept as one line.
+      const onComponentLine = entry.componentVariantId !== undefined && entry.componentVariantId !== null;
+      return credit === undefined || !creditable || onComponentLine
+        ? entry
+        : { ...entry, componentCredit: credit };
+    });
 
     const proposal: ReturnCorrectionProposal = {
       returnId: record.id,
@@ -218,6 +268,7 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       invoiceDocumentNumber: invoice.documentNumber,
       currency: snapshot.currency,
       lines,
+      delivery: classifyReturnCorrectionDelivery(snapshot.lines),
     };
 
     if (!lines.some(isCorrectable)) {
@@ -293,19 +344,38 @@ function disposedQuantityOf(line: ReturnLine): number {
   return line.quantityRestocked + line.quantityScrapped;
 }
 
-function toMatcherInput(line: ReturnLine, hasUnconfirmedDisposition: boolean): CorrectionReturnLineInput {
+function toMatcherInput(
+  line: ReturnLine,
+  hasUnconfirmedDisposition: boolean,
+  partialComponentUnits = 0,
+  partialComponents: readonly { variantId: string; bundleUnits: number }[] = []
+): CorrectionReturnLineInput {
   return {
     returnLineId: line.id,
     lineIndex: line.lineIndex,
     name: line.name,
     sku: line.sku,
-    quantityDisposed: disposedQuantityOf(line),
+    quantityDisposed: Math.max(0, disposedQuantityOf(line) - partialComponentUnits),
     hasUnconfirmedDisposition,
+    resolvedOrderLineId: line.resolvedOrderLineId,
+    ...(partialComponents.length > 0 && { partialComponents }),
   };
 }
 
 function isCorrectable(line: ReturnCorrectionProposalLine): boolean {
-  return line.status === 'matched' || line.status === 'ambiguous';
+  // `status === 'ambiguous'` is retired as a live matcher outcome (#3312) — the
+  // same underlying condition now arrives as `status: 'no-match',
+  // noMatchReason: 'ambiguous-invoice-line'`, and it must stay just as
+  // correctable as the old `'ambiguous'` status was: a proposal is still
+  // opened, the operator still resolves it by hand on the invoice's own
+  // correction flow. Only the UI shape changed (#3091 retired the
+  // candidate-picker), never whether the line counts toward "is there
+  // anything here for the operator to act on".
+  return (
+    line.status === 'matched' ||
+    line.status === 'ambiguous' ||
+    line.noMatchReason === 'ambiguous-invoice-line'
+  );
 }
 
 /**

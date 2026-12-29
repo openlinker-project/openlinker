@@ -31,14 +31,14 @@ export interface IOrderDestinationRetryService {
    * Retry a failed destination sync.
    *
    * Validates the OrderRecord exists, the destination row exists and is
-   * currently `failed`, claims the slot by flipping it to `pending`,
-   * resolves the source external id, then enqueues a fresh
-   * `marketplace.order.sync` job. On enqueue failure the status is
-   * reverted to `failed` with the original error preserved.
+   * currently `failed` or `skipped_unmapped` (#4455), claims the slot by
+   * flipping it to `pending`, resolves the source external id, then enqueues
+   * a fresh `marketplace.order.sync` job. On enqueue failure the row is
+   * reverted to its original status with the original error preserved.
    *
    * @throws {OrderRecordNotFoundException} if the order does not exist
    * @throws {OrderDestinationNotFoundException} if the destination row is missing
-   * @throws {OrderDestinationNotRetryableException} if status !== 'failed'
+   * @throws {OrderDestinationNotRetryableException} if status is not `failed` or `skipped_unmapped`
    * @throws {MissingSourceExternalIdException} if source identifier mapping is missing
    */
   retry(input: OrderDestinationRetryInput): Promise<OrderDestinationRetryResult>;

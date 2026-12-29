@@ -1,6 +1,6 @@
 # Connecting a Platform
 
-OpenLinker works by connecting to your existing platforms — a **master shop** (PrestaShop or WooCommerce) that is the source of truth for products and inventory, and one or more **marketplace** connections (Allegro) where offers are created and orders are ingested. This section walks you through the full connection flow using PrestaShop and Allegro as worked examples.
+OpenLinker works by connecting to your existing platforms — a **master shop** (PrestaShop, WooCommerce, Shoper or Shopify) that is the source of truth for products and inventory, and one or more **marketplace** connections (Allegro) where offers are created and orders are ingested. This section walks you through the full connection flow using PrestaShop and Allegro as worked examples. Amazon, Shopify and Shoper have their own pages: [Connecting Amazon](./02a-amazon.md), [Connecting Shopify](./02b-shopify.md) and [Connecting Shoper](./02c-shoper.md).
 
 For WooCommerce-specific wizard steps, see the **[WooCommerce Setup Guide](../../libs/integrations/woocommerce/docs/setup-guide.md)**.
 
@@ -88,12 +88,16 @@ If the test fails, check:
 
 ### Connection detail tabs
 
-The connection detail page has four tabs:
+The header shows the platform, the connection name with its status, the shop address and the creation date, with the actions on the same row. Below it are the tabs:
 
-- **Overview** — platform type, adapter key, status chip, and configured capabilities
-- **Health** — per-capability diagnostic checks and recent job activity for this connection
-- **Actions** — Test connection, Edit connection, Configure webhooks, Trigger sync, Disable connection
-- **Config** — current configuration values stored for this connection
+- **Overview** - the connection's roles (what it does for you, in plain words), its details, and who ships its orders
+- **Orders** (when the connection brings in orders) - whether imports are on time, the import figures, failed imports with **Show failed**, and where the import started
+- **Health** - status tiles, a recurring error with what to do about it (the raw platform response is under a disclosure), and the recent jobs
+- **Actions** - Test connection, Configure webhooks, Trigger sync and other platform actions, plus a separate **Pause and archive** card
+- **Config** - the saved configuration as JSON, with **Open settings**
+- **Gifts on documents** (when the connection brings in orders) - how free gifts from this channel show on sales documents
+
+**Edit** in the header opens the connection settings, one card per section, with the save bar below the cards.
 
 <!-- screenshot: PrestaShop connection Health tab showing diagnostic checks and recent jobs -->
 ![PrestaShop connection — Health tab](./images/02-prestashop-diagnostics.png)
@@ -136,6 +140,55 @@ On the Allegro connection detail, click **Test connection**:
 
 The **Connection OK** toast and the displayed response time confirm the Allegro API credentials are valid.
 
+### Step 4 - Product catalogue
+
+An Allegro connection creates offers from the products of a catalogue connection (PrestaShop, WooCommerce, Shoper, Shopify or Subiekt GT). If exactly one catalogue connection is active when you create the Allegro connection, it is linked automatically. Otherwise the connection page says **Offers will fail: no product catalogue**: click **Choose catalogue**, pick the shop and confirm. Until a catalogue is chosen, OpenLinker refuses to create offers for this connection rather than letting each one fail.
+
+---
+
+## Amazon walkthrough
+
+Connecting and configuring Amazon has its own page: [Connecting Amazon](./02a-amazon.md).
+
+---
+
+## Shopify walkthrough
+
+Connecting and configuring Shopify has its own page: [Connecting Shopify](./02b-shopify.md).
+
+---
+
+## Shoper walkthrough
+
+Connecting and configuring Shoper has its own page: [Connecting Shoper](./02c-shoper.md).
+
+---
+
+### Where order sync starts
+
+If the connection reads orders, the wizard asks where to start: **only new orders** (default), **from a date**, or **all orders**. Only the choices the platform supports are shown (Allegro and Erli have no "from a date"; for Amazon "from a date" counts orders updated since that day). Shopify shows orders from the last 60 days unless the app has the `read_all_orders` permission, and Subiekt GT needs an up-to-date bridge. You can change the start later on the connection's **Sync** tab; see [Orders](./06-orders.md#where-order-sync-starts) for details.
+
+---
+
+## OpenLinker OMS (packing in OpenLinker)
+
+The OpenLinker OMS is not an outside platform and needs no credentials. Turn it on when you want to pack orders at the [pack bench](./10-pack-bench.md) instead of in your shop's panel. You need a connected shop or system that supplies both products and stock, and an admin account.
+
+Click **Add connection** and choose **OpenLinker OMS** (or open `/settings/packing`). The setup has 8 steps, and nothing changes in how your orders are handled until the last one:
+
+1. **Your product master** - confirm where your products and stock come from.
+2. **Sales documents** - which connection issues invoices and receipts, and when.
+3. **Add packers** - a login for each person who packs. You can skip this: admins and operators can pack too.
+4. **Shipping** - which carrier ships each delivery method, and whether labels are bought automatically.
+5. **See what changes** - how orders travel once packing is on. Read it before you go on.
+6. **Automations** - a look at the automations you have.
+7. **Who decides what** - which system decides stock, packing and returns.
+8. **Turn it on** - click **Start packing in OpenLinker**.
+
+From then on, new marketplace orders are packed in OpenLinker and are not created in your shop. Only the stock of the sold products goes down there. See [Orders packed in OpenLinker](./06-orders.md#orders-packed-in-openlinker) for what this means for each order.
+
+To go back, open the same page and click **Turn off fulfilment**. New orders go to your shop again. Parcels already at the pack bench stay there, so finish packing them there.
+
 ---
 
 ## Multiple connections
@@ -158,17 +211,20 @@ Beyond the PrestaShop/Allegro worked example above:
 | **PrestaShop** | `prestashop.webservice.v1` | ProductMaster, InventoryMaster, OrderSource, OrderProcessorManager, ProductPublisher, CategoryProvisioner | Worked example above |
 | **Allegro** | `allegro.publicapi.v1` | OrderSource, OfferManager, ShippingProviderManager, CategoryBrowser, EanCategoryMatcher, OfferCreator, OfferEventReader | Worked example above |
 | **WooCommerce** | `woocommerce.restapi.v3` | ProductMaster, InventoryMaster, OrderProcessorManager, OrderSource, ProductPublisher, CategoryProvisioner, OfferManager | See the **[WooCommerce Setup Guide](../../libs/integrations/woocommerce/docs/setup-guide.md)** |
+| **Shoper** | `shoper.restapi.v1` | ProductMaster, InventoryMaster, ProductPublisher, CategoryProvisioner, OrderProcessorManager, OrderSource, ShopCategoryBrowser, ShopAttributeReader, ShopProductStatusReader | Polish SaaS shop platform. Only ProductMaster and InventoryMaster are enabled by default; enable the rest on the connection when Shoper should also receive orders, send its own orders or take published products. Every connection to one shop shares that shop's request budget. No invoices: the Shoper API has none. See **[Connecting Shoper](./02c-shoper.md)** |
+| **Shopify** | `shopify.admin.v1` | ProductMaster, InventoryMaster, OrderSource, OrderProcessorManager, ProductPublisher, CategoryProvisioner, OfferManager | Admin GraphQL API. ProductMaster and InventoryMaster are enabled by default; publishing needs a separate connection. See **[Connecting Shopify](./02b-shopify.md)** |
 | **Erli** | `erli.shopapi.v1` | OfferManager, OrderSource, OfferCreator | Reconciliation-first marketplace adapter; reuses an existing PrestaShop → Allegro category/attribute mapping rather than requiring a separate one (borrowed-taxonomy model). Static API-key auth — no OAuth step. |
 | **InPost** | `inpost.shipx.v1` | ShippingProviderManager | Generates shipment labels and paczkomat (parcel-locker) tracking, surfaced in the order's [Shipment panel](./06-orders.md#shipment-panel) |
 | **DPD Polska** | `dpd.polska.rest.v1` | ShippingProviderManager | Same shipment-panel integration point as InPost |
 | **KSeF** | `ksef.publicapi.v2` | Invoicing | Polish national e-invoicing; see [Invoices](./04-invoices.md) |
-| **Subiekt** (nexo, Sfera bridge) | `subiekt.invoicing.v1` | Invoicing | Alternative invoicing provider; see [Invoices](./04-invoices.md) |
+| **Subiekt GT** (Sfera GT bridge) | `subiekt.gt.v1` | Invoicing, ProductMaster, InventoryMaster, OrderSource, OrderProcessorManager | InsERT GT, reached through COM automation. Serves the catalogue, stock and orders as well as invoices; see the **[Subiekt GT setup guide](../../libs/integrations/subiekt/docs/setup-guide.md)** |
+| **Subiekt nexo** (Sfera bridge) | `subiekt.nexo.v1` | Invoicing | A **different** InsERT product on a **different** bridge — not a variant of Subiekt GT. Invoicing only; see the **[Subiekt nexo setup guide](../../libs/integrations/subiekt-nexo/docs/setup-guide.md)** |
 | **inFakt** | `infakt.accounting.v1` | Invoicing | Alternative invoicing provider; see [Invoices](./04-invoices.md) |
-| **eparagony.pl** | `eparagony.documents.v3` | Fiscalization | Registers Polish fiscal e-receipts with your own fiscal printer; see [Fiscal receipts](./04a-fiscal-receipts.md) |
+| **eparagony.pl** | `eparagony.documents.v3` | Fiscalization, Invoicing | Registers Polish fiscal e-receipts with your own fiscal printer; see [Fiscal receipts](./04a-fiscal-receipts.md). Since #3192 the same connection can also issue invoices (the vendor relays them to KSeF); the invoice lane is enabled separately |
 
 ### Invoicing providers
 
-To issue invoices for orders, add a connection to any one of the **Invoicing**-role adapters above (KSeF, Subiekt, or inFakt) the same way you'd add a shop or marketplace connection: **New connection** → pick the provider → fill in its credentials form → **Test connection**. KSeF in particular requires a Polish NIP and a KSeF authorization token generated from the taxpayer's own KSeF portal — see the [KSeF setup guide](../../libs/integrations/ksef/docs/setup-guide.md) for the full flow and current limitations.
+To issue invoices for orders, add a connection to any one of the **Invoicing**-role adapters above (KSeF, Subiekt GT, Subiekt nexo, inFakt, or eparagony.pl) the same way you'd add a shop or marketplace connection: **New connection** → pick the provider → fill in its credentials form → **Test connection**. KSeF in particular requires a Polish NIP and a KSeF authorization token generated from the taxpayer's own KSeF portal — see the [KSeF setup guide](../../libs/integrations/ksef/docs/setup-guide.md) for the full flow and current limitations.
 
 Once the connection is `active` and has `Invoicing` in its enabled capabilities, the **Invoice** panel appears on every order's detail page. See [Invoices](./04-invoices.md) for the full walkthrough.
 

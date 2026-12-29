@@ -71,6 +71,7 @@ export class SalesDocumentMarketsController {
     private readonly rules: ISalesDocumentRulesService,
   ) {}
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('markets/detected')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -97,6 +98,7 @@ export class SalesDocumentMarketsController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('markets')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -118,6 +120,7 @@ export class SalesDocumentMarketsController {
     ]);
 
     const orderCountByCountry = new Map(discovery.markets.map((m) => [m.country, m.orderCount] as const));
+    const waitingCountByCountry = new Map(discovery.markets.map((m) => [m.country, m.waitingCount] as const));
     const configuredByCountry = new Map(configured.map((c) => [c.country, c] as const));
 
     // `★ Rest of world` appears as its own row only when it is itself
@@ -137,11 +140,14 @@ export class SalesDocumentMarketsController {
       const row = new SalesDocumentMarketRowDto();
       row.country = country;
       row.orderCount = orderCountByCountry.get(country) ?? null;
+      // A configured-only market has no orders in the window, so none waiting.
+      row.waitingCount = waitingCountByCountry.get(country) ?? 0;
       row.hasTemplate = hasSalesDocumentStarterTemplate(country);
       row.ruleCount = summary?.ruleCount ?? 0;
       row.invoiceDefaultConnectionId = summary?.invoiceDefaultConnectionId ?? null;
       row.receiptDefaultConnectionId = summary?.receiptDefaultConnectionId ?? null;
       row.acknowledgedNoDocumentAt = summary?.acknowledgedNoDocumentAt ?? null;
+      row.lastRowMode = summary?.lastRowMode ?? 'inherit';
       // An acknowledged market is never reported as unresolved (#2531) -
       // acknowledgment and configuration are mutually exclusive by
       // construction, so the evaluator's real answer here would always be

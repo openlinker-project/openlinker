@@ -9,7 +9,7 @@
  *
  * @module apps/api/src/orders/http/dto
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { OrderSummary } from '@openlinker/core/orders';
 
 export class OrderSummaryProjectionDto {
@@ -32,6 +32,18 @@ export class OrderSummaryProjectionDto {
   })
   firstItemImageUrl!: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    description: "The first line item's catalogue variant, for its picture when the snapshot has none; absent when unknown.",
+  })
+  firstItemVariantId?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: "The first line item's catalogue product, for its picture when the snapshot has none; absent when unknown.",
+  })
+  firstItemProductId?: string;
+
   @ApiProperty({
     description: "The order's full item count (not the number of items projected here).",
   })
@@ -42,6 +54,9 @@ export class OrderSummaryProjectionDto {
     dto.orderNumber = summary.orderNumber;
     dto.firstItemName = summary.firstItemName;
     dto.firstItemImageUrl = summary.firstItemImageUrl;
+    // Sent only when known, so a row without them keeps the #1995 shape.
+    if (summary.firstItemVariantId) dto.firstItemVariantId = summary.firstItemVariantId;
+    if (summary.firstItemProductId) dto.firstItemProductId = summary.firstItemProductId;
     dto.itemCount = summary.itemCount;
     return dto;
   }

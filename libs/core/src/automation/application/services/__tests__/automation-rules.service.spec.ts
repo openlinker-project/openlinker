@@ -94,6 +94,7 @@ describe('AutomationRulesService', () => {
     repository = {
       findById: jest.fn(),
       findByTrigger: jest.fn(),
+      findAll: jest.fn(),
       findActiveByTrigger: jest.fn(),
       findByTriggerAndDefinitionHash: jest.fn().mockResolvedValue([]),
       countRulesByTrigger: jest.fn(),
@@ -412,6 +413,15 @@ describe('AutomationRulesService', () => {
       repository.findById.mockResolvedValue(rule({ moneyAckByUserId: 'user-7' }));
       await service.setMoneyAck('rule-1', null);
       expect(repository.setMoneyAck).toHaveBeenCalledWith('rule-1', null, null);
+    });
+  });
+
+  describe('listRules (#4419)', () => {
+    it('should read every rule through the repository in one call', async () => {
+      const all = [rule(), rule()];
+      repository.findAll.mockResolvedValue(all);
+      await expect(service.listRules()).resolves.toBe(all);
+      expect(repository.findAll).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -17,18 +17,16 @@
  * @module apps/api/src/integrations/application/services
  * @implements {IOAuthConnectionService}
  */
-import {
-  Injectable,
-  BadRequestException,
-  InternalServerErrorException,
-  Inject,
-} from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { randomUUID, randomBytes } from 'crypto';
 import { RedisClientType } from 'redis';
 import type { Connection, ConnectionConfig } from '@openlinker/core/identifier-mapping';
+import type { CoreCapability } from '@openlinker/core/integrations';
 import {
   CREDENTIALS_SERVICE_TOKEN,
+  CredentialNotFoundException,
+  CredentialUnreadableException,
   ICredentialsService,
   INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
   OAuthCompletionRegistryService,
@@ -39,6 +37,8 @@ import type {
   OAuthCredentialBlob,
   OAuthAccountIdentity,
 } from '@openlinker/core/integrations';
+import { codedHttpError } from '../../../common/errors/coded-http.exception';
+import { internalServerError } from '../../integrations-errors';
 import { ConnectionService } from './connection.service';
 import type { IOAuthConnectionService } from '../interfaces/oauth-connection.service.interface';
 import type {
@@ -70,17 +70,20 @@ export class OAuthConnectionService implements IOAuthConnectionService {
     input: GenerateAuthorizationUrlInput
   ): Promise<OAuthAuthorizationResponse> {
     const adapter = this.resolveAdapter(input.adapterKey);
+    const { clientId, clientSecret, initialConfig } = await this.resolveAppCredentials(input);
     const state = input.state || randomBytes(32).toString('hex');
 
     const stateData: OAuthStateData = {
       adapterKey: input.adapterKey,
       platformType: input.platformType,
-      clientId: input.clientId,
-      clientSecret: input.clientSecret, // held transiently; folded into the persisted blob
+      clientId,
+      clientSecret, // held transiently; folded into the persisted blob
       redirectUri: input.redirectUri,
       connectionName: input.connectionName,
       connectionId: input.connectionId,
-      initialConfig: input.initialConfig,
+      initialConfig,
+      orderSyncStart: input.orderSyncStart,
+      enabledCapabilities: input.enabledCapabilities,
     };
     await this.redisClient.setEx(
       `${this.STATE_KEY_PREFIX}${state}`,
@@ -89,10 +92,10 @@ export class OAuthConnectionService implements IOAuthConnectionService {
     );
 
     const authorizationUrl = adapter.buildAuthorizationUrl({
-      clientId: input.clientId,
+      clientId,
       redirectUri: input.redirectUri,
       state,
-      config: input.initialConfig,
+      config: initialConfig,
     });
 
     this.logger.debug(
@@ -143,13 +146,19 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       });
     } catch (error) {
       if (error instanceof OAuthCodeExchangeException) {
-        throw new BadRequestException(error.message);
+        throw codedHttpError(HttpStatus.BAD_REQUEST, 'OAUTH_CODE_EXCHANGE_REJECTED', error.message, {
+          platformType: stateData.platformType,
+        });
       }
       this.logger.error(
         `Error exchanging code for token (adapterKey: ${stateData.adapterKey}): ${(error as Error).message}`,
         error instanceof Error ? error.stack : undefined
       );
-      throw new InternalServerErrorException('Failed to exchange authorization code for token');
+      throw internalServerError(
+        'OAUTH_CODE_EXCHANGE_FAILED',
+        'Failed to exchange authorization code for token',
+        { platformType: stateData.platformType }
+      );
     }
 
     // 2. Verify the account identity up front (shared by create + re-auth), so
@@ -167,7 +176,11 @@ export class OAuthConnectionService implements IOAuthConnectionService {
         `Failed to verify account identity: ${(error as Error).message}`,
         error instanceof Error ? error.stack : undefined
       );
-      throw new InternalServerErrorException('Failed to verify account identity');
+      throw internalServerError(
+        'OAUTH_ACCOUNT_IDENTITY_FAILED',
+        'Failed to verify account identity',
+        { platformType: stateData.platformType }
+      );
     }
 
     // 3. Re-auth-in-place (#819) when state carries an existing connectionId;
@@ -215,6 +228,95 @@ export class OAuthConnectionService implements IOAuthConnectionService {
   }
 
   /**
+   * The app credentials and config the flow runs with (#4568).
+   *
+   * A new connection must bring both credentials. A re-authentication may bring
+   * none: the pair stored on the connection is reused, so a routine token
+   * expiry asks the operator to log in and nothing else. Its stored config sits
+   * under the caller's seed for the same reason: without it a production
+   * connection would be sent to the sandbox login. Nothing here is persisted;
+   * the re-auth path still rotates only credentials (#3911).
+   */
+  private async resolveAppCredentials(input: GenerateAuthorizationUrlInput): Promise<{
+    clientId: string;
+    clientSecret: string;
+    initialConfig: Record<string, unknown> | undefined;
+  }> {
+    const supplied = Boolean(input.clientId) || Boolean(input.clientSecret);
+    if (supplied && !(input.clientId && input.clientSecret)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'clientId and clientSecret must be supplied together'
+      );
+    }
+
+    if (!input.connectionId) {
+      if (!input.clientId || !input.clientSecret) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'VALIDATION_FAILED',
+          'clientId and clientSecret are required to create a connection'
+        );
+      }
+      return { clientId: input.clientId, clientSecret: input.clientSecret, initialConfig: input.initialConfig };
+    }
+
+    const existing = await this.connectionService.get(input.connectionId);
+    if (existing.platformType !== input.platformType) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'OAUTH_CONNECTION_PLATFORM_MISMATCH',
+        `Connection ${input.connectionId} is not a ${input.platformType} connection (platformType: ${existing.platformType})`,
+        {
+          connectionId: input.connectionId,
+          expectedPlatformType: input.platformType,
+          platformType: existing.platformType,
+        }
+      );
+    }
+    const initialConfig = {
+      ...((existing.config as Record<string, unknown> | undefined) ?? {}),
+      ...(input.initialConfig ?? {}),
+    };
+    if (input.clientId && input.clientSecret) {
+      return { clientId: input.clientId, clientSecret: input.clientSecret, initialConfig };
+    }
+
+    const stored = await this.readStoredAppCredentials(existing);
+    if (!stored) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'REAUTH_APP_CREDENTIALS_MISSING',
+        `Connection ${input.connectionId} has no stored app credentials; supply clientId and clientSecret`,
+        { connectionId: input.connectionId }
+      );
+    }
+    return { ...stored, initialConfig };
+  }
+
+  /** The stored pair, or null when there is none to reuse (a legacy row, a missing or unreadable credential). */
+  private async readStoredAppCredentials(
+    connection: Connection
+  ): Promise<{ clientId: string; clientSecret: string } | null> {
+    if (!connection.credentialsRef.startsWith('db:')) return null;
+    try {
+      const stored = await this.credentials.getByRef(connection.credentialsRef.slice('db:'.length));
+      const { clientId, clientSecret } = stored.credentialsJson;
+      return typeof clientId === 'string' && clientId && typeof clientSecret === 'string' && clientSecret
+        ? { clientId, clientSecret }
+        : null;
+    } catch (error) {
+      // Only a missing or undecryptable row means "ask for them again"; anything else is a server fault.
+      if (!(error instanceof CredentialNotFoundException || error instanceof CredentialUnreadableException)) {
+        throw error;
+      }
+      this.logger.warn(`Stored app credentials unreadable for connection ${connection.id}: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
    * Resolve the per-platform OAuth-completion adapter. A missing registration
    * is a server-side wiring fault (the platform plugin isn't loaded), so it
    * surfaces as 500.
@@ -223,8 +325,10 @@ export class OAuthConnectionService implements IOAuthConnectionService {
     const adapter = this.oauthCompletionRegistry.get(adapterKey);
     if (!adapter) {
       this.logger.error(`No OAuth-completion adapter registered for adapterKey: ${adapterKey}`);
-      throw new InternalServerErrorException(
-        `No OAuth-completion adapter registered for ${adapterKey}`
+      throw internalServerError(
+        'OAUTH_ADAPTER_NOT_REGISTERED',
+        `No OAuth-completion adapter registered for ${adapterKey}`,
+        { adapterKey }
       );
     }
     return adapter;
@@ -252,7 +356,8 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       this.logger.log(`Credentials stored in database: ${credentialRef}`);
     } catch (error) {
       this.logger.error(`Failed to store credentials: ${(error as Error).message}`, error);
-      throw new InternalServerErrorException(
+      throw internalServerError(
+        'CREDENTIALS_STORE_FAILED',
         `Failed to store credentials: ${error instanceof Error ? error.message : String(error)}`
       );
     }
@@ -268,6 +373,10 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       config: config as ConnectionConfig,
       credentialsRef: `db:${credentialRef}`, // db: prefix selects the database credentials backend
       adapterKey: stateData.adapterKey,
+      ...(stateData.orderSyncStart ? { orderSyncStart: stateData.orderSyncStart } : {}),
+      ...(stateData.enabledCapabilities
+        ? { enabledCapabilities: stateData.enabledCapabilities as CoreCapability[] }
+        : {}),
     });
 
     this.logger.log(
@@ -293,8 +402,15 @@ export class OAuthConnectionService implements IOAuthConnectionService {
 
     const existing = await this.connectionService.get(connectionId);
     if (existing.platformType !== stateData.platformType) {
-      throw new BadRequestException(
-        `Connection ${connectionId} is not a ${stateData.platformType} connection (platformType: ${existing.platformType})`
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'OAUTH_CONNECTION_PLATFORM_MISMATCH',
+        `Connection ${connectionId} is not a ${stateData.platformType} connection (platformType: ${existing.platformType})`,
+        {
+          connectionId,
+          expectedPlatformType: stateData.platformType,
+          platformType: existing.platformType,
+        }
       );
     }
 

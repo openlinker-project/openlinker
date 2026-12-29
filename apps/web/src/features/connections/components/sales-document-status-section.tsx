@@ -3,7 +3,7 @@
  *
  * READ-ONLY summary of this connection's sales-document routing config
  * (`config.salesDocument.documentKind` / `config.invoicing.isPrimary`) plus a
- * link to the single editable surface — Settings → Sales documents.
+ * link to the single editable surface - Settings -> Sales documents routing.
  *
  * Renamed and demoted from `InvoicingPrimarySection` (#2047), which rendered
  * an editable "Auto-issue invoices on this connection" checkbox. That shape
@@ -19,11 +19,11 @@
  *
  * @module features/connections/components
  */
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Link } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import type { Connection } from '../api/connections.types';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, KeyValueList, StatusBadge } from '@openlinker/ui';
 
 export interface SalesDocumentStatusSectionProps {
   connection: Connection;
@@ -40,12 +40,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-type DocumentKind = 'invoice' | 'fiscal-receipt';
+type DocumentKind = 'invoice' | 'fiscal-receipt' | 'both';
 
 function readDocumentKind(config: Record<string, unknown>): DocumentKind | null {
   const salesDocument = isRecord(config.salesDocument) ? config.salesDocument : {};
   const raw = salesDocument.documentKind;
-  return raw === 'invoice' || raw === 'fiscal-receipt' ? raw : null;
+  return raw === 'invoice' || raw === 'fiscal-receipt' || raw === 'both' ? raw : null;
 }
 
 function readIsPrimary(config: Record<string, unknown>): boolean {
@@ -60,15 +60,12 @@ function isSalesDocumentCandidate(connection: Connection): boolean {
   );
 }
 
-const ISSUES_LABEL: Record<DocumentKind, string> = {
-  invoice: 'Invoice',
-  'fiscal-receipt': 'Fiscal receipt',
-};
 
 export function SalesDocumentStatusSection({
   connection,
   allConnections,
 }: SalesDocumentStatusSectionProps): ReactElement {
+  const copy = useMessages('connections').salesDocumentStatusSection;
   const documentKind = readDocumentKind(connection.config);
   const isPrimary = readIsPrimary(connection.config);
 
@@ -83,30 +80,37 @@ export function SalesDocumentStatusSection({
 
   return (
     <section className="rate-limit-section">
-      <h3 className="rate-limit-section__title">Sales document</h3>
+      <h3 className="rate-limit-section__title">{copy.title}</h3>
       <KeyValueList
         items={[
           {
             id: 'issues',
-            label: 'Issues',
-            value: documentKind ? ISSUES_LABEL[documentKind] : 'Nothing',
+            label: copy.issues,
+            value: documentKind ? copy.issuesLabels[documentKind] : copy.nothing,
           },
           {
             id: 'status',
-            label: 'Status',
+            label: copy.status,
             value: isPrimary ? (
               <StatusBadge tone="success" withDot>
-                Primary
+                {copy.primary}
               </StatusBadge>
             ) : (
-              <StatusBadge tone="neutral">Not primary</StatusBadge>
+              <StatusBadge tone="neutral">{copy.notPrimary}</StatusBadge>
             ),
           },
         ]}
       />
+      {documentKind === 'both' ? (
+        <Alert tone="warning" data-testid="sales-document-dual-role-warning">
+          {copy.dualRoleWarning}
+        </Alert>
+      ) : null}
       <p className="rate-limit-section__help">
-        Read-only. <Link to="/settings/sales-documents">Manage in Settings → Sales documents</Link>
-        {otherPrimary ? ` ${otherPrimary.name} is already primary.` : ''}
+        {renderRich(copy.readOnly, {
+          link: (text) => <Link to="/settings/sales-documents">{text}</Link>,
+        })}
+        {otherPrimary ? ' ' + interpolate(copy.otherPrimary, { name: otherPrimary.name }) : ''}
       </p>
     </section>
   );

@@ -56,6 +56,15 @@ import {
   RESERVATION_SHORTFALL_SERVICE_TOKEN,
   type IReservationShortfallService,
 } from '@openlinker/core/inventory';
+import {
+  AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN,
+  type IAutomationTriggerEmissionService,
+} from '@openlinker/core/automation';
+import {
+  ORDER_RECORD_SERVICE_TOKEN,
+  buildOrderAutomationFacts,
+  type IOrderRecordService,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 import { resolveSweepBudget, resolveSweepLockTtlMs } from '../bounded-sweep';
 
@@ -96,8 +105,41 @@ export class ReservationShortfallHandler implements SyncJobHandler {
     // upsert, which is exactly what a scan offset wants.
     @Inject(SYNC_CURSORS_SERVICE_TOKEN)
     private readonly cursors: ISyncCursorsService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    // The T8 emission is composed HERE, not in `inventory` (#4415): `inventory`
+    // imports no `automation`, and this worker handler may inject both freely.
+    @Inject(AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN)
+    private readonly automationEmission: IAutomationTriggerEmissionService,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN)
+    private readonly orderRecords: IOrderRecordService
   ) {}
+
+  /**
+   * Fire T8 once per NEW episode, best-effort (#4415). A re-observed episode keeps
+   * its id and is not in the list, so it never re-emits. A failure is logged and
+   * swallowed: the episode is already durable, and an automation that cannot run
+   * must not fail the pass that detected the shortage.
+   */
+  private async emitOpenedEpisodes(
+    episodes: readonly { orderRecordId: string; openedAt: Date }[]
+  ): Promise<void> {
+    for (const episode of episodes) {
+      try {
+        const record = await this.orderRecords.getOrderRecord(episode.orderRecordId);
+        if (record === null) continue;
+        await this.automationEmission.emit({
+          trigger: 'inventory.reservation_shortfall',
+          facts: buildOrderAutomationFacts(record, episode.openedAt),
+          now: episode.openedAt,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Automation emission failed for inventory.reservation_shortfall on ` +
+            `${episode.orderRecordId}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+  }
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
     const scopeId = job.connectionId;
@@ -166,6 +208,8 @@ export class ReservationShortfallHandler implements SyncJobHandler {
             `reservation ledger disagree. The ledger is authoritative; investigate.`
         );
       }
+
+      await this.emitOpenedEpisodes(result.openedEpisodes);
 
       // Cursors are written only after a successful run. A failure leaves both
       // where they were, so the same page is re-read rather than skipped — and

@@ -9,6 +9,7 @@
  * @module pages/dev-ui/sections
  */
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import { useMessages } from '../../../shared/i18n';
 
 interface SwatchProps {
   token: string;
@@ -91,11 +92,9 @@ const SPACING_TOKENS: { name: string; value: string; width: string }[] = [
 ];
 
 const RADII_TOKENS: { name: string; value: string; rounded: string }[] = [
-  { name: '--radius-xs', value: '4px',  rounded: '4px'  },
-  { name: '--radius-sm', value: '6px',  rounded: '6px'  },
-  { name: '--radius-md', value: '8px',  rounded: '8px'  },
-  { name: '--radius-lg', value: '10px', rounded: '10px' },
-  { name: '--radius-xl', value: '14px', rounded: '14px' },
+  { name: '--radius-inner', value: '4px',  rounded: '4px'  },
+  { name: '--radius-control', value: '6px',  rounded: '6px'  },
+  { name: '--radius-surface', value: '10px', rounded: '10px' },
   { name: '--radius-pill', value: '9999px', rounded: '9999px' },
 ];
 
@@ -110,11 +109,12 @@ const SHADOW_TOKENS: { name: string }[] = [
 ];
 
 export function BrandbookSection(): ReactElement {
+  const copy = useMessages('dev-ui').brandbookSection;
   return (
     <div className="ds-stack" style={{ gap: 'var(--space-6)' }}>
       <DsSection
         title="Identity"
-        subtitle="OpenLinker is an operator cockpit for multi-channel commerce. The visual identity favours information density and signal clarity — a serious instrument, not a generic admin."
+        subtitle={copy.identitySubtitle}
       >
         <div className="ds-row" style={{ gap: 'var(--space-5)' }}>
           <div className="ds-brand-mark" aria-hidden="true" />

@@ -66,6 +66,12 @@ const OFFLINE_RESUBMIT_DEFAULT_LIMIT = 100;
 const PENDING_RECOVERY_DEFAULT_LIMIT = 100;
 
 /**
+ * Default page size for the in-doubt fiscal registration reconcile fan-out. The
+ * worker handler clamps a payload-supplied `limit` to its own MAX_LIMIT.
+ */
+const FISCAL_RECONCILE_DEFAULT_LIMIT = 50;
+
+/**
  * Default page size for the stale-offer-pause reconcile sweep (#1689). Bounds
  * the per-connection, per-tick query on `OfferMappingRepositoryPort.findStaleMappedVariants`.
  */
@@ -118,7 +124,7 @@ const ORDERS_TAX_RATE_BACKFILL_DEFAULT_LIMIT = 100;
  * turns one descriptor into a `SchedulerTaskConfig` so the `connectionFilter`,
  * idempotency-key, and payload shapes are defined ONCE (#1206 cleanup).
  */
-interface CoreCapabilityTaskDescriptor {
+export interface CoreCapabilityTaskDescriptor {
   /** Stable task id / cron-registry key. */
   readonly taskId: string;
   /** Sync job type enqueued per matching connection. */
@@ -169,7 +175,7 @@ interface CoreCapabilityTaskDescriptor {
  * byte-for-byte the same as the former `register*Task` methods — same taskIds,
  * jobTypes, capabilities, env vars, default crons, key namespaces, and payloads.
  */
-const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
+export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
   {
     // Automation v1's only time-based mode (#2360). Spec §5.2: every 15 minutes.
     // The cron is the TICK, not the cycle — a connection with many candidates
@@ -190,6 +196,19 @@ const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     defaultCron: '*/15 * * * *',
     idempotencyKey: (connectionId, timestamp) =>
       `automation:${connectionId}:deadlineSweep:${timestamp}`,
+  },
+  {
+    // Buyer messages (#3608): one bounded sweep of recently changed threads per
+    // OrderSource connection. A connection whose adapter reads no threads
+    // resolves to a no-op in the handler, so the task needs no per-platform gate.
+    taskId: 'buyer-messages-poll',
+    jobType: 'marketplace.buyerMessages.poll',
+    capability: 'OrderSource',
+    enabledEnvVar: 'OL_BUYER_MESSAGES_POLL_ENABLED',
+    cronEnvVar: 'OL_BUYER_MESSAGES_POLL_CRON',
+    defaultCron: '*/5 * * * *',
+    idempotencyKey: (connectionId, timestamp) => `buyerMessages:poll:${connectionId}:${timestamp}`,
+    extraPayload: { schemaVersion: 1 },
   },
   {
     taskId: 'master-inventory-sync',
@@ -337,6 +356,20 @@ const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     extraPayload: { limit: PENDING_RECOVERY_DEFAULT_LIMIT },
   },
   {
+    // Re-checks in-doubt fiscal receipts with the provider (the operator's own
+    // reconcile, never a resend - ADR-042 decision 7), for records younger than
+    // `OL_FISCAL_RECONCILE_MAX_AGE_MS` (default 2 h). Default ON: it only reads.
+    taskId: 'fiscal-registration-reconcile',
+    jobType: 'fiscalization.registration.reconcile',
+    capability: 'Fiscalization',
+    enabledEnvVar: 'OL_FISCAL_RECONCILE_ENABLED',
+    cronEnvVar: 'OL_FISCAL_RECONCILE_CRON',
+    defaultCron: '*/15 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `fiscalization:${connectionId}:registration:reconcile:${timestamp}`,
+    extraPayload: { limit: FISCAL_RECONCILE_DEFAULT_LIMIT },
+  },
+  {
     taskId: 'stale-offer-pause-sweep',
     jobType: 'marketplace.offer.pauseStaleSweep',
     capability: 'OfferManager',
@@ -349,6 +382,22 @@ const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     defaultCron: '17 * * * *',
     idempotencyKey: (connectionId, timestamp) =>
       `marketplace:${connectionId}:offer:pauseStaleSweep:${timestamp}`,
+    extraPayload: { limit: STALE_OFFER_PAUSE_DEFAULT_LIMIT },
+  },
+  {
+    // #3962: the same sweep for shop connections. Most of them are
+    // publish-only (no `OfferManager`), so the task above never reached them
+    // and a deleted product kept selling there. Same job type and handler; a
+    // shop that also writes stock is swept by both, which is harmless because
+    // every write and hold is idempotent.
+    taskId: 'stale-shop-product-pause-sweep',
+    jobType: 'marketplace.offer.pauseStaleSweep',
+    capability: 'ProductPublisher',
+    enabledEnvVar: 'OL_STALE_OFFER_PAUSE_ENABLED',
+    cronEnvVar: 'OL_STALE_OFFER_PAUSE_CRON',
+    defaultCron: '17 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `shop:${connectionId}:product:pauseStaleSweep:${timestamp}`,
     extraPayload: { limit: STALE_OFFER_PAUSE_DEFAULT_LIMIT },
   },
   {
@@ -492,7 +541,13 @@ export class SchedulerService implements OnModuleDestroy {
       // capability and no connection at all.
       this.registerInventoryProvenanceBackfillTask();
       this.registerReservationSweepTasks();
+      this.registerFulfillmentTimeoutSweepTask();
+      this.registerFulfillmentRelaySweepTask();
+      this.registerFulfillmentRerouteSweepTask();
+      this.registerFulfillmentRoutingReapSweepTask();
+      this.registerSaleDecrementReconcileSweepTask();
       this.registerOrderHoldReconcileTask();
+      this.registerSalesDocumentBatchTickTask();
 
       // Drain plugin-contributed tasks — populated at `onModuleInit`, complete
       // by the time any post-bootstrap start() runs.
@@ -1055,6 +1110,226 @@ export class SchedulerService implements OnModuleDestroy {
       generatePayload: () => ({ schemaVersion: 1 }),
       generateIdempotencyKey: (_connection, timestamp) =>
         `inventory:reservations:shortfall:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register ADR-054's timeout-as-rejection sweep (#2712).
+   *
+   * Its own method rather than a line inside `registerReservationSweepTasks`,
+   * for that method's own stated reason: coupling a task's REGISTRATION to a
+   * foreign concern's flag is how switching one thing off silently switches
+   * another off. Each sweep's own `enabledEnvVar` is honoured per tick.
+   *
+   * Global scope under the nil-UUID system connection id, like the reservation
+   * sweeps and for the same kind of reason: `IDX_fulfillment_works_request_status`
+   * carries no connection axis, and a dispatch nobody answered is stalled
+   * whoever holds it.
+   *
+   * **Default ON**, and safe to be. It makes no platform call and writes only
+   * OL-owned rows; and it is INERT on every install that has not opted into
+   * fulfilment routing, because routing is opt-in and an OMS connection is never
+   * seeded (ADR-055), so `fulfillment_works` is empty and the frontier returns
+   * nothing. What it replaces is a silent stall; what it creates is a visible,
+   * actionable state.
+   *
+   * Hourly, offset from the reservation expiry sweep's `15 * * * *` so two
+   * system-scoped `bulk` passes do not contend for the same lane slot on the
+   * same minute. The cadence is the TICK, not a cycle: this pass has no cursor,
+   * so each tick simply takes the oldest page of whatever is still stalled.
+   */
+  /**
+   * Register the batch-issuing tick (#3583).
+   *
+   * Global scope under the nil-UUID system connection: the tick reads every
+   * batched connection's schedule from config and enqueues one
+   * `salesDocument.batch.run` per due slot, each under the batching
+   * connection's own id. Every 5 minutes, which is the precision contract
+   * ("18:00" runs between 18:00 and 18:05).
+   *
+   * **Default ON**, and safe to be: it makes no platform call and enqueues
+   * nothing unless a connection sets a kind to `batched` and gives it a
+   * schedule. The per-tick key is the timestamp; the at-most-once-per-slot
+   * guarantee lives on the run job's slot-derived key, not here.
+   */
+  private registerSalesDocumentBatchTickTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'sales-document-batch-tick',
+      jobType: 'salesDocument.batch.tick',
+      cronExpression: '*/5 * * * *',
+      enabledEnvVar: 'OL_SALES_DOCUMENT_BATCH_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `salesDocument:batch:tick:${timestamp}`,
+    });
+  }
+
+  private registerFulfillmentTimeoutSweepTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'fulfillment-timeout-sweep',
+      jobType: 'fulfillment.work.timeoutSweep',
+      cronExpression: '35 * * * *',
+      enabledEnvVar: 'OL_FULFILLMENT_TIMEOUT_SWEEP_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `fulfillment:work:timeout-sweep:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register the dispatch-relay reconcile sweep (#2728).
+   *
+   * Its own method beside the timeout sweep's, for that method's own stated
+   * reason: coupling a task's REGISTRATION to a foreign concern's flag is how
+   * switching one thing off silently switches another off.
+   *
+   * Global scope under the nil-UUID system connection id. The frontier joins
+   * `fulfillment_progress_claims` and carries no connection axis, and a work whose
+   * source was never told it shipped is unrelayed whoever holds it.
+   *
+   * **Default ON**, and safe to be. It writes no OL row of its own; what it does is
+   * re-enter a relay OL already decided to send, through the SAME
+   * `claimDispatchRelay` an ordinary progress event would take, so the worst a
+   * spurious run can do is answer `already-relayed`. No longer inert since #3525:
+   * `IFulfillmentProgressService.record` now has a production caller
+   * (`FulfillmentParcelClosureNotifierService`, fired when an OL-executed parcel
+   * closes at the bench or through the desktop worklist), so a `shipped` progress
+   * claim IS created and this frontier can find real candidates once a dispatch
+   * relay fails transiently. What it replaces is a marketplace that silently never
+   * learns an order shipped.
+   *
+   * Hourly at `50 * * * *`, offset from the timeout sweep's `35` for that task's own
+   * reason — both are system-scoped `bulk` passes and would otherwise contend for
+   * the same per-scope lane slot on the same minute. The cadence is the TICK, not a
+   * cycle: this pass has no cursor, so each tick takes the oldest page of whatever
+   * is still unrelayed.
+   */
+  private registerFulfillmentRelaySweepTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'fulfillment-relay-sweep',
+      jobType: 'fulfillment.work.relaySweep',
+      cronExpression: '50 * * * *',
+      enabledEnvVar: 'OL_FULFILLMENT_RELAY_SWEEP_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `fulfillment:work:relay-sweep:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register the reroute sweep (#3485, epic #3460).
+   *
+   * Its own method beside its two fulfilment-sweep siblings, for their stated
+   * reason: coupling a task's REGISTRATION to a foreign concern's flag is how
+   * switching one thing off silently switches another off.
+   *
+   * With the OMS on, an order the router refused (a line out of stock) or failed
+   * to route is HELD in OpenLinker instead of being created in every product
+   * master. Nothing about the order changes when stock arrives, so without this
+   * pass it would stay held for ever. Global scope under the nil-UUID system
+   * connection id; the route children it enqueues carry the selected router's
+   * connection.
+   *
+   * **Default ON**, and safe to be: it makes no platform call (the route children
+   * call the OL router, which reads OpenLinker's own tables), and it is INERT on
+   * every install that has not opted into routing — no order carries a reroutable
+   * block there, and with no router selected the pass enqueues nothing.
+   *
+   * Every 15 minutes rather than hourly: this is the path by which an order gets
+   * back to the pack bench once stock arrives, so its delay is a customer's
+   * delay. Minutes 7/22/37/52 avoid every other system-scoped sweep (the
+   * every-10 and every-20-minute ones, and minutes 15, 35 and 50).
+   */
+  private registerFulfillmentRerouteSweepTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'fulfillment-reroute-sweep',
+      jobType: 'fulfillment.work.rerouteSweep',
+      cronExpression: '7,22,37,52 * * * *',
+      enabledEnvVar: 'OL_FULFILLMENT_REROUTE_SWEEP_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `fulfillment:work:reroute-sweep:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register the stranded-routing-decision reaper (#2731).
+   *
+   * Its own method beside its fulfilment-sweep siblings, for their stated reason:
+   * coupling a task's REGISTRATION to a foreign concern's flag is how switching
+   * one thing off silently switches another off.
+   *
+   * A routing decision left `live` after an in-doubt `route()` holds its order as
+   * `routing-in-doubt`, which nothing else re-drives. This pass closes such a
+   * decision once it is past `OL_ROUTING_DECISION_TTL_MS` and routes the order
+   * again. Global scope under the nil-UUID system connection id; the route
+   * children carry the stranded decision's router connection.
+   *
+   * **Default ON**, and safe to be: it makes no platform call, and it is INERT on
+   * every install that does not route — `routing_decisions` is empty there.
+   *
+   * Every 15 minutes, so an order waits at most the TTL plus one tick. Minutes
+   * 4/19/34/49 avoid every other system-scoped sweep (the every-10 and
+   * every-20-minute ones, 7/22/37/52, 11/26/41/56, and minutes 15, 35 and 50).
+   */
+  private registerFulfillmentRoutingReapSweepTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'fulfillment-routing-reap-sweep',
+      jobType: 'fulfillment.routing.reapSweep',
+      cronExpression: '4,19,34,49 * * * *',
+      enabledEnvVar: 'OL_FULFILLMENT_ROUTING_REAP_SWEEP_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `fulfillment:routing:reap-sweep:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register the sale-decrement reconcile sweep (#3629, epic #3460).
+   *
+   * Bespoke rather than a `CORE_CAPABILITY_TASKS` row for the relay sweep's
+   * reason: it has no capability to scope by and no connection to run for. Its
+   * subject is a routed work whose decrement job was never enqueued. Global scope
+   * under the nil-UUID system connection; default ON, since it is inert on any
+   * install that does not route (no `fulfillment_works` rows).
+   *
+   * Every 15 minutes: a lost enqueue is a live oversell window, so the backstop
+   * should close it in minutes, not hours. The cadence is the TICK, not a cycle -
+   * there is no cursor, each tick takes the oldest page of what is still missing.
+   */
+  private registerSaleDecrementReconcileSweepTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'inventory-sale-decrement-reconcile-sweep',
+      jobType: 'inventory.saleDecrement.reconcileSweep',
+      cronExpression: '11,26,41,56 * * * *',
+      enabledEnvVar: 'OL_SALE_DECREMENT_RECONCILE_SWEEP_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `inventory:sale-decrement:reconcile-sweep:${timestamp}`,
     });
   }
 

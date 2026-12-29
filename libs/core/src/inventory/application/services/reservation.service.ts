@@ -39,6 +39,8 @@ import type { IReservationService } from './reservation.service.interface';
 import { ReservationNotHeldError } from '../../domain/exceptions/reservation-not-held.error';
 import type {
   CloseForOrderInput,
+  NarrowForOrderInput,
+  NarrowForOrderResult,
   CloseForOrderResult,
   ReserveForOrderInput,
   ReserveForOrderResult,
@@ -234,12 +236,104 @@ export class ReservationService implements IReservationService {
     return null;
   }
 
+  async promoteToPublishedForOrder(
+    orderRecordId: string
+  ): Promise<{ promoted: number; heldOrderLineIds: readonly string[] }> {
+    const promoted = await this.reservations.promoteHeldToPublished(orderRecordId);
+    const held = await this.reservations.listHeldByOrderRecordId(orderRecordId);
+    return { promoted, heldOrderLineIds: [...new Set(held.map((r) => r.orderLineId))] };
+  }
+
+  async narrowForOrder(input: NarrowForOrderInput): Promise<NarrowForOrderResult> {
+    for (const line of input.lines) {
+      if (!Number.isInteger(line.quantity) || line.quantity < 0) {
+        throw new RangeError(
+          `Narrowed quantity must be a non-negative integer (order line ${line.orderLineId} asked for ${String(line.quantity)})`
+        );
+      }
+    }
+    // A bundle line holds nothing itself: its holds sit on the component lines,
+    // so each component is narrowed to `quantity * perUnit` (#3607).
+    const targets = new Map(
+      input.lines.flatMap((line): Array<[string, number]> =>
+        line.components !== undefined && line.components.length > 0
+          ? line.components.map((c): [string, number] => [
+              c.componentLineId,
+              line.quantity * c.perUnit,
+            ])
+          : [[line.orderLineId, line.quantity]]
+      )
+    );
+    if (targets.size === 0) {
+      return { narrowed: 0, released: 0, untouched: 0, failed: 0 };
+    }
+
+    const held = await this.reservations.listHeldByOrderRecordId(input.orderRecordId, [
+      ...targets.keys(),
+    ]);
+    let narrowed = 0;
+    let released = 0;
+    let untouched = 0;
+    let failed = 0;
+
+    for (const reservation of held) {
+      const target = targets.get(reservation.orderLineId);
+      if (target === undefined || target >= reservation.quantity) {
+        untouched += 1;
+        continue;
+      }
+      try {
+        if (target === 0) {
+          await this.reservations.releaseHeld({
+            orderRecordId: reservation.orderRecordId,
+            orderLineId: reservation.orderLineId,
+            inventoryItemId: reservation.inventoryItemId,
+            terminalStatus: 'released',
+          });
+          released += 1;
+        } else {
+          await this.reservations.claimHeld([
+            {
+              orderRecordId: reservation.orderRecordId,
+              orderLineId: reservation.orderLineId,
+              inventoryItemId: reservation.inventoryItemId,
+              quantity: target,
+              atpEffect: reservation.atpEffect,
+              expiresAt: reservation.expiresAt,
+            },
+          ]);
+          narrowed += 1;
+        }
+      } catch (error) {
+        if (error instanceof ReservationNotHeldError) {
+          untouched += 1;
+          continue;
+        }
+        failed += 1;
+        this.logger.error(
+          `reservation_narrow_row_failed order=${reservation.orderRecordId} ` +
+            `line=${reservation.orderLineId} position=${reservation.inventoryItemId}`,
+          (error as Error).stack
+        );
+      }
+    }
+
+    return { narrowed, released, untouched, failed };
+  }
+
   async closeForOrder(input: CloseForOrderInput): Promise<CloseForOrderResult> {
-    const held = await this.reservations.listHeldByOrderRecordId(input.orderRecordId);
+    const held = await this.reservations.listHeldByOrderRecordId(
+      input.orderRecordId,
+      input.orderLineIds
+    );
     if (held.length === 0) {
-      // Not a warning. An order legitimately holds nothing when reservations are
-      // disabled, when no line resolved to a live position, or when a peer
-      // already consumed it.
+      // Not a warning, in EITHER of the two things this can mean: an order
+      // legitimately holds nothing when reservations are disabled, when no
+      // line resolved to a live position, or when a peer already consumed it
+      // — and with `orderLineIds` supplied, it can also mean the order holds
+      // something, just not for these specific lines (e.g. a line the caller
+      // is closing that never resolved to a position at all). Both read as
+      // "nothing to close here" to this call, which is why neither warns.
       return { closed: 0, alreadyTerminal: 0, failed: 0 };
     }
 

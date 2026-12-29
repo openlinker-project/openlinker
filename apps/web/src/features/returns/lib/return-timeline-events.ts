@@ -17,7 +17,10 @@
  */
 import type { DatedTimelineEvent, TimelineEvent } from '../../orders';
 import type { ReturnTimelineEntry } from '../api/returns.types';
-import { RETURN_TIMELINE_COPY as COPY } from './return-timeline.copy';
+import { formatPlural, getLocale, getMessages, interpolate } from '../../../shared/i18n';
+import { formatAmount } from '../../../shared/format/format-amount';
+
+type TimelineCopy = ReturnType<typeof getMessages<'returns'>>['timeline'];
 
 /**
  * Who to attribute an entry to — or nobody.
@@ -43,18 +46,35 @@ import { RETURN_TIMELINE_COPY as COPY } from './return-timeline.copy';
  * way, and the dangerous asymmetry is a safe title beside a confident wrong
  * actor.
  */
-const REFUND_EXECUTED_BY_COPY: Record<string, string> = {
-  refund_executor: COPY.byOpenLinker,
-  operator_out_of_band: COPY.byOperator,
-};
+function refundExecutedByCopy(COPY: TimelineCopy): Record<string, string> {
+  return {
+    refund_executor: COPY.byOpenLinker,
+    operator_out_of_band: COPY.byOperator,
+  };
+}
 
-function resolveBy(entry: ReturnTimelineEntry, sessionUserId: string | null): string | undefined {
+function resolveBy(
+  COPY: TimelineCopy,
+  entry: ReturnTimelineEntry,
+  sessionUserId: string | null
+): string | undefined {
   if (entry.source === 'refund') {
     if (entry.refundExecutedBy === null) return undefined;
-    return REFUND_EXECUTED_BY_COPY[entry.refundExecutedBy];
+    return refundExecutedByCopy(COPY)[entry.refundExecutedBy];
   }
 
   if (entry.source === 'record_status') {
+    // Keyed on the ACTOR'S PRESENCE, never on the kind (#2646).
+    //
+    // Most header columns carry no actor — `opened` and `declined` are a SOURCE
+    // claim or nothing. `matched` is an operator's own act (#2372) and `returns`
+    // persists who performed it. A kind ALLOW-LIST would fail closed to the
+    // source claim, so the next actor-bearing column would credit an operator's
+    // act to the channel — the confident false attribution
+    // `refundExecutedByCopy` exists to prevent. Presence fails safe.
+    if (entry.actorUserId !== null) {
+      return entry.actorUserId === sessionUserId ? COPY.byYou : COPY.byAnotherOperator;
+    }
     if (entry.returnOrigin === 'operator_authored') return COPY.byOperator;
     return entry.sourceConnectionName ?? COPY.byUnknownConnection;
   }
@@ -63,12 +83,18 @@ function resolveBy(entry: ReturnTimelineEntry, sessionUserId: string | null): st
   return entry.actorUserId === sessionUserId ? COPY.byYou : COPY.byAnotherOperator;
 }
 
-function resolveTitle(entry: ReturnTimelineEntry): string {
+function resolveTitle(COPY: TimelineCopy, entry: ReturnTimelineEntry): string {
   switch (entry.kind) {
     case 'opened':
       return COPY.opened;
+    case 'authorized':
+      return COPY.authorized;
     case 'declined':
       return COPY.declined;
+    case 'closed':
+      return COPY.closed;
+    case 'matched':
+      return COPY.matched;
     case 'receive':
       return COPY.receive;
     case 'dispose':
@@ -81,7 +107,7 @@ function resolveTitle(entry: ReturnTimelineEntry): string {
       return COPY.refund_confirmed;
     default:
       // Rendered, never dropped.
-      return COPY.unknownKind(entry.kind);
+      return interpolate(COPY.unknownKind, { kind: entry.kind });
   }
 }
 
@@ -92,31 +118,36 @@ function resolveTone(entry: ReturnTimelineEntry): TimelineEvent['tone'] {
   return 'default';
 }
 
-function resolveDescription(entry: ReturnTimelineEntry): string | undefined {
-  const parts: string[] = [];
-
-  if (entry.externalReturnId !== null) {
-    parts.push(COPY.returnReference(entry.externalReturnId));
+function resolveDescription(
+  COPY: TimelineCopy,
+  entry: ReturnTimelineEntry,
+  withReturnReference: boolean
+): string | undefined {
+  // Facts read as one comma-separated line; the notes after them are sentences.
+  const facts: string[] = [];
+  if (withReturnReference && entry.externalReturnId !== null) {
+    facts.push(interpolate(COPY.returnReference, { externalReturnId: entry.externalReturnId }));
   }
   if (entry.quantity !== null) {
-    parts.push(COPY.quantityUnits(entry.quantity));
+    facts.push(formatPlural(entry.quantity, COPY.quantityUnits, getLocale()));
   }
   if (entry.disposition !== null) {
-    parts.push(COPY.disposedAs(entry.disposition));
+    const known = (COPY.dispositions as Record<string, string>)[entry.disposition];
+    facts.push(known ?? interpolate(COPY.disposedAs, { disposition: entry.disposition }));
   }
   if (entry.amount !== null && entry.currency !== null) {
-    parts.push(COPY.refundAmount(entry.amount, entry.currency));
+    const amount = Number(entry.amount);
+    facts.push(Number.isFinite(amount) ? formatAmount(amount, entry.currency) : `${entry.amount} ${entry.currency}`);
   }
+  const notes: string[] = [];
   if (entry.source === 'refund') {
-    parts.push(
-      entry.refundExecutedBy === 'refund_executor' ? COPY.refundExecuted : COPY.refundRecordedOnly
-    );
+    notes.push(entry.refundExecutedBy === 'refund_executor' ? COPY.refundExecuted : COPY.refundRecordedOnly);
   }
   if (entry.restockState === 'blocked' || entry.restockState === 'in_doubt') {
-    parts.push(COPY.restockBlocked);
+    notes.push(COPY.restockBlocked);
   }
-
-  return parts.length === 0 ? undefined : parts.join(' · ');
+  const text = [facts.length > 0 ? `${facts.join(', ')}.` : '', ...notes].filter(Boolean).join(' ');
+  return text === '' ? undefined : text;
 }
 
 /**
@@ -125,14 +156,17 @@ function resolveDescription(entry: ReturnTimelineEntry): string | undefined {
  */
 export function mapReturnEventsToTimeline(
   entries: ReturnTimelineEntry[],
-  sessionUserId: string | null
+  sessionUserId: string | null,
+  /** Off on the return's own page, where every entry is about that one return. */
+  withReturnReference = true
 ): DatedTimelineEvent[] {
+  const COPY = getMessages('returns').timeline;
   return entries.map((entry) => ({
     id: `return:${entry.id}`,
     timestamp: entry.occurredAt,
-    title: resolveTitle(entry),
-    by: resolveBy(entry, sessionUserId),
-    description: resolveDescription(entry),
+    title: resolveTitle(COPY, entry),
+    by: resolveBy(COPY, entry, sessionUserId),
+    description: resolveDescription(COPY, entry, withReturnReference),
     tone: resolveTone(entry),
   }));
 }

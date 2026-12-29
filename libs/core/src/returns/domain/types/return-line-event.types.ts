@@ -31,7 +31,7 @@
  * @see docs/architecture/adrs/060-returns-aggregate-above-source-projection.md
  * @see docs/specs/product-spec-oms-returns-operator-ux.md § 5.2, § 5.3, § 5.4
  */
-import type { ReturnDisposition } from './return-line.types';
+import type { ReturnDisposition, ReturnItemCondition } from './return-line.types';
 
 /**
  * What kind of act this row records.
@@ -58,6 +58,13 @@ export const ReturnLineEventKindValues = [
   'dispose',
   'stock_attestation',
   'not_returned',
+  // #4624 E3: received units parked without a disposition (repair, hold, send back).
+  'set_aside',
+  // #4624 E3: more units arrived than the source announced; the line's
+  // announced count grows by this act, never silently.
+  'advise_extra',
+  // #4624 E3: an operator added a product to the return at the bench.
+  'line_added',
 ] as const;
 
 export type ReturnLineEventKind = (typeof ReturnLineEventKindValues)[number];
@@ -93,6 +100,13 @@ export const ReturnRestockStateValues = [
   'deduplicated',
   'blocked',
   'handled_manually',
+  /**
+   * A `blocked` act an operator replaced by retrying the same restock after
+   * fixing what the master refused (#4624: a Shopify location without the
+   * variant). Only a definite refusal can be superseded; an `in_doubt` act
+   * never is, because its units may already be in the master's book.
+   */
+  'superseded',
 ] as const;
 
 export type ReturnRestockState = (typeof ReturnRestockStateValues)[number];
@@ -149,6 +163,21 @@ export const ReturnRestockBlockReasonValues = [
   'ambiguous-inventory-master',
   /** The connection resolved but its adapter could not be built (disabled, credentials). */
   'adapter-unresolved',
+  /**
+   * #3486 — several product masters are connected and OpenLinker holds no live
+   * stock position for this product, so nothing says which master it belongs to.
+   */
+  'no-position',
+  /**
+   * #3486 — several product masters are connected and this product's stock
+   * position has no known owner yet (`NULL` / `'legacy'` provenance).
+   */
+  'unattributed-owner',
+  /**
+   * #3486 — this product's stock is held in more than one product master.
+   * Never a silent pick, the `ambiguous-inventory-master` discipline per line.
+   */
+  'ambiguous-owner',
   /** Anything else the adapter threw. Never swallowed, never assumed benign. */
   'unknown',
 ] as const;
@@ -185,6 +214,12 @@ export interface CreateReturnLineEventInput {
   /** The adapter's own sentence, verbatim. Null when nothing was refused. */
   restockBlockedDetail: string | null;
   restockedBy: RestockedBy | null;
+  /** Bundle-component coordinates (#3933); all omitted for an act on the line itself. */
+  componentVariantId?: string | null;
+  componentGroup?: string | null;
+  componentShareGross?: number | null;
+  /** #4624 E3: the condition grade recorded on a receipt; null on every other act. */
+  condition?: ReturnItemCondition | null;
   /**
    * WHICH inventory master this attempt was made against.
    *

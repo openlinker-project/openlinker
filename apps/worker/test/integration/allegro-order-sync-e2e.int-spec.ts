@@ -48,6 +48,9 @@ describe('Allegro Order Sync End-to-End Integration', () => {
   let mockMarketplaceAdapter: ReturnType<typeof createMockAllegroMarketplaceAdapter>;
   let mockOrderProcessor: jest.Mocked<OrderProcessorManagerPort>;
   let identifierMapping: IIdentifierMappingService;
+  // A real connection row: identifier_mappings.connectionId is a uuid, and the
+  // #4455 coverage gate needs a catalogue mapping on the destination.
+  let destConnectionId: string;
 
   beforeAll(async () => {
     harness = await getTestHarness();
@@ -65,6 +68,9 @@ describe('Allegro Order Sync End-to-End Integration', () => {
 
   beforeEach(async () => {
     await resetTestHarness();
+    destConnectionId = (
+      await createTestConnection(dataSource, { platformType: 'prestashop', name: 'Dest PrestaShop' })
+    ).id;
 
     // Create mock adapters for each test
     mockMarketplaceAdapter = createMockAllegroMarketplaceAdapter();
@@ -102,7 +108,7 @@ describe('Allegro Order Sync End-to-End Integration', () => {
         if (filters.capability === 'OrderProcessorManager') {
           return [
             {
-              connectionId: 'dest-prestashop-1',
+              connectionId: destConnectionId,
               connection: {} as any,
               adapter: mockOrderProcessor as any,
               metadata: {} as any,
@@ -145,6 +151,13 @@ describe('Allegro Order Sync End-to-End Integration', () => {
       await dataSource.getRepository(ProductVariantOrmEntity).save(variant);
 
       await identifierMapping.createMapping('Offer', 'offer-1', connection.id, variant.id);
+      // #4455 - the destination must know the product, or the order is skipped as unmapped.
+      await identifierMapping.createMapping(
+        CORE_ENTITY_TYPE.ProductVariant,
+        'ps-variant-1',
+        destConnectionId,
+        variant.id
+      );
 
       // 2. Enqueue poll job to Redis Stream
       const pollJobRequest: SyncJobRequest = {
@@ -258,6 +271,13 @@ describe('Allegro Order Sync End-to-End Integration', () => {
       await dataSource.getRepository(ProductVariantOrmEntity).save(variant);
 
       await identifierMapping.createMapping('Offer', 'offer-1', connection.id, variant.id);
+      // #4455 - known to the destination, so the cancellation (not coverage) is what withholds it.
+      await identifierMapping.createMapping(
+        CORE_ENTITY_TYPE.ProductVariant,
+        'ps-variant-cancel-1',
+        destConnectionId,
+        variant.id
+      );
 
       // Pre-resolve the internal order id the ingestion path will land on, then
       // seed a record already cancelled at source — the window this closes.
@@ -306,14 +326,14 @@ describe('Allegro Order Sync End-to-End Integration', () => {
         CORE_ENTITY_TYPE.Order,
         internalOrderId
       );
-      expect(orderMappings.some((m) => m.connectionId === 'dest-prestashop-1')).toBe(false);
+      expect(orderMappings.some((m) => m.connectionId === destConnectionId)).toBe(false);
 
       // The skip is visible per destination, terminal, and carries its reason.
       const persisted = await recordRepo.findOne({ where: { internalOrderId } });
       expect(persisted?.cancelledAt).not.toBeNull();
       expect(persisted?.syncStatus).toEqual([
         expect.objectContaining({
-          destinationConnectionId: 'dest-prestashop-1',
+          destinationConnectionId: destConnectionId,
           status: 'skipped_cancelled',
           error: 'Order cancelled at source before destination create',
         }),

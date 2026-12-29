@@ -84,36 +84,14 @@ export interface AutomationActionAvailabilityEntry {
  * for the per-action evidence.
  */
 export const AUTOMATION_ACTION_AVAILABILITY = {
-  'issue-sales-document': {
-    availability: 'unavailable',
-    reason:
-      'Issuing a sales document from an automation needs an order-shaped read that OpenLinker does not ' +
-      'ship yet: the auto-issue entry point takes a full order, and only order ingestion holds one. ' +
-      'Issue the document from the order page until that read lands.',
-  },
-  'dispatch-shipment': {
-    availability: 'unavailable',
-    reason:
-      'Buying a shipping label from an automation needs a recipient and parcel that cannot be derived ' +
-      'from a stored order, and package presets do not exist yet. Buy the label from the order page.',
-  },
+  // #4472: both run (`IssueSalesDocumentExecutorService`, `DispatchShipmentExecutorService`).
+  'issue-sales-document': { availability: 'available', reason: null },
+  'dispatch-shipment': { availability: 'available', reason: null },
   'relay-status-to-source': { availability: 'available', reason: null },
-  'send-email': {
-    availability: 'partial',
-    reason:
-      'Automation emails currently require the API process. A rule on a trigger that fires from the ' +
-      'background worker — the dispatch-deadline sweep — will report a failed step instead of sending.',
-  },
-  'place-hold': {
-    availability: 'unavailable',
-    reason:
-      'Order holds are not built yet (#2339), so an automation cannot place one. Hold the order from the order page.',
-  },
-  'release-hold': {
-    availability: 'unavailable',
-    reason:
-      'Order holds are not built yet (#2339), so an automation cannot lift one. Lift the hold from the order page.',
-  },
+  'send-email': { availability: 'available', reason: null },
+  // #4472: both run through `HoldExecutorService`.
+  'place-hold': { availability: 'available', reason: null },
+  'release-hold': { availability: 'available', reason: null },
 } as const satisfies Record<AutomationActionKind, AutomationActionAvailabilityEntry>;
 
 /** This build's availability for one action. */

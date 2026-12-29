@@ -22,6 +22,7 @@ import { DpdShippingAdapter } from '../infrastructure/adapters/dpd-shipping.adap
 import { DpdHttpClient } from '../infrastructure/http/dpd-http-client';
 import { getDpdServicesBaseUrl } from '../infrastructure/http/dpd-hosts';
 import { DpdInfoSoapClient } from '../infrastructure/http/dpd-info-soap-client';
+import { DpdPackageSoapClient } from '../infrastructure/http/dpd-package-soap-client';
 
 // DPD InfoServices SOAP tracking endpoint (#965 / ADR-022). A SEPARATE host
 // from the REST shipment API above — `dpdinfoservices.dpd.com.pl` (PROD,
@@ -60,7 +61,18 @@ export async function createDpdShippingAdapter(
     undefined,
     fetchImpl,
   );
-  return new DpdShippingAdapter(client, config, infoClient);
+  // Courier pickup (#831) is SOAP DPDPackageObjServices on the same host as
+  // REST; `authDataV1.masterFid` falls back to the payer FID.
+  const pickupClient = new DpdPackageSoapClient(
+    `${getDpdServicesBaseUrl(config.environment)}/DPDPackageObjServicesService/DPDPackageObjServices`,
+    {
+      login: credentials.login,
+      password: credentials.password,
+      masterFid: config.masterFid ?? config.payerFid,
+    },
+    fetchImpl,
+  );
+  return new DpdShippingAdapter(client, config, infoClient, pickupClient);
 }
 
 function extractConfig(connection: Connection): DpdConnectionConfig {

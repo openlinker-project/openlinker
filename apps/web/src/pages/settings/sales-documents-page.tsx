@@ -1,52 +1,18 @@
 /**
- * Sales Documents Page (#2159)
+ * Sales Documents Page (#2159, redrawn by #4437)
  *
- * Admin-only page hosting the centralized "Settings → Sales documents" table
- * — see `SalesDocumentsPanel` for the panel itself. Mirrors `McpTokensPage`'s
- * admin-gating shape.
+ * The market page of "Dokumenty sprzedaży": who issues the receipt and the invoice for one delivery
+ * country, across every sales channel. The route path keeps its original `/settings/sales-documents`
+ * spelling: it is a persisted link target.
+ *
+ * Not admin-gated as a page: an operator and a viewer read it with the write controls locked, the
+ * way the #4437 mockup draws it. Whether they may read the rules at all is the API's answer.
  *
  * @module apps/web/src/pages/settings
  */
 import type { ReactElement } from 'react';
-import { useSession } from '../../shared/auth/use-session';
-import { ErrorState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SalesDocumentsPanel, SalesDocumentRuleEnginePanel } from '../../features/sales-documents';
+import { SalesDocumentsMarketScreen } from '../../features/sales-documents';
 
 export function SalesDocumentsPage(): ReactElement {
-  const { session } = useSession();
-
-  if (session.status === 'authenticated' && session.user?.role !== 'admin') {
-    return (
-      <PageLayout eyebrow="Settings" title="Sales documents" description="Admin-only access.">
-        <ErrorState
-          title="Admin role required"
-          message="This page routes fiscal documents to a connection — it requires an admin session."
-        />
-      </PageLayout>
-    );
-  }
-
-  return (
-    <PageLayout
-      eyebrow="Settings"
-      title="Sales documents"
-      description="Choose what each connected provider issues, and which one issues first. OpenLinker never decides which document an order legally needs."
-      backTo={{ to: '/settings', label: 'Settings' }}
-    >
-      {/*
-       * #2170 — the country-agnostic rule engine is the page's primary
-       * authoring surface (M7 / #2550): it runs FIRST and consults
-       * `evaluateSalesDocumentRules` before the #2156 operator-configured
-       * table below ever applies. The table is demoted below it, not
-       * stripped — it is the only place document kind, "goes first" and
-       * the trigger are set at all, and a connection with nothing set
-       * there is not a routing candidate for the rule engine either. See
-       * `SalesDocumentRuleEnginePanel`'s own doc comment for the full
-       * precedence.
-       */}
-      <SalesDocumentRuleEnginePanel />
-      <SalesDocumentsPanel />
-    </PageLayout>
-  );
+  return <SalesDocumentsMarketScreen scope={null} />;
 }

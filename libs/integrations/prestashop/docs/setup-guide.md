@@ -6,14 +6,26 @@ creation.
 
 ## Prerequisites
 
-- PrestaShop 8.0 or later (9.0.x is the tested/target version — it's what the
-  dev stack ships)
+- PrestaShop 1.7.6 or later. 9.0.x is the main tested version, because the dev
+  stack ships it. Read [PrestaShop before 8.0](#prestashop-before-80) if your
+  shop is older than 8.0
 - PrestaShop's **Webservice** enabled (Advanced Parameters → Webservice)
 - OpenLinker API server running
 
 > **Using InPost paczkomat lockers?** See [`paczkomat.md`](./paczkomat.md) for
 > the InPost-specific address setup — it's a separate, optional step from the
 > core connection flow below.
+
+### PrestaShop before 8.0
+
+Two things work differently on a 1.7.x shop:
+
+- **Orders read from the shop**: on 1.7.6, the line price of a discounted
+  product is the price before the discount. The order total is correct.
+- **Orders created in the shop**: PrestaShop gives the order its own random
+  reference, because it cannot take one from OpenLinker. If the shop creates an
+  order but its answer is lost, OpenLinker cannot find that order by reference.
+  Check the shop before you retry such an order.
 
 ## 1. Generate a PrestaShop webservice API key
 
@@ -22,15 +34,41 @@ creation.
 3. Click **Add new webservice key**
 4. Fill in the key form:
    - **Description**: e.g. `OpenLinker`
-   - **Permissions**: this is a per-resource checkbox grid. At minimum:
-     - Tick the **View (GET)** column header to grant read on all resources —
-       OpenLinker reads products, combinations, stock, orders, customers,
-       addresses, carriers, categories, currencies, and more.
-     - Also tick **Modify (PUT)** and **Add (POST)** on the **Configurations**
-       row specifically. OpenLinker writes to `ps_configuration` when you
-       click **Configure webhooks** later (Step 6) — without this, that
-       button will fail.
+   - **Permissions**: this is a per-resource checkbox grid. The simplest setup
+     is to tick the **View (GET)** column header (read on every resource) and
+     then the write boxes from the table below. Only the rows for the
+     capabilities you enable on the connection are needed.
 5. Save and copy the generated key — shown in full only once
+
+**Test connection** reads the key's grid (`GET /api`) and names every box below
+that your enabled capabilities need and the key lacks, in one run.
+
+| Resource | View (GET) | Modify (PUT) | Add (POST) | Delete (DELETE) | Needed for |
+|---|---|---|---|---|---|
+| `configurations` | ✓ | ✓ | ✓ | | Every connection reads it. PUT/POST: **Configure webhooks** (Step 6); without them the shop is only polled |
+| `currencies` | ✓ | | | | Every connection |
+| `products` | ✓ | ✓ | ✓ | | Read: product master, inventory, order creation, publishing. POST: product master, publishing. PUT: publishing |
+| `combinations` | ✓ | | | | Product master |
+| `stock_availables` | ✓ | ✓ | | | Read: inventory, order creation, publishing. PUT: inventory, publishing |
+| `categories` | ✓ | | ✓ | | Read: product master, publishing. POST: publishing, category provisioning |
+| `product_options`, `product_option_values` | ✓ | | | | Product master |
+| `product_features`, `product_feature_values` | ✓ | | ✓ | | Read: product master, publishing. POST: publishing |
+| `images` | | | ✓ | | Publishing (product photos) |
+| `countries` | ✓ | | | | Product master, order source, order creation, publishing |
+| `taxes`, `tax_rules`, `tax_rule_groups` | ✓ | | | | Product master, order creation, publishing |
+| `orders`, `order_states` | ✓ | | | | Order source, order creation |
+| `order_details`, `cart_rules` | ✓ | | | | Order source |
+| `customer_threads`, `customer_messages` | ✓ | | | | Order source (order notes; optional, orders arrive without notes otherwise) |
+| `customers`, `addresses` | ✓ | | ✓ | | Read: order source, order creation. POST: order creation |
+| `carts` | | | ✓ | | Order creation |
+| `carriers` | ✓ | | | | Order creation |
+| `order_carriers` | ✓ | ✓ | | | Order creation (tracking numbers) |
+| `order_histories` | ✓ | | ✓ | | Order creation (status changes) |
+| `specific_prices` | | | ✓ | ✓ | Order creation (pins the marketplace price on the cart, then removes it) |
+
+Order creation also needs the OpenLinker PrestaShop module installed (§5).
+Its endpoints are signed with a shared secret, not the API key, so **Test
+connection** cannot check them; the first imported order does.
 
 ![PrestaShop webservice key permission grid — View ticked on all resources](./assets/01-webservice-key-permissions.png)
 
@@ -106,6 +144,7 @@ out, so you can decide whether the default is fine for your store.
 | Setting | Default when unset | What it does, and what leaving it out costs |
 |---|---|---|
 | `currency` (also in the guided form) | OpenLinker asks the shop | ISO 4217 code stamped on synced products. Unset, OpenLinker reads the shop's default currency instead: one request for the shop setting, one for the currency row. Those two requests are made once per worker process per connection and the answer is then kept for 24 hours, so on a healthy shop the cost is negligible. The bad case is a shop with **no** default currency configured: a failed lookup is only kept for 60 seconds, so the pair repeats roughly once a minute while sync runs, and products still get no currency at all. Setting the field skips the lookup completely. |
+| `salesCountryIso2` | the shop's own default country | Two-letter country code (`PL`, `DE`, …) of the buyers this catalogue is priced for. OpenLinker reports every product price **with VAT** - what a buyer pays - and VAT depends on the buyer's country, so it asks PrestaShop for the price in this country. Leave it out and OpenLinker uses the shop's default country (**International → Locations → Countries**). That default is often wrong: a fresh PrestaShop install defaults to the **United States**, where your Polish tax rules do not apply. When the chosen country has no tax rule for a product, OpenLinker reports **no price** for it rather than a price without VAT, and the bulk offer wizard blocks the row. **Test connection** shows which country it is using. Also used when OpenLinker publishes a product **to** this shop: it picks the tax group whose rule for this country has the product's VAT rate. |
 | `preferredLanguageId` | `1` | Which PrestaShop language OpenLinker reads product names and descriptions in. Wrong value on a multi-language shop means products arrive with empty or wrong-language names. `langId` is the old name for the same thing and still works, but use `preferredLanguageId`. |
 | `pageSize` | `100` | How many records OpenLinker asks for per list request. Lower means more requests for the same catalogue. Higher means fewer, larger responses, and a slow or memory-limited shop may time out. Leave it at `100` unless you have measured something better on your own shop. The maximum the connection accepts is `1000`; a higher value fails to save. |
 | `timeoutMs` | `30000` | How long OpenLinker waits for one shop request, in milliseconds. Raise it if your shop is slow under load and jobs fail on timeouts rather than on errors. The maximum is `120000`; a higher value fails to save. |
@@ -122,6 +161,7 @@ already wrote, and add the ones you want:
 {
   "baseUrl": "https://shop.example.com",
   "currency": "PLN",
+  "salesCountryIso2": "PL",
   "preferredLanguageId": 2,
   "guestCustomerGroupId": 2
 }
@@ -150,6 +190,8 @@ After the connection is saved, enable the capabilities you need:
 | `OrderSource` | Ingests PrestaShop orders into OL (`date_upd` watermark polling — see §8) |
 | `OrderProcessorManager` | Creates PrestaShop orders from marketplace order events |
 | `ProductPublisher` / `CategoryProvisioner` | Advanced: lets OL create/update products and categories directly in PrestaShop, for setups where PrestaShop is a *destination* catalog rather than the source. Most operators using PrestaShop as their master shop won't need these — skip unless you know you do. |
+
+**Where order sync starts.** When you enable `OrderSource`, choose where to start: new orders only (default), from a date, or all orders. You can change it later on the connection's **Orders** tab, and import older orders from there too. "From a date" needs the shop to allow filtering orders by `date_upd`; some shops refuse that, and OpenLinker then says so and asks you to use "new orders only" or "all orders" instead (see the Troubleshooting table).
 
 ## 4. Map categories to your marketplace
 
@@ -470,7 +512,11 @@ in PrestaShop and watch it show up in OL.
 
    ![PrestaShop product edit — Stocks tab with quantity fields](./assets/09-product-stocks-tab.png)
 
-4. On the **Pricing** tab, set a retail price
+4. On the **Pricing** tab, set a retail price and a **Tax rule** (for
+   example a 23% VAT group). OpenLinker reads the price **with VAT** for your
+   sales country (see `salesCountryIso2` in
+   [Advanced connection settings](#advanced-connection-settings)), so a
+   product with no tax rule for that country arrives with no price
 
    ![PrestaShop product edit — Pricing tab with retail price fields](./assets/10-product-pricing-tab.png)
 
@@ -499,10 +545,14 @@ and **Stock** resources (§1).
 | Symptom | Cause | Fix |
 |---|---|---|
 | "Configure webhooks" fails | Webservice key is missing **Modify (PUT)** / **Add (POST)** permission on **Configurations** | Edit the key's permissions in PS Admin → Advanced Parameters → Webservice and retry |
-| Test connection fails, but the key looks right | Webservice is disabled, or the key lacks **View (GET)** on a resource OL needs (products, orders, customers, carriers, categories, currencies, …) | Re-check the permission grid — tick the **View** column header to grant read on everything |
+| Test connection reports missing permissions | The key is valid but its grid lacks a box an enabled capability needs | Tick each resource and method the result names (see the table in §1) and test again |
+| Test connection fails, but the key looks right | Webservice is disabled, or the address does not point at the shop | Check the webservice toggle and the base URL |
+| Choosing "From a date" fails with "does not allow filtering orders by `date_upd`" | The shop's webservice refuses `date_upd` as a filter field, so a date position cannot be found | Choose "New orders only" or "All orders" instead |
 | Orders fail with "no shipping methods available" | OpenLinker's cart-build step for that order didn't complete before order creation, so no shipping-cost sidecar row exists for the cart | Check the worker logs for the failed order's `marketplace.order.sync` job; the OL Dynamic carrier fails closed rather than silently charging zero |
 | Carrier picked is unexpected / wrong shipping charge on some orders | No explicit shipping-method mapping and no fallback carrier set, and the OL module isn't installed | Install the OL Dynamic Carrier module (§5), or set an explicit fallback carrier (§2) |
 | Order created without expected customer-group discounts/restrictions | `guestCustomerGroupId` unset, so OpenLinker uses PrestaShop group `2` | Set `guestCustomerGroupId` in the connection's **Config JSON** to your shop's actual guest group - see [Advanced connection settings](#advanced-connection-settings) |
+| Products sync in with no price, and the worker log says `prestashop_gross_price_unavailable` | OpenLinker could not get a price **with VAT** for the sales country. Usually the shop's default country is the United States (a fresh install's default) or another country your tax rules do not cover. Less often: the product's tax group is inactive, or the product carries an ecotax | Set `salesCountryIso2` on the connection (see [Advanced connection settings](#advanced-connection-settings)) to the country you sell to, then trigger **Sync all products**. **Test connection** confirms the country in use |
+| A product publish to this shop fails with `TAX_GROUP_UNRESOLVED` or `TAX_RATE_MISSING` | OpenLinker writes the price **without VAT** plus a tax group, and needs exactly one active tax group whose rule for the sales country has the product's rate | Create (or reactivate) one tax group with that rate for your sales country, or set `id_tax_rules_group` on the publish. Make sure the product has a VAT rate in OpenLinker |
 | Products sync in but show no currency | `currency` unset on the connection **and** the shop reports no default currency. OpenLinker also retries that failed lookup every 60 seconds, which is two wasted requests each time | Set `currency` on the connection (see [Advanced connection settings](#advanced-connection-settings)), which skips the lookup entirely. Failing that, set the default currency in PrestaShop under **Shop Parameters → General** |
 | A full catalogue sweep takes many hours | One of OpenLinker's own concurrency caps, not the shop. Per-product sweep jobs run in the `bulk` lane, so `OL_LANE_BULK_SCOPE_CAP` (default `8`) is how many run at once per connection per worker process. On versions before that change the knob was `OL_LANE_REALTIME_SCOPE_CAP`, default `2` | Read [Throughput](#throughput-what-actually-limits-sync-speed) first, and check which lane your version puts these jobs in. Raising the connection's rate limit on its own will not help |
 | Module install fails with "This functionality has been disabled" | PrestaShop is still in demo mode, or a leftover `/install` folder exists | Disable demo mode and remove the `/install` directory, then retry |

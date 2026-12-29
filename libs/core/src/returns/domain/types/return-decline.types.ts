@@ -27,9 +27,33 @@
  * (Allegro requires it for `REFUND_REJECTED`); enforcing that is the ADAPTER's
  * job, because only the adapter knows which codes those are.
  */
+/**
+ * Why the seller refuses, in OpenLinker's own words (#4624 E4).
+ *
+ * The operator picks one of these; the ADAPTER turns it into its source's code,
+ * so the dialog never asks for a channel's vocabulary. The last three are not a
+ * refusal of the goods but a remedy that replaces the money (a new item was
+ * sent, the item was repaired, a missing part was sent), which some sources
+ * record through the same rejection call.
+ */
+export const ReturnDeclineReasonValues = [
+  'damaged',
+  'wrong_item',
+  'business_buyer',
+  'late',
+  'other',
+  'replacement_sent',
+  'repaired',
+  'part_sent',
+] as const;
+export type ReturnDeclineReason = (typeof ReturnDeclineReasonValues)[number];
+
 export interface ReturnDeclineCommand {
   externalReturnId: string;
+  /** The source's own code. Empty when `reason` carries the choice instead. */
   reasonCode: string;
+  /** OpenLinker's reason; used by the adapter when `reasonCode` is empty. */
+  reason?: ReturnDeclineReason;
   comment: string | null;
 }
 

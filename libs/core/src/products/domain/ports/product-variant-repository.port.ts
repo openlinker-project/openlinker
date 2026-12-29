@@ -9,11 +9,14 @@
  * @module libs/core/src/products/domain/ports
  * @see {@link ProductVariantRepository} for the TypeORM implementation
  */
+import type { PackingStep } from '../types/packing-step.types';
 import type { ProductVariant } from '../entities/product-variant.entity';
 import type {
   ProductVariantListFilters,
   ProductPagination,
   PaginatedProductVariants,
+  VariantPhysicalDimensionsFill,
+  VariantCost,
 } from '../types/product.types';
 import type { StoredTaxRate } from '../types/tax-rate.types';
 
@@ -32,6 +35,17 @@ export interface ProductVariantRepositoryPort {
    * @returns Product variant domain entity or null if not found
    */
   findById(id: string): Promise<ProductVariant | null>;
+
+  /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such variant. Sole writer. */
+  setPackingSteps(variantId: string, steps: readonly PackingStep[]): Promise<boolean>;
+
+  /** The variant's own stored steps, or `null` when the variant does not exist. */
+  getPackingSteps(variantId: string): Promise<PackingStep[] | null>;
+
+  /** The variant's and its product's steps, per variant id, in ONE query (#4370). */
+  findPackingStepsForVariants(
+    variantIds: readonly string[]
+  ): Promise<Map<string, { variantSteps: PackingStep[]; productSteps: PackingStep[] }>>;
 
   /**
    * Find all variants for a product
@@ -146,6 +160,46 @@ export interface ProductVariantRepositoryPort {
   ): Promise<PaginatedProductVariants>;
 
   /**
+   * The page WITHOUT its total (#2944).
+   *
+   * A paged read stops after its `LIMIT`; the `COUNT` beside it cannot stop at
+   * all, so under a predicate no plain index serves - here the SKU / EAN / GTIN `ILIKE` search - the count
+   * scans the table however small the page is. This read pays only for the page.
+   *
+   * It applies the identical predicate to {@link countMany}: both are built by
+   * one private `buildFilteredQuery`, so the total can never describe a
+   * different set than the page.
+   *
+   * {@link findMany} deliberately does NOT delegate to this method plus
+   * {@link countMany}. It keeps the single `getManyAndCount()` it already had,
+   * so `?withTotal=true` - the default, and every caller not yet migrated -
+   * emits exactly the two statements it emitted before #2944, on the one query
+   * runner it emitted them on. Composing would be a second, unmeasured change
+   * (two pool connections per list request) smuggled into a change about
+   * something else.
+   *
+   * Note what that does NOT claim. Read against typeorm@0.3.17 rather than
+   * assumed: `getManyAndCount` runs `executeEntitiesAndRawResults` and then
+   * `executeCountQuery` unconditionally and sequentially. There is no
+   * short-page branch and no `lazyCount` - the identifier does not exist in
+   * that version. The count always runs, which is the argument FOR splitting
+   * it out, not against.
+   */
+  findManyRows(
+    filters: ProductVariantListFilters,
+    pagination: ProductPagination
+  ): Promise<ProductVariant[]>;
+
+  /**
+   * The total WITHOUT its page (#2944) - the second half of {@link findManyRows}.
+   *
+   * Takes no pagination, which is the point: the answer depends on the filters
+   * alone, so a caller may cache it per filter combination and paging through a
+   * result set never recomputes it.
+   */
+  countMany(filters: ProductVariantListFilters): Promise<number>;
+
+  /**
    * Soft-mark every live variant of `productId` NOT in `keepVariantIds` as
    * stale (#1599 — deleted at the master). An empty keep-set marks all live
    * variants (the product-fully-deleted / 404 path). Returns the ids actually
@@ -159,6 +213,15 @@ export interface ProductVariantRepositoryPort {
     productId: string,
     keepVariantIds: readonly string[]
   ): Promise<string[]>;
+
+  /**
+   * End the ADR-077 tax-basis correction window for these variants: clear
+   * `priceBasisPending`. Called only once the corrected price has been
+   * reported (or found unchanged), so a report that failed keeps the variant
+   * pending and the next price move is still treated as the correction.
+   * An empty list is a no-op.
+   */
+  clearPriceBasisPending(variantIds: readonly string[]): Promise<void>;
 
   /**
    * Record what the ProductMaster said about this variant's tax rate (#2054).
@@ -190,4 +253,54 @@ export interface ProductVariantRepositoryPort {
 
   /** Read the stored override for one variant. `null` when the variant is unknown. */
   findTaxRate(variantId: string): Promise<StoredTaxRate | null>;
+
+  /**
+   * Record operator-authored physical dimensions (#3403, mockup-parity epic
+   * #3401) — the dedicated writer for `weightGrams`/`lengthMm`/`widthMm`/
+   * `heightMm`, mirroring `recordTaxRate`'s single-writer discipline: the
+   * master-sync upsert must never blank a value an operator typed in.
+   * `null` on any field clears it back to "not recorded".
+   */
+  recordPhysicalDimensions(
+    variantId: string,
+    dims: {
+      readonly weightGrams?: number | null;
+      readonly lengthMm?: number | null;
+      readonly widthMm?: number | null;
+      readonly heightMm?: number | null;
+    }
+  ): Promise<void>;
+
+  /**
+   * Fill-when-NULL writer for the four physical columns (#3650): each column
+   * is set only while it is still NULL, so a value already present - typed by
+   * an operator or filled by an earlier sync - is never overwritten. Distinct
+   * from `recordPhysicalDimensions`, which is the unconditional operator
+   * writer. Absent/`null` fields are skipped, never written as NULL.
+   *
+   * Takes every variant of a product at once and writes them in ONE statement:
+   * the catalogue sweep calls this per product on every tick, so a statement
+   * per variant would be a per-tick cost for the life of the install.
+   * Returns how many variants had at least one column actually filled; empty
+   * input (or input with no numeric field) returns 0 without a round-trip.
+   */
+  fillPhysicalDimensionsIfAbsent(fills: readonly VariantPhysicalDimensionsFill[]): Promise<number>;
+
+  /**
+   * Record or clear (`null`) the operator-authored net unit cost (#3588, D27),
+   * stamping `costUpdatedAt` / `costUpdatedByUserId`. Unconditional. Returns
+   * false when the variant does not exist.
+   */
+  recordCost(variantId: string, cost: VariantCost | null, actorUserId: string): Promise<boolean>;
+
+  /**
+   * Fill-when-NULL bulk cost write (#3588): sets the cost only on variants that
+   * have none, in one atomic statement, and reports which ids were filled,
+   * already had a cost, or do not exist.
+   */
+  fillCostIfAbsent(
+    variantIds: readonly string[],
+    cost: VariantCost,
+    actorUserId: string
+  ): Promise<{ filled: string[]; skippedAlreadySet: string[]; notFound: string[] }>;
 }

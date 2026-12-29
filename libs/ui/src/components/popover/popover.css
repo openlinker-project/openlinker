@@ -1,0 +1,18 @@
+/* popover: moved verbatim from the app stylesheet, original order kept. */
+.popover__content {
+  min-width: 240px;
+  padding: var(--space-4);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-md);
+  z-index: 50;
+}
+@media (max-width: 480px) {
+.popover__content {
+    /* Constrain to viewport so portals don't trigger horizontal scroll
+       on narrow phones. The Radix portal already collision-shifts but
+       this caps the worst-case width. */
+    max-width: calc(calc(100 * var(--ui-vw)) - 1rem);
+  }
+}

@@ -42,6 +42,8 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     createdAt: '2026-07-24T09:11:00.000Z',
     updatedAt: '2026-07-24T09:12:00.000Z',
     orderSummary: null,
+    // #2073 waybill-relay failure history — none by default.
+    waybillRelay: null,
     ...overrides,
   };
 }
@@ -83,6 +85,17 @@ describe('canRegenerateLabel', () => {
     }
   });
 
+  it('should allow a new label for a parcel the carrier sent back or could not deliver (#4517)', () => {
+    for (const providerCode of ['tracking.returned', 'tracking.delivery-problem']) {
+      expect(
+        canRegenerateLabel(
+          makeShipment({ status: 'failed', providerShipmentId: '680000000012345', providerCode }),
+          true,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it('should refuse a failed shipment that still holds a providerShipmentId - regenerating would buy a second label while the first stays live', () => {
     expect(
       canRegenerateLabel(
@@ -121,9 +134,22 @@ describe('canRegenerateLabel', () => {
 });
 
 describe('the remaining eligibility sets', () => {
-  it('should gate cancel and manual dispatch to generated only', () => {
-    expect([...CAN_CANCEL]).toEqual(['generated']);
+  // Cancel covers `dispatched` since #3365: the automatic dispatch
+  // notification advances a shipment within seconds of the label being bought,
+  // so gating on `generated` alone meant an operator who bought the wrong
+  // label could not void it at all. Manual dispatch stays `generated`-only -
+  // there is nothing to mark dispatched on a row that already is.
+  it('should gate cancel to generated and dispatched, and manual dispatch to generated only', () => {
+    expect([...CAN_CANCEL].sort()).toEqual(['dispatched', 'generated']);
     expect([...CAN_NOTIFY_DISPATCHED]).toEqual(['generated']);
+  });
+
+  // `in-transit` is the line: at `dispatched` the label exists and the carrier
+  // has moved nothing, while `in-transit` is the carrier reporting that it has.
+  it('should not offer cancel once the carrier reports movement', () => {
+    for (const status of ['in-transit', 'delivered', 'failed', 'cancelled'] as const) {
+      expect(CAN_CANCEL.has(status)).toBe(false);
+    }
   });
 
   it('should keep the label document retrievable across the carrier-tracked lifecycle', () => {

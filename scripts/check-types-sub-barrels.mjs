@@ -103,12 +103,20 @@ const VALUE_EXPORT_ALLOWED = new Map([
       ],
       ['buyerHasTaxId', '#2599 - the three-state predicate beside readBuyerTaxId, same consumer.'],
       [
+        'decodeBuyerTaxIdColumn',
+        '#3224 - `AutoIssueTriggerService` (invoicing) value-imports it to decode the persisted three-state column before composing the invoice payload, the same cycle this seam breaks and the same consumer as readBuyerTaxId above. The alternative is a second, drifting copy of the column encoding inside `invoicing`, which the column\'s own docblock forbids ("read the column back through decodeBuyerTaxIdColumn, never with a bare IS NOT NULL"). The service ALREADY value-imports PAYMENT_STATUS from this same seam, so no new runtime edge is created.',
+      ],
+      [
         'OrderStatusValues',
         "#2305 (ADR-059) - the `order-lifecycle` vocabulary leaf's totality spec iterates the runtime array, and ADR-053 forbids that leaf the sibling-context value edge the main @openlinker/core/orders barrel would give it. `phaseToOrderStatus` itself imports the TYPE only.",
       ],
       [
         'RefundReasonValues',
         '#2327 (ADR-060) - `returns` reuses the refund vocabulary VERBATIM so returns-by-reason and refunds-by-reason report on one axis; its read coercion (ReturnRepository/return-reason.mapper) and three apps/api DTOs iterate the runtime array, and the main barrel re-exports OrdersModule.',
+      ],
+      [
+        'CoverageResolutionStatusValues',
+        'epic #2452 - AnalyticsRemediationRunRepository.isCoverageResolutionStatus (analytics) value-imports it to type-guard a DB-read string; the main barrel re-exports OrdersModule so this seam is what keeps the analytics --> orders edge from pulling that in.',
       ],
     ]),
   ],

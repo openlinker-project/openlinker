@@ -44,6 +44,9 @@ export interface WooCommerceConnectionConfig {
   /** OrderSource capability configuration (#876). */
   orders?: WooCommerceOrdersConfig;
 
+  /** #4624 E2: refund the buyer through WooCommerce from OpenLinker. Opt-in. */
+  refundsEnabled?: boolean;
+
   // Base URL of this OpenLinker instance, where WooCommerce POSTs inbound
   // webhook deliveries (e.g. http://host.docker.internal:3000 in dev, the
   // public OL URL in prod). Required before webhook provisioning (#1548) —

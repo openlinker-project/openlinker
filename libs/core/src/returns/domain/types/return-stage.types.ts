@@ -48,6 +48,7 @@
  */
 export const ReturnStageValues = [
   'declined',
+  'cancelled',
   'not_returned',
   'partially_received',
   'received_awaiting_disposition',
@@ -88,6 +89,12 @@ export interface ReturnStageCounters {
 export interface ReturnStageFacts {
   /** The SOURCE's own decline instant. Null means "not declined, as far as the channel has said". */
   declinedAt: Date | null;
+  /**
+   * #4624: when OpenLinker first saw the CHANNEL report the return cancelled
+   * (Shopify `CANCELED`). OpenLinker's own observation instant, because no
+   * channel reports one; null means not cancelled as far as the channel said.
+   */
+  sourceCancelledAt?: Date | null;
 }
 
 /**
@@ -133,6 +140,11 @@ export function deriveReturnStage(
 ): ReturnStage {
   if (facts.declinedAt !== null) {
     return 'declined';
+  }
+
+  // Only while nothing arrived: goods that came anyway are handled as goods.
+  if ((facts.sourceCancelledAt ?? null) !== null && counters.quantityReceived === 0) {
+    return 'cancelled';
   }
 
   if (counters.lineCount > 0 && counters.notReturnedLineCount === counters.lineCount) {

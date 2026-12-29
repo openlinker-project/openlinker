@@ -33,9 +33,11 @@
  */
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AutomationModule } from '@openlinker/core/automation';
 import { SyncModule } from '@openlinker/core/sync';
 import { OrderHoldOrmEntity } from './infrastructure/persistence/entities/order-hold.orm-entity';
 import { OrderRecordOrmEntity } from './infrastructure/persistence/entities/order-record.orm-entity';
+import { OrderRecordRepository } from './infrastructure/persistence/repositories/order-record.repository';
 import { OrderHoldRepository } from './infrastructure/persistence/repositories/order-hold.repository';
 import { OrderHoldProjectionRepository } from './infrastructure/persistence/repositories/order-hold-projection.repository';
 import { OrderHoldService } from './application/services/order-hold.service';
@@ -45,6 +47,7 @@ import {
   ORDER_HOLD_PROJECTION_REPOSITORY_TOKEN,
   ORDER_HOLD_REPOSITORY_TOKEN,
   ORDER_HOLD_SERVICE_TOKEN,
+  ORDER_RECORD_REPOSITORY_TOKEN,
 } from './orders.tokens';
 
 @Module({
@@ -56,8 +59,16 @@ import {
     // context), so the narrow-seam property this split exists for survives: the
     // hold module still pulls in nothing resembling `OrdersModule`'s graph.
     SyncModule,
+    // #4412 - T1/T2 emission. `AutomationModule` imports no sibling context, so this
+    // edge is acyclic and the leaf stays a leaf.
+    AutomationModule,
   ],
   providers: [
+    // A module-LOCAL read of the order for the automation facts (#4412). The class
+    // needs only the TypeORM repository this module already registers, and it is
+    // not exported, so `OrdersModule`'s own instance stays the one everyone else sees.
+    OrderRecordRepository,
+    { provide: ORDER_RECORD_REPOSITORY_TOKEN, useExisting: OrderRecordRepository },
     OrderHoldRepository,
     { provide: ORDER_HOLD_REPOSITORY_TOKEN, useExisting: OrderHoldRepository },
     // #2339 — the service lives HERE rather than in `OrdersModule`, so the

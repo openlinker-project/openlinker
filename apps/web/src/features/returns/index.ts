@@ -26,20 +26,20 @@ export type { ReturnListResult, ReturnsApi } from './api/returns.api';
 // a second place that decides what an unreadable row means.
 export { returnsQueryKeys } from './api/returns.query-keys';
 export { useReturnsQuery } from './hooks/use-returns-query';
+export { ReturnsListView } from './components/list/returns-list-view';
+export { ReturnsReportView } from './components/list/returns-report-view';
 export { useReturnIngestionAvailabilityQuery } from './hooks/use-return-ingestion-availability-query';
 export { ReturnCustodyPanel } from './components/return-custody-panel';
 export { ReturnMoneyPanel } from './components/return-money-panel';
-export { ReturnProposalPanel } from './components/return-proposal-panel';
+export { ReturnGiftsPanel } from './components/return-gifts-panel';
+export { CorrectionProposalPanel } from './components/correction-proposal-panel';
 export { useReturnProposalQuery } from './hooks/use-return-proposal-query';
-// #2381 — the single home for every refused-restock string (returns spec § 5.4).
-// Exported here because the barrel is the ONLY way a cross-feature consumer can
-// reach it: `.eslintrc.js` hard-blocks deep imports of `features/returns/lib/**`.
-// #2357 (`W2-20`) and the split-out order-panel issue both consume it from here.
+export { useReturnReceiveViewQuery } from './hooks/use-return-receive-view-query';
 export {
-  RETURN_RESTOCK_ATTESTED_COPY,
-  RETURN_RESTOCK_BLOCKED_COPY,
-  RETURN_RESTOCK_BLOCKED_EXPLAINER,
-} from './lib/restock-blocked.copy';
+  ReturnDetailView,
+  type ReturnDetailCorrectionFacts,
+  type ReturnDetailOrderFacts,
+} from './components/detail/return-detail-view';
 export { ReturnIdentityCell, returnIdentitySummary } from './components/return-identity-cell';
 export { ReturnOrderCell, ReturnOrphanBadge, returnOrderSummary } from './components/return-order-cell';
 export { ReturnOpenedCell } from './components/return-opened-cell';
@@ -84,35 +84,48 @@ export {
 export { ReturnDetailUnreadableError } from './api/return-detail.schema';
 export { useReturnQuery } from './hooks/use-return-query';
 export { useDeclineReturnMutation } from './hooks/use-decline-return-mutation';
+
+// ── Orphan/manual-return writes (#2372/#2376, #3079/#3080) ──────────────────
+export type {
+  AuthorizeReturnOutcome,
+  AuthorizeReturnResult,
+  MatchReturnToOrderInput,
+  MatchReturnToOrderResult,
+  RecordReturnInput,
+  RecordReturnLineInput,
+  RecordReturnResult,
+} from './api/returns.types';
+export { AUTHORIZE_RETURN_OUTCOME_VALUES, isAuthorizeReturnOutcome } from './api/returns.types';
+// Public for the same reason `ReturnDetailUnreadableError` is above: a caller
+// needs to tell "the write may have landed, we just could not read the
+// result" apart from an ordinary network/validation failure.
+export { ReturnWriteResultUnreadableError } from './api/return-write.schema';
+export { useAuthorizeReturnMutation } from './hooks/use-authorize-return-mutation';
+export { useMatchReturnToOrderMutation } from './hooks/use-match-return-to-order-mutation';
+export { useRecordReturnMutation } from './hooks/use-record-return-mutation';
+// The worklist itself (#3081) — two labelled groups, one primary action per
+// row, each routing to the return's own detail page rather than opening a
+// dialog here (see the component docblock for why).
+export { OrphanReturnsWorklist } from './components/orphan-returns-worklist';
+// The match-to-order dialog (#3082) — the destination the worklist's
+// "Match to an order" link routes toward. Mounted on the return detail
+// page's orphan banner (#3085).
+export { MatchReturnDialog } from './components/match-return-dialog';
+// The approve dialog (#3083) — mounted inline by the worklist itself, since
+// this write carries no form to defer to a detail-page destination for.
+export { AuthorizeReturnDialog } from './components/authorize-return-dialog';
+// The record-a-return-by-hand dialog (#3084) — for a channel with no
+// returns feed at all. Standalone entry point (#3078's own list of
+// sub-issues has it opened from the returns list, not from a row).
+export { RecordReturnDialog } from './components/record-return-dialog';
 export { ReturnDeclineAction } from './components/return-decline-action';
+export { ReturnApproveAction } from './components/return-approve-action';
 export { ReturnLineStateChip } from './components/return-line-state-chips';
 export { ReturnLinesTable } from './components/return-lines-table';
 export { ReturnOrphanBanner } from './components/return-orphan-banner';
-export {
-  RETURN_DECLINE_COPY,
-  RETURN_DECLINE_ERROR_COPY,
-  RETURN_DECLINE_OUTCOME_COPY,
-  RETURN_DETAIL_COPY,
-  RETURN_DETAIL_HEADER_COPY,
-  RETURN_LINES_COPY,
-  RETURN_ORPHAN_BANNER_COPY,
-  RETURN_SOURCE_PANEL_COPY,
-  describeLineQuantity,
-  describeUnreadableLines,
-} from './lib/return-detail.copy';
+export { describeLineQuantity, describeUnreadableLines } from './lib/return-detail-text';
 export { describeDeclineError, readBlockedTrigger } from './lib/decline-error';
-export {
-  RETURNS_EMPTY_COPY,
-  RETURNS_ERROR_COPY,
-  RETURNS_FILTER_COPY,
-  RETURNS_ORPHAN_COPY,
-  RETURNS_PAGE_COPY,
-  RETURNS_PAGINATION_COPY,
-  RETURNS_ROW_COPY,
-  RETURNS_SOURCE_STATUS_COPY,
-  describeRange,
-  describeUnreadableRows,
-} from './lib/returns-list.copy';
+export { describeRange, describeUnreadableRows } from './lib/returns-list-text';
 export {
   RETURN_FILTER_PARAMS,
   RETURN_OFFSET_PARAM,
@@ -139,11 +152,24 @@ export {
 } from './lib/return-segments';
 export type { ReturnSegment, ReturnSegmentCounts } from './lib/return-segments';
 
+// The order-detail returns panel (#2640, returns spec § 5.4 surface 3).
+//
+// It lives in THIS feature rather than `features/orders` — see the component's
+// own docblock: `features/returns` already value-imports the orders barrel, so
+// the reverse edge would close a runtime cycle.
+export { OrderReturnsPanel } from './components/order-returns-panel';
+
 // Returns activity on the ORDER timeline (#2383, `W2-45`).
 //
 // The mapper is exported, the timeline component is not: `features/orders` owns
 // the timeline and this feature only contributes rows to it.
 export { useOrderReturnEventsQuery } from './hooks/use-order-return-events-query';
+
+// The RETURN-detail activity timeline (#2646). Same acts, same mapper, same
+// `by` table as the order timeline above — re-projected at the return grain,
+// which is the only grain an ORPHAN return has.
+export { useReturnEventsQuery } from './hooks/use-return-events-query';
+export { ReturnActivityTimeline } from './components/return-activity-timeline';
 export { mapReturnEventsToTimeline } from './lib/return-timeline-events';
-export { RETURN_TIMELINE_COPY } from './lib/return-timeline.copy';
 export type { ReturnTimelineEntry } from './api/returns.types';
+export { ReturnReceiveScreen } from './components/receive/return-receive-screen';

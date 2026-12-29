@@ -33,13 +33,8 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  RETURN_RESTOCK_ATTESTED_COPY,
-  RETURN_RESTOCK_BLOCKED_COPY,
-  RETURN_RESTOCK_BLOCKED_EXPLAINER,
-} from '../lib/restock-blocked.copy';
+import { Alert, Button } from '@openlinker/ui';
+import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import type { ReturnRestockAttestation, ReturnRestockBlock } from '../api/returns.types';
 
 interface ReturnRestockBlockedNoticeProps {
@@ -53,12 +48,11 @@ interface ReturnRestockBlockedNoticeProps {
   sessionUserId: string | null;
   pending: boolean;
   onAttest: () => void;
-}
-
-/** `2026-08-27T…` → a date an operator reads, in their own locale. */
-function formatInstant(iso: string): string {
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString();
+  /**
+   * Retry the restock after fixing the cause (#4624). Absent when a retry is not
+   * possible: an attempt is still in doubt, or the line restocks as components.
+   */
+  onRetry?: () => void;
 }
 
 function AttestedRow({
@@ -68,19 +62,20 @@ function AttestedRow({
   attestation: ReturnRestockAttestation;
   sessionUserId: string | null;
 }): ReactElement {
+  const copy = useMessages('returns').restockAttested;
+  const format = useFormat();
   // Never a name and never a raw id: nothing in the tree resolves a user id to
   // a display name, so the honest options are "you" and "another operator".
-  const who =
+  const template =
     attestation.actorUserId !== null && attestation.actorUserId === sessionUserId
-      ? RETURN_RESTOCK_ATTESTED_COPY.byYou
-      : RETURN_RESTOCK_ATTESTED_COPY.byOther;
+      ? copy.byYou
+      : copy.byOther;
 
   return (
     <p className="returns-restock-attested text-muted">
-      {RETURN_RESTOCK_ATTESTED_COPY.prefix} {who} {RETURN_RESTOCK_ATTESTED_COPY.on}{' '}
-      {formatInstant(attestation.occurredAt)}.{' '}
+      {interpolate(template, { date: format.date(attestation.occurredAt) })}{' '}
       {/* The load-bearing half — never dropped, whatever the attribution. */}
-      {RETURN_RESTOCK_ATTESTED_COPY.disclaimer}
+      {copy.disclaimer}
     </p>
   );
 }
@@ -92,6 +87,7 @@ export function ReturnRestockBlockedNotice({
   sessionUserId,
   pending,
   onAttest,
+  onRetry,
 }: ReturnRestockBlockedNoticeProps): ReactElement | null {
   if (blocks.length === 0) {
     // Disjoint by construction: attesting flips the act out of the blocked set,
@@ -131,6 +127,7 @@ export function ReturnRestockBlockedNotice({
           key={group.connectionId ?? 'unknown'}
           lineSku={lineSku}
           onAttest={onAttest}
+          onRetry={onRetry}
           pending={pending}
         />
       ))}
@@ -144,6 +141,9 @@ interface BlockGroup {
   connectionName: string | null;
   quantity: number;
   sku: string | null;
+  /** The newest attempt's cause: the closed reason and the master's own words. */
+  reason: string;
+  detail: string | null;
 }
 
 function groupBlocksByConnection(blocks: ReturnRestockBlock[]): BlockGroup[] {
@@ -162,11 +162,15 @@ function groupBlocksByConnection(blocks: ReturnRestockBlock[]): BlockGroup[] {
         connectionName: block.connectionName,
         quantity: block.quantity,
         sku: block.sku,
+        reason: block.reason,
+        detail: block.detail,
       });
       continue;
     }
 
     existing.quantity += block.quantity;
+    existing.reason = block.reason;
+    existing.detail = block.detail ?? existing.detail;
     existing.connectionName = existing.connectionName ?? block.connectionName;
     existing.sku = existing.sku ?? block.sku;
   }
@@ -179,35 +183,66 @@ function RestockBlockedAlarm({
   lineSku,
   pending,
   onAttest,
+  onRetry,
 }: {
   group: BlockGroup;
   lineSku: string | null;
   pending: boolean;
   onAttest: () => void;
+  onRetry?: () => void;
 }): ReactElement {
   const [explainerOpen, setExplainerOpen] = useState(false);
+  const copy = useMessages('returns').restockBlocked;
+  const explainer = useMessages('returns').restockBlockedExplainer;
 
-  const connectionName = group.connectionName ?? RETURN_RESTOCK_BLOCKED_COPY.bodyUnknownConnection;
-  const sku = group.sku ?? lineSku ?? RETURN_RESTOCK_BLOCKED_COPY.remedyUnknownSku;
-  const { connectionId, quantity } = group;
+  const { connectionId, connectionName, quantity } = group;
+  const sku = group.sku ?? lineSku;
+  const bold = { b: (text: string) => <strong>{text}</strong> };
+
+  const body =
+    connectionName === null
+      ? renderRich(copy.bodyUnknownConnection, bold)
+      : renderRich(copy.body, bold, { connection: connectionName });
+
+  const remedy =
+    connectionName === null
+      ? sku === null
+        ? interpolate(copy.remedyUnknownSkuAndConnection, { quantity })
+        : interpolate(copy.remedyUnknownConnection, { quantity, sku })
+      : sku === null
+        ? interpolate(copy.remedyUnknownSku, { quantity, connection: connectionName })
+        : interpolate(copy.remedy, { quantity, sku, connection: connectionName });
+
+  const explainerBody =
+    connectionName === null
+      ? renderRich(explainer.bodyUnknownConnection, bold)
+      : renderRich(explainer.body, bold, { connection: connectionName });
 
   return (
     <Alert tone="error">
       <p className="returns-restock-blocked__body">
-        <strong>{RETURN_RESTOCK_BLOCKED_COPY.title}</strong>{' '}
-        {RETURN_RESTOCK_BLOCKED_COPY.bodyPrefix} <strong>{connectionName}</strong>{' '}
-        {RETURN_RESTOCK_BLOCKED_COPY.bodySuffix}
+        <strong>{copy.title}</strong> {body}
       </p>
-      <p className="returns-restock-blocked__remedy">
-        {RETURN_RESTOCK_BLOCKED_COPY.remedyPrefix} {quantity}{' '}
-        {RETURN_RESTOCK_BLOCKED_COPY.remedyJoin} {sku}{' '}
-        {RETURN_RESTOCK_BLOCKED_COPY.remedyMiddle} {connectionName}{' '}
-        {RETURN_RESTOCK_BLOCKED_COPY.remedySuffix}
+      {/* #4624: the master's own refusal, verbatim, so a fixable cause (a
+          Shopify location without the variant) is named instead of implied. */}
+      <p className="returns-restock-blocked__cause">
+        {interpolate(copy.cause, { cause: group.detail ?? reasonCopy(copy.reasons, group.reason) })}
       </p>
+      <p className="returns-restock-blocked__remedy">{remedy}</p>
 
       <div className="returns-restock-blocked__actions">
-        <Button disabled={pending} onClick={onAttest} type="button">
-          {RETURN_RESTOCK_BLOCKED_COPY.attest}
+        {onRetry !== undefined ? (
+          <Button disabled={pending} onClick={onRetry} type="button">
+            {copy.retry}
+          </Button>
+        ) : null}
+        <Button
+          disabled={pending}
+          onClick={onAttest}
+          tone={onRetry !== undefined ? 'secondary' : undefined}
+          type="button"
+        >
+          {copy.attest}
         </Button>
         {/* Absent, not disabled, when no connection resolved: a link that
             cannot go anywhere is worse than no link. */}
@@ -217,7 +252,9 @@ function RestockBlockedAlarm({
             tone="secondary"
             type="button"
           >
-            {RETURN_RESTOCK_BLOCKED_COPY.openConnection} {connectionName}
+            {connectionName === null
+              ? copy.openUnknownConnection
+              : interpolate(copy.openConnection, { connection: connectionName })}
           </Button>
         ) : null}
         <Button
@@ -226,24 +263,24 @@ function RestockBlockedAlarm({
           tone="secondary"
           type="button"
         >
-          {explainerOpen
-            ? RETURN_RESTOCK_BLOCKED_COPY.whyCollapse
-            : RETURN_RESTOCK_BLOCKED_COPY.why}
+          {explainerOpen ? copy.whyCollapse : copy.why}
         </Button>
       </div>
 
       {explainerOpen ? (
         <div className="returns-restock-blocked__explainer">
           <p>
-            <strong>{RETURN_RESTOCK_BLOCKED_EXPLAINER.heading}</strong>
+            <strong>{explainer.heading}</strong>
           </p>
-          <p>
-            {RETURN_RESTOCK_BLOCKED_EXPLAINER.bodyPrefix} <strong>{connectionName}</strong>{' '}
-            {RETURN_RESTOCK_BLOCKED_EXPLAINER.bodyMiddle}
-          </p>
-          <p>{RETURN_RESTOCK_BLOCKED_EXPLAINER.bodySuffix}</p>
+          <p>{explainerBody}</p>
+          <p>{explainer.reassurance}</p>
         </div>
       ) : null}
     </Alert>
   );
+}
+
+/** The copy for a closed block reason, falling back to the generic one for a reason this build does not know. */
+function reasonCopy(reasons: Record<string, string>, reason: string): string {
+  return reasons[reason] ?? reasons.unknown ?? reason;
 }

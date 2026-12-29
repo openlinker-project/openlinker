@@ -19,9 +19,16 @@
  */
 import { Module } from '@nestjs/common';
 import { OrdersModule } from '@openlinker/core/orders';
+import { ProductsModule } from '@openlinker/core/products';
+import { ShippingModule } from '@openlinker/core/shipping';
 import { ReturnsModule } from '@openlinker/core/returns';
 import { ReturnActionsController } from './http/return-actions.controller';
+import { ReturnGiftsController } from './http/return-gifts.controller';
 import { ReturnWritesController } from './http/return-writes.controller';
+import { ReturnComplaintsController } from './http/return-complaints.controller';
+import { ReturnLabelController } from './http/return-label.controller';
+import { ReturnExchangeController } from './http/return-exchange.controller';
+import { ReturnPhotosController } from './http/return-photos.controller';
 
 @Module({
   imports: [
@@ -36,7 +43,19 @@ import { ReturnWritesController } from './http/return-writes.controller';
     // forbids `OrdersModule` in **`ReturnsModule.imports`**, and `apps/api` sits
     // above both.
     OrdersModule,
+    // #3943: the gift's standalone price for the deduct hint.
+    ProductsModule,
+    // #4624 E5: the buyer's return label (core `ShippingModule`, acyclic here).
+    ShippingModule,
   ],
-  controllers: [ReturnActionsController, ReturnWritesController],
+  controllers: [
+    ReturnActionsController,
+    ReturnWritesController,
+    ReturnComplaintsController,
+    ReturnLabelController,
+    ReturnExchangeController,
+    ReturnGiftsController,
+    ReturnPhotosController,
+  ],
 })
 export class ReturnActionsApiModule {}

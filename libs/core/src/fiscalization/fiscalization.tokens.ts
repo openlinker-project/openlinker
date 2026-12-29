@@ -12,3 +12,5 @@ export const FISCAL_REGISTRATION_RECORD_REPOSITORY_TOKEN = Symbol(
 );
 
 export const FISCAL_REGISTRATION_SERVICE_TOKEN = Symbol('IFiscalRegistrationService');
+
+export const FISCAL_IN_DOUBT_RECONCILE_SERVICE_TOKEN = Symbol('IFiscalInDoubtReconcileService');

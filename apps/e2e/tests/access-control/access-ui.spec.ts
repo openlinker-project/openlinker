@@ -6,8 +6,10 @@
  *   - Viewer session: those groups are HIDDEN in normal mode, or rendered
  *     DISABLED + locked in demo mode (branching on `GET /system/config`).
  *   - Direct navigation to `/users` as a viewer RENDERS the page and surfaces
- *     the API 403 as an error state — the URL stays on `/users` (no redirect
- *     to /login), proving there is no client-side role route guard.
+ *     the API 403 as an access-denied state with no Retry — the URL stays on
+ *     `/users` (no redirect to /login), proving there is no client-side role
+ *     route guard for a viewer. (A bench-only packer IS redirected, to
+ *     `/bench`, since #3096 — that is a shell decision, not a role guard.)
  *
  * The admin case uses the shared admin session (storageState + browserAuth).
  * The viewer case builds a fresh browser context and seeds a viewer session so
@@ -31,12 +33,14 @@ test.describe('access-control: UI reflection', () => {
     await sweepProvisionedAccounts(api);
   });
 
-  test('admin sees the Administration and AI nav groups', async ({ page }) => {
+  test('admin sees the admin areas under Administration > Settings', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
     await expect(nav.getByText('Administration', { exact: true })).toBeVisible();
-    await expect(nav.getByText('AI', { exact: true })).toBeVisible();
+    // Since #4551 the admin areas sit in the Settings submenu.
+    await nav.getByRole('button', { name: 'Expand: Settings' }).click();
     await expect(nav.getByRole('link', { name: 'Users', exact: true })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Prompt templates', exact: true })).toBeVisible();
   });
 
   test('viewer nav reflects the mode and /users renders a 403 error state', async ({
@@ -77,23 +81,28 @@ test.describe('access-control: UI reflection', () => {
       await expect(nav).toBeVisible();
 
       if (config.demoMode) {
-        // Demo: admin groups are visible but disabled + locked (discoverability).
-        await expect(nav.getByText('Administration', { exact: true })).toBeVisible();
+        // Demo: admin areas are visible but disabled + locked (discoverability).
+        await nav.getByRole('button', { name: 'Expand: Settings' }).click();
         const lockedUsers = nav.locator('.shell-nav__link--disabled', { hasText: 'Users' });
         await expect(lockedUsers).toBeVisible();
         await expect(lockedUsers).toHaveAttribute('title', ADMIN_NAV_LOCK_TITLE);
       } else {
-        // Normal: admin groups are filtered out entirely for a non-admin.
-        await expect(nav.getByText('Administration', { exact: true })).toHaveCount(0);
+        // Normal: admin areas are filtered out entirely for a non-admin, so
+        // Settings is a plain link with no submenu to open.
+        await expect(nav.getByRole('button', { name: 'Expand: Settings' })).toHaveCount(0);
         await expect(nav.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
       }
 
       // Direct nav to an admin route: the page renders and surfaces the API 403
-      // as an error state — no client-side redirect to /login.
+      // as an access-denied state with no Retry (#3096) — no client-side
+      // redirect to /login.
       await page.goto('/users');
       await expect(page).toHaveURL(/\/users(?:[/?#]|$)/);
       await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
-      await expect(page.getByText('Unable to load users')).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'User management is for administrators' })
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
     } finally {
       await context.close();
     }

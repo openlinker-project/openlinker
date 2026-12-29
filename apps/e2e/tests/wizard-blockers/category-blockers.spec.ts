@@ -34,6 +34,7 @@ import {
   CONNECTION_NAME,
   PICKED_CATEGORY_NAME,
   VARIANTS,
+  stubBulkOfferSubmit,
   stubResolveStream,
   stubWizardApi,
   wizardUrl,
@@ -59,6 +60,20 @@ function onlyVariant(outcome: StubVariant['outcome'], ean: string | null): StubV
     { id: 'ol_variant_2240c', size: '16 cm', ean: '5900000000145', outcome: 'matched' },
   ];
 }
+
+/**
+ * Every sibling resolves its own card. A multi-variant product where only SOME
+ * siblings have a card is blocked by design (siblings would share one card), so
+ * a test about reaching READY needs a product whose siblings agree.
+ */
+const ALL_MATCHED: StubVariant[] = [
+  { id: 'ol_variant_2240a', size: '20 cm', ean: '5900000000152', outcome: 'matched' },
+  { id: 'ol_variant_2240b', size: '12 cm', ean: '5900000000138', outcome: 'matched' },
+  { id: 'ol_variant_2240c', size: '16 cm', ean: '5900000000145', outcome: 'matched' },
+];
+
+/** No sibling has a card: each variant lists standalone, which is not a blocker. */
+const ALL_NO_MATCH: StubVariant[] = ALL_MATCHED.map((v) => ({ ...v, outcome: 'no-match' }));
 
 /**
  * Screenshot one state, written under a readable name in the test's own output
@@ -109,15 +124,35 @@ async function expandProductRow(page: Page): Promise<void> {
   await expect(page.getByText('Rozmiar: 12 cm').first()).toBeVisible();
 }
 
-/** Every chip button in Review whose blocker label matches. */
+/**
+ * Every status mark in Review whose causes include the blocker label (#4493).
+ * A blocked row shows an error mark and a warning mark; each mark's name is
+ * its count followed by the causes it stands for, so one mark per row matches
+ * a label - the count of matches is the count of rows with that cause.
+ */
 function chips(page: Page, label: string): Locator {
-  return page.getByRole('button', { name: new RegExp(`Fix: ${label} - `) });
+  return page
+    .locator('.blocker-icons')
+    .getByRole('button', { name: new RegExp(`: (?:.*, )?${label}(?:,|$)`, 'i') });
 }
 
-/** Open the per-product editor from a blocked variant's chip. */
+/** Open a mark's cause list and return the panel. */
+async function openCauses(page: Page, label: string): Promise<Locator> {
+  const mark = chips(page, label).first();
+  await mark.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await mark.focus();
+  const panel = page.locator('.popover-on-hover').filter({ has: page.locator('.review-blockers') });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Open the per-product editor from a blocked variant's cause, via its Fix. */
 async function openEditorFromChip(page: Page, label: string): Promise<void> {
-  await chips(page, label).first().click();
+  const panel = await openCauses(page, label);
+  await panel.getByRole('button', { name: new RegExp(`^Fix: ${label} - `, 'i') }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  // Fix closes the cause list, so it does not stay open above the editor.
+  await expect(panel).toBeHidden();
 }
 
 test.describe('bulk wizard category blockers (#2240)', () => {
@@ -129,8 +164,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await openReview(page, READY_CONNECTION);
 
     await expect(chips(page, 'no catalog match')).toHaveCount(2);
-    await expect(chips(page, 'no catalog match').first()).toHaveAttribute(
-      'title',
+    await expect(await openCauses(page, 'no catalog match')).toContainText(
       new RegExp(`isn't in the ${CONNECTION_NAME} catalog`)
     );
     // The consequence is stated in the editor, not as a constant second chip in a
@@ -139,6 +173,12 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await expect(page.getByText('ready').first()).toBeVisible();
 
     await captureState(page, testInfo, 'cause-no-catalog-match', true);
+  });
+
+  test('a variant whose stock was never synced reads "stock not synced"', async ({ page }) => {
+    await openReview(page, { ...READY_CONNECTION, unsyncedVariantIds: ['ol_variant_2240a'] });
+
+    await expect(chips(page, 'stock not synced')).toHaveCount(1);
   });
 
   test('a variant with no barcode reads "no barcode" and is told where to add one', async ({
@@ -168,8 +208,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     // The invalid barcode REPLACES the category cause rather than joining it.
     await expect(chips(page, 'no barcode')).toHaveCount(0);
     await expect(chips(page, 'no catalog match')).toHaveCount(0);
-    await expect(chips(page, 'invalid barcode').first()).toHaveAttribute(
-      'title',
+    await expect(await openCauses(page, 'invalid barcode')).toContainText(
       /5900000000153 isn't a valid barcode/
     );
 
@@ -191,6 +230,26 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     ).toBeVisible();
 
     await captureState(page, testInfo, 'cause-multiple-matches');
+  });
+
+  test('a catalogue that did not answer is not reported as "no catalog match" (#4462)', async ({
+    page,
+  }, testInfo) => {
+    // An HTTP error or timeout used to arrive as `no-match` and read as a
+    // statement that the card does not exist, while Allegro simply had not
+    // answered. It now has its own outcome, chip and copy.
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: onlyVariant('unavailable', '5900000000152'),
+    });
+
+    await expect(chips(page, "Catalog didn't answer")).toHaveCount(1);
+    await expect(chips(page, 'no catalog match')).toHaveCount(0);
+    await expect(await openCauses(page, "Catalog didn't answer")).toContainText(
+      new RegExp(`${CONNECTION_NAME} did not answer in time`)
+    );
+
+    await captureState(page, testInfo, 'cause-catalogue-unavailable', true);
   });
 
   test('an outcome this build does not recognise blocks instead of reading ready', async ({
@@ -278,7 +337,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
   test('setting the product category clears the blocker on every inheriting sibling', async ({
     page,
   }, testInfo) => {
-    await openReview(page, READY_CONNECTION);
+    await openReview(page, { ...READY_CONNECTION, variants: ALL_NO_MATCH });
     await openEditorFromChip(page, 'no catalog match');
 
     await page
@@ -414,7 +473,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
   }, testInfo) => {
     // Erli-shaped: no matcher, no browser, so the resolve pass consulted no
     // catalogue and every `no-match` says nothing about the operator's barcodes.
-    await openReview(page, { ...READY_CONNECTION, destination: 'borrowing' });
+    await openReview(page, { ...READY_CONNECTION, destination: 'borrowing', variants: ALL_NO_MATCH });
 
     await expect(chips(page, 'no catalog match')).toHaveCount(0);
     await expect(page.getByText('category not set', { exact: true })).toHaveCount(0);
@@ -468,7 +527,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
 
     await expect(page.getByText(/This connection is missing/)).toHaveCount(1);
     await expect(page.getByText(/a ship-from location/)).toBeVisible();
-    await expect(page.getByText(/Allegro requires them on every offer/)).toBeVisible();
+    await expect(page.getByText(/This marketplace requires them on every offer/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open connection settings' })).toHaveAttribute(
       'href',
       new RegExp(CONNECTION_ID)
@@ -481,9 +540,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await captureState(page, testInfo, 'batch-seller-details-missing', true);
   });
 
-  test('an incomplete safety-information type locks the submit too', async ({
-    page,
-  }, testInfo) => {
+  test('an incomplete safety-information type locks the submit too', async ({ page }, testInfo) => {
     // The mirror used to accept any object under `safetyInformation`, so a
     // connection carrying a description and no `type` read green and had every
     // offer rejected - the drift a mirror falls into (#2240 review).
@@ -505,7 +562,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
   test('a complete connection carries no batch banner and can submit', async ({
     page,
   }, testInfo) => {
-    await openReview(page, READY_CONNECTION);
+    await openReview(page, { ...READY_CONNECTION, variants: ALL_MATCHED });
 
     await expect(page.getByText(/This connection is missing/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Create offers/ }).first()).toBeEnabled();
@@ -513,7 +570,9 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await captureState(page, testInfo, 'batch-seller-details-complete', true);
   });
 
-  test('a partially filled ship-from location still locks the submit', async ({ page }, testInfo) => {
+  test('a partially filled ship-from location still locks the submit', async ({
+    page,
+  }, testInfo) => {
     // The adapter's gate wants all four location fields, so three of four is a
     // rejection at create time, not something to soften here.
     await openReview(page, {
@@ -555,16 +614,15 @@ test.describe('bulk wizard category blockers (#2240)', () => {
   test('the confirmation names variants already listed on the destination', async ({
     page,
   }, testInfo) => {
-    // The matched sibling is already there, so the backend excludes it at intake
+    // One sibling is already there, so the backend excludes it at intake
     // (#1837/#1933) - counting it as an offer would promise work that will not
-    // happen. The other two are switched off to get past the readiness gate.
-    await openReview(page, { ...READY_CONNECTION, publishedVariantIds: ['ol_variant_2240c'] });
+    // happen. The review counts only what will be created (2 of 3).
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: ALL_MATCHED,
+      publishedVariantIds: ['ol_variant_2240c'],
+    });
 
-    for (const variant of VARIANTS.filter((v) => v.outcome === 'no-match')) {
-      await page
-        .getByRole('checkbox', { name: new RegExp(`Include Rozmiar: ${variant.size}`) })
-        .uncheck();
-    }
     await new BulkOfferWizard(page).createOffersButton.click();
 
     // The duplicate guard fires first (#1837), then the confirmation.
@@ -593,8 +651,164 @@ test.describe('bulk wizard category blockers (#2240)', () => {
 
     const wizard = new BulkOfferWizard(page);
     await expect(wizard.createOffersButton).toBeDisabled();
-    await expect(page.getByText(/2 variants need attention/)).toBeVisible();
+    await expect(page.getByText(/3 variants need attention/).first()).toBeVisible();
 
     await captureState(page, testInfo, 'confirm-gate-holds-on-blocked', true);
+  });
+
+  // ── Readiness/submit agreement, and the invalid-barcode override (#3492) ────
+
+  test('a row flagged only by an advisory chip reads ready in the banner AND actually submits', async ({
+    page,
+  }, testInfo) => {
+    // All three siblings resolve to a real card (unlike `READY_CONNECTION`'s
+    // default 2-unmatched/1-matched split), so `siblings-without-card` never
+    // enters the picture - the only thing under test is whether the advisory
+    // `params-not-checked` chip gates. Arms the advisory `params-not-checked`
+    // chip (#2243): the category schema fetch fails for the matched category,
+    // which must warn but never gate - neither the Review banner nor the real
+    // submit gate. Registered AFTER `stubWizardApi`'s own success route
+    // (Playwright matches the most-recently-registered route first), so
+    // `openReview`'s own sequence is reproduced by hand rather than reused, to
+    // control that ordering.
+    const opts: StubOptions = {
+      ...READY_CONNECTION,
+      variants: onlyVariant('matched', '5900000000152'),
+    };
+    await stubResolveStream(page, opts);
+    await stubWizardApi(page, opts);
+    await page.route('**/v1/listings/connections/*/categories/*/parameters', (route) =>
+      route.fulfill({ status: 500, body: 'boom' })
+    );
+    const submit = await stubBulkOfferSubmit(page);
+    await page.goto(wizardUrl());
+
+    const wizard = new BulkOfferWizard(page);
+    await wizard.expectOnConfigStep();
+    await wizard.completePlatformConfig({ requiresDeliveryPolicy: true });
+    await wizard.proceedButton.click();
+    await expect(page.getByText(/need attention|are ready/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expandProductRow(page);
+
+    // No `params-not-checked` GATING - the green "all ready" banner renders
+    // (not the amber "N need attention" one) and all 3 variants are counted
+    // ready, proving the submit-eligible count is not merely "greater than
+    // zero" but the full batch.
+    await expect(page.getByText(/all included variants are ready/i)).toBeVisible();
+    await expect(wizard.createOffersButton).toHaveText('Create offers (3)');
+    await expect(wizard.createOffersButton).toBeEnabled();
+
+    await captureState(page, testInfo, 'readiness-submit-agree-advisory', true);
+
+    // The submit gate must agree: this must actually reach the real endpoint,
+    // not silently exclude the row a raw `blockers.length` check would have.
+    await wizard.createOffersButton.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Create offers' }).click();
+    await expect(page).toHaveURL(/\/listings\/bulk-batches\//, { timeout: 15_000 });
+    expect(submit.body).toBeTruthy();
+  });
+
+  test('invalid barcode still hard-blocks with the acknowledgement unchecked', async ({ page }) => {
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: onlyVariant('no-match', '5900000000153'),
+    });
+
+    const wizard = new BulkOfferWizard(page);
+    await expect(wizard.createOffersButton).toBeDisabled();
+    await expect(page.getByText(/1 variant needs attention|need attention/i).first()).toBeVisible();
+  });
+
+  test('checking "submit anyway" unblocks an invalid-checksum EAN and the request carries the flag', async ({
+    page,
+  }, testInfo) => {
+    // `matched` (not `no-match`): the sibling resolves a real catalogue card
+    // even though its raw barcode fails the check digit - "an invalid barcode
+    // is invalid everywhere" collapses it to `invalid barcode` regardless of
+    // outcome. Once acknowledged, the collapse is skipped and the row falls
+    // back to computeBlockers' real, already-card-linked result: no category
+    // step needed, and no `siblings-without-card` complication either, since
+    // every sibling has a card.
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: onlyVariant('matched', '5900000000153'),
+    });
+    const submit = await stubBulkOfferSubmit(page);
+
+    await openEditorFromChip(page, 'invalid barcode');
+    await page.getByRole('checkbox', { name: /I confirm this EAN is correct/i }).check();
+    await captureState(page, testInfo, 'invalid-barcode-override-checked');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save all' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // The cause changed from "invalid barcode" to nothing left to fix - proving
+    // the acknowledgement actually reached blocker computation.
+    await expect(chips(page, 'invalid barcode')).toHaveCount(0);
+
+    const wizard = new BulkOfferWizard(page);
+    await expect(wizard.createOffersButton).toBeEnabled({ timeout: 15_000 });
+
+    await wizard.createOffersButton.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Create offers' }).click();
+    await expect(page).toHaveURL(/\/listings\/bulk-batches\//, { timeout: 15_000 });
+
+    const body = submit.body as {
+      perVariantOverrides?: Record<string, { overrides?: { eanOverrideAcknowledged?: boolean } }>;
+    };
+    expect(body.perVariantOverrides?.['ol_variant_2240a']?.overrides?.eanOverrideAcknowledged).toBe(
+      true
+    );
+  });
+  // ── A cleared barcode (#4112) ───────────────────────────────────────────────
+
+  test('a barcode cleared in the editor lists the offer with no barcode and no catalogue card', async ({
+    page,
+  }, testInfo) => {
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: onlyVariant('matched', '5900000000152'),
+    });
+    const submit = await stubBulkOfferSubmit(page);
+
+    // The 20 cm variant's own Edit button: the product's is the first one.
+    await page.getByRole('button', { name: 'Edit', exact: true }).nth(1).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const ean = dialog.getByRole('textbox', { name: 'EAN for Rozmiar: 20 cm' });
+    await expect(ean).toHaveValue('5900000000152');
+    await ean.fill('');
+    await captureState(page, testInfo, 'cleared-barcode-editor');
+    await dialog.getByRole('button', { name: 'Save all' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await captureState(page, testInfo, 'cleared-barcode-review', true);
+
+    // The cleared variant survives Save all as "no EAN" and now has no card,
+    // so its siblings (which still carry a card) are told they cannot share one:
+    // list this variant alone.
+    await expect(page.getByText('no EAN', { exact: true })).toBeVisible();
+    for (const size of ['12 cm', '16 cm']) {
+      await page.getByRole('checkbox', { name: new RegExp(`Include Rozmiar: ${size}`) }).uncheck();
+    }
+
+    const create = page.getByRole('button', { name: 'Create offers (1)', exact: true }).last();
+    await expect(create).toBeEnabled({ timeout: 15_000 });
+    await captureState(page, testInfo, 'cleared-barcode-ready-alone', true);
+    await create.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Create offers' }).click();
+    await expect(page).toHaveURL(/\/listings\/bulk-batches\//, { timeout: 15_000 });
+
+    const body = submit.body as {
+      perVariantOverrides?: Record<
+        string,
+        { overrides?: { ean?: string; productCardId?: string } }
+      >;
+    };
+    const sent = body.perVariantOverrides?.['ol_variant_2240a']?.overrides;
+    // An explicit empty string, not an absent field: absent would inherit the
+    // master barcode and bring the catalogue card back.
+    expect(sent?.ean).toBe('');
+    expect(sent?.productCardId).toBeUndefined();
   });
 });

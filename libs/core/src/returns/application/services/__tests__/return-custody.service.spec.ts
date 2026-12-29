@@ -20,6 +20,7 @@ import { ReturnRecord } from '../../../domain/entities/return-record.entity';
 import { ReturnCustodyTransitionError } from '../../../domain/exceptions/return-custody-transition.error';
 import { ReturnCustodyContendedError } from '../../../domain/exceptions/return-custody-contended.error';
 import { ReturnRestockAttestationInvalidError } from '../../../domain/exceptions/return-restock-attestation-invalid.error';
+import { ReturnRestockAlreadyBlockedError } from '../../../domain/exceptions/return-restock-already-blocked.error';
 import { ReturnCustodyService } from '../return-custody.service';
 
 const RETURN_ID = 'ol_return_1';
@@ -32,8 +33,10 @@ function makeLine(overrides: Partial<ReturnLine> = {}): ReturnLine {
     0,
     null,
     null,
+    overrides.resolvedProductId ?? null,
+    overrides.resolvedVariantId ?? null,
     null,
-    'SKU-1',
+    overrides.sku === undefined ? 'SKU-1' : overrides.sku,
     'Widget',
     'other',
     overrides.quantityAdvised ?? 5,
@@ -109,6 +112,8 @@ describe('ReturnCustodyService', () => {
   let returns: { assertAttributedForTrigger: jest.Mock; getReturn: jest.Mock };
   let integrations: { listCapabilityAdapters: jest.Mock; getAdapter?: jest.Mock };
   let products: { getVariantsBySkus: jest.Mock };
+  let inventory: { resolveStockOwner: jest.Mock };
+  let inventoryService: { setInventory: jest.Mock };
   let lock: { acquire: jest.Mock; release: jest.Mock; extend: jest.Mock };
   let adjustInventory: jest.Mock;
   let service: ReturnCustodyService;
@@ -118,6 +123,8 @@ describe('ReturnCustodyService', () => {
     event: Record<string, unknown>;
     outcome: Record<string, unknown> | null;
     disposition: string | null;
+    linePatch?: Record<string, unknown>;
+    supersedeBlockedRestocks?: boolean;
   } | null;
   let lineState: ReturnLine;
   /** What the settle callback computed against the locked row. */
@@ -130,18 +137,16 @@ describe('ReturnCustodyService', () => {
 
     repository = {
       findLine: jest.fn(() => Promise.resolve({ line: lineState, record: makeRecord() })),
-      runLineWrite: jest.fn(
-        async (_lineId: string, write: (locked: unknown) => unknown) => {
-          const decision = (await write({ line: lineState, record: makeRecord() })) as {
-            event: Record<string, unknown>;
-            outcome: Record<string, unknown> | null;
-            disposition: string | null;
-            result: unknown;
-          };
-          lastWrite = decision;
-          return { event: makeEvent(1, decision.event as never), result: decision.result };
-        }
-      ),
+      runLineWrite: jest.fn(async (_lineId: string, write: (locked: unknown) => unknown) => {
+        const decision = (await write({ line: lineState, record: makeRecord() })) as {
+          event: Record<string, unknown>;
+          outcome: Record<string, unknown> | null;
+          disposition: string | null;
+          result: unknown;
+        };
+        lastWrite = decision;
+        return { event: makeEvent(1, decision.event as never), result: decision.result };
+      }),
       // Mirrors the real repository: the outcome callback is invoked with the
       // row as it stands under the lock, INSIDE the settle.
       settleLineRestock: jest.fn(
@@ -200,6 +205,16 @@ describe('ReturnCustodyService', () => {
       ),
     };
 
+    // #3486: only consulted with SEVERAL masters; a default that would pass
+    // unnoticed if the single-master path started reading it is `owner: none`.
+    inventory = {
+      resolveStockOwner: jest.fn(() =>
+        Promise.resolve({ kind: 'blocked', reason: 'no-position', ownerCount: 0 })
+      ),
+    };
+
+    inventoryService = { setInventory: jest.fn(() => Promise.resolve(undefined)) };
+
     lock = {
       acquire: jest.fn(() => Promise.resolve('token-1')),
       release: jest.fn(() => Promise.resolve(true)),
@@ -211,11 +226,247 @@ describe('ReturnCustodyService', () => {
       returns as never,
       integrations as never,
       products as never,
-      lock as never
+      lock as never,
+      inventory as never,
+      inventoryService as never
     );
   });
 
+  describe('lookupParcel (#4624 E3)', () => {
+    it('should add the returns still expecting a variant a scanned barcode names', async () => {
+      const findIdsByScanCode = jest.fn(() =>
+        Promise.resolve([{ returnId: 'ol_return_a', matchedBy: 'sku' as const }])
+      );
+      const findIdsAwaitingVariants = jest.fn(() =>
+        Promise.resolve(['ol_return_a', 'ol_return_b'])
+      );
+      Object.assign(repository, { findIdsByScanCode, findIdsAwaitingVariants });
+      Object.assign(products, {
+        getVariantsByBarcodes: jest.fn((_c: string, _v: string[], field: string) =>
+          Promise.resolve(field === 'ean' ? [{ id: 'ol_variant_9' }] : [])
+        ),
+      });
+
+      const matches = await service.lookupParcel(' 5901234000011 ');
+
+      expect(findIdsAwaitingVariants).toHaveBeenCalledWith(['ol_variant_9'], 20);
+      expect(matches).toEqual([
+        { returnId: 'ol_return_a', matchedBy: 'sku' },
+        { returnId: 'ol_return_b', matchedBy: 'ean' },
+      ]);
+    });
+
+    it('should not treat a code that is not a barcode as one', async () => {
+      const findIdsAwaitingVariants = jest.fn();
+      Object.assign(repository, {
+        findIdsByScanCode: jest.fn(() => Promise.resolve([])),
+        findIdsAwaitingVariants,
+      });
+
+      await expect(service.lookupParcel('A-4471-Z1')).resolves.toEqual([]);
+      expect(findIdsAwaitingVariants).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setAsideLine (#4624 E3)', () => {
+    it('should park received units with a set_aside act and move no counter', async () => {
+      lineState = makeLine({ quantityReceived: 2, custodyState: 'received' });
+
+      await service.setAsideLine(LINE_ID, { quantity: 1, reason: 'repair' });
+
+      expect(lastWrite?.event).toMatchObject({ kind: 'set_aside', quantity: 1, disposition: null });
+      expect(lastWrite?.outcome).toBeNull();
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'repair', quantitySetAside: 1 });
+    });
+
+    it('should refuse to park more than the received, undisposed units', async () => {
+      lineState = makeLine({ quantityReceived: 2, quantityRestocked: 1, custodyState: 'received' });
+
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })
+      ).rejects.toMatchObject({
+        reason: 'over-set-aside',
+      });
+    });
+
+    function parked(received: number, setAside: number): ReturnLine {
+      return {
+        ...makeLine({ quantityReceived: received, custodyState: 'received' }),
+        quantitySetAside: setAside,
+      } as ReturnLine;
+    }
+
+    it('should add to the units already parked when more are set aside', async () => {
+      lineState = parked(3, 2);
+
+      await service.setAsideLine(LINE_ID, { quantity: 1, reason: 'hold' });
+
+      expect(lastWrite?.event).toMatchObject({ kind: 'set_aside', quantity: 1 });
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'hold', quantitySetAside: 3 });
+    });
+
+    it('should refuse to park units that are already parked when the rest is too few', async () => {
+      lineState = parked(3, 2);
+
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })
+      ).rejects.toMatchObject({
+        reason: 'over-set-aside',
+      });
+      expect(repository.runLineWrite).toHaveBeenCalledTimes(1);
+      expect(lastWrite).toBeNull();
+    });
+
+    it('should move parked units to a new reason without changing the count when relabelled', async () => {
+      lineState = parked(2, 2);
+
+      await service.setAsideLine(LINE_ID, { quantity: 2, reason: 'send_back', relabel: true });
+
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'send_back', quantitySetAside: 2 });
+    });
+
+    it('should refuse a relabel of more units than are parked', async () => {
+      lineState = parked(3, 1);
+
+      await expect(
+        service.setAsideLine(LINE_ID, { quantity: 2, reason: 'send_back', relabel: true })
+      ).rejects.toMatchObject({ reason: 'over-set-aside' });
+    });
+  });
+
+  describe('the over-return cap on adviseExtra and addLine (#4624)', () => {
+    const ORDER_LINE = {
+      id: 'ol_line_1',
+      quantity: 2,
+      price: 10,
+      sku: 'SKU-1',
+      name: 'Widget',
+      productId: 'ol_product_1',
+      variantId: 'ol_variant_1',
+    };
+    let sumAdvisedByOrderLine: jest.Mock;
+    let appendOperatorLine: jest.Mock;
+    let claimOrderLineResolution: jest.Mock;
+
+    beforeEach(() => {
+      sumAdvisedByOrderLine = jest.fn(() => Promise.resolve(new Map([['ol_line_1', 2]])));
+      appendOperatorLine = jest.fn(() => Promise.resolve(makeLine({ sku: 'SKU-1' })));
+      claimOrderLineResolution = jest.fn(() => Promise.resolve(true));
+      Object.assign(repository, {
+        sumAdvisedByOrderLine,
+        appendOperatorLine,
+        claimOrderLineResolution,
+      });
+    });
+
+    function resolvedLine(): ReturnLine {
+      return { ...makeLine(), resolvedOrderLineId: 'ol_line_1' } as ReturnLine;
+    }
+
+    it('should refuse advising extra units past the units sold, under the per-order lock, when not acknowledged', async () => {
+      lineState = resolvedLine();
+
+      await expect(
+        service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] })
+      ).rejects.toMatchObject({ reason: 'over-returned' });
+
+      expect(repository.runLineWrite).not.toHaveBeenCalled();
+      expect(lock.acquire).toHaveBeenCalledWith(
+        'return:create:order:ol_order_1',
+        expect.any(Number)
+      );
+      expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_1', 'token-1');
+    });
+
+    it('should advise the extra units when the operator acknowledges the over-return', async () => {
+      lineState = resolvedLine();
+
+      await service.adviseExtra(LINE_ID, {
+        quantity: 1,
+        orderLines: [ORDER_LINE],
+        acknowledgeOverReturn: true,
+      });
+
+      expect(sumAdvisedByOrderLine).not.toHaveBeenCalled();
+      expect(lastWrite?.linePatch).toMatchObject({ quantityAdvised: 6 });
+    });
+
+    it('should refuse with contended when another write holds the order lock', async () => {
+      lineState = resolvedLine();
+      lock.acquire.mockResolvedValueOnce(null);
+
+      await expect(
+        service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] })
+      ).rejects.toMatchObject({ reason: 'contended' });
+      expect(repository.runLineWrite).not.toHaveBeenCalled();
+    });
+
+    it('should advise extra units without the cap when the line is not tied to an order line', async () => {
+      await service.adviseExtra(LINE_ID, { quantity: 1, orderLines: [ORDER_LINE] });
+
+      expect(lock.acquire).not.toHaveBeenCalled();
+      expect(lastWrite?.event).toMatchObject({ kind: 'advise_extra', quantity: 1 });
+    });
+
+    it('should refuse an added line whose order line is not a line of the return order', async () => {
+      await expect(
+        service.addLine(RETURN_ID, {
+          quantity: 1,
+          orderLineId: 'ol_line_other',
+          orderLines: [ORDER_LINE],
+        })
+      ).rejects.toMatchObject({ reason: 'unknown-order-line' });
+      expect(appendOperatorLine).not.toHaveBeenCalled();
+    });
+
+    it('should tie an added line through the order-line claim and land its catalogue identity when it fits', async () => {
+      sumAdvisedByOrderLine.mockResolvedValue(new Map([['ol_line_1', 1]]));
+
+      await service.addLine(RETURN_ID, {
+        quantity: 1,
+        orderLineId: 'ol_line_1',
+        orderLines: [ORDER_LINE],
+      });
+
+      expect(appendOperatorLine).toHaveBeenCalledWith(
+        RETURN_ID,
+        expect.objectContaining({ resolvedOrderLineId: null, name: 'Widget', quantityAdvised: 1 }),
+        null
+      );
+      expect(claimOrderLineResolution).toHaveBeenCalledWith(LINE_ID, 'ol_line_1', {
+        productId: 'ol_product_1',
+        variantId: 'ol_variant_1',
+      });
+      expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_1', 'token-1');
+    });
+
+    it('should refuse an added line that would return more units than were sold when not acknowledged', async () => {
+      await expect(
+        service.addLine(RETURN_ID, {
+          quantity: 1,
+          orderLineId: 'ol_line_1',
+          orderLines: [ORDER_LINE],
+        })
+      ).rejects.toMatchObject({ reason: 'over-returned' });
+      expect(appendOperatorLine).not.toHaveBeenCalled();
+    });
+
+    it('should add a line with no order line without the lock', async () => {
+      await service.addLine(RETURN_ID, { quantity: 1, sku: 'X' });
+
+      expect(lock.acquire).not.toHaveBeenCalled();
+      expect(claimOrderLineResolution).not.toHaveBeenCalled();
+    });
+  });
+
   describe('receiveLine', () => {
+    it('should record the condition on the act and the line (#4624 E3)', async () => {
+      await service.receiveLine(LINE_ID, { quantity: 1, condition: 'opened' });
+
+      expect(lastWrite?.event.condition).toBe('opened');
+      expect(lastWrite?.linePatch).toEqual({ condition: 'opened' });
+    });
+
     it('should record a receipt act and move the counters', async () => {
       await service.receiveLine(LINE_ID, { quantity: 3 });
 
@@ -223,6 +474,46 @@ describe('ReturnCustodyService', () => {
       // A receipt never had a book write to make.
       expect(lastWrite?.event.restockState).toBe('not_applicable');
       expect(lastWrite?.outcome).toMatchObject({ custodyState: 'received', quantityReceived: 3 });
+    });
+
+    it('should fire return.received for the receipt, once per arrival (#3554)', async () => {
+      const emit = jest.fn(() =>
+        Promise.resolve({ firedRuleIds: [], alreadyFiredRuleIds: [], evaluatedRuleCount: 0 })
+      );
+      const withAutomation = new ReturnCustodyService(
+        repository as never,
+        returns as never,
+        integrations as never,
+        products as never,
+        lock as never,
+        inventory as never,
+        inventoryService as never,
+        { emit } as never
+      );
+
+      await withAutomation.receiveLine(LINE_ID, { quantity: 1 });
+
+      expect(emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'return.received',
+          facts: expect.objectContaining({ subjectKind: 'return' }),
+        })
+      );
+    });
+
+    it('should not fail the receipt when the emission fails (#3554)', async () => {
+      const withAutomation = new ReturnCustodyService(
+        repository as never,
+        returns as never,
+        integrations as never,
+        products as never,
+        lock as never,
+        inventory as never,
+        inventoryService as never,
+        { emit: jest.fn(() => Promise.reject(new Error('down'))) } as never
+      );
+
+      await expect(withAutomation.receiveLine(LINE_ID, { quantity: 1 })).resolves.toBeDefined();
     });
 
     it('should refuse an over-receipt with the actionable reason rather than a message', async () => {
@@ -259,6 +550,64 @@ describe('ReturnCustodyService', () => {
       expect(lastWrite?.outcome).toMatchObject({ quantityScrapped: 3 });
       // Scrap never asks the master, so it never asks for the lock either.
       expect(lock.acquire).not.toHaveBeenCalled();
+    });
+
+    it('should succeed even while the line has an outstanding restock block (#3466)', async () => {
+      // Scrap makes no master write and can never produce a block itself, so an
+      // outstanding block from a PRIOR restock attempt on the same line must not
+      // gate it.
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+        makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+      ]);
+
+      const result = await service.disposeLine(LINE_ID, { quantity: 3, disposition: 'scrap' });
+
+      expect(result.restockBlocked).toBeNull();
+      expect(lastWrite?.outcome).toMatchObject({ quantityScrapped: 3 });
+      // The scrap branch never consults the block — it returns before the
+      // restock branch's guard is ever reached, which is what makes the two
+      // dispositions structurally independent rather than "checked, but happens
+      // to pass".
+      expect(repository.findOutstandingRestockEvents).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('disposeLine — automation (#4414)', () => {
+    function withEmit(emit: jest.Mock): ReturnCustodyService {
+      return new ReturnCustodyService(
+        repository as never,
+        returns as never,
+        integrations as never,
+        products as never,
+        lock as never,
+        inventory as never,
+        inventoryService as never,
+        { emit } as never
+      );
+    }
+
+    it('should fire return.disposed per disposition act', async () => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      const emit = jest.fn(() => Promise.resolve({ firedRuleIds: [] }));
+
+      await withEmit(emit).disposeLine(LINE_ID, { quantity: 3, disposition: 'scrap' });
+
+      expect(emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'return.disposed',
+          facts: expect.objectContaining({ subjectKind: 'return' }),
+        })
+      );
+    });
+
+    it('should not fail the disposition when the emission fails', async () => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      const emit = jest.fn(() => Promise.reject(new Error('down')));
+
+      await expect(
+        withEmit(emit).disposeLine(LINE_ID, { quantity: 3, disposition: 'scrap' })
+      ).resolves.toBeDefined();
     });
   });
 
@@ -359,6 +708,122 @@ describe('ReturnCustodyService', () => {
       });
     });
 
+    describe('a second restock attempt while one is already outstanding (#3466)', () => {
+      it('should refuse rather than mint a duplicate blocked act', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' })
+        ).rejects.toBeInstanceOf(ReturnRestockAlreadyBlockedError);
+
+        // Refused before the master is ever reached, and before a second act
+        // row is written — the whole point is that no duplicate is created.
+        expect(adjustInventory).not.toHaveBeenCalled();
+        expect(repository.settleLineRestock).not.toHaveBeenCalled();
+      });
+
+      it('should check the block INSIDE the lock, not before it', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' })
+        ).rejects.toBeInstanceOf(ReturnRestockAlreadyBlockedError);
+
+        // A refusal reached AFTER acquiring the lock still releases it — a
+        // leaked lock would wedge every future dispose on this line, including
+        // a legitimate one submitted after attestation.
+        expect(lock.acquire).toHaveBeenCalledTimes(1);
+        expect(lock.release).toHaveBeenCalledTimes(1);
+      });
+
+      it('should scope the outstanding-block read to THIS line', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([]);
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(repository.findOutstandingRestockEvents).toHaveBeenCalledWith(LINE_ID);
+      });
+
+      it('should succeed again once the prior block has been resolved (nothing outstanding)', async () => {
+        // The realistic sequence: attestation resolves the block, so the next
+        // read reports nothing outstanding and a fresh dispose is not refused.
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([]);
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked).toBeNull();
+        expect(settledOutcome).toMatchObject({ quantityRestocked: 2 });
+      });
+
+      it('should retry a definitely refused restock when asked, superseding the block (#4624)', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+          retryBlocked: true,
+        });
+
+        // Superseded by the SAME locked write that appends the new act.
+        expect(lastWrite?.supersedeBlockedRestocks).toBe(true);
+        expect(adjustInventory).toHaveBeenCalledTimes(1);
+        expect(result.restockBlocked).toBeNull();
+      });
+
+      it('should not supersede the block when the retry quantity is over the undisposed units', async () => {
+        lineState = makeLine({ quantityReceived: 2, custodyState: 'received' });
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 3, disposition: 'restock', retryBlocked: true })
+        ).rejects.toBeInstanceOf(ReturnCustodyTransitionError);
+        // No write ran, so nothing superseded the block: it stays outstanding.
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
+        expect(adjustInventory).not.toHaveBeenCalled();
+      });
+
+      it('should not supersede the block when the restock target lookup throws', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+        products.getVariantsBySkus.mockRejectedValueOnce(new Error('catalogue down'));
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock', retryBlocked: true })
+        ).rejects.toThrow('catalogue down');
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
+      });
+
+      it('should not ask to supersede on a first restock with nothing outstanding', async () => {
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(lastWrite?.supersedeBlockedRestocks).toBe(false);
+      });
+
+      it('should refuse a retry while an earlier attempt is in doubt (#4624)', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'doubt-1', restockState: 'in_doubt', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock', retryBlocked: true })
+        ).rejects.toBeInstanceOf(ReturnRestockAlreadyBlockedError);
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
+        expect(adjustInventory).not.toHaveBeenCalled();
+      });
+    });
+
     it('should compute the counter move from the row as it stands at SETTLE time', async () => {
       // A concurrent `receiveLine` lands during the master call. The outcome
       // must be derived from the row THEN, not from the read taken before it —
@@ -412,19 +877,300 @@ describe('ReturnCustodyService', () => {
       expect(adjustInventory).not.toHaveBeenCalled();
     });
 
-    it('should block rather than guess when several inventory masters resolve', async () => {
-      integrations.listCapabilityAdapters.mockResolvedValueOnce([
-        { connectionId: 'a', connection: { id: 'a', name: 'A' }, adapter: {}, metadata: {} },
-        { connectionId: 'b', connection: { id: 'b', name: 'B' }, adapter: {}, metadata: {} },
-      ]);
-
+    // #3486 — with one master the restock goes there exactly as before; the
+    // owner read is for several masters only, so a single-master install whose
+    // positions predate provenance keeps working.
+    it('should not read stock ownership to PICK the master when exactly one is connected', async () => {
       const result = await service.disposeLine(LINE_ID, {
         quantity: 2,
         disposition: 'restock',
       });
 
-      expect(result.restockBlocked?.reason).toBe('ambiguous-inventory-master');
-      expect(adjustInventory).not.toHaveBeenCalled();
+      // The only read is the post-write mirror (#3565), never the planning step:
+      // a blocked answer here must not have refused the restock.
+      expect(inventory.resolveStockOwner).toHaveBeenCalledTimes(1);
+      expect(adjustInventory).toHaveBeenCalledTimes(1);
+      expect(result.restockBlocked).toBeNull();
+      expect(lastWrite?.event.masterConnectionId).toBe('conn-master');
+    });
+
+    describe('mirroring an applied restock into the stock ledger (#3565)', () => {
+      const ownedByMaster = {
+        kind: 'owner',
+        ownerConnectionId: 'conn-master',
+        position: {
+          inventoryItemId: 'inv-1',
+          productId: 'ol_product_1',
+          productVariantId: 'ol_variant_1',
+          locationId: null,
+          sourceConnectionId: 'conn-master',
+          availableQuantity: 5,
+          reservedQuantity: 1,
+        },
+        availableQuantity: 5,
+      };
+
+      it('should mirror the adapter result with a return_restock attribution', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(inventoryService.setInventory).toHaveBeenCalledTimes(1);
+        const [item, owner, movement] = inventoryService.setInventory.mock.calls[0] as [
+          { availableQuantity: number; reservedQuantity: number; sourceConnectionId: string },
+          string,
+          unknown,
+        ];
+        expect(item.availableQuantity).toBe(7);
+        expect(item.reservedQuantity).toBe(1);
+        expect(item.sourceConnectionId).toBe('conn-master');
+        expect(owner).toBe('conn-master');
+        expect(movement).toEqual({
+          reason: 'return_restock',
+          sourceKind: 'return',
+          sourceRef: lineState.returnId,
+        });
+      });
+
+      it('should mirror under the sale decrement position lock and release it afterwards', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        const key = 'sale-decrement:conn-master:ol_product_1:ol_variant_1';
+        expect(lock.acquire).toHaveBeenCalledWith(key, 30_000);
+        expect(lock.release).toHaveBeenCalledWith(key, 'token-1');
+      });
+
+      it('should release the position lock even when the mirror write throws', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+        inventoryService.setInventory.mockRejectedValueOnce(new Error('db down'));
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(lock.release).toHaveBeenCalledWith(
+          'sale-decrement:conn-master:ol_product_1:ol_variant_1',
+          'token-1'
+        );
+      });
+
+      it('should skip the mirror, without failing the restock, when the position lock is contended', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+        // First acquire is the per-line disposal lock; the second the position lock.
+        lock.acquire.mockResolvedValueOnce('token-1').mockResolvedValueOnce(null);
+
+        const result = await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(inventoryService.setInventory).not.toHaveBeenCalled();
+        expect(result.restockBlocked).toBeNull();
+      });
+
+      it('should skip the mirror when the position owner is not the connection written to', async () => {
+        inventory.resolveStockOwner.mockResolvedValue({
+          ...ownedByMaster,
+          ownerConnectionId: 'someone-else',
+        });
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(inventoryService.setInventory).not.toHaveBeenCalled();
+      });
+
+      it('should not change the restock outcome when the mirror fails', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+        inventoryService.setInventory.mockRejectedValueOnce(new Error('db down'));
+
+        const result = await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(result.restockBlocked).toBeNull();
+      });
+
+      it('should not mirror a restock the master refused', async () => {
+        inventory.resolveStockOwner.mockResolvedValue(ownedByMaster);
+        adjustInventory.mockRejectedValueOnce(new Error('refused'));
+
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(inventoryService.setInventory).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('with several product masters (#3486)', () => {
+      let adjustA: jest.Mock;
+      let adjustB: jest.Mock;
+
+      const ownedBy = (ownerConnectionId: string) => ({
+        kind: 'owner',
+        ownerConnectionId,
+        position: {
+          inventoryItemId: 'inv-1',
+          productId: 'ol_product_1',
+          productVariantId: 'ol_variant_1',
+          locationId: null,
+          sourceConnectionId: ownerConnectionId,
+          availableQuantity: 3,
+          reservedQuantity: 0,
+        },
+        availableQuantity: 3,
+      });
+
+      beforeEach(() => {
+        const applied = {
+          productId: 'ol_product_1',
+          available: 5,
+          adjustmentOutcome: {
+            disposition: 'applied' as const,
+            idempotency: 'honoured' as const,
+            appliedAt: null,
+          },
+        };
+        adjustA = jest.fn(() => Promise.resolve(applied));
+        adjustB = jest.fn(() => Promise.resolve(applied));
+        integrations.listCapabilityAdapters.mockResolvedValue([
+          {
+            connectionId: 'master-a',
+            connection: { id: 'master-a', name: 'Shop A' },
+            adapter: { adjustInventory: adjustA },
+            metadata: {},
+          },
+          {
+            connectionId: 'master-b',
+            connection: { id: 'master-b', name: 'Shop B' },
+            adapter: { adjustInventory: adjustB },
+            metadata: {},
+          },
+        ]);
+      });
+
+      it('should restock the line in the master that owns its variant, and only there', async () => {
+        inventory.resolveStockOwner.mockResolvedValueOnce(ownedBy('master-b'));
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(inventory.resolveStockOwner).toHaveBeenCalledWith({
+          productId: 'ol_product_1',
+          productVariantId: 'ol_variant_1',
+          locationId: null,
+        });
+        expect(adjustB).toHaveBeenCalledWith(
+          expect.objectContaining({
+            productId: 'ol_product_1',
+            variantId: 'ol_variant_1',
+            quantity: 2,
+            reason: 'return_restock',
+          })
+        );
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(result.restockBlocked).toBeNull();
+        expect(lastWrite?.event.masterConnectionId).toBe('master-b');
+      });
+
+      // A mixed basket: each line's units go back to its own owner.
+      it('should route each line to its own owner when two lines belong to different masters', async () => {
+        // Two reads per disposal: the restock plan, then the mirror (#3565).
+        inventory.resolveStockOwner
+          .mockResolvedValueOnce(ownedBy('master-a'))
+          .mockResolvedValueOnce(ownedBy('master-a'))
+          .mockResolvedValueOnce(ownedBy('master-b'))
+          .mockResolvedValueOnce(ownedBy('master-b'));
+
+        await service.disposeLine(LINE_ID, { quantity: 1, disposition: 'restock' });
+        await service.disposeLine(LINE_ID, { quantity: 1, disposition: 'restock' });
+
+        expect(adjustA).toHaveBeenCalledTimes(1);
+        expect(adjustB).toHaveBeenCalledTimes(1);
+      });
+
+      it('should block with ambiguous-owner when both masters hold stock for the variant', async () => {
+        inventory.resolveStockOwner.mockResolvedValueOnce({
+          kind: 'blocked',
+          reason: 'ambiguous-owner',
+          ownerCount: 2,
+        });
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('ambiguous-owner');
+        expect(result.restockBlocked?.connectionId).toBeNull();
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(adjustB).not.toHaveBeenCalled();
+      });
+
+      it('should block with unattributed-owner when the stock has no known owner', async () => {
+        inventory.resolveStockOwner.mockResolvedValueOnce({
+          kind: 'blocked',
+          reason: 'unattributed-owner',
+          ownerCount: 0,
+        });
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('unattributed-owner');
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(adjustB).not.toHaveBeenCalled();
+      });
+
+      it('should block with no-position when OpenLinker holds no stock for the product', async () => {
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('no-position');
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(adjustB).not.toHaveBeenCalled();
+      });
+
+      // The owner is named, but it is not an active InventoryMaster: writing to
+      // the other master instead would be the silent pick this rule forbids.
+      it('should block as adapter-unresolved when the owner is not an active inventory master', async () => {
+        inventory.resolveStockOwner.mockResolvedValueOnce(ownedBy('master-disabled'));
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('adapter-unresolved');
+        expect(lastWrite?.event.masterConnectionId).toBe('master-disabled');
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(adjustB).not.toHaveBeenCalled();
+      });
+
+      it('should block as unknown, not throw, when the ownership read fails', async () => {
+        inventory.resolveStockOwner.mockRejectedValueOnce(new Error('db down'));
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('unknown');
+        expect(adjustA).not.toHaveBeenCalled();
+        expect(adjustB).not.toHaveBeenCalled();
+      });
+
+      // The product must be known before its owner can be.
+      it('should block as unresolved-product without reading ownership when the sku is unknown', async () => {
+        products.getVariantsBySkus.mockResolvedValueOnce([]);
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+        });
+
+        expect(result.restockBlocked?.reason).toBe('unresolved-product');
+        expect(inventory.resolveStockOwner).not.toHaveBeenCalled();
+      });
     });
 
     it('should report a build failure as adapter-unresolved, never as nothing configured', async () => {
@@ -484,6 +1230,77 @@ describe('ReturnCustodyService', () => {
       });
 
       expect(result.restockBlocked?.reason).toBe('unresolved-product');
+    });
+
+    it('should resolve the restock target from the resolved order line, without a sku lookup (#3450)', async () => {
+      lineState = makeLine({
+        quantityReceived: 3,
+        custodyState: 'received',
+        sku: null,
+        resolvedProductId: 'ol_product_9',
+        resolvedVariantId: 'ol_variant_9',
+      });
+
+      const result = await service.disposeLine(LINE_ID, {
+        quantity: 2,
+        disposition: 'restock',
+      });
+
+      expect(result.restockBlocked).toBeNull();
+      expect(products.getVariantsBySkus).not.toHaveBeenCalled();
+      expect(adjustInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 'ol_product_9', variantId: 'ol_variant_9' })
+      );
+    });
+
+    it('should fall back to sku when the resolved order line carries no variant id (#3450)', async () => {
+      lineState = makeLine({
+        quantityReceived: 3,
+        custodyState: 'received',
+        resolvedProductId: 'ol_product_9',
+        resolvedVariantId: null,
+      });
+
+      const result = await service.disposeLine(LINE_ID, {
+        quantity: 2,
+        disposition: 'restock',
+      });
+
+      expect(result.restockBlocked).toBeNull();
+      expect(products.getVariantsBySkus).toHaveBeenCalledWith(['SKU-1']);
+      expect(adjustInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 'ol_product_1', variantId: 'ol_variant_1' })
+      );
+    });
+
+    it('should block naming both absences when there is neither a sku nor a resolved order-line identity (#3450)', async () => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received', sku: null });
+
+      const result = await service.disposeLine(LINE_ID, {
+        quantity: 2,
+        disposition: 'restock',
+      });
+
+      expect(result.restockBlocked?.reason).toBe('unresolved-product');
+      expect(products.getVariantsBySkus).not.toHaveBeenCalled();
+    });
+
+    it('should block when the resolved order line carries no variant id and there is no sku either (#3450)', async () => {
+      lineState = makeLine({
+        quantityReceived: 3,
+        custodyState: 'received',
+        sku: null,
+        resolvedProductId: 'ol_product_9',
+        resolvedVariantId: null,
+      });
+
+      const result = await service.disposeLine(LINE_ID, {
+        quantity: 2,
+        disposition: 'restock',
+      });
+
+      expect(result.restockBlocked?.reason).toBe('unresolved-product');
+      expect(products.getVariantsBySkus).not.toHaveBeenCalled();
     });
 
     it('should treat a deduplicated master response as a success', async () => {
@@ -735,15 +1552,47 @@ describe('ReturnCustodyService', () => {
 
   describe('getRestockTarget', () => {
     it('should name the connection the dispose write would actually reach', async () => {
-      await expect(service.getRestockTarget()).resolves.toEqual({
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toEqual({
         status: 'resolved',
         connectionId: 'conn-master',
         connectionName: 'Main shop',
+        sourceRestocksOnReturn: false,
+      });
+    });
+
+    it("should warn when the master is the return's own source and restocks returns itself (#4624)", async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: 'conn-1',
+          connection: { id: 'conn-1', name: 'Shopify' },
+          adapter: { adjustInventory },
+          metadata: { restocksOnSourceReturn: true },
+        },
+      ]);
+
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toMatchObject({
+        status: 'resolved',
+        sourceRestocksOnReturn: true,
+      });
+    });
+
+    it('should not warn when the restocking master is not where the return came from (#4624)', async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: 'conn-master',
+          connection: { id: 'conn-master', name: 'PrestaShop' },
+          adapter: { adjustInventory },
+          metadata: { restocksOnSourceReturn: true },
+        },
+      ]);
+
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toMatchObject({
+        sourceRestocksOnReturn: false,
       });
     });
 
     it('should NOT construct an adapter — a page read must not resolve credentials', async () => {
-      await service.getRestockTarget();
+      await service.getRestockTarget(LINE_ID);
 
       // Building a capability adapter resolves its credentials (#2229), and
       // this read never calls a method on the master. Listing eagerly would
@@ -751,29 +1600,75 @@ describe('ReturnCustodyService', () => {
       expect(integrations.listCapabilityAdapters).toHaveBeenCalledWith(
         expect.objectContaining({ capability: 'InventoryMaster', lazy: true })
       );
+      // With several masters this still resolves the owner (see below), but
+      // that resolution reads positions only — never an adapter either.
     });
 
-    it('should report ambiguity rather than the first candidate, matching the write', async () => {
+    it("should report ambiguity when the line's owner cannot be resolved, matching the write (#3498 review)", async () => {
       integrations.listCapabilityAdapters.mockResolvedValue([
         { connectionId: 'a', connection: { id: 'a', name: 'One' }, adapter: {}, metadata: {} },
         { connectionId: 'b', connection: { id: 'b', name: 'Two' }, adapter: {}, metadata: {} },
       ]);
+      // The default `inventory.resolveStockOwner` mock answers `blocked` —
+      // exactly the case where several connections claim the capability AND
+      // this line's owner cannot be named.
 
-      const target = await service.getRestockTarget();
+      const target = await service.getRestockTarget(LINE_ID);
 
       // Naming "One" here would promise a write `writeMasterStock` is going to
       // refuse — the disclosure has to predict the block, not paper over it.
-      expect(target).toEqual({ status: 'ambiguous-inventory-master', candidateCount: 2 });
+      // The disclosure carries the write's own reason (#3498 review) rather than
+      // a connection-level "several claim it" that names nothing about the line.
+      expect(target.status).not.toBe('resolved');
+      expect(['no-position', 'unattributed-owner', 'ambiguous-owner']).toContain(target.status);
+    });
+
+    // #3498 review — the whole point of the fix: several connections claim the
+    // capability, but THIS line's owner resolves cleanly, so the control must
+    // be enabled exactly as the write would succeed.
+    it('should resolve the LINE\'s owner rather than stopping at "several masters" (#3486, #3498 review)', async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        { connectionId: 'a', connection: { id: 'a', name: 'One' }, adapter: {}, metadata: {} },
+        { connectionId: 'b', connection: { id: 'b', name: 'Two' }, adapter: {}, metadata: {} },
+      ]);
+      inventory.resolveStockOwner.mockResolvedValueOnce({
+        kind: 'owner',
+        ownerConnectionId: 'b',
+      });
+
+      const target = await service.getRestockTarget(LINE_ID);
+
+      expect(target).toEqual({
+        status: 'resolved',
+        connectionId: 'b',
+        connectionName: 'Two',
+        sourceRestocksOnReturn: false,
+      });
+    });
+
+    it('should report adapter-unresolved when the owner is not an active candidate', async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        { connectionId: 'a', connection: { id: 'a', name: 'One' }, adapter: {}, metadata: {} },
+        { connectionId: 'b', connection: { id: 'b', name: 'Two' }, adapter: {}, metadata: {} },
+      ]);
+      inventory.resolveStockOwner.mockResolvedValueOnce({
+        kind: 'owner',
+        ownerConnectionId: 'conn-disabled',
+      });
+
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toEqual({
+        status: 'adapter-unresolved',
+      });
     });
 
     it('should distinguish no master at all from one that would not build', async () => {
       integrations.listCapabilityAdapters.mockResolvedValue([]);
-      await expect(service.getRestockTarget()).resolves.toEqual({
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toEqual({
         status: 'no-inventory-master',
       });
 
       integrations.listCapabilityAdapters.mockRejectedValue(new Error('credentials'));
-      await expect(service.getRestockTarget()).resolves.toEqual({
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toEqual({
         status: 'adapter-unresolved',
       });
     });
@@ -795,6 +1690,146 @@ describe('ReturnCustodyService', () => {
       // here reaches an OfferManager or a ShopProductManager.
       expect(capabilities).not.toContain('OfferManager');
       expect(capabilities).not.toContain('ProductPublisher');
+    });
+  });
+
+  describe('bundle line restock (#3933)', () => {
+    const bundle = (returnedVariantIds?: string[]) => ({
+      paidPerUnitGross: 100,
+      components: [
+        { productId: 'p-a', variantId: 'v-a', perUnit: 2, sku: 'A' },
+        { productId: 'p-b', variantId: 'v-b', perUnit: 1, sku: 'B' },
+      ],
+      ...(returnedVariantIds === undefined ? {} : { returnedVariantIds }),
+    });
+
+    beforeEach(() => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds = jest.fn(() =>
+        Promise.resolve([
+          { id: 'v-a', price: 30 },
+          { id: 'v-b', price: 40 },
+        ])
+      );
+    });
+
+    it('should restock every component with its own key when the whole set came back', async () => {
+      await service.disposeLine(LINE_ID, {
+        quantity: 1,
+        disposition: 'restock',
+        bundle: bundle(),
+      });
+
+      expect(adjustInventory).toHaveBeenCalledTimes(2);
+      const calls = adjustInventory.mock.calls.map(([arg]) => arg as Record<string, unknown>);
+      expect(calls[0]).toMatchObject({ variantId: 'v-a', quantity: 2 });
+      expect(calls[1]).toMatchObject({ variantId: 'v-b', quantity: 1 });
+      expect(calls[0].idempotencyKey).toBe(`return:${RETURN_ID}:${LINE_ID}~c:v-a:1`);
+      expect(calls[1].idempotencyKey).toBe(`return:${RETURN_ID}:${LINE_ID}~c:v-b:1`);
+      // The counters moved once, on the last act, in LINE units.
+      expect(settledOutcome).toMatchObject({ quantityRestocked: 1 });
+    });
+
+    it('should persist every component act as in_doubt before the first master call (#3520)', async () => {
+      await service.disposeLine(LINE_ID, { quantity: 1, disposition: 'restock', bundle: bundle() });
+
+      const writes = repository.runLineWrite.mock.invocationCallOrder;
+      const firstCall = adjustInventory.mock.invocationCallOrder[0];
+      expect(writes).toHaveLength(2);
+      expect(Math.max(...writes)).toBeLessThan(firstCall);
+    });
+
+    it('should restock only the returned component and price its share', async () => {
+      await service.disposeLine(LINE_ID, {
+        quantity: 1,
+        disposition: 'restock',
+        bundle: bundle(['v-b']),
+      });
+
+      expect(adjustInventory).toHaveBeenCalledTimes(1);
+      expect((adjustInventory.mock.calls[0] as unknown[])[0]).toMatchObject({
+        variantId: 'v-b',
+        quantity: 1,
+      });
+      const share = lastWrite?.event.componentShareGross as number;
+      // 2 x 30 = 60 vs 1 x 40 = 40 of 100: the returned component carries 40.
+      expect(share).toBe(40);
+      expect(lastWrite?.event.componentVariantId).toBe('v-b');
+    });
+
+    it('should not move the counters when one component was refused', async () => {
+      adjustInventory
+        .mockResolvedValueOnce({
+          id: 'i',
+          productId: 'p',
+          quantity: 1,
+          reserved: 0,
+          available: 1,
+          adjustmentOutcome: { disposition: 'applied', idempotency: 'honoured', appliedAt: null },
+        })
+        .mockRejectedValueOnce(new Error('master down'));
+
+      const result = await service.disposeLine(LINE_ID, {
+        quantity: 1,
+        disposition: 'restock',
+        bundle: bundle(),
+      });
+
+      expect(settledOutcome).toBeNull();
+      expect(result.restockBlockedComponents).toHaveLength(1);
+      expect(result.restockBlocked?.sku).toBe('B');
+    });
+
+    it('should refuse a partial return when a component has neither price nor cost', async () => {
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+        { id: 'v-a', price: 30 },
+        { id: 'v-b' },
+      ]);
+
+      await expect(
+        service.disposeLine(LINE_ID, {
+          quantity: 1,
+          disposition: 'restock',
+          bundle: bundle(['v-a']),
+        })
+      ).rejects.toMatchObject({ reason: 'no-split-basis', variantIds: ['v-b'] });
+      expect(adjustInventory).not.toHaveBeenCalled();
+    });
+
+    it('should offer the Allegro-formula hint without applying anything', async () => {
+      // Paid 100 per set; the buyer keeps v-a (2 x 30 = 60), so the hint is 40.
+      const preview = await service.previewBundleReturn(bundle(['v-b']), 1);
+
+      expect(preview.keptAtStandaloneRefundHintGross).toBe(40);
+      expect(preview.returnedShareGross).toBe(40);
+      expect(adjustInventory).not.toHaveBeenCalled();
+    });
+
+    it('should floor the hint at zero and withhold it when a kept component has no price', async () => {
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+        { id: 'v-a', price: 90 },
+        { id: 'v-b', price: 40 },
+      ]);
+      expect(
+        (await service.previewBundleReturn(bundle(['v-b']), 1)).keptAtStandaloneRefundHintGross
+      ).toBe(0);
+
+      (products as unknown as { getVariantsByIds: jest.Mock }).getVariantsByIds.mockResolvedValue([
+        { id: 'v-b', price: 40 },
+      ]);
+      const preview = await service.previewBundleReturn(bundle(['v-b']), 1);
+      expect(preview.keptAtStandaloneRefundHintGross).toBeNull();
+      expect(preview.splitRefusal).toBe('no-split-basis');
+    });
+
+    it('should refuse a selection that names a component the line does not have', async () => {
+      await expect(
+        service.disposeLine(LINE_ID, {
+          quantity: 1,
+          disposition: 'restock',
+          bundle: bundle(['zzz']),
+        })
+      ).rejects.toMatchObject({ reason: 'bad-selection' });
     });
   });
 });

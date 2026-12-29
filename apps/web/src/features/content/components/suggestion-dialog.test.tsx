@@ -10,7 +10,7 @@
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { SuggestionDialog } from './suggestion-dialog';
 import {
   createAuthenticatedSessionAdapter,
@@ -18,14 +18,24 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import { ApiError } from '../../../shared/api/api-error';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import type { SessionUser } from '../../../shared/auth/session.types';
 import type { SuggestionResponse } from '../api/content.types';
+import { getMessages } from '../../../shared/i18n';
 
 const captureDemoEvent = vi.fn();
 vi.mock('../../demo', () => ({
   captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
 }));
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -74,6 +84,20 @@ describe('SuggestionDialog', () => {
   afterEach(() => {
     cleanup();
     captureDemoEvent.mockClear();
+  });
+
+  it('renders nothing while the AI UI is withheld (#4549)', async () => {
+    vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+    const { container } = renderWithProviders(
+      <SuggestionDialog productId="ol_product_1" channel={null} onApply={vi.fn()} />,
+      { apiClient: createMockApiClient(), sessionAdapter: createAuthenticatedSessionAdapter() },
+    );
+
+    // Give the session time to hydrate, so this is not the anonymous pre-render.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('button', { name: /Suggest with AI/ })).toBeNull();
+    // The toast region belongs to the test providers, not to the dialog.
+    expect(container.querySelector(':scope > :not([role="region"])')).toBeNull();
   });
 
   it('opens the dialog when the trigger is clicked', async () => {
@@ -152,7 +176,7 @@ describe('SuggestionDialog', () => {
         'Prompt template not found: key=offer.description.suggest, channel=master, version=1. ' +
           'Seed a template with channel=null for this key, or use a channel-specific template.',
         404,
-        { statusCode: 404, message: 'Prompt template not found: ...' },
+        { statusCode: 404, code: 'PROMPT_TEMPLATE_NOT_FOUND', message: 'Prompt template not found: ...' },
       ),
     );
     const mockApi = createMockApiClient({ content: { suggest } });
@@ -172,7 +196,7 @@ describe('SuggestionDialog', () => {
 
     // The error body shows up inside the dialog's Alert.
     expect(
-      await within_.findByText(/Prompt template not found/),
+      await within_.findByText(getMessages('content').apiErrors.PROMPT_TEMPLATE_NOT_FOUND),
     ).toBeInTheDocument();
     // And it carries the actionable deep link to the admin UI.
     const deepLink = within_.getByRole('link', { name: /Open prompt templates/ });
@@ -198,7 +222,7 @@ describe('SuggestionDialog', () => {
 
     await user.click(within_.getByRole('button', { name: 'Generate' }));
 
-    expect(await within_.findByText('Server exploded')).toBeInTheDocument();
+    expect(await within_.findByText(getMessages('errors').status['5xx'])).toBeInTheDocument();
     expect(within_.queryByRole('link', { name: /Open prompt templates/ })).toBeNull();
   });
 
@@ -274,7 +298,7 @@ describe('SuggestionDialog', () => {
       // hidden `role="tooltip"` a11y duplicate) — `findByText` would match
       // both and throw. Query the unique `role="tooltip"` node instead.
       const tooltip = await screen.findByRole('tooltip');
-      expect(tooltip).toHaveTextContent(DEMO_READ_ONLY_ACTION_MESSAGE);
+      expect(tooltip).toHaveTextContent(demoReadOnlyActionMessage());
       expect(captureDemoEvent).toHaveBeenCalledWith('demo_ai_suggest_attempted', {
         channel: 'master',
       });

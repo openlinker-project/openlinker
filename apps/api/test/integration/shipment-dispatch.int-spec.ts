@@ -111,6 +111,9 @@ describe('Shipment Dispatch Integration', () => {
     });
     expect(shipment.providerShipmentId).toMatch(/^stub-/);
     expect(shipment.labelPdfRef).toContain('stub:label:');
+    // What the label was bought as is stored with it (#4337); no COD was asked for.
+    expect(shipment.serviceCode).toBe('stub_courier_standard');
+    expect(shipment.cod).toBeNull();
     // Persistence is proven by the round-trip: the repo's `update` re-reads the
     // row from Postgres (or throws ShipmentNotFoundException if `create` hadn't
     // persisted it), and the idempotency test below confirms the row is queryable.

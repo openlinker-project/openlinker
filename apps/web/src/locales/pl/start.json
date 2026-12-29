@@ -1,0 +1,132 @@
+{
+  "connections": {
+    "effectOrders": "Nowe zamówienia z {name} nie spływają",
+    "effectSync": "Synchronizacja z {name} stoi",
+    "errorTitle": "{name}: błąd połączenia",
+    "jobs": "Zadania w tle",
+    "jobsCheck": "Sprawdź {n}",
+    "jobsKind": "synchronizacja",
+    "jobsTitle": {
+      "few": "{n} zadania w tle nie przeszły",
+      "many": "{n} zadań w tle nie przeszło",
+      "one": "{n} zadanie w tle nie przeszło",
+      "other": "{n} zadania w tle nie przeszło"
+    },
+    "needsSignIn": "Wymaga logowania",
+    "problemLabel": "Nie działa: {title}",
+    "reasonReauth": "Platforma odrzuca dane logowania",
+    "reauth": "Zaloguj ponownie",
+    "reauthTitle": "{name}: wymaga logowania",
+    "title": "Połączenia i synchronizacja",
+    "why": {
+      "effect": "Skutek",
+      "lastError": "Ostatni błąd",
+      "lastOrder": "Ostatnie zamówienie",
+      "latest": "Najnowsze",
+      "reason": "Powód"
+    }
+  },
+  "description": {
+    "asOf": "stan na {time}",
+    "clear": "{date}. Nic nie czeka.",
+    "date": "{date}.",
+    "setup": {
+      "few": "{date}. Zostały {n} kroki, żeby pierwsze zamówienie spłynęło samo.",
+      "many": "{date}. Zostało {n} kroków, żeby pierwsze zamówienie spłynęło samo.",
+      "one": "{date}. Został {n} krok, żeby pierwsze zamówienie spłynęło samo.",
+      "other": "{date}. Zostało {n} kroku, żeby pierwsze zamówienie spłynęło samo."
+    },
+    "tasks": {
+      "few": "{n} sprawy do zrobienia",
+      "many": "{n} spraw do zrobienia",
+      "one": "{n} sprawa do zrobienia",
+      "other": "{n} sprawy do zrobienia"
+    },
+    "urgent": {
+      "few": "{n} pilne",
+      "many": "{n} pilnych",
+      "one": "{n} pilna",
+      "other": "{n} pilnej"
+    },
+    "withTasks": "{date}. {tasks}.",
+    "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "help": {
+    "all": "Cała pomoc",
+    "title": "Pomoc"
+  },
+  "orders": {
+    "customers": "Klienci",
+    "customersFact": {
+      "few": "Klienci: {n} nowych w tym tygodniu",
+      "many": "Klienci: {n} nowych w tym tygodniu",
+      "one": "Klienci: {n} nowy w tym tygodniu",
+      "other": "Klienci: {n} nowego w tym tygodniu"
+    },
+    "dueToday": {
+      "few": "Ryzyko nadania: {n} z terminem dziś",
+      "many": "Ryzyko nadania: {n} z terminem dziś",
+      "one": "Ryzyko nadania: {n} z terminem dziś",
+      "other": "Ryzyko nadania: {n} z terminem dziś"
+    },
+    "failed": {
+      "few": "{n} nie trafiły do sklepu",
+      "many": "{n} nie trafiło do sklepu",
+      "one": "{n} nie trafiło do sklepu",
+      "other": "{n} nie trafiło do sklepu"
+    },
+    "pack": "Pakuj {n}",
+    "returns": "Zwroty",
+    "returnsFact": "Zwroty: {n} do przyjęcia",
+    "salesDocuments": "Dokumenty sprzedaży",
+    "salesDocumentsFact": "Dokumenty sprzedaży: {n} do wystawienia",
+    "stages": {
+      "delivered": "Doręczone",
+      "new": "Nowe",
+      "packed": "Spakowane",
+      "shipped": "Wysłane",
+      "toPack": "Do spakowania"
+    },
+    "title": "Zamówienia z dziś",
+    "totalUntil": {
+      "few": "{n} zamówienia do {time}",
+      "many": "{n} zamówień do {time}",
+      "one": "{n} zamówienie do {time}",
+      "other": "{n} zamówienia do {time}"
+    }
+  },
+  "setup": {
+    "lede": "Cztery kroki, po których pierwsze zamówienie spłynie samo.",
+    "stepTitle": "{n}. {title}",
+    "steps": {
+      "carrier": {
+        "cta": "Dodaj przewoźnika",
+        "detail": "Żeby drukować etykiety z listy zamówień.",
+        "title": "Dodaj przewoźnika"
+      },
+      "marketplace": {
+        "cta": "Wybierz marketplace",
+        "detail": "Allegro, Erli: stąd spływają zamówienia. W kreatorze ustawisz mapowania.",
+        "title": "Połącz marketplace"
+      },
+      "salesDocuments": {
+        "cta": "Ustaw",
+        "detail": "Faktura czy paragon, i w jakim systemie.",
+        "title": "Ustaw dokumenty sprzedaży"
+      },
+      "shop": {
+        "cta": "Połącz sklep",
+        "detail": "Stąd biorą się produkty i stany.",
+        "title": "Połącz sklep"
+      }
+    },
+    "title": "Nie wiesz od czego zacząć?"
+  },
+  "tile": {
+    "denied": "Twoja rola nie widzi tych danych.",
+    "error": "Nie udało się wczytać.",
+    "loading": "Wczytywanie",
+    "retry": "Spróbuj ponownie"
+  },
+  "title": "Start"
+}

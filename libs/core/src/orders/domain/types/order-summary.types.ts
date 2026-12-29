@@ -23,6 +23,12 @@ export interface OrderSummary {
    * adapter populates `OrderItem.imageUrl` on ingestion (see `order.types.ts`).
    */
   firstItemImageUrl: string | null;
+  /**
+   * `items[0].variantId` / `productId`: what a list row needs to ask the
+   * catalogue for the product's picture when the snapshot carries none (#831).
+   */
+  firstItemVariantId?: string | null;
+  firstItemProductId?: string | null;
   /** `items.length` — the full item count, not the number of fields projected. */
   itemCount: number;
 }

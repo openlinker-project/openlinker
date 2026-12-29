@@ -7,9 +7,15 @@
  */
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
+import { ProductImageProxyService } from '../application/services/product-image-proxy.service';
 import { ProductsController, VariantsController } from './products.controller';
-import { PRODUCTS_SERVICE_TOKEN, TAX_RATE_JOURNAL_SERVICE_TOKEN } from '@openlinker/core/products';
+import {
+  BUNDLE_DEFINITION_SERVICE_TOKEN,
+  PRODUCTS_SERVICE_TOKEN,
+  TAX_RATE_JOURNAL_SERVICE_TOKEN,
+} from '@openlinker/core/products';
 import type {
   IProductsService,
   ITaxRateJournalService,
@@ -19,8 +25,12 @@ import type {
 } from '@openlinker/core/products';
 import { IDENTIFIER_MAPPING_SERVICE_TOKEN } from '@openlinker/core/identifier-mapping';
 import type { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
-import { INVENTORY_QUERY_SERVICE_TOKEN } from '@openlinker/core/inventory';
-import type { IInventoryQueryService } from '@openlinker/core/inventory';
+import { AVAILABILITY_SERVICE_TOKEN, INVENTORY_QUERY_SERVICE_TOKEN } from '@openlinker/core/inventory';
+import type {
+  IAvailabilityService,
+  IInventoryQueryService,
+  PromisableQuantity,
+} from '@openlinker/core/inventory';
 import { OFFER_MAPPINGS_SERVICE_TOKEN } from '@openlinker/core/listings';
 import type { IOfferMappingsService } from '@openlinker/core/listings';
 import { SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN } from '@openlinker/core/listings';
@@ -50,6 +60,7 @@ function makeVariant(overrides: Partial<ProductVariant> = {}): ProductVariant {
     ean: overrides.ean ?? '1234567890123',
     gtin: overrides.gtin ?? null,
     price: overrides.price,
+    images: overrides.images,
     createdAt: overrides.createdAt ?? new Date('2026-01-01T00:00:00Z'),
     updatedAt: overrides.updatedAt ?? new Date('2026-01-01T00:00:00Z'),
     isStale: overrides.isStale,
@@ -63,6 +74,7 @@ function createMockProductsService(): jest.Mocked<IProductsService> {
     upsertVariants: jest.fn(),
     getProduct: jest.fn(),
     getProductsByIds: jest.fn(),
+    getExistingProductIds: jest.fn(),
     getVariant: jest.fn(),
     getVariantsByProductId: jest.fn(),
     getVariantsByProductIds: jest.fn(),
@@ -70,12 +82,21 @@ function createMockProductsService(): jest.Mocked<IProductsService> {
   getVariantsByIds: jest.fn(),
     getVariantsByBarcodes: jest.fn(),
     listProducts: jest.fn(),
+    listProductRows: jest.fn(),
+    countProducts: jest.fn(),
     listVariants: jest.fn(),
+    listVariantRows: jest.fn(),
+    countVariants: jest.fn(),
     getVariantCountsByProductIds: jest.fn(),
     getStaleVariantCountsByProductIds: jest.fn(),
+    getProductIdsWithPackingSteps: jest.fn(),
     markVariantsStaleExcept: jest.fn(),
+    clearPriceBasisPending: jest.fn(),
   recordProductTaxRate: jest.fn(),
   recordVariantTaxRate: jest.fn(),
+  fillVariantsPhysicalDimensionsIfAbsent: jest.fn(),
+  recordVariantCost: jest.fn(),
+  fillVariantCostsIfAbsent: jest.fn(),
   clearVariantTaxRate: jest.fn(),
   getEffectiveTaxRate: jest.fn(),
   getTaxRateCoverage: jest.fn(),
@@ -88,9 +109,24 @@ function createMockInventoryQuery(): jest.Mocked<IInventoryQueryService> {
     listInventoryItems: jest.fn(),
     getAvailabilityByVariantIds: jest.fn(),
     findAvailabilityByVariantIds: jest.fn(),
+    findBinCodesByVariantIds: jest.fn(),
     getProductStockAggregates: jest.fn(),
-    // Unused here — the mock satisfies the full IInventoryQueryService shape (#2319).
+    getStockViewByVariantIds: jest.fn(),
+    // Unused here — the mock satisfies the full IInventoryQueryService shape (#2319, #3240).
     getDuplicatePositionReport: jest.fn(),
+    getProvenanceBackfillStatus: jest.fn(),
+    resolveStockOwner: jest.fn(),
+    listPublishedReservedByLocation: jest.fn(),
+  };
+}
+
+function createMockAvailability(): jest.Mocked<IAvailabilityService> {
+  return {
+    getPromisableQuantities: jest.fn(),
+    applyPublishControls: jest.fn(),
+    applyPublishControlsBatch: jest.fn(),
+    getAppliedReserve: jest.fn(),
+    getAppliedControls: jest.fn(),
   };
 }
 
@@ -143,10 +179,16 @@ function createMockIdentifierMapping(): jest.Mocked<IdentifierMappingPort> {
 }
 
 describe('ProductsController', () => {
+  const mockBundleDefinitions = {
+    findCurrentByVariantIds: jest.fn().mockResolvedValue([]),
+    findCurrentContainingComponents: jest.fn().mockResolvedValue([]),
+  };
+  const productImages = { getImage: jest.fn(), getVariantImage: jest.fn() };
   let controller: ProductsController;
   let productsService: jest.Mocked<IProductsService>;
   let identifierMapping: jest.Mocked<IdentifierMappingPort>;
   let inventoryQuery: jest.Mocked<IInventoryQueryService>;
+  let availability: jest.Mocked<IAvailabilityService>;
   let offerMappings: jest.Mocked<IOfferMappingsService>;
   let shopProductMappings: jest.Mocked<IShopProductMappingsService>;
   let taxRateJournal: jest.Mocked<ITaxRateJournalService>;
@@ -155,6 +197,7 @@ describe('ProductsController', () => {
     const mockProductsService = createMockProductsService();
     const mockIdentifierMapping = createMockIdentifierMapping();
     const mockInventoryQuery = createMockInventoryQuery();
+    const mockAvailability = createMockAvailability();
     const mockOfferMappings = createMockOfferMappings();
     const mockShopProductMappings = createMockShopProductMappings();
     const mockTaxRateJournal = createMockTaxRateJournal();
@@ -165,9 +208,22 @@ describe('ProductsController', () => {
         { provide: PRODUCTS_SERVICE_TOKEN, useValue: mockProductsService },
         { provide: IDENTIFIER_MAPPING_SERVICE_TOKEN, useValue: mockIdentifierMapping },
         { provide: INVENTORY_QUERY_SERVICE_TOKEN, useValue: mockInventoryQuery },
+        { provide: AVAILABILITY_SERVICE_TOKEN, useValue: mockAvailability },
         { provide: OFFER_MAPPINGS_SERVICE_TOKEN, useValue: mockOfferMappings },
         { provide: SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN, useValue: mockShopProductMappings },
         { provide: TAX_RATE_JOURNAL_SERVICE_TOKEN, useValue: mockTaxRateJournal },
+        {
+          provide: BUNDLE_DEFINITION_SERVICE_TOKEN,
+          useValue: mockBundleDefinitions,
+        },
+        // Stubbed rather than omitted: the controller takes it by CLASS, so an
+        // absent provider fails the whole module and with it every test in this
+        // file - which is how it went unnoticed, since nothing here exercises
+        // the image route it was added for.
+        {
+          provide: ProductImageProxyService,
+          useValue: productImages,
+        },
       ],
     }).compile();
 
@@ -175,6 +231,7 @@ describe('ProductsController', () => {
     productsService = module.get(PRODUCTS_SERVICE_TOKEN);
     identifierMapping = module.get(IDENTIFIER_MAPPING_SERVICE_TOKEN);
     inventoryQuery = module.get(INVENTORY_QUERY_SERVICE_TOKEN);
+    availability = module.get(AVAILABILITY_SERVICE_TOKEN);
     offerMappings = module.get(OFFER_MAPPINGS_SERVICE_TOKEN);
     shopProductMappings = module.get(SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN);
     taxRateJournal = module.get(TAX_RATE_JOURNAL_SERVICE_TOKEN);
@@ -189,7 +246,11 @@ describe('ProductsController', () => {
     shopProductMappings.countListedVariantsByProducts.mockResolvedValue([]);
     productsService.getVariantCountsByProductIds.mockResolvedValue(new Map());
     productsService.getStaleVariantCountsByProductIds.mockResolvedValue(new Map());
+    productsService.getProductIdsWithPackingSteps.mockResolvedValue(new Set());
     identifierMapping.getExternalIds.mockResolvedValue([]);
+    productsService.getVariantsByProductIds.mockResolvedValue([]);
+    availability.getPromisableQuantities.mockResolvedValue([]);
+    productsService.getProductsByIds.mockResolvedValue([]);
   });
 
   describe('listProducts', () => {
@@ -336,6 +397,7 @@ describe('ProductsController', () => {
       productsService.getStaleVariantCountsByProductIds.mockResolvedValue(
         new Map([['ol_product_1', 1]])
       );
+      productsService.getProductIdsWithPackingSteps.mockResolvedValue(new Set(['ol_product_1']));
       identifierMapping.getExternalIds.mockResolvedValue([
         {
           externalId: '42',
@@ -364,6 +426,9 @@ describe('ProductsController', () => {
       expect(item.stockUpdatedAt).toBe('2026-05-01T12:00:00.000Z');
       expect(item.variantCount).toBe(3);
       expect(item.staleVariantCount).toBe(1);
+      // One batched read for the page, never one per row (#4363).
+      expect(productsService.getProductIdsWithPackingSteps).toHaveBeenCalledTimes(1);
+      expect(item.hasPackingSteps).toBe(true);
       // Offer (marketplace) and ShopProduct (shop) coverage rows merge into
       // the same per-product list (#1838 follow-up fix).
       expect(item.listingsCoverage).toEqual([
@@ -373,6 +438,140 @@ describe('ProductsController', () => {
       expect(item.externalIds).toEqual([
         { externalId: '42', platformType: 'prestashop', connectionId: 'conn-src' },
       ]);
+    });
+
+    describe('in-bundles count (#3935)', () => {
+      it('should count the distinct live bundles that use each product, from one reverse read', async () => {
+        productsService.listProducts.mockResolvedValue({
+          items: [makeProduct(), makeProduct({ id: 'ol_product_2' })],
+          total: 2,
+        });
+        productsService.getVariantsByProductIds.mockResolvedValue([
+          makeVariant({ id: 'v1', productId: 'ol_product_1' }),
+          makeVariant({ id: 'v2', productId: 'ol_product_2' }),
+        ]);
+        mockBundleDefinitions.findCurrentContainingComponents.mockResolvedValue([
+          { variantId: 'b1', version: 1, components: [{ variantId: 'v1', productId: 'ol_product_1', quantity: 1 }] },
+          { variantId: 'b2', version: 1, components: [{ variantId: 'v1', productId: 'ol_product_1', quantity: 1 }] },
+        ]);
+
+        const result = await controller.listProducts({});
+
+        expect(mockBundleDefinitions.findCurrentContainingComponents).toHaveBeenCalledTimes(1);
+        expect(result.items.map((i) => i.usedInBundlesCount)).toEqual([2, 0]);
+        mockBundleDefinitions.findCurrentContainingComponents.mockResolvedValue([]);
+      });
+
+      it('should omit the count rather than state zero when the read fails', async () => {
+        productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 1 });
+        productsService.getVariantsByProductIds.mockResolvedValue([makeVariant({ id: 'v1', productId: 'ol_product_1' })]);
+        mockBundleDefinitions.findCurrentContainingComponents.mockRejectedValueOnce(new Error('db down'));
+
+        const result = await controller.listProducts({});
+
+        expect(result.items[0].usedInBundlesCount).toBeUndefined();
+      });
+    });
+
+    describe('available-to-promise column (#3621)', () => {
+      const atp = (
+        id: string,
+        quantity: number | null,
+        provenance: 'computed' | 'unknown' = 'computed'
+      ): PromisableQuantity => ({
+        productVariantId: id,
+        quantity,
+        provenance,
+        observedAt: null,
+        stalenessMs: null,
+        olHeldNotReflected: null,
+      });
+
+      it('should sum variant ATP into the product with ONE batched read for the page', async () => {
+        productsService.listProducts.mockResolvedValue({
+          items: [makeProduct(), makeProduct({ id: 'ol_product_2' })],
+          total: 2,
+        });
+        productsService.getVariantsByProductIds.mockResolvedValue([
+          makeVariant({ id: 'v1', productId: 'ol_product_1' }),
+          makeVariant({ id: 'v2', productId: 'ol_product_1' }),
+          makeVariant({ id: 'v3', productId: 'ol_product_2' }),
+        ]);
+        availability.getPromisableQuantities.mockResolvedValue([
+          atp('v1', 4),
+          atp('v2', 0),
+          atp('v3', 9),
+        ]);
+
+        const result = await controller.listProducts({});
+
+        expect(productsService.getVariantsByProductIds).toHaveBeenCalledTimes(1);
+        expect(availability.getPromisableQuantities).toHaveBeenCalledTimes(1);
+        expect(availability.getPromisableQuantities).toHaveBeenCalledWith({
+          variantIds: ['v1', 'v2', 'v3'],
+          scope: { kind: 'global' },
+        });
+        expect(result.items.map((i) => [i.availableToPromise, i.atpProvenance])).toEqual([
+          [4, 'computed'],
+          [9, 'computed'],
+        ]);
+      });
+
+      it('should chunk the availability read at 200 variants per call', async () => {
+        productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 1 });
+        const variants = Array.from({ length: 450 }, (_, i) =>
+          makeVariant({ id: `v${String(i)}`, productId: 'ol_product_1' })
+        );
+        productsService.getVariantsByProductIds.mockResolvedValue(variants);
+        availability.getPromisableQuantities.mockImplementation(({ variantIds }) =>
+          Promise.resolve(variantIds.map((id) => atp(id, 1)))
+        );
+
+        const result = await controller.listProducts({});
+
+        expect(availability.getPromisableQuantities.mock.calls.map((c) => c[0].variantIds.length))
+          .toEqual([200, 200, 50]);
+        expect(result.items[0].availableToPromise).toBe(450);
+      });
+
+      it('should report the product unknown, never a partial sum, when any variant is unknown', async () => {
+        productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 1 });
+        productsService.getVariantsByProductIds.mockResolvedValue([
+          makeVariant({ id: 'v1' }),
+          makeVariant({ id: 'v2' }),
+        ]);
+        availability.getPromisableQuantities.mockResolvedValue([
+          atp('v1', 5),
+          atp('v2', null, 'unknown'),
+        ]);
+
+        const result = await controller.listProducts({});
+
+        expect(result.items[0].availableToPromise).toBeNull();
+        expect(result.items[0].atpProvenance).toBe('unknown');
+      });
+
+      it('should report a product with no variants as unknown rather than zero', async () => {
+        productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 1 });
+
+        const result = await controller.listProducts({});
+
+        expect(result.items[0].availableToPromise).toBeNull();
+        expect(result.items[0].atpProvenance).toBe('unknown');
+      });
+
+      it('should degrade the page to unknown instead of failing the list when the read throws', async () => {
+        productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 1 });
+        productsService.getVariantsByProductIds.mockRejectedValue(new Error('db down'));
+
+        const result = await controller.listProducts({});
+
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0].availableToPromise).toBeNull();
+        expect(result.items[0].atpProvenance).toBe('unknown');
+        // The raw master sum is untouched by an ATP failure.
+        expect(result.items[0].totalAvailable).toBe(0);
+      });
     });
 
     it('should zero-fill enrichment when a product has no aggregates, coverage, or variants (#1720)', async () => {
@@ -503,6 +702,59 @@ describe('ProductsController', () => {
       await expect(controller.getProduct('nonexistent')).rejects.toThrow(NotFoundException);
     });
 
+    it('should name the missing product by code and id (#3865)', async () => {
+      productsService.getProduct.mockResolvedValue(null);
+
+      await expect(controller.getProduct('nonexistent')).rejects.toMatchObject({
+        response: {
+          statusCode: 404,
+          code: 'PRODUCT_NOT_FOUND',
+          params: { productId: 'nonexistent' },
+        },
+      });
+    });
+
+    it('should expose each variant own images and its resolved default listing images', async () => {
+      const gfx = (n: number): string => `https://shop.example/gfx/${n}.jpg`;
+      productsService.getProduct.mockResolvedValue(
+        makeProduct({ images: [gfx(312), gfx(313), gfx(314), gfx(315)] })
+      );
+      productsService.listVariants.mockResolvedValue({
+        items: [
+          makeVariant({ id: 'red', images: [gfx(314)] }),
+          makeVariant({ id: 'green', images: [gfx(315)] }),
+          makeVariant({ id: 'navy', images: null }),
+        ],
+        total: 3,
+      });
+      identifierMapping.getExternalIds.mockResolvedValue([]);
+
+      const result = await controller.getProduct('ol_product_1');
+
+      expect(result.variants!.map((v) => [v.id, v.images, v.defaultImages])).toEqual([
+        ['red', [gfx(314)], [gfx(314), gfx(312), gfx(313)]],
+        ['green', [gfx(315)], [gfx(315), gfx(312), gfx(313)]],
+        ['navy', null, [gfx(312), gfx(313)]],
+      ]);
+      // Every sibling was on the page, so no second read was needed.
+      expect(productsService.getVariantsByProductId).not.toHaveBeenCalled();
+    });
+
+    it('should resolve default images against every sibling when the detail page is capped', async () => {
+      const gfx = (n: number): string => `https://shop.example/gfx/${n}.jpg`;
+      const navy = makeVariant({ id: 'navy', images: null });
+      const offPage = makeVariant({ id: 'off-page', images: [gfx(2)] });
+      productsService.getProduct.mockResolvedValue(makeProduct({ images: [gfx(1), gfx(2)] }));
+      productsService.listVariants.mockResolvedValue({ items: [navy], total: 101 });
+      productsService.getVariantsByProductId.mockResolvedValue([navy, offPage]);
+      identifierMapping.getExternalIds.mockResolvedValue([]);
+
+      const result = await controller.getProduct('ol_product_1');
+
+      expect(productsService.getVariantsByProductId).toHaveBeenCalledWith('ol_product_1');
+      expect(result.variants![0].defaultImages).toEqual([gfx(1)]);
+    });
+
     it('should load external IDs in parallel', async () => {
       const product = makeProduct();
       const variants = [makeVariant({ id: 'ol_product_v1' }), makeVariant({ id: 'ol_product_v2' })];
@@ -514,6 +766,170 @@ describe('ProductsController', () => {
 
       // 1 call for product + 2 calls for variants = 3 total
       expect(identifierMapping.getExternalIds).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('variant pictures (#3586)', () => {
+    const gfx = (n: number): string => `https://shop.example/gfx/${n}.jpg`;
+
+    it('should point imageUrls at the variant route and mark own images as not from the product', async () => {
+      productsService.getProduct.mockResolvedValue(makeProduct({ images: [gfx(1), gfx(2)] }));
+      productsService.listVariants.mockResolvedValue({
+        items: [makeVariant({ id: 'red', images: [gfx(2)] })],
+        total: 1,
+      });
+
+      const result = await controller.getProduct('ol_product_1');
+
+      expect(result.variants![0].imageUrls).toEqual(['/products/variants/red/images/0']);
+      expect(result.variants![0].imagesFromProduct).toBe(false);
+    });
+
+    it("should fall back to the product's pictures when the variant has none of its own", async () => {
+      productsService.getProduct.mockResolvedValue(makeProduct({ images: [gfx(1), gfx(2)] }));
+      productsService.listVariants.mockResolvedValue({
+        items: [makeVariant({ id: 'navy', images: null })],
+        total: 1,
+      });
+
+      const result = await controller.getProduct('ol_product_1');
+
+      expect(result.variants![0].imageUrls).toEqual([
+        '/products/variants/navy/images/0',
+        '/products/variants/navy/images/1',
+      ]);
+      expect(result.variants![0].imagesFromProduct).toBe(true);
+    });
+
+    it('should report an empty list and imagesFromProduct=false when neither has pictures', async () => {
+      productsService.getProduct.mockResolvedValue(makeProduct({ images: null }));
+      productsService.listVariants.mockResolvedValue({
+        items: [makeVariant({ id: 'bare', images: null })],
+        total: 1,
+      });
+
+      const result = await controller.getProduct('ol_product_1');
+
+      expect(result.variants![0].imageUrls).toEqual([]);
+      expect(result.variants![0].imagesFromProduct).toBe(false);
+    });
+
+    it('should read the parent products of a variant page in ONE batched call', async () => {
+      productsService.listVariants.mockResolvedValue({
+        items: [
+          makeVariant({ id: 'a', productId: 'p1' }),
+          makeVariant({ id: 'b', productId: 'p1' }),
+          makeVariant({ id: 'c', productId: 'p2', images: [gfx(9)] }),
+        ],
+        total: 3,
+      });
+      productsService.getProductsByIds.mockResolvedValue([
+        makeProduct({ id: 'p1', images: [gfx(1)] }),
+      ]);
+
+      const result = await controller.listVariantsByProduct('p1', { limit: 20, offset: 0 });
+
+      expect(productsService.getProductsByIds).toHaveBeenCalledTimes(1);
+      expect(productsService.getProductsByIds).toHaveBeenCalledWith(['p1']);
+      expect(result.items.map((v) => v.imagesFromProduct)).toEqual([true, true, false]);
+    });
+
+    it('should not read products at all when every variant has its own pictures', async () => {
+      productsService.listVariants.mockResolvedValue({
+        items: [makeVariant({ images: [gfx(1)] })],
+        total: 1,
+      });
+
+      await controller.listVariantsByProduct('ol_product_1', { limit: 20, offset: 0 });
+
+      expect(productsService.getProductsByIds).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { reason: 'not-ready', status: 503, code: 'PRODUCT_IMAGE_NOT_READY' },
+      { reason: 'upstream-unavailable', status: 404, code: 'PRODUCT_IMAGE_NOT_FOUND' },
+    ])('should answer $status when the picture failed as $reason', async (expected) => {
+      const { reason, status, code } = expected;
+      productImages.getImage.mockResolvedValue({ kind: 'failure', reason });
+      const setHeader = jest.fn();
+
+      const error = await controller
+        .getProductImage('ol_product_1', '0', { setHeader } as never)
+        .catch((e: unknown) => e as HttpException);
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(status);
+      expect((error as HttpException).getResponse()).toMatchObject({ code });
+      expect(setHeader.mock.calls).toEqual(status === 503 ? [['Retry-After', '5']] : []);
+    });
+
+    it('should declare the variant image route before the routes that would capture it', () => {
+      const proto = ProductsController.prototype as unknown as Record<string, unknown>;
+      const order = Object.getOwnPropertyNames(proto);
+      const pathOf = (name: string): unknown => Reflect.getMetadata(PATH_METADATA, proto[name] as object);
+
+      expect(pathOf('getVariantImage')).toBe('variants/:variantId/images/:index');
+      expect(order.indexOf('getVariantImage')).toBeLessThan(order.indexOf('getProductImage'));
+      expect(order.indexOf('getVariantImage')).toBeLessThan(order.indexOf('getProduct'));
+      expect(order.indexOf('getVariantSummary')).toBeLessThan(order.indexOf('getProduct'));
+    });
+  });
+
+  describe('getVariantImage (#3586)', () => {
+    const res = {
+      setHeader: jest.fn(),
+      end: jest.fn(),
+    };
+
+    beforeEach(() => {
+      productImages.getVariantImage.mockReset();
+      res.setHeader.mockClear();
+      res.end.mockClear();
+    });
+
+    it('should stream the bytes with the same headers as the product route', async () => {
+      productImages.getVariantImage.mockResolvedValue({
+        kind: 'image',
+        image: { bytes: Buffer.from('abc'), contentType: 'image/jpeg' },
+      });
+
+      await controller.getVariantImage('v1', '0', res as never);
+
+      expect(productImages.getVariantImage).toHaveBeenCalledWith('v1', 0);
+      expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'image/jpeg');
+      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=3600');
+      expect(res.setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
+      expect(res.end).toHaveBeenCalled();
+    });
+
+    it('should answer 404 for a failure and for a malformed index', async () => {
+      productImages.getVariantImage.mockResolvedValue({ kind: 'failure', reason: 'not-found' });
+
+      await expect(controller.getVariantImage('v1', '5', res as never)).rejects.toThrow(
+        NotFoundException
+      );
+      await expect(controller.getVariantImage('v1', '-1', res as never)).rejects.toThrow(
+        NotFoundException
+      );
+      await expect(controller.getVariantImage('v1', 'x', res as never)).rejects.toThrow(
+        NotFoundException
+      );
+      await expect(controller.getVariantImage('v1', 'x', res as never)).rejects.toMatchObject({
+        response: {
+          code: 'PRODUCT_VARIANT_IMAGE_NOT_FOUND',
+          params: { variantId: 'v1', index: 'x' },
+        },
+      });
+    });
+
+    it('should answer 503 with Retry-After when the picture is not fetched yet', async () => {
+      productImages.getVariantImage.mockResolvedValue({ kind: 'failure', reason: 'not-ready' });
+
+      await expect(controller.getVariantImage('v1', '0', res as never)).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'PRODUCT_IMAGE_NOT_READY', params: { index: '0' } },
+      });
+      expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '5');
     });
   });
 
@@ -556,6 +972,8 @@ describe('ProductsController', () => {
         sku: 'SKU-RED-42',
         ean: '5901234123457',
         name: 'Red / 42',
+        imageUrls: [],
+        imagesFromProduct: false,
         isStale: false,
         staleAt: null,
       });
@@ -656,6 +1074,127 @@ describe('ProductsController', () => {
       expect(taxRateJournal.getLatestPerConnection).not.toHaveBeenCalled();
     });
   });
+  describe('the two-stage read (#2944)', () => {
+    it('reads the page ALONE and omits total when withTotal=false', async () => {
+      productsService.listProductRows.mockResolvedValue([makeProduct()]);
+
+      const result = await controller.listProducts({ withTotal: false, limit: 5, offset: 40 });
+
+      expect(productsService.listProductRows).toHaveBeenCalledTimes(1);
+      // The page WINDOW too - see the orders sibling (#2957 review round 6, I5).
+      expect(productsService.listProductRows.mock.calls[0][1]).toStrictEqual({
+        limit: 5,
+        offset: 40,
+      });
+      expect(productsService.listProducts).not.toHaveBeenCalled();
+      // `in`, not truthiness: `total: 0` passes the latter while being exactly
+      // the failure the omission exists to prevent.
+      expect('total' in result).toBe(false);
+    });
+
+    it('reads both when withTotal is not asked for, exactly as before', async () => {
+      productsService.listProducts.mockResolvedValue({ items: [makeProduct()], total: 7 });
+
+      const result = await controller.listProducts({ limit: 20, offset: 0 });
+
+      expect(productsService.listProducts).toHaveBeenCalledTimes(1);
+      expect(productsService.listProductRows).not.toHaveBeenCalled();
+      expect(result.total).toBe(7);
+    });
+
+    it('maps the DTO to filters with ONE function, so list and count cannot drift', async () => {
+      productsService.listProductRows.mockResolvedValue([]);
+      productsService.countProducts.mockResolvedValue(42);
+      const query = {
+        search: 'widget',
+        stock: 'low' as const,
+        taxRateState: 'missing' as const,
+        connectionId: '11111111-1111-4111-8111-111111111111',
+        hideFullyStale: true,
+        bundles: 'only' as const,
+        unlistedOn: '22222222-2222-4222-8222-222222222222',
+      };
+
+      await controller.listProducts({ ...query, withTotal: false, limit: 20, offset: 0 });
+      const counted = await controller.countProducts({ ...query });
+
+      const [listFilters] = productsService.listProductRows.mock.calls[0];
+      const [countFilters] = productsService.countProducts.mock.calls[0];
+      expect(countFilters).toEqual(listFilters);
+      // `toEqual` between the two paths is SYMMETRIC, so it cannot see a mapper
+      // that breaks the same way on both sides (#2957 review round 3, S4) -
+      // `sourceConnectionId: undefined` would satisfy it. A COMPLETE literal
+      // rather than a `toMatchObject` key subset (round 4): a subset has no
+      // entry to miss for a filter added later, so it silently stops covering
+      // the field it was written for.
+      expect(countFilters).toStrictEqual({
+        sourceConnectionId: '11111111-1111-4111-8111-111111111111',
+        search: 'widget',
+        stock: 'low',
+        taxRateState: 'missing',
+        hideFullyStale: true,
+        bundleFilter: 'only',
+        productId: undefined,
+        unlistedOnConnectionIds: ['22222222-2222-4222-8222-222222222222'],
+      });
+      expect(counted).toEqual({ total: 42 });
+    });
+
+    it('applies the unlistedOn guard on the COUNT path too', async () => {
+      // The list rejects a malformed CSV with a 400. A count that accepted the
+      // same value would answer a number for a filter the page refuses.
+      await expect(controller.countProducts({ unlistedOn: 'not-a-uuid' })).rejects.toThrow();
+      expect(productsService.countProducts).not.toHaveBeenCalled();
+    });
+
+    it('maps the per-product variant DTO with ONE function, so list and count cannot drift', async () => {
+      // The assertion the other four list/count pairs carry, and the variant
+      // routes did not (#2957 review round 5, I5) - this controller wrote the
+      // literal four times across two pairs, identical only because
+      // `ListProductVariantsQueryDto` happens to carry nothing but `search`.
+      productsService.listVariantRows.mockResolvedValue([]);
+      productsService.countVariants.mockResolvedValue(9);
+
+      await controller.listVariantsByProduct('ol_product_1', {
+        search: 'AAA',
+        withTotal: false,
+        limit: 20,
+        offset: 0,
+      });
+      await controller.countVariantsByProduct('ol_product_1', { search: 'AAA' });
+
+      const [listFilters] = productsService.listVariantRows.mock.calls[0];
+      const [countFilters] = productsService.countVariants.mock.calls[0];
+      expect(countFilters).toEqual(listFilters);
+      // `toStrictEqual` for the reason recorded in the listings sibling:
+      // `toEqual` treats a key holding `undefined` as absent, so a new filter
+      // read from an unset query field would satisfy a literal that omits it.
+      expect(countFilters).toStrictEqual({ productId: 'ol_product_1', search: 'AAA' });
+    });
+
+    it('splits the per-product variant page from its count', async () => {
+      productsService.listVariantRows.mockResolvedValue([makeVariant()]);
+      productsService.countVariants.mockResolvedValue(9);
+
+      const page = await controller.listVariantsByProduct('ol_product_1', {
+        withTotal: false,
+        limit: 5,
+        offset: 40,
+      });
+      const counted = await controller.countVariantsByProduct('ol_product_1', {});
+
+      expect('total' in page).toBe(false);
+      // The window too (#2957 review round 7, I3): this read carried no such
+      // assertion, so `offset` -> `0` passed all 37 products tests.
+      expect(productsService.listVariantRows.mock.calls[0][1]).toStrictEqual({
+        limit: 5,
+        offset: 40,
+      });
+      expect(productsService.listVariants).not.toHaveBeenCalled();
+      expect(productsService.countVariants).toHaveBeenCalledWith({ productId: 'ol_product_1' });
+      expect(counted).toEqual({ total: 9 });
+    });
+  });
 });
 
 describe('VariantsController', () => {
@@ -674,6 +1213,7 @@ describe('VariantsController', () => {
     productsService = module.get(PRODUCTS_SERVICE_TOKEN);
 
     jest.clearAllMocks();
+    productsService.getProductsByIds.mockResolvedValue([]);
   });
 
   describe('searchVariants', () => {
@@ -701,6 +1241,41 @@ describe('VariantsController', () => {
 
       expect(result.items).toHaveLength(0);
       expect(result.total).toBe(0);
+    });
+  });
+  describe('the two-stage read (#2944)', () => {
+    it('reads the page ALONE and omits total when withTotal=false', async () => {
+      productsService.listVariantRows.mockResolvedValue([makeVariant()]);
+
+      const result = await controller.searchVariants({
+        search: 'abc',
+        withTotal: false,
+        limit: 20,
+        offset: 0,
+      });
+
+      expect(productsService.listVariantRows).toHaveBeenCalledTimes(1);
+      expect(productsService.listVariants).not.toHaveBeenCalled();
+      expect('total' in result).toBe(false);
+    });
+
+    it('counts under the SAME filters the search applies', async () => {
+      productsService.listVariantRows.mockResolvedValue([]);
+      productsService.countVariants.mockResolvedValue(4);
+
+      await controller.searchVariants({ search: 'abc', withTotal: false, limit: 20, offset: 40 });
+      const counted = await controller.countSearchVariants({ search: 'abc' });
+
+      const [listFilters, listPage] = productsService.listVariantRows.mock.calls[0];
+      const [countFilters] = productsService.countVariants.mock.calls[0];
+      expect(countFilters).toEqual(listFilters);
+      // `toStrictEqual`, and the page window asserted too (#2957 review round
+      // 6, I3/I5): `toHaveBeenCalledWith` uses `toEqual` semantics, so a new
+      // filter read from an unset query field satisfies a literal that omits
+      // it - and no test anywhere pinned a non-zero offset on a rows-only read.
+      expect(countFilters).toStrictEqual({ search: 'abc' });
+      expect(listPage).toStrictEqual({ limit: 20, offset: 40 });
+      expect(counted).toEqual({ total: 4 });
     });
   });
 });

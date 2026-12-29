@@ -55,11 +55,21 @@ import type {
   FulfillmentWorkTransaction,
 } from '../../domain/ports/fulfillment-work-repository.port';
 import {
+  isParcelComplete,
   requiredUnitsForLine,
+  type CompleteInput,
+  type CompleteResult,
+  type ParcelVerificationEvent,
   type ParcelVerificationLineState,
   type ParcelVerificationState,
   type ReopenParcelInput,
   type ReopenParcelResult,
+  type UndoCompletionInput,
+  type UndoCompletionResult,
+  type UndoLastVerificationInput,
+  type UndoLastVerificationResult,
+  type VoidSurplusOnLineInput,
+  type VoidSurplusOnLineResult,
   type VerifyUnitInput,
   type VerifyUnitResult,
 } from '../../domain/types/fulfillment-verification.types';
@@ -213,27 +223,192 @@ export class FulfillmentVerificationService implements IFulfillmentVerificationS
     });
   }
 
+  async voidLastVerification(
+    input: UndoLastVerificationInput
+  ): Promise<UndoLastVerificationResult> {
+    return this.works.runInTransaction(async (transaction) => {
+      const work = await this.works.lockWorkForVerification(input.workId, transaction);
+      if (work === null) throw new FulfillmentWorkNotFoundError(input.workId);
+
+      // Checked before looking for a row to void: undo is scoped to an OPEN
+      // parcel on purpose (see the interface docblock) — a closed box must go
+      // through the full reopen ceremony, never be silently reopened as a
+      // side effect of "undo".
+      if (work.parcelClosedAt !== null) {
+        const counts = await this.works.countParcelVerifications(input.workId, transaction);
+        return {
+          outcome: 'refused',
+          reason: 'parcel-closed',
+          state: this.toState(work, counts),
+        } as const;
+      }
+
+      const latest = await this.works.findLatestActiveVerification(input.workId, transaction);
+      if (latest === null) {
+        const counts = await this.works.countParcelVerifications(input.workId, transaction);
+        return {
+          outcome: 'refused',
+          reason: 'nothing-to-undo',
+          state: this.toState(work, counts),
+        } as const;
+      }
+
+      const voidedAt = new Date();
+      const voided = await this.works.voidVerificationById(
+        latest.id,
+        { workId: input.workId, voidedByUserId: input.actorUserId, voidedAt },
+        transaction
+      );
+
+      const counts = await this.works.countParcelVerifications(input.workId, transaction);
+      if (!voided) {
+        // Lost the race — a concurrent reopen or a second undo voided this
+        // exact row between the read above and this write. The current state
+        // is the honest answer; nothing further was changed by this call.
+        return {
+          outcome: 'refused',
+          reason: 'nothing-to-undo',
+          state: this.toState(work, counts),
+        } as const;
+      }
+
+      return {
+        outcome: 'voided',
+        workLineId: latest.workLineId,
+        state: this.toState(work, counts),
+      } as const;
+    });
+  }
+
+  async voidSurplusOnLine(input: VoidSurplusOnLineInput): Promise<VoidSurplusOnLineResult> {
+    if (!Number.isInteger(input.keep) || input.keep < 0) {
+      throw new RangeError(`keep must be a non-negative integer, got ${String(input.keep)}`);
+    }
+    return this.works.runInTransaction(async (transaction) => {
+      // The same row lock every verification takes, so a scan racing this
+      // cannot be counted against a stale total.
+      const work = await this.works.lockWorkForVerification(input.workId, transaction);
+      if (work === null) throw new FulfillmentWorkNotFoundError(input.workId);
+
+      if (work.parcelClosedAt !== null) {
+        const counts = await this.works.countParcelVerifications(input.workId, transaction);
+        return { outcome: 'refused', reason: 'parcel-closed', state: this.toState(work, counts) } as const;
+      }
+
+      const countFor = async (): Promise<number> =>
+        (await this.works.countParcelVerifications(input.workId, transaction)).find(
+          (count) => count.workLineId === input.workLineId
+        )?.verifiedQuantity ?? 0;
+
+      let voided = 0;
+      const voidedAt = new Date();
+      // Bounded by the line's own count: each pass voids one active row or stops.
+      for (let active = await countFor(); active > input.keep; active -= 1) {
+        const latest = await this.works.findLatestActiveVerificationForLine(
+          input.workId,
+          input.workLineId,
+          transaction
+        );
+        if (latest === null) break;
+        const done = await this.works.voidVerificationById(
+          latest.id,
+          { workId: input.workId, voidedByUserId: input.actorUserId, voidedAt },
+          transaction
+        );
+        if (!done) break;
+        voided += 1;
+      }
+
+      const counts = await this.works.countParcelVerifications(input.workId, transaction);
+      return { outcome: 'voided', voided, state: this.toState(work, counts) } as const;
+    });
+  }
+
+  async listVerifications(workId: string): Promise<readonly ParcelVerificationEvent[]> {
+    return this.works.listVerifications(workId);
+  }
+
+  async markInvoicePrinted(workId: string, at: Date): Promise<boolean> {
+    return this.works.markInvoicePrinted(workId, at);
+  }
+
+  async acknowledgeBuyerNote(workId: string, at: Date, byUserId: string): Promise<boolean> {
+    return this.works.acknowledgeBuyerNote(workId, at, byUserId);
+  }
+
+  async markSlipPrinted(workId: string, at: Date): Promise<boolean> {
+    return this.works.markSlipPrinted(workId, at);
+  }
+
+  async markLabelPrinted(workId: string, at: Date): Promise<boolean> {
+    return this.works.markLabelPrinted(workId, at);
+  }
+
+  async complete(input: CompleteInput): Promise<CompleteResult> {
+    const applied = await this.works.claimCompletion({
+      workId: input.workId,
+      completedAt: new Date(),
+      completedByUserId: input.completedByUserId,
+      expectedVersion: input.expectedVersion,
+    });
+    if (applied) return { outcome: 'completed' } as const;
+
+    // The guard did not hold. Re-read to tell three different causes apart —
+    // the `FulfillmentWorklistService.applyAction` convention: the version
+    // check comes FIRST, because a peer writing between the failed UPDATE and
+    // this re-read makes a state refusal look like a version conflict, which
+    // is the safe direction (the caller re-reads and retries) and can never
+    // turn a real conflict into a false success.
+    const work = await this.works.findById(input.workId);
+    if (work === null) throw new FulfillmentWorkNotFoundError(input.workId);
+
+    if (work.version !== input.expectedVersion) {
+      return { outcome: 'refused', reason: 'version-conflict' } as const;
+    }
+    if (work.parcelClosedAt === null) {
+      return { outcome: 'refused', reason: 'not-closed' } as const;
+    }
+    // Version matched and the parcel is closed, so the only remaining cause
+    // is that somebody already declared the completion.
+    return { outcome: 'refused', reason: 'already-completed' } as const;
+  }
+
+  async undoCompletion(input: UndoCompletionInput): Promise<UndoCompletionResult> {
+    const applied = await this.works.undoCompletion({
+      workId: input.workId,
+      expectedVersion: input.expectedVersion,
+    });
+    if (applied) return { outcome: 'undone' } as const;
+
+    // The guard did not hold. Re-read to tell the two causes apart — the
+    // `complete` convention verbatim: the version check comes FIRST, because a
+    // peer writing between the failed UPDATE and this re-read makes a state
+    // refusal look like a version conflict, which is the safe direction (the
+    // caller re-reads and retries) and can never turn a real conflict into a
+    // false success.
+    const work = await this.works.findById(input.workId);
+    if (work === null) throw new FulfillmentWorkNotFoundError(input.workId);
+
+    if (work.version !== input.expectedVersion) {
+      return { outcome: 'refused', reason: 'version-conflict' } as const;
+    }
+    // Version matched and the guard still refused, so the only remaining
+    // cause is that the parcel was never completed (or a peer already undid
+    // it) — `completedAt` is already `null`.
+    return { outcome: 'refused', reason: 'not-completed' } as const;
+  }
+
   /** Every line full. An empty work is deliberately NOT complete — see below. */
   private isComplete(
     work: FulfillmentWork,
     counts: readonly { readonly workLineId: string; readonly verifiedQuantity: number }[]
   ): boolean {
-    // A work with no lines, or one whose every line requires zero units, must
-    // never close on a verification — there is nothing to have verified, and
-    // `every` over an empty array is vacuously true, so without this such a
-    // parcel would shut on a scan that recorded nothing.
-    //
-    // It is reachable only when every line is fully cancelled while the work
-    // itself is not, which is a routing fault rather than a packing one. The
-    // bench renders it as "0 of 0" and it can never close; NOTHING reports it
-    // as a fault today, and that gap is stated here rather than implied away.
-    const outstanding = work.lines.filter((line) => requiredUnitsForLine(line) > 0);
-    if (outstanding.length === 0) return false;
-
-    return outstanding.every((line) => {
-      const verified = counts.find((c) => c.workLineId === line.id)?.verifiedQuantity ?? 0;
-      return verified >= requiredUnitsForLine(line);
-    });
+    // The rule lives in `isParcelComplete` so a lowered quantity (#3961) closes
+    // a box on exactly the condition a scan does. An empty work never closes:
+    // reachable only when every line is fully cancelled while the work itself
+    // is not, a routing fault the bench renders as "0 of 0". NOTHING reports
+    // it as a fault today, and that gap is stated here rather than implied away.
+    return isParcelComplete(work.lines, counts);
   }
 
   private toState(

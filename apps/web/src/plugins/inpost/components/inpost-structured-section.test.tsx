@@ -76,6 +76,11 @@ describe('InpostStructuredSection', () => {
     expect(syncStructuredToJson).toHaveBeenCalledWith('inpostEnvironment', 'production');
   });
 
+  it('carries no shipping-notice control, the moment is set in each shop (#4465)', () => {
+    renderWithProviders(<Harness syncStructuredToJson={vi.fn()} />);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('routes organization id changes to the inpostOrganizationId field', () => {
     const syncStructuredToJson = vi.fn();
     renderWithProviders(<Harness syncStructuredToJson={syncStructuredToJson} />);

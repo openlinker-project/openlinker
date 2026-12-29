@@ -18,6 +18,7 @@ import { FulfillmentAuthorityController } from './http/fulfillment-authority.con
 @Module({
   imports: [IntegrationsModule, OrdersModule],
   controllers: [FulfillmentAuthorityController],
+  exports: [AUTHORITY_STATUS_SERVICE_TOKEN],
   providers: [
     AuthorityStatusService,
     { provide: AUTHORITY_STATUS_SERVICE_TOKEN, useExisting: AuthorityStatusService },

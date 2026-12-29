@@ -171,11 +171,13 @@ function evaluateCondition(
   switch (condition.field) {
     case 'sourceConnection':
       if (facts.sourceConnectionId === undefined) return 'unknown';
+      if (condition.op === 'in') return condition.value.includes(facts.sourceConnectionId) ? 'true' : 'false';
       return facts.sourceConnectionId === condition.value ? 'true' : 'false';
     case 'orderCountry':
       if (facts.country === undefined) return 'unknown';
       return facts.country === condition.value ? 'true' : 'false';
     case 'holdReason':
+      // `null` = known, no open hold: the condition is false, not unknown (#4411).
       if (facts.holdReason === undefined) return 'unknown';
       return facts.holdReason === condition.value ? 'true' : 'false';
     case 'orderTotalGross': {

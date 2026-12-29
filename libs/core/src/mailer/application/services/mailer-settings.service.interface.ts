@@ -24,12 +24,6 @@ export interface IMailerSettingsService {
   /** Persist the non-secret settings fields (transport/host/port/secure/from). */
   updateSettings(input: MailerSettingsInput, actorUserId?: string): Promise<void>;
 
-  /** Set or rotate the SMTP password (encrypted at rest). */
-  setSmtpPassword(password: string, actorUserId?: string): Promise<void>;
-
-  /** Clear the stored SMTP password. */
-  clearSmtpPassword(actorUserId?: string): Promise<void>;
-
   /**
    * Resolve the fully-effective runtime transport configuration: DB row →
    * env var fallback → console default. Read-through on every call — no

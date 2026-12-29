@@ -7,40 +7,43 @@
  *   - Site URL (editable, propagated to config via syncStructuredToJson)
  *   - Unmanaged stock quantity (#969 §7.3) — `config.inventory.unmanagedStockQuantity`,
  *     the quantity reported for products with stock management disabled but in stock
+ *   - Refunds through WooCommerce (#4624 E2) — `config.refundsEnabled`
  *
  * @module plugins/woocommerce/components
  */
 import type { ReactElement } from 'react';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, FormField, Input } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
+import { useWoocommerceMessages } from '../messages';
 
 export function WoocommerceStructuredSection({
   form,
   configIsParseable,
   syncStructuredToJson,
 }: StructuredConfigSectionProps): ReactElement {
+  const copy = useWoocommerceMessages().woocommerceStructuredSection;
+  const refundsOn = form.watch('wooRefundsEnabled') === 'true';
   return (
     <>
       <FormField
-        label="Site URL"
+        label={copy.siteUrl.label}
         name="siteUrl"
         error={form.formState.errors.siteUrl?.message}
-        description="The root URL of the WooCommerce store. Must use HTTPS."
+        description={copy.siteUrl.description}
       >
         <Input
           value={form.watch('siteUrl') ?? ''}
           onChange={(event) => syncStructuredToJson('siteUrl', event.target.value)}
-          placeholder="https://shop.example.com"
+          placeholder={copy.siteUrl.placeholder}
           disabled={!configIsParseable}
           invalid={Boolean(form.formState.errors.siteUrl)}
         />
       </FormField>
       <FormField
-        label="Unmanaged stock quantity"
+        label={copy.unmanagedStockQuantity.label}
         name="unmanagedStockQuantity"
         error={form.formState.errors.unmanagedStockQuantity?.message}
-        description="Quantity reported for products with stock management disabled but in stock. Leave empty for the default (1000)."
+        description={copy.unmanagedStockQuantity.description}
       >
         <Input
           value={form.watch('unmanagedStockQuantity') ?? ''}
@@ -51,6 +54,27 @@ export function WoocommerceStructuredSection({
           invalid={Boolean(form.formState.errors.unmanagedStockQuantity)}
         />
       </FormField>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={refundsOn}
+          disabled={!configIsParseable}
+          onChange={(event) =>
+            syncStructuredToJson('wooRefundsEnabled', event.target.checked ? 'true' : '')
+          }
+        />
+        <span>
+          {copy.refunds.label}
+          <small className="text-muted" style={{ display: 'block' }}>
+            {copy.refunds.description}
+          </small>
+        </span>
+      </label>
+      {refundsOn ? (
+        <Alert tone="warning" density="compact">
+          {copy.refunds.warning}
+        </Alert>
+      ) : null}
     </>
   );
 }

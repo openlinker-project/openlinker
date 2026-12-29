@@ -18,21 +18,23 @@
  *
  * @module apps/web/src/features/listings/components/bulk
  */
+import { displayConnectionName } from '../../../../shared/lib/display-connection-name';
 import { useId, type ReactElement } from 'react';
+import { interpolate, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
 import { KeyValueList, StatusBadge, shortenId, type StatusBadgeTone } from '../../../../shared/ui';
 // The tooltip compound is not on the `shared/ui` barrel; the sibling
 // `bulk-confirm-modal.tsx` imports it from the module directly for the same reason.
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { ConnectionDot } from '../../../orders';
 import { resolvePlatformLabel } from '../../../mappings';
 import { usePlatforms } from '../../../../shared/plugins';
-import type { Connection, ConnectionStatus } from '../../../connections';
-import type { BulkWizardConfig } from './bulk-wizard.types';
 import {
-  buildBulkConfigRows,
-  collectBulkConfigChanges,
   readConnectionEnvironment,
-} from './bulk-config-summary';
+  type Connection,
+  type ConnectionStatus,
+} from '../../../connections';
+import type { BulkWizardConfig } from './bulk-wizard.types';
+import { buildBulkConfigRows, collectBulkConfigChanges } from './bulk-config-summary';
 
 interface BulkDestinationBarProps {
   /** The destination the batch is going to, resolved by the wizard. */
@@ -46,10 +48,14 @@ interface BulkDestinationBarProps {
   onChangeDestination: () => void;
 }
 
-const STATUS_COPY: Record<Exclude<ConnectionStatus, 'active'>, { label: string; tone: StatusBadgeTone }> = {
-  needs_reauth: { label: 'Needs re-auth', tone: 'error' },
-  error: { label: 'Connection error', tone: 'error' },
-  disabled: { label: 'Disabled', tone: 'neutral' },
+const STATUS_BADGE: Record<
+  Exclude<ConnectionStatus, 'active'>,
+  { copyKey: 'needsReauth' | 'error' | 'disabled' | 'archived'; tone: StatusBadgeTone }
+> = {
+  needs_reauth: { copyKey: 'needsReauth', tone: 'error' },
+  error: { copyKey: 'error', tone: 'error' },
+  disabled: { copyKey: 'disabled', tone: 'neutral' },
+  archived: { copyKey: 'archived', tone: 'neutral' },
 };
 
 export function BulkDestinationBar({
@@ -61,9 +67,18 @@ export function BulkDestinationBar({
 }: BulkDestinationBarProps): ReactElement {
   const platforms = usePlatforms();
   const panelId = useId();
+  const copy = useMessages('listings').bulkDestinationBar;
+  const plural = usePlural();
+  const format = useFormat();
 
   const environment = readConnectionEnvironment(connection.config);
-  const health = connection.status === 'active' ? null : STATUS_COPY[connection.status];
+  const health =
+    connection.status === 'active'
+      ? null
+      : {
+          label: copy.status[STATUS_BADGE[connection.status].copyKey],
+          tone: STATUS_BADGE[connection.status].tone,
+        };
   const changes = config ? collectBulkConfigChanges(config) : [];
   const platformLabel = resolvePlatformLabel(platforms, connection);
 
@@ -83,6 +98,7 @@ export function BulkDestinationBar({
       data-testid="bulk-destination-bar"
     >
       <div className="bulk-destbar__main">
+        <span className="pm-hint bulk-destbar__label">{copy.label}</span>
         <span className="bulk-destbar__id">
           {/* Larger than the 14 px default: here the disc is the identity
               anchor for the whole batch, not a marker beside other text.
@@ -93,14 +109,14 @@ export function BulkDestinationBar({
             <ConnectionDot name={connection.name} platformType={connection.platformType} size={26} />
           </span>
           <span className="bulk-destbar__name" title={connection.name}>
-            {connection.name}
+            {displayConnectionName(connection.name)}
           </span>
         </span>
 
         <span className="bulk-destbar__badges">
           {environment !== null && (
             <StatusBadge tone={environment === 'sandbox' ? 'warning' : 'success'} withDot compact>
-              {environment === 'sandbox' ? 'Sandbox' : 'Production'}
+              {environment === 'sandbox' ? copy.environment.sandbox : copy.environment.production}
             </StatusBadge>
           )}
           {health !== null && (
@@ -118,35 +134,45 @@ export function BulkDestinationBar({
               <TooltipTrigger asChild>
                 <span className="bulk-destbar__changes">
                   <StatusBadge tone="review" compact>
-                    {changes.length} settings changed
+                    {plural(changes.length, copy.settingsChanged)}
                   </StatusBadge>
                 </span>
               </TooltipTrigger>
               <TooltipContent>
-                {changes.map((change) => `${change.label}: ${change.value}`).join(' · ')}
+                {format.list(
+                  changes.map((change) =>
+                    interpolate(copy.changeEntry, { label: change.label, value: change.value }),
+                  ),
+                )}
               </TooltipContent>
             </Tooltip>
           )}
         </span>
 
-        {config !== null && (
+        <span className="bulk-destbar__actions">
+          {config !== null && (
+            <button
+              type="button"
+              className="button button--ghost button--sm bulk-destbar__toggle"
+              aria-expanded={settingsOpen}
+              aria-controls={panelId}
+              onClick={onToggleSettings}
+            >
+              {settingsOpen ? copy.hideSettings : copy.showSettings}
+            </button>
+          )}
           <button
             type="button"
-            className="bulk-destbar__toggle"
-            aria-expanded={settingsOpen}
-            aria-controls={panelId}
-            onClick={onToggleSettings}
+            className="button button--secondary button--sm bulk-destbar__change"
+            onClick={onChangeDestination}
           >
-            {settingsOpen ? 'Hide settings' : 'Show settings'}
+            {copy.changeDestination}
           </button>
-        )}
+        </span>
       </div>
 
       <div className="bulk-destbar__panel" id={panelId} hidden={!settingsOpen || config === null}>
         <KeyValueList items={rows} />
-        <button type="button" className="bulk-destbar__change" onClick={onChangeDestination}>
-          Change destination
-        </button>
       </div>
     </div>
   );

@@ -8,7 +8,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { SalesDocumentCountryDefaultRepositoryPort } from '../../../domain/ports/sales-document-country-default-repository.port';
 import { SalesDocumentCountryDefault } from '../../../domain/entities/sales-document-country-default.entity';
-import type { SalesDocumentCountryDefaultInput } from '../../../domain/types/sales-document-rule-write.types';
+import {
+  SalesDocumentCountryDefaultModeValues,
+  type SalesDocumentCountryDefaultInput,
+  type SalesDocumentCountryDefaultMode,
+} from '../../../domain/types/sales-document-rule-write.types';
 import { SalesDocumentCountryDefaultOrmEntity } from '../entities/sales-document-country-default.orm-entity';
 
 @Injectable()
@@ -43,35 +47,39 @@ export class SalesDocumentCountryDefaultRepository
     return entities.map((entity) => this.toDomain(entity));
   }
 
-  async findByCountryAndKind(
-    country: string,
-    documentKind: string,
-  ): Promise<SalesDocumentCountryDefault | null> {
-    const entity = await this.ormRepository.findOne({ where: { country, documentKind } });
-    return entity ? this.toDomain(entity) : null;
-  }
-
   /**
-   * `INSERT ... ON CONFLICT (country, document_kind) DO UPDATE` — one atomic
-   * statement, not a `findOne` + `create`/`save` round-trip (review finding
-   * 10). The prior TOCTOU shape let two concurrent saves for the same
-   * `(country, documentKind)` both observe "not found" and both attempt an
-   * insert; the second collided against the unique index and 500'd instead
-   * of getting the same clean conflict handling `createRule` has. Mirrors
+   * `INSERT ... ON CONFLICT (country) DO UPDATE` — one atomic statement, not
+   * a `findOne` + `create`/`save` round-trip (review finding 10). The prior
+   * TOCTOU shape let two concurrent saves for the same `country` both
+   * observe "not found" and both attempt an insert; the second collided
+   * against the unique index and 500'd instead of getting the same clean
+   * conflict handling `createRule` has. Mirrors
    * `ReportingCurrencySettingRepository.upsertSetting` — the established
    * shape for this repo's singleton/unique-keyed upsert tables.
+   *
+   * The conflict target is `country` ALONE (#3177) — a country can only
+   * ever hold one default now, so a second upsert for the same country
+   * under a DIFFERENT `documentKind` overwrites the first rather than
+   * inserting a sibling row.
+   *
+   * `mode` (#4507) is written on every upsert, and an `inherit` / `hold` row
+   * clears the kind and connection, so a row switching modes never keeps a
+   * stale target the CHECK would refuse.
    */
   async upsert(input: SalesDocumentCountryDefaultInput): Promise<SalesDocumentCountryDefault> {
+    const mode = input.mode ?? 'document';
+    const document = mode === 'document';
     await this.ormRepository.upsert(
       {
         country: input.country,
-        documentKind: input.documentKind,
-        connectionId: input.connectionId,
+        mode,
+        documentKind: document ? (input.documentKind ?? null) : null,
+        connectionId: document ? (input.connectionId ?? null) : null,
       },
-      { conflictPaths: ['country', 'documentKind'] },
+      { conflictPaths: ['country'] },
     );
     const saved = await this.ormRepository.findOneOrFail({
-      where: { country: input.country, documentKind: input.documentKind },
+      where: { country: input.country },
     });
     return this.toDomain(saved);
   }
@@ -88,6 +96,15 @@ export class SalesDocumentCountryDefaultRepository
       entity.connectionId,
       entity.createdAt,
       entity.updatedAt,
+      readMode(entity.mode),
     );
   }
+}
+
+/** A value this build does not know reads `hold`: fail closed, never route on a guess. */
+function readMode(value: string | undefined): SalesDocumentCountryDefaultMode {
+  if (value === undefined) return 'document';
+  return (SalesDocumentCountryDefaultModeValues as readonly string[]).includes(value)
+    ? (value as SalesDocumentCountryDefaultMode)
+    : 'hold';
 }

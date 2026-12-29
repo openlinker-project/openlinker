@@ -67,6 +67,14 @@ export {
   PAYMENT_STATUS,
 } from './domain/types/payment-status.types';
 export type { PaymentStatus } from './domain/types/payment-status.types';
+// Type-only (#3294): a runtime export here needs a registered reason and a concrete
+// consumer in `scripts/check-types-sub-barrels.mjs`; add the values when invoicing
+// actually value-imports them.
+export type { PaymentMethod } from './domain/types/payment-method.types';
+// Type-only (#3929): the bundles/gifts work in a sibling context names a gift line
+// without reaching the main barrel, which re-exports `OrdersModule`. The value list
+// stays on the main barrel until a consumer needs it here.
+export type { LineGift, GiftSource, GiftDocumentForm } from './domain/types/incoming-order.types';
 export type { Order } from './domain/types/order.types';
 export { OrderStatusValues } from './domain/types/order.types';
 export type { OrderStatus } from './domain/types/order.types';
@@ -78,4 +86,26 @@ export type { OrderRecordStatus } from './domain/types/order-record.types';
 export { RefundReasonValues } from './domain/types/refund-record.types';
 export type { RefundReason } from './domain/types/refund-record.types';
 export type { BuyerTaxId } from './domain/types/buyer-tax-id.types';
-export { readBuyerTaxId, buyerHasTaxId } from './domain/types/buyer-tax-id.types';
+export {
+  readBuyerTaxId,
+  buyerHasTaxId,
+  // #3224: the auto-issue gate holds the raw three-state column and must
+  // decode it without reaching the main `orders` barrel, which re-exports
+  // `OrdersModule` and would close the CJS cycle this sub-barrel exists to
+  // break. Dependency-free leaf, same as its two siblings above.
+  decodeBuyerTaxIdColumn,
+} from './domain/types/buyer-tax-id.types';
+
+/**
+ * `CoverageResolutionStatus` (epic #2452) — the `analytics_remediation_runs`
+ * ledger's lifecycle reuses this union rather than minting a parallel one, so
+ * the ledger and the orders-side detector it reports on cannot drift (see
+ * `AnalyticsRemediationRunRepository`). `analytics` has zero outbound edges
+ * to sibling core contexts otherwise, and this sub-barrel is what keeps that
+ * edge from pulling in `OrdersModule` — the value export is still a real
+ * `require()` (the runtime `isCoverageResolutionStatus` guard needs the
+ * array), so the `analytics --> orders` edge is narrower than type-only, not
+ * absent.
+ */
+export { CoverageResolutionStatusValues } from './domain/types/coverage-detection.types';
+export type { CoverageResolutionStatus } from './domain/types/coverage-detection.types';

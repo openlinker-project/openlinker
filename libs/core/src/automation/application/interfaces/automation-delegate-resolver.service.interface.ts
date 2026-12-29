@@ -27,4 +27,11 @@ export interface IAutomationDelegateResolverService {
    * missing binding; this seam never decides what an absence means.
    */
   resolve<T>(ref: AutomationDelegateRef): T | null;
+
+  /**
+   * A sibling's exported FUNCTION or value, loaded by the same lazy `require`
+   * (#4472), or `null` when the barrel does not export it. For pure helpers
+   * (e.g. `orderFromReadySnapshot`) that have no DI token to resolve.
+   */
+  resolveExport<T>(barrel: string, name: string): T | null;
 }

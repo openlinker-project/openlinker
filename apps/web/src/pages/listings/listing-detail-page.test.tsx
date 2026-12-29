@@ -41,6 +41,42 @@ function renderDetail(mapping: OfferMapping): void {
 describe('ListingDetailPage', () => {
   afterEach(cleanup);
 
+  describe('not found', () => {
+    function renderAt(id: string, getById: () => Promise<OfferMapping>): void {
+      renderWithProviders(
+        <Routes>
+          <Route path="/listings/:id" element={<ListingDetailPage />} />
+        </Routes>,
+        { apiClient: createMockApiClient({ listings: { getById } }), route: `/listings/${id}` },
+      );
+    }
+
+    it('shows not found when the response is not a listing (/listings/price-changes, #4619)', async () => {
+      // The API serves the price-change queue under this path, so the read succeeds.
+      renderAt('price-changes', vi.fn().mockResolvedValue({ items: [], total: 0 }));
+
+      expect(await screen.findByText('Offer mapping not found')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
+
+    it.each([
+      ['an unknown id', 404],
+      ['a malformed id', 400],
+    ])('shows not found for %s (%i)', async (_label, status) => {
+      renderAt('nope', vi.fn().mockRejectedValue(new ApiError('refused', status, null)));
+
+      expect(await screen.findByText('Offer mapping not found')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
+
+    it('keeps the error state with Retry when the read fails on the server', async () => {
+      renderAt('mapping_1', vi.fn().mockRejectedValue(new ApiError('boom', 500, null)));
+
+      expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      expect(screen.queryByText('Offer mapping not found')).toBeNull();
+    });
+  });
+
   it('links the internal ID to the product detail when entityType is Product', async () => {
     renderDetail(buildMapping({ entityType: 'Product', internalId: 'ol_product_abc' }));
 
@@ -190,7 +226,9 @@ describe('ListingDetailPage', () => {
         await screen.findByRole('heading', { name: 'Vintage Camera Lens 50mm' }),
       ).toBeInTheDocument();
       expect(screen.getByText('ACTIVE')).toBeInTheDocument();
-      expect(screen.getByText('249.00 PLN')).toBeInTheDocument();
+      // The English money format with its currency; Testing Library normalises
+      // the non-breaking space Intl puts after the code to a plain one.
+      expect(screen.getByText('PLN 249.00')).toBeInTheDocument();
       expect(screen.getByText('3')).toBeInTheDocument();
       expect(screen.getByText('Lenses')).toBeInTheDocument();
       const link = screen.getByRole('link', { name: /open on marketplace/i });

@@ -57,7 +57,11 @@ Migrations are automatically named with timestamp prefix:
 
 Every migration filename begins with exactly **13 digits** (the `Date.now()` millisecond shape TypeORM generates). Three rules are non-negotiable:
 
-1. **Unique**: no two files across `apps/api/src/migrations/` AND every plugin migration directory listed in `scripts/plugin-migration-dirs.json` (#599) share a 13-digit prefix. TypeORM 0.3.17 sorts migrations by timestamp alone with no deterministic tie-breaker — a collision can leave one `up()` body silently unapplied while both class names still appear in the `migrations` table (see [#374](https://github.com/openlinker-project/openlinker/issues/374)). Uniqueness is enforced across the *union*, so Allegro + a hypothetical Shopify plugin can't both pick the same prefix.
+1. **Unique**: no two files across `apps/api/src/migrations/` AND every plugin migration directory listed in `scripts/plugin-migration-dirs.json` (#599) share a 13-digit prefix. Uniqueness is enforced across the *union*, so Allegro + a hypothetical Shopify plugin can't both pick the same prefix.
+
+   **What a collision actually does — corrected, read against the installed package rather than against this doc.** An earlier revision of this rule said a duplicate timestamp "can leave one `up()` body silently unapplied while both class names still appear in the `migrations` table". That is not TypeORM's behaviour and the claim had propagated into three commit messages before a reviewer opened the file. In `typeorm@0.3.17`, pending is decided by **class name** — `MigrationExecutor.js:79`, `!executedMigrations.find((e) => e.name === migration.name)` — so two files sharing a prefix but declaring differently-named classes **both run**. What is genuinely undefined is their relative **order**: `:425` is `migrations.sort((a, b) => a.timestamp - b.timestamp)` with no tie-break, so a collision between two migrations where one depends on the other can apply them the wrong way round, and which way is not reproducible between machines.
+
+   So the real cost of a duplicate is (a) a non-deterministic apply order, and (b) a **merge gate**: `check-migration-timestamps.mjs` refuses a duplicate within one tree, so whichever branch merges second fails `pnpm lint`. That is a loud failure, not a silent one — the rule stands, the reason changed. Historical note: [#374](https://github.com/openlinker-project/openlinker/issues/374) is the issue this rule was written under; its own description predates this reading.
 2. **Consistent**: the class declared in the file repeats the same timestamp suffix as the filename prefix. This catches half-renames where one side is updated but not the other.
 3. **Ordered** (#1013): a new migration's timestamp must be **strictly greater** than every migration already on `main` (core + plugin dirs). The repo uses **synthetic sequential prefixes** (`17XX000000000` plus small offsets like `…001`, `…002`), not real epoch timestamps. `migration:generate` emits a real `Date.now()` prefix — **re-prefix it to the next free synthetic timestamp (current tail + 1 step) and update the class suffix before committing**. A real epoch prefix can sort into the *middle* of merged history, making the migration run before tables it depends on exist — fresh-database `migration:run` then fails (`relation … does not exist`) while incremental dev DBs keep working, so the break stays invisible until a from-scratch install (see [#1013](https://github.com/openlinker-project/openlinker/issues/1013)).
 
@@ -113,6 +117,8 @@ A plugin shipping its own ORM entities (e.g. Allegro's `AllegroQuantityCommandOr
      ```
 
    The two lists are checked for equality by `scripts/check-migration-timestamps.mjs` — drift fails `pnpm lint`.
+
+   The directory must be `<package>/src/migrations`, compiled to `<package>/dist/migrations`: the migrate image runs the compiled `.js` files and ships no `src`. The package's `dist` must also be COPY-ed into the `production` stage of the `Dockerfile`, or the image skips its migrations and `migration:run` still exits 0. The same script fails `pnpm lint` on either mistake, and `plugin-migrations.ts` throws on load for a directory with another name.
 
 4. **Generate a fresh timestamp** (manual — `migration:generate` against the aggregated data-source emits into `apps/api/src/migrations/` by default; either run it from there and move the file, or hand-author the migration). Verify with `pnpm --filter @openlinker/api migration:show` that TypeORM lists your new migration alongside core.
 
@@ -184,6 +190,35 @@ export class YourMigration1735000000000 implements MigrationInterface {
 
 ## Running Migrations
 
+### Empty-database prerequisite (#2684)
+
+The oldest migration in the tree (`1766246163229-add-connections-and-mappings..ts`)
+calls `uuid_generate_v4()` but never creates the `uuid-ossp` extension itself, so
+running the chain against a genuinely empty Postgres used to fail at the very first
+migration. Every real deployment happened to already carry the extension from some
+earlier, out-of-band bootstrap, so nothing noticed until #2392's migration/entity
+parity spec became the first thing in the tree to run the chain from empty.
+
+This is fixed at the **runtime entry point**, not inside a migration — a migration
+can't fix it, because the fix has to run *before* the very first migration, and
+`scripts/check-migration-timestamps.mjs` refuses any new migration file that sorts
+at or below `origin/main`'s current maximum (which the first migration already is),
+and editing `1766246163229` in place would never re-run on a database that already
+applied it. `apps/api/src/database/data-source.ts` exports a `BootstrappedDataSource`
+— a thin `DataSource` subclass whose `runMigrations()` override issues
+`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"` before delegating to the real
+`runMigrations()`. Because the TypeORM CLI's `migration:run` command loads this
+module's default export and calls `.runMigrations()` on it directly, the fix applies
+to every invocation shape documented below — dev (`ts-node`), the compiled
+production JS, and the docker-compose demo stack's one-shot migration bootstrap
+service — with nothing extra for an operator to run.
+
+**No limitation for an already-provisioned database.** Because the statement is
+`IF NOT EXISTS` and runs on *every* `migration:run` call, it is a no-op on a
+database that already carries the extension (which is every database that had
+already applied any migration under the old code) — there is nothing to migrate or
+backfill.
+
 ### Development (TypeScript)
 
 **Run pending migrations:**
@@ -225,6 +260,31 @@ Or using TypeORM CLI with compiled DataSource:
 node node_modules/.bin/typeorm migration:run \
   -d apps/api/dist/apps/api/src/database/data-source.js
 ```
+
+### Inside the Docker image
+
+The `production` image (the one the api runs from) carries everything the
+migrations need. The Dockerfile's `migrate` stage is that image plus this
+command as its `CMD`, so it shares almost every layer with the api; the demo
+compose and the CD workflows run migrations from it. In that stage the api's
+`migration:run` package script is also pointed at the compiled migrations, so a
+compose file that still runs `pnpm --filter @openlinker/api migration:run` (as a
+`command:` or an `entrypoint:`, written for the old base-stage image) runs the
+same thing. Any other command, such as `migration:show` or `migration:revert`
+through the CLI below, runs as given. The command, if you run it in the
+api image by hand:
+
+```bash
+node apps/api/node_modules/typeorm/cli.js migration:run \
+  -d apps/api/dist/apps/api/src/database/data-source.js
+```
+
+It applies the same migrations, core and plugin, as the ts-node path and
+yields the same schema and data (checked against an empty database, a v0.22.0
+database and copies of three local databases with data, #4585).
+
+Plugin-owned migrations are read from each plugin's `dist/migrations` in
+compiled mode (`apps/api/src/plugin-migrations.ts`); the image ships no `src`.
 
 ### Migration Execution Order
 

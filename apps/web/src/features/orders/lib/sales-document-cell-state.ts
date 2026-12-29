@@ -7,20 +7,25 @@
  * cell and the mobile card the same way `order-row.ts`'s badge resolvers are.
  *
  * The word names the MOST ACTIONABLE fact, never merely the raw status — an
- * invoice the authority rejected reads "Authority rejected", not "Issued"
+ * invoice the authority rejected reads "Rejected at clearance", not "Issued"
  * beside a red dot, because colour is never the only carrier of a thing
  * needing work (mini-epic #2551 acceptance criteria).
  *
- * No platform name leaks into the word ("Authority rejected", not "KSeF
+ * No platform name leaks into the word ("Rejected at clearance", not "KSeF
  * rejected") — the vocabulary here is the SAME neutral one `libs/core`
  * enforces for the wire shape; a specific authority's name belongs on the
  * popover's identity facts (`providerType`), never on the row.
  *
  * @module apps/web/src/features/orders/lib
  */
-import { resolveSalesDocumentReasonCopy } from '../../sales-documents';
+import {
+  resolveSalesDocumentReasonCopy,
+  resolveSalesDocumentRecordWord,
+} from '../../sales-documents';
 import type { SalesDocumentReasonTone } from '../../sales-documents';
+import { getMessages } from '../../../shared/i18n';
 import type { SalesDocumentView } from '../api/orders.types';
+import { resolveAfterIssueAttentionCopy } from './after-issue-attention';
 
 export type SalesDocumentCellTone = 'idle' | 'progress' | 'done' | 'warning' | 'error';
 
@@ -78,6 +83,10 @@ function toneFromReasonTone(tone: SalesDocumentReasonTone): SalesDocumentCellTon
 export function resolveSalesDocumentCellState(
   view: SalesDocumentView | undefined,
 ): SalesDocumentCellState {
+  // Read on every call, never at module level, so the words follow the
+  // language the operator is reading in.
+  const ordersCopy = getMessages('orders');
+  const cellCopy = ordersCopy.salesDocumentCell;
   if (!view || view.documentKind === null) {
     const copy = view
       ? resolveSalesDocumentReasonCopy(view.blockReason, view.unresolvedReason)
@@ -85,7 +94,7 @@ export function resolveSalesDocumentCellState(
     if (!copy) {
       return {
         kind: null,
-        word: 'No document',
+        word: cellCopy.noDocument,
         tone: 'idle',
         reasonDetail: null,
         keepsAction: false,
@@ -107,7 +116,9 @@ export function resolveSalesDocumentCellState(
     if (!copy) {
       return {
         kind: view.documentKind,
-        word: 'Not issued',
+        // Polish agrees the word with the kind ("Faktura · Niewystawiona",
+        // "Paragon fiskalny · Niewystawiony"), so an invoice has its own word.
+        word: view.documentKind === 'invoice' ? cellCopy.notIssuedInvoice : cellCopy.notIssued,
         tone: 'idle',
         reasonDetail: null,
         keepsAction: true,
@@ -122,44 +133,27 @@ export function resolveSalesDocumentCellState(
     };
   }
 
-  if (document.kind === 'fiscal-receipt') {
-    if (document.status === 'pending') return withDoc(view.documentKind, 'Queued', 'progress');
-    if (document.status === 'registering')
-      return withDoc(view.documentKind, 'Registering', 'progress');
-    if (document.status === 'registered')
-      return withDoc(view.documentKind, 'Registered', 'done');
-    if (document.status === 'failed') {
-      return document.failureMode === 'rejected'
-        ? withDoc(view.documentKind, 'Rejected', 'error')
-        : withDoc(view.documentKind, 'Unconfirmed', 'warning');
-    }
-    // A status this build does not recognise — a newer backend answering an
-    // FE compiled against an older union. Reported as needing a look rather
-    // than silently rendering nothing.
-    return withDoc(view.documentKind, 'Unrecognised status', 'warning');
+  // The "given a record, what word/tone" rule has exactly one definition,
+  // shared with the merged /sales-documents list (#3307) — see
+  // `resolveSalesDocumentRecordWord`'s own docblock for why.
+  const { word, tone } = resolveSalesDocumentRecordWord(document);
+  // DEF-26: a document made before the sale changed. The change is the most
+  // actionable fact, unless the record itself already reads as an error,
+  // which stays the word (the change rides along in the popover).
+  const attention = resolveAfterIssueAttentionCopy(
+    view.afterIssueAttention,
+    ordersCopy.afterIssueAttention,
+  );
+  if (attention) {
+    return tone === 'error'
+      ? { kind: view.documentKind, word, tone, reasonDetail: attention.detail, keepsAction: false }
+      : {
+          kind: view.documentKind,
+          word: attention.short,
+          tone: 'warning',
+          reasonDetail: attention.detail,
+          keepsAction: false,
+        };
   }
-
-  // document.kind === 'invoice'. Clearance takes precedence over issuance —
-  // "issued, then rejected by the authority" is the state a flattened status
-  // could not express (ADR-065), and it is more actionable than "Issued".
-  if (document.regulatoryStatus === 'rejected') {
-    return withDoc(view.documentKind, 'Authority rejected', 'error');
-  }
-  if (document.regulatoryStatus === 'submitted' || document.regulatoryStatus === 'pending-submission') {
-    return withDoc(view.documentKind, 'At authority', 'progress');
-  }
-  if (document.status === 'issued') return withDoc(view.documentKind, 'Issued', 'done');
-  if (document.status === 'issuing' || document.status === 'pending')
-    return withDoc(view.documentKind, 'Issuing', 'progress');
-  if (document.status === 'failed') {
-    return document.failureMode === 'rejected'
-      ? withDoc(view.documentKind, 'Failed', 'error')
-      : withDoc(view.documentKind, 'Needs review', 'warning');
-  }
-  // A status this build does not recognise.
-  return withDoc(view.documentKind, 'Unrecognised status', 'warning');
-}
-
-function withDoc(kind: string, word: string, tone: SalesDocumentCellTone): SalesDocumentCellState {
-  return { kind, word, tone, reasonDetail: null, keepsAction: false };
+  return { kind: view.documentKind, word, tone, reasonDetail: null, keepsAction: false };
 }

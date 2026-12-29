@@ -15,7 +15,15 @@
  * @module apps/web/src/features/orders/lib
  */
 import type { ParsedOrderInvoice, PaymentStatus } from '../api/order-snapshot.schema';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
+import {
+  formatPlural,
+  getLocale,
+  getMessages,
+  interpolate,
+  type Messages,
+  type ResolvedCopy,
+} from '../../../shared/i18n';
 import type {
   SalesDocumentGateBlockReasonValue,
   SalesDocumentUnresolvedReasonValue,
@@ -25,13 +33,16 @@ import type {
 // shows cannot describe the same order differently.
 import { resolveSalesDocumentReasonCopy } from '../../sales-documents';
 
-/** Label + tone per payment status. Colour never carries meaning alone — the
- *  label always ships alongside (StatusBadge enforces the dot + text). */
-export const PAYMENT_BADGE_META: Record<PaymentStatus, { label: string; tone: StatusBadgeTone }> = {
-  paid: { label: 'Paid', tone: 'success' },
-  cod: { label: 'COD', tone: 'review' },
-  awaiting: { label: 'Awaiting', tone: 'warning' },
-  refunded: { label: 'Refunded', tone: 'neutral' },
+type OrdersCopy = ResolvedCopy<Messages['orders']>;
+
+/** Tone per payment status; the label is `orders.orderRow.payment[status]`.
+ *  Colour never carries meaning alone - the label always ships alongside
+ *  (StatusBadge enforces the dot + text). */
+export const PAYMENT_BADGE_TONE: Record<PaymentStatus, StatusBadgeTone> = {
+  paid: 'success',
+  cod: 'review',
+  awaiting: 'warning',
+  refunded: 'neutral',
 };
 
 /**
@@ -40,9 +51,10 @@ export const PAYMENT_BADGE_META: Record<PaymentStatus, { label: string; tone: St
  */
 export function paymentBadge(
   status: PaymentStatus | undefined,
+  copy: OrdersCopy = getMessages('orders'),
 ): { label: string; tone: StatusBadgeTone } | null {
   if (!status) return null;
-  return PAYMENT_BADGE_META[status];
+  return { label: copy.orderRow.payment[status], tone: PAYMENT_BADGE_TONE[status] };
 }
 
 /**
@@ -62,37 +74,46 @@ const CORRECTION_DOCUMENT_TYPES: ReadonlySet<string> = new Set(['corrected', 'cr
  * caller, not here. Colour is never the only signal; the label always ships
  * alongside.
  */
-export function invoiceBadge(invoice: ParsedOrderInvoice): {
+export function invoiceBadge(
+  invoice: ParsedOrderInvoice,
+  copy: OrdersCopy = getMessages('orders'),
+): {
   label: string;
   tone: StatusBadgeTone;
 } {
-  const base = invoiceBadgeBase(invoice);
+  const base = invoiceBadgeBase(invoice, copy);
   const isCorrection = invoice.documentType
     ? CORRECTION_DOCUMENT_TYPES.has(invoice.documentType)
     : false;
-  return isCorrection ? { ...base, label: `Correction · ${base.label}` } : base;
+  return isCorrection
+    ? { ...base, label: interpolate(copy.orderRow.invoice.correction, { label: base.label }) }
+    : base;
 }
 
-function invoiceBadgeBase(invoice: ParsedOrderInvoice): {
+function invoiceBadgeBase(
+  invoice: ParsedOrderInvoice,
+  copy: OrdersCopy,
+): {
   label: string;
   tone: StatusBadgeTone;
 } {
-  if (invoice.status === 'failed') return { label: 'Failed', tone: 'error' };
+  const words = copy.orderRow.invoice;
+  if (invoice.status === 'failed') return { label: words.failed, tone: 'error' };
   if (invoice.status === 'pending' || invoice.status === 'issuing') {
-    return { label: 'Issuing', tone: 'warning' };
+    return { label: words.issuing, tone: 'warning' };
   }
   // status === 'issued' — refine by clearance lifecycle.
   switch (invoice.regulatoryStatus) {
     case 'accepted':
     case 'cleared':
-      return { label: 'Cleared', tone: 'success' };
+      return { label: words.cleared, tone: 'success' };
     case 'submitted':
-      return { label: 'Submitted', tone: 'info' };
+      return { label: words.submitted, tone: 'info' };
     case 'rejected':
-      return { label: 'Rejected', tone: 'error' };
+      return { label: words.rejected, tone: 'error' };
     case 'not-applicable':
     default:
-      return { label: 'Issued', tone: 'success' };
+      return { label: words.issued, tone: 'success' };
   }
 }
 
@@ -201,9 +222,94 @@ export function invoicingBlockedBadge(
  * It takes no invoice argument at all, which is the point: an issued invoice is
  * the ordinary case here, not a reason to suppress.
  */
-export function taxRateConflictBadge(): { label: string; hint: string } {
+export function taxRateConflictBadge(
+  copy: OrdersCopy = getMessages('orders'),
+): { label: string; hint: string } {
+  return { label: copy.orderRow.taxRateConflict.label, hint: copy.orderRow.taxRateConflict.hint };
+}
+
+/**
+ * How many of the document's lines the provider could not link to its own
+ * catalogue.
+ *
+ * Reads the tri-state ONCE, here, so no surface has to decide for itself what
+ * an absent value means. Absent / `null` is "this provider does not report
+ * linkage" (inFakt, KSeF and eparagony never will), and `0` is "every line was
+ * linked" - two different facts that both answer "no badge", which is exactly
+ * why a truthiness test on the field would be wrong in the dangerous
+ * direction: it reads the same for a document nobody checked as for one that
+ * checked clean.
+ *
+ * Returns `0` for both, and the count otherwise. A negative value is treated
+ * as not reported rather than trusted, since it cannot be a line count.
+ */
+export function unlinkedCatalogueLineCount(invoice?: ParsedOrderInvoice | null): number {
+  const count = invoice?.unlinkedCatalogueLines;
+  if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return 0;
+  return count;
+}
+
+/**
+ * The warehouse-release badge: "this document billed for goods that never left
+ * the warehouse".
+ *
+ * ONE of the four states is a claim, and the other three are not, which is the
+ * whole reason this reads the OUTCOME rather than the number. `'released'` is
+ * the ordinary success; `'not-applicable'` says there was nothing to release,
+ * which is correct for a service-only document; and absent means the provider
+ * has no warehouse and was never asked (inFakt, KSeF and eparagony never
+ * report). Only `'not-released'` says a release was expected and none happened.
+ *
+ * Testing `warehouseReleaseNumber` instead would badge all three of those, and
+ * would badge them identically - a document nobody asked about would read the
+ * same as one that was asked and came back short. That is the same failure
+ * `unlinkedCatalogueLineCount` above exists to avoid, one field over.
+ *
+ * Its own resolver, NOT routed through `invoiceSupersedesBlock`, for the reason
+ * the unlinked-lines badge records: an issued document is the ordinary case
+ * here, so suppressing on "a document exists" would hide the badge on every
+ * order it is about.
+ *
+ * Returns `null` when there is nothing to say, so the caller is a plain render.
+ */
+export function warehouseReleaseBadge(
+  invoice?: ParsedOrderInvoice | null,
+  copy: OrdersCopy = getMessages('orders'),
+): { label: string; hint: string } | null {
+  if (invoice?.warehouseReleaseOutcome !== 'not-released') return null;
+  return { label: copy.orderRow.warehouseRelease.label, hint: copy.orderRow.warehouseRelease.hint };
+}
+
+/**
+ * The unlinked-catalogue-lines badge.
+ *
+ * Its OWN resolver, for the same reason `taxRateConflictBadge` is: it must NOT
+ * pass through `invoiceSupersedesBlock`. An issued document is the ordinary
+ * case here - the document is precisely what went out carrying free-text lines
+ * - so routing this through the sales-document block machinery would suppress
+ * the badge for every order it is about.
+ *
+ * The count is in the label because the operator is looking at a document
+ * whose lines they can count, and the hint names the consequence rather than
+ * the mechanism: "did not reach the warehouse" is what they can act on,
+ * "ob_TowId is NULL" is not.
+ *
+ * It is a BADGE only - no chip, no aggregate count. The value lives on the
+ * invoice projection rather than on a queryable `order_records` column, so
+ * there is nothing to filter or count on. If operators ever need a worklist of
+ * affected orders, the answer is to promote it to an independently-filterable
+ * order-level axis (the `taxRateConflict` shape), not to scan this projection.
+ *
+ * Returns `null` when nothing is unlinked, so the caller is a plain render.
+ */
+export function unlinkedCatalogueLinesBadge(
+  invoice?: ParsedOrderInvoice | null,
+  copy: OrdersCopy = getMessages('orders'),
+): { label: string; hint: string } | null {
+  const count = unlinkedCatalogueLineCount(invoice);
+  if (count === 0) return null;
   return {
-    label: 'Rate conflict',
-    hint: "The invoice used the shop's rate; the channel reported a different one.",
+    label: formatPlural(count, copy.orderRow.unlinkedLines.label, getLocale()),
+    hint: copy.orderRow.unlinkedLines.hint,
   };
 }

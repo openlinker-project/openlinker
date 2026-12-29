@@ -56,14 +56,70 @@ export interface ErliOrderStatusBody {
 /**
  * One entry in the `POST /shipping/external` array body (#992). `vendor` (the
  * carrier) and `orderId` are required; `trackingNumber` rides when OL holds a
- * waybill. `vendor` is the neutral carrier-hint platformType passed verbatim
- * (e.g. `inpost`, `dpd`).
+ * waybill. `vendor` is the hint's carrier-of-record mapped through
+ * {@link ERLI_VENDOR_BY_CANONICAL_CARRIER} when known, else the neutral
+ * carrier-hint platformType passed verbatim (e.g. `inpost`, `dpd`).
  */
 export interface ErliExternalShipmentBody {
   vendor: string;
   orderId: string;
   trackingNumber?: string;
+  /** Required by Erli for the vendors in {@link ERLI_VENDORS_REQUIRING_STATUS}. */
+  status?: 'sent';
 }
+
+/**
+ * Erli's `CreateExternalParcel.vendor` enum (sandbox swagger). A value outside
+ * it is refused, so a carrier Erli does not know is sent as `ownTransport`.
+ */
+export const ERLI_VENDORS: ReadonlySet<string> = new Set([
+  'inpost', 'pocztaPolska', 'dhl', 'dpd', 'ups', 'gls', 'orlen', 'pocztex24', 'ownTransport',
+  'selfPickup', 'ambroExpress', 'pekaes', 'tntExpress', 'schenker', 'dsv', 'dts', 'geis', 'fedex',
+  'jasFBG', 'patronService', 'raben', 'rhenus', 'rohligSuus', 'hellmann',
+]);
+
+/** Vendors for which the swagger marks `status` "wymagane". */
+export const ERLI_VENDORS_REQUIRING_STATUS: ReadonlySet<string> = new Set([
+  'ownTransport', 'selfPickup', 'ambroExpress', 'pekaes', 'tntExpress', 'schenker', 'dsv', 'dts',
+  'geis', 'fedex', 'jasFBG', 'patronService', 'raben', 'rhenus', 'rohligSuus', 'hellmann',
+]);
+
+/**
+ * The Erli vendor for a dispatch: the real carrier's token, else the
+ * platformType when Erli knows it, else `ownTransport` (a broker such as
+ * Furgonetka, or a carrier with no Erli token, is not an Erli vendor).
+ */
+export function resolveErliVendor(
+  carrier: { readonly platformType: string; readonly carrier?: string } | undefined,
+): string | undefined {
+  if (carrier === undefined) {
+    return undefined;
+  }
+  const mapped = carrier.carrier ? ERLI_VENDOR_BY_CANONICAL_CARRIER[carrier.carrier] : undefined;
+  if (mapped !== undefined) {
+    return mapped;
+  }
+  return ERLI_VENDORS.has(carrier.platformType) ? carrier.platformType : 'ownTransport';
+}
+
+/**
+ * OL canonical carrier-of-record (`KnownCarrier`, kebab) → Erli
+ * `POST /shipping/external` `vendor` token (#4496). Tokens are the
+ * `CreateExternalParcel` vendor enum in Erli's sandbox swagger
+ * (`docs/architecture/adrs/erli-sandbox-swagger.json`). A carrier with no Erli
+ * token is absent, so the platformType keeps being sent as before.
+ */
+export const ERLI_VENDOR_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
+  inpost: 'inpost',
+  dpd: 'dpd',
+  dhl: 'dhl',
+  ups: 'ups',
+  gls: 'gls',
+  fedex: 'fedex',
+  orlen: 'orlen',
+  'poczta-polska': 'pocztaPolska',
+  'ambro-express': 'ambroExpress',
+};
 
 /** Builds the Erli order-status writeback path (`/orders/{id}/status`). */
 export function erliOrderStatusPath(externalOrderId: string): string {

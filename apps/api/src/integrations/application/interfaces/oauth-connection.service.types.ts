@@ -11,6 +11,7 @@
  *
  * @module apps/api/src/integrations/application/interfaces
  */
+import type { OrderSyncStart } from '@openlinker/core/sync';
 
 /**
  * Result of generating the authorization URL — returned to the caller (the
@@ -29,8 +30,13 @@ export interface OAuthAuthorizationResponse {
 export interface GenerateAuthorizationUrlInput {
   adapterKey: string;
   platformType: string;
-  clientId: string;
-  clientSecret: string;
+  /**
+   * The app credentials. Required for a new connection. On a re-authentication
+   * (`connectionId` set) they may be omitted together: the ones stored on the
+   * connection are used instead (#4568). Supplying only one of the two is refused.
+   */
+  clientId?: string;
+  clientSecret?: string;
   redirectUri: string;
   /** Optional caller-supplied CSRF state; a random one is minted when absent. */
   state?: string;
@@ -42,8 +48,20 @@ export interface GenerateAuthorizationUrlInput {
    * connection-scoped identifier mappings.
    */
   connectionId?: string;
-  /** Platform-specific connection-config seed; opaque to the host. */
+  /**
+   * Platform-specific connection-config seed; opaque to the host. On a
+   * re-authentication it is laid over the connection's stored config, so a
+   * caller that sends nothing still reaches the right environment or store.
+   */
   initialConfig?: Record<string, unknown>;
+  /** Where order sync starts for a NEW connection (#4228); ignored on re-auth. */
+  orderSyncStart?: OrderSyncStart;
+  /**
+   * Capabilities the created connection enables. Absent, the adapter manifest's
+   * default applies. Ignored on the re-auth-in-place path, which rotates
+   * credentials only.
+   */
+  enabledCapabilities?: string[];
 }
 
 /**
@@ -65,6 +83,10 @@ export interface OAuthStateData {
   connectionId?: string;
   /** Platform-specific connection-config seed forwarded verbatim to the adapter + merged into the connection's config. */
   initialConfig?: Record<string, unknown>;
+  /** The start choice survives the Redis round trip so the callback can store it (#4228). */
+  orderSyncStart?: OrderSyncStart;
+  /** Capabilities chosen at connect time; see `GenerateAuthorizationUrlInput`. */
+  enabledCapabilities?: string[];
 }
 
 /**

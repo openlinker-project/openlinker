@@ -20,11 +20,9 @@ import {
   Param,
   HttpCode,
   HttpStatus,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
   Inject,
   ParseUUIDPipe,
+  type HttpException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
@@ -50,6 +48,7 @@ import { GroupedSyncJobsResponseDto } from './dto/grouped-sync-jobs-response.dto
 import { RetryGroupedSyncJobsDto } from './dto/retry-grouped-sync-jobs.dto';
 import { RetryGroupedSyncJobsResponseDto } from './dto/retry-grouped-sync-jobs-response.dto';
 import { Logger } from '@openlinker/shared/logging';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { Roles } from '../../auth/decorators/roles.decorator';
 
 @ApiBearerAuth()
@@ -120,10 +119,20 @@ export class SyncController {
       );
 
       if (error instanceof Error) {
-        throw new BadRequestException(`Failed to enqueue job: ${error.message}`);
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'SYNC_JOB_ENQUEUE_FAILED',
+          `Failed to enqueue job: ${error.message}`,
+          { jobType: dto.jobType, connectionId: dto.connectionId }
+        );
       }
 
-      throw new BadRequestException('Failed to enqueue job: Unknown error');
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'SYNC_JOB_ENQUEUE_FAILED',
+        'Failed to enqueue job: Unknown error',
+        { jobType: dto.jobType, connectionId: dto.connectionId }
+      );
     }
   }
 
@@ -198,31 +207,50 @@ export class SyncController {
   @Get('jobs/lookup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Look up the sync job an inbound webhook event enqueued',
+    summary: 'Look up a sync job by the key it was enqueued under',
     description:
-      'Resolves the persisted SyncJob for a webhook trigger, keyed by the inbound-job idempotency key the server assembles from (platformType, connectionId, eventId) — the same key InboundRoutingPolicy stamps on the enqueued job (#1366). Callers pass the raw components (a webhook delivery holds all three) rather than re-encoding the key format. Returns 404 if no job with that key exists yet — the enqueue and the worker-side row creation happen at different times. Open to any authenticated role, matching its sibling read endpoints (jobs, jobs/grouped, jobs/:id) — only job mutation (enqueue, retry) is admin-gated.',
+      'Two forms, exactly one per request. (1) `idempotencyKey` alone: resolves the job a caller enqueued under that key, e.g. a manual trigger from POST /sync/jobs, whose response carries a stream entry id rather than the job UUID because the row is created later by the worker (#4516). (2) The webhook form: resolves the persisted SyncJob for a webhook trigger, keyed by the inbound-job idempotency key the server assembles from (platformType, connectionId, eventId) — the same key InboundRoutingPolicy stamps on the enqueued job (#1366). Callers pass the raw components (a webhook delivery holds all three) rather than re-encoding the key format. Returns 404 if no job with that key exists yet — the enqueue and the worker-side row creation happen at different times. Open to any authenticated role, matching its sibling read endpoints (jobs, jobs/grouped, jobs/:id) — only job mutation (enqueue, retry) is admin-gated.',
   })
   @ApiResponse({ status: 200, description: 'Job detail', type: SyncJobResponseDto })
-  @ApiResponse({ status: 400, description: 'Missing platformType, connectionId, or eventId' })
+  @ApiResponse({
+    status: 400,
+    description: 'Neither form supplied, both forms supplied, or a webhook component missing',
+  })
   @ApiResponse({ status: 404, description: 'Job not found' })
   async lookupJobForWebhookEvent(
     @Query('platformType') platformType?: string,
     @Query('connectionId') connectionId?: string,
-    @Query('eventId') eventId?: string
+    @Query('eventId') eventId?: string,
+    @Query('idempotencyKey') enqueuedKey?: string
   ): Promise<SyncJobResponseDto> {
+    if (enqueuedKey !== undefined) {
+      return this.lookupJobByIdempotencyKey(enqueuedKey, [platformType, connectionId, eventId]);
+    }
     if (
       !platformType?.trim() ||
       !connectionId?.trim() ||
       !eventId?.trim()
     ) {
-      throw new BadRequestException(
-        'platformType, connectionId, and eventId query parameters are required'
+      const missing = Object.entries({ platformType, connectionId, eventId })
+        .filter(([, value]) => !value?.trim())
+        .map(([path]) => ({ path, code: 'isNotEmpty' }));
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'platformType, connectionId, and eventId query parameters are required',
+        undefined,
+        { fields: missing }
       );
     }
     const idempotencyKey = buildInboundJobIdempotencyKey(platformType, connectionId, eventId);
     const job = await this.syncJobRepository.findByIdempotencyKey(idempotencyKey);
     if (!job) {
-      throw new NotFoundException(`Sync job not found for idempotency key: ${idempotencyKey}`);
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'SYNC_JOB_NOT_FOUND_FOR_EVENT',
+        `Sync job not found for idempotency key: ${idempotencyKey}`,
+        { platformType, connectionId, eventId }
+      );
     }
     return this.toDto(job);
   }
@@ -262,7 +290,7 @@ export class SyncController {
   async getJob(@Param('id', ParseUUIDPipe) id: string): Promise<SyncJobResponseDto> {
     const job = await this.syncJobRepository.findById(id);
     if (!job) {
-      throw new NotFoundException(`Sync job not found: ${id}`);
+      throw syncJobNotFound(id);
     }
     return this.toDto(job);
   }
@@ -285,13 +313,48 @@ export class SyncController {
       return this.toDto(job);
     } catch (error) {
       if (error instanceof SyncJobNotFoundError) {
-        throw new NotFoundException(`Sync job not found: ${id}`);
+        throw syncJobNotFound(id);
       }
       if (error instanceof InvalidSyncJobStateError) {
-        throw new ConflictException(`Job cannot be retried: ${error.message}`);
+        throw codedHttpError(
+          HttpStatus.CONFLICT,
+          'SYNC_JOB_NOT_RETRYABLE',
+          `Job cannot be retried: ${error.message}`,
+          { jobId: id, field: error.field, value: error.value }
+        );
       }
       throw error;
     }
+  }
+
+  /**
+   * The `idempotencyKey` form of the lookup. Mixing it with the webhook
+   * components is refused rather than resolved, so a caller can never get a
+   * job for a different key than the one it believes it asked about.
+   */
+  private async lookupJobByIdempotencyKey(
+    idempotencyKey: string,
+    webhookComponents: Array<string | undefined>
+  ): Promise<SyncJobResponseDto> {
+    if (!idempotencyKey.trim() || webhookComponents.some((value) => value !== undefined)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Pass either idempotencyKey alone, or platformType, connectionId and eventId',
+        undefined,
+        { fields: [{ path: 'idempotencyKey', code: 'exclusiveForm' }] }
+      );
+    }
+    const job = await this.syncJobRepository.findByIdempotencyKey(idempotencyKey);
+    if (!job) {
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'SYNC_JOB_NOT_FOUND',
+        `Sync job not found for idempotency key: ${idempotencyKey}`,
+        { idempotencyKey }
+      );
+    }
+    return this.toDto(job);
   }
 
   private toDto(job: SyncJob): SyncJobResponseDto {
@@ -316,4 +379,10 @@ export class SyncController {
       deferredTotalMs: job.deferredTotalMs ?? null,
     };
   }
+}
+
+function syncJobNotFound(jobId: string): HttpException {
+  return codedHttpError(HttpStatus.NOT_FOUND, 'SYNC_JOB_NOT_FOUND', `Sync job not found: ${jobId}`, {
+    jobId,
+  });
 }

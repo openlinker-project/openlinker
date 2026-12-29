@@ -50,13 +50,14 @@ import type {
   UpsertCustomerResult,
 } from '@openlinker/core/invoicing';
 import { InvoiceRecord, UnsupportedRegulatoryDocumentKindError } from '@openlinker/core/invoicing';
-import {
-  assertPercentTaxRateNotation,
-  taxRatePercentToFraction,
+import { assertPercentTaxRateNotation, taxRatePercentToFraction } from '@openlinker/core/invoicing';
+import type {
+  IssuedDocumentLineAmounts,
+  PendingDocumentResolution,
+  PendingDocumentResolver,
 } from '@openlinker/core/invoicing';
-import type { IssuedDocumentLineAmounts } from '@openlinker/core/invoicing';
 import { MissingTaxRateException, findMissingTaxRate } from '@openlinker/core/invoicing';
-import { isTaxRateEnforced } from '@openlinker/core/sales-documents';
+import { isTaxRateEnforced, type ZeroValueLineSupport } from '@openlinker/core/sales-documents';
 import type { IInfaktHttpClient } from '../http/infakt-http-client.interface';
 import { InfaktApiError } from '../../domain/exceptions/infakt-api.error';
 import type {
@@ -139,10 +140,50 @@ function toInfaktCurrency(currency: string | null | undefined, context: string):
       `Infakt requires an ISO 4217 currency on ${context}, got "${currency ?? ''}" - refusing to ` +
         `issue a document that Infakt would silently book in the account's default currency`,
       422,
-      { currency: currency ?? null },
+      { currency: currency ?? null }
     );
   }
   return normalized;
+}
+
+/**
+ * The `reason` this adapter stamps on the re-thrown `InfaktApiError` when it
+ * recognises the `errors.sale_type` 422 shape (#3031). Matches one of core's
+ * published `SALE_CLASSIFICATION_REJECTION_MARKERS`
+ * (`@openlinker/core/invoicing`) by construction — spec-asserted below, so a
+ * reword on either side breaks the build rather than silently losing the
+ * routing to the specific `sale-classification-required` failure code.
+ */
+const SALE_TYPE_HINT_REASON =
+  'Infakt requires a sale classification to be configured for this connection';
+
+/**
+ * Detects Infakt's field-level validation shape for a missing/required
+ * `sale_type` on `POST invoices.json` — `{"errors":{"sale_type":[...]}}`,
+ * live-verified against the sandbox for a non-PL buyer with no
+ * `defaultSaleType` configured (#3031, #2177 review).
+ *
+ * Structural only: checks that `errors.sale_type` is PRESENT, never the array
+ * contents (Infakt's message text is Polish and locale-dependent, so matching
+ * on it would silently stop working under a locale change) and never the
+ * emptiness of the array (a present-but-empty array would still be Infakt
+ * naming the field as the cause). Any other 422 shape — a different field, a
+ * non-object body, no `errors` key — reports `false` so it keeps propagating
+ * as the generic provider rejection it is.
+ */
+function isMissingSaleTypeRejection(error: unknown): error is InfaktApiError {
+  if (!(error instanceof InfaktApiError) || error.statusCode !== 422) {
+    return false;
+  }
+  const body = error.responseBody;
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
+  const errors = (body as { errors?: unknown }).errors;
+  if (typeof errors !== 'object' || errors === null) {
+    return false;
+  }
+  return 'sale_type' in errors;
 }
 
 /**
@@ -333,7 +374,7 @@ function grossToNet(unitPriceGross: number, taxRate: string): number {
  * position exactly like any other line, so nothing shifts.
  */
 function toDocumentLineAmounts(
-  services: readonly InfaktInvoiceService[] | undefined,
+  services: readonly InfaktInvoiceService[] | undefined
 ): IssuedDocumentLineAmounts[] | undefined {
   if (!services || services.length === 0) return undefined;
   return services.map((service, index) => ({
@@ -414,6 +455,13 @@ function isCorrectionRecord(documentType: string): boolean {
  *   backpressure.
  */
 const CORRECTION_ASYNC_POLL_INTERVAL_MS = 2000;
+
+/**
+ * Prefix of the provider task reference handed to core for an in-doubt
+ * correction (#4624). The task status path is resource-specific, so the
+ * reference names the resource it belongs to.
+ */
+const CORRECTION_TASK_REF_PREFIX = 'corrective_invoices:';
 const CORRECTION_ASYNC_POLL_TIMEOUT_MS = 30000;
 
 /**
@@ -431,6 +479,17 @@ const CORRECTION_ASYNC_POLL_TIMEOUT_MS = 30000;
  * Anything else (an unknown or 5xx-shaped code) stays 502 → `'in-doubt'`: a
  * document MAY exist, so core must not auto-re-attempt.
  */
+/**
+ * A task still in progress (#4624). Live run 2026-12-21: inFakt answered
+ * `processing_code: 140` while the correction was still being created, and a
+ * loop waiting only on `100` gave up without the task reference, so the
+ * correction inFakt then finished could be issued a second time. Every 1xx code
+ * means "not finished yet", the same way an informational HTTP status does.
+ */
+function isTaskInProgress(processingCode: number): boolean {
+  return processingCode >= 100 && processingCode < 200;
+}
+
 function terminalFailureStatus(processingCode: number): number {
   return processingCode >= 400 && processingCode < 500 ? processingCode : 502;
 }
@@ -446,7 +505,9 @@ export class InfaktInvoicingAdapter
     RegulatoryDocumentReader,
     BankAccountsReader,
     BankAccountDefaultSetter,
-    InvoiceEmailSender
+    InvoiceEmailSender,
+    ZeroValueLineSupport,
+    PendingDocumentResolver
 {
   /**
    * Payment method sent on every issued invoice/correction (#1303) — a
@@ -468,14 +529,32 @@ export class InfaktInvoicingAdapter
    */
   private readonly bankAccount: InfaktConnectionConfig['bankAccount'];
 
+  /**
+   * Sale-type sent on every issued invoice/correction (#2177) — see
+   * `InfaktConnectionConfig.defaultSaleType`. Stays `undefined` unless the
+   * operator explicitly configured it; there is NO fallback here, since a
+   * silently-guessed sale type would misstate the invoice's VAT
+   * classification for a real fiscal document.
+   */
+  private readonly saleType: InfaktConnectionConfig['defaultSaleType'];
+
   constructor(
     private readonly connectionId: string,
     private readonly http: IInfaktHttpClient,
     private readonly logger: LoggerPort,
-    config: InfaktConnectionConfig = {},
+    config: InfaktConnectionConfig = {}
   ) {
     this.paymentMethod = config.defaultPaymentMethod ?? 'cash';
     this.bankAccount = config.bankAccount;
+    this.saleType = config.defaultSaleType;
+  }
+
+  /**
+   * The provider accepts a line priced 0,00, so a gift can be shown as one.
+   * Read by the document mappers through `readZeroValueLineSupport` (#3930).
+   */
+  acceptsZeroValueLine(): boolean {
+    return true;
   }
 
   /**
@@ -514,6 +593,26 @@ export class InfaktInvoicingAdapter
     return [...SUPPORTED_DOCUMENT_TYPES];
   }
 
+  /**
+   * The inFakt payment method for one document (#3294): the order's own method
+   * when the source positively identified one, else the connection default.
+   * A transfer needs a bank account on the connection - without one inFakt
+   * rejects the invoice (#1303) - so a transfer order on an account-less
+   * connection keeps the default rather than failing a document the operator
+   * never asked to be stricter.
+   */
+  private resolvePaymentMethod(
+    method: IssueInvoiceCommand['paymentMethod']
+  ): NonNullable<InfaktConnectionConfig['defaultPaymentMethod']> {
+    if (method === 'cash_on_delivery') {
+      return 'cash';
+    }
+    if (method === 'bank_transfer' && this.bankAccount !== undefined) {
+      return 'transfer';
+    }
+    return this.paymentMethod;
+  }
+
   async upsertCustomer(cmd: UpsertCustomerCommand): Promise<UpsertCustomerResult> {
     const { buyer } = cmd;
     // Infakt uses NIP (pl-nip scheme) for B2B client dedup. Persisted in the
@@ -521,7 +620,19 @@ export class InfaktInvoicingAdapter
     // writing a prefixed or separator-formatted NIP would leave the seller's own
     // records carrying three spellings of one tax id, and would depend on the
     // filter's normalisation to stay findable at all.
-    const rawNip = buyer.taxId?.scheme === 'pl-nip' ? buyer.taxId.value : null;
+    //
+    // An UNTAGGED tax id counts (#3224). ADR-073 decision 1 forbids core minting
+    // a `scheme` - an `Order` stores a bare number - so an untagged value now
+    // reaches every invoicing adapter and *"an adapter needing a tag supplies
+    // it"*. inFakt is a Polish accounting system with one tax-number field, so
+    // the domestic reading is the only placement there is; requiring the tag
+    // would silently drop the buyer's NIP from every auto-issued invoice and
+    // create a duplicate client on every order. A value that is not a valid NIP
+    // is sent and refused BY inFakt (ADR-073 decision 5), not pre-judged here.
+    const rawNip =
+      buyer.taxId !== null && (buyer.taxId.scheme === undefined || buyer.taxId.scheme === 'pl-nip')
+        ? buyer.taxId.value
+        : null;
     const nip = rawNip === null ? null : normalizeNip(rawNip) || null;
 
     // Search for existing client by NIP first
@@ -598,21 +709,27 @@ export class InfaktInvoicingAdapter
         // KSeF-cleared) as PLN. See `toInfaktCurrency` / `InfaktInvoice.currency`.
         currency,
         // Per-connection setting (#1303) — see `this.paymentMethod` doc.
-        payment_method: this.paymentMethod,
+        payment_method: this.resolvePaymentMethod(cmd.paymentMethod),
         // Infakt's invoices.json wants the NUMERIC client id, not the client
         // uuid — verified live (2026-07-01): `client_uuid` is silently
         // ignored and the request 422s with "client_id required".
         client_id: clientId,
         services,
         ...this.bankAccountFields(),
+        // Per-connection setting (#2177) — see `this.saleType` doc. Omitted
+        // entirely when unconfigured so a PL client keeps relying on inFakt's
+        // own silent default and a non-PL client keeps 422ing exactly as
+        // before, unchanged from pre-#2177 behaviour.
+        ...(this.saleType ? { sale_type: this.saleType } : {}),
         ...(idempotencyKey ? { external_id: idempotencyKey } : {}),
       },
     };
 
     // InfaktApiError carries the neutral `failureMode` discriminator core's
-    // InvoiceService reads structurally (#1200) — propagate as-is rather
-    // than wrapping into a plain Error, which would erase that signal.
-    const invoice = await this.http.post<InfaktInvoice>('invoices.json', payload);
+    // InvoiceService reads structurally (#1200) — propagate as-is, EXCEPT for
+    // the specific `errors.sale_type` 422 shape (#3031), which is re-thrown
+    // with a `reason` core can route to a more actionable failure code.
+    const invoice = await this.postInvoiceWithSaleTypeHint(payload);
 
     this.logger.log(`Infakt invoice created: ${invoice.uuid} (${invoice.number ?? 'draft'})`);
 
@@ -658,7 +775,7 @@ export class InfaktInvoicingAdapter
       now,
       null,
       now,
-      now,
+      now
     );
     // Infakt has no separate seller-profile lookup or a source-document Infakt
     // builds itself (it submits to KSeF natively) — `IssueInvoiceResult`'s
@@ -672,9 +789,43 @@ export class InfaktInvoicingAdapter
     return { record, documentLines: toDocumentLineAmounts(invoice.services) };
   }
 
+  /**
+   * Wraps the `invoices.json` create call to detect Infakt's field-level
+   * validation shape for a missing `sale_type` (#3031) —
+   * `{"errors":{"sale_type":["Proszę określić rodzaj sprzedaży."]}}`, live-
+   * verified against the sandbox for a non-PL buyer with no `defaultSaleType`
+   * configured — and re-throw with a `reason` core's `InvoiceService` can
+   * route to the specific `sale-classification-required` failure code instead
+   * of the generic `provider-rejected` (#2177 review).
+   *
+   * Only the DIRECT `invoices.json` POST goes through this: a correction's
+   * failure surfaces through `awaitCorrectionTask`'s async-task envelope
+   * (`{processing_code, processing_description}`, live-verified #1763), which
+   * carries no field-level `errors` object at all — there is no
+   * `errors.sale_type` shape for a correction to be detected against.
+   *
+   * `isMissingSaleTypeRejection` reads only the STRUCTURE of the parsed body
+   * (key presence), never its text — the Polish message it carries is not
+   * matched against, since a locale change would silently stop the detection.
+   */
+  private async postInvoiceWithSaleTypeHint(payload: InfaktInvoiceRequest): Promise<InfaktInvoice> {
+    try {
+      return await this.http.post<InfaktInvoice>('invoices.json', payload);
+    } catch (err) {
+      if (isMissingSaleTypeRejection(err)) {
+        throw new InfaktApiError(
+          err.message,
+          err.statusCode,
+          err.responseBody,
+          SALE_TYPE_HINT_REASON
+        );
+      }
+      throw err;
+    }
+  }
+
   async getInvoice(query: GetInvoiceQuery): Promise<InvoiceRecord | null> {
-    const providerInvoiceId =
-      'providerInvoiceId' in query ? query.providerInvoiceId : null;
+    const providerInvoiceId = 'providerInvoiceId' in query ? query.providerInvoiceId : null;
     if (!providerInvoiceId) {
       // orderId-based lookup not supported by Infakt; must go via OL's own store
       return null;
@@ -716,7 +867,7 @@ export class InfaktInvoicingAdapter
           invoice.invoice_date ? new Date(invoice.invoice_date) : now,
           null,
           now,
-          now,
+          now
         );
       } catch (err) {
         if (err instanceof InfaktApiError && err.statusCode === 404) continue;
@@ -736,13 +887,13 @@ export class InfaktInvoicingAdapter
     // poll must branch on the record's documentType.
     const invoice = isCorrectionRecord(record.documentType)
       ? await this.http.get<InfaktInvoice>(
-          `corrective_invoices/${encodeURIComponent(record.providerInvoiceId)}.json`,
+          `corrective_invoices/${encodeURIComponent(record.providerInvoiceId)}.json`
         )
       : await this.http.get<InfaktInvoice>(
           `invoices/${encodeURIComponent(record.providerInvoiceId)}.json`,
           {
             invoice_type: toInfaktInvoiceType(record.documentType),
-          },
+          }
         );
 
     const ksefData = invoice.ksef_data;
@@ -765,7 +916,7 @@ export class InfaktInvoicingAdapter
 
     const invoice = await this.http.get<InfaktInvoice>(
       `invoices/${record.providerInvoiceId}.json`,
-      { invoice_type: toInfaktInvoiceType(record.documentType) },
+      { invoice_type: toInfaktInvoiceType(record.documentType) }
     );
 
     return { paymentStatus: toPaymentStatus(invoice) };
@@ -812,7 +963,7 @@ export class InfaktInvoicingAdapter
     // Fetch original to build the before/after service arrays
     const original = await this.http.get<InfaktInvoice>(
       `invoices/${encodeURIComponent(originalProviderInvoiceId)}.json`,
-      { invoice_type: 'vat' },
+      { invoice_type: 'vat' }
     );
 
     // A correction is denominated by the document it corrects, so the currency
@@ -823,7 +974,7 @@ export class InfaktInvoicingAdapter
     // built verbatim.
     const currency = toInfaktCurrency(
       original.currency,
-      `correction of invoice ${original.number ?? originalProviderInvoiceId}`,
+      `correction of invoice ${original.number ?? originalProviderInvoiceId}`
     );
 
     // `originalDocument` is OL's own issuance-time snapshot of the same document
@@ -835,7 +986,7 @@ export class InfaktInvoicingAdapter
     if (snapshotCurrency && snapshotCurrency !== currency) {
       this.logger.warn(
         `Infakt correction of ${originalProviderInvoiceId}: OL's issuance snapshot says ` +
-          `${snapshotCurrency} but Infakt holds ${currency}; correcting in ${currency} (the provider's own currency)`,
+          `${snapshotCurrency} but Infakt holds ${currency}; correcting in ${currency} (the provider's own currency)`
       );
     }
 
@@ -847,7 +998,7 @@ export class InfaktInvoicingAdapter
     if (reason) {
       this.logger.warn(
         `Infakt correction of ${originalProviderInvoiceId}: operator reason discarded — ` +
-          `Infakt's correction_reason takes a closed symbol vocabulary, not free text: "${reason}"`,
+          `Infakt's correction_reason takes a closed symbol vocabulary, not free text: "${reason}"`
       );
     }
 
@@ -865,25 +1016,25 @@ export class InfaktInvoicingAdapter
     // the operator can safely re-submit with valid lines.
     const lineCount = original.services.length;
     const requestedLines = lines.map((l) => l.originalLineNumber);
-    const outOfRange = requestedLines.filter(
-      (n) => !Number.isInteger(n) || n < 1 || n > lineCount,
-    );
+    const outOfRange = requestedLines.filter((n) => !Number.isInteger(n) || n < 1 || n > lineCount);
     if (outOfRange.length > 0) {
       throw new InfaktApiError(
         `Correction references line number(s) ${outOfRange.join(', ')} that do not exist on invoice ` +
           `${original.number ?? originalProviderInvoiceId} (it has ${lineCount} line(s)) — refusing to ` +
           `issue a correction that would change nothing`,
         422,
-        { correctedInvoiceUuid: original.uuid, lineCount, outOfRange },
+        { correctedInvoiceUuid: original.uuid, lineCount, outOfRange }
       );
     }
-    const duplicated = [...new Set(requestedLines.filter((n, i) => requestedLines.indexOf(n) !== i))];
+    const duplicated = [
+      ...new Set(requestedLines.filter((n, i) => requestedLines.indexOf(n) !== i)),
+    ];
     if (duplicated.length > 0) {
       throw new InfaktApiError(
         `Correction references line number(s) ${duplicated.join(', ')} more than once on invoice ` +
           `${original.number ?? originalProviderInvoiceId} — a line can only be corrected to one value`,
         422,
-        { correctedInvoiceUuid: original.uuid, duplicated },
+        { correctedInvoiceUuid: original.uuid, duplicated }
       );
     }
 
@@ -901,8 +1052,8 @@ export class InfaktInvoicingAdapter
     // integer-groszy / numeric-quantity shape as `async/invoices.json` (see
     // toGroszy/fromGroszy), live-verified 2026-07-29 — see
     // `InfaktCorrectiveInvoiceServiceRequest` for the round-tripped sample.
-    const correctionServices: InfaktCorrectiveInvoiceServiceRequest[] =
-      original.services.flatMap((svc, idx) => {
+    const correctionServices: InfaktCorrectiveInvoiceServiceRequest[] = original.services.flatMap(
+      (svc, idx) => {
         const corrLine = lines.find((l) => l.originalLineNumber === idx + 1);
         const corrQty = corrLine?.newQuantity ?? svc.quantity;
         // svc.unit_net_price is a plain integer groszy (Infakt wire format —
@@ -939,7 +1090,8 @@ export class InfaktInvoicingAdapter
             correction: true,
           },
         ];
-      });
+      }
+    );
 
     // Corrections go to the DEDICATED corrective_invoices.json endpoint with
     // the `corrective_invoice` wrapper key (#1337) — posting a
@@ -963,6 +1115,10 @@ export class InfaktInvoicingAdapter
         // different currency than the document it corrects.
         currency,
         // Per-connection setting (#1303) — see `this.paymentMethod` doc.
+        // Deliberately NOT the order's method (#3294): a correction carries no
+        // order context, so it keeps the connection default even when the
+        // original was issued as cash on delivery. Known gap, tracked with the
+        // returns correction flow rather than guessed here.
         payment_method: this.paymentMethod,
         // Required by Infakt on every invoice, corrective included — verified
         // live (2026-07-01): omitting it 422s with "client_id required". The
@@ -970,6 +1126,16 @@ export class InfaktInvoicingAdapter
         // upsertCustomer round-trip is needed for a correction.
         client_id: original.client_id,
         ...this.bankAccountFields(),
+        // Per-connection setting (#2177) — see `this.saleType` doc. A
+        // correction should not disagree with the original invoice's sale
+        // classification, so the same conditional-spread pattern applies.
+        // NOTE (shared with bankAccountFields() above): this reads the LIVE
+        // connection config, not a snapshot of what was stamped on the
+        // original invoice — if an operator changes `defaultSaleType` between
+        // issuing and correcting, the correction can disagree with the
+        // original after all. Pre-existing adapter precedent, not a
+        // regression introduced here (#2995 review).
+        ...(this.saleType ? { sale_type: this.saleType } : {}),
         corrected_invoice_number: original.number,
         corrected_invoice_date: original.invoice_date ?? new Date().toISOString().slice(0, 10),
         // Documented alongside corrected_invoice_number/_date as a third,
@@ -1041,7 +1207,7 @@ export class InfaktInvoicingAdapter
         now,
         null,
         now,
-        now,
+        now
       ),
       // Infakt builds and owns its own FA(3)/KSeF session server-side (see the
       // module docstring) — there is no machine-readable document for OL to
@@ -1068,11 +1234,11 @@ export class InfaktInvoicingAdapter
    */
   async sendToKsef(
     invoiceUuid: string,
-    resource: 'invoices' | 'corrective_invoices' = 'invoices',
+    resource: 'invoices' | 'corrective_invoices' = 'invoices'
   ): Promise<InfaktSendToKsefResponse> {
     return this.http.post<InfaktSendToKsefResponse>(
       `${resource}/${encodeURIComponent(invoiceUuid)}/send_to_ksef.json`,
-      {},
+      {}
     );
   }
 
@@ -1131,9 +1297,14 @@ export class InfaktInvoicingAdapter
       ...(locale ? { locale } : {}),
       ...(cmd.sendCopy !== undefined ? { send_copy: cmd.sendCopy } : {}),
     };
+    // A correction lives under `corrective_invoices/`; the `invoices/` path
+    // answers 404 for it (verified on the sandbox, 2026-12-22: 202 there).
+    const resource = isCorrectionRecord(cmd.documentType ?? '')
+      ? 'corrective_invoices'
+      : 'invoices';
     await this.http.postForEffect(
-      `invoices/${encodeURIComponent(cmd.externalInvoiceId)}/deliver_via_email.json`,
-      payload,
+      `${resource}/${encodeURIComponent(cmd.externalInvoiceId)}/deliver_via_email.json`,
+      payload
     );
     this.logger.log(`Infakt invoice ${cmd.externalInvoiceId} emailed to buyer`);
     return { delivered: true, recipient: null };
@@ -1152,7 +1323,7 @@ export class InfaktInvoicingAdapter
    */
   async getRegulatoryDocument(
     record: InvoiceRecord,
-    kind: RegulatoryDocumentKind = 'confirmation',
+    kind: RegulatoryDocumentKind = 'confirmation'
   ): Promise<RegulatoryDocument> {
     if (kind !== 'rendered') {
       throw new UnsupportedRegulatoryDocumentKindError(kind);
@@ -1164,14 +1335,14 @@ export class InfaktInvoicingAdapter
     const response = isCorrectionRecord(record.documentType)
       ? await this.http.getBinary(
           `corrective_invoices/${encodeURIComponent(String(record.providerInvoiceId))}/pdf.json`,
-          { document_type: 'original' },
+          { document_type: 'original' }
         )
       : await this.http.getBinary(
           `invoices/${encodeURIComponent(String(record.providerInvoiceId))}/pdf.json`,
           {
             document_type: 'original',
             invoice_type: toInfaktInvoiceType(record.documentType),
-          },
+          }
         );
     return {
       content: response.data,
@@ -1240,7 +1411,7 @@ export class InfaktInvoicingAdapter
       this.logger.warn(
         `Infakt holds ${matches.length} clients for NIP ${normalized} (ids: ${matches
           .map((client) => client.id)
-          .join(', ')}); reusing the oldest`,
+          .join(', ')}); reusing the oldest`
       );
     }
 
@@ -1264,14 +1435,14 @@ export class InfaktInvoicingAdapter
    */
   private async getListResponse<T>(
     path: string,
-    query?: Record<string, string>,
+    query?: Record<string, string>
   ): Promise<InfaktListResponse<T>> {
     const response = await this.http.get<InfaktListResponse<T>>(path, query);
     if (!response || !Array.isArray(response.entities)) {
       throw new InfaktApiError(
         `Infakt ${path} returned an unexpected envelope shape (expected { entities: [...] })`,
         502,
-        response,
+        response
       );
     }
     return response;
@@ -1306,30 +1477,81 @@ export class InfaktInvoicingAdapter
    * misclassified this exact success as an error.
    */
   private async createCorrectionAsync(
-    payload: InfaktCorrectiveInvoiceRequest,
+    payload: InfaktCorrectiveInvoiceRequest
   ): Promise<InfaktInvoice> {
     const accepted = await this.http.post<InfaktAsyncTaskAccepted>(
       'async/corrective_invoices.json',
-      payload,
+      payload
     );
     return this.awaitCorrectionTask(accepted);
+  }
+
+  /**
+   * What became of a correction task OpenLinker stopped waiting for (#4624).
+   * Live run 2026-12-21: the task resolved 201 moments after the 30s poll gave
+   * up, so the correction existed while OpenLinker reported it rejected.
+   *
+   * `created` also kicks the KSeF submission, exactly as the synchronous
+   * success path does. An unknown or 5xx-shaped terminal code, or a hydrated
+   * document that is not a correction, stays `processing` (in doubt): a document
+   * may exist, so nothing may be created again.
+   */
+  async resolvePendingDocument(providerTaskRef: string): Promise<PendingDocumentResolution> {
+    if (!providerTaskRef.startsWith(CORRECTION_TASK_REF_PREFIX)) {
+      return { state: 'processing' };
+    }
+    const taskRef = providerTaskRef.slice(CORRECTION_TASK_REF_PREFIX.length);
+    const task = await this.http.get<InfaktAsyncTaskAccepted>(
+      `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`
+    );
+    if (isTaskInProgress(task.processing_code)) {
+      return { state: 'processing' };
+    }
+    if (!task.invoice_uuid || task.invoice_kind !== 'corrective_invoice') {
+      return terminalFailureStatus(task.processing_code) < 500
+        ? { state: 'refused', reason: 'inFakt did not create the correction.' }
+        : { state: 'processing' };
+    }
+    const invoice = await this.http.get<InfaktInvoice>(
+      `corrective_invoices/${encodeURIComponent(task.invoice_uuid)}.json`
+    );
+    if (invoice.kind !== 'correction') {
+      this.logger.warn(
+        `Infakt task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction; left in doubt`
+      );
+      return { state: 'processing' };
+    }
+    const ksefResult = await this.sendToKsef(invoice.uuid, 'corrective_invoices');
+    return {
+      state: 'created',
+      providerInvoiceId: invoice.uuid,
+      providerInvoiceNumber: invoice.number ?? null,
+      regulatoryStatus: toRegulatoryStatus(ksefResult.status),
+      clearanceReference: ksefResult.ksef_number,
+      issuedAt: null,
+      // The same line amounts the synchronous path reports, so the resolved
+      // record shows the correction's own figures.
+      documentLines: toDocumentLineAmounts(invoice.services),
+    };
   }
 
   private async awaitCorrectionTask(initial: InfaktAsyncTaskAccepted): Promise<InfaktInvoice> {
     const taskRef = initial.invoice_task_reference_number;
     const deadline = Date.now() + CORRECTION_ASYNC_POLL_TIMEOUT_MS;
     let last = initial;
-    while (last.processing_code === 100) {
+    while (isTaskInProgress(last.processing_code)) {
       if (Date.now() >= deadline) {
         throw new InfaktApiError(
           `Infakt async correction task ${taskRef} did not resolve within ${CORRECTION_ASYNC_POLL_TIMEOUT_MS}ms`,
           504,
           last,
+          undefined,
+          `${CORRECTION_TASK_REF_PREFIX}${taskRef}`
         );
       }
       await this.sleep(CORRECTION_ASYNC_POLL_INTERVAL_MS);
       last = await this.http.get<InfaktAsyncTaskAccepted>(
-        `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`,
+        `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`
       );
     }
 
@@ -1344,12 +1566,12 @@ export class InfaktInvoicingAdapter
       throw new InfaktApiError(
         `Infakt async correction task ${taskRef} did not resolve to a corrective_invoice (processing_code ${last.processing_code}): ${last.processing_description}`,
         terminalFailureStatus(last.processing_code),
-        last,
+        last
       );
     }
 
     const invoice = await this.http.get<InfaktInvoice>(
-      `corrective_invoices/${encodeURIComponent(last.invoice_uuid)}.json`,
+      `corrective_invoices/${encodeURIComponent(last.invoice_uuid)}.json`
     );
 
     // The real #1337 guard: assert the kind of the document that was ACTUALLY
@@ -1364,7 +1586,7 @@ export class InfaktInvoicingAdapter
       throw new InfaktApiError(
         `Infakt async correction task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction — refusing to persist it as one`,
         502,
-        invoice,
+        invoice
       );
     }
 
@@ -1392,7 +1614,7 @@ export class InfaktInvoicingAdapter
 function assertEveryLineHasATaxRate(cmd: IssueInvoiceCommand): void {
   if (!isTaxRateEnforced(cmd.taxRateEra)) return;
   const finding = findMissingTaxRate(
-    cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate })),
+    cmd.lines.map((line) => ({ productId: line.name, taxRate: line.taxRate }))
   );
   if (finding) throw new MissingTaxRateException(cmd.orderId, finding);
 }

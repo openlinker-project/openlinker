@@ -16,6 +16,7 @@ import {
 } from '@openlinker/core/operational-settings';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { OperationalSettingsController } from './operational-settings.controller';
+import type { UpdateOperationalSettingsDto } from './dto/update-operational-settings.dto';
 
 const number = (
   value: number,
@@ -37,7 +38,16 @@ const view = (overrides: Partial<OperationalSettingsView> = {}): OperationalSett
   inventorySweepBudget: number(100, 2000, 20_000),
   sweepPageSize: number(100, 100, 500),
   deletionAuditBudget: number(100, 2000, 20_000),
+  syncJobRetentionDays: number(30, 365, 365),
+  syncJobDeadRetentionDays: number(90, 365, 365),
+  inventoryMovementRetentionDays: number(365, 730, 1825),
+  stockStaleSyncThresholdHours: number(6, 48, 168),
   deletionAuditCadence: { value: '0 * * * *', source: 'default', workerMayDiffer: true },
+  buyerDataRetentionEnabled: { value: false, source: 'default', workerMayDiffer: false },
+  buyerDataHideAfterDays: { value: 0, source: 'default', workerMayDiffer: false },
+  buyerDataEraseAfterDays: { value: 0, source: 'default', workerMayDiffer: false },
+  buyerDataEraseMode: { value: 'personal-data', source: 'default', workerMayDiffer: false },
+  releaseCenterEnabled: { value: true, source: 'default', workerMayDiffer: true },
   catalogueSweepCadence: { value: '*/20 * * * *', source: 'default', workerMayDiffer: true },
   inventorySweepCadence: { value: '*/15 * * * *', source: 'default', workerMayDiffer: true },
   deletionAuditAlwaysEnabled: true,
@@ -165,10 +175,51 @@ describe('OperationalSettingsController', () => {
           sweepPageSize: undefined,
           deletionAuditBudget: undefined,
           deletionAuditCadence: undefined,
+          releaseCenterEnabled: undefined,
           acknowledgeAboveRecommended: undefined,
         },
         'user-1'
       );
+    });
+
+    it('should forward every field of the update DTO to the service, so a field cannot be silently dropped', async () => {
+      // `update()` builds the service input by naming each field individually
+      // rather than spreading the DTO, which is exactly what let
+      // syncJobRetentionDays / syncJobDeadRetentionDays reach production
+      // silently un-forwarded (#2946): the DTO validated the value, the
+      // controller returned 204, and nothing was ever persisted.
+      //
+      // `Required<UpdateOperationalSettingsDto>` is the guard against a
+      // REPEAT of exactly that: it forces this literal to name every field
+      // the DTO currently declares, so a future field added to the DTO
+      // without a matching entry here fails `pnpm type-check` (a missing
+      // property on a `Required<...>` literal) rather than compiling clean
+      // and quietly not reaching the service.
+      const allFieldsSet: Required<UpdateOperationalSettingsDto> = {
+        catalogueSweepBudget: 111,
+        inventorySweepBudget: 222,
+        sweepPageSize: 333,
+        deletionAuditBudget: 444,
+        syncJobRetentionDays: 555,
+        syncJobDeadRetentionDays: 666,
+        inventoryMovementRetentionDays: 777,
+        stockStaleSyncThresholdHours: 777,
+        deletionAuditCadence: '*/7 * * * *',
+        buyerDataRetentionEnabled: true,
+        buyerDataHideAfterDays: 180,
+        buyerDataEraseAfterDays: 365,
+        buyerDataEraseMode: 'whole-order',
+        releaseCenterEnabled: false,
+        acknowledgeAboveRecommended: true,
+      };
+
+      await controller.update(allFieldsSet, { id: 'user-1' } as AuthenticatedUser, res);
+
+      expect(settings.updateSettings).toHaveBeenCalledTimes(1);
+      const [forwarded] = settings.updateSettings.mock.calls[0];
+      for (const [field, value] of Object.entries(allFieldsSet)) {
+        expect(forwarded).toHaveProperty(field, value);
+      }
     });
 
     it('should forward the acknowledgement so the service can weigh it', async () => {
@@ -195,6 +246,44 @@ describe('OperationalSettingsController', () => {
       await expect(
         controller.update({ catalogueSweepBudget: 5000 }, {} as AuthenticatedUser, res)
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should send the refused field as a coded param (#3865)', async () => {
+      settings.updateSettings.mockRejectedValue(
+        new InvalidOperationalSettingError(
+          'catalogueSweepBudget',
+          'catalogueSweepBudget must be an integer between 1 and 2000'
+        )
+      );
+
+      await expect(
+        controller.update({ catalogueSweepBudget: 5000 }, {} as AuthenticatedUser, res)
+      ).rejects.toMatchObject({
+        response: {
+          code: 'OPERATIONAL_SETTING_INVALID',
+          params: { field: 'catalogueSweepBudget' },
+        },
+      });
+    });
+
+    it('should send the broken rule and its limit as params (#3866)', async () => {
+      settings.updateSettings.mockRejectedValue(
+        new InvalidOperationalSettingError(
+          'catalogueSweepBudget',
+          'catalogueSweepBudget above the recommended maximum of 2000 requires acknowledgeAboveRecommended: true.',
+          'recommended',
+          2000
+        )
+      );
+
+      await expect(
+        controller.update({ catalogueSweepBudget: 5000 }, {} as AuthenticatedUser, res)
+      ).rejects.toMatchObject({
+        response: {
+          code: 'OPERATIONAL_SETTING_INVALID',
+          params: { field: 'catalogueSweepBudget', rule: 'recommended', limit: 2000 },
+        },
+      });
     });
 
     it('should let an unrelated error through rather than mislabelling it a bad request', async () => {

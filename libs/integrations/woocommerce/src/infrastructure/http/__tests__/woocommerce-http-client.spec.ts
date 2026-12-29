@@ -7,10 +7,14 @@
  * @module libs/integrations/woocommerce/src/infrastructure/http/__tests__
  */
 import type { FetchLike } from '@openlinker/shared/http';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { WooCommerceHttpClient } from '../woocommerce-http-client';
 import { WooCommerceUnauthorizedException } from '../../../domain/exceptions/woocommerce-unauthorized.exception';
 import { WooCommerceNetworkException } from '../../../domain/exceptions/woocommerce-network.exception';
 import { WooCommerceHttpResponseException } from '../woocommerce-http-response.exception';
+import { WooCommerceAmbiguousWriteException } from '../../../domain/exceptions/woocommerce-ambiguous-write.exception';
+import { WooCommerceMissingPermissionException } from '../../../domain/exceptions/woocommerce-missing-permission.exception';
+import { isRequestNotSentError } from '@openlinker/shared/http';
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -152,6 +156,51 @@ describe('WooCommerceHttpClient', () => {
         maxRetries: 0,
       });
       await expect(client.get('/test')).rejects.toBeInstanceOf(WooCommerceUnauthorizedException);
+    });
+
+    it('should throw WooCommerceMissingPermissionException naming the endpoint when the user lacks a capability (403 cannot_view)', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(403, { code: 'woocommerce_rest_cannot_view', message: 'Sorry, you cannot list resources.' }),
+      );
+      const error = await makeClient().get('/wp-json/wc/v3/orders/12').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WooCommerceMissingPermissionException);
+      expect(error).not.toBeInstanceOf(WooCommerceUnauthorizedException);
+      const typed = error as WooCommerceMissingPermissionException;
+      expect(typed.message.startsWith('Missing permission: Orders (orders)')).toBe(true);
+      expect(typed.permissionCode).toBe('orders');
+      expect(typed.access).toBe('read');
+      expect(typed.statusCode).toBe(403);
+    });
+
+    it('should throw WooCommerceMissingPermissionException when the key permission level refuses a write (401)', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, {
+          code: 'woocommerce_rest_authentication_error',
+          message: 'The API key provided does not have write permissions.',
+        }),
+      );
+      const error = await makeClient().put('/wp-json/wc/v3/products/5', {}).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WooCommerceMissingPermissionException);
+      expect((error as WooCommerceMissingPermissionException).access).toBe('write');
+      expect((error as WooCommerceMissingPermissionException).permissionCode).toBe('products');
+    });
+
+    it('should throw WooCommerceUnauthorizedException when the consumer secret is invalid', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, { code: 'woocommerce_rest_authentication_error', message: 'Consumer secret is invalid.' }),
+      );
+      await expect(makeClient().get('/wp-json/wc/v3/orders')).rejects.toBeInstanceOf(
+        WooCommerceUnauthorizedException,
+      );
+    });
+
+    it('should throw WooCommerceUnauthorizedException when an unknown key gets 401 cannot_view', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, { code: 'woocommerce_rest_cannot_view', message: 'Sorry, you cannot list resources.' }),
+      );
+      await expect(makeClient().get('/wp-json/wc/v3/orders')).rejects.toBeInstanceOf(
+        WooCommerceUnauthorizedException,
+      );
     });
 
     it('should throw WooCommerceHttpResponseException with statusCode 404 on 404', async () => {
@@ -321,29 +370,150 @@ describe('WooCommerceHttpClient', () => {
       expect((err as WooCommerceHttpResponseException).statusCode).toBe(404);
     });
 
-    it('should retry on 5xx and succeed on second attempt', async () => {
-      const stub = jest
-        .fn()
-        .mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) })
-        .mockResolvedValueOnce({ ok: true, status: 201, json: () => Promise.resolve({ id: 1 }) });
-      jest.spyOn(global, 'fetch').mockImplementation(stub);
-      const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, {
-        maxRetries: 1,
-        initialDelayMs: 0,
-        backoffMultiplier: 1,
-        maxDelayMs: 0,
-      });
-      const result = await client.post('/test', {});
-      expect(result).toEqual({ id: 1 });
-      expect(stub).toHaveBeenCalledTimes(2);
-    });
-
     it('should throw WooCommerceNetworkException on timeout', async () => {
       const abortError = new Error('The operation was aborted.');
       abortError.name = 'AbortError';
       jest.spyOn(global, 'fetch').mockRejectedValue(abortError);
       const client = makeClient();
       await expect(client.post('/test', {})).rejects.toBeInstanceOf(WooCommerceNetworkException);
+    });
+
+    describe('non-idempotent retry gating (#3469 — guards duplicate creates)', () => {
+      it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+        const notSent = new RateLimitAbortedError();
+        const stub = jest.fn().mockRejectedValue(notSent);
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch);
+
+        await expect(client.post('/wp-json/wc/v3/orders', {})).rejects.toBe(notSent);
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+
+      it('should NOT retry an ambiguous 5xx by default (exactly one request)', async () => {
+        const stub = jest
+          .fn()
+          .mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, {
+          maxRetries: 2,
+          initialDelayMs: 0,
+          backoffMultiplier: 1,
+          maxDelayMs: 0,
+        });
+        // #3469 IMPORTANT-1 review: raised as the distinguishable
+        // WooCommerceAmbiguousWriteException — WooCommerceRetryClassifierAdapter
+        // keys on this type so a job-level retry does not re-send the same POST.
+        const error = await client
+          .post('/wp-json/wc/v3/orders', {})
+          .then(() => null)
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(WooCommerceAmbiguousWriteException);
+        expect(error).toMatchObject({ method: 'POST', url: expect.stringContaining('/wp-json/wc/v3/orders'), statusCode: 500 });
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+
+      it('should NOT retry a network error by default (exactly one request)', async () => {
+        const stub = jest.fn().mockRejectedValue(new Error('ECONNRESET'));
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, {
+          maxRetries: 2,
+          initialDelayMs: 0,
+          backoffMultiplier: 1,
+          maxDelayMs: 0,
+        });
+        const error = await client
+          .post('/wp-json/wc/v3/orders', {})
+          .then(() => null)
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(WooCommerceAmbiguousWriteException);
+        expect((error as WooCommerceAmbiguousWriteException).statusCode).toBeUndefined();
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+
+      describe('request-not-sent mark (#4041)', () => {
+        const retryCfg = { maxRetries: 2, initialDelayMs: 0, backoffMultiplier: 1, maxDelayMs: 0 };
+        const refused = (): TypeError =>
+          new TypeError('fetch failed', {
+            cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+          });
+        const run = (stub: jest.Mock, call: 'post' | 'put'): Promise<unknown> => {
+          jest.spyOn(global, 'fetch').mockImplementation(stub);
+          const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, retryCfg);
+          return client[call]('/test', {}).then(() => null).catch((e: unknown) => e);
+        };
+
+        it('should mark a non-idempotent write refused before send', async () => {
+          const error = await run(jest.fn().mockRejectedValue(refused()), 'post');
+          expect(isRequestNotSentError(error)).toBe(true);
+        });
+
+        it('should mark an idempotent write only when every retry was refused', async () => {
+          const stub = jest.fn().mockRejectedValue(refused());
+          const error = await run(stub, 'put');
+          expect(error).toBeInstanceOf(WooCommerceNetworkException);
+          expect(stub).toHaveBeenCalledTimes(3);
+          expect(isRequestNotSentError(error)).toBe(true);
+        });
+
+        it('should NOT mark a write when an earlier attempt failed after send and the last was refused', async () => {
+          const reset = new TypeError('fetch failed', {
+            cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+          });
+          const stub = jest
+            .fn()
+            .mockRejectedValueOnce(reset)
+            .mockRejectedValueOnce(refused())
+            .mockRejectedValueOnce(refused());
+          const error = await run(stub, 'put');
+          expect(isRequestNotSentError(error)).toBe(false);
+        });
+
+        it('should NOT mark a connection reset, a bare fetch failed, or a 5xx', async () => {
+          const reset = new TypeError('fetch failed', {
+            cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+          });
+          expect(isRequestNotSentError(await run(jest.fn().mockRejectedValue(reset), 'post'))).toBe(false);
+          expect(
+            isRequestNotSentError(await run(jest.fn().mockRejectedValue(new TypeError('fetch failed')), 'post'))
+          ).toBe(false);
+          const serverError = jest.fn().mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
+          expect(isRequestNotSentError(await run(serverError, 'put'))).toBe(false);
+        });
+      });
+
+      it('should still retry a 429 (WooCommerce never processed the request)', async () => {
+        const stub = jest
+          .fn()
+          .mockResolvedValueOnce({ ok: false, status: 429, json: () => Promise.resolve({}) })
+          .mockResolvedValueOnce({ ok: true, status: 201, json: () => Promise.resolve({ id: 1 }) });
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, {
+          maxRetries: 1,
+          initialDelayMs: 0,
+          backoffMultiplier: 1,
+          maxDelayMs: 0,
+        });
+        const result = await client.post('/test', {});
+        expect(result).toEqual({ id: 1 });
+        expect(stub).toHaveBeenCalledTimes(2);
+      });
+
+      it('should retry an ambiguous 5xx when the caller opts in via idempotent: true', async () => {
+        const stub = jest
+          .fn()
+          .mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) })
+          .mockResolvedValueOnce({ ok: true, status: 201, json: () => Promise.resolve({ id: 1 }) });
+        jest.spyOn(global, 'fetch').mockImplementation(stub);
+        const client = new WooCommerceHttpClient(SITE_URL, CONSUMER_KEY, CONSUMER_SECRET, mockFetch, {
+          maxRetries: 1,
+          initialDelayMs: 0,
+          backoffMultiplier: 1,
+          maxDelayMs: 0,
+        });
+        const result = await client.post('/test', {}, { idempotent: true });
+        expect(result).toEqual({ id: 1 });
+        expect(stub).toHaveBeenCalledTimes(2);
+      });
     });
   });
 

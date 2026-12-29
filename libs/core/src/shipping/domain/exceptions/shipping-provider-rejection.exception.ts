@@ -55,6 +55,26 @@
  *
  * @module libs/core/src/shipping/domain/exceptions
  */
+/**
+ * The carrier refused these parcels in particular (provider shipment ids).
+ * An adapter that can name them puts them in `providerDetails` under this key,
+ * so the screen can mark the parcels instead of only quoting the refusal (#831).
+ */
+export const REJECTED_PROVIDER_SHIPMENT_IDS = 'rejectedProviderShipmentIds';
+
+/**
+ * The carrier already has a courier booked for the named parcels, from another
+ * order. Not a refusal of the parcels: a courier is coming for them, so they
+ * are handed to him rather than booked again (#831).
+ */
+export const PICKUP_ALREADY_BOOKED_CODE = 'pickup.already-booked';
+
+/** The provider shipment ids a rejection names, if any. */
+export function rejectedProviderShipmentIdsOf(error: ShippingProviderRejectionException): string[] {
+  const ids = error.providerDetails?.[REJECTED_PROVIDER_SHIPMENT_IDS];
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+}
+
 export class ShippingProviderRejectionException extends Error {
   constructor(
     public readonly providerName: string,

@@ -13,23 +13,36 @@ import { InventoryItemOrmEntity } from './infrastructure/persistence/entities/in
 import { InventoryLocationOrmEntity } from './infrastructure/persistence/entities/inventory-location.orm-entity';
 import { ReservationOrmEntity } from './infrastructure/persistence/entities/reservation.orm-entity';
 import { ReservationShortfallEpisodeOrmEntity } from './infrastructure/persistence/entities/reservation-shortfall-episode.orm-entity';
+import { InventoryMovementOrmEntity } from './infrastructure/persistence/entities/inventory-movement.orm-entity';
+import { ChannelQuantityPushOrmEntity } from './infrastructure/persistence/entities/channel-quantity-push.orm-entity';
+import { ChannelQuantityPushRepository } from './infrastructure/persistence/repositories/channel-quantity-push.repository';
+import { InventoryMovementRepository } from './infrastructure/persistence/repositories/inventory-movement.repository';
+import { InventoryMovementService } from './application/services/inventory-movement.service';
+import { InventoryCorrectionService } from './application/services/inventory-correction.service';
+import { InventorySaleDecrementOrmEntity } from './infrastructure/persistence/entities/inventory-sale-decrement.orm-entity';
 import { InventoryRepository } from './infrastructure/persistence/repositories/inventory.repository';
 import { LocationRepository } from './infrastructure/persistence/repositories/location.repository';
 import { ReservationRepository } from './infrastructure/persistence/repositories/reservation.repository';
 import { ReservationShortfallRepository } from './infrastructure/persistence/repositories/reservation-shortfall.repository';
+import { InventorySaleDecrementRepository } from './infrastructure/persistence/repositories/inventory-sale-decrement.repository';
 import { InventoryService } from './application/services/inventory.service';
+import { PostSaleInventoryRefreshService } from './application/services/post-sale-inventory-refresh.service';
 import { InventorySyncService } from './application/services/inventory-sync.service';
 import { MasterInventorySyncService } from './application/services/master-inventory-sync.service';
 import { InventoryQueryService } from './application/services/inventory-query.service';
 import { LocationService } from './application/services/location.service';
 import { AvailabilityService } from './application/services/availability.service';
 import { ReservationService } from './application/services/reservation.service';
+import { MasterAbsorbedReservationService } from './application/services/master-absorbed-reservation.service';
 import { ReservationExpiryService } from './application/services/reservation-expiry.service';
 import { ReservationShortfallService } from './application/services/reservation-shortfall.service';
 import { UnavailableOrderHoldReader } from './infrastructure/reservations/unavailable-order-hold.reader';
 import type { ObligationReaders } from './domain/types/reservation-obligation.types';
 import { ReservationLedgerReader } from './infrastructure/reservations/reservation-ledger.reader';
 import { InventoryProvenanceBackfillService } from './application/services/inventory-provenance-backfill.service';
+import { InventorySaleDecrementService } from './application/services/inventory-sale-decrement.service';
+import { BundleStockWriteBackService } from './application/services/bundle-stock-write-back.service';
+import { InventorySaleReversalService } from './application/services/inventory-sale-reversal.service';
 import {
   AVAILABILITY_SERVICE_TOKEN,
   RESERVATION_EXPIRY_SERVICE_TOKEN,
@@ -37,6 +50,7 @@ import {
   RESERVATION_OBLIGATION_READERS_TOKEN,
   RESERVATION_REPOSITORY_TOKEN,
   RESERVATION_SERVICE_TOKEN,
+  MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
   RESERVATION_SHORTFALL_REPOSITORY_TOKEN,
   RESERVATION_SHORTFALL_SERVICE_TOKEN,
   INVENTORY_REPOSITORY_TOKEN,
@@ -47,6 +61,15 @@ import {
   LOCATION_REPOSITORY_TOKEN,
   LOCATION_SERVICE_TOKEN,
   INVENTORY_PROVENANCE_BACKFILL_SERVICE_TOKEN,
+  POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
+  INVENTORY_SALE_DECREMENT_REPOSITORY_TOKEN,
+  INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
+  INVENTORY_MOVEMENT_REPOSITORY_TOKEN,
+  INVENTORY_MOVEMENT_SERVICE_TOKEN,
+  INVENTORY_CORRECTION_SERVICE_TOKEN,
+  CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN,
 } from './inventory.tokens';
 import { ProductsModule } from '@openlinker/core/products';
 import { IntegrationsModule } from '@openlinker/core/integrations';
@@ -70,6 +93,7 @@ export {
   LOCATION_REPOSITORY_TOKEN,
   LOCATION_SERVICE_TOKEN,
   INVENTORY_PROVENANCE_BACKFILL_SERVICE_TOKEN,
+  INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
 } from './inventory.tokens';
 
 @Module({
@@ -79,6 +103,9 @@ export {
       InventoryLocationOrmEntity,
       ReservationOrmEntity,
       ReservationShortfallEpisodeOrmEntity,
+      InventorySaleDecrementOrmEntity,
+      InventoryMovementOrmEntity,
+      ChannelQuantityPushOrmEntity,
     ]),
     ProductsModule, // Required for FK relationship to ProductOrmEntity
     IntegrationsModule, // Required for INTEGRATIONS_SERVICE_TOKEN (marketplace adapter resolution)
@@ -90,6 +117,7 @@ export {
     // Provide classes directly first
     InventoryRepository,
     InventoryService,
+    PostSaleInventoryRefreshService,
     InventorySyncService,
     MasterInventorySyncService,
     InventoryQueryService,
@@ -100,6 +128,8 @@ export {
     ReservationShortfallRepository,
     ReservationShortfallService,
     ReservationService,
+    // Consumes holds a destination-that-is-also-the-master absorbed.
+    MasterAbsorbedReservationService,
     // #2346 — the state-dependent expiry sweep. The obligation readers map is
     // bound as a VALUE rather than a class so its mapped type over
     // `ReservationObligationKindValues` is checked here: a kind added without a
@@ -114,6 +144,18 @@ export {
     ReservationLedgerReader,
     AvailabilityService,
     InventoryProvenanceBackfillService,
+    // #3453 — the routed-order sale decrement.
+    InventorySaleDecrementRepository,
+    InventorySaleDecrementService,
+    BundleStockWriteBackService,
+    // #3479 — the inverse, on cancellation.
+    InventorySaleReversalService,
+    // #3565 — the append-only stock movement ledger.
+    InventoryMovementRepository,
+    InventoryMovementService,
+    InventoryCorrectionService,
+    // #4062 — what OpenLinker sent each channel.
+    ChannelQuantityPushRepository,
     // Then provide token bindings using useExisting
     {
       provide: INVENTORY_REPOSITORY_TOKEN,
@@ -154,6 +196,10 @@ export {
     {
       provide: RESERVATION_SERVICE_TOKEN,
       useExisting: ReservationService,
+    },
+    {
+      provide: MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
+      useExisting: MasterAbsorbedReservationService,
     },
     {
       provide: RESERVATION_OBLIGATION_READERS_TOKEN,
@@ -222,8 +268,45 @@ export {
       provide: INVENTORY_PROVENANCE_BACKFILL_SERVICE_TOKEN,
       useExisting: InventoryProvenanceBackfillService,
     },
+    {
+      provide: POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
+      useExisting: PostSaleInventoryRefreshService,
+    },
+    {
+      provide: INVENTORY_SALE_DECREMENT_REPOSITORY_TOKEN,
+      useExisting: InventorySaleDecrementRepository,
+    },
+    {
+      provide: INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
+      useExisting: InventorySaleDecrementService,
+    },
+    {
+      provide: BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+      useExisting: BundleStockWriteBackService,
+    },
+    {
+      provide: INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
+      useExisting: InventorySaleReversalService,
+    },
+    {
+      provide: INVENTORY_MOVEMENT_REPOSITORY_TOKEN,
+      useExisting: InventoryMovementRepository,
+    },
+    {
+      provide: INVENTORY_MOVEMENT_SERVICE_TOKEN,
+      useExisting: InventoryMovementService,
+    },
+    {
+      provide: CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN,
+      useExisting: ChannelQuantityPushRepository,
+    },
+    {
+      provide: INVENTORY_CORRECTION_SERVICE_TOKEN,
+      useExisting: InventoryCorrectionService,
+    },
   ],
   exports: [
+    POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
     INVENTORY_REPOSITORY_TOKEN,
     INVENTORY_SERVICE_TOKEN,
     INVENTORY_SYNC_SERVICE_TOKEN,
@@ -234,12 +317,18 @@ export {
     RESERVATION_LEDGER_READER_TOKEN,
     RESERVATION_REPOSITORY_TOKEN,
     RESERVATION_SERVICE_TOKEN,
+    MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
     RESERVATION_EXPIRY_SERVICE_TOKEN,
     RESERVATION_OBLIGATION_READERS_TOKEN,
     RESERVATION_SHORTFALL_REPOSITORY_TOKEN,
     RESERVATION_SHORTFALL_SERVICE_TOKEN,
     AVAILABILITY_SERVICE_TOKEN,
     INVENTORY_PROVENANCE_BACKFILL_SERVICE_TOKEN,
+    INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
+    BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+    INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
+    INVENTORY_MOVEMENT_SERVICE_TOKEN,
+    INVENTORY_CORRECTION_SERVICE_TOKEN,
   ],
 })
 export class InventoryModule {}

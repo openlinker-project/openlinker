@@ -42,7 +42,9 @@ describe('CustomerDetailPage', () => {
     expect(screen.getAllByText('Jane').length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText('No value').length).toBeGreaterThan(0);
 
-    await screen.findByRole('link', { name: sampleConnection.name });
+    // #4526: the connection pill (name + platform in one link), not a bare label.
+    const [link] = await screen.findAllByRole('link', { name: new RegExp(sampleConnection.name) });
+    expect(link.closest('.connection-chip')).not.toBeNull();
   });
 
   it('falls back to EmptyValue for last-source when connectionId is null', async () => {
@@ -55,7 +57,7 @@ describe('CustomerDetailPage', () => {
     renderDetail(api);
 
     expect((await screen.findAllByText('ol_customer_abc')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: sampleConnection.name })).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(sampleConnection.name) })).toBeNull();
     expect(screen.getAllByLabelText('No value').length).toBeGreaterThanOrEqual(2);
   });
 

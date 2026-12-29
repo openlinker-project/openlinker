@@ -23,6 +23,7 @@ import { MasterInventorySyncService } from '../master-inventory-sync.service';
 import type { IEntityClaimService, IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import type { IInventoryService } from '../inventory.service.interface';
+import type { ILocationService } from '../location.service.interface';
 import type {
   InventoryMasterPort,
   Inventory as InventoryPortInterface,
@@ -43,17 +44,23 @@ describe('MasterInventorySyncService', () => {
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let inventoryService: jest.Mocked<IInventoryService>;
   let inventoryAdapter: jest.Mocked<InventoryMasterPort>;
-  let productsService: jest.Mocked<Pick<IProductsService, 'getVariantsByProductId'>>;
+  let productsService: jest.Mocked<
+    Pick<IProductsService, 'getVariantsByProductId' | 'getExistingProductIds'>
+  >;
   let eventPublisher: jest.Mocked<EventPublisherPort>;
   let entityClaims: jest.Mocked<IEntityClaimService>;
   let jobQueue: jest.Mocked<SyncJobQueuePort>;
   let masterProductSync: jest.Mocked<IMasterProductSyncService>;
+  let locationService: { resolveMasterLocation: jest.Mock };
 
   const connectionId = 'connection-123';
   const externalId = 'ext-product-9';
   const internalProductId = 'ol_product_abc';
 
   beforeEach(() => {
+    locationService = {
+      resolveMasterLocation: jest.fn().mockResolvedValue({ id: 'ol_location_provisioned' }),
+    };
     inventoryAdapter = {
       getInventory: jest.fn(),
       listInventory: jest.fn(),
@@ -65,7 +72,12 @@ describe('MasterInventorySyncService', () => {
 
     integrationsService = {
       getCapabilityAdapter: jest.fn().mockResolvedValue(inventoryAdapter),
-      getAdapter: jest.fn(),
+      // Default: no `stockLocationOverride` configured — byte-identical to the
+      // pre-#3206 behaviour for every test that doesn't opt in explicitly.
+      getAdapter: jest.fn().mockResolvedValue({
+        connection: { config: {} },
+        metadata: {},
+      }),
       listCapabilityAdapters: jest.fn(),
     } as unknown as jest.Mocked<IIntegrationsService>;
 
@@ -87,12 +99,22 @@ describe('MasterInventorySyncService', () => {
       staleLocationlessPositionsForSource: jest
         .fn()
         .mockResolvedValue({ markedCount: 0, variantIds: [] }),
+      staleLocatedPositionsForSource: jest
+        .fn()
+        .mockResolvedValue({ markedCount: 0, variantIds: [] }),
+      staleUnreportedLocationsForSource: jest
+        .fn()
+        .mockResolvedValue({ markedCount: 0, variantIds: [] }),
     } as unknown as jest.Mocked<IInventoryService>;
 
     productsService = {
       // Default: no variants resolved ⇒ the resolveVariantId safety net yields
       // product-level (null) keying when the adapter omits a variantId.
       getVariantsByProductId: jest.fn().mockResolvedValue([]),
+      // Default: every mapped product has its catalogue row.
+      getExistingProductIds: jest
+        .fn()
+        .mockImplementation((ids: readonly string[]) => Promise.resolve(new Set(ids))),
     };
 
     eventPublisher = {
@@ -129,11 +151,100 @@ describe('MasterInventorySyncService', () => {
       eventPublisher,
       entityClaims,
       masterProductSync,
-      jobQueue
+      jobQueue,
+      locationService as unknown as ILocationService
     );
   });
 
   describe('syncFromMasterByExternalId', () => {
+    it('should sync the product an event-target resolver names instead of the event id', async () => {
+      const resolve = jest.fn().mockResolvedValue('resolved-product');
+      Object.assign(inventoryAdapter, { resolveEventProductExternalId: resolve });
+      inventoryAdapter.listInventory.mockResolvedValue([]);
+
+      await service.syncFromMasterByExternalId(connectionId, 'inventory-item:5:9');
+
+      expect(resolve).toHaveBeenCalledWith('inventory-item:5:9');
+      expect(identifierMapping.getOrCreateInternalId).toHaveBeenCalledWith(
+        'Product',
+        'resolved-product',
+        connectionId
+      );
+    });
+
+    it('should end without reading or writing when the resolver says the event is not applicable', async () => {
+      Object.assign(inventoryAdapter, {
+        resolveEventProductExternalId: jest.fn().mockResolvedValue(null),
+      });
+
+      const result = await service.syncFromMasterByExternalId(connectionId, 'inventory-item:5:9');
+
+      expect(result).toMatchObject({ skipped: 'event-not-applicable', itemsWritten: 0, masterDeleted: false });
+      expect(identifierMapping.getOrCreateInternalId).not.toHaveBeenCalled();
+      expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+    });
+
+    it('should not read the master when the product has no catalogue row yet (#4610)', async () => {
+      productsService.getExistingProductIds.mockResolvedValue(new Set());
+
+      const result = await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(result).toMatchObject({
+        internalProductId,
+        skipped: 'product-not-synced',
+        itemsWritten: 0,
+        masterDeleted: false,
+      });
+      expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+      expect(inventoryService.pruneStaleVariants).not.toHaveBeenCalled();
+    });
+
+    it('should check the resolved product, not the event id, before skipping the read (#4610)', async () => {
+      Object.assign(inventoryAdapter, {
+        resolveEventProductExternalId: jest.fn().mockResolvedValue('resolved-product'),
+      });
+      identifierMapping.getOrCreateInternalId.mockImplementation((_type, id) =>
+        Promise.resolve(id === 'resolved-product' ? 'ol_product_resolved' : 'ol_product_event')
+      );
+      productsService.getExistingProductIds.mockResolvedValue(new Set());
+
+      const result = await service.syncFromMasterByExternalId(connectionId, 'inventory-item:5:9');
+
+      expect(productsService.getExistingProductIds).toHaveBeenCalledWith(['ol_product_resolved']);
+      expect(result).toMatchObject({
+        internalProductId: 'ol_product_resolved',
+        skipped: 'product-not-synced',
+        itemsWritten: 0,
+      });
+      expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+    });
+
+    it('should attribute every written position to the sync run when one is given (#4062)', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([
+        {
+          id: 'adapter-inv-1',
+          productId: internalProductId,
+          variantId: 'var-1',
+          locationId: 'loc-1',
+          quantity: 4,
+          reserved: 0,
+          available: 4,
+          updatedAt: new Date('2026-05-01T10:00:00Z'),
+        },
+      ]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId, { syncRunId: 'job-9' });
+
+      expect(inventoryService.setInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ productVariantId: 'var-1', availableQuantity: 4 }),
+        connectionId,
+        { reason: 'master_sync', sourceKind: 'master_sync', syncRunId: 'job-9' }
+      );
+    });
+
     it('should resolve external→internal ID and set canonical inventory when the adapter returns a complete inventory record', async () => {
       const adapterInventory: InventoryPortInterface = {
         id: 'adapter-inv-1',
@@ -177,6 +288,7 @@ describe('MasterInventorySyncService', () => {
         masterDeleted: false,
         pruneSkipped: false,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       });
     });
 
@@ -221,6 +333,7 @@ describe('MasterInventorySyncService', () => {
         masterDeleted: false,
         pruneSkipped: false,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       });
       // Adapter supplies the per-combination variantIds — no products-service fallback.
       expect(productsService.getVariantsByProductId).not.toHaveBeenCalled();
@@ -424,6 +537,7 @@ describe('MasterInventorySyncService', () => {
         masterDeleted: true,
         pruneSkipped: false,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       });
     });
 
@@ -893,6 +1007,7 @@ describe('MasterInventorySyncService', () => {
         masterDeleted: false,
         pruneSkipped: true,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       });
     });
 
@@ -914,6 +1029,7 @@ describe('MasterInventorySyncService', () => {
         masterDeleted: true,
         pruneSkipped: true,
         pooledPositionsStaled: 0,
+        locatedPositionsStaled: 0,
       });
     });
   });
@@ -1229,6 +1345,272 @@ describe('MasterInventorySyncService', () => {
     });
   });
 
+  describe('multi-location pruning', () => {
+    const entry = (variantId: string, ref: string, complete: boolean): InventoryPortInterface => ({
+      id: `inv-${variantId}-${ref}`,
+      productId: internalProductId,
+      variantId,
+      masterLocation: { ref, name: ref },
+      ...(complete ? { locationSetComplete: true } : {}),
+      quantity: 1,
+      reserved: 0,
+      available: 1,
+    });
+
+    it('should stale unreported locations of a variant whose set is declared complete', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { platformType: 'shopify', config: {} },
+        metadata: {},
+      } as never);
+      locationService.resolveMasterLocation.mockImplementation(({ externalRef }) =>
+        Promise.resolve({ id: `ol_location_${externalRef}` })
+      );
+      inventoryAdapter.listInventory.mockResolvedValue([
+        entry('ol_variant_a', '1', true),
+        entry('ol_variant_a', '2', true),
+      ]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleUnreportedLocationsForSource).toHaveBeenCalledWith(
+        internalProductId,
+        [{ variantKey: 'ol_variant_a', locationIds: ['ol_location_1', 'ol_location_2'] }],
+        { sourceConnectionId: connectionId, includeUnattributedProvenance: true }
+      );
+    });
+
+    it('should not prune locations when the master did not declare the set complete', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([entry('ol_variant_a', '1', false)]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleUnreportedLocationsForSource).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('master-named locations', () => {
+    it('should resolve a master location to an OL location and write the position located', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { platformType: 'shopify', config: { stockLocationOverride: 'ol_location_main' } },
+        metadata: {},
+      } as never);
+      inventoryAdapter.listInventory.mockResolvedValue([
+        {
+          id: 'inv-1',
+          productId: internalProductId,
+          variantId: 'ol_variant_a',
+          masterLocation: { ref: '42', name: 'Warsaw' },
+          quantity: 3,
+          reserved: 0,
+          available: 3,
+        },
+      ]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(locationService.resolveMasterLocation).toHaveBeenCalledWith({
+        connectionId,
+        platformType: 'shopify',
+        externalRef: '42',
+        name: 'Warsaw',
+      });
+      // The master's own location outranks the operator override.
+      expect(inventoryService.setInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ locationId: 'ol_location_provisioned' }),
+        connectionId
+      );
+    });
+  });
+
+  describe('stock-location override (#3206)', () => {
+    const pooled = (variantId: string): InventoryPortInterface => ({
+      id: `inv-${variantId}-pooled`,
+      productId: internalProductId,
+      variantId,
+      quantity: 4,
+      reserved: 0,
+      available: 4,
+      updatedAt: new Date('2026-05-01T10:00:00Z'),
+    });
+
+    const located = (variantId: string, locationId: string): InventoryPortInterface => ({
+      id: `inv-${variantId}-${locationId}`,
+      productId: internalProductId,
+      variantId,
+      locationId,
+      quantity: 5,
+      reserved: 0,
+      available: 5,
+      updatedAt: new Date('2026-05-01T10:00:00Z'),
+    });
+
+    it('should fold the connection override into an otherwise-pooled position', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { config: { stockLocationOverride: 'ol_location_main' } },
+        metadata: {},
+      } as never);
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.getInventory).toHaveBeenCalledWith(
+        internalProductId,
+        'ol_variant_a',
+        'ol_location_main',
+        connectionId
+      );
+      expect(inventoryService.setInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ locationId: 'ol_location_main' }),
+        connectionId
+      );
+    });
+
+    it('should treat an overridden position as located for the #2322 pooled-row repair', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { config: { stockLocationOverride: 'ol_location_main' } },
+        metadata: {},
+      } as never);
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+      (
+        inventoryService.staleLocationlessPositionsForSource as jest.Mock
+      ).mockResolvedValueOnce({ markedCount: 1, variantIds: ['ol_variant_a'] });
+
+      const result = await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleLocationlessPositionsForSource).toHaveBeenCalledWith(
+        internalProductId,
+        ['ol_variant_a'],
+        expect.anything()
+      );
+      expect(result.pooledPositionsStaled).toBe(1);
+    });
+
+    it('should let a real adapter-reported location win over the override', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { config: { stockLocationOverride: 'ol_location_main' } },
+        metadata: {},
+      } as never);
+      inventoryAdapter.listInventory.mockResolvedValue([located('ol_variant_a', 'loc-real')]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.setInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ locationId: 'loc-real' }),
+        connectionId
+      );
+    });
+
+    it('should leave stock pooled when no override is configured (default, byte-identical to pre-#3206)', async () => {
+      // integrationsService.getAdapter's default mock (beforeEach) resolves an
+      // empty config — no override — so this is the ordinary pre-#3206 path.
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.setInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ locationId: null }),
+        connectionId
+      );
+      expect(inventoryService.staleLocationlessPositionsForSource).not.toHaveBeenCalled();
+    });
+
+    it('should resolve the override once per batch, not once per product (#2648 prefetch precedent)', async () => {
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: { config: { stockLocationOverride: 'ol_location_main' } },
+        metadata: {},
+      } as never);
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+
+      await service.syncFromMasterByExternalIds(connectionId, [externalId, 'ext-2', 'ext-3']);
+
+      expect(integrationsService.getAdapter).toHaveBeenCalledTimes(1);
+    });
+
+    // The reverse of the #2322 transition (#3206). `markStaleExceptVariants`
+    // prunes per VARIANT, so clearing the override re-creates the pooled row
+    // while the abandoned located row stays live and `global`-scope ATP sums
+    // both (#2321) - an invisible oversell until this mirror shipped.
+    it('should stale the source own located rows for the variants it just pooled', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+      (inventoryService.staleLocatedPositionsForSource as jest.Mock).mockResolvedValueOnce({
+        markedCount: 1,
+        variantIds: ['ol_variant_a'],
+      });
+
+      const result = await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleLocatedPositionsForSource).toHaveBeenCalledWith(
+        internalProductId,
+        ['ol_variant_a'],
+        { sourceConnectionId: connectionId, includeUnattributedProvenance: true }
+      );
+      expect(result.locatedPositionsStaled).toBe(1);
+    });
+
+    it('should never reach storage for the mirror when every reported position is located', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([located('ol_variant_a', 'loc-1')]);
+
+      const result = await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleLocatedPositionsForSource).not.toHaveBeenCalled();
+      expect(result.locatedPositionsStaled).toBe(0);
+    });
+
+    // Load-bearing: staling the same variant from BOTH sides would leave it with
+    // no live position at all, and #1689 turns that known zero into paused
+    // offers for stock that is still there.
+    it('should exclude a variant reported both pooled and located from the mirror', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([
+        located('ol_variant_a', 'loc-1'),
+        { ...pooled('ol_variant_a'), id: 'inv-a-pooled-dup' },
+        pooled('ol_variant_b'),
+      ]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleLocatedPositionsForSource).toHaveBeenCalledWith(
+        internalProductId,
+        ['ol_variant_b'],
+        expect.anything()
+      );
+    });
+
+    it('should fall back to strict provenance for the mirror when a rival master claims the id', async () => {
+      entityClaims.findRivalClaimants.mockResolvedValue(['rival-connection']);
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      expect(inventoryService.staleLocatedPositionsForSource).toHaveBeenCalledWith(
+        internalProductId,
+        ['ol_variant_a'],
+        { sourceConnectionId: connectionId, includeUnattributedProvenance: false }
+      );
+    });
+
+    // The pooled row IS written by setInventory, but its no-change guard can
+    // skip the propagation enqueue while this pass removes the located row from
+    // the aggregate - so the destination would keep selling the doubled number.
+    it('should enqueue variant-keyed propagation for each staled located position', async () => {
+      inventoryAdapter.listInventory.mockResolvedValue([pooled('ol_variant_a')]);
+      (inventoryService.staleLocatedPositionsForSource as jest.Mock).mockResolvedValueOnce({
+        markedCount: 1,
+        variantIds: ['ol_variant_a'],
+      });
+
+      await service.syncFromMasterByExternalId(connectionId, externalId);
+
+      const propagations = jobQueue.enqueue.mock.calls
+        .map((c) => c[0] as { type: string; payload: Record<string, unknown> })
+        .filter((c) => c.type === 'inventory.propagateToMarketplaces');
+
+      expect(propagations).toHaveLength(1);
+      expect(propagations[0].payload).toEqual(
+        expect.objectContaining({ productId: internalProductId, variantId: 'ol_variant_a' })
+      );
+    });
+  });
+
   describe('syncFromMasterByExternalIds (#2648)', () => {
     const inventoryFor = (productId: string): InventoryPortInterface => ({
       id: `adapter-inv-${productId}`,
@@ -1332,6 +1714,69 @@ describe('MasterInventorySyncService', () => {
       expect(result.failures).toHaveLength(0);
       expect(result.results.filter((one) => one.masterDeleted)).toHaveLength(1);
       expect(masterProductSync.markProductDeletedAtMaster).toHaveBeenCalledTimes(1);
+    });
+
+    describe('products without a catalogue row (#4610)', () => {
+      it('should warm and read only the products that have a catalogue row, with one check per page', async () => {
+        productsService.getExistingProductIds.mockResolvedValue(new Set(['ol_product_a']));
+        const prefetchInventory = jest.fn().mockResolvedValue(undefined);
+        integrationsService.getCapabilityAdapter = jest
+          .fn()
+          .mockResolvedValue({ ...inventoryAdapter, prefetchInventory });
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(productsService.getExistingProductIds).toHaveBeenCalledTimes(1);
+        expect(productsService.getExistingProductIds).toHaveBeenCalledWith([
+          'ol_product_a',
+          'ol_product_b',
+        ]);
+        expect(prefetchInventory).toHaveBeenCalledWith(['ol_product_a']);
+        expect(inventoryAdapter.listInventory).toHaveBeenCalledTimes(1);
+        expect(inventoryAdapter.listInventory).toHaveBeenCalledWith('ol_product_a');
+        expect(result.results).toHaveLength(1);
+        expect(result.failures).toEqual([]);
+        expect(result.skippedExternalIds).toEqual(['b']);
+      });
+
+      it('should send no warm-up when no product on the page has a catalogue row', async () => {
+        productsService.getExistingProductIds.mockResolvedValue(new Set());
+        const prefetchInventory = jest.fn().mockResolvedValue(undefined);
+        integrationsService.getCapabilityAdapter = jest
+          .fn()
+          .mockResolvedValue({ ...inventoryAdapter, prefetchInventory });
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(prefetchInventory).not.toHaveBeenCalled();
+        expect(result.prefetched).toBe(false);
+        expect(result.skippedExternalIds).toEqual(['a', 'b']);
+      });
+
+      it('should fail the page without reading the master when the catalogue check fails', async () => {
+        productsService.getExistingProductIds.mockRejectedValue(new Error('database unavailable'));
+
+        await expect(
+          service.syncFromMasterByExternalIds(connectionId, ['a', 'b'])
+        ).rejects.toThrow('database unavailable');
+        expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      });
+
+      it('should report a product whose mapping cannot be resolved as a failure of that product only', async () => {
+        identifierMapping.getOrCreateInternalId = jest
+          .fn()
+          .mockImplementation((_type: string, id: string) =>
+            id === 'b'
+              ? Promise.reject(new Error('mapping conflict'))
+              : Promise.resolve(`ol_product_${id}`)
+          );
+
+        const result = await service.syncFromMasterByExternalIds(connectionId, ['a', 'b']);
+
+        expect(result.results).toHaveLength(1);
+        expect(result.failures).toEqual([{ externalId: 'b', message: 'mapping conflict' }]);
+        expect(result.skippedExternalIds).toEqual([]);
+      });
     });
   });
 });

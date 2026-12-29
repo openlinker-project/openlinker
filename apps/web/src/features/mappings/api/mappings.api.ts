@@ -33,7 +33,10 @@ import type {
   UpsertPaymentMappingsPayload,
   UpsertOrderStateMappingsPayload,
   UpsertCategoryMappingPayload,
+  CategoryMappingReassignResult,
+  ParcelProfileFields,
   RoutingRule,
+  RoutingRuleInput,
   CandidateProcessor,
   UpsertRoutingRulesPayload,
   AttributeRule,
@@ -78,9 +81,17 @@ export interface MappingsApi {
     kind: MappingOptionListKind,
   ) => Promise<MappingOption[]>;
 
-  getCategoryMappings: (connectionId: string) => Promise<CategoryMapping[]>;
+  /**
+   * Category mappings are keyed by the MARKETPLACE connection (the id offer
+   * creation resolves by), scoped to the master that owns the source category
+   * (#3993). Omitting `sourceConnectionId` lists every row under the
+   * connection - the page uses that to find mappings once saved under the
+   * master's own id.
+   */
+  getCategoryMappings: (connectionId: string, sourceConnectionId?: string) => Promise<CategoryMapping[]>;
   upsertCategoryMapping: (connectionId: string, prestashopCategoryId: string, payload: UpsertCategoryMappingPayload) => Promise<CategoryMapping>;
-  deleteCategoryMapping: (connectionId: string, prestashopCategoryId: string) => Promise<void>;
+  deleteCategoryMapping: (connectionId: string, prestashopCategoryId: string, sourceConnectionId: string) => Promise<void>;
+  reassignCategoryMappings: (connectionId: string, fromConnectionId: string) => Promise<CategoryMappingReassignResult>;
   getAllegroCategories: (connectionId: string, parentId?: string) => Promise<AllegroCategory[]>;
   getCategoryPath: (connectionId: string, categoryId: string) => Promise<CategoryPathNode[]>;
   /**
@@ -114,6 +125,56 @@ export interface MappingsApi {
 
 interface ApiRequest {
   <T>(path: string, init?: RequestInit): Promise<T>;
+}
+
+/**
+ * Wire shape of a routing rule (#3651): the backend nests the parcel profile
+ * under `parcelProfile`, while the rest of this feature reads the five fields
+ * flat on the rule. The two converters below are the only place the shapes
+ * meet, so the UI code stays unaware of the nesting.
+ */
+type RoutingRuleWire = Omit<RoutingRule, keyof ParcelProfileFields> & {
+  parcelProfile?: ParcelProfileFields | null;
+};
+
+const PARCEL_PROFILE_KEYS = [
+  'parcelTemplate',
+  'lengthMm',
+  'widthMm',
+  'heightMm',
+  'defaultWeightGrams',
+] as const satisfies readonly (keyof ParcelProfileFields)[];
+
+function fromRoutingRuleWire(rule: RoutingRuleWire): RoutingRule {
+  const { parcelProfile, ...rest } = rule;
+  return {
+    ...rest,
+    parcelTemplate: parcelProfile?.parcelTemplate ?? null,
+    lengthMm: parcelProfile?.lengthMm ?? null,
+    widthMm: parcelProfile?.widthMm ?? null,
+    heightMm: parcelProfile?.heightMm ?? null,
+    defaultWeightGrams: parcelProfile?.defaultWeightGrams ?? null,
+  };
+}
+
+/**
+ * The PUT replaces every rule of the connection, so a rule sent without its
+ * profile would lose it. Every rule therefore carries `parcelProfile`: the
+ * object when any field is set, `null` when none is.
+ */
+function toRoutingRuleInputWire(item: RoutingRuleInput): Record<string, unknown> {
+  const rest: Record<string, unknown> = { ...item };
+  const profile: ParcelProfileFields = {};
+  let hasValue = false;
+  for (const key of PARCEL_PROFILE_KEYS) {
+    const value = item[key];
+    delete rest[key];
+    if (value !== undefined && value !== null) {
+      hasValue = true;
+    }
+    (profile as Record<string, unknown>)[key] = value ?? null;
+  }
+  return { ...rest, parcelProfile: hasValue ? profile : null };
 }
 
 export function createMappingsApi(request: ApiRequest): MappingsApi {
@@ -154,14 +215,18 @@ export function createMappingsApi(request: ApiRequest): MappingsApi {
         body: JSON.stringify(payload),
       }),
 
-    getRoutingRules: (connectionId) =>
-      request<RoutingRule[]>(`/connections/${connectionId}/routing-rules`),
+    getRoutingRules: async (connectionId) =>
+      (await request<RoutingRuleWire[]>(`/connections/${connectionId}/routing-rules`)).map(
+        fromRoutingRuleWire,
+      ),
 
-    replaceRoutingRules: (connectionId, payload) =>
-      request<RoutingRule[]>(`/connections/${connectionId}/routing-rules`, {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      }),
+    replaceRoutingRules: async (connectionId, payload) =>
+      (
+        await request<RoutingRuleWire[]>(`/connections/${connectionId}/routing-rules`, {
+          method: 'PUT',
+          body: JSON.stringify({ items: payload.items.map(toRoutingRuleInputWire) }),
+        })
+      ).map(fromRoutingRuleWire),
 
     getRoutingCandidates: (connectionId) =>
       request<CandidateProcessor[]>(`/connections/${connectionId}/routing-rules/candidates`),
@@ -171,8 +236,12 @@ export function createMappingsApi(request: ApiRequest): MappingsApi {
         `/connections/${connectionId}/mappings/options/${side}/${kind}`,
       ),
 
-    getCategoryMappings: (connectionId) =>
-      request<CategoryMapping[]>(`/connections/${connectionId}/mappings/categories`),
+    getCategoryMappings: (connectionId, sourceConnectionId) => {
+      const query = sourceConnectionId
+        ? `?${new URLSearchParams({ sourceConnectionId }).toString()}`
+        : '';
+      return request<CategoryMapping[]>(`/connections/${connectionId}/mappings/categories${query}`);
+    },
 
     upsertCategoryMapping: (connectionId, prestashopCategoryId, payload) =>
       request<CategoryMapping>(`/connections/${connectionId}/mappings/categories/${prestashopCategoryId}`, {
@@ -180,9 +249,16 @@ export function createMappingsApi(request: ApiRequest): MappingsApi {
         body: JSON.stringify(payload),
       }),
 
-    deleteCategoryMapping: (connectionId, prestashopCategoryId) =>
-      request<void>(`/connections/${connectionId}/mappings/categories/${prestashopCategoryId}`, {
-        method: 'DELETE',
+    deleteCategoryMapping: (connectionId, prestashopCategoryId, sourceConnectionId) =>
+      request<void>(
+        `/connections/${connectionId}/mappings/categories/${prestashopCategoryId}?${new URLSearchParams({ sourceConnectionId }).toString()}`,
+        { method: 'DELETE' },
+      ),
+
+    reassignCategoryMappings: (connectionId, fromConnectionId) =>
+      request<CategoryMappingReassignResult>(`/connections/${connectionId}/mappings/categories/reassign`, {
+        method: 'POST',
+        body: JSON.stringify({ fromConnectionId }),
       }),
 
     getAllegroCategories: (connectionId, parentId?) => {

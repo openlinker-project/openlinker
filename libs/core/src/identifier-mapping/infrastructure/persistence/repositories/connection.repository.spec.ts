@@ -105,6 +105,38 @@ describe('ConnectionRepository', () => {
       expect(ormRepository.createQueryBuilder).toHaveBeenCalledWith('connection');
     });
 
+    it('should exclude archived connections when no status filter is given (#3657)', async () => {
+      const queryBuilder = {
+        andWhere: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([]),
+      } as unknown as SelectQueryBuilder<ConnectionOrmEntity>;
+      ormRepository.createQueryBuilder.mockReturnValue(queryBuilder);
+
+      await repository.list({ platformType: 'prestashop' });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith('connection.status <> :archived', {
+        archived: 'archived',
+      });
+    });
+
+    it('should list only archived connections when asked for them explicitly (#3657)', async () => {
+      const queryBuilder = {
+        andWhere: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([]),
+      } as unknown as SelectQueryBuilder<ConnectionOrmEntity>;
+      ormRepository.createQueryBuilder.mockReturnValue(queryBuilder);
+
+      await repository.list({ status: 'archived' });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith('connection.status = :status', {
+        status: 'archived',
+      });
+      expect(queryBuilder.andWhere).not.toHaveBeenCalledWith(
+        'connection.status <> :archived',
+        expect.anything()
+      );
+    });
+
     it('should filter by platformType', async () => {
       const queryBuilder = {
         andWhere: jest.fn().mockReturnThis(),
@@ -253,6 +285,39 @@ describe('ConnectionRepository', () => {
           name: 'Test Connection',
         })
       );
+    });
+  });
+
+  describe('update with configPatch (#4387)', () => {
+    it('should merge the sent keys into the row it locks and keep every other key', async () => {
+      const locked: ConnectionOrmEntity = {
+        ...mockOrmEntity,
+        config: { baseUrl: 'https://example.com', autoDispatch: { enabled: true } },
+      };
+      const txRepo = {
+        findOne: jest.fn().mockResolvedValue(locked),
+        save: jest.fn((entity: ConnectionOrmEntity) => Promise.resolve(entity)),
+      };
+      const transaction = jest.fn(
+        async (work: (manager: { getRepository: () => typeof txRepo }) => Promise<unknown>) =>
+          work({ getRepository: () => txRepo })
+      );
+      Object.assign(ormRepository, { manager: { transaction } });
+
+      const result = await repository.update('connection-123', {
+        configPatch: { packPolicy: { shelf: 'report' } },
+      });
+
+      expect(txRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'connection-123' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(result.config).toEqual({
+        baseUrl: 'https://example.com',
+        autoDispatch: { enabled: true },
+        packPolicy: { shelf: 'report' },
+      });
+      expect(ormRepository.findOne).not.toHaveBeenCalled();
     });
   });
 

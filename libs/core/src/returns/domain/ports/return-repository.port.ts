@@ -30,17 +30,19 @@ import type {
   CreateReturnLineEventInput,
   SettleReturnLineEventInput,
 } from '../types/return-line-event.types';
-import type { ReturnMoneyState } from '../types/return-line.types';
+import type { CreateReturnLineInput, ReturnMoneyState } from '../types/return-line.types';
 import type { CreateReturnRecordInput } from '../types/return.types';
 import type { UpsertReturnRecordInput, UpsertReturnResult } from '../types/return-upsert.types';
 import type { ReturnSourceSweepFilter, ReturnSweepCandidate } from '../types/return-sweep.types';
 import type { ReturnReattributionCandidate } from '../types/return-reattribution.types';
 import type {
+  OpenReturnOrderSummary,
   ReturnBucketCounts,
   ReturnListFilter,
   ReturnStageCounts,
 } from '../types/return-query.types';
 import type { ReturnSegmentCounts } from '../types/return-segment.types';
+import type { ReturnReasonsReport, ReturnTabCounts } from '../types/return-query.types';
 import type { ReturnTimelineEntriesForOrder } from '../types/return-timeline-entry.types';
 import type {
   AuthorityAttentionOutcome,
@@ -72,6 +74,50 @@ export interface ReturnRepositoryPort {
     sourceConnectionId: string,
     externalReturnId: string
   ): Promise<ReturnRecord | null>;
+
+  /**
+   * The source-assigned return numbers of these returns, keyed by return id
+   * (#4416). ONE batched read for a page, headers only. A return with no
+   * external id maps to `null`; an id that names no return is absent.
+   */
+  findExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>>;
+
+  /**
+   * Ids of the returns carrying exactly this source number, across every
+   * connection (#4416). Capped; blank input answers `[]`.
+   */
+  findIdsByExternalReturnId(externalReturnId: string, limit: number): Promise<string[]>;
+
+  /**
+   * #4624 E3: the returns a scanned label code names, newest first: the
+   * OpenLinker id, the source's return id, the source's reference number, a
+   * waybill anywhere in the stored source payload (6+ characters, matched as a
+   * whole JSON string), or a line SKU. Each id once, with what matched first.
+   */
+  findIdsByScanCode(
+    code: string,
+    limit: number
+  ): Promise<
+    Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>
+  >;
+
+  /**
+   * #4624 E3: returns with a line of one of these variants still expected to
+   * arrive (received below advised, line not written off), newest first.
+   */
+  findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]>;
+
+  /**
+   * #4624 E3: append an operator line to an existing return - a product that
+   * came in the parcel but was not in the return. Takes an index far above any
+   * source line (`OPERATOR_LINE_INDEX_BASE`), so a later source re-sync, which
+   * upserts by index, can never overwrite it. Records a `line_added` act.
+   */
+  appendOperatorLine(
+    returnId: string,
+    line: Omit<CreateReturnLineInput, 'lineIndex'>,
+    actorUserId: string | null
+  ): Promise<ReturnLine>;
 
   /**
    * The idempotent update-or-create ingestion writes through (#2328).
@@ -204,6 +250,72 @@ export interface ReturnRepositoryPort {
   ): Promise<boolean>;
 
   /**
+   * Claim a line's resolved order line (#3171) — the `orderSnapshot.items[].id`
+   * it came from.
+   *
+   * Fill-in-when-NULL, never a correction, and for the same reason
+   * `claimAttribution` is monotonic: a failed or later re-resolve must not be
+   * able to un-resolve a line that already carries an answer. The predicate IS
+   * the guarantee, so nothing reads the column and then decides in application
+   * code.
+   *
+   * `false` is an ordinary outcome, not an error — it means the line already
+   * held a resolution (a concurrent claim, or a re-ingestion arriving after the
+   * first resolve). Deliberately NOT reported as a failure, because the desired
+   * end state was reached either way (the #2332 `alreadyAttributed` counter's
+   * reasoning).
+   *
+   * Note the column stays absent from BOTH halves of `upsertFromSource`: it is
+   * core-resolved and must never be echoed from a source payload, which is why
+   * this is its own narrow write rather than a field on the upsert input.
+   *
+   * `catalogIdentity` (#3450) denormalizes the winning order line's already-
+   * resolved `productId` / `variantId` onto the SAME row in the SAME
+   * statement — the `resolvedProductId` / `resolvedVariantId` columns — so
+   * restock target resolution can use them without a live order-snapshot
+   * read. Optional and independent of the claim guard: an omitted value
+   * simply leaves those two columns `NULL`, exactly as they were before this
+   * parameter existed.
+   */
+  claimOrderLineResolution(
+    returnLineId: string,
+    orderLineId: string,
+    catalogIdentity?: { productId?: string; variantId?: string }
+  ): Promise<boolean>;
+
+  /**
+   * Backfill catalogue identity onto a line that already carries a
+   * `resolvedOrderLineId` from BEFORE those two columns existed (#3450).
+   *
+   * A DIFFERENT claim from {@link claimOrderLineResolution}: that one's guard
+   * is `resolvedOrderLineId IS NULL`, which is exactly the state an
+   * already-resolved legacy line does NOT have, so it can never be re-entered
+   * through the normal path — `resolveOrderLinesForReturn` skips it as
+   * `alreadyResolved` before the claim is ever attempted. Without this second,
+   * narrower conditional UPDATE (`resolvedOrderLineId IS NOT NULL AND
+   * resolvedProductId IS NULL`), every return line resolved before this
+   * column existed would stay on the sku-only restock-target fallback
+   * forever — the exact bug #3450 reports, permanently unfixed for the
+   * historical backlog.
+   *
+   * The guard keys on `resolvedProductId` ALONE, deliberately asymmetric with
+   * the restock read (which requires both ids): a product-only resolution
+   * writes `resolvedVariantId = null` and is then permanently excluded from
+   * this pass, which is correct — re-backfilling would write the same nulls,
+   * and such a line takes the sku fallback by design. Do NOT "tighten" the
+   * guard to `resolvedVariantId IS NULL`: every product-only line would then
+   * match on every pass and the backfill would re-run forever.
+   *
+   * `false` is ordinary: a concurrent backfill already won, or the row was
+   * resolved by a later release that populated the columns already — nothing
+   * to do either way, not a failure.
+   */
+  backfillResolvedCatalogIdentity(
+    returnLineId: string,
+    catalogIdentity: { productId?: string; variantId?: string }
+  ): Promise<boolean>;
+
+  /**
    * Stamp `authorizedAt` at most once (#2372).
    *
    * Conditional on `"authorizedAt" IS NULL` — the `claimDeclinedAt` /
@@ -247,6 +359,35 @@ export interface ReturnRepositoryPort {
     producer: P,
     outcome: AuthorityAttentionOutcome<P>
   ): Promise<void>;
+
+  /**
+   * Record whether a complaint's item must come back (#4624 E4). Only on an
+   * undecided complaint; `false` when the row is not one.
+   */
+  recordComplaintItemReturn(id: string, itemReturn: string, at: Date): Promise<boolean>;
+
+  /**
+   * Claim a complaint's decision: a conditional UPDATE on
+   * `"complaintDecision" IS NULL`, so two operators cannot both decide.
+   * `false` when it was already decided (or the row is not a complaint).
+   */
+  claimComplaintDecision(
+    id: string,
+    decision: { decision: string; message: string; at: Date }
+  ): Promise<boolean>;
+
+  /** Undo a claim whose channel write failed, only while it is still ours. */
+  releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void>;
+  /** #4624 E5: claim the one exchange a return may have; `false` when one was already asked for. */
+  claimExchange(id: string, connectionId: string): Promise<boolean>;
+  /**
+   * Record the replacement order's number at its destination. Only onto a
+   * claimed exchange with no order yet; `false` when there is none, so a create
+   * that finished after its claim was released never lands on a bare row.
+   */
+  recordExchangeCreated(id: string, externalOrderId: string): Promise<boolean>;
+  /** Give the claim back after a create that failed (never after one that succeeded). */
+  releaseExchange(id: string): Promise<void>;
 
   /**
    * One page of returns worth re-reading at the source (#2330, pass 2).
@@ -298,6 +439,24 @@ export interface ReturnRepositoryPort {
    * own clock here — see `ReturnDeclineResult.declinedAt`.
    */
   claimDeclinedAt(id: string, at: Date): Promise<boolean>;
+
+  /**
+   * Stamp `declineAcceptedAt` at most once (#4624): the source accepted a decline
+   * OpenLinker sent but reported no instant of its own. OL's clock is correct
+   * here - it is OL observing its own request - and the value never fills
+   * `declinedAt`. Reports `affected > 0`. `upsertFromSource` stamps the same
+   * column when the channel reports a decline made in its own admin
+   * (`declinedAtSource`), so both paths leave the receiving worklist alike.
+   */
+  claimDeclineAccepted(id: string, at: Date): Promise<boolean>;
+
+  /**
+   * Units already advised per resolved order line across every return of the
+   * order that was not declined, excluding lines written off as never
+   * returned (#4624). Keyed by `resolvedOrderLineId`; unresolved lines are not
+   * counted.
+   */
+  sumAdvisedByOrderLine(internalOrderId: string): Promise<Map<string, number>>;
 
   /**
    * One page of the operator's returns list (#2334) — the general read behind
@@ -377,6 +536,43 @@ export interface ReturnRepositoryPort {
    * {@link countReturnsByStage} strips `stage`.
    */
   countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts>;
+
+  /** How many returns sit in each list tab (#4624 E7), over `filter` with `tab` removed. */
+  countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts>;
+
+  /** The lines of several returns at once, keyed by return id, in line order (#4624 E7). */
+  findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
+
+  /** The reasons report over returns opened since `since` (#4624 E7). */
+  reasonsReport(since: Date, topLimit: number): Promise<ReturnReasonsReport>;
+
+  /**
+   * All internal order ids currently carrying an `all_open` return (#2998).
+   *
+   * Backs the `/orders?openReturn=` FILTER: `orders` cannot join `returns`
+   * (see this file's class docblock — the edge runs the other way), so the
+   * interface layer resolves this id list FIRST and hands it to
+   * `OrderRecordFilters.openReturnOrderIds`, exactly as the #3528
+   * tracking-number search resolves shipping's answer before asking `orders`.
+   *
+   * Orphan returns (`internalOrderId IS NULL`) are excluded by construction —
+   * `internalOrderId IS NOT NULL` is part of the query, not a caller-side
+   * filter, so an orphan can never badge or count an order it isn't attributed
+   * to.
+   */
+  findOpenReturnOrderIds(): Promise<string[]>;
+
+  /**
+   * Per-order open-return summary for a PAGE of order ids (#2998) — the badge.
+   *
+   * ONE query across the whole page, never a per-row lookup — the
+   * `getLatestInvoicesForOrders` (#1713) / reservation-shortfall (#2350)
+   * precedent. An order absent from the returned map has no open return; an
+   * order present always has `openCount >= 1`.
+   */
+  findOpenReturnSummariesForOrders(
+    internalOrderIds: readonly string[]
+  ): Promise<Map<string, OpenReturnOrderSummary>>;
 
   /**
    * One line plus its parent return, WITHOUT a row lock (#2370).
@@ -470,6 +666,12 @@ export interface ReturnRepositoryPort {
   findOutstandingRestockEventsForReturn(returnId: string): Promise<ReturnLineEvent[]>;
 
   /**
+   * Every per-component dispose act of a return (#3933), oldest first per line.
+   * The correction proposal's input for crediting a partially returned bundle.
+   */
+  findComponentActsForReturn(returnId: string): Promise<ReturnLineEvent[]>;
+
+  /**
    * Every stock attestation on a return, oldest first (#2381).
    *
    * The counterpart to the outstanding read, and NOT derivable from it: attesting
@@ -512,6 +714,25 @@ export interface ReturnRepositoryPort {
    * throws on absence.
    */
   findTimelineEntriesForOrder(internalOrderId: string): Promise<ReturnTimelineEntriesForOrder>;
+
+  /**
+   * Every return act on ONE return, oldest first (#2646) — the return-detail
+   * activity timeline.
+   *
+   * The SAME query and the SAME projection as {@link
+   * ReturnRepositoryPort.findTimelineEntriesForOrder}, differing only in the
+   * `WHERE`, so the two surfaces speak one vocabulary by construction.
+   *
+   * **Keyed on the return, which is what makes it work for an ORPHAN**: an
+   * orphan has no `internalOrderId` at all, so the order-scoped read cannot
+   * serve it — and an orphan being matched to an order is precisely the act
+   * #2372 needs rendered.
+   *
+   * Returns empty collections for a return id that names nothing; the caller
+   * decides whether that is a 404 (it is — a nonexistent return is a fact about
+   * the id, not an empty history).
+   */
+  findTimelineEntriesForReturn(returnId: string): Promise<ReturnTimelineEntriesForOrder>;
 
   /**
    * Claim the return's refundable lines for ONE refund attempt (#2371, ADR-056).
@@ -569,6 +790,16 @@ export interface ReturnRepositoryPort {
   ): Promise<number>;
 
   /**
+   * #4624 E2: record the marketplace commission claim filed for a line. A
+   * later answer fills in a missing id or status and never erases one; the
+   * first filing instant stays.
+   */
+  recordCommissionClaim(
+    lineId: string,
+    claim: { claimId: string | null; status: string | null; at: Date }
+  ): Promise<void>;
+
+  /**
    * The money states currently on a return's lines, for naming a refusal
    * (#2371). Read only on the refusal path — see
    * {@link ReturnRepositoryPort.claimRefundAttempt}.
@@ -602,5 +833,24 @@ export interface ReturnLineWriteDecision<T> {
   outcome: ReturnCustodyOutcome | null;
   /** Written onto `return_lines.disposition` when the outcome applies. */
   disposition: ReturnLine['disposition'];
+  /**
+   * #4624 E3: line display state moved with the act - the condition a receipt
+   * recorded, or units parked without a disposition. Applied in the same
+   * transaction; absent keys are left alone.
+   */
+  linePatch?: {
+    condition?: ReturnLine['condition'];
+    setAsideReason?: ReturnLine['setAsideReason'];
+    quantitySetAside?: number;
+    /** #4624 E3: an `advise_extra` act grows the announced count and the extra kept apart. */
+    quantityAdvised?: number;
+    quantityAdvisedExtra?: number;
+  };
+  /**
+   * #4624: mark the line's `blocked` restock acts `superseded` (never `in_doubt`)
+   * in the SAME transaction that appends this act. A retry that is refused before
+   * it writes therefore leaves the blocks outstanding, never a line with neither.
+   */
+  supersedeBlockedRestocks?: boolean;
   result: T;
 }

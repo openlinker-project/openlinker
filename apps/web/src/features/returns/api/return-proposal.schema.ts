@@ -11,11 +11,12 @@
  * @module apps/web/src/features/returns/api
  */
 import { z } from 'zod/v4';
+import { getMessages } from '../../../shared/i18n';
 import type { ReturnCorrectionProposalResult } from './returns.types';
 
 export class ReturnProposalUnreadableError extends Error {
   constructor() {
-    super('The credit-note proposal could not be read.');
+    super(getMessages('returns').apiErrors.proposalUnreadable);
     this.name = 'ReturnProposalUnreadableError';
   }
 }
@@ -41,6 +42,9 @@ const lineSchema = z.object({
   noMatchReason: z.string().nullish(),
   noMatchExplanation: z.string().nullish(),
   candidatesPriceOrRateDiffer: z.boolean().nullish(),
+  componentCredit: z
+    .object({ units: z.number(), amountGross: z.number(), variantIds: z.array(z.string()) })
+    .nullish(),
 });
 
 const proposalSchema = z.object({
@@ -54,8 +58,15 @@ const proposalSchema = z.object({
       invoiceDocumentNumber: z.string().nullish(),
       currency: z.string(),
       lines: z.array(lineSchema),
+      delivery: z
+        .object({ status: z.string(), candidates: z.array(candidateSchema).nullish() })
+        .nullish(),
     })
     .nullish(),
+  changeId: z.string().nullish(),
+  // Absent degrades to `false` — "not reported as freshly opened" — never a
+  // claim that a row was reused, which is a fact this build cannot invent.
+  opened: z.boolean().nullish(),
 });
 
 export function parseCorrectionProposal(raw: unknown): ReturnCorrectionProposalResult {
@@ -68,6 +79,8 @@ export function parseCorrectionProposal(raw: unknown): ReturnCorrectionProposalR
 
   return {
     outcome: parsed.data.outcome,
+    changeId: parsed.data.changeId ?? null,
+    opened: parsed.data.opened ?? false,
     proposal:
       body === undefined || body === null
         ? null
@@ -94,7 +107,12 @@ export function parseCorrectionProposal(raw: unknown): ReturnCorrectionProposalR
               // never a claim that one exists. It is evidence shown to an
               // operator, so inventing it would be worse than omitting it.
               candidatesPriceOrRateDiffer: line.candidatesPriceOrRateDiffer ?? false,
+              componentCredit: line.componentCredit ?? null,
             })),
+            delivery: {
+              status: body.delivery?.status ?? 'unidentifiable',
+              candidates: body.delivery?.candidates ?? [],
+            },
           },
   };
 }

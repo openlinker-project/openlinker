@@ -25,16 +25,21 @@
  *
  * @module shared/plugins
  */
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import type { RouteObject } from 'react-router-dom';
 import type { RefinementCtx, ZodType } from 'zod';
 
 import type { ApiRequest, PluginApiNamespaces } from '../../app/api/api-client';
-import type { Role } from '../../app/nav-registry.types';
+import type { GroupRoleGate } from '../../app/nav-registry.types';
 import type { Connection } from '../../features/connections/api/connections.types';
+import type { Shipment } from '../../features/shipments';
 import type { EditConnectionFormValues } from '../../features/connections/components/edit-connection.schema';
-import type { InvoiceRecord } from '../../features/invoicing';
+import type {
+  CorrectionSuggestedLine,
+  InvoiceRecord,
+  IssueInvoiceOptions,
+} from '../../features/invoicing';
 import type { StructuredError } from '../types/structured-error.types';
 
 /**
@@ -43,8 +48,15 @@ import type { StructuredError } from '../types/structured-error.types';
  * that group; an unknown label creates a new group at the end of the sidebar.
  *
  * Soft contract: contributors should prefer matching one of the existing
- * groups ("Operations", "Diagnostics", "Platform"). Tightening to a closed
- * union is a follow-up if group sprawl becomes a problem.
+ * groups. Name a core group by its section key (`'sales'`, `'catalog'`,
+ * `'warehouse'`, `'administration'`): the group's label follows the operator's
+ * language, so the key is the spelling that matches in every language. The
+ * English label (`'Sales'`) still matches too, and a section name from before
+ * #4551 (`'operations'`, `'diagnostics'`, `'platform'`, `'ai'`, any case) maps
+ * onto the group that absorbed it. A contribution is appended to
+ * the group as a plain row, never into a submenu.
+ * Tightening to a closed union is a follow-up if group sprawl becomes a
+ * problem.
  *
  * Note: `countKey` is intentionally omitted — count badges are wired to
  * internal queries via a closed key set (`NavCountKey`), not a plugin
@@ -56,12 +68,44 @@ export interface NavContribution {
   label: string;
   end?: boolean;
   /**
-   * Declarative role gate (#610). When set, the contribution is dropped for
-   * sessions whose role doesn't match — same UI-hide semantics as the AI
-   * group's `requiresRole: 'admin'` on `BASE_NAV_GROUPS`. Authorization is
-   * still enforced backend-side; this only hides the nav affordance.
+   * Declarative ADMIN-ONLY gate (#610). When set, the contribution is dropped
+   * for non-admin sessions — same UI-hide semantics as the AI group's
+   * `requiresRole: 'admin'` on `BASE_NAV_GROUPS`. Authorization is still
+   * enforced backend-side; this only hides the nav affordance.
+   *
+   * Typed {@link GroupRoleGate} rather than the wider `Role` union (#3107
+   * review):
+   * `merge-nav-contributions.ts` tests `requiresRole === 'admin'`, so this said
+   * "dropped for sessions whose role doesn't match" while a contribution
+   * declaring `'operator'` was in fact shown to EVERY role. A plugin author
+   * gets a compile error now instead of a gate that silently does nothing.
    */
-  requiresRole?: Role;
+  requiresRole?: GroupRoleGate;
+}
+
+/** Input of {@link PlatformOAuthReauth.start}. */
+export interface OAuthReauthStartInput {
+  connectionId: string;
+  /** Where the provider sends the operator back: the origin plus `callbackPath`. */
+  redirectUri: string;
+  /** Only when the operator typed new app credentials; omitted, the stored pair is used. */
+  clientId?: string;
+  clientSecret?: string;
+}
+
+/**
+ * One-click OAuth re-authentication of a platform's connections (#4569). The
+ * host owns the button, the pending state and the app-credentials dialog; the
+ * plugin only says where its provider returns and how to ask its own API for
+ * the login URL, so no host code branches on a platform name.
+ */
+export interface PlatformOAuthReauth {
+  /** The front-end route the provider redirects back to, e.g. `/integrations/allegro/connect/callback`. */
+  callbackPath: string;
+  start: (
+    api: Partial<PluginApiNamespaces>,
+    input: OAuthReauthStartInput,
+  ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
 /**
@@ -126,6 +170,13 @@ export interface PlatformSetupCard {
   description: string;
   to: string;
   badge: string;
+  /**
+   * Render the card as the platform's own product rather than a third-party
+   * integration (the OpenLinker OMS): listed first and styled apart. It also
+   * makes the card appear in the picker even when the platform is
+   * `hideFromCreateConnection` (hidden from the by-hand advanced form only).
+   */
+  featured?: boolean;
 }
 
 /**
@@ -241,6 +292,27 @@ export interface StructuredConfigSectionProps {
    * `setValue('infaktBankAccount', …)` BEFORE calling this.
    */
   syncInfaktBankAccountToJson?: () => void;
+  /**
+   * Advisory notices the host found after the last save, keyed by the config
+   * field they are about (e.g. `storefrontBaseUrl` when the post-save
+   * connection test could not reach the OpenLinker module there). A section
+   * renders each one as a warning under its field; saving is never blocked.
+   */
+  fieldWarnings?: Readonly<Partial<Record<string, string>>>;
+}
+
+/**
+ * Props for a component `shippingNoticeEffect` (#4465). `syncStructuredToJson`
+ * writes one of the plugin's own structured fields, the same host serializer
+ * `StructuredConfigSectionProps` carries.
+ */
+export interface ShippingNoticeEffectProps {
+  connection: Connection;
+  form: UseFormReturn<EditConnectionFormValues>;
+  configIsParseable: boolean;
+  syncStructuredToJson: (field: string, value: string) => void;
+  /** The host's "What changes in {channel}: **effect**" line, with an optional action at its end. */
+  EffectLine: ComponentType<{ effect: ReactNode; action?: ReactNode }>;
 }
 
 /**
@@ -254,6 +326,12 @@ export interface ExtraConfigSectionProps {
   form: UseFormReturn<EditConnectionFormValues>;
   configIsParseable: boolean;
   syncSellerDefaultsToJson: () => void;
+  /**
+   * Whole-object serializer for `config.senderAddress` (the host's
+   * `inpostSenderAddress` form field). Optional: the Allegro Delivery sender
+   * section uses it; other plugins ignore it.
+   */
+  syncInpostSenderAddressToJson?: () => void;
 }
 
 /**
@@ -361,6 +439,42 @@ export interface OfferBlockerDescriptor {
    * neutral ids. Absent ⇒ the modal opens unfocused, as before.
    */
   field?: OfferBlockerField;
+  /**
+   * The sentence the bulk editor and the Review chip show for this blocker
+   * (#4003). The platform owns the blocker, so it owns the words: without this
+   * the host can only say "needs attention", which names neither the problem
+   * nor the field. Must be pure and read only `context`. Absent ⇒ the host's
+   * generic sentence, which still names the chip label.
+   */
+  describe?: (context: OfferBlockerDescribeContext) => OfferBlockerCopy;
+}
+
+/**
+ * What the host knows when it asks a blocker for its sentence (#4003).
+ *
+ * `missingParameterNames` keeps three states apart on purpose, because an
+ * empty list must never read as "nothing is missing" when nobody checked:
+ * - `undefined` - this surface did not compute it (the Review chip tooltip);
+ * - `null` - it tried and the category's parameter list could not be loaded;
+ * - an array - the required product parameters still without a value, by
+ *   their marketplace name (possibly empty: everything is filled in now).
+ *
+ * It carries no destination name: a platform's sentence names its own
+ * marketplace, and an operator's connection label would read wrongly there.
+ */
+export interface OfferBlockerDescribeContext {
+  missingParameterNames?: readonly string[] | null;
+}
+
+/** A blocker's sentence (#4003): what is wrong, then what to do about it. */
+export interface OfferBlockerCopy {
+  title: string;
+  detail: string;
+  /**
+   * Values the title refers to, rendered as a list (e.g. the missing
+   * parameter names). Shown verbatim - they come from the marketplace.
+   */
+  items?: readonly string[];
 }
 
 /**
@@ -375,6 +489,7 @@ export const OfferBlockerFieldValues = [
   'images',
   'parameters',
   'category',
+  'bundle',
 ] as const;
 export type OfferBlockerField = (typeof OfferBlockerFieldValues)[number];
 
@@ -422,6 +537,13 @@ export interface OfferRowValidationInput {
    */
   catalogueConsulted?: boolean;
   /**
+   * The lookup DID find a catalogue product for this row's barcode, even though
+   * no card will be linked - it sat in a different category than the operator's
+   * mapping and was set aside (#3994). A "barcode not in the catalogue" warning
+   * would then be false. Absent ⇒ unknown, read as before.
+   */
+  barcodeMatchedCatalogue?: boolean;
+  /**
    * How many INCLUDED siblings of this row's product would create a catalogue
    * card of their own. On a multi-variant product Allegro binds the new card to
    * the first variant it accepts and rejects the others, so this is a
@@ -430,6 +552,32 @@ export interface OfferRowValidationInput {
   siblingsWithoutCatalogueCard?: number;
   /** Included sibling count for the row's product; 1 ⇒ nothing to group. */
   includedSiblingCount?: number;
+  /**
+   * Present when the row is a bundle published as ONE offer made of several
+   * products (#3520). Its own barcode and catalogue card then say nothing about
+   * the offer - the components carry them - so a destination skips the
+   * single-product checks and reads this instead.
+   */
+  bundle?: OfferRowBundleInput;
+}
+
+/** One component of a bundle row, as the destination's preview reported it (#3520). */
+export interface OfferRowBundleComponent {
+  variantId: string;
+  productId: string;
+  name: string;
+  /** Destination-neutral problems the preview attached; `code` is the destination's own. */
+  problems: readonly { code: string; message: string }[];
+  /** Category of the component's product card, when known. */
+  cardCategoryId?: string;
+}
+
+export interface OfferRowBundleInput {
+  components: readonly OfferRowBundleComponent[];
+  /** Category the destination requires: that of the first component's card. */
+  suggestedCategoryId: string | null;
+  /** Category the offer would be submitted under right now. */
+  chosenCategoryId: string | null;
 }
 
 /**
@@ -443,6 +591,12 @@ export interface CategoryParameterLike {
   name: string;
   type: 'string' | 'integer' | 'float' | 'dictionary';
   required: boolean;
+  /**
+   * Present when the parameter only applies once another one holds a value
+   * (#4456). A validator that asks "is every required parameter filled?" skips
+   * these, the same way the host's own required-parameter rule does.
+   */
+  dependsOn?: unknown;
   dictionary?: readonly { id: string; value: string }[];
   restrictions: {
     min?: number;
@@ -538,6 +692,57 @@ export interface OfferValidationContribution {
    * flag rather than on a `platformType` string. Absent ⇒ treated as `false`.
    */
   needsCategoryParameterSchema?: boolean;
+  /**
+   * Category parameter ids the platform's adapter writes itself (#4456): Erli
+   * sends "Stan" from the offer's condition. The editor never marks such a
+   * parameter as missing, so it does not ask for a value the publish always
+   * carries. Absent = none.
+   */
+  adapterSuppliedParameterIds?: readonly string[];
+  /**
+   * Names of the category parameters this platform's own missing-parameter
+   * blocker counts, for a row's schema and supplied values (#4456). Lets the
+   * Review step name them where the blocker is raised instead of only in the
+   * editor. Absent = the host passes no names, and the blocker's `describe`
+   * says the list is shown in the editor.
+   */
+  missingParameterNames?: (
+    schema: readonly CategoryParameterLike[],
+    supplied: readonly SuppliedParameterLike[],
+  ) => readonly string[];
+  /**
+   * Error codes with which this marketplace refuses an offer because of the
+   * SELLER ACCOUNT rather than the offer (#4004), plus the sentence the batch
+   * page shows once for them. Nothing in the offer can fix such a refusal, so
+   * the host states it once per batch and stops offering a per-row fix.
+   * Absent ⇒ every failure is treated as offer-level, as before.
+   */
+  accountLevelRefusal?: OfferAccountRefusalContribution;
+}
+
+/** See `OfferValidationContribution.accountLevelRefusal` (#4004). */
+export interface OfferAccountRefusalContribution {
+  /** The marketplace's own error codes, matched verbatim on `errors[].code`. */
+  errorCodes: readonly string[];
+  describe: (context: OfferAccountRefusalContext) => OfferAccountRefusalCopy;
+}
+
+/** What the host knows when it asks for the account-refusal notice (#4004). */
+export interface OfferAccountRefusalContext {
+  /** Failed records refused for an account-level reason. */
+  affected: number;
+  /** Variants in the batch. */
+  total: number;
+  /** The batch connection's config, e.g. to pick a sandbox or production link. */
+  connectionConfig: Record<string, unknown>;
+}
+
+/** The account-refusal notice (#4004): what happened, and where to fix it. */
+export interface OfferAccountRefusalCopy {
+  title: string;
+  detail: string;
+  /** A link to the marketplace's own seller surface, where the account is fixed. */
+  action?: { label: string; href: string };
 }
 
 /**
@@ -548,9 +753,72 @@ export interface OfferValidationContribution {
  * `usePlatform(connection.platformType)`. Absent ⇒ no provider region renders.
  * Reused by the order panel, the list-row affordances, and the detail page.
  */
+/**
+ * Props the per-carrier shipment details section receives (#4326).
+ *
+ * Content-only, the `invoiceDetailSection` pattern: the host keeps the card, its
+ * badge and the "Details from {carrier}" disclosure, and a plugin supplies only
+ * the carrier's own facts (service code, carrier shipment id, pickup point, cash
+ * on delivery). Resolved via `usePlatform(connection.platformType)`; absent means
+ * the host renders no details section for that carrier.
+ */
+export interface ShipmentDetailsSectionProps {
+  shipment: Shipment;
+  connection: Connection;
+}
+
+/**
+ * Props the per-integration receipt details section receives on the order page
+ * (#4330). Structural on purpose: only the fields a plugin may show, so the
+ * contract does not import the fiscalization feature's record type. Content only;
+ * the host owns the "Details from {provider}" disclosure.
+ */
+export interface ReceiptDetailsSectionProps {
+  record: {
+    readonly documentReference: string | null;
+    readonly signingIdentity: string | null;
+    readonly artefacts: ReadonlyArray<{
+      readonly medium: string;
+      readonly content: string;
+      readonly label: string | null;
+    }> | null;
+  };
+  connection: Connection;
+}
+
 export interface InvoiceDetailSectionProps {
   invoice: InvoiceRecord;
   connection: Connection;
+}
+
+/**
+ * Props the per-integration receipt section on the pack bench receives (#3647).
+ *
+ * Content-only, the `invoiceDetailSection` pattern: the host keeps the card's
+ * badge, top line and title, so no integration can restate a status the host
+ * owns. A plugin replaces the body and the actions of a REGISTERED receipt only.
+ * Resolved via `usePlatform(document.platformType)`; absent means the host
+ * renders its neutral default (a file prints, a link opens, nothing says so).
+ *
+ * The same rules bind a plugin as the host: say nothing about paper or the box
+ * that OpenLinker cannot see, and never that the buyer received the receipt.
+ */
+export interface BenchReceiptArtefactLike {
+  /** `document` | `link` | `markup` | `code` | `text`, or something newer. */
+  readonly medium: string;
+  /** A hint, never evidence of delivery. */
+  readonly disposition: string;
+  readonly label: string | null;
+  readonly contentType: string | null;
+}
+
+export interface BenchReceiptSectionProps {
+  readonly workId: string;
+  readonly documentReference: string | null;
+  /** Payload-free: the bench is never handed a receipt's content in its read. */
+  readonly artefacts: readonly BenchReceiptArtefactLike[];
+  /** The host's own body and actions, for a plugin that only adds to them. */
+  readonly defaultBody: ReactNode;
 }
 
 /**
@@ -568,6 +836,41 @@ export interface InvoiceCorrectionFlowProps {
   connection?: Connection;
   onClose: () => void;
   onCorrectionIssued: (correctionInvoiceId: string) => void;
+  /**
+   * Lines a return's own correction proposal already resolved (#3090) — the
+   * mount site on the return-detail page supplies these from
+   * `ReturnCorrectionProposal.lines`; the order-detail mount omits the field
+   * entirely, and every implementer's `CorrectionLineGrid` degrades to
+   * showing every invoice line unprefilled when it is absent.
+   */
+  suggestedLines?: CorrectionSuggestedLine[];
+}
+
+/**
+ * One order line as the per-issue options slot sees it: enough to name the
+ * line, nothing that identifies the buyer.
+ */
+export interface InvoiceIssueOptionsLine {
+  id: string;
+  name: string | null;
+  quantity: number;
+}
+
+/**
+ * Props the per-provider "options for this invoice" slot receives (DEF-20).
+ * Rendered by the host inside the manual-issue disclosure, before the Issue
+ * button. The plugin only collects what the operator states about THIS sale
+ * (fiscal annotations, an extra party, per-line markers) - never a default
+ * applied on its own, and never anything that sets a rate. The host owns the
+ * value and sends it with the issue request. Absent means the provider takes
+ * no per-issue options.
+ */
+export interface InvoiceIssueOptionsProps {
+  connection: Connection;
+  lines: InvoiceIssueOptionsLine[];
+  value: IssueInvoiceOptions;
+  onChange: (next: IssueInvoiceOptions) => void;
+  disabled?: boolean;
 }
 
 /**
@@ -590,11 +893,46 @@ export interface BuildContribution {
  * Sibling to `BuildContribution` on the same plugin object — a plugin
  * representing a platform sets both.
  */
+/** How a platform names the order id an operator pastes (#4458). */
+export interface OrderReferenceCopy {
+  /** Field label, e.g. "Order ID in Allegro". */
+  label: string;
+  /** A short example of the id, shown as the placeholder. */
+  example: string;
+  /** Where the id is found, or which other number is accepted too. */
+  hint: string;
+}
+
 export interface PlatformContribution {
   /** Human-readable display name (dropdown labels, etc.). */
   displayName: string;
+  /**
+   * Compact label for space-constrained surfaces such as the connection chip
+   * face (#3670). Set it only when part of `displayName` is incidental detail
+   * (`Subiekt GT (Sfera GT bridge)` → `Subiekt GT`); omitted, surfaces use
+   * `displayName`. Declared here because only the plugin knows which part of
+   * its own name is detail - see `resolvePlatformShortLabel`.
+   */
+  shortLabel?: string;
+  /**
+   * The platform whose category IDs this destination accepts, when it takes
+   * another platform's category tree instead of its own (a borrowed
+   * taxonomy, #1045 - Erli uses Allegro category IDs). Surfaces that ask the
+   * operator to type a category ID name this platform, so the operator knows
+   * which ID to look up. Omitted, the destination's own name is used.
+   */
+  categoryIdSource?: string;
   /** Setup-card metadata for `PlatformPicker`. Omit if no guided wizard. */
   setupCard?: PlatformSetupCard;
+  /**
+   * When true, the platform is NOT offered by "Add new connection" (the
+   * picker or the advanced form's platform dropdown), while its existing
+   * connections still render normally everywhere else. For a platform whose
+   * connection is created by its own setup flow rather than by hand — the
+   * OpenLinker OMS, created by `/settings/packing` (#3457), where a bare
+   * connection with none of the flow's other writes would pack nothing.
+   */
+  hideFromCreateConnection?: boolean;
   /**
    * When true, the inline create-connection form replaces its submit
    * affordances with an Alert linking to the guided setup wizard (today:
@@ -602,8 +940,48 @@ export interface PlatformContribution {
    * link, device-code) can opt into the same UX.
    */
   requiresExternalAuthRedirect?: boolean;
+  /**
+   * Connection-detail: label of the button that sends an operator to enter a
+   * credential again when the connection needs re-authentication and the
+   * platform has no external redirect (#4447), e.g. "Paste a new token".
+   * Already resolved in the operator's language (use a getter, like
+   * `setupCard.description`). Omitted, the generic "Update credentials" is used.
+   */
+  reauthActionLabel?: string;
+  /**
+   * Connection-detail: one-click re-authentication of an OAuth connection
+   * (#4569). When set, "log in again" starts the provider login straight from
+   * the connection page instead of opening the setup wizard; the server reuses
+   * the app credentials stored on the connection (#4568). Omitted, the
+   * platform keeps the `requiresExternalAuthRedirect` wizard path.
+   */
+  oauthReauth?: PlatformOAuthReauth;
+  /**
+   * Sync dialog, "One order": how this platform names the id to paste, an
+   * example, and where to find it (#4458). Resolved in the operator's language
+   * (getters, like `reauthActionLabel`). Omitted, a generic label is used.
+   */
+  orderReference?: OrderReferenceCopy;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
+  /**
+   * Edit-connection: the config key `getCallbackUrlDefault` fills (#4451).
+   * Omitted means `openlinkerCallbackBaseUrl`; Erli stores it as `callbackBaseUrl`.
+   */
+  callbackUrlConfigKey?: 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
+  /**
+   * Edit-connection: name of this plugin's settings in the page contents
+   * (#4133). Already resolved in the operator's language, from the plugin's
+   * own namespace (use a getter, like `setupCard.description`). Omitted, the
+   * contents shows one generic "Platform settings" entry. Additive: a plugin
+   * that does not set it behaves exactly as before.
+   */
+  sectionTitle?: string;
+  /**
+   * Edit-connection: a short status shown beside this plugin's section heading
+   * (e.g. whether webhooks are set up). Omitted, the heading stands alone.
+   */
+  SectionBadge?: ComponentType<{ connection: Connection }>;
   /** Edit-connection: render the platform-specific structured config inputs. */
   StructuredConfigSection?: ComponentType<StructuredConfigSectionProps>;
   /**
@@ -662,6 +1040,31 @@ export interface PlatformContribution {
    */
   pickupPointResolvesAsync?: boolean;
   /**
+   * `true` when the platform is a shipping BROKER (#4501): one connection
+   * buys labels from several carriers. A shipment then names its real carrier
+   * (`shipment.carrier`), and surfaces show that carrier first with the
+   * connection as secondary text ("DPD via ..."), instead of the connection
+   * name alone. Omit for a single-carrier platform.
+   */
+  isShippingBroker?: boolean;
+  /**
+   * What this sales channel does with the tracking number once it gets it
+   * (#4465), shown as the last line of the edit page's shipping-notice section
+   * ("What changes in {channel}: ..."). Each adapter's `dispatched` writeback
+   * decides the wording, so the plugin owns it rather than the host branching
+   * on `platformType`. A string (write it as a getter, so the copy follows the
+   * language) for a fixed effect; a component when the operator can change it,
+   * which renders the host's `EffectLine` itself. Absent ⇒ the host's generic
+   * "order marked as shipped".
+   */
+  shippingNoticeEffect?: string | ComponentType<ShippingNoticeEffectProps>;
+  /**
+   * `true` when this CARRIER reports the courier pickup by itself (#4465), so a
+   * shop on the "handed over" moment gets the number without anyone clicking.
+   * The carrier's shipping-notice section says so. Omit when not verified.
+   */
+  reportsCarrierPickup?: boolean;
+  /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by
    * the publish mutation, return a `StructuredError[]` for inline rendering
@@ -690,7 +1093,7 @@ export interface PlatformContribution {
   bulkOfferRowSection?: ComponentType<BulkOfferRowSectionProps>;
   /**
    * Bulk offer creation: per-connection override for whether the Review edit
-   * modal shows the browsable category tree (`CategoryPicker` +
+   * modal shows the browsable category tree (`BulkCategoryChooseModal` +
    * category-parameters step) instead of the manual Allegro-category-id
    * input. The default signal (`connection.supportedCapabilities.includes
    * ('CategoryBrowser')`) is a static, manifest-level flag — it can never be
@@ -724,12 +1127,69 @@ export interface PlatformContribution {
    */
   invoiceDetailSection?: ComponentType<InvoiceDetailSectionProps>;
   /**
+   * The name of the tax authority a document goes through, for the shared
+   * document card's neutral copy ("Sent to {authority}"). Declared by the plugin
+   * that owns the authority (KSeF), so shared copy never names it. Absent on
+   * every other plugin.
+   */
+  regulatoryAuthorityName?: string;
+  /**
+   * One sentence on how THIS provider's invoices reach the authority ("Invoice in
+   * inFakt, inFakt sends it to KSeF"), shown in the document card's bench variant.
+   * Provider wording is the plugin's own. Absent => the card shows no note.
+   */
+  documentRouteNote?: string;
+  /**
+   * What to say while a document waits on this provider when the provider, not an
+   * authority, is the one being waited for (eparagony.pl). Absent => the card
+   * says it is waiting for the authority.
+   */
+  documentWaitingNote?: string;
+  /**
+   * Shipping: the carrier's own facts on the order page's label card (#4326).
+   * Resolved via `usePlatform(connection.platformType)`.
+   *
+   * Content-only: the host owns the card, the heading, the "from {provider}"
+   * disclosure and the decision to render it at all; the plugin returns the
+   * facts (service, locker, COD, parcel as the carrier names them) and nothing
+   * that decides state. It never draws a print, void or replace control, and it
+   * never re-reads the shipment's status: the label's state is the shared
+   * resolver's answer, so a section that restated it could disagree with the
+   * card above it. Absent => the card shows only the neutral facts.
+   */
+  shipmentDetailsSection?: ComponentType<ShipmentDetailsSectionProps>;
+  /**
+   * Fiscalization: the integration's own facts on a registered receipt on the
+   * order page (#4330). Resolved via `usePlatform(connection.platformType)`.
+   *
+   * Content-only, on the same terms as `shipmentDetailsSection`: the host owns
+   * the card and the disclosure, rendered only for a REGISTERED receipt, and the
+   * plugin returns what the provider reports (device, mode, document ids).
+   * It states nothing about whether the buyer received the receipt: an
+   * artefact's disposition is a hint, not evidence. Absent => the neutral
+   * receipt facts stand alone. (The bench's receipt body is the separate
+   * `benchReceiptSection`.)
+   */
+  receiptDetailsSection?: ComponentType<ReceiptDetailsSectionProps>;
+  /**
    * Invoicing: render the platform-specific correction flow (#1240, Wave C).
    * Launched from "Issue correction" on an issued invoice; per-provider steps
    * by design. Resolved via `usePlatform(connection.platformType)`. Absent ⇒
    * the correction affordance is hidden for that provider.
    */
   invoiceCorrectionFlow?: ComponentType<InvoiceCorrectionFlowProps>;
+  /**
+   * Invoicing: per-issue options the operator states about one sale when
+   * issuing by hand (DEF-20). Resolved via `usePlatform(connection.platformType)`.
+   * Absent means the issue request carries no per-issue options.
+   */
+  invoiceIssueOptions?: ComponentType<InvoiceIssueOptionsProps>;
+  /**
+   * Pack bench: the body and actions of a registered fiscal receipt's card
+   * (#3647). Resolved via `usePlatform(document.platformType)`. Absent means the
+   * host's neutral default by artefact medium.
+   */
+  benchReceiptSection?: ComponentType<BenchReceiptSectionProps>;
 }
 
 /**
@@ -752,6 +1212,12 @@ export interface OpenLinkerPlugin {
   build?: BuildContribution;
   /** Platform-side contributions. Resolved at render time via context. */
   platform?: PlatformContribution;
+  /**
+   * The plugin's own translation namespace, from `definePluginMessages`
+   * (ADR-081). Referencing it here keeps the namespace registered at module
+   * load, before the host loads the operator's language.
+   */
+  messages?: { readonly namespace: string };
 }
 
 /**

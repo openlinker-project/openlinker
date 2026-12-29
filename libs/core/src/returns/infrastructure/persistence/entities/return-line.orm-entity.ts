@@ -80,6 +80,21 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'text', nullable: true })
   resolvedOrderLineId!: string | null;
 
+  /**
+   * Catalogue identity denormalized from the resolved order line at claim
+   * time (#3450) — `OrderItem.productId` / `OrderItem.variantId`. Written
+   * only alongside `resolvedOrderLineId` by `claimOrderLineResolution`, never
+   * independently, and never FK'd for the same reason `resolvedOrderLineId`
+   * is not: these are internal ids on `products`/`product_variants`, but the
+   * write is a by-value denormalization of an already-resolved fact rather
+   * than a relation this table owns.
+   */
+  @Column({ type: 'text', nullable: true })
+  resolvedProductId!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  resolvedVariantId!: string | null;
+
   /** Best-effort provenance, never authority. */
   @Column({ type: 'text', nullable: true })
   offerId!: string | null;
@@ -132,6 +147,42 @@ export class ReturnLineOrmEntity {
 
   @Column({ type: 'text', nullable: true })
   note!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  sourceReasonCode!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  sourceReasonLabel!: string | null;
+
+  /** #4624 E3: the latest condition grade recorded on a receipt. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  condition!: string | null;
+
+  /** #4624 E3: why units were parked without a disposition (repair / hold / send_back). */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  setAsideReason!: string | null;
+
+  /** #4624 E3: how many received units are parked. Never more than the undisposed units. */
+  @Column({ type: 'integer', default: 0 })
+  quantitySetAside!: number;
+
+  /**
+   * #4624 E3: units the operator found in the parcel beyond what the source
+   * announced (`advise_extra`). Kept apart so a source re-sync, which rewrites
+   * the announced count, adds them back instead of dropping them.
+   */
+  @Column({ type: 'integer', default: 0 })
+  quantityAdvisedExtra!: number;
+
+  /** #4624 E2: the marketplace's commission claim for this line, verbatim. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimId!: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimStatus!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  commissionClaimedAt!: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;

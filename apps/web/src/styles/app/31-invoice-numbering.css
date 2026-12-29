@@ -1,0 +1,960 @@
+/* ── Invoice numbering (#1527 / #1577) ─────────────────────────────────── */
+
+.numbering-status-warning {
+  color: var(--status-warning-fg);
+  font-weight: 500;
+}
+
+/* Actions-row status placeholder — a skeleton pill, never an empty tail */
+.numbering-status-skeleton {
+  display: inline-block;
+  width: 8rem;
+  height: 0.7em;
+  vertical-align: middle;
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+}
+
+/* Series tab */
+.numbering-series-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.numbering-series-tab__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.numbering-series-tab__toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.numbering-series-tab__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.numbering-series-tab__subtitle {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* Empty-state glyph */
+.numbering-empty-glyph {
+  margin: 0 auto var(--space-3);
+  width: 3.5rem;
+  height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: 50%;
+}
+
+/* Tables (series + audit) */
+.numbering-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+}
+
+.numbering-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.numbering-table thead th {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-muted);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.numbering-table tbody td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.numbering-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.numbering-table__pattern {
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.numbering-table__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.numbering-table__empty {
+  text-align: center;
+  padding: var(--space-5);
+}
+
+/* Document routing card */
+.numbering-routing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+}
+
+.numbering-routing__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.numbering-routing__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.numbering-routing__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.numbering-routing__row:first-child {
+  border-top: none;
+}
+
+.numbering-routing__label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.numbering-routing__code {
+  grid-row: span 2;
+  align-self: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.numbering-routing__name {
+  font-weight: 600;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Register/entity scope tag on a routing row */
+.numbering-routing__scope {
+  padding: 0 var(--space-1);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.numbering-routing__hint {
+  grid-column: 2;
+  font-size: 0.8125rem;
+}
+
+.numbering-routing__row .control--select {
+  max-width: 20rem;
+  flex: 0 1 20rem;
+}
+
+/* ── Routing axes: multi-axis table + add-route + resolution panel (#1694) ── */
+.numbering-routing__table-wrap {
+  overflow-x: auto;
+}
+
+.numbering-routing__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.numbering-routing__table thead th {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.numbering-routing__table tbody td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.numbering-routing__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.numbering-routing__table .control--select {
+  max-width: 22rem;
+}
+
+.numbering-routing__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.numbering-routing__add-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.numbering-routing__add-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+.numbering-routing__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.numbering-routing__field-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.numbering-routing__add-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Resolution-order panel: the most-specific-match-wins fallback visualization */
+.numbering-resolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.numbering-resolution__heading {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.numbering-resolution__inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+
+.numbering-resolution__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  counter-reset: resolution-step;
+}
+
+.numbering-resolution__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.numbering-resolution__step--winner {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+}
+
+.numbering-resolution__step--dropped {
+  opacity: 0.55;
+}
+
+.numbering-resolution__step-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 7rem;
+}
+
+.numbering-resolution__step-key {
+  flex: 1 1 auto;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.numbering-resolution__step-result {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.numbering-resolution__step--winner .numbering-resolution__step-result {
+  color: var(--status-success-fg);
+}
+
+.numbering-resolution__none {
+  margin: 0;
+}
+
+/* Number audit tab */
+.numbering-audit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.numbering-audit__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.numbering-audit__picker {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+
+.numbering-audit__gaps-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.numbering-audit__summary {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.numbering-audit__row--gap td {
+  background: var(--status-warning-soft);
+}
+
+.numbering-audit__note {
+  color: var(--text-primary);
+}
+
+/* ── Oświadczenie o pominięciu numeru — printable document (#1695) ──
+   The overlay chrome (portal + toolbar) is themed; the sheet is deliberately
+   theme-independent (paper) and always renders light — it is a print artifact.
+   Literal colours on the sheet are intentional, not token drift. */
+.oswiadczenie-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--overlay-scrim);
+}
+
+.oswiadczenie-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+  flex-wrap: wrap;
+}
+
+.oswiadczenie-toolbar__group {
+  display: inline-flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.oswiadczenie-scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  justify-content: center;
+}
+
+.oswiadczenie-sheet {
+  /* Paper sheet — fixed light presentation regardless of app theme. */
+  width: 100%;
+  max-width: 48rem;
+  min-height: calc(60 * var(--ui-vh));
+  padding: 3.5rem 3rem;
+  background: #ffffff;
+  color: #1a1a1a;
+  border-radius: var(--radius-inner);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.oswiadczenie-sheet__seller {
+  margin-bottom: 2.5rem;
+}
+
+.oswiadczenie-sheet__seller-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.oswiadczenie-sheet__seller-line {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.oswiadczenie-sheet__seller-missing {
+  margin: 0;
+  font-style: italic;
+  color: #6b6b6b;
+  font-size: 0.9375rem;
+}
+
+.oswiadczenie-sheet__place-date {
+  margin: 0 0 2.5rem;
+  text-align: right;
+}
+
+.oswiadczenie-sheet__title {
+  margin: 0 0 2rem;
+  text-align: center;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.oswiadczenie-sheet__body,
+.oswiadczenie-sheet__reason,
+.oswiadczenie-sheet__continuity {
+  margin: 0 0 1.5rem;
+  text-align: justify;
+}
+
+.oswiadczenie-sheet__reason-label {
+  font-weight: 700;
+}
+
+.oswiadczenie-sheet__series {
+  margin: 2rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d4d4d4;
+  border-radius: var(--radius-inner);
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.oswiadczenie-sheet__series div {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.oswiadczenie-sheet__series dt {
+  min-width: 9rem;
+  margin: 0;
+  color: #555555;
+}
+
+.oswiadczenie-sheet__series dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.oswiadczenie-sheet__mono {
+  font-family: 'Courier New', monospace;
+}
+
+.oswiadczenie-sheet__signature {
+  margin-top: 4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.oswiadczenie-sheet__signature-line {
+  display: block;
+  width: 16rem;
+  border-top: 1px solid #1a1a1a;
+}
+
+.oswiadczenie-sheet__signature-caption {
+  font-size: 0.8125rem;
+  color: #555555;
+}
+
+@media print {
+  /* Hide the whole app; print only the sheet. The portal is a direct body
+     child (createPortal → document.body), so #root is a sibling to hide. */
+  body > *:not(.oswiadczenie-portal) {
+    display: none !important;
+  }
+  .oswiadczenie-portal {
+    position: static;
+    background: none;
+  }
+  .oswiadczenie-toolbar {
+    display: none;
+  }
+  .oswiadczenie-scroll {
+    overflow: visible;
+    padding: 0;
+    display: block;
+  }
+  .oswiadczenie-sheet {
+    max-width: none;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    min-height: 0;
+  }
+}
+
+/* Editor: two-column form + preview */
+.numbering-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.numbering-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.numbering-editor__chips {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: calc(var(--space-2) * -1);
+}
+
+/* Plain insert-action chips (NOT toggle semantics) */
+.numbering-chip {
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.numbering-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.numbering-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.numbering-editor__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+.numbering-editor__actions {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+.numbering-preview__errors {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.numbering-editor__preview {
+  position: sticky;
+  top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The signature: live preview panel (the one bold surface) */
+.numbering-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-surface);
+}
+
+.numbering-preview__eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-primary);
+}
+
+.numbering-preview__caption-top {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.numbering-preview__number {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  word-break: break-all;
+}
+
+.numbering-preview__number--empty {
+  color: var(--text-muted);
+}
+
+.numbering-preview__token--seq {
+  color: var(--accent-primary);
+}
+
+.numbering-preview__token--date {
+  color: var(--text-secondary);
+}
+
+.numbering-preview__token--literal {
+  color: var(--text-primary);
+}
+
+.numbering-preview__caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Rendered-length meter vs the FA(3) P_2 limit */
+.numbering-preview__meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.numbering-preview__meter-track {
+  height: 4px;
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+
+.numbering-preview__meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-primary);
+}
+
+.numbering-preview__meter--over .numbering-preview__meter-fill {
+  background: var(--status-error-fg);
+}
+
+.numbering-preview__meter-caption {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.numbering-preview__meter--over .numbering-preview__meter-caption {
+  color: var(--status-error-fg);
+}
+
+.numbering-preview__then {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.numbering-preview__then-label {
+  margin: 0;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.numbering-preview__then-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.numbering-preview__legend {
+  margin: var(--space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border-top: 1px solid var(--accent-primary-border);
+  padding-top: var(--space-3);
+}
+
+.numbering-preview__legend-row {
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.numbering-preview__legend-row dt {
+  min-width: 4rem;
+  color: var(--text-primary);
+}
+
+.numbering-preview__legend-row dd {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .numbering-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Live preview sits above the form (and its actions) so it stays visible
+     while typing on a narrow viewport. */
+  .numbering-editor__preview {
+    position: static;
+    order: -1;
+  }
+}
+
+/* ── Products cockpit (#1720) ─────────────────────────────────────── */
+/* Two-line table cells (product identity / source / stock). */
+/* `min-width: 0` + a child cap so the fold's ellipsis can fire: the two prior
+   children were bounded in practice (the name has its own ellipsis, the SKU line
+   is `nowrap` inside `.mono-text`'s 20ch cap), but #2094's fold added the first
+   genuinely unbounded operator-authored string to this stack — and it sits in a
+   `stickyLeftColumns` pane whose width is not recoverable by scrolling. */
+.products-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.products-cell-stack > * {
+  max-width: 100%;
+}
+.products-cell-stack--end { align-items: flex-end; min-width: 8rem; }
+/* Money-column date sub-lines: smaller and never wrapped - "upd. Jul 16,
+   2026" breaking onto two lines left-hung a stray "2026" (#1720 review). */
+.products-cell-sub--date { font-size: 0.6875rem; white-space: nowrap; }
+/* `nowrap` because the labelled SKU line is now two inline boxes ("SKU: " + a
+   mono value) where it used to be one `.mono-text`, which carried its own nowrap.
+   Without it the value can drop to its own line under width pressure and silently
+   make the identity cell three lines — and #2094 folds the connection into this
+   same stack as a third line. */
+.products-cell-sub { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.products-stock-value { font-weight: 600; }
+
+/* Merged Price / Updated / Created header (#1720) - one column, three
+   independent per-label sort buttons, mirrors the orders cockpit's stacked
+   Total/Payment/Created sortstack so money-ish facts read as one group
+   instead of three separate columns competing for width. */
+.sortstack {
+  /* `width: 100%` + `display: flex` (not inline-flex) makes this fill the
+     entire <th> regardless of the cell's own text-align, so `align-items:
+     flex-end` reliably pins the buttons to the right edge - relying on the
+     th's text-align alone put the stack dead center (#1720 review). */
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.sortbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  /* Stable width so the column doesn't visibly resize as different sorts
+     bring different-width row content into view (#1720 review). */
+  min-width: 8rem;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sortbtn:hover { color: var(--text-secondary); }
+.sortbtn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.sortbtn--active { color: var(--text-secondary); }
+.sortbtn__ind { color: var(--text-disabled); font-size: 0.625rem; }
+.sortbtn--active .sortbtn__ind { color: var(--accent-primary); }
+/* Left-aligned stacks (#4027): Product + SKU, Stock. */
+.sortstack--left { align-items: flex-start; }
+.sortstack--left .sortbtn { justify-content: flex-start; min-width: 0; }
+
+/* Per-row "+ Create offers" mini-CTA in the Listings column. */
+/* Re-skinned as a filled mono-caps pill (the mockup's `.row-cta`) instead of
+   the shared Button component's ghost/ghost-sm look - a plain-text CTA read
+   as inert next to the coverage pills it sits below. */
+.products-row-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-soft-strong);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+.products-row-cta:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-soft-strong);
+}
+
+/* Listings coverage pills - one per active OfferCreator connection. Reuses
+   the channel-pill silhouette (mono pill + platform-colored dot) with a
+   status-toned surface for full / partial / none coverage. */
+.coverage-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.coverage-pill {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.coverage-pill::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.coverage-pill[data-channel='allegro']::before    { background: var(--channel-allegro); }
+.coverage-pill[data-channel='prestashop']::before { background: var(--channel-prestashop); }
+.coverage-pill[data-channel='amazon']::before     { background: var(--channel-amazon); }
+.coverage-pill[data-channel='shopify']::before    { background: var(--channel-shopify); }
+.coverage-pill--full {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+.coverage-pill--partial {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+.coverage-pill--none { color: var(--text-muted); }
+.coverage-pill__count { font-weight: 600; }
+
+/* Expandable drawer body: variant stock table + links strip. Link chips
+   mirror the orders-drawer `.ext-link` silhouette (bordered pill, leading
+   dot, trailing arrow) - the internal links get the accent-outlined
+   treatment, same as "Open order" on the orders cockpit. */

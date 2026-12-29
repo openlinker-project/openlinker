@@ -4,7 +4,7 @@
  * @module apps/web/src/features/listings/components
  */
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
@@ -12,7 +12,18 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import { EditOfferDrawer } from './edit-offer-drawer';
+import { ApiError } from '../../../shared/api/api-error';
+import { getMessages } from '../../../shared/i18n';
 import type { OfferMapping } from '../api/listings.types';
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const mockMapping: OfferMapping = {
   id: 'row-1',
@@ -133,7 +144,9 @@ describe('EditOfferDrawer', () => {
 
   it('should show inline error and not close drawer on API failure', async () => {
     const onClose = vi.fn();
-    const updateOfferFields = vi.fn().mockRejectedValue(new Error('Allegro API error'));
+    const updateOfferFields = vi.fn().mockRejectedValue(
+      new ApiError('Allegro API error', 404, { code: 'MARKETPLACE_OFFER_NOT_FOUND' }),
+    );
     const mockApi = createMockApiClient({ listings: { updateOfferFields } });
     renderWithProviders(
       <EditOfferDrawer isOpen={true} onClose={onClose} mapping={mockMapping} />,
@@ -145,6 +158,7 @@ describe('EditOfferDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
 
     expect(await screen.findByText(/update failed/i)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').codes.MARKETPLACE_OFFER_NOT_FOUND)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -235,6 +249,19 @@ describe('EditOfferDrawer', () => {
   });
 
   describe('AI suggest (#485)', () => {
+    it('should not show the Suggest button while the AI UI is withheld (#4549)', async () => {
+      vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+      renderDrawer(true, {}, undefined, { ...mockMapping, linkedProductId: 'ol_product_xyz789' });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('button', { name: /suggest with ai/i })).not.toBeInTheDocument();
+    });
+
+    it('should not show the link-a-variant hint while the AI UI is withheld (#4549)', () => {
+      vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+      renderDrawer(true, {}, undefined, { ...mockMapping, linkedProductId: null });
+      expect(screen.queryByText(/link this offer to a product variant/i)).not.toBeInTheDocument();
+    });
+
     it('should render the Suggest button when linkedProductId and platformType resolve to a channel', async () => {
       const mappingWithLink: OfferMapping = {
         ...mockMapping,

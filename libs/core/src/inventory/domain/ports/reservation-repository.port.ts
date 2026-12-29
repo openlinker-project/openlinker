@@ -33,6 +33,7 @@
  */
 import type { Reservation } from '../entities/reservation.entity';
 import type {
+  HeldReservationForVariant,
   ExtendReservationExpiryInput,
   ReleaseReservationInput,
   ReservationClaimInput,
@@ -150,8 +151,29 @@ export interface ReservationRepositoryPort {
    *
    * `releaseHeld` is keyed, so cancelling an order (#2346/#2347) and the expiry
    * sweep (#2349) both have to discover the keys before they can release them.
+   *
+   * `orderLineIds` narrows the read in SQL (#3491 review): omitted means every
+   * held line, an explicit empty array means none.
    */
-  listHeldByOrderRecordId(orderRecordId: string): Promise<readonly Reservation[]>;
+  listHeldByOrderRecordId(
+    orderRecordId: string,
+    orderLineIds?: readonly string[]
+  ): Promise<readonly Reservation[]>;
+
+  /**
+   * The newest live `held` rows per variant (#3621), at most `perVariantLimit`
+   * each, newest first - the stock view's "who is this promised to" read.
+   *
+   * Joined to the position, so each row carries the VARIANT it sits on, and
+   * stale positions are excluded exactly as the ATP ledger sum excludes them
+   * (a hold on a staled position is not part of any total shown). One
+   * parameterised statement for the whole batch. Empty `variantIds` returns
+   * `[]` without a storage round trip.
+   */
+  listHeldByVariantIds(
+    variantIds: readonly string[],
+    perVariantLimit: number
+  ): Promise<readonly HeldReservationForVariant[]>;
 
   /**
    * EVERY row for one order, whatever its status — the terminal ones included.
@@ -173,4 +195,19 @@ export interface ReservationRepositoryPort {
    * order. Do not use it to size a claim.
    */
   listByOrderRecordId(orderRecordId: string): Promise<readonly Reservation[]>;
+
+  /**
+   * Re-stamp an order's HELD `diagnostic` reservations as `published` (#4463)
+   * and return how many rows changed.
+   *
+   * The ONE place `atpEffect` moves after insert, and only in this direction.
+   * The stamp records who executes the order: `diagnostic` means the marketplace
+   * or another system ships it, `published` means OpenLinker does. When an
+   * operator sends an already-ingested order to packing, OpenLinker becomes the
+   * executor, so the holds recorded at ingestion under the old answer would
+   * otherwise keep promising nothing for an order OpenLinker is now packing.
+   * A single conditional UPDATE: terminal rows and rows already `published` are
+   * untouched, and a repeat changes nothing.
+   */
+  promoteHeldToPublished(orderRecordId: string): Promise<number>;
 }

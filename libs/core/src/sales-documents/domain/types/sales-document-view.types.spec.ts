@@ -62,7 +62,7 @@ describe('SalesDocumentView', () => {
         failureCode: null,
         failureReason: null,
         regulatoryStatus: 'rejected',
-        clearanceReference: 'KSEF-REF-1',
+        clearanceReference: 'CLEARANCE-REF-1',
         identity,
       };
 
@@ -84,7 +84,8 @@ describe('SalesDocumentView', () => {
         failureMode: null,
         failureReason: null,
         artefactCount: 0,
-        identity: { ...identity, recordId: 'fis-1', providerType: 'eparagony' },
+        artefacts: [],
+        identity: { ...identity, recordId: 'fis-1', providerType: 'fiscal-provider' },
       };
 
       // The compiler does the work here: a receipt cannot carry an authority
@@ -111,7 +112,7 @@ describe('SalesDocumentView', () => {
           failureCode: null,
           failureReason: null,
           regulatoryStatus: 'cleared',
-          clearanceReference: 'KSEF-REF-2',
+          clearanceReference: 'CLEARANCE-REF-2',
           identity,
         },
         {
@@ -120,6 +121,7 @@ describe('SalesDocumentView', () => {
           failureMode: null,
           failureReason: null,
           artefactCount: 0,
+          artefacts: null,
           identity: { ...identity, recordId: 'fis-2', completedAt: null },
         },
       ];
@@ -141,7 +143,10 @@ describe('SalesDocumentView', () => {
         blockReason: 'unresolved-routing',
         unresolvedReason: 'no-configuration-for-country',
         blockDetail: null,
+        blockParams: null,
         otherRecords: [],
+        matchedRule: null,
+        afterIssueAttention: null,
       };
 
       expect(view.documentKind).toBeNull();
@@ -157,7 +162,10 @@ describe('SalesDocumentView', () => {
         blockReason: 'trigger-model-manual',
         unresolvedReason: null,
         blockDetail: null,
+        blockParams: null,
         otherRecords: [],
+        matchedRule: null,
+        afterIssueAttention: null,
       };
 
       expect(view.documentKind).toBe('fiscal-receipt');
@@ -183,6 +191,7 @@ describe('SalesDocumentView', () => {
         blockReason: null,
         unresolvedReason: null,
         blockDetail: null,
+        blockParams: null,
         otherRecords: [
           {
             recordId: 'inv-2',
@@ -191,6 +200,8 @@ describe('SalesDocumentView', () => {
             blocksFurtherIssuance: false,
           },
         ],
+        matchedRule: null,
+        afterIssueAttention: null,
       };
 
       expect(view.otherRecords).toHaveLength(1);

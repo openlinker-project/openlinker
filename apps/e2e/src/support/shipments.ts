@@ -425,6 +425,8 @@ export async function ensureCarrierRouting(
   sourceConnectionId: string,
   deliveryMethodId: string,
   carrierConnectionId: string,
+  providerServiceId: string | null = null,
+  processorKind: 'ol_managed_carrier' | 'source_brokered' = 'ol_managed_carrier',
 ): Promise<void> {
   // Let a failed read THROW. `PUT /connections/:id/routing-rules` is a full
   // replace, and this read is the only source of the rules being preserved, so
@@ -450,8 +452,9 @@ export async function ensureCarrierRouting(
   const alreadyRouted = existing.some(
     (r) =>
       r.sourceDeliveryMethodId === deliveryMethodId &&
-      r.processorKind === 'ol_managed_carrier' &&
-      r.processorConnectionId === carrierConnectionId,
+      r.processorKind === processorKind &&
+      r.processorConnectionId === carrierConnectionId &&
+      (r.providerServiceId ?? null) === providerServiceId,
   );
   if (alreadyRouted) {
     return;
@@ -465,8 +468,14 @@ export async function ensureCarrierRouting(
         sourceDeliveryMethodId: r.sourceDeliveryMethodId,
         processorKind: r.processorKind,
         processorConnectionId: r.processorConnectionId,
+        providerServiceId: r.providerServiceId ?? null,
       })),
-    { sourceDeliveryMethodId: deliveryMethodId, processorKind: 'ol_managed_carrier', processorConnectionId: carrierConnectionId },
+    {
+      sourceDeliveryMethodId: deliveryMethodId,
+      processorKind,
+      processorConnectionId: carrierConnectionId,
+      providerServiceId,
+    },
   ];
   await api.routingRules.replace(sourceConnectionId, items);
 }
@@ -542,12 +551,32 @@ export function resolveOrderDeliveryMethodId(order: OrderRecord): string {
 }
 
 /** Recipient payload for a pickup-point (locker) dispatch, derived from the order. */
+/**
+ * The order's buyer email, or a synthetic one when it carries nothing usable.
+ *
+ * `?? fallback` was not enough and the difference is not theoretical: 27 orders
+ * on the demo database carry `customerEmail` as an EMPTY STRING rather than
+ * null, so the nullish fallback passed `''` straight through and InPost's own
+ * DTO refused the dispatch with `recipient.email must be an email` - an HTTP
+ * 400 that reads like a product defect and is a fixture one.
+ *
+ * An empty value is also the shape a `OL_STORE_PII=false` deployment produces
+ * by design, so "absent" and "present but unusable" are one case here, not two.
+ * The `@` test is deliberately loose - this only has to decide whether to use
+ * the order's value or a known-good synthetic one, never to validate an
+ * address.
+ */
+function recipientEmail(customerEmail: string | null | undefined): string {
+  const trimmed = customerEmail?.trim() ?? '';
+  return trimmed.includes('@') ? trimmed : 'e2e-shipping@example.test';
+}
+
 export function buildPickupRecipient(order: OrderRecord): Record<string, unknown> {
   const snapshot = readShippingOrderSnapshot(order);
   return {
     firstName: snapshot.shippingAddress?.firstName ?? 'Jan',
     lastName: snapshot.shippingAddress?.lastName ?? 'Testowy',
-    email: snapshot.customerEmail ?? 'e2e-shipping@example.test',
+    email: recipientEmail(snapshot.customerEmail),
     // Synthesized REST-source test orders don't carry a phone number;
     // InPost requires a non-empty one regardless of delivery mode — same
     // fallback as `buildCourierRecipient` below.
@@ -579,7 +608,7 @@ export function buildCourierRecipient(order: OrderRecord): Record<string, unknow
   return {
     firstName: snapshot.shippingAddress?.firstName ?? 'Jan',
     lastName: snapshot.shippingAddress?.lastName ?? 'Testowy',
-    email: snapshot.customerEmail ?? 'e2e-shipping@example.test',
+    email: recipientEmail(snapshot.customerEmail),
     phone: snapshot.shippingAddress?.phone ?? '500100200',
     address: SYNTHETIC_COURIER_ADDRESS,
   };

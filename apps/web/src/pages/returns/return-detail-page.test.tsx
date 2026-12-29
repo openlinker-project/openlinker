@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, type RenderResult } from '@testing-library/react';
+import { cleanup, screen, waitFor, within, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -7,15 +7,20 @@ import {
   createMockApiClient,
   renderWithProviders,
 } from '../../test/test-utils';
+import { getMessages } from '../../shared/i18n';
 import { ApiError } from '../../shared/api/api-error';
 import {
-  RETURN_ORPHAN_BANNER_COPY,
   ReturnDetailUnreadableError,
   type ReturnDetail,
   type ReturnLine,
 } from '../../features/returns';
 import { ReturnDetailPage } from './return-detail-page';
 import type { Connection } from '../../features/connections/api/connections.types';
+
+const RETURNS_COPY = getMessages('returns');
+const MATCH_RETURN_DIALOG_COPY = RETURNS_COPY.matchReturnDialog;
+const RETURN_ACTIVITY_COPY = RETURNS_COPY.activity;
+const RETURN_ORPHAN_BANNER_COPY = RETURNS_COPY.detail.orphanBanner;
 
 const RETURN_ID = 'ol_return_aaaaaaaa1111';
 
@@ -81,21 +86,25 @@ function makeDetail(overrides: Partial<ReturnDetail> = {}): ReturnDetail {
     authorizedAt: null,
     declinedAt: null,
     closedAt: null,
+    sourceCancelledAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     lines: [makeLine()],
     droppedLineCount: 0,
     declineAvailability: { supported: true, reason: null },
+    authorizeAvailability: { supported: false, reason: 'source-declares-no-authorize' },
     restockBlocked: null,
     restockBlocks: [],
     restockAttestations: [],
     refunds: [],
     orderCurrency: 'PLN',
-    restockTarget: {
-      status: 'resolved',
-      connectionId: 'conn_master',
-      connectionName: 'Warehouse PrestaShop',
-      candidateCount: null,
+    restockTargets: {
+      ol_line_1: {
+        status: 'resolved',
+        connectionId: 'conn_master',
+        connectionName: 'Warehouse PrestaShop',
+        candidateCount: null,
+      },
     },
     ...overrides,
   };
@@ -109,7 +118,11 @@ interface SetupOptions {
   receiveLine?: Mock;
   disposeLine?: Mock;
   getCorrectionProposal?: Mock;
+  listReturnEventsForReturn?: Mock;
+  authorizeFn?: Mock;
   authenticated?: boolean;
+  /** Open "Szczegóły i historia" (default), where the older panels live (#4624). */
+  details?: boolean;
 }
 
 interface SetupResult extends RenderResult {
@@ -136,11 +149,14 @@ function setup(options: SetupOptions = {}): SetupResult {
     returns: {
       get: getFn,
       decline: declineFn,
+      authorize: options.authorizeFn ?? vi.fn().mockResolvedValue({ outcome: 'authorized' }),
       receiveLine,
       disposeLine,
       getCorrectionProposal:
         options.getCorrectionProposal ??
         vi.fn().mockResolvedValue({ outcome: 'no-invoice', proposal: null }),
+      listReturnEventsForReturn:
+        options.listReturnEventsForReturn ?? vi.fn().mockResolvedValue([]),
     },
     connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
   });
@@ -151,7 +167,7 @@ function setup(options: SetupOptions = {}): SetupResult {
     </Routes>,
     {
       apiClient,
-      route: `/returns/${RETURN_ID}`,
+      route: `/returns/${RETURN_ID}${options.details === false ? '' : '?details=1'}`,
       ...(options.authenticated === false
         ? {}
         : { sessionAdapter: createAuthenticatedSessionAdapter() }),
@@ -186,14 +202,15 @@ describe('ReturnDetailPage', () => {
     it('should state that a line could not be matched rather than rendering a blank', async () => {
       setup();
 
-      expect(await screen.findByText('Could not be matched to a line')).toBeInTheDocument();
+      expect(await screen.findByText('Not matched to an order line')).toBeInTheDocument();
     });
 
-    it('should render the resolved order line when the channel matched it', async () => {
+    it('should keep a matched order line quiet, never printing its internal id', async () => {
       setup({ detail: makeDetail({ lines: [makeLine({ resolvedOrderLineId: 'line-7' })] }) });
 
-      expect(await screen.findByText('line-7')).toBeInTheDocument();
-      expect(screen.queryByText('Could not be matched to a line')).not.toBeInTheDocument();
+      expect((await screen.findAllByText('Blue shirt')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('line-7')).not.toBeInTheDocument();
+      expect(screen.queryByText('Not matched to an order line')).not.toBeInTheDocument();
     });
 
     it('should report lines this build could not read', async () => {
@@ -219,6 +236,35 @@ describe('ReturnDetailPage', () => {
       ).toBeInTheDocument();
       // Visible AND disabled — a missing button is indistinguishable from a bug.
       expect(screen.getByRole('button', { name: 'Decline return' })).toBeDisabled();
+    });
+
+    it('should open the match dialog from the orphan banner (#3078/#3085)', async () => {
+      setup({
+        detail: makeDetail({ bucket: 'orphan', internalOrderId: null }),
+        details: false,
+      });
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: RETURN_ORPHAN_BANNER_COPY.matchAction }),
+      );
+
+      expect(await screen.findByText(MATCH_RETURN_DIALOG_COPY.title)).toBeInTheDocument();
+    });
+
+    it('should hide the match action entirely for a session with no write access (tech-lead review on #3285)', async () => {
+      // The same `orders:write` permission `POST /returns/:returnId/match-order`
+      // enforces server-side — pins the gate the way `return-decline-action.tsx`'s
+      // own "hide the action entirely for a session with no write access" test
+      // does, so a future refactor that drops `writeAccess.visible ?` stays red.
+      setup({
+        detail: makeDetail({ bucket: 'orphan', internalOrderId: null }),
+        authenticated: false,
+      });
+
+      await screen.findByText(RETURN_ORPHAN_BANNER_COPY.title);
+      expect(
+        screen.queryByRole('button', { name: RETURN_ORPHAN_BANNER_COPY.matchAction }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -275,8 +321,8 @@ describe('ReturnDetailPage', () => {
       // Nothing is sent by opening the dialog — the confirm is the action.
       expect(declineFn).not.toHaveBeenCalled();
 
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      const send = screen.getByRole('button', { name: 'Send decline' });
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      const send = screen.getByRole('button', { name: 'Refuse refund' });
       await user.click(send);
       await user.click(send);
 
@@ -289,16 +335,31 @@ describe('ReturnDetailPage', () => {
       });
     });
 
-    it('should refuse to submit without a rejection code', async () => {
+    it('should refuse to submit without a justification (#4624)', async () => {
       const user = userEvent.setup();
       const declineFn = vi.fn();
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(declineFn).not.toHaveBeenCalled();
-      expect(screen.getByText('Enter the channel’s rejection code.')).toBeInTheDocument();
+      expect(screen.getByText('Tell the buyer why you refuse.')).toBeInTheDocument();
+    });
+
+    it('should send the chosen reason, never a channel code (#4624)', async () => {
+      const user = userEvent.setup();
+      const declineFn = vi.fn().mockResolvedValue({ outcome: 'decline-sent', changeId: 'c', declinedAt: null, refusalReason: null });
+      setup({ declineFn });
+
+      await user.click(await screen.findByRole('button', { name: 'Decline return' }));
+      await user.click(screen.getByLabelText('Return period has ended'));
+      await user.type(screen.getByLabelText('Justification'), 'Sent after 30 days');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
+
+      await waitFor(() => {
+        expect(declineFn).toHaveBeenCalledWith(RETURN_ID, { reason: 'late', comment: 'Sent after 30 days' });
+      });
     });
 
     it('should never display a decline-sent outcome as declined', async () => {
@@ -313,8 +374,8 @@ describe('ReturnDetailPage', () => {
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(await screen.findByText('Decline sent')).toBeInTheDocument();
       expect(
@@ -336,8 +397,8 @@ describe('ReturnDetailPage', () => {
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       expect(await screen.findByText('The channel refused the request')).toBeInTheDocument();
       expect(screen.getByText('Rejection window has closed')).toBeInTheDocument();
@@ -347,19 +408,68 @@ describe('ReturnDetailPage', () => {
       const user = userEvent.setup();
       const declineFn = vi
         .fn()
-        .mockRejectedValue(new ApiError('not attributed', 409, { trigger: 'decline' }));
+        .mockRejectedValue(
+          new ApiError('not attributed', 409, {
+            code: 'RETURN_NOT_ATTRIBUTED',
+            params: { trigger: 'decline' },
+          })
+        );
 
       setup({ declineFn });
 
       await user.click(await screen.findByRole('button', { name: 'Decline return' }));
-      await user.type(screen.getByLabelText('Channel rejection code'), 'REFUND_REJECTED');
-      await user.click(screen.getByRole('button', { name: 'Send decline' }));
+      await user.type(screen.getByLabelText('Justification'), 'Worn collar');
+      await user.click(screen.getByRole('button', { name: 'Refuse refund' }));
 
       await waitFor(() => {
-        expect(screen.getByText(/Blocked action: decline/)).toBeInTheDocument();
+        expect(screen.getByText(getMessages('errors').codes.RETURN_NOT_ATTRIBUTED)).toBeInTheDocument();
       });
-      // The dialog stays open so the operator keeps the code they typed.
-      expect(screen.getByLabelText('Channel rejection code')).toBeInTheDocument();
+      // The dialog stays open so the operator keeps what they typed.
+      expect(screen.getByLabelText('Justification')).toHaveValue('Worn collar');
+    });
+
+    it('should offer Accept on a channel request the channel can approve, naming the channel (#4624)', async () => {
+      const user = userEvent.setup();
+      const authorizeFn = vi.fn().mockResolvedValue({ outcome: 'authorized' });
+      setup({
+        authorizeFn,
+        detail: makeDetail({ authorizeAvailability: { supported: true, reason: null } }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Accept' }));
+      expect(
+        screen.getByText('Allegro Main gets the acceptance and e-mails the buyer the return instructions.')
+      ).toBeInTheDocument();
+      await user.click(within(screen.getAllByRole('dialog').at(-1) as HTMLElement).getByRole('button', { name: 'Accept' }));
+      await waitFor(() => {
+        expect(authorizeFn).toHaveBeenCalledWith(RETURN_ID);
+      });
+    });
+
+    it('should show the channel answer when it refuses the acceptance (#4624)', async () => {
+      const user = userEvent.setup();
+      const authorizeFn = vi.fn().mockRejectedValue(
+        new ApiError('refused', 409, {
+          code: 'RETURN_AUTHORIZE_REFUSED',
+          reason: 'source-refused',
+          providerMessage: 'Return is not in a requested state',
+        })
+      );
+      setup({
+        authorizeFn,
+        detail: makeDetail({ authorizeAvailability: { supported: true, reason: null } }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Accept' }));
+      await user.click(within(screen.getAllByRole('dialog').at(-1) as HTMLElement).getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByText('Return is not in a requested state')).toBeInTheDocument();
+    });
+
+    it('should not offer Accept where the channel takes no approval', async () => {
+      setup();
+
+      await screen.findByRole('button', { name: 'Decline return' });
+      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     });
 
     it('should explain an unsupported source instead of offering the action', async () => {
@@ -370,7 +480,7 @@ describe('ReturnDetailPage', () => {
       });
 
       expect(
-        await screen.findByText(/publishes no way to decline a return/),
+        await screen.findByText(/takes no refusal over its API/),
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Decline return' })).toBeDisabled();
     });
@@ -382,7 +492,7 @@ describe('ReturnDetailPage', () => {
         }),
       });
 
-      expect(await screen.findByText(/no reference at the channel/)).toBeInTheDocument();
+      expect(await screen.findByText(/does not know about it/)).toBeInTheDocument();
     });
 
     it('should hold the action back when the reason is one this build does not recognise', async () => {
@@ -393,7 +503,7 @@ describe('ReturnDetailPage', () => {
       });
 
       expect(
-        await screen.findByText(/could not establish whether this channel accepts a decline/),
+        await screen.findByText(/unclear whether this channel accepts a refusal/),
       ).toBeInTheDocument();
     });
 
@@ -425,7 +535,7 @@ describe('ReturnDetailPage', () => {
         }),
       });
 
-      expect(await screen.findByText('25.00 PLN')).toBeInTheDocument();
+      expect((await screen.findAllByText(/25[.,]00/)).length).toBeGreaterThan(0);
       // The honesty device: OpenLinker ships no refund write.
       expect(
         screen.getByText(/OpenLinker did not move the money/),
@@ -462,6 +572,25 @@ describe('ReturnDetailPage', () => {
 
       expect(await screen.findByText('What came back')).toBeInTheDocument();
       expect(getCorrectionProposal).not.toHaveBeenCalled();
+    });
+
+    it('should keep the correction section in place for an orphan (#3094) — a fixed message, not a dead anchor', async () => {
+      setup({ detail: makeDetail({ bucket: 'orphan', internalOrderId: null }) });
+
+      expect(
+        await screen.findByText(
+          'No credit note is prepared for an unmatched return. Match it to an order first.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('should mount the correction section for a non-orphan return, reachable via #correction (#3094)', async () => {
+      setup({
+        getCorrectionProposal: vi.fn().mockResolvedValue({ outcome: 'no-invoice', proposal: null }),
+      });
+
+      const heading = await screen.findByText('Corrective invoice');
+      expect(heading.closest('section')).toHaveAttribute('id', 'correction');
     });
   });
 
@@ -607,6 +736,103 @@ describe('ReturnDetailPage', () => {
       expect(
         screen.queryByRole('button', { name: 'Receive all as advised' }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  /**
+   * #2646 — the activity timeline. These assert MOUNTING (docs/lessons.md
+   * § "is this MOUNTED?"): a component test renders the component itself and
+   * can only prove a counterfactual. They are the reason the panel is reachable
+   * at all.
+   */
+  describe('the activity timeline (#2646)', () => {
+    it('should render the activity panel on the page, keyed on the RETURN', async () => {
+      const listReturnEventsForReturn = vi.fn().mockResolvedValue([
+        {
+          id: 'ev-1',
+          source: 'custody_act',
+          kind: 'receive',
+          occurredAt: '2026-01-02T10:00:00.000Z',
+          returnId: RETURN_ID,
+          externalReturnId: 'RET-1',
+          returnOrigin: 'source_ingested',
+          sourceConnectionName: 'Allegro Main',
+          actorUserId: null,
+          quantity: 2,
+          restockState: null,
+          disposition: null,
+          refundExecutedBy: null,
+          amount: null,
+          currency: null,
+        },
+      ]);
+
+      setup({ listReturnEventsForReturn });
+
+      expect(await screen.findByText('Return received')).toBeInTheDocument();
+      expect(listReturnEventsForReturn).toHaveBeenCalledWith(RETURN_ID);
+    });
+
+    it('should render the timeline for an ORPHAN return, which has no order', async () => {
+      // The whole reason this read is keyed on the return: an orphan has no
+      // `internalOrderId`, so the order-scoped read could never serve it.
+      const listReturnEventsForReturn = vi.fn().mockResolvedValue([
+        {
+          id: `${RETURN_ID}:matched`,
+          source: 'record_status',
+          kind: 'matched',
+          occurredAt: '2026-01-03T10:00:00.000Z',
+          returnId: RETURN_ID,
+          externalReturnId: 'RET-1',
+          returnOrigin: 'source_ingested',
+          sourceConnectionName: 'Allegro Main',
+          actorUserId: 'user-other',
+          quantity: null,
+          restockState: null,
+          disposition: null,
+          refundExecutedBy: null,
+          amount: null,
+          currency: null,
+        },
+      ]);
+
+      setup({
+        detail: makeDetail({ internalOrderId: null, bucket: 'orphan' }),
+        listReturnEventsForReturn,
+      });
+
+      // #2372's AC2: the orphan-match entry renders.
+      expect(await screen.findByText('Matched to an order')).toBeInTheDocument();
+      expect(listReturnEventsForReturn).toHaveBeenCalledWith(RETURN_ID);
+    });
+
+    it('should render a FAILED read as a failure, never as an empty history', async () => {
+      setup({
+        listReturnEventsForReturn: vi.fn().mockRejectedValue(new Error('unreadable')),
+      });
+
+      expect(await screen.findByText(RETURN_ACTIVITY_COPY.errorTitle)).toBeInTheDocument();
+      expect(screen.queryByText(RETURN_ACTIVITY_COPY.emptyTitle)).not.toBeInTheDocument();
+    });
+
+    it('should state a 403 as a permission fact, not as a fault', async () => {
+      // Reachable by design: the entries carry refund money, so the read is
+      // narrowed to the roles that own it.
+      setup({
+        listReturnEventsForReturn: vi
+          .fn()
+          .mockRejectedValue(new ApiError('Forbidden', 403, {})),
+      });
+
+      expect(await screen.findByText(RETURN_ACTIVITY_COPY.forbiddenTitle)).toBeInTheDocument();
+      expect(screen.queryByText(RETURN_ACTIVITY_COPY.errorTitle)).not.toBeInTheDocument();
+    });
+
+    it('should render a confirmed-empty history distinctly', async () => {
+      setup({ listReturnEventsForReturn: vi.fn().mockResolvedValue([]) });
+
+      expect(await screen.findByText(RETURN_ACTIVITY_COPY.emptyTitle)).toBeInTheDocument();
+      expect(screen.queryByText(RETURN_ACTIVITY_COPY.errorTitle)).not.toBeInTheDocument();
     });
   });
 });

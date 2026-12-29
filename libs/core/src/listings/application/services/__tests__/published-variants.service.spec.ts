@@ -14,9 +14,13 @@ describe('PublishedVariantsService', () => {
     offerRepo = {
       findById: jest.fn(),
       findMany: jest.fn(),
+      findManyRows: jest.fn(),
+      countMany: jest.fn(),
       findMappingPage: jest.fn(),
       countByLifecycle: jest.fn(),
+      countAttention: jest.fn(),
       countByConnectionAndVariants: jest.fn(),
+      findDeadFailedCreationOfferIds: jest.fn(),
       countListedVariantsByProducts: jest.fn(),
       findStaleMappedVariants: jest.fn(),
       findRecentlyListedVariantIds: jest.fn(),
@@ -25,6 +29,7 @@ describe('PublishedVariantsService', () => {
       countByConnectionAndVariants: jest.fn(),
       countListedVariantsByProducts: jest.fn(),
       findRecentlyListedVariantIds: jest.fn(),
+      findStaleMappedProductIds: jest.fn(),
     };
     service = new PublishedVariantsService(offerRepo, shopRepo);
   });
@@ -61,7 +66,7 @@ describe('PublishedVariantsService', () => {
       new Map([
         ['v1', 1],
         ['v3', 1],
-      ]),
+      ])
     );
 
     const result = await service.getPublishedVariantIds('conn-1', ['v1', 'v2', 'v3']);
@@ -83,7 +88,7 @@ describe('PublishedVariantsService', () => {
     const tooMany = Array.from({ length: 1001 }, (_, i) => `v${String(i)}`);
 
     await expect(service.getPublishedVariantIds('conn-1', tooMany)).rejects.toThrow(
-      /at most 1000 variantIds/,
+      /at most 1000 variantIds/
     );
   });
 });

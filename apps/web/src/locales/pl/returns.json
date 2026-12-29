@@ -1,0 +1,1201 @@
+{
+  "activity": {
+    "ariaLabel": "Oś czasu aktywności zwrotu",
+    "emptyMessage": "Przyjęcie, rozdysponowanie, odrzucenie i zwrot pieniędzy za ten zwrot pojawią się tutaj.",
+    "emptyTitle": "Nic jeszcze nie zapisano",
+    "errorMessage": "Przy tym zwrocie mogło się coś wydarzyć - OpenLinker nie mógł teraz tego odczytać.",
+    "errorTitle": "Nie udało się wczytać aktywności",
+    "forbiddenMessage": "Ta historia zawiera kwoty zwrotów pieniędzy, więc jest dostępna tylko dla kont obsługujących płatności. Pozostała część strony działa bez zmian.",
+    "forbiddenTitle": "Aktywność niedostępna dla tego konta",
+    "loading": "Wczytywanie aktywności…",
+    "loadingMessage": "Odczytywanie tego, co wydarzyło się przy tym zwrocie.",
+    "retry": "Spróbuj ponownie",
+    "sectionTitle": "Aktywność"
+  },
+  "apiErrors": {
+    "detailUnreadable": "Nie udało się odczytać zwrotu {returnId}",
+    "proposalUnreadable": "Nie udało się odczytać propozycji faktury korygującej.",
+    "resultUnreadable": "Serwer przyjął zmianę, ale odesłał wynik, którego ta wersja nie potrafi odczytać.",
+    "timelineUnreadable": "Nie udało się odczytać aktywności zwrotów dla tego zamówienia."
+  },
+  "authorizeReturnDialog": {
+    "accept": "Akceptuj",
+    "cancel": "Jeszcze nie",
+    "channelFallback": "Kanał sprzedaży",
+    "confirm": "Zatwierdź",
+    "confirming": "Zatwierdzanie…",
+    "description": "Ten zwrot został zapisany przez Ciebie. Zatwierdzenie to ślad do audytu: potwierdza, że zwrot naprawdę był. Nie blokuje przyjęcia na stan ani zwrotu pieniędzy, które działają niezależnie.",
+    "genericError": "Nie udało się zatwierdzić. Spróbuj ponownie.",
+    "refusedAcknowledge": "Rozumiem",
+    "refusedBody": "Ten zwrot przyszedł ze źródła, które już o nim zdecydowało. OpenLinker zatwierdza tylko zwroty zapisane tutaj przez operatora.",
+    "refusedTitle": "Nie można zatwierdzić tego zwrotu",
+    "sourceDescription": "{channel} dostanie akceptację tego zgłoszenia i wyśle kupującemu e-mail z instrukcją zwrotu.",
+    "sourceRefusedBody": "{channel} nie przyjął akceptacji. Odpowiedź kanału:",
+    "sourceRefusedTitle": "Kanał odrzucił akceptację",
+    "sourceTitle": "Zaakceptować zgłoszenie?",
+    "title": "Zatwierdzić ten zwrot?"
+  },
+  "complaint": {
+    "deadlineDeemed": "Brak odpowiedzi do {date} oznacza uznanie reklamacji.",
+    "deadlineFromChannel": "Termin decyzji podaje {channel}.",
+    "decided": {
+      "body": "Decyzja wysłana {date}.",
+      "title": "Reklamacja rozpatrzona: {decision}"
+    },
+    "decisionLabel": "Decyzja",
+    "decisionSent": "Decyzja wysłana.",
+    "decisionTitle": "Podejmij decyzję",
+    "decisions": {
+      "exchange": {
+        "hint": "Klient dostaje nowy egzemplarz.",
+        "label": "Wymiana"
+      },
+      "partial_refund": {
+        "hint": "Zwrot części ceny. Towar zostaje u klienta. Przysługuje m.in., gdy sprzedawca odmówił naprawy i wymiany, nie wykonał ich albo wada jest istotna.",
+        "label": "Obniżenie ceny"
+      },
+      "refund": {
+        "hint": "Towar nie wraca do sprzedaży. Przysługuje m.in., gdy sprzedawca odmówił naprawy i wymiany, nie wykonał ich albo wada jest istotna.",
+        "label": "Zwrot pieniędzy"
+      },
+      "reject": {
+        "hint": "Klient może się odwołać.",
+        "label": "Odrzucenie"
+      },
+      "repair": {
+        "hint": "Naprawiony towar wraca do klienta.",
+        "label": "Naprawa"
+      }
+    },
+    "due": {
+      "few": "do {date}, za {days} dni",
+      "many": "do {date}, za {days} dni",
+      "one": "do {date}, za {days} dzień",
+      "other": "do {date}, za {days} dnia"
+    },
+    "dueToday": "do {date}, termin minął",
+    "itemReturn": {
+      "custom": {
+        "hint": "Opiszesz w wiadomości",
+        "label": "Tak, inny sposób",
+        "message": "Prosimy o odesłanie towaru. Sposób wysyłki opiszemy w osobnej wiadomości."
+      },
+      "free_label": {
+        "hint": "Kupujący generuje ją sam",
+        "label": "Tak, darmowa etykieta {channel}",
+        "message": "Prosimy o odesłanie towaru. Darmową etykietę wygenerujesz w szczegółach reklamacji."
+      },
+      "not_required": {
+        "hint": "Decyzja bez paczki",
+        "label": "Nie musi wracać",
+        "message": "Towar nie musi wracać. Decyzję przekażemy w osobnej wiadomości."
+      },
+      "seller_label": {
+        "hint": "Wyślesz etykietę w wiadomości",
+        "label": "Tak, nasza etykieta",
+        "message": "Prosimy o odesłanie towaru. Etykietę zwrotną wyślemy w osobnej wiadomości."
+      }
+    },
+    "itemReturnAnswered": "Towar: {answer}, wysłane {date}.",
+    "itemReturnSent": "Odpowiedź wysłana do kupującego.",
+    "itemReturnTitle": "Czy towar ma wrócić?",
+    "messageLabel": "Wiadomość do klienta (wymagana)",
+    "messagePlaceholder": "Napisz, co klient dostanie i kiedy",
+    "messageRejectPlaceholder": "Napisz, dlaczego nie uznajesz reklamacji",
+    "partialAmount": "Kwota zwrotu ({currency})",
+    "quote": "„{text}”",
+    "sendDecision": "Wyślij decyzję",
+    "sendToBuyer": "Wyślij do kupującego",
+    "steps": {
+      "decision": "Decyzja",
+      "decisionDue": "Do {date}",
+      "itemReturn": "Czy towar wraca"
+    },
+    "wants": {
+      "exchange": "wymiany",
+      "partial_refund": "obniżenia ceny",
+      "refund": "zwrotu pieniędzy",
+      "repair": "naprawy"
+    },
+    "wantsCite": "Klient chce {wants}, {date}"
+  },
+  "custody": {
+    "dispose": {
+      "action": "Rozdysponuj",
+      "awaitingAttestation": "Na tej pozycji czeka na Ciebie zapis stanu - zobacz komunikat powyżej i oznacz go jako obsłużony, zanim przyjmiesz na stan kolejne sztuki. Te sztuki nadal możesz zutylizować.",
+      "cancel": "Anuluj",
+      "dispositionLabel": "Co się z nimi stało",
+      "doubleStockBody": "{connection} może sam przywrócić ten towar na stan, jeśli zwrot obsłużono w jego panelu. Przyjęcie w OpenLinker doda sztuki ponownie.",
+      "doubleStockConfirm": "Stan sprawdzony: tych sztuk nie ma jeszcze na stanie",
+      "doubleStockTitle": "Sprawdź stan przed przyjęciem",
+      "doubleStockUnknownConnection": "Sklep, z którego przyszedł zwrot,",
+      "heading": "Zapisz, co się stało z tymi sztukami",
+      "nonPositive": "Zapisz co najmniej jedną sztukę.",
+      "notWholeUnits": "Zapisz pełne sztuki.",
+      "noteLabel": "Notatka (opcjonalnie)",
+      "notePlaceholder": "np. porysowane pudełko",
+      "nothingToDispose": "Wszystkie przyjęte sztuki na tej pozycji zostały już obsłużone.",
+      "orphanBlocked": "Ten zwrot nie jest powiązany z zamówieniem, więc OpenLinker nigdzie nie doda towaru na stan. Te sztuki nadal możesz zutylizować.",
+      "overDisposition": {
+        "few": "Na tej pozycji zostały do obsłużenia tylko {n} przyjęte sztuki.",
+        "many": "Na tej pozycji zostało do obsłużenia tylko {n} przyjętych sztuk.",
+        "one": "Na tej pozycji została do obsłużenia tylko {n} przyjęta sztuka.",
+        "other": "Na tej pozycji zostało do obsłużenia tylko {n} przyjętej sztuki."
+      },
+      "pending": "Zapisywanie…",
+      "quantityHint": "Domyślnie wszystko, co przyjęto, a czego jeszcze nie obsłużono.",
+      "quantityLabel": "Sztuki",
+      "restockBlockedToast": "Zapisano - ale nie udało się dodać towaru na stan.",
+      "restockHelp": "Dodaje sztuki z powrotem na stan w systemie, który zarządza Twoim stanem magazynowym.",
+      "restockLabel": "Na stan",
+      "scrapHelp": "Odpisuje sztuki. Stan magazynowy się nie zmienia.",
+      "scrapLabel": "Utylizuj",
+      "submit": "Zapisz",
+      "success": "Rozdysponowanie zapisane."
+    },
+    "error": {
+      "byReason": {
+        "illegal-transition": "Ta pozycja jest już zakończona, więc nie można jej zmienić. Odśwież stronę, aby zobaczyć jej stan końcowy.",
+        "non-positive-quantity": "Zapisz co najmniej jedną pełną sztukę.",
+        "nothing-advised": "Źródło nie zgłosiło żadnych sztuk na tej pozycji, więc nie ma czego odpisać.",
+        "over-disposition": "To więcej sztuk, niż przyjęto na tej pozycji. Odśwież stronę, aby zobaczyć aktualne liczby.",
+        "over-receipt": "Zapisano więcej sztuk, niż zgłosił kupujący. Zapisz to, co dotarło, do zgłoszonej ilości, a dla reszty otwórz osobny zwrot.",
+        "partially-received": "Część sztuk na tej pozycji już dotarła, więc nie można jej odpisać. Obsłuż to, co dotarło - brak pozostaje widoczny względem zgłoszonej ilości.",
+        "restock-already-blocked": "Na tej pozycji już czeka na Ciebie zapis stanu - oznacz go jako obsłużony, zanim przyjmiesz na stan kolejne sztuki."
+      },
+      "conflict": "Ta pozycja zmieniła się od wczytania strony. Odśwież i spróbuj ponownie.",
+      "forbidden": "Twoje konto nie może zapisywać zmian w zwrotach.",
+      "generic": "Nie udało się zapisać zmiany. Nic nie zostało zapisane.",
+      "notFound": "Ta pozycja zwrotu już nie istnieje. Odśwież stronę."
+    },
+    "notReturned": {
+      "action": "Oznacz jako niezwrócone",
+      "cancel": "Wróć",
+      "confirm": "Odpisz pozycję",
+      "confirmBody": "Spowoduje to odpisanie pozycji. Użyj tego, gdy uznasz, że kupujący nie odeśle towaru - OpenLinker nigdy nie stwierdza tego sam.",
+      "confirmTitle": "Zapisać, że ta paczka nie dotrze?",
+      "noteLabel": "Notatka (opcjonalnie)",
+      "notePlaceholder": "Dlaczego nie wraca?",
+      "partiallyReceivedHint": "Część sztuk na tej pozycji już dotarła, więc nie można jej odpisać. Obsłuż to, co dotarło - brak pozostaje widoczny względem zgłoszonej ilości.",
+      "pending": "Zapisywanie…",
+      "success": "Pozycja odpisana."
+    },
+    "receive": {
+      "action": "Przyjmij",
+      "bulkAction": "Przyjmij wszystko wg zgłoszenia",
+      "bulkCancel": "Wróć",
+      "bulkConfirm": "Zapisz wszystkie przyjęcia",
+      "bulkConfirmBody": "Spowoduje to zapisanie pełnej brakującej ilości na każdej pozycji, która wciąż czeka na paczkę. Najpierw porównaj paczkę ze zgłoszonymi ilościami - każda pozycja zostanie zapisana jako faktyczne przyjęcie.",
+      "bulkConfirmTitle": "Zapisać wszystkie pozycje jako w pełni przyjęte?",
+      "bulkNothing": "Żadna pozycja nie czeka już na sztuki.",
+      "bulkPartial": "Części pozycji nie udało się zapisać. Te, które się nie powiodły, pozostały bez zmian.",
+      "bulkSuccess": "Zapisano przyjęcia na wszystkich oczekujących pozycjach.",
+      "cancel": "Anuluj",
+      "heading": "Zapisz, co dotarło",
+      "nonPositive": "Zapisz co najmniej jedną sztukę.",
+      "notWholeUnits": "Zapisz pełne sztuki.",
+      "noteLabel": "Notatka (opcjonalnie)",
+      "notePlaceholder": "Cokolwiek warto zapisać o tym przyjęciu",
+      "nothingOutstanding": "Wszystkie zgłoszone sztuki na tej pozycji już dotarły.",
+      "overReceipt": "Zapisano więcej sztuk, niż zgłosił kupujący. Zapisz to, co dotarło, do zgłoszonej ilości, a dla reszty otwórz osobny zwrot.",
+      "pending": "Zapisywanie…",
+      "quantityHint": "Domyślnie wszystko, co na tej pozycji jeszcze nie dotarło.",
+      "quantityLabel": "Przyjęte sztuki",
+      "readOnly": "Zapisywanie przyjęć jest wyłączone w wersji demo.",
+      "submit": "Zapisz przyjęcie",
+      "success": "Przyjęcie zapisane."
+    },
+    "restockTarget": {
+      "adapter-unresolved": "OpenLinker nie może teraz połączyć się z systemem, który zarządza Twoim stanem magazynowym, więc nie wie, gdzie trafiłyby te sztuki.",
+      "ambiguous-inventory-master": "{n} połączeń zarządza Twoim stanem magazynowym, więc OpenLinker nie będzie zgadywać, do którego zapisać - przyjęcie na stan będzie odrzucane, dopóki nie zostanie skonfigurowane dokładnie jedno.",
+      "ambiguous-owner": "Stan tego produktu przechowują główne sklepy ({n}), więc OpenLinker nie będzie zgadywać, do którego przywrócić sztuki.",
+      "no-inventory-master": "Żadne połączenie nie zarządza Twoim stanem magazynowym, więc przyjęcie na stan nie może nigdzie dodać sztuk. Utylizacja nadal działa.",
+      "no-position": "OpenLinker nie ma stanu tego produktu w żadnym podłączonym głównym sklepie, więc nie wie, gdzie trafiłyby te sztuki.",
+      "resolved": "Towar zostanie dodany na stan w {name}.",
+      "unattributed-owner": "Stan tego produktu nie ma jeszcze znanego właściciela - uruchom synchronizację stanów z głównego sklepu, a potem przyjmij na stan."
+    }
+  },
+  "detail": {
+    "decline": {
+      "action": "Odrzuć zwrot",
+      "blockedAlreadyDeclined": "Kanał zgłosił już ten zwrot jako odrzucony.",
+      "blockedNoSourceReturnId": "Ten zwrot zapisano w OpenLinkerze. Kanał o nim nie wie, więc nie ma komu wysłać odmowy.",
+      "blockedOrphan": "Ten zwrot nie jest powiązany z zamówieniem, więc nie można jeszcze nic o nim wysłać do kanału.",
+      "blockedSourceDeclaresNoDecline": "Ten kanał nie przyjmuje odmowy przez API. Odrzuć zwrot w panelu kanału.",
+      "blockedUnknownReason": "Nie wiadomo, czy ten kanał przyjmuje odmowę, więc OpenLinker jej nie wysyła.",
+      "cancel": "Anuluj",
+      "commentDescription": "Niektóre kanały wymagają komentarza dla niektórych kodów i skracają go do własnego limitu.",
+      "commentLabel": "Komentarz (opcjonalnie)",
+      "commentTooLong": "Komentarz może mieć najwyżej 500 znaków.",
+      "confirmAction": "Wyślij odrzucenie",
+      "confirmBody": "Odrzucenie informuje kanał, że nie przyjmujesz tego zwrotu. Kanał decyduje, co dalej - OpenLinker zapisuje zgłoszony przez niego wynik.",
+      "confirmTitle": "Odrzucić ten zwrot?",
+      "justificationLabel": "Uzasadnienie",
+      "justificationRequired": "Napisz kupującemu, dlaczego odmawiasz.",
+      "messageLabel": "Wiadomość do kupującego",
+      "readOnly": "Nie masz uprawnień do wprowadzania zmian.",
+      "reasonLabel": "Powód",
+      "reasons": {
+        "business_buyer": "Kupiła firma bez prawa do zwrotu",
+        "damaged": "Towar zniszczony albo używany",
+        "late": "Minął termin zwrotu",
+        "other": "Inny powód",
+        "part_sent": "Dosłałem brakującą część",
+        "repaired": "Naprawiłem towar",
+        "replacement_sent": "Wysłałem nowy towar",
+        "wrong_item": "Wrócił inny towar niż kupiony"
+      },
+      "refuseAction": "Odmów zwrotu",
+      "refuseTitle": "Odmów zwrotu pieniędzy",
+      "resolveLabel": "Co zrobiłeś",
+      "resolveLead": ". Pieniądze nie zostaną zwrócone.",
+      "resolveTitle": "Inne rozwiązanie",
+      "save": "Zapisz",
+      "sectionTitle": "Odrzuć ten zwrot",
+      "submitting": "Wysyłanie…",
+      "waybillInComment": "Numer przesyłki: {waybill}.",
+      "waybillLabel": "Numer przesyłki",
+      "waybillPlaceholder": "Np. 6325 0012 8812 5590"
+    },
+    "declineOutcome": {
+      "already-declined": {
+        "body": "Ten zwrot był już odrzucony, więc nic nie zostało wysłane ponownie.",
+        "title": "Już odrzucony"
+      },
+      "decline-sent": {
+        "body": "Kanał otrzymał prośbę i jeszcze nie zgłosił wyniku. OpenLinker zapisze jego decyzję, gdy nadejdzie - do tego czasu ten zwrot nie jest odrzucony.",
+        "title": "Wysłano odrzucenie"
+      },
+      "declined": {
+        "body": "Kanał zgłosił odrzucenie jako fakt, wraz z czasem, w którym nastąpiło.",
+        "title": "Kanał odrzucił ten zwrot"
+      },
+      "in-flight": {
+        "body": "Wcześniejsza prośba dotycząca tego zwrotu jest nadal otwarta, więc druga nie została wysłana.",
+        "title": "Odrzucenie jest już w toku"
+      },
+      "refused": {
+        "body": "OpenLinker zapytał, a kanał odmówił. Jego własne słowa:",
+        "title": "Kanał odmówił"
+      },
+      "unknown": {
+        "body": "Prośba została wysłana. Otwórz ten zwrot ponownie za chwilę, aby zobaczyć, co zapisał kanał.",
+        "title": "Kanał odpowiedział w sposób, którego OpenLinker nie rozpoznaje"
+      }
+    },
+    "header": {
+      "authorized": "Zatwierdzony",
+      "channelReference": "Numer w kanale",
+      "closed": "Zamknięty",
+      "declined": "Odrzucony",
+      "lastUpdated": "Ostatnia aktualizacja",
+      "noChannelReference": "Brak, zwrot zapisany w OpenLinkerze",
+      "openLinkerId": "ID w OpenLinker",
+      "opened": "Zgłoszony",
+      "order": "Zamówienie",
+      "origin": "Kto zgłosił",
+      "originOperator": "Ty, w OpenLinkerze",
+      "originSource": "Kupujący, w kanale",
+      "source": "Kanał"
+    },
+    "lines": {
+      "advisedOnly": "{advised} zgłoszone przez kanał",
+      "collapseLine": "Zamknij {name}",
+      "custodyLabel": "Towar",
+      "empty": "Kanał nie zgłosił żadnych pozycji dla tego zwrotu.",
+      "expandLine": "Zapisz, co się stało z {name}",
+      "itemLabel": "Produkt",
+      "lineNoteLabel": "Uwagi",
+      "matchedLine": "Dopasowana",
+      "moneyLabel": "Pieniądze",
+      "notTrackedYet": "Jeszcze nieśledzone",
+      "notTrackedYetHint": "OpenLinker nie śledzi jeszcze towaru ani zwrotu pieniędzy przy zwrocie. Zapisuje to, co zgłasza kanał, a w kolejnej wersji zacznie to się zmieniać.",
+      "noteLabel": "Notatka",
+      "orderLineLabel": "Pozycja zamówienia",
+      "quantityLabel": "Zgłoszono",
+      "reasonLabel": "Powód",
+      "reasons": {
+        "defective": "Towar był wadliwy",
+        "notAsDescribed": "Towar nie zgadzał się z ofertą",
+        "other": "Inny powód",
+        "withdrawal": "Kupujący zmienił zdanie",
+        "wrongItem": "Wysłano niewłaściwy towar"
+      },
+      "receivedLabel": "Przyjęto",
+      "receivedOfAdvised": "Przyjęto {received} z {advised}",
+      "restockedLabel": "na stan",
+      "scrappedLabel": "do utylizacji",
+      "sectionTitle": "Co wróciło",
+      "tableCaption": "Zwrócone pozycje w kolejności zgłoszonej przez kanał",
+      "unmatchedLine": "Nie dopasowano do pozycji zamówienia",
+      "unmatchedLineHint": "OpenLinker nie mógł ustalić, do której pozycji zamówienia należy ten zwrócony produkt. Zwrot i tak jest zapisany w całości.",
+      "unnamedItem": "Produkt bez nazwy",
+      "unreadableLines": {
+        "few": "{n} pozycji tego zwrotu nie udało się odczytać i nie są wyświetlane.",
+        "many": "{n} pozycji tego zwrotu nie udało się odczytać i nie są wyświetlane.",
+        "one": "1 pozycji tego zwrotu nie udało się odczytać i nie jest wyświetlana.",
+        "other": "{n} pozycji tego zwrotu nie udało się odczytać i nie są wyświetlane."
+      }
+    },
+    "orphanBanner": {
+      "matchAction": "Powiąż z zamówieniem",
+      "matchActionReadOnly": "Nie masz uprawnień do wprowadzania zmian.",
+      "reattribution": "Jeśli zamówienie zostanie pobrane później, OpenLinker automatycznie powiąże z nim ten zwrot, a akcje poniżej staną się dostępne.",
+      "safeHere": "Zwrot jest tu bezpieczny - nic nie przepadnie.",
+      "title": "Ten zwrot nie jest powiązany z zamówieniem."
+    },
+    "page": {
+      "backToList": "Zwroty",
+      "errorTitle": "Nie udało się wczytać zwrotu",
+      "eyebrow": "Operacje",
+      "loading": "Wczytywanie zwrotu…",
+      "loadingMessage": "Pobieranie zwrotu i jego pozycji.",
+      "notFoundMessage": "Ten zwrot nie istnieje albo został usunięty.",
+      "notFoundTitle": "Nie znaleziono zwrotu",
+      "retry": "Spróbuj ponownie",
+      "titleFallback": "Zwrot",
+      "unreadableMessage": "OpenLinker otrzymał ten zwrot, ale nie mógł go odczytać. To niezgodność wersji, a nie problem z samym zwrotem.",
+      "unreadableTitle": "Nie udało się odczytać zwrotu"
+    },
+    "rail": {
+      "custodyLabel": "Paczka",
+      "inDoubtNote": "OpenLinker zlecił ten zwrot pieniędzy, ale nie mógł potwierdzić, co się stało. Nie zwracaj pieniędzy ponownie - najpierw sprawdź w źródle.",
+      "independenceNote": "Towar i pieniądze mają osobne statusy. Pieniądze mogą wrócić do kupującego przed paczką, a paczka może dojechać, zanim oddasz pieniądze.",
+      "moneyLabel": "Pieniądze",
+      "refundedBy": "Potwierdził {sourceName}",
+      "refundedByUnknownSource": "Potwierdzone przez źródło"
+    },
+    "sourcePanel": {
+      "explainer": "To własne wartości kanału, zapisane dosłownie. OpenLinker ich nie tłumaczy ani nie interpretuje.",
+      "sectionTitle": "Co podaje kanał",
+      "statusLabel": "Status"
+    }
+  },
+  "list": {
+    "empty": {
+      "noMatches": {
+        "message": "Poszerz lub wyczyść filtry, aby zobaczyć dotychczas zapisane zwroty.",
+        "title": "Brak zwrotów pasujących do filtrów"
+      },
+      "none": {
+        "message": "Tutaj pojawią się zwroty zgłoszone przez podłączone kanały.",
+        "title": "Nie zapisano jeszcze żadnych zwrotów"
+      },
+      "notConfigured": {
+        "message": "Żaden z podłączonych kanałów nie zgłasza jeszcze zwrotów do OpenLinker. To stan konfiguracji, a nie błąd - ze zwrotami, które już masz, wszystko w porządku.",
+        "title": "Pobieranie zwrotów nie jest skonfigurowane"
+      },
+      "pastEnd": {
+        "action": "Wróć do pierwszej strony",
+        "message": "Ta strona wykracza poza koniec wyników.",
+        "title": "Na tej stronie nic nie ma"
+      }
+    },
+    "error": {
+      "retry": "Ponów",
+      "title": "Nie udało się wczytać zwrotów",
+      "unreadableEnvelopeMessage": "Odpowiedź przyszła w formacie, którego ta wersja OpenLinker nie potrafi odczytać, więc nie są wyświetlane żadne zwroty. Nie oznacza to, że żadne nie zostały zapisane.",
+      "unreadableTitle": "Nie udało się odczytać zwrotów"
+    },
+    "filter": {
+      "all": "Wszystko",
+      "allSources": "Wszystkie źródła",
+      "attributed": "Powiązane z zamówieniem",
+      "bucketSection": "Powiązanie z zamówieniem",
+      "clear": "Wyczyść filtry",
+      "orphan": "Niepowiązane",
+      "sourceSection": "Źródło"
+    },
+    "orphan": {
+      "badge": "Niepowiązany",
+      "explanation": "Zwroty dla zamówień, których OpenLinker nigdy nie widział. Są przechowywane, ale nic z nich nie wynika - żadna zmiana stanu, zwrot pieniędzy ani faktura korygująca - dopóki nie zostaną powiązane z zamówieniem.",
+      "short": "Brak pasującego zamówienia"
+    },
+    "page": {
+      "description": "Zwroty zgłoszone przez podłączone kanały, od najnowszych. OpenLinker zapisuje dane z kanału bez zmian.",
+      "eyebrow": "Operacje",
+      "recordActionReadOnly": "Nie masz uprawnień do zapisywania zwrotów.",
+      "tableCaption": "Zwroty, od najnowszych",
+      "title": "Zwroty"
+    },
+    "pagination": {
+      "next": "Dalej",
+      "previous": "Wstecz"
+    },
+    "range": "Wyświetlono {from}-{to} z {total}",
+    "rangeWithUnreadable": "{range} · {unreadable}",
+    "row": {
+      "declined": "Odrzucony",
+      "noExternalId": "Brak identyfikatora w kanale",
+      "noExternalIdTitle": "Brak identyfikatora w kanale: {id}",
+      "openedLabel": "Otwarty",
+      "orderLabel": "Zamówienie",
+      "orderSummary": "Zamówienie {id}",
+      "orphanSummary": "Niepowiązany · {externalOrderId}",
+      "recordedAtFallback": "Pierwszy zapis w OpenLinker",
+      "recordedByYou": "Zapisany przez Ciebie",
+      "returnLabel": "Zwrot",
+      "sourceLabel": "Źródło",
+      "sourceStatusLabel": "Status w źródle",
+      "stageLabel": "Etap"
+    },
+    "savedViews": {
+      "orderFields": "Zamówienie OpenLinker, zamówienie źródłowe",
+      "returnFields": "Numer zwrotu",
+      "sourceFields": "Połączenie, id",
+      "stageFields": "Etap, liczba przyjętych"
+    },
+    "segment": {
+      "allReturnsLabel": "Wszystkie zwroty",
+      "stripLabel": "Filtruj zwroty według tego, co trzeba zrobić"
+    },
+    "sourceStatus": {
+      "attribution": "Zgłoszone dosłownie przez kanał źródłowy. OpenLinker nie interpretuje tej wartości.",
+      "notReported": "Nie zgłoszono",
+      "notReportedHint": "Kanał źródłowy nie zgłosił statusu tego zwrotu.",
+      "prefix": "Źródło",
+      "value": "{prefix}: {status}"
+    },
+    "unreadableRows": {
+      "few": "{n} zwrotów na tej stronie nie udało się odczytać i nie są wyświetlane.",
+      "many": "{n} zwrotów na tej stronie nie udało się odczytać i nie są wyświetlane.",
+      "one": "{n} zwrotu na tej stronie nie udało się odczytać i nie jest wyświetlany.",
+      "other": "{n} zwrotu na tej stronie nie udało się odczytać i nie są wyświetlane."
+    }
+  },
+  "matchReturnDialog": {
+    "alreadyAttributedAcknowledge": "Rozumiem",
+    "alreadyAttributedBody": "Ktoś inny - inny operator albo automatyczne sprawdzenie OpenLinker - już powiązał ten zwrot z zamówieniem. Nie ma tu nic więcej do zrobienia.",
+    "alreadyAttributedTitle": "Już powiązany",
+    "cancel": "Anuluj",
+    "confirm": "Potwierdź powiązanie",
+    "confirming": "Powiązywanie…",
+    "description": "Wybierz ostatnie zamówienie poniżej albo wpisz bezpośrednio jego wewnętrzny identyfikator, jeśli go znasz.",
+    "fieldDescription": "Musi to być zamówienie, które OpenLinker już ma zapisane.",
+    "fieldLabel": "Zamówienie",
+    "fieldPlaceholder": "ol_order_… lub wybierz z ostatnich zamówień",
+    "fieldRequired": "Wpisz identyfikator zamówienia albo wybierz je z listy.",
+    "genericError": "Nie udało się powiązać. Spróbuj ponownie.",
+    "readOnly": "Powiązanie zwrotu z zamówieniem jest wyłączone w wersji demo.",
+    "resolvedOrder": "Zwrot zostanie powiązany z zamówieniem {orderNumber}.",
+    "title": "Którego zamówienia dotyczy ten zwrot?",
+    "unknownOrder": "OpenLinker nie ma zamówienia pasującego do \"{typed}\" - sprawdź je ponownie albo wybierz z listy.",
+    "warning": "Tego nie można cofnąć - sprawdź zamówienie przed potwierdzeniem."
+  },
+  "messages": {
+    "buyer": "Kupujący",
+    "dispute": {
+      "after": "Po {date} decyzję podejmuje {channel}.",
+      "due": {
+        "few": "do {date}, za {days} dni",
+        "many": "do {date}, za {days} dni",
+        "one": "do {date}, za {days} dzień",
+        "other": "do {date}, za {days} dnia"
+      },
+      "dueToday": "do {date}, dziś",
+      "missing": "Wątek dyskusji jeszcze nie dotarł do OpenLinkera. Odpowiedz kupującemu w {channel}.",
+      "send": "Wyślij odpowiedź",
+      "title": "Odpowiedz w dyskusji"
+    },
+    "empty": "Brak wiadomości.",
+    "loading": "Wczytuję wiadomości",
+    "older": "Pokaż starsze ({count})",
+    "reply": "Odpowiedź",
+    "send": "Wyślij",
+    "system": "{channel}",
+    "title": "Wiadomości",
+    "you": "Ty"
+  },
+  "money": {
+    "commission": {
+      "action": "Złóż wniosek o zwrot prowizji",
+      "claimed": "{name}: wniosek o zwrot prowizji złożony {date}.",
+      "claimedStatus": "{name}: wniosek o zwrot prowizji złożony {date}, status w kanale: {status}.",
+      "filed": "Wniosek o zwrot prowizji złożony.",
+      "noOrderLine": "Pozycje zwrotu nie są połączone z pozycjami zamówienia, więc wniosku o zwrot prowizji nie da się złożyć.",
+      "nothing": "Nie było czego zgłosić.",
+      "pending": "Składanie wniosku…",
+      "refused": "Kanał odrzucił wniosek o zwrot prowizji: {message}",
+      "unknown": "Nie wiadomo, czy wniosek dotarł do kanału. Możesz złożyć go ponownie, kanał nie przyjmie go drugi raz."
+    },
+    "panel": {
+      "action": "Zwróć pieniądze",
+      "cancel": "Anuluj",
+      "executedByChannel": "Wysłane do kanału przez OpenLinker.",
+      "executedOther": "Zapisane przez OpenLinker.",
+      "executedOutOfBand": "Zapisane przez Ciebie. OpenLinker nie przesłał pieniędzy.",
+      "inDoubt": "Nie wiadomo, czy zwrot dotarł do kanału. Sprawdź w kanale, zanim potwierdzisz ponownie.",
+      "noReason": "bez podanego powodu",
+      "none": "Pieniądze nie zostały jeszcze zwrócone.",
+      "orphanBlocked": "Ten zwrot nie jest powiązany z zamówieniem, więc nie można jeszcze zapisać dla niego zwrotu pieniędzy.",
+      "recordNotWritten": "Zwrot pieniędzy został zapisany dla tego zwrotu, ale nie udało się zapisać powiązanego zwrotu pieniędzy w zamówieniu. Stan płatności jest zapisany - nie potwierdzaj ponownie.",
+      "recordedTitle": "Zwroty pieniędzy zapisane dla tego zwrotu",
+      "refundLine": "{reason} - {executedBy}",
+      "refusedByChannel": "Kanał odmówił zwrotu pieniędzy: {message}",
+      "sectionTitle": "Pieniądze",
+      "success": "Zwrot pieniędzy zapisany.",
+      "successSent": "Zwrot pieniędzy wysłany do kanału.",
+      "successWithMessage": "Zwrot pieniędzy zapisany. Kanał odpowiedział: {message}"
+    },
+    "refundCeiling": {
+      "acknowledge": "Zapisz mimo to",
+      "acknowledgeHint": "Zaznacz, aby świadomie zapisać zwrot pieniędzy, a potem potwierdź ponownie.",
+      "figures": "Suma zamówienia {ceiling} {currency}, już zwrócono {alreadyRefunded} {currency}, żądano {requested} {currency}.",
+      "title": "Ten zwrot pieniędzy przekracza sumę zamówienia"
+    },
+    "refundError": {
+      "byReason": {
+        "already-attempted": "Dla każdej pozycji tego zwrotu zwrot pieniędzy został już zapisany lub zlecony. Kolejny zwrot pieniędzy oznaczałby podwójną płatność dla kupującego.",
+        "exchange-pending": "Dla tego zwrotu rozpoczęto wymianę, a jej zamówienia nie ma w OpenLinkerze. Sprawdź w sklepie, czy powstało, zanim zwrócisz pieniądze.",
+        "no-lines": "Ten zwrot nie ma pozycji, dla których można zwrócić pieniądze.",
+        "outstanding-in-doubt": "Poprzednia próba zwrotu pieniędzy trafiła do źródła, a OpenLinker nie dowiedział się, czym się zakończyła. Potwierdź, co faktycznie zrobiło źródło, zanim spróbujesz ponownie - nie ponawiaj w ciemno."
+      },
+      "conflict": "Ten zwrot zmienił się od wczytania strony. Odśwież i spróbuj ponownie.",
+      "forbidden": "Twoje konto nie może zapisywać zwrotów pieniędzy.",
+      "generic": "Nie udało się zapisać zwrotu pieniędzy. Nic nie zostało zapisane.",
+      "notFound": "Ten zwrot już nie istnieje. Odśwież stronę."
+    }
+  },
+  "orderReturnsPanel": {
+    "emptyMessage": "Tutaj pojawią się zwroty zgłoszone do tego zamówienia.",
+    "emptyTitle": "Brak zwrotów dla tego zamówienia",
+    "errorMessage": "To zamówienie może mieć zwroty - OpenLinker nie mógł ich teraz odczytać. Nic poniżej nie jest informacją o nich.",
+    "errorTitle": "Nie udało się wczytać zwrotów",
+    "loading": "Wczytywanie zwrotów…",
+    "loadingMessage": "Odczytywanie zwrotów zapisanych dla tego zamówienia.",
+    "noChannelReference": "Zapisany w OpenLinkerze",
+    "openedColumn": "Zgłoszony",
+    "retry": "Spróbuj ponownie",
+    "sectionTitle": "Zwroty",
+    "truncated": "Wyświetlono {shown} z {total} zwrotów tego zamówienia.",
+    "unreadableMessage": "Odpowiedź nie odpowiadała temu, czego oczekuje ta wersja OpenLinker, więc nie są wyświetlane żadne zwroty. Nie oznacza to, że zamówienie ich nie ma.",
+    "unreadableTitle": "Nie udało się odczytać zwrotów",
+    "unscopedMessage": "Ta strona nie mogła ustalić, dla którego zamówienia wyszukać zwroty, więc żadnych nie pobrano. Nie jest to informacja o tym, czy zamówienie je ma.",
+    "unscopedTitle": "Zwroty nie zostały wczytane"
+  },
+  "orphanWorklist": {
+    "approvalScanTruncated": "Wyświetlono 100 najnowszych powiązanych zwrotów - starszy zwrot czekający na zatwierdzenie może się tu nie pojawić.",
+    "approveReadOnly": "Nie masz uprawnień do zatwierdzania zwrotów.",
+    "errorMessage": "OpenLinker nie mógł teraz odczytać tej listy. Nie jest to informacja o niej.",
+    "errorTitle": "Nie udało się wczytać",
+    "loading": "Sprawdzanie…",
+    "loadingMessage": "Odczytywanie listy zwrotów.",
+    "needsApprovalAction": "Przejrzyj i zatwierdź",
+    "needsApprovalDescription": "Te zwroty zostały zapisane przez Ciebie. Zatwierdzenie to ślad do audytu: potwierdza, że zwroty naprawdę były. Nie blokuje przyjęcia na stan ani zwrotu pieniędzy.",
+    "needsApprovalEmpty": "Nic nie czeka na Twoje zatwierdzenie.",
+    "needsApprovalTitle": "Czeka na Twoje zatwierdzenie",
+    "needsOrderAction": "Powiąż z zamówieniem",
+    "needsOrderDescription": "OpenLinker nie może przyjąć tych zwrotów na stan, zwrócić za nie pieniędzy ani skorygować faktury, dopóki nie zostaną powiązane z zamówieniem.",
+    "needsOrderEmpty": "Nic nie czeka na powiązanie z zamówieniem.",
+    "needsOrderTitle": "Wymaga zamówienia",
+    "needsOrderTruncated": "Wyświetlono {shown} z {total} - kolejne czekają na powiązanie.",
+    "retry": "Ponów próbę",
+    "sectionTitle": "Wymaga uwagi",
+    "unreadableMessage": "Odpowiedź nie odpowiadała temu, czego oczekuje ta wersja OpenLinker, więc nic tu nie jest wyświetlane. Nie oznacza to, że nic nie ma.",
+    "unreadableTitle": "Nie udało się odczytać"
+  },
+  "page2": {
+    "awaiting": {
+      "body": "Przyjmij paczkę, gdy dotrze.",
+      "receive": "Przyjmij paczkę",
+      "title": "Czeka na paczkę"
+    },
+    "back": "Zwroty i reklamacje",
+    "buyerUnknown": "Kupujący nieznany",
+    "cancelled": {
+      "back": "Wróć do listy",
+      "body": "{date}. Pieniądze nie były zwracane, stan bez zmian.",
+      "title": "{channel} anulowało zwrot"
+    },
+    "channelRefunded": {
+      "left": "Zostaje: przyjąć paczkę, gdy dotrze, i wystawić korektę faktury.",
+      "review": "Przejrzyj korektę faktury",
+      "title": "{channel} zwróciło pieniądze"
+    },
+    "channelUnknown": "kanału",
+    "declined": {
+      "body": "{date}.",
+      "message": "Wiadomość do kupującego",
+      "reason": "Powód: {reason}.",
+      "title": "Odmówiono zwrotu"
+    },
+    "details": {
+      "description": "Pozycje, pieniądze, korekta i historia tego zwrotu.",
+      "factsLabel": "Dane zwrotu",
+      "title": "Szczegóły i historia"
+    },
+    "done": {
+      "commission": "Wniosek o zwrot prowizji złożony {date}.",
+      "correction": "Korekta {number} wysłana e-mailem {date}.",
+      "correctionIssued": "Korekta {number} wystawiona {date}.",
+      "refunded": "Zwrócono {amount}, {date}.",
+      "title": "Zwrot zamknięty"
+    },
+    "exchangeDoubt": {
+      "body": "Sklep nie odpowiedział jednoznacznie. Sprawdź w jego panelu, czy zamówienie wymiany powstało.",
+      "notCreated": "Nie powstało",
+      "orderLabel": "Numer zamówienia w sklepie",
+      "record": "Zapisz zamówienie",
+      "recorded": "Zapisano zamówienie wymiany {number}.",
+      "releaseBody": "Najpierw sprawdź w panelu sklepu. Jeśli potem ponowisz wymianę, OpenLinker utworzy nowe zamówienie.",
+      "releaseConfirm": "Tak, nie powstało",
+      "releaseTitle": "Zamówienie wymiany nie powstało?",
+      "released": "Wymiana zwolniona. Możesz ponownie rozliczyć zwrot.",
+      "settling": "Sklep może jeszcze tworzyć to zamówienie. „Nie powstało” będzie można wybrać od {time}.",
+      "title": "Nie wiadomo, czy powstało zamówienie wymiany"
+    },
+    "lineState": {
+      "inTransit": "Paczka jeszcze nie dotarła",
+      "mixed": "{restocked} na stanie, {scrapped} odpisane",
+      "notReturned": "Nie wrócił",
+      "received": "Czeka na decyzję o towarze",
+      "restocked": "Na stanie",
+      "scrapped": "Odpisany"
+    },
+    "order": {
+      "items": "Produkty",
+      "title": "Zamówienie",
+      "value": "Wartość",
+      "waybill": "Przesyłka zwrotna"
+    },
+    "photos": {
+      "alt": "Zdjęcie z przyjęcia paczki",
+      "title": "Zdjęcia z przyjęcia"
+    },
+    "reason": {
+      "quote": "„{text}”",
+      "title": "Powód"
+    },
+    "request": {
+      "accept": "Akceptuj",
+      "body": "Paczka nie jest jeszcze wysłana.",
+      "reject": "Odrzuć",
+      "reported": "Zgłoszone {date}",
+      "title": "Zaakceptuj albo odrzuć zgłoszenie"
+    },
+    "settle": {
+      "amountFor": "Kwota za {name}",
+      "channelHint": "Kliknięcie wysyła zwrot {amount} do {channel}, a {channel} oddaje pieniądze kupującemu.",
+      "channelHintCorrection": "Kliknięcie wysyła zwrot {amount} do {channel}, a {channel} oddaje pieniądze kupującemu. Potem OpenLinker wystawia korektę faktury.",
+      "commission": "Wniosek o zwrot prowizji {channel}",
+      "commissionFailed": "Pieniądze zwrócone, ale wniosku o zwrot prowizji nie udało się złożyć: {message}",
+      "company": "Faktura na firmę: {name}, NIP {nip}. Firmie nie przysługuje zwrot bez podania przyczyny.",
+      "correctionFailed": "Pieniądze zwrócone, ale korekty nie udało się wystawić: {message}",
+      "correctionIssued": "Korekta faktury wystawiona.",
+      "correctionSent": "Korekta faktury wystawiona i wysłana e-mailem.",
+      "done": "Zwrot pieniędzy zapisany.",
+      "due": "do {date}, {left}",
+      "exchangeDone": "Wymiana utworzona: zamówienie {number}.",
+      "exchangeHint": "Wymiana tworzy zamówienie na {items}, opłacone kwotą {value} ze zwrotu.",
+      "exchangeNoShop": "Brak sklepu, który tworzy zamówienia",
+      "exchangePricier": "Wymiana droższa od zwracanego towaru o {amount}. Klient dopłaca różnicę.",
+      "exchangeShop": "Sklep, w którym powstanie zamówienie wymiany",
+      "exchangeShopPick": "Wybierz sklep",
+      "exchangeSubmit": "Utwórz wymianę i zwróć {amount}",
+      "exchangeTopUpBody": "Wymiana kosztuje {value}, zwracany towar {goods}. Zamówienie wymiany powstanie w {shop} jako nieopłacone, a klient dopłaca {amount}. OpenLinker nie pobiera dopłaty.",
+      "exchangeTopUpConfirm": "Tak, utwórz wymianę",
+      "exchangeTopUpDone": "Wymiana utworzona: zamówienie {number}, czeka na dopłatę {amount}.",
+      "exchangeTopUpSubmit": "Utwórz wymianę z dopłatą {amount}",
+      "exchangeTopUpTitle": "Wymiana z dopłatą klienta",
+      "exchangeValueUnknown": "Nie wiadomo, ile wart jest zwracany towar: nie każda pozycja zwrotu jest powiązana z zamówieniem. Wymiany nie utworzono.",
+      "modeLabel": "Sposób rozliczenia",
+      "money": "Zwrot pieniędzy",
+      "noPrice": "Brak ceny",
+      "other": "Inne rozwiązanie",
+      "overCeiling": "Zamówienie było warte {total}, a zwroty na {refunded} są już zapisane. Zostało {left}, a ten zwrot to {amount}.",
+      "recordHint": "{channel} nie przyjmuje zwrotów pieniędzy z OpenLinkera. Przelej kupującemu {amount} sam, potem kliknij. OpenLinker tylko zapisze, że pieniądze wróciły.",
+      "recordHintCorrection": "{channel} nie przyjmuje zwrotów pieniędzy z OpenLinkera. Przelej kupującemu {amount} sam, potem kliknij. OpenLinker zapisze zwrot i wystawi korektę faktury.",
+      "refundChannel": "Zwróć {amount} w {channel}",
+      "refundRecord": "Oznacz {amount} jako zwrócone",
+      "refundedBeforeRecord": "Zanim zarejestrowano ten zwrot, za to zamówienie zapisano już zwrot pieniędzy na {amount} (ostatni {date}). OpenLinker nie wie, których produktów dotyczył. Sprawdź w panelu sklepu, czy kupujący nie dostał już pieniędzy za te produkty.",
+      "refuse": "Odmów",
+      "sending": "Zwracanie…",
+      "shipping": "Koszt dostawy",
+      "surplusApart": "Nadwyżka nie wchodzi do tej kwoty. Po dopisaniu kwota wzrośnie o {amount}.",
+      "swap": "Wymiana",
+      "title": "Rozlicz zwrot",
+      "total": "Do zwrotu",
+      "voucher": "Bon",
+      "voucherOff": "Bon: niedostępny w {channel}"
+    },
+    "steps": {
+      "acceptance": "Akceptacja",
+      "afterAcceptance": "Po akceptacji",
+      "afterParcel": "Po przyjęciu paczki",
+      "afterSurplus": "Po decyzji o nadwyżce",
+      "cancelled": "Anulowany przez {channel}",
+      "commission": "Zwrot prowizji",
+      "commissionDone": "Wniosek {date}",
+      "commissionNext": "Razem ze zwrotem pieniędzy",
+      "correction": "Korekta faktury",
+      "correctionDone": "{date}",
+      "correctionNext": "Po zwrocie pieniędzy",
+      "correctionSent": "{date}, wysłana e-mailem",
+      "declined": "Odmowa zwrotu",
+      "details": "Szczegóły i historia",
+      "dispute": "Dyskusja",
+      "money": "Zwrot pieniędzy",
+      "moneyDone": "{date}, {amount}",
+      "now": "Teraz",
+      "opened": "Zgłoszony",
+      "openedChannel": "{date}, pobrany z {channel}",
+      "openedOperator": "{date}, utworzony w OpenLinker",
+      "parcel": "Paczka przyjęta",
+      "parcelPending": "Czeka na doręczenie",
+      "parcelWaiting": "Paczka",
+      "surplusBack": "Nadwyżka odesłana",
+      "surplusBackNow": "Teraz: etykieta",
+      "surplusDecision": "Decyzja o nadwyżce",
+      "surplusDecisionNow": "Teraz, {count} szt. poza stanem",
+      "title": "Przebieg"
+    },
+    "subFrom": "z {channel}",
+    "subNoOrder": "bez zamówienia",
+    "subOrder": "zamówienie",
+    "title": "Zwrot #{number}",
+    "titleComplaint": "Reklamacja #{number}",
+    "titleRequest": "Zgłoszenie zwrotu #{number}"
+  },
+  "proposal": {
+    "ambiguousBanner": "OpenLinker nie mógł ustalić, z której pozycji faktury pochodzą niektóre zwrócone produkty. Wybierz pozycję dla każdego z nich przed potwierdzeniem - decyduje to, którą pozycję poprawi faktura korygująca.",
+    "breakdownAutomatic": "Skorygowane automatycznie",
+    "breakdownCantCredit": "Jeszcze nie do korekty",
+    "breakdownNeedsPick": "Wymaga Twojego wyboru",
+    "candidate": "{name} - {quantity} × {unitPrice} ({taxRate})",
+    "candidatesDiffer": "Te pozycje różnią się ceną lub stawką VAT, więc wybór zmienia kwotę korekty.",
+    "cleanBanner": "Każda zwrócona pozycja pasuje dokładnie do jednej pozycji faktury.",
+    "delivery": {
+      "already-credited": "Dostawa została już skorygowana wcześniejszą korektą.",
+      "creditable": "Zwróć też dostawę ({amount})",
+      "creditableHint": "Kwota z faktury. Zaznacz, gdy kupującemu należy się zwrot kosztu dostawy.",
+      "no-delivery": "Faktura nie ma osobnej opłaty za dostawę.",
+      "unidentifiable": "Faktura jest sprzed oznaczania linii dostawy. Dostawę skoryguj ręcznie, jeśli trzeba."
+    },
+    "handoff": "Przejrzyj i wystaw korektę",
+    "handoffConnectionStale": "Połączenie, które wystawiło tę fakturę, jest wyłączone albo nie jest już skonfigurowane do fakturowania - nie można stąd teraz wystawić korekty.",
+    "handoffDialogTitle": "Wystaw korektę",
+    "handoffLoading": "Wczytywanie opcji korekty…",
+    "handoffUnavailable": "Dla tej faktury nie ma jeszcze stąd dostępnej ścieżki korekty.",
+    "headlineEstimateNote": "Oszacowane na podstawie cen pozycji z faktury - kwoty na wystawionym dokumencie pochodzą od Twojego dostawcy fakturowania.",
+    "headlineLabel": "Łączna korekta",
+    "irreversible": "Wystawionej i wysłanej faktury korygującej nie można wycofać. Sprawdź każdą pozycję przed potwierdzeniem.",
+    "lineFallback": "Pozycja {n}",
+    "noAutoIssue": "OpenLinker nigdy nie wystawia faktury korygującej samodzielnie. Dopasowuje zwrócone pozycje do faktury i pokazuje, co znalazł; wystawienie zawsze zależy od Ciebie.",
+    "noMatchReasons": {
+      "ambiguous-invoice-line": "Tego zwrotu nie udało się automatycznie dopasować do dokładnie jednej pozycji faktury. Sprawdź fakturę ręcznie przed korektą.",
+      "disposition-not-confirmed": "Rozdysponowanie tych sztuk nie zostało jeszcze potwierdzone - odrzucone przyjęcie na stan wciąż czeka na obsłużenie.",
+      "no-line-by-name": "Żadna pozycja faktury nie ma takiej nazwy.",
+      "no-line-name": "Zwrócona pozycja nie ma nazwy, po której można dopasować.",
+      "quantity-exceeds-invoiced": "Zwrócono więcej sztuk, niż zafakturowano."
+    },
+    "orphanAbsent": "Dla niepowiązanego zwrotu nie przygotowuje się faktury korygującej. Najpierw powiąż go z zamówieniem.",
+    "outcomeBadges": {
+      "awaiting-provider": "Korekta w toku",
+      "no-disposed-lines": "Czeka na decyzję o towarze",
+      "no-invoice": "Brak faktury",
+      "no-line-snapshot": "Pozycje niezapisane",
+      "nothing-correctable": "Nic do korekty"
+    },
+    "outcomes": {
+      "awaiting-provider": "Poprzednia korekta tego zamówienia czeka na potwierdzenie dostawcy. Ponów ją, żeby sprawdzić u dostawcy, zanim przygotujesz kolejną.",
+      "no-disposed-lines": "Korekta będzie gotowa, gdy zdecydujesz, co zrobić z każdą zwróconą sztuką.",
+      "no-invoice": "Dla tego zamówienia nie wystawiono faktury, więc nie ma czego korygować.",
+      "no-line-snapshot": "Faktura została wystawiona, zanim OpenLinker zaczął zapisywać jej pozycje, więc nie można ich dopasować automatycznie.",
+      "nothing-correctable": "Nic w tym zwrocie nie podlega jeszcze korekcie."
+    },
+    "readOnly": "Twoje konto widzi tę fakturę korygującą, ale nie może jej zapisać.",
+    "recordAction": "Zapisz do przeglądu",
+    "recordBlockedAmbiguous": "Co najmniej jedna pozycja wymaga wyboru, zanim będzie można to zapisać.",
+    "recordError": "Nie udało się zapisać propozycji. Spróbuj ponownie.",
+    "recordPending": "Zapisywanie…",
+    "recordSuccess": "Zapisano do przeglądu.",
+    "recordWhatCameBack": "Przyjmij towar",
+    "recordedBadge": "Zapisano do przeglądu",
+    "reviewCta": "Potwierdź te dopasowania",
+    "sectionTitle": "Faktura korygująca",
+    "statusAmbiguous": "Wymaga Twojego wyboru",
+    "statusMatched": "Dopasowano",
+    "statusNoMatch": "Nieuwzględnione",
+    "viewInvoice": "Zobacz fakturę"
+  },
+  "recordReturnDialog": {
+    "cancel": "Anuluj",
+    "changeOrder": "Zmień",
+    "close": "Zamknij",
+    "complaintDue": "Termin odpowiedzi: 14 dni.",
+    "confirm": "Utwórz zwrot",
+    "confirmComplaint": "Utwórz reklamację",
+    "contended": "Ktoś właśnie zapisuje zwrot do tego zamówienia. Nic nie zapisano. Spróbuj za chwilę.",
+    "failed": "Nie udało się zapisać: {message}",
+    "findOrder": "Znajdź zamówienie, którego dotyczy zwrot.",
+    "followUpFailed": "Zwrot jest zapisany, ale dalszy krok się nie udał: {message}. Dokończ go na stronie zwrotu.",
+    "howInpost": "Kod InPost dla klienta",
+    "howInpostHint": "Bez drukowania, na koszt sklepu.",
+    "howLabel": "Jak towar do nas wróci",
+    "howNone": "Nie musi odsyłać",
+    "howSelf": "Klient wyśle sam",
+    "kindComplaint": "Reklamacja",
+    "kindLabel": "Rodzaj",
+    "kindReturn": "Zwrot",
+    "lineQty": "{name}, {n} szt.",
+    "lockerLabel": "Paczkomat sklepu, np. WAW01M",
+    "noOrder": "Nie znaleziono zamówienia.",
+    "orderPrefix": "Zamówienie",
+    "overReturnedBody": "Z tego zamówienia zgłoszono już zwrot wszystkich sprzedanych sztuk tej pozycji. Zarejestruj mimo to tylko wtedy, gdy w paczce naprawdę jest więcej.",
+    "overReturnedConfirm": "Zarejestruj mimo to",
+    "overReturnedTitle": "Ta pozycja jest już zwrócona",
+    "pickOrder": "Wybierz",
+    "products": {
+      "few": "{n} produkty",
+      "many": "{n} produktów",
+      "one": "{n} produkt",
+      "other": "{n} produktu"
+    },
+    "searchLabel": "Nazwisko, e-mail albo numer zamówienia",
+    "title": "Nowy zwrot",
+    "titleComplaint": "Nowa reklamacja",
+    "triggerLabel": "+ Zapisz zwrot",
+    "whatReturns": "Co wraca"
+  },
+  "restockAttested": {
+    "byOther": "Towar dodany na stan ręcznie przez innego operatora {date}.",
+    "byYou": "Towar dodany na stan ręcznie przez Ciebie {date}.",
+    "disclaimer": "OpenLinker nie zmienił Twojego stanu magazynowego.",
+    "toast": "Zapisano, że stan magazynowy został obsłużony ręcznie."
+  },
+  "restockBlocked": {
+    "attest": "Oznacz stan jako obsłużony ręcznie",
+    "badge": "Przyjęcie zablokowane",
+    "body": "OpenLinker zapisał rozdysponowanie, ale <b>{connection}</b> nie zapisał zmiany stanu, więc Twój stan magazynowy się nie zmienił.",
+    "bodyUnknownConnection": "OpenLinker zapisał rozdysponowanie, ale <b>system zarządzający Twoim stanem magazynowym</b> nie zapisał zmiany stanu, więc Twój stan magazynowy się nie zmienił.",
+    "cause": "Powód: {cause}",
+    "openConnection": "Otwórz {connection}",
+    "openUnknownConnection": "Otwórz system zarządzający Twoim stanem magazynowym",
+    "reasons": {
+      "adapter-unresolved": "połączenie jest wyłączone albo ma nieważne dane logowania.",
+      "ambiguous-inventory-master": "stanem zarządza kilka połączeń.",
+      "ambiguous-owner": "stan tego produktu jest w kilku systemach.",
+      "ambiguous-product": "kod SKU pasuje do kilku wariantów.",
+      "master-product-not-found": "tego produktu nie ma już w systemie zarządzającym stanem.",
+      "master-refused": "system odrzucił zmianę stanu.",
+      "no-inventory-master": "żadne połączenie nie zarządza stanem magazynowym.",
+      "no-position": "OpenLinker nie zna stanu tego produktu w żadnym systemie.",
+      "unattributed-owner": "nie wiadomo, który system zarządza stanem tego produktu.",
+      "unknown": "nieznany błąd zapisu stanu.",
+      "unresolved-product": "kod SKU z pozycji zwrotu nie pasuje do żadnego produktu w OpenLinker."
+    },
+    "remedy": "Dodaj samodzielnie {quantity} × {sku} w {connection}, a potem oznacz to jako obsłużone.",
+    "remedyUnknownConnection": "Dodaj samodzielnie {quantity} × {sku} w systemie zarządzającym Twoim stanem magazynowym, a potem oznacz to jako obsłużone.",
+    "remedyUnknownSku": "Dodaj samodzielnie {quantity} × zwrócone sztuki w {connection}, a potem oznacz to jako obsłużone.",
+    "remedyUnknownSkuAndConnection": "Dodaj samodzielnie {quantity} × zwrócone sztuki w systemie zarządzającym Twoim stanem magazynowym, a potem oznacz to jako obsłużone.",
+    "retry": "Spróbuj ponownie",
+    "title": "Towar nie został dodany na stan.",
+    "why": "Dlaczego tak się stało?",
+    "whyCollapse": "Ukryj"
+  },
+  "restockBlockedExplainer": {
+    "body": "Przywrócenie towaru na stan wymaga zapisu w <b>{connection}</b>. Ten zapis się nie powiódł, więc OpenLinker zapisał tylko Twoją decyzję.",
+    "bodyUnknownConnection": "Przywrócenie towaru na stan wymaga zapisu w <b>systemie zarządzającym Twoim stanem magazynowym</b>. Ten zapis się nie powiódł, więc OpenLinker zapisał tylko Twoją decyzję.",
+    "heading": "OpenLinker może publikować Twój stan magazynowy, ale nie zawsze może go zmienić.",
+    "reassurance": "Nic nie przepadło: sztuki nadal są liczone jako przyjęte w tym zwrocie, a ten komunikat pozostanie, dopóki nie potwierdzisz, że stan został obsłużony."
+  },
+  "returnLabel": {
+    "cancel": "Anuluj",
+    "carrier": "Przewoźnik",
+    "carrierPick": "Wybierz przewoźnika",
+    "create": "Utwórz etykietę zwrotną",
+    "download": "Pobierz etykietę (PDF)",
+    "point": "Paczkomat sklepu",
+    "pointHint": "np. WAW01M",
+    "ready": "Numer {number}, do paczkomatu {point}. Kupujący nadaje paczkę w dowolnym paczkomacie.",
+    "readyTitle": "Etykieta zwrotna gotowa.",
+    "refused": {
+      "buyer-contact-missing": "W zamówieniu brakuje e-maila albo telefonu kupującego.",
+      "carrier-unsupported": "Ten przewoźnik nie wystawia etykiet zwrotnych.",
+      "not-attributed": "Zwrot nie ma zamówienia, więc nie ma danych kupującego.",
+      "order-unavailable": "Nie można odczytać zamówienia."
+    },
+    "size": "Gabaryt",
+    "sizes": {
+      "large": "C",
+      "medium": "B",
+      "small": "A"
+    },
+    "submit": "Utwórz etykietę"
+  },
+  "returnLineStateChips": {
+    "custody": {
+      "advised": "Zgłoszone",
+      "disposed": "Obsłużone",
+      "in_transit": "W drodze",
+      "not_returned": "Nie dotarło",
+      "received": "Przyjęte"
+    },
+    "money": {
+      "denied": "Zwrot pieniędzy odrzucony",
+      "in_doubt": "Wynik zwrotu pieniędzy niepotwierdzony",
+      "not_refundable": "Bez zwrotu pieniędzy",
+      "pending": "Pieniądze niezwrócone",
+      "refunded": "Zwrócono",
+      "triggered": "Zwrot pieniędzy zlecony"
+    }
+  },
+  "returnRow": {
+    "counterLine": "Przyjęto {received} z {expected}",
+    "stage": {
+      "awaiting_parcel": "Czeka na paczkę",
+      "cancelled": "Anulowany w kanale",
+      "declined": "Odrzucony",
+      "disposed": "Rozdysponowany",
+      "not_returned": "Niezwrócony",
+      "partially_received": "Częściowo przyjęty",
+      "received_awaiting_disposition": "Przyjęty - czeka na rozdysponowanie"
+    }
+  },
+  "returnSegments": {
+    "label": {
+      "all_open": "Otwarte",
+      "money_pending": "Zwrot pieniędzy w toku",
+      "needs_disposition": "Do rozdysponowania",
+      "needs_receiving": "Do przyjęcia",
+      "orphans": "Niepowiązane"
+    }
+  },
+  "rmaList": {
+    "allChannels": "Wszystkie kanały",
+    "bulk": {
+      "clear": "Odznacz",
+      "confirm": {
+        "channelSends": "{channel} wyśle pieniądze kupującemu.",
+        "lead": "Kupujący z poniższych zwrotów dostaną pieniądze.",
+        "noCorrections": "Tu nie wystawiamy korekt faktur ani wniosków o zwrot prowizji. Zrób je na stronie każdego zwrotu.",
+        "recordOnly": "{channel} nie przyjmuje zwrotów z OpenLinkera. Przelej pieniądze sam, OpenLinker tylko to zapisze.",
+        "sending": "Zwracanie...",
+        "submit": "Zwróć pieniądze",
+        "title": "Zwrócić pieniądze?",
+        "total": "Razem: {amounts}"
+      },
+      "csv": "Eksport CSV",
+      "failed": "#{number} bez zwrotu: {message}",
+      "label": "Zaznaczone zwroty",
+      "refund": "Zwróć pieniądze ({n})",
+      "result": "Zwrócono pieniądze: {done} z {total}.",
+      "selected": "Zaznaczono {n}",
+      "selectedPlural": {
+        "few": "Zaznaczono {n} zwroty",
+        "many": "Zaznaczono {n} zwrotów",
+        "one": "Zaznaczono {n} zwrot",
+        "other": "Zaznaczono {n} zwrotu"
+      }
+    },
+    "caption": "Zwroty",
+    "channelLabel": "Kanał",
+    "clearFilters": "Wyczyść filtry",
+    "col": {
+      "amount": "Kwota",
+      "channel": "Kanał",
+      "due": "Termin",
+      "kind": "Rodzaj",
+      "next": "Co zrobić",
+      "opened": "Zgłoszony",
+      "return": "Zwrot"
+    },
+    "complaintMark": "reklamacja",
+    "csv": {
+      "amount": "Kwota",
+      "buyer": "Klient",
+      "channel": "Kanał",
+      "currency": "Waluta",
+      "due": "Termin",
+      "filename": "zwroty.csv",
+      "next": "Co zrobić",
+      "number": "Numer",
+      "product": "Produkt"
+    },
+    "due": {
+      "afterAccepted": "potem uznana",
+      "inDays": {
+        "few": "za {n} dni",
+        "many": "za {n} dni",
+        "one": "za {n} dzień",
+        "other": "za {n} dnia"
+      },
+      "none": "bez terminu",
+      "today": "dziś"
+    },
+    "emptyByTab": {
+      "closed": "Nie ma jeszcze zamkniętych zwrotów.",
+      "dispute": "Żaden zwrot nie jest w sporze.",
+      "todo": "Nie ma zwrotów do zrobienia.",
+      "transit": "Żadna paczka nie jest w drodze."
+    },
+    "emptyFiltered": "Żaden zwrot nie pasuje do wyszukiwania i filtrów.",
+    "emptyHeading": "Nic tu nie ma",
+    "emptyTitle": "Brak zwrotów do zrobienia",
+    "errorTitle": "Nie udało się wczytać zwrotów",
+    "eyebrow": "Sprzedaż",
+    "kind": {
+      "complaint": "Reklamacja",
+      "return": "Zwrot"
+    },
+    "loading": "Wczytywanie zwrotów",
+    "moreLabel": "Ustawienia zwrotów",
+    "newReturn": "Nowy zwrot",
+    "next": {
+      "accept-request": "Zaakceptuj zgłoszenie",
+      "await-parcel": "Czeka na paczkę",
+      "cancelled": "Anulowany w kanale",
+      "decide": "Podejmij decyzję",
+      "declined": "Odrzucony",
+      "done": "Zamknięty",
+      "finish-receiving": "Dokończ przyjęcie, {n} szt.",
+      "item-return": "Czy towar ma wrócić?",
+      "match-order": "Powiąż z zamówieniem",
+      "refund": "Zwróć pieniądze",
+      "restock-blocked": "Stan nie został dodany"
+    },
+    "next2": "Następne",
+    "noProduct": "Bez pozycji",
+    "noResult": "Brak wyników.",
+    "noResultTitle": "Brak wyników",
+    "prev": "Poprzednie",
+    "range": "{from}-{to} z {total}",
+    "receive": "Przyjmij paczki",
+    "report": "Raport powodów",
+    "retry": "Spróbuj ponownie",
+    "returnFields": "Produkt, numer, klient i kanał",
+    "rules": "Reguły",
+    "searchLabel": "Szukaj zwrotu",
+    "searchPlaceholder": "Numer, klient albo produkt",
+    "selectAll": "Zaznacz wszystkie",
+    "selectRow": "Zaznacz {id}",
+    "sorts": {
+      "amountDesc": "Najwyższa kwota",
+      "dueAsc": "Najbliższy termin",
+      "openedAsc": "Najstarsze zgłoszenia",
+      "openedDesc": "Najnowsze zgłoszenia"
+    },
+    "tabs": {
+      "closed": "Zamknięte",
+      "dispute": "W sporze",
+      "todo": "Do zrobienia",
+      "transit": "W drodze"
+    },
+    "tabsLabel": "Zwroty według stanu",
+    "title": "Zwroty i reklamacje"
+  },
+  "rmaReport": {
+    "back": "Zwroty i reklamacje",
+    "days30": "30 dni",
+    "days90": "90 dni",
+    "daysValue": "{n} dnia",
+    "empty": "Brak zwrotów w tym okresie.",
+    "error": "Nie udało się wczytać raportu",
+    "noData": "brak danych",
+    "openToReceive": "Od zgłoszenia do przyjęcia paczki",
+    "range": "Okres",
+    "reasons": "Powody",
+    "receiveToRefund": "Od przyjęcia do zwrotu pieniędzy",
+    "retry": "Spróbuj ponownie",
+    "returns": {
+      "few": "{n} zwroty i reklamacje",
+      "many": "{n} zwrotów i reklamacji",
+      "one": "{n} zwrot lub reklamacja",
+      "other": "{n} zwrotu lub reklamacji"
+    },
+    "soldShare": "{pct} sprzedanych sztuk",
+    "time": "Czas",
+    "title": "Raport powodów",
+    "top": "Najczęściej zwracane"
+  },
+  "rmaRules": {
+    "add": "Dodaj regułę",
+    "description": "Reguły działają, gdy dotrze zwrot albo zwrócony towar zostanie obsłużony. Zwrot, do którego nie pasuje żadna, czeka w „Do zrobienia”.",
+    "empty": "Brak reguł dla zwrotów.",
+    "lastRun": "Ostatnio {time}",
+    "loading": "Wczytywanie reguł",
+    "neverRan": "Jeszcze nie działała",
+    "off": "Wyłączona",
+    "save": "Zapisz",
+    "switchLabel": "Reguła: {name}",
+    "then": "Wtedy",
+    "title": "Reguły",
+    "when": "Gdy"
+  },
+  "surplus": {
+    "add": "Dopisz do zwrotu",
+    "addAction": "Dopisz do zwrotu",
+    "addHint": "+{amount} do zwrotu, sztuka na stan",
+    "addHintNoPrice": "Sztuka na stan, zwrot rośnie",
+    "address": "Adres",
+    "back": "Odeślij klientowi",
+    "backAction": "Przejdź do etykiety",
+    "backHint": "Etykieta na adres z zamówienia, sztuka poza stanem",
+    "backLine": "{count} szt., poza stanem",
+    "backSince": "Od {date}",
+    "backTitle": "Odeślij nadwyżkę",
+    "change": "Zmień decyzję",
+    "counts": "Zgłoszono {advised}, w paczce {received}.",
+    "download": "Pobierz etykietę (PDF)",
+    "messageDefault": "Dzień dobry, w paczce zwrotnej do zamówienia #{order} było {received} szt., a zgłoszone {advised}. Zwrócić pieniądze za wszystkie czy odesłać nadwyżkę?",
+    "messageLabel": "Wiadomość do kupującego w {channel}",
+    "messageSent": "Wiadomość wysłana.",
+    "phone": "Telefon",
+    "pick": "Wybierz, co z nadwyżką",
+    "question": "Co z nadwyżką",
+    "sendMessage": "Wyślij wiadomość",
+    "sent": "{number}, {date}.",
+    "sentTitle": "Etykieta gotowa",
+    "since": "Poza stanem, od {date}",
+    "title": "Nadwyżka: {count} szt.",
+    "toLabel": "Przygotuj wysyłkę w zamówieniu",
+    "units": "{count} szt."
+  },
+  "swap": {
+    "failed": "Nie udało się wczytać produktów: {message}",
+    "label": "Wymiana na",
+    "less": "Mniej",
+    "more": "Więcej",
+    "products": "Produkty",
+    "qty": "Ilość: {name}",
+    "remove": "Usuń",
+    "search": "Dodaj produkt: nazwa, SKU albo EAN",
+    "searchLabel": "Dodaj produkt do wymiany",
+    "variants": "Warianty",
+    "whichVariant": "{name}: który wariant?"
+  },
+  "timeline": {
+    "authorized": "Zwrot zatwierdzony",
+    "byAnotherOperator": "inny operator",
+    "byOpenLinker": "OpenLinker",
+    "byOperator": "operator",
+    "byUnknownConnection": "nierozpoznane źródło",
+    "byYou": "Ty",
+    "closed": "Zwrot zamknięty",
+    "declined": "Zwrot odrzucony",
+    "dispose": "Zdecydowano o towarze",
+    "disposedAs": "Rozdysponowanie: {disposition}",
+    "dispositions": {
+      "restock": "na stan",
+      "scrap": "do utylizacji"
+    },
+    "matched": "Powiązano z zamówieniem",
+    "not_returned": "Oznaczono jako niezwrócone",
+    "opened": "Zwrot otwarty",
+    "quantityUnits": {
+      "few": "{n} sztuki",
+      "many": "{n} sztuk",
+      "one": "{n} sztuka",
+      "other": "{n} sztuki"
+    },
+    "receive": "Zwrot przyjęty",
+    "refundAmount": "{amount} {currency}",
+    "refundExecuted": "Wysłane do kanału przez OpenLinker.",
+    "refundRecordedOnly": "Zapisane ręcznie. OpenLinker nie przesłał pieniędzy.",
+    "refund_confirmed": "Pieniądze zwrócone",
+    "restockBlocked": "Sklep nie przyjął zmiany stanu, więc sztuki nie wróciły na stan.",
+    "returnReference": "Zwrot {externalReturnId}",
+    "stock_attestation": "Stan obsłużony ręcznie",
+    "unknownKind": "Aktywność zwrotu: {kind}"
+  }
+}

@@ -9,26 +9,34 @@
  * `IOrderRecordService` (#770; degrades to null on lookup failure).
  * Domain exceptions are mapped to HTTP at this boundary. Admin + JWT.
  *
+ * ## `GET :id/label` no longer stamps a print (moved to the bench, #3340)
+ *
+ * This route carries no `@Roles` — a viewer may legitimately download a label
+ * to look at it — and any caller may reach it with nothing more than a
+ * shipment id, so a fetch here is not evidence a packer printed anything. It
+ * used to stamp `FulfillmentWork.labelPrintedAt` on every successful fetch,
+ * which meant a stray GET (a viewer opening the PDF, an automated re-read)
+ * silenced the pack-bench completion dialog's "the label is not printed"
+ * warning for a box that never actually had its label printed. The stamp now
+ * lives solely on `GET /bench/work/:workId/documents/label` — reachable only
+ * through the work, by the bench — which resolves this same shipment through
+ * the identical `IBenchDocumentsService` label projection this route serves.
+ *
  * @module apps/api/src/shipping/http
  */
 
 import {
-  BadGatewayException,
-  BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Inject,
   InternalServerErrorException,
-  NotFoundException,
   Param,
   Post,
   Query,
   Res,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Response } from 'express';
 import {
@@ -45,6 +53,7 @@ import {
   type IShipmentDispatchNotificationService,
   type IShipmentDispatchService,
   type IShipmentLabelService,
+  type IWaybillRelayRetryService,
   type IShipmentQueryService,
   type BulkShipmentDispatchItem,
   type ShipmentDispatchInput,
@@ -54,11 +63,13 @@ import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
+  WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   DispatchProtocolNotSupportedException,
   InvalidProtocolBatchException,
   LabelDocumentNotSupportedException,
   LabelNotAvailableException,
+  LabelNotReadyException,
   ShipmentCancellationNotSupportedException,
   ShipmentNotCancellableException,
   ShipmentNotFoundException,
@@ -68,12 +79,16 @@ import {
   OrderNotDispatchablePaymentStatusException,
   OrderNotDispatchableHeldException,
   ShipmentDispatchContendedException,
+  AdditionalLabelRefusedException,
+  ReplacementCancelFailedException,
 } from '@openlinker/core/shipping';
 import {
   type IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderSummary,
+  readShipTo,
   type OrderSummary,
+  type ShipTo,
 } from '@openlinker/core/orders';
 import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
@@ -87,9 +102,14 @@ import { DispatchResultResponseDto } from './dto/dispatch-result-response.dto';
 import { GenerateLabelDto } from './dto/generate-label.dto';
 import { GenerateProtocolDto } from './dto/generate-protocol.dto';
 import { ListShipmentsQueryDto } from './dto/list-shipments-query.dto';
+import { ShipmentSummaryQueryDto, ShipmentSummaryResponseDto } from './dto/shipment-summary.dto';
 import { NotifyDispatchedResponseDto } from './dto/notify-dispatched-response.dto';
+import { RetryWaybillRelayResponseDto } from './dto/retry-waybill-relay-response.dto';
 import { PaginatedShipmentsResponseDto } from './dto/paginated-shipments-response.dto';
+import { CancelShipmentResponseDto } from './dto/cancel-shipment-response.dto';
 import { REDACTED_ERROR_MESSAGE, ShipmentResponseDto } from './dto/shipment-response.dto';
+import { resolveWaybillRelayThresholdFromEnv } from './waybill-relay-threshold';
+import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
 
 @ApiBearerAuth()
 @ApiTags('shipments')
@@ -112,6 +132,8 @@ export class ShipmentController {
     private readonly label: IShipmentLabelService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orders: IOrderRecordService,
+    @Inject(WAYBILL_RELAY_RETRY_SERVICE_TOKEN)
+    private readonly waybillRetry: IWaybillRelayRetryService,
   ) {}
 
   @AnyRole()
@@ -125,16 +147,11 @@ export class ShipmentController {
   ): Promise<PaginatedShipmentsResponseDto> {
     const limit = query.limit ?? 20;
     const offset = query.offset ?? 0;
-    const filters: ShipmentFilters = {
-      orderId: query.orderId,
-      status: query.status,
-      direction: query.direction,
-      connectionId: query.connectionId,
-      shippingMethod: query.shippingMethod,
-      hasTracking: query.hasTracking,
-      createdFrom: query.createdFrom ? new Date(query.createdFrom) : undefined,
-      createdTo: query.createdTo ? new Date(query.createdTo) : undefined,
-    };
+    // #2073. Resolved ONCE per request and used for both the filter below and
+    // every row's `stuck` flag, so the rows returned and the badges rendered on
+    // them cannot be computed from two different thresholds.
+    const waybillRelayAlertThreshold = resolveWaybillRelayThresholdFromEnv();
+    const filters = this.toFilters(query, waybillRelayAlertThreshold);
 
     const canWrite = this.hasShipmentsWrite(user);
     const page = await this.query.list(filters, { limit, offset });
@@ -147,12 +164,38 @@ export class ShipmentController {
           context?.customerId ?? null,
           canWrite,
           context?.orderSummary ?? null,
+          waybillRelayAlertThreshold,
+          context?.shipTo ?? null,
         );
       }),
       total: page.total,
       limit,
       offset,
     };
+  }
+
+  // Declared BEFORE `:id` — Express matches in order, so `:id` would otherwise
+  // capture the literal segment `summary`.
+  // Not `@AnyRole()`: the pack bench never shows these counts, so a packer
+  // has no reason to reach them (#2413).
+  @Roles('admin', 'operator', 'viewer')
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Counts for the shipments list: per status, processor, method and connection, plus what needs a look (#4043)',
+  })
+  @ApiResponse({ status: 200, type: ShipmentSummaryResponseDto })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async summary(
+    @Query() query: ShipmentSummaryQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ShipmentSummaryResponseDto> {
+    // Resolved once, as in `list`, so the stuck count and the list's stuck
+    // filter can never use two different thresholds.
+    const waybillRelayAlertThreshold = resolveWaybillRelayThresholdFromEnv();
+    const summary = await this.query.summarize(this.toFilters(query, waybillRelayAlertThreshold), {
+      waybillRelayStuckFloor: waybillRelayAlertThreshold,
+    });
+    return ShipmentSummaryResponseDto.fromDomain(summary, this.hasShipmentsWrite(user));
   }
 
   // Declared BEFORE `:id` — Express matches in order, so `:id` would otherwise
@@ -168,16 +211,29 @@ export class ShipmentController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ShipmentResponseDto> {
     if (!orderId) {
-      throw new BadRequestException('orderId query parameter is required');
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'orderId query parameter is required',
+        undefined,
+        { fields: [{ path: 'orderId', code: 'isNotEmpty' }] },
+      );
     }
     const shipment = await this.query.getActiveByOrderId(orderId);
     if (!shipment) {
-      throw new NotFoundException(`No active shipment for order: ${orderId}`);
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'ORDER_HAS_NO_ACTIVE_SHIPMENT',
+        `No active shipment for order: ${orderId}`,
+        { orderId },
+      );
     }
     return ShipmentResponseDto.fromDomain(
       shipment,
       await this.resolveCustomerId(shipment.orderId),
       this.hasShipmentsWrite(user),
+      null,
+      resolveWaybillRelayThresholdFromEnv(),
       null,
     );
   }
@@ -193,12 +249,16 @@ export class ShipmentController {
   ): Promise<ShipmentResponseDto> {
     const shipment = await this.query.getById(id);
     if (!shipment) {
-      throw new NotFoundException(`Shipment not found: ${id}`);
+      throw codedHttpError(HttpStatus.NOT_FOUND, 'SHIPMENT_NOT_FOUND', `Shipment not found: ${id}`, {
+        shipmentId: id,
+      });
     }
     return ShipmentResponseDto.fromDomain(
       shipment,
       await this.resolveCustomerId(shipment.orderId),
       this.hasShipmentsWrite(user),
+      null,
+      resolveWaybillRelayThresholdFromEnv(),
       null,
     );
   }
@@ -214,6 +274,11 @@ export class ShipmentController {
   @ApiResponse({
     status: 422,
     description: 'No label generated yet, or provider cannot return label documents',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPMENT_LABEL_NOT_READY - the carrier has not finished preparing the label yet; retry shortly',
   })
   @ApiResponse({ status: 502, description: 'Shipping provider rejected the label fetch' })
   async downloadLabel(
@@ -274,6 +339,8 @@ export class ShipmentController {
       // Insurance pass-through (#1542) — caller-supplied; insurance-incapable
       // adapters ignore it, insurance-capable ones (InPost ShipX) translate it.
       insuredValue: dto.insuredValue,
+      // #4467: one more label for an order that already has one.
+      additionalLabel: dto.additionalLabel,
     };
     try {
       const result = await this.dispatch.dispatch(input);
@@ -354,19 +421,55 @@ export class ShipmentController {
   @Post(':id/cancel')
   @Roles('admin', 'operator')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Cancel a not-yet-dispatched shipment' })
-  @ApiResponse({ status: 200, type: ShipmentResponseDto })
+  @ApiOperation({
+    summary: 'Cancel a shipment',
+    description:
+      'Voids the provider shipment and advances the row to `cancelled`. The window covers ' +
+      '`draft`, `generated` and `dispatched` (#3365) — a dispatched one is included because the ' +
+      'automatic dispatch notification closes the window within seconds of a label being bought, ' +
+      'so refusing left an operator paying for a parcel they would not send. Terminal states are ' +
+      'still refused. Nothing is sent to the marketplace on either path; see ' +
+      '`cancelledAfterDispatch` for what that leaves outstanding.',
+  })
+  @ApiResponse({ status: 200, type: CancelShipmentResponseDto })
   @ApiResponse({ status: 404, description: 'Shipment not found' })
-  @ApiResponse({ status: 409, description: 'Shipment is past the cancellable window' })
+  @ApiResponse({ status: 409, description: 'Shipment is in a terminal state' })
   @ApiResponse({ status: 422, description: 'Provider does not support cancellation' })
-  async cancel(@Param('id') id: string): Promise<ShipmentResponseDto> {
+  async cancel(@Param('id') id: string): Promise<CancelShipmentResponseDto> {
     try {
-      const shipment = await this.cancellation.cancel(id);
+      const result = await this.cancellation.cancel(id);
       // `@Roles('admin', 'operator')`-gated — the caller holds `shipments:write`.
-      return ShipmentResponseDto.fromDomain(shipment, null, true, null);
+      return CancelShipmentResponseDto.fromResult(
+        ShipmentResponseDto.fromDomain(
+          result.shipment,
+          null,
+          true,
+          null,
+          resolveWaybillRelayThresholdFromEnv(),
+          null,
+        ),
+        result.cancelledAfterDispatch,
+      );
     } catch (error) {
       throw this.toHttpException(error, true);
     }
+  }
+
+  @Post('orders/:orderId/retry-tracking')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send the tracking number of an order again to the channels that did not take it (#4464).',
+    description:
+      'For every outbound shipment whose waybill relay failed or was given up on, the number ' +
+      'is sent again through the same claim the automatic relay uses, so a racing poll tick ' +
+      'cannot send it twice and a number that already landed is never re-sent. A shipment ' +
+      'still `generated` is skipped: use notify-dispatched for it. Each channel answer is ' +
+      "recorded in the order's shipping notice.",
+  })
+  @ApiResponse({ status: 200, type: RetryWaybillRelayResponseDto })
+  async retryTracking(@Param('orderId') orderId: string): Promise<RetryWaybillRelayResponseDto> {
+    return RetryWaybillRelayResponseDto.fromResult(await this.waybillRetry.retryForOrder(orderId));
   }
 
   @Post(':id/notify-dispatched')
@@ -389,7 +492,9 @@ export class ShipmentController {
   async notifyDispatched(@Param('id') id: string): Promise<NotifyDispatchedResponseDto> {
     const result = await this.notification.notifyDispatched({ shipmentId: id });
     if (result.outcome === 'shipment-not-found') {
-      throw new NotFoundException(`Shipment not found: ${id}`);
+      throw codedHttpError(HttpStatus.NOT_FOUND, 'SHIPMENT_NOT_FOUND', `Shipment not found: ${id}`, {
+        shipmentId: id,
+      });
     }
     return NotifyDispatchedResponseDto.fromResult(result);
   }
@@ -426,6 +531,28 @@ export class ShipmentController {
    * read via `IOrderRecordService` (host-layer composition — orders is reached
    * through its `I*Service`, not its repository).
    */
+  /** The list's filters from its query, shared by `list` and `summary` so their counts agree. */
+  private toFilters(query: ShipmentSummaryQueryDto, waybillRelayAlertThreshold: number): ShipmentFilters {
+    return {
+      orderId: query.orderId,
+      status: query.status,
+      direction: query.direction,
+      connectionId: query.connectionId,
+      shippingMethod: query.shippingMethod,
+      hasTracking: query.hasTracking,
+      hasProviderShipmentId: query.hasProviderShipmentId,
+      awaitingHandover: query.awaitingHandover === true ? true : undefined,
+      // The boolean is translated to the numeric floor HERE, at the HTTP
+      // boundary — which is also where `createdFrom`/`createdTo` are coerced
+      // from strings. `false` deliberately applies no filter rather than
+      // selecting the complement: see the query DTO's description.
+      waybillRelayFailureCountAtLeast:
+        query.waybillRelayStuck === true ? waybillRelayAlertThreshold : undefined,
+      createdFrom: query.createdFrom ? new Date(query.createdFrom) : undefined,
+      createdTo: query.createdTo ? new Date(query.createdTo) : undefined,
+    };
+  }
+
   private async resolveCustomerId(orderId: string): Promise<string | null> {
     // The customer column is a secondary enrichment — a failed order lookup must
     // NOT take down the primary shipments read. Degrade to null on error
@@ -452,7 +579,9 @@ export class ShipmentController {
    */
   private async resolveOrderContext(
     orderIds: string[],
-  ): Promise<Map<string, { customerId: string | null; orderSummary: OrderSummary | null }>> {
+  ): Promise<
+    Map<string, { customerId: string | null; orderSummary: OrderSummary | null; shipTo: ShipTo | null }>
+  > {
     const distinct = [...new Set(orderIds)];
     if (distinct.length === 0) {
       return new Map();
@@ -473,6 +602,7 @@ export class ShipmentController {
           {
             customerId: record?.customerId ?? null,
             orderSummary: buildOrderSummary(record),
+            shipTo: record ? readShipTo(record.orderSnapshot) : null,
           },
         ];
       }),
@@ -501,10 +631,12 @@ export class ShipmentController {
    */
   private toHttpException(error: unknown, canWrite: boolean): Error {
     if (error instanceof ShipmentNotFoundException) {
-      return new NotFoundException(error.message);
+      return codedHttpError(HttpStatus.NOT_FOUND, 'SHIPMENT_NOT_FOUND', error.message);
     }
     if (error instanceof ShipmentNotCancellableException) {
-      return new ConflictException(error.message);
+      return codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_NOT_CANCELLABLE', error.message, {
+        shipmentId: error.shipmentId,
+      });
     }
     if (error instanceof ShipmentDispatchContendedException) {
       // A concurrent dispatch holds the per-order lock and has not persisted a
@@ -512,25 +644,100 @@ export class ShipmentController {
       // this attempt never reached the carrier. 409 rather than the
       // unclassified 500 path so the operator is told that, instead of being
       // left to guess whether a label was bought.
-      return new ConflictException(error.message);
+      return codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_DISPATCH_CONTENDED', error.message, {
+        orderId: error.orderId,
+      });
+    }
+    // #4467: one more label was refused before anything was cancelled or
+    // bought. 422 - the request is well-formed, the order's labels refuse it.
+    if (error instanceof AdditionalLabelRefusedException) {
+      return codedHttpError(HttpStatus.UNPROCESSABLE_ENTITY, 'ADDITIONAL_LABEL_REFUSED', error.message, {
+        orderId: error.orderId,
+        refusal: error.refusal,
+      });
+    }
+    // #4467: the carrier did not cancel the label a replacement takes over
+    // from, so no new label was bought. 502 like any carrier refusal; the code
+    // tells the client the old label is still the live one.
+    if (error instanceof ReplacementCancelFailedException) {
+      return codedHttpError(HttpStatus.BAD_GATEWAY, 'REPLACEMENT_CANCEL_FAILED', error.message, {
+        orderId: error.orderId,
+        replacedShipmentId: error.replacedShipmentId,
+      });
     }
     if (error instanceof InvalidProtocolBatchException) {
       // Client-input problem (empty set / no labels / mixed carriers) → 400.
-      return new BadRequestException(error.message);
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'HANDOVER_PROTOCOL_BATCH_INVALID', error.message);
     }
-    if (
-      error instanceof ShipmentCancellationNotSupportedException ||
-      error instanceof UndispatchableResolutionException ||
-      error instanceof OrderNotDispatchablePaymentStatusException ||
-      // #2339 — the hold gate. 422 like its payment-status sibling: the request
-      // is well-formed, the order's persisted state refuses it, and the remedy
-      // (release the hold) is the operator's, not the client's.
-      error instanceof OrderNotDispatchableHeldException ||
-      error instanceof LabelDocumentNotSupportedException ||
-      error instanceof LabelNotAvailableException ||
-      error instanceof DispatchProtocolNotSupportedException
-    ) {
-      return new UnprocessableEntityException(error.message);
+    if (error instanceof ShipmentCancellationNotSupportedException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'SHIPMENT_CANCELLATION_UNSUPPORTED',
+        error.message,
+        { shipmentId: error.shipmentId, connectionId: error.connectionId },
+      );
+    }
+    if (error instanceof UndispatchableResolutionException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'SHIPMENT_ROUTING_UNDISPATCHABLE',
+        error.message,
+      );
+    }
+    if (error instanceof OrderNotDispatchablePaymentStatusException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'ORDER_NOT_DISPATCHABLE_PAYMENT_STATUS',
+        error.message,
+        { orderId: error.orderId, paymentStatus: error.paymentStatus },
+      );
+    }
+    // #2339 — the hold gate. 422 like its payment-status sibling: the request
+    // is well-formed, the order's persisted state refuses it, and the remedy
+    // (release the hold) is the operator's, not the client's.
+    if (error instanceof OrderNotDispatchableHeldException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'ORDER_NOT_DISPATCHABLE_HELD',
+        error.message,
+        { orderId: error.orderId, holdId: error.holdId, holdReason: error.holdReason },
+      );
+    }
+    if (error instanceof LabelDocumentNotSupportedException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'SHIPMENT_LABEL_DOCUMENT_UNSUPPORTED',
+        error.message,
+        { shipmentId: error.shipmentId, connectionId: error.connectionId },
+      );
+    }
+    if (error instanceof LabelNotReadyException) {
+      // Pending, not failed: the carrier has the shipment but cannot render the
+      // document yet. 409 (the resource is in a state that refuses this request
+      // for now) with a machine code so a client waits and retries instead of
+      // reporting an error for a label that was in fact bought.
+      return codedHttpError(
+        HttpStatus.CONFLICT,
+        'SHIPMENT_LABEL_NOT_READY',
+        error.message,
+        error.retryAfterMs === undefined ? undefined : { retryAfterMs: error.retryAfterMs },
+      );
+    }
+    if (error instanceof LabelNotAvailableException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'SHIPMENT_LABEL_NOT_GENERATED',
+        error.message,
+        { shipmentId: error.shipmentId },
+      );
+    }
+    if (error instanceof DispatchProtocolNotSupportedException) {
+      return codedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'HANDOVER_PROTOCOL_UNSUPPORTED',
+        error.message,
+        { connectionId: error.connectionId },
+      );
     }
     if (error instanceof ShippingProviderAuthException) {
       // The carrier rejected OUR stored credentials (401/403) — an upstream
@@ -539,7 +746,10 @@ export class ShipmentController {
       // operators see "carrier rejected us" rather than "OpenLinker crashed".
       // Flipping the connection to `needs_reauth` via the #819 auth-failure
       // classifier registry is a tracked follow-up.
-      return new BadGatewayException(error.message);
+      return codedHttpError(HttpStatus.BAD_GATEWAY, 'SHIPPING_PROVIDER_AUTH_FAILED', error.message, {
+        provider: error.providerName,
+        ...(error.connectionId !== undefined ? { connectionId: error.connectionId } : {}),
+      });
     }
     if (error instanceof ShippingProviderRejectionException) {
       // Surface the carrier's structured rejection so the client sees WHICH
@@ -548,20 +758,32 @@ export class ShipmentController {
       // credentials, but it CAN echo the rejected address fragment, which is
       // exactly what `errorMessage` withholds from a viewer (#1826). Keep
       // `providerCode` either way: it is a stable, non-PII support reference.
-      return new BadGatewayException({
-        message: canWrite ? error.message : REDACTED_ERROR_MESSAGE,
-        providerCode: error.providerCode,
-        details: canWrite ? error.providerDetails : undefined,
-      });
+      return codedHttpError(
+        HttpStatus.BAD_GATEWAY,
+        'SHIPPING_PROVIDER_REJECTED',
+        canWrite ? error.message : REDACTED_ERROR_MESSAGE,
+        {
+          provider: error.providerName,
+          ...(error.providerCode !== null ? { providerCode: error.providerCode } : {}),
+        },
+        {
+          providerCode: error.providerCode,
+          details: canWrite ? error.providerDetails : undefined,
+        },
+      );
     }
     if (error instanceof Error) {
       this.logger.error(
         `Unclassified shipping-command error: ${error.message}`,
         error.stack,
       );
-      return new InternalServerErrorException(error.message);
+      return new InternalServerErrorException(
+        codedErrorBody(HttpStatus.INTERNAL_SERVER_ERROR, 'SHIPPING_COMMAND_FAILED', error.message),
+      );
     }
-    return new InternalServerErrorException(String(error));
+    return new InternalServerErrorException(
+      codedErrorBody(HttpStatus.INTERNAL_SERVER_ERROR, 'SHIPPING_COMMAND_FAILED', String(error)),
+    );
   }
 }
 

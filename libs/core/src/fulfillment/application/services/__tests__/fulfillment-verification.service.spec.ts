@@ -31,6 +31,9 @@ const work = (over: Partial<FulfillmentWork> = {}): FulfillmentWork => ({
   locationId: null,
   deliveryMethod: null,
   assignedConnectionId: 'conn-1',
+  assignedToUserId: null,
+  unassignedSince: null,
+  selfServeEligible: true,
   status: 'open',
   requestStatus: 'accepted',
   assignmentAttempt: 0,
@@ -44,6 +47,12 @@ const work = (over: Partial<FulfillmentWork> = {}): FulfillmentWork => ({
   parcelClosedAt: null,
   packedByUserId: null,
   packedByService: null,
+  invoicePrintedAt: null,
+  labelPrintedAt: null,
+  buyerNoteAcknowledgedAt: null,
+  buyerNoteAcknowledgedByUserId: null,
+  completedAt: null,
+  completedByUserId: null,
   lines: [line()],
   createdAt: new Date('2026-09-01T09:00:00Z'),
   updatedAt: new Date('2026-09-01T09:00:00Z'),
@@ -62,6 +71,14 @@ interface Harness {
       | 'countParcelVerifications'
       | 'claimParcelClose'
       | 'reopenParcel'
+      | 'findLatestActiveVerification'
+      | 'findLatestActiveVerificationForLine'
+      | 'voidVerificationById'
+      | 'markInvoicePrinted'
+      | 'markLabelPrinted'
+      | 'acknowledgeBuyerNote'
+      | 'claimCompletion'
+      | 'undoCompletion'
     >
   >;
 }
@@ -73,6 +90,16 @@ function harness(options: {
   inserted?: boolean;
   closed?: boolean;
   reopened?: boolean;
+  latestActive?: { id: string; workLineId: string } | null;
+  voided?: boolean;
+  /** pack-bench completion */
+  invoicePrinted?: boolean;
+  labelPrinted?: boolean;
+  /** #3538 */
+  acknowledged?: boolean;
+  completed?: boolean;
+  /** #3340 follow-up */
+  undone?: boolean;
 }): Harness {
   const queue = [...(options.counts ?? [[], []])];
   const repo = {
@@ -87,6 +114,19 @@ function harness(options: {
     ),
     claimParcelClose: jest.fn().mockResolvedValue(options.closed ?? true),
     reopenParcel: jest.fn().mockResolvedValue(options.reopened ?? true),
+    findLatestActiveVerification: jest
+      .fn()
+      .mockResolvedValue(options.latestActive === undefined ? null : options.latestActive),
+    findLatestActiveVerificationForLine: jest
+      .fn()
+      .mockResolvedValue(options.latestActive === undefined ? null : options.latestActive),
+    voidVerificationById: jest.fn().mockResolvedValue(options.voided ?? true),
+    markInvoicePrinted: jest.fn().mockResolvedValue(options.invoicePrinted ?? true),
+    markLabelPrinted: jest.fn().mockResolvedValue(options.labelPrinted ?? true),
+    markSlipPrinted: jest.fn().mockResolvedValue(true),
+    acknowledgeBuyerNote: jest.fn().mockResolvedValue(options.acknowledged ?? true),
+    claimCompletion: jest.fn().mockResolvedValue(options.completed ?? true),
+    undoCompletion: jest.fn().mockResolvedValue(options.undone ?? true),
   } as unknown as Harness['repo'];
 
   return {
@@ -414,6 +454,302 @@ describe('FulfillmentVerificationService (#2418)', () => {
         hasShipped: false,
       });
       expect(result).toMatchObject({ outcome: 'refused', reason: 'not-closed' });
+    });
+  });
+
+  describe('#3961 - void the extra units of one line', () => {
+    it('voids that line\'s units beyond keep, newest first, and only that line', async () => {
+      const { service, repo } = harness({
+        latestActive: { id: 'verification-7', workLineId: 'line-1' },
+        counts: [
+          [{ workLineId: 'line-1', verifiedQuantity: 2 }],
+          [{ workLineId: 'line-1', verifiedQuantity: 1 }],
+        ],
+      });
+
+      const result = await service.voidSurplusOnLine({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        keep: 1,
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'voided', voided: 1 });
+      expect(repo.findLatestActiveVerificationForLine).toHaveBeenCalledWith(
+        'work-1',
+        'line-1',
+        expect.anything()
+      );
+      expect(repo.findLatestActiveVerification).not.toHaveBeenCalled();
+      expect(repo.voidVerificationById).toHaveBeenCalledTimes(1);
+    });
+
+    it('voids nothing when the line is already at or below keep', async () => {
+      const { service, repo } = harness({
+        counts: [[{ workLineId: 'line-1', verifiedQuantity: 1 }]],
+      });
+
+      const result = await service.voidSurplusOnLine({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        keep: 1,
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'voided', voided: 0 });
+      expect(repo.voidVerificationById).not.toHaveBeenCalled();
+    });
+
+    it('refuses a closed parcel rather than reopening it as a side effect', async () => {
+      const { service, repo } = harness({
+        work: work({ parcelClosedAt: new Date() }),
+        counts: [[{ workLineId: 'line-1', verifiedQuantity: 2 }]],
+      });
+
+      const result = await service.voidSurplusOnLine({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        keep: 1,
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'parcel-closed' });
+      expect(repo.voidVerificationById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('#3405 — undo the most recent scan', () => {
+    it('voids the latest active row and reports its line', async () => {
+      const { service, repo } = harness({
+        latestActive: { id: 'verification-9', workLineId: 'line-1' },
+        counts: [[{ workLineId: 'line-1', verifiedQuantity: 1 }]],
+      });
+
+      const result = await service.voidLastVerification({
+        workId: 'work-1',
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'voided', workLineId: 'line-1' });
+      expect(repo.voidVerificationById).toHaveBeenCalledWith(
+        'verification-9',
+        expect.objectContaining({ workId: 'work-1', voidedByUserId: 'user-1' }),
+        expect.anything()
+      );
+    });
+
+    it('refuses `parcel-closed` without even looking for a row to void', async () => {
+      const { service, repo } = harness({
+        work: work({ parcelClosedAt: new Date() }),
+        counts: [[]],
+      });
+
+      const result = await service.voidLastVerification({
+        workId: 'work-1',
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'parcel-closed' });
+      expect(repo.findLatestActiveVerification).not.toHaveBeenCalled();
+      expect(repo.voidVerificationById).not.toHaveBeenCalled();
+    });
+
+    it('refuses `nothing-to-undo` when nothing is active', async () => {
+      const { service, repo } = harness({ latestActive: null, counts: [[]] });
+
+      const result = await service.voidLastVerification({
+        workId: 'work-1',
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'nothing-to-undo' });
+      expect(repo.voidVerificationById).not.toHaveBeenCalled();
+    });
+
+    it('refuses `nothing-to-undo` when the write loses the race', async () => {
+      const { service } = harness({
+        latestActive: { id: 'verification-9', workLineId: 'line-1' },
+        voided: false,
+        counts: [[]],
+      });
+
+      const result = await service.voidLastVerification({
+        workId: 'work-1',
+        actorUserId: 'user-1',
+      });
+
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'nothing-to-undo' });
+    });
+  });
+
+  describe('markInvoicePrinted / markLabelPrinted (pack-bench completion)', () => {
+    it('passes through the repository answer for a first print', async () => {
+      const { service, repo } = harness({ invoicePrinted: true });
+      const at = new Date();
+
+      await expect(service.markInvoicePrinted('work-1', at)).resolves.toBe(true);
+      expect(repo.markInvoicePrinted).toHaveBeenCalledWith('work-1', at);
+    });
+
+    it('passes through `false` for a reprint, without throwing', async () => {
+      const { service } = harness({ invoicePrinted: false });
+
+      await expect(service.markInvoicePrinted('work-1', new Date())).resolves.toBe(false);
+    });
+
+    it('passes through the label stamp identically', async () => {
+      const { service, repo } = harness({ labelPrinted: true });
+      const at = new Date();
+
+      await expect(service.markLabelPrinted('work-1', at)).resolves.toBe(true);
+      expect(repo.markLabelPrinted).toHaveBeenCalledWith('work-1', at);
+    });
+  });
+
+  describe('acknowledgeBuyerNote (#3538)', () => {
+    it('passes the instant and the actor through for a first acknowledgement', async () => {
+      const { service, repo } = harness({ acknowledged: true });
+      const at = new Date();
+
+      await expect(service.acknowledgeBuyerNote('work-1', at, 'user-1')).resolves.toBe(true);
+      expect(repo.acknowledgeBuyerNote).toHaveBeenCalledWith('work-1', at, 'user-1');
+    });
+
+    it('passes through `false` for a repeat, without throwing', async () => {
+      const { service } = harness({ acknowledged: false });
+
+      await expect(service.acknowledgeBuyerNote('work-1', new Date(), 'user-2')).resolves.toBe(
+        false
+      );
+    });
+  });
+
+  describe('complete (pack-bench completion)', () => {
+    it('reports completed on a successful claim', async () => {
+      const { service, repo } = harness({ completed: true });
+
+      const result = await service.complete({
+        workId: 'work-1',
+        completedByUserId: 'user-1',
+        expectedVersion: 3,
+      });
+
+      expect(result).toEqual({ outcome: 'completed' });
+      expect(repo.claimCompletion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workId: 'work-1',
+          completedByUserId: 'user-1',
+          expectedVersion: 3,
+        })
+      );
+    });
+
+    it('refuses `version-conflict` FIRST when the re-read shows a different version — the safe direction', async () => {
+      const { service } = harness({
+        completed: false,
+        work: work({ version: 9, parcelClosedAt: null }),
+      });
+
+      const result = await service.complete({
+        workId: 'work-1',
+        completedByUserId: 'user-1',
+        expectedVersion: 3,
+      });
+
+      expect(result).toEqual({ outcome: 'refused', reason: 'version-conflict' });
+    });
+
+    it('refuses `not-closed` when the version matches but the parcel is not packed', async () => {
+      const { service } = harness({
+        completed: false,
+        work: work({ version: 3, parcelClosedAt: null }),
+      });
+
+      const result = await service.complete({
+        workId: 'work-1',
+        completedByUserId: 'user-1',
+        expectedVersion: 3,
+      });
+
+      expect(result).toEqual({ outcome: 'refused', reason: 'not-closed' });
+    });
+
+    it('refuses `already-completed` when the version matches and the parcel is closed', async () => {
+      const { service } = harness({
+        completed: false,
+        work: work({ version: 3, parcelClosedAt: new Date(), completedAt: new Date() }),
+      });
+
+      const result = await service.complete({
+        workId: 'work-1',
+        completedByUserId: 'user-1',
+        expectedVersion: 3,
+      });
+
+      expect(result).toEqual({ outcome: 'refused', reason: 'already-completed' });
+    });
+
+    it('throws FulfillmentWorkNotFoundError when the work vanished between the claim and the re-read', async () => {
+      const { service, repo } = harness({ completed: false });
+      repo.findById.mockResolvedValueOnce(null);
+
+      await expect(
+        service.complete({ workId: 'work-1', completedByUserId: 'user-1', expectedVersion: 3 })
+      ).rejects.toThrow('work-1');
+    });
+  });
+
+  describe('undoCompletion (#3340 follow-up) — the mirror of complete', () => {
+    it('reports undone on a successful claim', async () => {
+      const { service, repo } = harness({ undone: true });
+
+      const result = await service.undoCompletion({ workId: 'work-1', expectedVersion: 3 });
+
+      expect(result).toEqual({ outcome: 'undone' });
+      expect(repo.undoCompletion).toHaveBeenCalledWith({
+        workId: 'work-1',
+        expectedVersion: 3,
+      });
+    });
+
+    it('refuses `version-conflict` FIRST when the re-read shows a different version — the safe direction', async () => {
+      const { service } = harness({
+        undone: false,
+        work: work({ version: 9, completedAt: null }),
+      });
+
+      const result = await service.undoCompletion({ workId: 'work-1', expectedVersion: 3 });
+
+      expect(result).toEqual({ outcome: 'refused', reason: 'version-conflict' });
+    });
+
+    it('refuses `not-completed` when the version matches but there was nothing to undo', async () => {
+      const { service } = harness({
+        undone: false,
+        work: work({ version: 3, parcelClosedAt: new Date(), completedAt: null }),
+      });
+
+      const result = await service.undoCompletion({ workId: 'work-1', expectedVersion: 3 });
+
+      expect(result).toEqual({ outcome: 'refused', reason: 'not-completed' });
+    });
+
+    it('never touches parcelClosedAt or the verification ledger — unlike reopenParcel', async () => {
+      const { service, repo } = harness({ undone: true });
+
+      await service.undoCompletion({ workId: 'work-1', expectedVersion: 3 });
+
+      expect(repo.reopenParcel).not.toHaveBeenCalled();
+      expect(repo.voidVerificationById).not.toHaveBeenCalled();
+    });
+
+    it('throws FulfillmentWorkNotFoundError when the work vanished between the claim and the re-read', async () => {
+      const { service, repo } = harness({ undone: false });
+      repo.findById.mockResolvedValueOnce(null);
+
+      await expect(
+        service.undoCompletion({ workId: 'work-1', expectedVersion: 3 })
+      ).rejects.toThrow('work-1');
     });
   });
 });

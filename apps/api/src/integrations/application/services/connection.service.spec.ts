@@ -9,8 +9,13 @@
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import type { PricingRule } from '@openlinker/core/identifier-mapping';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ConnectionService } from './connection.service';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Logger } from '@openlinker/shared/logging';
+import {
+  ConnectionService,
+  ROUTING_REQUIRES_ACTIVE_LOCATION_ERROR_CODE,
+  STOCK_LOCATION_OVERRIDE_INVALID_ERROR_CODE,
+} from './connection.service';
 import type {
   ConnectionPort,
   ConnectionUpdate,
@@ -20,6 +25,7 @@ import type {
 import {
   CONNECTION_PORT_TOKEN,
   Connection,
+  ConnectionInUseException,
   ConnectionNotFoundException,
 } from '@openlinker/core/identifier-mapping';
 import type {
@@ -43,10 +49,13 @@ import {
   CONNECTION_CREDENTIALS_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   ConnectionCredentialsRewriterRegistryService,
   CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
+  ConnectionArchiveHookRegistryService,
+  CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
   ConnectionCredentialsRewriteException,
 } from '@openlinker/core/integrations';
 import type { ConnectionCredentialsRewriterPort } from '@openlinker/core/integrations';
 import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
+import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_JOBS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { AllegroConnectionConfigShapeValidatorAdapter } from '@openlinker/integrations-allegro';
 import {
@@ -67,6 +76,14 @@ describe('ConnectionService', () => {
   let jobEnqueue: jest.Mocked<JobEnqueuePort>;
   let destinationTaxonomy: jest.Mocked<IDestinationTaxonomyService>;
   let locations: jest.Mocked<ILocationService>;
+  let lock: { acquire: jest.Mock; release: jest.Mock };
+  let syncJobs: { discardQueuedJobs: jest.Mock };
+  let syncCursors: {
+    getCursor: jest.Mock;
+    advanceCursor: jest.Mock;
+    deleteOrderFeedCursors: jest.Mock;
+    hasOrderFeedCursor: jest.Mock;
+  };
   let credentials: jest.Mocked<ICredentialsService>;
   let testerRegistry: ConnectionTesterRegistryService;
   let mockTester: jest.Mocked<ConnectionTesterPort>;
@@ -75,6 +92,7 @@ describe('ConnectionService', () => {
   let configValidatorRegistry: ConnectionConfigShapeValidatorRegistryService;
   let credentialsValidatorRegistry: ConnectionCredentialsShapeValidatorRegistryService;
   let credentialsRewriterRegistry: ConnectionCredentialsRewriterRegistryService;
+  let archiveHookRegistry: ConnectionArchiveHookRegistryService;
   let mockHttpTransportFactory: jest.Mocked<HttpTransportFactoryPort>;
 
   const mockConnection = new Connection(
@@ -202,6 +220,7 @@ describe('ConnectionService', () => {
     // test; individual tests register a stub rewriter to exercise the
     // delegation path.
     credentialsRewriterRegistry = new ConnectionCredentialsRewriterRegistryService();
+    archiveHookRegistry = new ConnectionArchiveHookRegistryService();
 
     const mockCredentialsResolver: CredentialsResolverPort = {
       get: jest.fn(),
@@ -218,11 +237,33 @@ describe('ConnectionService', () => {
     const mockLocations = {
       countActiveLocations: jest.fn().mockResolvedValue(1),
       bootstrapDefaultLocations: jest.fn(),
+      // #3206 — `validateStockLocationOverride` only calls this when the
+      // config key is present, so a `null` default costs nothing for every
+      // existing test that never sets `stockLocationOverride`.
+      getLocation: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<ILocationService>;
+
+    const mockLock = {
+      acquire: jest.fn().mockResolvedValue('lock-token'),
+      release: jest.fn().mockResolvedValue(true),
+    };
+
+    const mockSyncCursors = {
+      getCursor: jest.fn().mockResolvedValue(null),
+      advanceCursor: jest.fn().mockResolvedValue(undefined),
+      deleteOrderFeedCursors: jest.fn().mockResolvedValue(['prestashop.orders.dateUpd']),
+      hasOrderFeedCursor: jest.fn().mockResolvedValue(true),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ConnectionService,
+        { provide: SYNC_CURSORS_SERVICE_TOKEN, useValue: mockSyncCursors },
+        { provide: SYNC_LOCK_TOKEN, useValue: mockLock },
+        {
+          provide: SYNC_JOBS_SERVICE_TOKEN,
+          useValue: { discardQueuedJobs: jest.fn().mockResolvedValue(0) },
+        },
         { provide: CONNECTION_PORT_TOKEN, useValue: mockConnectionPort },
         { provide: INTEGRATIONS_SERVICE_TOKEN, useValue: mockIntegrationsService },
         { provide: JOB_ENQUEUE_TOKEN, useValue: mockJobEnqueue },
@@ -242,6 +283,7 @@ describe('ConnectionService', () => {
           provide: CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
           useValue: credentialsRewriterRegistry,
         },
+        { provide: CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN, useValue: archiveHookRegistry },
         { provide: CREDENTIALS_RESOLVER_TOKEN, useValue: mockCredentialsResolver },
         { provide: HTTP_TRANSPORT_FACTORY_TOKEN, useValue: mockHttpTransportFactory },
         { provide: LOCATION_SERVICE_TOKEN, useValue: mockLocations },
@@ -255,6 +297,9 @@ describe('ConnectionService', () => {
     destinationTaxonomy = module.get(DESTINATION_TAXONOMY_SERVICE_TOKEN);
     credentials = module.get(CREDENTIALS_SERVICE_TOKEN);
     locations = module.get(LOCATION_SERVICE_TOKEN);
+    syncCursors = module.get(SYNC_CURSORS_SERVICE_TOKEN);
+    lock = module.get(SYNC_LOCK_TOKEN);
+    syncJobs = module.get(SYNC_JOBS_SERVICE_TOKEN);
   });
 
   describe('create', () => {
@@ -280,6 +325,104 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    describe('master catalogue default (#4457)', () => {
+      const allegro: ConnectionCreateInput = {
+        name: 'Allegro',
+        platformType: 'allegro',
+        config: { environment: 'sandbox' },
+        credentialsRef: 'db:allegro-ref',
+      };
+      const shop = (id: string): Connection =>
+        new Connection(id, 'prestashop', id, 'active', {}, 'db:x', new Date(), new Date(), undefined, [
+          'ProductMaster',
+        ]);
+
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource', 'OfferManager'],
+        } as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+      });
+
+      it('should link the only active catalogue when the key is absent', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+          })
+        );
+      });
+
+      it('should leave the key unset when two catalogues compete', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111'), shop('22222222-2222-4222-8222-222222222222')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
+      it('should keep a catalogue the caller already chose', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+          })
+        );
+      });
+
+      it('should not link a connection that declares it has no catalogue', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', catalogueMode: 'none' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+        );
+      });
+
+      it('should create the connection unlinked when the catalogue lookup fails', async () => {
+        connectionPort.list.mockRejectedValue(new Error('db down'));
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
+      it('should not link a connection that does not publish', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource'],
+        } as never);
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject raw-key credentialsRef without db: prefix', async () => {
       await expect(service.create({ ...payload, credentialsRef: 'RAW_KEY_XYZ' })).rejects.toThrow(
         /must start with "db:"/
@@ -303,6 +446,221 @@ describe('ConnectionService', () => {
       const rest: ConnectionCreateInput = { ...payload };
       delete rest.credentialsRef;
       await expect(service.create(rest)).rejects.toThrow(/Exactly one of/);
+    });
+
+    describe('order sync start (#4228)', () => {
+      const dateModes = {
+        adapterKey: 'prestashop.webservice.v1',
+        platformType: 'prestashop',
+        supportedCapabilities: ['ProductMaster', 'OrderSource'],
+        orderSyncStartModes: ['now', 'from', 'all'],
+      };
+      const recent = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+      it('should store a valid choice as an intent cursor and never touch config', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create({ ...payload, orderSyncStart: { mode: 'all' } });
+
+        expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+          mockConnection.id,
+          'orders.syncStart',
+          '{"mode":"all"}'
+        );
+        const created = connectionPort.create.mock.calls[0][0] as unknown as Record<
+          string,
+          unknown
+        >;
+        expect(created).not.toHaveProperty('orderSyncStart');
+        expect(created.config).toEqual(payload.config);
+      });
+
+      it('should store a now intent when an order-importing connection made no choice', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create(payload);
+
+        expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+          mockConnection.id,
+          'orders.syncStart',
+          '{"mode":"now"}'
+        );
+      });
+
+      it('should store nothing when the connection does not import orders', async () => {
+        connectionPort.create.mockResolvedValue(
+          new Connection(
+            'connection-456',
+            'prestashop',
+            'No orders',
+            'active',
+            { baseUrl: 'https://example.com' },
+            'cred_123',
+            new Date(),
+            new Date(),
+            undefined,
+            ['ProductMaster']
+          )
+        );
+
+        await service.create(payload);
+
+        expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+      });
+
+      it('should store a from date when the adapter declares the mode', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(dateModes as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create({ ...payload, orderSyncStart: { mode: 'from', from: recent } });
+
+        expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+          mockConnection.id,
+          'orders.syncStart',
+          JSON.stringify({ mode: 'from', from: recent })
+        );
+      });
+
+      it('should refuse a choice when OrderSource is not enabled', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            enabledCapabilities: ['ProductMaster'],
+            orderSyncStart: { mode: 'now' },
+          })
+        ).rejects.toThrow(/OrderSource/);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse from when the adapter does not declare it', async () => {
+        await expect(
+          service.create({ ...payload, orderSyncStart: { mode: 'from', from: recent } })
+        ).rejects.toThrow(/not supported by this adapter/);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a mode that does not exist', async () => {
+        await expect(
+          service.create({ ...payload, orderSyncStart: { mode: 'later' } as never })
+        ).rejects.toThrow(/must be one of/);
+      });
+
+      it.each([
+        ['a future date', '2999-01-01', /future/],
+        ['a date older than five years', '2001-01-01', /5 years/],
+        ['an unparseable date', 'soon', /ISO date/],
+      ])('should refuse from with %s', async (_label, from, message) => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(dateModes as never);
+
+        await expect(
+          service.create({ ...payload, orderSyncStart: { mode: 'from', from } })
+        ).rejects.toThrow(message);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse from without a date', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(dateModes as never);
+
+        await expect(
+          service.create({ ...payload, orderSyncStart: { mode: 'from' } as never })
+        ).rejects.toThrow(/ISO date/);
+      });
+
+      it('should tell the operator when the choice could not be saved', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        syncCursors.advanceCursor.mockRejectedValueOnce(new Error('db down'));
+
+        await expect(
+          service.create({ ...payload, orderSyncStart: { mode: 'now' } })
+        ).rejects.toThrow(/could not be saved/);
+      });
+    });
+
+    describe('unique config keys (#3391)', () => {
+      const subiektMetadata = {
+        adapterKey: 'subiekt.invoicing.v1',
+        platformType: 'subiekt',
+        supportedCapabilities: ['Invoicing'],
+        uniqueConfigKeys: ['bridgeBaseUrl'],
+      };
+      const subiektPayload: ConnectionCreateInput = {
+        name: 'New Subiekt',
+        platformType: 'subiekt',
+        config: { bridgeBaseUrl: 'http://127.0.0.1:5056' },
+        credentialsRef: 'db:existing-ref',
+      };
+
+      it('should refuse a second active connection sharing the same bridgeBaseUrl', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(subiektMetadata as never);
+        connectionPort.list.mockResolvedValueOnce([
+          new Connection(
+            'subiekt-existing',
+            'subiekt',
+            'Existing Subiekt',
+            'active',
+            { bridgeBaseUrl: 'http://127.0.0.1:5056' },
+            'db:cred-existing',
+            new Date(),
+            new Date(),
+            'subiekt.invoicing.v1',
+            ['Invoicing']
+          ),
+        ]);
+
+        await expect(service.create(subiektPayload)).rejects.toThrow(/must be unique/);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+        expect(connectionPort.list).toHaveBeenCalledWith({
+          platformType: 'subiekt',
+          status: 'active',
+        });
+      });
+
+      it('should allow the create when no active sibling shares the bridgeBaseUrl', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(subiektMetadata as never);
+        connectionPort.list.mockResolvedValueOnce([
+          new Connection(
+            'subiekt-other',
+            'subiekt',
+            'Other bridge',
+            'active',
+            { bridgeBaseUrl: 'http://10.0.0.5:5056' },
+            'db:cred-other',
+            new Date(),
+            new Date(),
+            'subiekt.invoicing.v1',
+            ['Invoicing']
+          ),
+        ]);
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(service.create(subiektPayload)).resolves.toEqual(mockConnection);
+      });
+
+      it('should ignore a DISABLED sibling sharing the same bridgeBaseUrl', async () => {
+        // `list({ status: 'active' })` already excludes it server-side; this
+        // pins that the filter is actually threaded through, not just documented.
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(subiektMetadata as never);
+        connectionPort.list.mockResolvedValueOnce([]);
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(service.create(subiektPayload)).resolves.toEqual(mockConnection);
+        expect(connectionPort.list).toHaveBeenCalledWith({
+          platformType: 'subiekt',
+          status: 'active',
+        });
+      });
+
+      it('should skip the collision check entirely when the adapter declares no uniqueConfigKeys', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce({
+          adapterKey: 'prestashop.webservice.v1',
+          platformType: 'prestashop',
+          supportedCapabilities: [],
+        } as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(service.create(payload)).resolves.toEqual(mockConnection);
+        expect(connectionPort.list).not.toHaveBeenCalled();
+      });
     });
 
     describe('credential-less adapter (requiresCredentials: false, #2405 / ADR-055)', () => {
@@ -444,6 +802,125 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    describe('giftOnDocuments config (#3930)', () => {
+      const base = {
+        name: 'Shop',
+        platformType: 'prestashop',
+        credentials: { webserviceApiKey: 'RAW' },
+      };
+
+      it('should refuse an unknown gift form, since plugin validators ignore unknown keys', async () => {
+        await expect(
+          service.create({
+            ...base,
+            config: { baseUrl: 'https://new.com', giftOnDocuments: { form: 'hold' } },
+          })
+        ).rejects.toThrow(/giftOnDocuments/);
+        expect(credentials.create).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('deliveryOnDocuments config (#3905)', () => {
+      const base = {
+        name: 'Shop',
+        platformType: 'prestashop',
+        credentials: { webserviceApiKey: 'RAW' },
+      };
+
+      it('should list each refused field under VALIDATION_FAILED (#3864)', async () => {
+        const error = await service
+          .create({
+            ...base,
+            config: {
+              baseUrl: 'https://new.com',
+              deliveryOnDocuments: { default: { name: 'Dostawa', rate: 'fixed' } },
+            },
+          })
+          .catch((caught: unknown) => caught);
+
+        const body = (error as BadRequestException).getResponse() as Record<string, unknown>;
+        expect(body['code']).toBe('VALIDATION_FAILED');
+        expect(body['fields']).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              path: expect.stringMatching(/^config\.deliveryOnDocuments\.default/),
+              code: 'invalid',
+            }),
+          ])
+        );
+        expect(body['errors']).toBeDefined();
+      });
+
+      it('should refuse a delivery name that already carries a percentage', async () => {
+        await expect(
+          service.create({
+            ...base,
+            config: {
+              baseUrl: 'https://new.com',
+              deliveryOnDocuments: { default: { name: 'Dostawa 23%' } },
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(credentials.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a fixed rate with no fixedRate', async () => {
+        await expect(
+          service.create({
+            ...base,
+            config: {
+              baseUrl: 'https://new.com',
+              deliveryOnDocuments: { default: { name: 'Dostawa', rate: 'fixed' } },
+            },
+          })
+        ).rejects.toThrow(/fixedRate/);
+      });
+
+      it('should measure the name against the budget a fiscalization adapter declares', async () => {
+        integrationsService.listCapabilityAdapters.mockResolvedValueOnce([
+          {
+            connectionId: 'fiscal-1',
+            connection: mockConnection,
+            adapter: Promise.resolve({
+              registerTransaction: jest.fn(),
+              getReceiptLineNameMaxLength: () => 20,
+            }),
+            metadata: { supportedCapabilities: ['Fiscalization'] },
+          },
+        ] as never);
+        await expect(
+          service.create({
+            ...base,
+            config: {
+              baseUrl: 'https://new.com',
+              // 17 characters: inside the 36 the fallback allows, past the 16
+              // a declared 20 leaves once the ` 23%` suffix is reserved.
+              deliveryOnDocuments: { default: { name: 'Koszt dostawy kur' } },
+            },
+          })
+        ).rejects.toThrow(/at most 16 characters/);
+        expect(credentials.create).not.toHaveBeenCalled();
+      });
+
+      it('should accept a well-formed value', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create({
+            ...base,
+            config: {
+              baseUrl: 'https://new.com',
+              deliveryOnDocuments: {
+                default: { name: 'Dostawa' },
+                countries: {
+                  pl: { name: 'Koszt dostawy', rateFormat: 'labelled', rateLabel: 'VAT' },
+                },
+              },
+            },
+          })
+        ).resolves.toEqual(mockConnection);
+      });
+    });
+
     it('should reject PrestaShop credentials missing webserviceApiKey', async () => {
       await expect(
         service.create({
@@ -505,6 +982,36 @@ describe('ConnectionService', () => {
       // Narrowed to the product job (#2084): create now also runs a taxonomy
       // bootstrap, so a bare `not.toHaveBeenCalled()` would fail here even
       // though this test's subject — the ProductMaster gate — still holds.
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(
+        expect.objectContaining({ jobType: 'master.product.syncAll' })
+      );
+    });
+
+    // The adapter supporting ProductMaster is not the operator choosing it: a
+    // connection created as a publish destination only must not have its shop
+    // catalogue pulled in as master data. Same gate as the recurring scheduler.
+    it('should skip the catalogue bootstrap when ProductMaster is supported but not enabled', async () => {
+      const publishOnly = new Connection(
+        'connection-123',
+        'shoper',
+        'Publish destination',
+        'active',
+        {},
+        'cred_123',
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductPublisher']
+      );
+      connectionPort.create.mockResolvedValue(publishOnly);
+      integrationsService.getAdapter.mockResolvedValue({
+        connection: publishOnly,
+        adapter: {},
+        metadata: { supportedCapabilities: ['ProductMaster', 'ProductPublisher'] },
+      } as unknown as Awaited<ReturnType<IIntegrationsService['getAdapter']>>);
+
+      await service.create(payload);
+
       expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(
         expect.objectContaining({ jobType: 'master.product.syncAll' })
       );
@@ -630,7 +1137,9 @@ describe('ConnectionService', () => {
         };
         expect(created.enabledCapabilities).not.toContain('OfferManager');
         expect(created.enabledCapabilities).toContain('InventoryMaster');
-        expect(created.enabledCapabilities).toContain('ProductPublisher');
+        // #3985: a shop that is also a catalog master defaults to master-only.
+        expect(created.enabledCapabilities).toContain('ProductMaster');
+        expect(created.enabledCapabilities).not.toContain('ProductPublisher');
       });
 
       it('should keep the full defaulted capability set for marketplace manifests without InventoryMaster', async () => {
@@ -679,6 +1188,77 @@ describe('ConnectionService', () => {
             enabledCapabilities: ['OfferManager', 'ProductPublisher'] as never,
           })
         ).resolves.toEqual(mockConnection);
+      });
+    });
+
+    // #3192 review (I1) — a dual-role fiscal manifest (Fiscalization +
+    // Invoicing) must not silently grant the invoicing lane on an omitted
+    // enabledCapabilities, the same server-side-defense-in-depth shape #1498
+    // already gives InventoryMaster/OfferManager.
+    describe('Invoicing capability defaults on a dual-role fiscal manifest (#3192 review I1)', () => {
+      const eparagonyManifest = {
+        adapterKey: 'eparagony.documents.v3',
+        platformType: 'eparagony',
+        supportedCapabilities: [
+          'Fiscalization',
+          'FiscalRegistrationLocator',
+          'Invoicing',
+          'RegulatoryStatusReader',
+        ],
+        defaultEnabledCapabilities: [
+          'Fiscalization',
+          'FiscalRegistrationLocator',
+          'RegulatoryStatusReader',
+        ],
+      };
+
+      it('should exclude Invoicing from defaulted capabilities when the manifest also declares Fiscalization', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(
+          eparagonyManifest as never
+        );
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create({ ...payload, platformType: 'eparagony' });
+
+        const created = connectionPort.create.mock.calls[0][0] as {
+          enabledCapabilities: string[];
+        };
+        expect(created.enabledCapabilities).not.toContain('Invoicing');
+        expect(created.enabledCapabilities).toContain('Fiscalization');
+      });
+
+      it('should allow create with Invoicing explicitly requested', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(
+          eparagonyManifest as never
+        );
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create({
+          ...payload,
+          platformType: 'eparagony',
+          enabledCapabilities: ['Fiscalization', 'Invoicing'] as never,
+        });
+
+        const created = connectionPort.create.mock.calls[0][0] as {
+          enabledCapabilities: string[];
+        };
+        expect(created.enabledCapabilities).toContain('Invoicing');
+      });
+
+      it('should keep Invoicing defaulted for a manifest that declares it without Fiscalization', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce({
+          adapterKey: 'invoicing-only.test.v1',
+          platformType: 'test-invoicing-only',
+          supportedCapabilities: ['Invoicing', 'RegulatoryStatusReader'],
+        } as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await service.create({ ...payload, platformType: 'test-invoicing-only' });
+
+        const created = connectionPort.create.mock.calls[0][0] as {
+          enabledCapabilities: string[];
+        };
+        expect(created.enabledCapabilities).toContain('Invoicing');
       });
     });
 
@@ -752,7 +1332,170 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('config.buyerEmails validation (#3554)', () => {
+      // The channel rule reads OfferManager, which the default PrestaShop
+      // manifest mock does not advertise; a shop that also sells through
+      // OfferManager (WooCommerce's shape) needs it to be enable-able at all.
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'prestashop.webservice.v1',
+          platformType: 'prestashop',
+          supportedCapabilities: [
+            'ProductMaster',
+            'InventoryMaster',
+            'OrderSource',
+            'OrderProcessorManager',
+            'OfferManager',
+          ],
+        } as never);
+      });
+
+      const withEmails = (buyerEmails: unknown, enabledCapabilities?: string[]) => ({
+        ...payload,
+        ...(enabledCapabilities ? { enabledCapabilities } : {}),
+        config: { ...payload.config, buyerEmails },
+      });
+
+      it('should accept a shop enabling order-confirmed with a valid sender', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create(
+            withEmails(
+              {
+                enabled: true,
+                templates: { 'order-confirmed': { enabled: true, replyTo: 'help@shop.pl' } },
+              },
+              ['ProductMaster', 'OfferManager']
+            ) as never
+          )
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should reject order-confirmed on a marketplace connection', async () => {
+        await expect(
+          service.create(
+            withEmails({ enabled: true, templates: { 'order-confirmed': { enabled: true } } }, [
+              'OfferManager',
+            ]) as never
+          )
+        ).rejects.toThrow(/sent by a shop/);
+      });
+
+      it('should reject an unknown template and a sender with a line break', async () => {
+        await expect(
+          service.create(
+            withEmails({ enabled: true, templates: { marketing: { enabled: true } } }) as never
+          )
+        ).rejects.toThrow(/unknown template/);
+        await expect(
+          service.create(
+            withEmails({
+              enabled: true,
+              templates: { shipped: { enabled: true, replyTo: 'a@b.pl\nBcc: x@y.pl' } },
+            }) as never
+          )
+        ).rejects.toThrow(/single email address/);
+      });
+
+      it('should accept a default mailbox id and refuse an empty one (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: '' }) as never)
+        ).rejects.toThrow(/mailboxId must be a mailbox id/);
+        await expect(
+          service.create(
+            withEmails({
+              enabled: false,
+              templates: {},
+              mailboxId: '0b9d6c1e-7c2e-4c43-9f5b-2b5e8d7f4a11',
+            }) as never
+          )
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should accept named extra addresses and refuse a broken list (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        const emails = (addresses: unknown) =>
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: 'def', addresses }) as never);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'shipping' },
+            { mailboxId: 'books', label: 'Księgowość B2B' },
+          ])
+        ).resolves.toEqual(mockConnection);
+        await expect(emails('ship')).rejects.toThrow(/addresses must be a list/);
+        await expect(emails([{ mailboxId: 'ship', label: '' }])).rejects.toThrow(/label must be/);
+        await expect(emails([{ mailboxId: 'def', label: 'orders' }])).rejects.toThrow(/listed once/);
+        await expect(
+          emails([
+            { mailboxId: 'ship', label: 'a' },
+            { mailboxId: 'ship', label: 'b' },
+          ])
+        ).rejects.toThrow(/listed once/);
+        await expect(
+          emails(Array.from({ length: 21 }, (_, i) => ({ mailboxId: `m${String(i)}`, label: 'x' })))
+        ).rejects.toThrow(/at most 20/);
+      });
+    });
+
+    describe('config.autoDispatch.trigger validation (#2729, D1)', () => {
+      it.each(['on-accept', 'on-parcel-closed'])(
+        'should accept the trigger %s',
+        async (trigger) => {
+          connectionPort.create.mockResolvedValue(mockConnection);
+
+          await expect(
+            service.create({
+              ...payload,
+              config: { ...payload.config, autoDispatch: { enabled: true, trigger } },
+            })
+          ).resolves.toEqual(mockConnection);
+          expect(connectionPort.create).toHaveBeenCalled();
+        }
+      );
+
+      it('should accept a create with no trigger at all, so an existing config is unchanged', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, autoDispatch: { enabled: true } },
+          })
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it.each(['on-close', '', 'ON-ACCEPT', 1, true])(
+        'should reject the unrecognised trigger %p, because reading is lenient but writing is strict',
+        async (trigger) => {
+          await expect(
+            service.create({
+              ...payload,
+              config: {
+                ...payload.config,
+                autoDispatch: { enabled: true, trigger: trigger as unknown as string },
+              },
+            })
+          ).rejects.toThrow(BadRequestException);
+          expect(connectionPort.create).not.toHaveBeenCalled();
+        }
+      );
+    });
+
     describe('config.rateLimit validation (#1810)', () => {
+      it('should name the field, the rule and its bounds on a refusal (#3864)', async () => {
+        const error = await service
+          .create({ ...payload, config: { ...payload.config, rateLimit: { maxConcurrent: 99 } } })
+          .catch((caught: unknown) => caught);
+
+        expect((error as BadRequestException).getResponse()).toEqual({
+          statusCode: 400,
+          code: 'CONNECTION_CONFIG_INVALID',
+          message: 'config.rateLimit.maxConcurrent must be a number between 1 and 64',
+          params: { field: 'config.rateLimit.maxConcurrent', rule: 'range', min: 1, max: 64 },
+        });
+      });
+
       it('should accept a create with both knobs within bounds', async () => {
         connectionPort.create.mockResolvedValue(mockConnection);
 
@@ -817,11 +1560,12 @@ describe('ConnectionService', () => {
       it('should update accepting a valid rateLimit and never default a value into stored config', async () => {
         connectionPort.get.mockResolvedValue(mockConnection);
         connectionPort.update.mockResolvedValue(mockConnection);
-        const config = { baseUrl: 'https://shop.example.com', rateLimit: { requestsPerMinute: 30 } };
+        const config = {
+          baseUrl: 'https://shop.example.com',
+          rateLimit: { requestsPerMinute: 30 },
+        };
 
-        await expect(
-          service.update('connection-123', { config })
-        ).resolves.toEqual(mockConnection);
+        await expect(service.update('connection-123', { config })).resolves.toEqual(mockConnection);
         expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { config });
       });
 
@@ -834,6 +1578,360 @@ describe('ConnectionService', () => {
           })
         ).rejects.toThrow(BadRequestException);
         expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('config.salesDocument batch keys validation (#3582/#3583)', () => {
+      it('should accept a create with a kind-scoped trigger model and a valid schedule', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: {
+              ...payload.config,
+              salesDocument: {
+                triggerModels: { invoice: 'batched' },
+                batchSchedules: { invoice: { frequency: 'daily', time: '18:00' } },
+              },
+            },
+          })
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should reject a create with an unrecognised kind-scoped trigger model', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, salesDocument: { triggerModels: { invoice: 'batch' } } },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject an update with a schedule the worker would silently read differently', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              salesDocument: {
+                batchSchedules: { invoice: { frequency: 'daily', time: '6pm' } },
+              },
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      // #4507: a fiscal receipt must exist at the sale.
+      it('should refuse batched for the fiscal-receipt kind with a reason code', async () => {
+        const error = await service
+          .create({
+            ...payload,
+            config: { ...payload.config, salesDocument: { triggerModels: { 'fiscal-receipt': 'batched' } } },
+          })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          statusCode: 400,
+          code: 'CONNECTION_CONFIG_INVALID',
+          params: {
+            field: 'config.salesDocument.triggerModels.fiscal-receipt',
+            rule: 'not-batched-for-receipt',
+          },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse an update that switches the fiscal-receipt kind to batched', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              salesDocument: { triggerModels: { invoice: 'batched', 'fiscal-receipt': 'batched' } },
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should not refuse an unrelated save on a connection that already stored a batched receipt', async () => {
+        const stored = {
+          ...mockConnection,
+          config: { ...mockConnection.config, salesDocument: { triggerModels: { 'fiscal-receipt': 'batched' } } },
+        };
+        connectionPort.get.mockResolvedValue(stored);
+        connectionPort.update.mockResolvedValue(stored);
+
+        await expect(
+          service.update('connection-123', { config: { ...stored.config, baseUrl: 'https://other.example.com' } })
+        ).resolves.toBeDefined();
+      });
+
+      // The auto-issue gate falls back to the legacy kind-agnostic key, so the
+      // guard has to read the same resolution.
+      it('should refuse the legacy batched trigger model on a connection that registers receipts', async () => {
+        connectionPort.get.mockResolvedValue({
+          ...mockConnection,
+          enabledCapabilities: [...mockConnection.enabledCapabilities, 'Fiscalization'],
+        });
+
+        const error = await service
+          .update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', invoicing: { triggerModel: 'batched' } },
+          })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          params: { field: 'config.invoicing.triggerModel', rule: 'not-batched-for-receipt' },
+        });
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should keep the legacy batched trigger model on a connection that issues no receipts', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', invoicing: { triggerModel: 'batched' } },
+          })
+        ).resolves.toBeDefined();
+      });
+
+      it('should accept the legacy batched trigger model when the receipt key overrides it', async () => {
+        connectionPort.get.mockResolvedValue({
+          ...mockConnection,
+          enabledCapabilities: [...mockConnection.enabledCapabilities, 'Fiscalization'],
+        });
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              invoicing: { triggerModel: 'batched' },
+              salesDocument: { triggerModels: { 'fiscal-receipt': 'auto-on-paid' } },
+            },
+          })
+        ).resolves.toBeDefined();
+      });
+    });
+
+    describe('catalogue mode validation (#4280)', () => {
+      it('should accept none, linked and a cleared null on create', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        for (const catalogueMode of ['none', 'linked', null]) {
+          await expect(
+            service.create({ ...payload, config: { ...payload.config, catalogueMode } })
+          ).resolves.toEqual(mockConnection);
+        }
+      });
+
+      it('should accept a create with the key absent - an existing install is unchanged', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(service.create(payload)).resolves.toEqual(mockConnection);
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: payload.config })
+        );
+      });
+
+      it('should name the field, the rule and the allowed values on a refusal', async () => {
+        const error = await service
+          .create({ ...payload, config: { ...payload.config, catalogueMode: 'None' } })
+          .catch((caught: unknown) => caught);
+
+        expect((error as BadRequestException).getResponse()).toEqual({
+          statusCode: 400,
+          code: 'CONNECTION_CONFIG_INVALID',
+          message: 'config.catalogueMode must be one of: linked, none',
+          params: { field: 'config.catalogueMode', rule: 'one-of', allowed: 'linked, none' },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject a non-string value on create', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, catalogueMode: true as unknown as string },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject an unrecognised value on update', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', catalogueMode: 'off' },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('fulfilment ownership flag validation (#2118)', () => {
+      it('should accept a boolean flag and a cleared null on create', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, fulfilmentOwnedByDestination: true },
+          })
+        ).resolves.toEqual(mockConnection);
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, fulfilmentOwnedByDestination: null },
+          })
+        ).resolves.toEqual(mockConnection);
+      });
+
+      it('should reject a non-boolean flag on create', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, fulfilmentOwnedByDestination: 'true' },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject a non-boolean flag on update', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', fulfilmentOwnedByDestination: 1 },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('payment-method map config validation (#3774)', () => {
+      const withMap = (paymentMethodMap: unknown): typeof payload => ({
+        ...payload,
+        config: { ...payload.config, paymentMethodMap: paymentMethodMap as Record<string, string> },
+      });
+
+      it('should accept a valid map, an absent key and a null map on create', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.create(
+            withMap({ payu: 'online', Cheque: 'bank_transfer', cod: 'cash_on_delivery' })
+          )
+        ).resolves.toEqual(mockConnection);
+        await expect(service.create(withMap(null))).resolves.toEqual(mockConnection);
+        await expect(service.create(payload)).resolves.toEqual(mockConnection);
+      });
+
+      it.each([
+        ['a non-object map', 'online'],
+        ['an array map', ['payu']],
+        ['an invalid value', { payu: 'card' }],
+        ['unknown as a value', { payu: 'unknown' }],
+        ['a non-string value', { payu: 5 }],
+        ['a blank key', { '  ': 'online' }],
+        ['case-folded duplicate keys', { PayU: 'online', payu: 'bank_transfer' }],
+      ])('should refuse %s on create', async (_label, map) => {
+        await expect(service.create(withMap(map))).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse an invalid map on update too', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            configPatch: { paymentMethodMap: { payu: 'card' } },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('payment-method map ownership on a whole-config update (#3775)', () => {
+      const withStoredMap = (paymentMethodMap?: Record<string, string>): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          'active',
+          paymentMethodMap === undefined
+            ? { baseUrl: 'https://example.com' }
+            : { baseUrl: 'https://example.com', paymentMethodMap },
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          ['OrderSource']
+        );
+
+      it('should keep the stored map when a stale settings form sends its old map', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online', cheque: 'bank_transfer' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: {
+            baseUrl: 'https://shop.example.com',
+            paymentMethodMap: { payu: 'online', cheque: 'bank_transfer' },
+          },
+        });
+      });
+
+      it('should keep the stored map when the whole config leaves the key out', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { config: { baseUrl: 'https://shop.example.com' } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+      });
+
+      it('should not let a whole config add a map when none is stored', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap());
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com' },
+        });
+      });
+
+      it('should still write the map through configPatch, the map endpoint path', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
       });
     });
 
@@ -903,6 +2001,69 @@ describe('ConnectionService', () => {
         expect(connectionPort.create).not.toHaveBeenCalled();
       });
 
+      it('should accept the #3142 nested { default, sourceOverrides } shape within bounds', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: {
+              ...payload.config,
+              pricingRule: {
+                default: { type: 'markup', percent: 20 },
+                sourceOverrides: { 'src-1': { type: 'margin', percent: 30 } },
+              },
+            },
+          })
+        ).resolves.toEqual(mockConnection);
+        expect(connectionPort.create).toHaveBeenCalled();
+      });
+
+      it('should reject a >=100% margin inside a #3142 sourceOverrides entry', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: {
+              ...payload.config,
+              pricingRule: {
+                default: { type: 'passthrough' },
+                sourceOverrides: { 'src-1': { type: 'margin', percent: 100 } },
+              },
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject a >=100% margin in a headless { sourceOverrides } container with no `default` key (PR #3158 review, BLOCKING)', async () => {
+        // Before the fix, the absence of a `default` key routed this whole
+        // container through the LEGACY flat-shape validator, which checked
+        // `type`/`percent`/`rounding` on the container itself (all
+        // `undefined`) and let every override through unchecked.
+        await expect(
+          service.create({
+            ...payload,
+            config: {
+              ...payload.config,
+              pricingRule: {
+                sourceOverrides: { 'src-1': { type: 'margin', percent: 150 } },
+              },
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject a percent with no type, which coercePricingRule would silently drop on read (SUGGESTION 1)', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, pricingRule: { percent: 150 } as unknown as PricingRule },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
       it('should reject the same values on update, which is the path the raw JSON editor takes', async () => {
         connectionPort.get.mockResolvedValue(mockConnection);
 
@@ -924,6 +2085,142 @@ describe('ConnectionService', () => {
 
         await expect(service.update('connection-123', { config })).resolves.toEqual(mockConnection);
         expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { config });
+      });
+    });
+
+    describe('stockLocationOverride validation (#3206)', () => {
+      it('should accept a create whose override names an existing location', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        locations.getLocation.mockResolvedValue({
+          id: 'ol_location_main',
+          status: 'active',
+        } as never);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, stockLocationOverride: 'ol_location_main' },
+          })
+        ).resolves.toEqual(mockConnection);
+        expect(locations.getLocation).toHaveBeenCalledWith('ol_location_main');
+        expect(connectionPort.create).toHaveBeenCalled();
+      });
+
+      it('should reject a create whose override names an unknown location', async () => {
+        locations.getLocation.mockResolvedValue(null);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, stockLocationOverride: 'ol_location_ghost' },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      // #3207 review — the FE mapping branches on this machine-readable
+      // code, not on the message text. Pin the response shape so a future
+      // reword of the message can't silently drop the code too.
+      it('should carry the machine-readable error code (#3207 review)', async () => {
+        locations.getLocation.mockResolvedValue(null);
+
+        try {
+          await service.create({
+            ...payload,
+            config: { ...payload.config, stockLocationOverride: 'ol_location_ghost' },
+          });
+          throw new Error('expected create() to reject');
+        } catch (error) {
+          expect(error).toBeInstanceOf(BadRequestException);
+          const response = (error as BadRequestException).getResponse();
+          expect(response).toMatchObject({ error: STOCK_LOCATION_OVERRIDE_INVALID_ERROR_CODE });
+          expect(response).toMatchObject({
+            code: STOCK_LOCATION_OVERRIDE_INVALID_ERROR_CODE,
+            params: { reason: 'unknown-location', locationId: 'ol_location_ghost' },
+          });
+        }
+      });
+
+      it('should reject a non-string override value', async () => {
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, stockLocationOverride: 42 as unknown as string },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should leave an absent override untouched and never call the location lookup', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        await expect(service.create(payload)).resolves.toEqual(mockConnection);
+        expect(locations.getLocation).not.toHaveBeenCalled();
+      });
+
+      it('should reject the same unknown-location value on update', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        locations.getLocation.mockResolvedValue(null);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              stockLocationOverride: 'ol_location_ghost',
+            },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      // An inactive location is retired: the fulfilment router filters
+      // `status: 'active'`, so an override naming it writes a config that
+      // decides nothing — the #2407 shape this refusal exists to prevent.
+      it('should reject a create whose override names a retired location', async () => {
+        locations.getLocation.mockResolvedValue({
+          id: 'ol_location_retired',
+          status: 'inactive',
+        } as never);
+
+        await expect(
+          service.create({
+            ...payload,
+            config: { ...payload.config, stockLocationOverride: 'ol_location_retired' },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      // Transition-scoped, mirroring `assertRouterEnablementPreconditions`:
+      // `config` is replaced wholesale, so every unrelated patch re-asserts the
+      // stored override. A location retired AFTER the override was set must not
+      // make the connection un-editable.
+      it('should not re-validate an unchanged override on update', async () => {
+        connectionPort.get.mockResolvedValue(
+          new Connection(
+            'connection-123',
+            'prestashop',
+            'Test Connection',
+            'active',
+            { baseUrl: 'https://example.com', stockLocationOverride: 'ol_location_retired' },
+            'cred_123',
+            new Date(),
+            new Date(),
+            undefined,
+            ['ProductMaster']
+          )
+        );
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              stockLocationOverride: 'ol_location_retired',
+            },
+          })
+        ).resolves.toBeDefined();
+        expect(locations.getLocation).not.toHaveBeenCalled();
       });
     });
   });
@@ -962,6 +2259,18 @@ describe('ConnectionService', () => {
 
       await expect(service.get('connection-123')).rejects.toThrow(NotFoundException);
     });
+
+    it('should name the code and the connection when it is not found (#3864)', async () => {
+      connectionPort.get.mockRejectedValue(new ConnectionNotFoundException('connection-123'));
+
+      const error = await service.get('connection-123').catch((caught: unknown) => caught);
+
+      expect((error as NotFoundException).getResponse()).toMatchObject({
+        statusCode: 404,
+        code: 'CONNECTION_NOT_FOUND',
+        params: { connectionId: 'connection-123' },
+      });
+    });
   });
 
   describe('update', () => {
@@ -988,6 +2297,111 @@ describe('ConnectionService', () => {
 
       expect(result).toEqual(updatedConnection);
       expect(connectionPort.update).toHaveBeenCalledWith('connection-123', patch);
+    });
+
+    describe('configPatch (#4387)', () => {
+      it('should hand the port the keys to merge, never a whole config built from this read', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { packPolicy: { shelf: 'report' } },
+        });
+      });
+
+      it('should validate the merged whole config, so a stored key still counts', async () => {
+        connectionPort.get.mockResolvedValue(
+          new Connection(
+            'connection-123',
+            'prestashop',
+            'Test Connection',
+            'active',
+            { baseUrl: 'https://example.com', rateLimit: { requestsPerMinute: 0 } },
+            'cred_123',
+            new Date(),
+            new Date(),
+            undefined,
+            ['ProductMaster']
+          )
+        );
+
+        await expect(
+          service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should refuse config and configPatch together and write nothing', async () => {
+        await expect(
+          service.update('connection-123', { config: {}, configPatch: { packPolicy: {} } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.get).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('unique config keys (#3391)', () => {
+      const subiektMetadata = {
+        adapterKey: 'subiekt.invoicing.v1',
+        platformType: 'subiekt',
+        supportedCapabilities: ['Invoicing'],
+        uniqueConfigKeys: ['bridgeBaseUrl'],
+      };
+      const subiektConnection = new Connection(
+        'subiekt-self',
+        'subiekt',
+        'Self',
+        'active',
+        { bridgeBaseUrl: 'http://127.0.0.1:5056' },
+        'db:cred-self',
+        new Date(),
+        new Date(),
+        'subiekt.invoicing.v1',
+        ['Invoicing']
+      );
+
+      it('should refuse an update that collides with ANOTHER active sibling', async () => {
+        connectionPort.get.mockResolvedValue(subiektConnection);
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(subiektMetadata as never);
+        connectionPort.list.mockResolvedValueOnce([
+          subiektConnection,
+          new Connection(
+            'subiekt-sibling',
+            'subiekt',
+            'Sibling',
+            'active',
+            { bridgeBaseUrl: 'http://10.0.0.9:5056' },
+            'db:cred-sibling',
+            new Date(),
+            new Date(),
+            'subiekt.invoicing.v1',
+            ['Invoicing']
+          ),
+        ]);
+
+        await expect(
+          service.update('subiekt-self', {
+            config: { bridgeBaseUrl: 'http://10.0.0.9:5056' },
+          })
+        ).rejects.toThrow(/must be unique/);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should NOT collide with its own unchanged row (self-exclusion)', async () => {
+        connectionPort.get.mockResolvedValue(subiektConnection);
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(subiektMetadata as never);
+        connectionPort.list.mockResolvedValueOnce([subiektConnection]);
+        connectionPort.update.mockResolvedValue(subiektConnection);
+
+        await expect(
+          service.update('subiekt-self', {
+            config: { bridgeBaseUrl: 'http://127.0.0.1:5056' },
+          })
+        ).resolves.toEqual(subiektConnection);
+      });
     });
 
     describe('taxonomy bootstrap on enable (#2084)', () => {
@@ -1060,12 +2474,302 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('queued jobs of a capability switched off (#4460)', () => {
+      const withCaps = (enabledCapabilities: string[]): Connection =>
+        new Connection(
+          'connection-123',
+          'allegro',
+          'Test Connection',
+          'active',
+          {},
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          enabledCapabilities
+        );
+
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource', 'OfferManager'],
+        } as unknown as Awaited<ReturnType<IIntegrationsService['resolveAdapterMetadata']>>);
+      });
+
+      it('should discard the offer jobs and report the count when OfferManager is switched off', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource']));
+        syncJobs.discardQueuedJobs.mockResolvedValue(170);
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource'],
+        } as ConnectionUpdate);
+
+        expect(result.removedQueuedJobs).toBe(170);
+        const [connectionId, jobTypes] = syncJobs.discardQueuedJobs.mock.calls[0];
+        expect(connectionId).toBe('connection-123');
+        expect(jobTypes).toEqual(
+          expect.arrayContaining([
+            'marketplace.offers.sync',
+            'marketplace.offer.statusSync',
+            'marketplace.offerQuantity.reconcile',
+          ])
+        );
+        expect(jobTypes).not.toContain('marketplace.orders.poll');
+      });
+
+      it('should discard nothing when no capability was switched off', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource', 'OfferManager'],
+        } as ConnectionUpdate);
+
+        expect(result.removedQueuedJobs).toBe(0);
+        expect(syncJobs.discardQueuedJobs).not.toHaveBeenCalled();
+      });
+
+      it('should keep the save and report null when the discard fails', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource']));
+        syncJobs.discardQueuedJobs.mockRejectedValue(new Error('db down'));
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource'],
+        } as ConnectionUpdate);
+
+        expect(result.connection.enabledCapabilities).toEqual(['OrderSource']);
+        expect(result.removedQueuedJobs).toBeNull();
+      });
+    });
+
+    describe('catalogue bootstrap on enable', () => {
+      const withState = (
+        status: 'active' | 'disabled',
+        enabledCapabilities: string[]
+      ): Connection =>
+        new Connection(
+          'connection-123',
+          'shoper',
+          'Test Connection',
+          status,
+          {},
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          enabledCapabilities
+        );
+
+      const syncAll = expect.objectContaining({
+        jobType: 'master.product.syncAll',
+        idempotencyKey: 'bootstrap:connection-123:product:syncAll',
+      });
+
+      beforeEach(() => {
+        integrationsService.getAdapter.mockResolvedValue({
+          connection: mockConnection,
+          adapter: {},
+          metadata: { supportedCapabilities: ['ProductMaster', 'ProductPublisher'] },
+        } as unknown as Awaited<ReturnType<IIntegrationsService['getAdapter']>>);
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'shoper.restapi.v1',
+          platformType: 'shoper',
+          supportedCapabilities: ['ProductMaster', 'ProductPublisher'],
+        } as unknown as Awaited<ReturnType<IIntegrationsService['resolveAdapterMetadata']>>);
+      });
+
+      // Create skipped the bootstrap because ProductMaster was off then, so
+      // switching it on is the first moment the catalogue should be pulled.
+      it('should enqueue the bootstrap when ProductMaster is switched on', async () => {
+        connectionPort.get.mockResolvedValue(withState('active', []));
+        connectionPort.update.mockResolvedValue(withState('active', ['ProductMaster']));
+
+        await service.update('connection-123', {
+          enabledCapabilities: ['ProductMaster'],
+        } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(syncAll);
+      });
+
+      it('should enqueue the bootstrap when a master connection transitions to active', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ['ProductMaster']));
+        connectionPort.update.mockResolvedValue(withState('active', ['ProductMaster']));
+
+        await service.update('connection-123', { status: 'active' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(syncAll);
+      });
+
+      it('should not enqueue when a publish-only connection transitions to active', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ['ProductPublisher']));
+        connectionPort.update.mockResolvedValue(withState('active', ['ProductPublisher']));
+
+        await service.update('connection-123', { status: 'active' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(syncAll);
+      });
+
+      it('should not enqueue when ProductMaster was already enabled and nothing transitions', async () => {
+        connectionPort.get.mockResolvedValue(withState('active', ['ProductMaster']));
+        connectionPort.update.mockResolvedValue(withState('active', ['ProductMaster']));
+
+        await service.update('connection-123', { name: 'Renamed' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+      });
+
+      it('should not enqueue when ProductMaster is switched off', async () => {
+        connectionPort.get.mockResolvedValue(
+          withState('active', ['ProductMaster', 'ProductPublisher'])
+        );
+        connectionPort.update.mockResolvedValue(withState('active', ['ProductPublisher']));
+
+        await service.update('connection-123', {
+          enabledCapabilities: ['ProductPublisher'],
+        } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(syncAll);
+      });
+
+      it('should not fail the update when the bootstrap enqueue throws', async () => {
+        connectionPort.get.mockResolvedValue(withState('active', []));
+        const enabled = withState('active', ['ProductMaster']);
+        connectionPort.update.mockResolvedValue(enabled);
+        jobEnqueue.enqueueJob.mockRejectedValue(new Error('stream unavailable'));
+
+        await expect(
+          service.update('connection-123', {
+            enabledCapabilities: ['ProductMaster'],
+          } as ConnectionUpdate)
+        ).resolves.toEqual(enabled);
+      });
+    });
+
     it('should throw NotFoundException when connection not found', async () => {
       connectionPort.get.mockRejectedValue(new ConnectionNotFoundException('connection-123'));
 
       await expect(service.update('connection-123', { name: 'Updated' })).rejects.toThrow(
         NotFoundException
       );
+    });
+
+    // #3985 - master/publisher exclusion.
+    describe('master and publisher exclusion (#3985)', () => {
+      const shopManifest = {
+        adapterKey: 'woocommerce.restapi.v3',
+        platformType: 'woocommerce',
+        supportedCapabilities: ['ProductMaster', 'ProductPublisher', 'OrderSource'],
+      };
+
+      it('should reject create when ProductMaster and ProductPublisher are both explicitly enabled', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(shopManifest as never);
+
+        await expect(
+          service.create({
+            name: 'New Connection',
+            config: { baseUrl: 'https://new.com' },
+            credentialsRef: 'db:existing-ref',
+            platformType: 'woocommerce',
+            enabledCapabilities: ['ProductMaster', 'ProductPublisher'] as never,
+          })
+        ).rejects.toMatchObject({
+          response: { code: 'CONNECTION_MASTER_PUBLISHER_CONFLICT' },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject ProductMaster beside an OfferManager that creates listings (#4182)', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce({
+          adapterKey: 'amazon.spapi.v1',
+          platformType: 'amazon',
+          supportedCapabilities: ['OrderSource', 'OfferManager', 'ProductMaster', 'OfferCreator'],
+        } as never);
+
+        await expect(
+          service.create({
+            name: 'Amazon',
+            config: {},
+            credentialsRef: 'db:existing-ref',
+            platformType: 'amazon',
+            enabledCapabilities: ['ProductMaster', 'OfferManager'] as never,
+          })
+        ).rejects.toMatchObject({
+          response: { code: 'CONNECTION_MASTER_PUBLISHER_CONFLICT' },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should allow ProductMaster beside an OfferManager that only writes stock back', async () => {
+        const shop = { ...mockConnection, enabledCapabilities: ['ProductMaster'] };
+        connectionPort.get.mockResolvedValue(shop);
+        connectionPort.update.mockResolvedValue({ ...shop, enabledCapabilities: ['ProductMaster', 'OfferManager'] });
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce({
+          adapterKey: 'woocommerce.restapi.v3',
+          platformType: 'woocommerce',
+          supportedCapabilities: ['ProductMaster', 'OfferManager', 'ProductPublisher'],
+        } as never);
+
+        await service.update('connection-123', {
+          enabledCapabilities: ['ProductMaster', 'OfferManager'] as never,
+        });
+
+        expect(connectionPort.update).toHaveBeenCalled();
+      });
+
+      it('should reject update when the patch moves a connection into the combination', async () => {
+        connectionPort.get.mockResolvedValue({
+          ...mockConnection,
+          enabledCapabilities: ['ProductMaster'],
+        });
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(shopManifest as never);
+
+        await expect(
+          service.update('connection-123', {
+            enabledCapabilities: ['ProductMaster', 'ProductPublisher'] as never,
+          })
+        ).rejects.toMatchObject({
+          response: { code: 'CONNECTION_MASTER_PUBLISHER_CONFLICT' },
+        });
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should allow an update that keeps an already-conflicting connection as it was', async () => {
+        const legacy = {
+          ...mockConnection,
+          enabledCapabilities: ['ProductMaster', 'ProductPublisher'],
+        };
+        connectionPort.get.mockResolvedValue(legacy);
+        connectionPort.update.mockResolvedValue(legacy);
+        integrationsService.resolveAdapterMetadata.mockResolvedValueOnce(shopManifest as never);
+
+        await service.update('connection-123', {
+          enabledCapabilities: ['ProductMaster', 'ProductPublisher', 'OrderSource'] as never,
+        });
+
+        expect(connectionPort.update).toHaveBeenCalled();
+      });
+
+      it('should warn once per process when a read returns a connection holding both', async () => {
+        const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        const legacy = {
+          ...mockConnection,
+          enabledCapabilities: ['ProductMaster', 'ProductPublisher'],
+        };
+        connectionPort.get.mockResolvedValue(legacy);
+
+        await service.get('connection-123');
+        await service.get('connection-123');
+
+        const hits = warnSpy.mock.calls.filter(([message]) =>
+          String(message).includes('holds ProductMaster and ProductPublisher')
+        );
+        expect(hits).toHaveLength(1);
+        expect(String(hits[0][0])).toContain('connection-123');
+        warnSpy.mockRestore();
+      });
     });
 
     // #1498 — write-back authority guard on the update path.
@@ -1473,6 +3177,58 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('needs_reauth recovery (#4446)', () => {
+      const connectionWithStatus = (status: Connection['status']): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          status,
+          {},
+          'db:cred-ref-1',
+          new Date(),
+          new Date(),
+          undefined,
+          ['ProductMaster']
+        );
+
+      it('should set a needs_reauth connection back to active when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { status: 'active' });
+      });
+
+      it('should leave a disabled connection disabled when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('disabled'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should not write the status when the connection is already active', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('active'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should leave the status unchanged when shape validation fails', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await expect(
+          service.updateCredentials('connection-123', { webserviceApiKey: '' })
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(credentials.update).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject rotation on non-db-backed connection', async () => {
       const legacy = new Connection(
         'connection-123',
@@ -1566,6 +3322,28 @@ describe('ConnectionService', () => {
         ).rejects.toThrow(BadRequestException);
         expect(credentials.update).not.toHaveBeenCalled();
       });
+
+      it('should send the rewriter refusal as PROVIDER_REJECTED with its words apart (#3864)', async () => {
+        const refusal = new ConnectionCredentialsRewriteException(
+          'Stub',
+          'source connection is invalid'
+        );
+        credentialsRewriterRegistry.register('prestashop.webservice.v1', {
+          rewrite: jest.fn().mockRejectedValue(refusal),
+        });
+
+        const error = await service
+          .updateCredentials('connection-123', { webserviceApiKey: 'NEW' })
+          .catch((caught: unknown) => caught);
+
+        expect((error as BadRequestException).getResponse()).toEqual({
+          statusCode: 400,
+          code: 'PROVIDER_REJECTED',
+          message: refusal.message,
+          params: { provider: 'prestashop.webservice.v1' },
+          providerMessage: refusal.message,
+        });
+      });
     });
   });
 
@@ -1606,6 +3384,382 @@ describe('ConnectionService', () => {
       });
 
       await expect(service.testConnection('connection-999')).rejects.toThrow(/not supported/);
+    });
+  });
+
+  describe('restartOrderSync (#4228)', () => {
+    const orderConnection = (): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Shop',
+        'active',
+        {},
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        ['OrderSource']
+      );
+
+    it('should drop the order cursors and store the new start', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+
+      await service.restartOrderSync('connection-123', { mode: 'all' });
+
+      expect(syncCursors.deleteOrderFeedCursors).toHaveBeenCalledWith('connection-123');
+      expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+        'connection-123',
+        'orders.syncStart',
+        expect.stringContaining('all')
+      );
+    });
+
+    it('should change nothing when "new orders only" is asked of a feed that already has a position', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      syncCursors.hasOrderFeedCursor.mockResolvedValue(true);
+
+      const result = await service.restartOrderSync('connection-123', { mode: 'now' });
+
+      // Resetting to the shop's head would skip every order placed since the last check.
+      expect(result).toEqual({ applied: false, reason: 'already-following-feed' });
+      expect(syncCursors.deleteOrderFeedCursors).not.toHaveBeenCalled();
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalledWith(
+        'marketplace:orders:poll:connection-123',
+        'lock-token'
+      );
+    });
+
+    it('should write the intent before it deletes the cursors and report applied', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      const calls: string[] = [];
+      syncCursors.advanceCursor.mockImplementation(() => {
+        calls.push('store');
+        return Promise.resolve();
+      });
+      syncCursors.deleteOrderFeedCursors.mockImplementation(() => {
+        calls.push('delete');
+        return Promise.resolve([]);
+      });
+
+      const result = await service.restartOrderSync('connection-123', { mode: 'all' });
+
+      expect(result).toEqual({ applied: true });
+      expect(calls).toEqual(['store', 'delete']);
+      expect(lock.release).toHaveBeenCalledWith(
+        'marketplace:orders:poll:connection-123',
+        'lock-token'
+      );
+    });
+
+    it('should leave the cursors intact and release the lock when storing the intent fails', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      syncCursors.advanceCursor.mockRejectedValueOnce(new Error('db down'));
+
+      await expect(service.restartOrderSync('connection-123', { mode: 'all' })).rejects.toThrow();
+
+      expect(syncCursors.deleteOrderFeedCursors).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalledWith(
+        'marketplace:orders:poll:connection-123',
+        'lock-token'
+      );
+    });
+
+    it('should answer 409 ORDER_SYNC_BUSY and touch nothing while an order poll holds the lock', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      lock.acquire.mockResolvedValue(null);
+
+      const failure = await service
+        .restartOrderSync('connection-123', { mode: 'all' })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ConflictException);
+      expect((failure as ConflictException).getResponse()).toMatchObject({
+        code: 'ORDER_SYNC_BUSY',
+      });
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+      expect(syncCursors.deleteOrderFeedCursors).not.toHaveBeenCalled();
+      expect(lock.release).not.toHaveBeenCalled();
+    });
+
+    it('should seed "new orders only" normally when the feed has no position yet', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      syncCursors.hasOrderFeedCursor.mockResolvedValue(false);
+
+      await service.restartOrderSync('connection-123', { mode: 'now' });
+
+      expect(syncCursors.deleteOrderFeedCursors).toHaveBeenCalledWith('connection-123');
+      expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+        'connection-123',
+        'orders.syncStart',
+        expect.stringContaining('now')
+      );
+    });
+
+    it('should refuse a start the adapter cannot honour and leave the cursors alone', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+
+      await expect(
+        service.restartOrderSync('connection-123', { mode: 'from', from: '2999-01-01' })
+      ).rejects.toThrow(BadRequestException);
+
+      expect(syncCursors.deleteOrderFeedCursors).not.toHaveBeenCalled();
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('startOrderImport (#4228)', () => {
+    const windowMetadata = {
+      adapterKey: 'prestashop.webservice.v1',
+      platformType: 'prestashop',
+      supportedCapabilities: ['OrderSource'],
+      orderWindowImport: true,
+    };
+    const importConnection = (
+      status: 'active' | 'disabled' = 'active',
+      caps = ['OrderSource']
+    ): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Shop',
+        status,
+        {},
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        caps
+      );
+
+    beforeEach(() => {
+      integrationsService.resolveAdapterMetadata.mockResolvedValue(windowMetadata as never);
+      jobEnqueue.enqueueJob.mockResolvedValue({ jobId: 'j1', isExisting: false });
+    });
+
+    it('should enqueue page 1 under a fresh run id and return it', async () => {
+      connectionPort.get.mockResolvedValue(importConnection());
+
+      const first = await service.startOrderImport('connection-123', {
+        from: '2026-10-01',
+        to: '2026-10-31',
+        direction: 'newest-first',
+      });
+      const second = await service.startOrderImport('connection-123', {
+        direction: 'oldest-first',
+      });
+
+      expect(first.runId).toMatch(/^manual:connection-123:[a-z0-9]+$/);
+      expect(second.runId).not.toBe(first.runId);
+      expect(jobEnqueue.enqueueJob).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          jobType: 'marketplace.orders.import',
+          connectionId: 'connection-123',
+          idempotencyKey: `marketplace:connection-123:orders-import:${first.runId}:1`,
+          payload: expect.objectContaining({
+            runId: first.runId,
+            from: '2026-10-01',
+            to: '2026-10-31',
+            direction: 'newest-first',
+            cursor: null,
+            page: 1,
+          }),
+        })
+      );
+    });
+
+    it('should refuse an adapter that does not declare window import', async () => {
+      connectionPort.get.mockResolvedValue(importConnection());
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        ...windowMetadata,
+        orderWindowImport: undefined,
+      } as never);
+
+      const failure = await service
+        .startOrderImport('connection-123', { direction: 'oldest-first' })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(BadRequestException);
+      expect((failure as BadRequestException).getResponse()).toMatchObject({
+        code: 'ORDER_IMPORT_UNSUPPORTED',
+      });
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a connection that does not import orders', async () => {
+      connectionPort.get.mockResolvedValue(importConnection('active', ['ProductMaster']));
+
+      const failure = await service
+        .startOrderImport('connection-123', { direction: 'oldest-first' })
+        .catch((error: unknown) => error);
+
+      expect((failure as BadRequestException).getResponse()).toMatchObject({
+        code: 'ORDER_SOURCE_NOT_ENABLED',
+      });
+    });
+
+    it('should refuse a connection that is not active', async () => {
+      connectionPort.get.mockResolvedValue(importConnection('disabled'));
+
+      await expect(
+        service.startOrderImport('connection-123', { direction: 'oldest-first' })
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ from: '2026-10-31', to: '2026-10-01' }, 'to-before-from'],
+      [{ from: 'not-a-date' }, 'unparseable'],
+    ])('should refuse the range %j', async (range, reason) => {
+      connectionPort.get.mockResolvedValue(importConnection());
+
+      const failure = await service
+        .startOrderImport('connection-123', { ...range, direction: 'oldest-first' })
+        .catch((error: unknown) => error);
+
+      expect((failure as BadRequestException).getResponse()).toMatchObject({
+        code: 'ORDER_IMPORT_RANGE_INVALID',
+        params: { reason },
+      });
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ from: '2999-01-01' }, 'in-future', 'from'],
+      [{ to: '2999-01-01' }, 'in-future', 'to'],
+      [{ from: '1990-01-01' }, 'too-old', 'from'],
+      [{ to: '1990-01-01' }, 'too-old', 'to'],
+    ])('should refuse the out-of-bounds range %j', async (range, reason, field) => {
+      connectionPort.get.mockResolvedValue(importConnection());
+
+      const failure = await service
+        .startOrderImport('connection-123', { ...range, direction: 'oldest-first' })
+        .catch((error: unknown) => error);
+
+      expect((failure as BadRequestException).getResponse()).toMatchObject({
+        code: 'ORDER_IMPORT_RANGE_INVALID',
+        params: { reason, field },
+      });
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it('should fail rather than report success when the first page key already exists', async () => {
+      connectionPort.get.mockResolvedValue(importConnection());
+      jobEnqueue.enqueueJob.mockResolvedValue({ jobId: 'j1', isExisting: true });
+
+      await expect(
+        service.startOrderImport('connection-123', { direction: 'oldest-first' })
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('enabling OrderSource later (#4228)', () => {
+    const withoutOrders = (): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Shop',
+        'active',
+        {},
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductMaster']
+      );
+    const withOrders = (): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Shop',
+        'active',
+        {},
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductMaster', 'OrderSource']
+      );
+    const dateModes = {
+      adapterKey: 'prestashop.webservice.v1',
+      platformType: 'prestashop',
+      supportedCapabilities: ['ProductMaster', 'OrderSource'],
+      orderSyncStartModes: ['now', 'from', 'all'],
+    };
+
+    beforeEach(() => {
+      integrationsService.resolveAdapterMetadata.mockResolvedValue(dateModes as never);
+      syncCursors.hasOrderFeedCursor.mockResolvedValue(false);
+      connectionPort.get.mockResolvedValue(withoutOrders());
+      connectionPort.update.mockResolvedValue(withOrders());
+    });
+
+    it('should store a now intent when OrderSource is turned on and nothing exists yet', async () => {
+      await service.update('connection-123', {
+        enabledCapabilities: ['ProductMaster', 'OrderSource'],
+      });
+
+      expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+        'connection-123',
+        'orders.syncStart',
+        '{"mode":"now"}'
+      );
+    });
+
+    it('should store the chosen start and keep it out of the persisted patch', async () => {
+      await service.update('connection-123', {
+        enabledCapabilities: ['ProductMaster', 'OrderSource'],
+        orderSyncStart: { mode: 'all' },
+      });
+
+      expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+        'connection-123',
+        'orders.syncStart',
+        '{"mode":"all"}'
+      );
+      expect(connectionPort.update.mock.calls[0][1]).not.toHaveProperty('orderSyncStart');
+    });
+
+    it('should store nothing when the patch does not touch the capabilities', async () => {
+      connectionPort.get.mockResolvedValue(withOrders());
+
+      await service.update('connection-123', { name: 'Renamed' });
+
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+
+    it('should never overwrite an existing feed position', async () => {
+      syncCursors.hasOrderFeedCursor.mockResolvedValue(true);
+
+      await service.update('connection-123', {
+        enabledCapabilities: ['ProductMaster', 'OrderSource'],
+      });
+
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+
+    it('should never overwrite an existing intent', async () => {
+      syncCursors.getCursor.mockResolvedValue('{"mode":"all"}');
+
+      await service.update('connection-123', {
+        enabledCapabilities: ['ProductMaster', 'OrderSource'],
+      });
+
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a start the adapter cannot honour before anything is written', async () => {
+      await expect(
+        service.update('connection-123', {
+          enabledCapabilities: ['ProductMaster', 'OrderSource'],
+          orderSyncStart: { mode: 'from', from: '2999-01-01' },
+        })
+      ).rejects.toThrow(BadRequestException);
+
+      expect(connectionPort.update).not.toHaveBeenCalled();
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
     });
   });
 
@@ -1741,6 +3895,22 @@ describe('ConnectionService', () => {
         expect(connectionPort.create).not.toHaveBeenCalled();
       });
 
+      it('should carry a machine-readable code on the refusal (#3457)', async () => {
+        // The OMS onboarding wizard branches on this field, never on the prose,
+        // so a reworded message cannot silently turn its inline remedy into a
+        // generic error banner.
+        locations.countActiveLocations.mockResolvedValue(0);
+
+        const error = await service
+          .create(claiming({ sourcingAuthority: true }))
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toEqual(
+          expect.objectContaining({ error: ROUTING_REQUIRES_ACTIVE_LOCATION_ERROR_CODE })
+        );
+      });
+
       it('should allow the same claim once a location exists', async () => {
         // The control for the test above: proves the refusal was caused by the
         // location count and not by the payload being rejected for some other
@@ -1748,9 +3918,9 @@ describe('ConnectionService', () => {
         locations.countActiveLocations.mockResolvedValue(1);
         connectionPort.create.mockResolvedValue(mockConnection);
 
-        await expect(
-          service.create(claiming({ sourcingAuthority: true }))
-        ).resolves.toEqual(mockConnection);
+        await expect(service.create(claiming({ sourcingAuthority: true }))).resolves.toEqual(
+          mockConnection
+        );
       });
 
       it('should not read the location count at all when nothing claims routing', async () => {
@@ -1811,10 +3981,383 @@ describe('ConnectionService', () => {
         locations.countActiveLocations.mockResolvedValue(0);
         connectionPort.create.mockResolvedValue(mockConnection);
 
-        await expect(
-          service.create(claiming(config as Record<string, unknown>))
-        ).resolves.toEqual(mockConnection);
+        await expect(service.create(claiming(config as Record<string, unknown>))).resolves.toEqual(
+          mockConnection
+        );
       });
+    });
+  });
+  describe('archive / restore (#3657)', () => {
+    const withState = (status: Connection['status'], credentialsRef: string): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Test Connection',
+        status,
+        {},
+        credentialsRef,
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductMaster']
+      );
+
+    describe('archive', () => {
+      beforeEach(() => {
+        connectionPort.list.mockResolvedValue([]);
+      });
+
+      const marketplaceNaming = (
+        id: string,
+        name: string,
+        masterCatalogConnectionId: string
+      ): Connection =>
+        new Connection(
+          id,
+          'allegro',
+          name,
+          'active',
+          { masterCatalogConnectionId },
+          'db:other-ref',
+          new Date(),
+          new Date(),
+          undefined,
+          ['OfferManager']
+        );
+
+      it('should refuse with ConnectionInUseException naming the referrers and change nothing when another connection uses it as its catalog', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        connectionPort.list.mockResolvedValue([
+          marketplaceNaming('allegro-1', 'Allegro PL', 'connection-123'),
+          marketplaceNaming('erli-1', 'Erli', 'connection-123'),
+          marketplaceNaming('allegro-2', 'Allegro CZ', 'some-other-shop'),
+        ]);
+
+        const refusal = await service.archive('connection-123').catch((error: unknown) => error);
+
+        expect(refusal).toBeInstanceOf(ConnectionInUseException);
+        expect(refusal).toMatchObject({
+          connectionId: 'connection-123',
+          reason: 'master-catalog-referenced',
+          referrers: [
+            { id: 'allegro-1', name: 'Allegro PL' },
+            { id: 'erli-1', name: 'Erli' },
+          ],
+        });
+        expect(credentials.delete).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should archive when no other connection uses it as its catalog', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        connectionPort.list.mockResolvedValue([
+          marketplaceNaming('allegro-2', 'Allegro CZ', 'some-other-shop'),
+        ]);
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+
+        await expect(service.archive('connection-123')).resolves.toMatchObject({
+          status: 'archived',
+        });
+        // Unfiltered list(): archived referrers are left out by the port, so
+        // they never block an archive.
+        expect(connectionPort.list).toHaveBeenCalledWith();
+      });
+
+      it('should delete the credential, clear the ref and set archived when the connection is disabled', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+
+        const result = await service.archive('connection-123');
+
+        expect(credentials.delete).toHaveBeenCalledWith('cred-ref-1');
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          status: 'archived',
+          credentialsRef: '',
+        });
+        expect(mockHttpTransportFactory.evict).toHaveBeenCalledWith('connection-123');
+        expect(result.status).toBe('archived');
+      });
+
+      it('should call the plugin archive hook with the archived connection (#3974)', async () => {
+        const archived = withState('archived', '');
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        connectionPort.update.mockResolvedValue(archived);
+        const onArchived = jest.fn().mockResolvedValue(undefined);
+        archiveHookRegistry.register('prestashop.webservice.v1', { onArchived });
+
+        await service.archive('connection-123');
+
+        expect(onArchived).toHaveBeenCalledWith(archived);
+      });
+
+      it('should still archive when the plugin archive hook fails (#3974)', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+        archiveHookRegistry.register('prestashop.webservice.v1', {
+          onArchived: jest.fn().mockRejectedValue(new Error('cache down')),
+        });
+
+        await expect(service.archive('connection-123')).resolves.toMatchObject({
+          status: 'archived',
+        });
+      });
+
+      it('should remove the credential before archiving the row when both are written', async () => {
+        const order: string[] = [];
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        credentials.delete.mockImplementation(() => {
+          order.push('credential');
+          return Promise.resolve(true);
+        });
+        connectionPort.update.mockImplementation(() => {
+          order.push('row');
+          return Promise.resolve(withState('archived', ''));
+        });
+
+        await service.archive('connection-123');
+
+        expect(order).toEqual(['credential', 'row']);
+      });
+
+      it('should skip the credential delete when the ref is not db-backed', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ''));
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+
+        await service.archive('connection-123');
+
+        expect(credentials.delete).not.toHaveBeenCalled();
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          status: 'archived',
+          credentialsRef: '',
+        });
+      });
+
+      it('should still archive when the credential row was already gone', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+        credentials.delete.mockResolvedValue(false);
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+
+        await expect(service.archive('connection-123')).resolves.toMatchObject({
+          status: 'archived',
+        });
+      });
+
+      it.each(['active', 'error', 'needs_reauth'] as const)(
+        'should refuse with 409 and change nothing when the connection is %s',
+        async (status) => {
+          connectionPort.get.mockResolvedValue(withState(status, 'db:cred-ref-1'));
+
+          await expect(service.archive('connection-123')).rejects.toBeInstanceOf(ConflictException);
+          expect(credentials.delete).not.toHaveBeenCalled();
+          expect(connectionPort.update).not.toHaveBeenCalled();
+        }
+      );
+
+      it('should refuse with 409 and change nothing when the adapter declares itself non-archivable', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ''));
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'openlinker.oms.v1',
+          platformType: 'openlinker',
+          supportedCapabilities: ['FulfillmentExecutor'],
+          requiresCredentials: false,
+          archivable: false,
+        } as never);
+
+        await expect(service.archive('connection-123')).rejects.toBeInstanceOf(ConflictException);
+        expect(credentials.delete).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should return the row unchanged when the connection is already archived', async () => {
+        const archived = withState('archived', '');
+        connectionPort.get.mockResolvedValue(archived);
+
+        await expect(service.archive('connection-123')).resolves.toBe(archived);
+        expect(credentials.delete).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should answer 404 when the connection does not exist', async () => {
+        connectionPort.get.mockRejectedValue(new ConnectionNotFoundException('connection-123'));
+
+        await expect(service.archive('connection-123')).rejects.toBeInstanceOf(NotFoundException);
+      });
+    });
+
+    describe('restore', () => {
+      it('should return an archived connection to disabled', async () => {
+        connectionPort.get.mockResolvedValue(withState('archived', ''));
+        connectionPort.update.mockResolvedValue(withState('disabled', ''));
+
+        const result = await service.restore('connection-123');
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          status: 'disabled',
+        });
+        expect(result.status).toBe('disabled');
+      });
+
+      it.each(['active', 'disabled', 'error', 'needs_reauth'] as const)(
+        'should refuse with 409 when the connection is %s',
+        async (status) => {
+          connectionPort.get.mockResolvedValue(withState(status, 'db:cred-ref-1'));
+
+          await expect(service.restore('connection-123')).rejects.toBeInstanceOf(ConflictException);
+          expect(connectionPort.update).not.toHaveBeenCalled();
+        }
+      );
+    });
+
+    describe('update guards', () => {
+      it('should refuse to set archived through a plain update', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', 'db:cred-ref-1'));
+
+        await expect(
+          service.update('connection-123', { status: 'archived' })
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should refuse any status change on an archived connection', async () => {
+        connectionPort.get.mockResolvedValue(withState('archived', ''));
+
+        await expect(service.update('connection-123', { status: 'active' })).rejects.toBeInstanceOf(
+          ConflictException
+        );
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should still allow a rename on an archived connection', async () => {
+        connectionPort.get.mockResolvedValue(withState('archived', ''));
+        connectionPort.update.mockResolvedValue(withState('archived', ''));
+
+        await expect(service.update('connection-123', { name: 'Old shop' })).resolves.toBeDefined();
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { name: 'Old shop' });
+      });
+    });
+
+    describe('updateCredentials after a restore', () => {
+      it('should store a fresh credential row and point the connection at it', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ''));
+        connectionPort.update.mockResolvedValue(withState('disabled', 'db:new'));
+
+        await service.updateCredentials('connection-123', {
+          webserviceApiKey: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345',
+        });
+
+        expect(credentials.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            platformType: 'prestashop',
+            credentialsJson: { webserviceApiKey: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345' },
+          })
+        );
+        const createdRef = (credentials.create.mock.calls[0][0] as { ref: string }).ref;
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          credentialsRef: `db:${createdRef}`,
+        });
+        expect(credentials.update).not.toHaveBeenCalled();
+      });
+
+      it('should delete the new credential row when pointing the connection at it fails', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ''));
+        connectionPort.update.mockRejectedValue(new Error('db down'));
+
+        await expect(
+          service.updateCredentials('connection-123', {
+            webserviceApiKey: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345',
+          })
+        ).rejects.toThrow('db down');
+
+        const createdRef = (credentials.create.mock.calls[0][0] as { ref: string }).ref;
+        expect(credentials.delete).toHaveBeenCalledWith(createdRef);
+      });
+
+      it('should refuse with 409 while the connection is still archived', async () => {
+        connectionPort.get.mockResolvedValue(withState('archived', ''));
+
+        await expect(
+          service.updateCredentials('connection-123', { webserviceApiKey: 'KEY' })
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(credentials.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse when the adapter takes no credentials', async () => {
+        connectionPort.get.mockResolvedValue(withState('disabled', ''));
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'openlinker.oms.v1',
+          platformType: 'openlinker',
+          supportedCapabilities: [],
+          requiresCredentials: false,
+        } as never);
+
+        await expect(
+          service.updateCredentials('connection-123', { anything: 'x' })
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(credentials.create).not.toHaveBeenCalled();
+      });
+    });
+  });
+  describe('findSharedRateLimitBucketWarnings (#1594)', () => {
+    function ksefConnection(
+      id: string,
+      name: string,
+      nip: string | undefined,
+      adapterKey = 'ksef.publicapi.v2',
+      status: 'active' | 'disabled' = 'active'
+    ): Connection {
+      return new Connection(
+        id,
+        'ksef',
+        name,
+        status,
+        nip ? { env: 'test', seller: { nip } } : { env: 'test' },
+        'cred_x',
+        new Date(),
+        new Date(),
+        adapterKey,
+        ['Invoicing']
+      );
+    }
+
+    it('returns no warning when the connection carries no seller tax id', async () => {
+      const conn = ksefConnection('c1', 'A', undefined);
+      const warnings = await service.findSharedRateLimitBucketWarnings(conn);
+      expect(warnings).toEqual([]);
+      expect(connectionPort.list).not.toHaveBeenCalled();
+    });
+
+    it('warns when another active connection shares adapter + seller tax id', async () => {
+      const subject = ksefConnection('c1', 'Channel A', '1234567890');
+      const sibling = ksefConnection('c2', 'Channel B', '1234567890');
+      connectionPort.list.mockResolvedValue([subject, sibling]);
+
+      const warnings = await service.findSharedRateLimitBucketWarnings(subject);
+
+      expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('Channel B');
+      expect(warnings[0]).toContain('1234567890');
+    });
+
+    it('does not warn about itself', async () => {
+      const subject = ksefConnection('c1', 'Channel A', '1234567890');
+      connectionPort.list.mockResolvedValue([subject]);
+      const warnings = await service.findSharedRateLimitBucketWarnings(subject);
+      expect(warnings).toEqual([]);
+    });
+
+    it('does not warn when the shared NIP is on a different adapter', async () => {
+      const subject = ksefConnection('c1', 'Channel A', '1234567890', 'ksef.publicapi.v2');
+      const other = ksefConnection('c2', 'Infakt B', '1234567890', 'infakt.accounting.v1');
+      connectionPort.list.mockResolvedValue([subject, other]);
+      const warnings = await service.findSharedRateLimitBucketWarnings(subject);
+      expect(warnings).toEqual([]);
+    });
+
+    it('is advisory: a list failure yields no warning rather than throwing', async () => {
+      const subject = ksefConnection('c1', 'Channel A', '1234567890');
+      connectionPort.list.mockRejectedValue(new Error('db down'));
+      await expect(service.findSharedRateLimitBucketWarnings(subject)).resolves.toEqual([]);
     });
   });
 });

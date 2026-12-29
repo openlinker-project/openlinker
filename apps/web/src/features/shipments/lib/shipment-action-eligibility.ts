@@ -13,6 +13,7 @@
  * @module apps/web/src/features/shipments/lib
  */
 import type { Shipment, ShipmentStatus } from '../api/shipments.types';
+import { readTrackingException } from './tracking-exception';
 
 /**
  * Statuses from which a *new* label may be minted.
@@ -58,16 +59,32 @@ export function isPreWaybill(shipment: Pick<Shipment, 'providerShipmentId'>): bo
  * path for a post-waybill failure.
  */
 export function canRegenerateLabel(
-  shipment: Pick<Shipment, 'status' | 'providerShipmentId'>,
+  shipment: Pick<Shipment, 'status' | 'providerShipmentId'> & { providerCode?: string | null },
   canWrite: boolean,
 ): boolean {
   if (!canWrite) return false;
   if (!CAN_GENERATE.has(shipment.status)) return false;
-  if (shipment.status === 'failed') return isPreWaybill(shipment);
+  // A parcel the carrier reports sent back or not delivered (#4517) has ended its
+  // journey: a new label is the deliberate re-send, not an accidental second one.
+  if (shipment.status === 'failed') {
+    return isPreWaybill(shipment) || readTrackingException(shipment.providerCode) !== null;
+  }
   return true;
 }
 
-export const CAN_CANCEL: ReadonlySet<ShipmentStatus> = new Set(['generated']);
+// `dispatched` is cancellable since #3365. It is not a relaxation of the
+// old rule so much as a correction of what that rule cost: the automatic
+// dispatch notification advances a shipment within seconds of the label being
+// bought, so `generated` alone meant an operator who bought the wrong label
+// could not void it at all - they paid for a parcel they would not send, and
+// the channel believed it shipped either way. Cancelling afterwards leaves the
+// channel notification outstanding, which `cancelShipmentCopy` warns about
+// before the operator confirms.
+//
+// `in-transit` is deliberately NOT here: at `dispatched` the label exists and
+// the carrier has moved nothing, while `in-transit` is the carrier reporting
+// that it has.
+export const CAN_CANCEL: ReadonlySet<ShipmentStatus> = new Set(['generated', 'dispatched']);
 export const CAN_NOTIFY_DISPATCHED: ReadonlySet<ShipmentStatus> = new Set(['generated']);
 // A label document exists once the shipment is generated and stays retrievable
 // through the carrier-tracked lifecycle; cancelled/failed/draft have none.

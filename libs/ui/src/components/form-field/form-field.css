@@ -1,0 +1,37 @@
+/* form-field: moved verbatim from the app stylesheet, original order kept. */
+.form-field {
+  display: grid;
+  gap: var(--space-2);
+}
+.form-field__label {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.form-field__description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.form-field__description--match {
+  color: var(--status-success-strong);
+}
+.form-field__description--block {
+  display: block;
+}
+.form-field__error {
+  margin: 0;
+  color: var(--status-error-strong);
+  font-size: 0.75rem;
+}
+.form-field__source {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;  font-weight: 400;
+  color: var(--text-muted);
+}
+.form-field__source[data-source='setting'] {
+  color: var(--status-info-fg);
+}
+.form-field__source[data-above-recommended='true'] {
+  color: var(--status-warning-fg);
+}

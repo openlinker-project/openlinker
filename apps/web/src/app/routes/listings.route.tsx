@@ -1,17 +1,17 @@
-import type { RouteObject } from 'react-router-dom';
+import { Navigate, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const listingsListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Listings' },
+  crumb: { group: 'catalog', page: 'listings' },
 };
 const listingDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Listing' },
+  crumb: { group: 'catalog', page: 'listing' },
 };
 const bulkWizardCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Bulk listing' },
+  crumb: { group: 'catalog', page: 'bulkListing' },
 };
 const bulkBatchCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Bulk batch' },
+  crumb: { group: 'catalog', page: 'bulkBatch' },
 };
 
 export const listingsRoute: RouteObject = {
@@ -48,6 +48,8 @@ export const listingsRoute: RouteObject = {
         return { Component: BulkBatchProgressPage };
       },
     },
+    // The queue is a mode of the list, but its API path invites this address (#4619).
+    { path: 'price-changes', element: <Navigate to="/listings?view=queue" replace /> },
     {
       path: ':id',
       handle: listingDetailCrumb,

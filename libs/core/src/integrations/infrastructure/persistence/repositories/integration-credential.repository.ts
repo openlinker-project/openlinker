@@ -20,6 +20,7 @@ import { Logger } from '@openlinker/shared/logging';
 
 import { IntegrationCredential } from '../../../domain/entities/integration-credential.entity';
 import { CredentialNotFoundException } from '../../../domain/exceptions/credential-not-found.exception';
+import { CredentialUnreadableException } from '../../../domain/exceptions/credential-unreadable.exception';
 import type {
   CredentialCreate,
   CredentialUpdate,
@@ -42,7 +43,11 @@ export class IntegrationCredentialRepository implements IntegrationCredentialRep
     if (!entity) {
       throw new CredentialNotFoundException(ref);
     }
-    return this.toDomain(entity);
+    try {
+      return this.toDomain(entity);
+    } catch (error) {
+      throw new CredentialUnreadableException(ref, error);
+    }
   }
 
   async create(payload: CredentialCreate): Promise<IntegrationCredential> {

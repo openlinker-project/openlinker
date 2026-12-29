@@ -28,6 +28,7 @@
  */
 import type { HoldReason} from '@openlinker/core/order-lifecycle';
 import { isHoldReason } from '@openlinker/core/order-lifecycle';
+import { isBuyerEmailTemplate, type BuyerEmailTemplate } from '@openlinker/core/identifier-mapping';
 
 /**
  * The six v1 actions, in the spec's own A1–A6 order.
@@ -89,6 +90,10 @@ export type AutomationEmailRecipient =
   | { readonly kind: 'buyer' }
   | { readonly kind: 'address'; readonly address: string };
 
+/** How a `send-email` body is written (#4472). Absent means plain text. */
+export const AutomationEmailBodyFormatValues = ['text', 'html'] as const;
+export type AutomationEmailBodyFormat = (typeof AutomationEmailBodyFormatValues)[number];
+
 /**
  * One step in a rule's ordered `actions` array. Discriminated on `action`;
  * each member carries exactly the parameters spec §5.3b declares for it.
@@ -113,6 +118,22 @@ export type AutomationAction =
       readonly recipient: AutomationEmailRecipient;
       readonly subject: string;
       readonly body: string;
+      /**
+       * Marks the step as one of the per-connection buyer emails (#3554). When
+       * set, the send goes through the order connection's `config.buyerEmails`
+       * opt-in and is recorded on the order timeline; it requires the `buyer`
+       * recipient, since the opt-in is about emailing the buyer. Absent keeps
+       * the plain A4 behaviour, byte-identical to before.
+       */
+      readonly buyerEmailTemplate?: BuyerEmailTemplate;
+      /**
+       * Which mailbox sends this email, per connection (#4472): a mailbox id,
+       * or `'none'` to not send for that connection. A connection with no key
+       * uses its default mailbox. Only for the `buyer` recipient.
+       */
+      readonly senders?: Readonly<Record<string, string>>;
+      /** `'html'`: the body is formatted HTML, sent with a plain-text part. Absent = text. */
+      readonly bodyFormat?: AutomationEmailBodyFormat;
     }
   | { readonly action: 'place-hold'; readonly reason: HoldReason; readonly note: string }
   | {
@@ -128,6 +149,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
+}
+
+function isSenders(value: unknown): boolean {
+  return isRecord(value) && Object.values(value).every(isNonEmptyString);
 }
 
 function isEmailRecipient(value: unknown): value is AutomationEmailRecipient {
@@ -159,7 +184,14 @@ export function isAutomationAction(value: unknown): value is AutomationAction {
       return (
         isEmailRecipient(value.recipient) &&
         typeof value.subject === 'string' &&
-        isNonEmptyString(value.body)
+        isNonEmptyString(value.body) &&
+        (value.buyerEmailTemplate === undefined ||
+          (isBuyerEmailTemplate(value.buyerEmailTemplate) &&
+            value.recipient.kind === 'buyer')) &&
+        (value.senders === undefined ||
+          (isSenders(value.senders) && value.recipient.kind === 'buyer')) &&
+        (value.bodyFormat === undefined ||
+          (AutomationEmailBodyFormatValues as readonly unknown[]).includes(value.bodyFormat))
       );
     case 'place-hold':
       return isHoldReason(value.reason) && typeof value.note === 'string';

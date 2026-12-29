@@ -129,6 +129,8 @@ describe('AutomationIrreversibleGateService', () => {
         expect(record.outcome).toBe('blocked');
         // §5.6: the row says WHICH rules collided; a single ruleId names one.
         expect(record.blockedByRuleIds).toEqual(['a', 'b']);
+        // #4418: the names are frozen with the ids so a deleted rule is still named.
+        expect(record.blockedByRuleNames).toEqual({ a: 'Rule a', b: 'Rule b' });
         expect(record.trigger).toBe('order.packed');
         expect(record.facts).toBe(FACTS);
         expect(record.firedAt).toBe(NOW);

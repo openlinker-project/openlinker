@@ -1,4 +1,4 @@
-import { Input } from '@openlinker/web';
+import { Input } from '@openlinker/ui';
 
 /**
  * Ported from the repo's own design system at /dev/ui

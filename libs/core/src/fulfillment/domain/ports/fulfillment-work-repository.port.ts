@@ -45,10 +45,12 @@ import type { FulfillmentRequestStatus } from '../types/fulfillment-request-stat
 import type { FulfillmentWork } from '../types/fulfillment-work.types';
 import type { FulfillmentWorkRejection } from '../types/fulfillment-work-rejection.types';
 import type { FulfillmentWorkStatus } from '../types/fulfillment-work-status.types';
+import type { FulfillmentWorkProgress } from '../types/order-work-summary.types';
 import type {
   FulfillmentWorkListFilter,
   FulfillmentWorkPage,
 } from '../types/fulfillment-worklist-page.types';
+import type { ParcelVerificationEvent } from '../types/fulfillment-verification.types';
 
 /** One line of a work object at creation time. Counters start at zero. */
 export interface CreateFulfillmentWorkLineInput {
@@ -257,6 +259,177 @@ export interface RecordFulfillmentRejectionInput {
   readonly detail: string | null;
   /** OL's observation instant — this one IS ours, unlike `acceptedAt`. */
   readonly rejectedAt: Date;
+  /**
+   * Attempt-scoping precondition (#2712). When present the conditional UPDATE
+   * additionally carries `"assignmentAttempt" = :expectedAssignmentAttempt`.
+   *
+   * **Optional and NEW** — this input carried `assignmentAttempt` alone before
+   * #2712 — so the handshake (#2399) stays byte-identical by omitting it. The
+   * object shape is what makes that purely additive, exactly as this port's
+   * header reserved for `expectedVersion`.
+   *
+   * The timeout sweep passes it because it is a DELAYED actor by definition: it
+   * reads a page, then writes. A work sitting at `submitted` cannot have its
+   * counter moved by the shipped dispatch path — `claimDispatchAttempt` takes
+   * its precondition as an argument and the handshake's `CLAIMABLE_FROM` is
+   * `['unsubmitted','rejected']`, so `submitted` is not claimable — but that is
+   * a property of ONE caller's argument, not of the method, which is exactly
+   * why the sweep does not rely on it. A row that left and re-entered
+   * `submitted` inside the window would otherwise take a rejection naming an
+   * attempt that is no longer live: the same hazard #2399's `claimOrResume`
+   * refuses by comparing the expected attempt.
+   */
+  readonly expectedAssignmentAttempt?: number;
+}
+
+/**
+ * One `submitted` work whose holder has not answered (#2712, ADR-054).
+ *
+ * A NARROW PROJECTION, not the aggregate: the sweep reaps through
+ * `recordRejection`, which needs four scalars, so hydrating lines and holds for
+ * every candidate would be a join for nothing on a pass that exists to be cheap.
+ *
+ * **`listWorks` is deliberately not extended to serve this.** It already filters
+ * `requestStatus[]`, which makes widening it the obvious move and the wrong one:
+ * it backs the operator worklist (#2406), returns a hydrated
+ * `FulfillmentWorkPage`, and its `FulfillmentWorkListFilter` is an
+ * operator-API-facing type whose `orderBy` offers only
+ * `createdAt_DESC | createdAt_ASC`. Adding an idle cutoff and an
+ * `updatedAt_ASC` ordering would widen an operator's filter vocabulary with an
+ * axis no operator uses.
+ */
+export interface TimedOutFulfillmentDispatch {
+  readonly workId: string;
+  readonly orderId: string;
+  /**
+   * The holder that was offered the work. `null` is not reachable through the
+   * dispatch path (`FulfillmentHandshakeService` throws
+   * `FulfillmentWorkUnassignedError` before claiming), but the column is
+   * nullable, so the sweep SKIPS such a row rather than writing a rejection that
+   * names nobody — a rejection that does not say who excludes nobody.
+   */
+  readonly assignedConnectionId: string | null;
+  readonly assignmentAttempt: number;
+  /** The row's `updatedAt` — see {@link ListTimedOutDispatchesInput.idleBefore}. */
+  readonly idleSince: Date;
+}
+
+export interface ListTimedOutDispatchesInput {
+  /**
+   * Reap works whose `updatedAt` is strictly older than this.
+   *
+   * **The clock is "IDLE SINCE", not "submitted since", and the distinction is
+   * stated rather than papered over.** `updatedAt` moves on any applied write
+   * (`recordLineProgress` writes it explicitly), so a work something is actively
+   * touching resets its own clock. That is the SAFE direction: it can only ever
+   * DELAY a reap, never accelerate one, and a work a holder is reporting
+   * progress on is precisely one that should not be reaped. A dedicated
+   * `submittedAt` column would be more literal and would cost a migration for a
+   * strictly worse failure direction.
+   */
+  readonly idleBefore: Date;
+  readonly limit: number;
+}
+
+/**
+ * One work routed to a holder and never offered to it (#3476).
+ *
+ * The row sits in `requestStatus = 'unsubmitted'` because the dispatch job
+ * died before the handshake could claim it — typically because the holder's
+ * connection does not have `FulfillmentExecutor` enabled, so
+ * `getCapabilityAdapter` throws on every attempt.
+ */
+export interface StalledUnsubmittedFulfillmentWork {
+  readonly workId: string;
+  readonly orderId: string;
+  /** Never `null`: holder-less work is not this state (see the read). */
+  readonly assignedConnectionId: string;
+  readonly idleSince: Date;
+}
+
+export interface ListStalledUnsubmittedWorksInput {
+  /** Only works whose `updatedAt` is strictly older than this. */
+  readonly idleBefore: Date;
+  /**
+   * Keyset cursor: only works whose id sorts after this one. `null` starts
+   * from the beginning.
+   *
+   * **Keyset, not frontier-as-query.** Reporting a stalled work does not write
+   * its row, so it never leaves the predicate; a frontier read would return the
+   * same head page every tick and starve every work behind it.
+   */
+  readonly afterWorkId: string | null;
+  readonly limit: number;
+}
+
+/**
+ * One work that a holder reported SHIPPED and whose dispatch relay never landed
+ * (#2728).
+ *
+ * ## Why "shipped" is read off the progress claim rather than off the work row
+ *
+ * `FulfillmentProgressService.apply`'s `shipped` arm writes NOTHING to
+ * `fulfillment_works` — `fulfillment-progress-event.types.ts` says so in terms:
+ * *"`shipped` writes no status at all. Only the `eventKind` stamped on the (burnt)
+ * claim row records which arrived."* So the claim row is the SOLE trace, and this
+ * read has no alternative source.
+ *
+ * That narrows, rather than contradicts,
+ * `FulfillmentProgressClaimRepositoryPort`'s *"for forensics. Never read as
+ * state"*: the state that note protects is the WORK's, which the two axes own. A
+ * claim row is EVIDENCE OF WHAT ARRIVED — the ORM entity says exactly that — and
+ * "a shipped event was recorded for this work" is the one question it can answer.
+ *
+ * The alternative, a `shippedAt` column on `fulfillment_works`, is worse on three
+ * axes: it adds a SIXTH writer to a table whose repository header names five and
+ * warns against an unnamed one; it makes a second source of truth for one fact;
+ * and it can only be backfilled from `eventKind = 'shipped'` anyway, so the same
+ * read happens once in a migration while every work shipped before that migration
+ * stays permanently invisible to the sweep — which is precisely the silently
+ * unrelayable state this pass exists to remove.
+ */
+export interface UnrelayedShippedDispatch {
+  readonly workId: string;
+  readonly orderId: string;
+  /**
+   * When the earliest `shipped` progress event for this work was RECORDED — the
+   * claim row's `claimedAt`, i.e. OL's own observation instant, never a holder's.
+   *
+   * Earliest rather than latest, so a work that reported shipped twice is aged
+   * from the first report: the operator-facing harm is how long the source has
+   * been uninformed, which started then.
+   */
+  readonly shippedAt: Date;
+}
+
+/** A routed work whose `inventory.saleDecrement` job was never enqueued (#3629). */
+export interface WorkMissingSaleDecrementJob {
+  readonly workId: string;
+  readonly orderId: string;
+  /** The connection the ORDER came through (#2609: never the holder). */
+  readonly orderSourceConnectionId: string;
+}
+
+export interface ListWorksMissingSaleDecrementJobRepoInput {
+  /** Consider only works created strictly before this instant (the grace cutoff). */
+  readonly createdBefore: Date;
+  /** Consider only works created at or after this instant (the lookback floor, below `sync_jobs` retention). */
+  readonly createdAfter: Date;
+  readonly limit: number;
+}
+
+export interface ListUnrelayedShippedDispatchesInput {
+  /**
+   * Consider only works whose earliest `shipped` claim is strictly older than
+   * this — the grace window (`resolveFulfillmentRelayGraceMs`).
+   *
+   * Required rather than optional: omitting it would make the sweep race every
+   * live relay, and a caller that forgot would get that behaviour silently.
+   */
+  readonly shippedBefore: Date;
+  readonly limit: number;
+  /** Works this run already examined, so one that has to wait does not fill every page (#4659). */
+  readonly excludeWorkIds?: readonly string[];
 }
 
 /**
@@ -289,6 +462,58 @@ export interface ClaimParcelCloseInput {
   readonly closedAt: Date;
   /** The LAST verifier owns the parcel (D13). `null` where none is attributable. */
   readonly packedByUserId: string | null;
+}
+
+/**
+ * The single most recently verified ACTIVE row for a work, or `null` when
+ * there is none (#3405). Used only to locate the row `voidLastVerification`
+ * then guards its write against.
+ */
+export interface LatestActiveParcelVerification {
+  readonly id: string;
+  readonly workLineId: string;
+  /**
+   * Who recorded it (#3961). A box closed by a lowered quantity rather than a
+   * scan is still owned by its last verifier (D13), and this is where that
+   * name comes from. `null` only for a row no shipped route can write.
+   */
+  readonly verifiedByUserId: string | null;
+}
+
+/** Voiding the single most recent scan (#3405). */
+export interface VoidLastVerificationWriteInput {
+  readonly workId: string;
+  readonly voidedByUserId: string | null;
+  readonly voidedAt: Date;
+}
+
+/**
+ * The explicit completion claim (pack-bench completion) — an operator declaring a parcel
+ * finished and off the bench (label applied, invoice inside, box on the
+ * trolley).
+ *
+ * `completedByUserId` is REQUIRED and never `null`: a completion is always an
+ * operator act at a terminal in front of the parcel, unlike `packedByUserId`,
+ * which carries a service-actor alternative for an executor that packs
+ * without a human. There is no such alternative here.
+ */
+export interface ClaimFulfillmentCompletionInput {
+  readonly workId: string;
+  readonly completedAt: Date;
+  readonly completedByUserId: string;
+  /** See `CancelFulfillmentWorkInput.expectedVersion`. Required: there is no unguarded completion. */
+  readonly expectedVersion: number;
+}
+
+/**
+ * Take back a declared completion (#3340 follow-up) — never `reopenParcel`'s
+ * job: reopening voids the whole verification ledger, and this must not.
+ * `expectedVersion` is required for the same reason `ClaimFulfillmentCompletionInput`'s
+ * is: there is no unguarded write to this column.
+ */
+export interface UndoFulfillmentCompletionInput {
+  readonly workId: string;
+  readonly expectedVersion: number;
 }
 
 /** Opening it again (#2418, E6/D19). */
@@ -344,6 +569,19 @@ export interface FulfillmentWorkRepositoryPort {
   findByOrderId(orderId: string): Promise<FulfillmentWork[]>;
 
   /**
+   * The packing-relevant facts of every work covering ANY of `orderIds` (#3482) —
+   * one `WHERE "orderId" IN (…)` for a whole list page, never a per-order read.
+   *
+   * `status` AND `parcelClosedAt`, because the pack bench records its progress in
+   * its own columns and never moves `status`. Header columns only, no lines:
+   * hydrating every line of every work on a page would be the N+1 this exists to
+   * avoid. An order with no work is absent from the result.
+   */
+  findProgressByOrderIds(
+    orderIds: readonly string[]
+  ): Promise<ReadonlyArray<FulfillmentWorkProgress & { readonly orderId: string }>>;
+
+  /**
    * The worklist read (#2406) — filtered, ordered and BOUNDED.
    *
    * Ordered `createdAt DESC, id DESC`: `createdAt` alone is not unique, so a
@@ -376,6 +614,85 @@ export interface FulfillmentWorkRepositoryPort {
   assignHolder(workId: string, connectionId: string): Promise<boolean>;
   /** Clear the holder after a rejection. */
   clearHolder(workId: string): Promise<boolean>;
+
+  /**
+   * Pre-assign this parcel to a packer (ADR-074, #3336). Unlike
+   * `assignHolder`, this is NOT a claim-once primitive: ADR-074 requires a
+   * supervisor to be able to REASSIGN an idle parcel, so the STATE guard is
+   * only that the row exists — an already-assigned work object may be
+   * reassigned, overwriting the prior `assignedToUserId` unconditionally.
+   *
+   * `expectedVersion` (#3340 second follow-up) is an OPTIONAL, orthogonal
+   * lost-update guard, additive over the state precondition above — never an
+   * exclusivity mechanism. ADR-074 places assignment outside the
+   * authority-matrix LEGALITY `applyAction`'s actions enforce, which says
+   * nothing about whether a lost-update guard belongs here: without one, two
+   * supervisors reassigning the same parcel to two different packers both
+   * received a 200, last write silently winning with neither told. Omitting
+   * it keeps every pre-existing caller's unconditional write unchanged.
+   *
+   * `false` means the guard did not hold — either the work object no longer
+   * exists (the parcel closed or was cancelled), or — when `expectedVersion`
+   * was supplied and does not match — a lost-update conflict. The caller
+   * distinguishes the two with its own re-read, the `applyAction` /
+   * `explainRefusal` convention.
+   */
+  assignToPacker(workId: string, userId: string, expectedVersion?: number): Promise<boolean>;
+
+  /**
+   * Clear a pre-assignment. Guarded `IS NOT NULL`, mirroring `clearHolder` —
+   * `false` means the parcel was already unassigned, an ordinary no-op (or,
+   * with `expectedVersion` supplied and mismatched, a lost-update conflict —
+   * see `assignToPacker`'s note, which applies here verbatim).
+   *
+   * Also resets `selfServeEligible` to `true`, in the SAME statement, so an
+   * exclusivity decision about the cleared packer is never inherited by
+   * whoever is assigned next (ADR-074 review round 2) — the flag is a
+   * decision about a specific assignee, not a standing property of the
+   * parcel.
+   */
+  clearAssignment(workId: string, expectedVersion?: number): Promise<boolean>;
+
+  /**
+   * Claim an UNASSIGNED parcel for `userId` (#3340 follow-up) — the EXCLUSIVE
+   * counterpart to `assignToPacker`'s unconditional, supervisor-shaped write.
+   *
+   * Guarded `WHERE "assignedToUserId" IS NULL`: of two concurrent claims on
+   * one unassigned parcel, only the first to reach this row wins. A caller
+   * must use this ONLY when it read the parcel as unassigned — an
+   * already-assigned-and-still-claimable parcel (self-serve, or reclaiming
+   * your own assignment) stays `assignToPacker`'s unconditional write, since
+   * ADR-074's advisory model has no exclusivity to enforce there and this
+   * guard would wrongly refuse a legitimate reassignment.
+   *
+   * `false` means the guard did not hold — a peer claimed it first. That is
+   * an ordinary outcome the caller must report honestly (the parcel is now
+   * somebody else's), never as the generic `assignToPacker` failure reading
+   * "the work object no longer exists".
+   */
+  claimAssignment(workId: string, userId: string): Promise<boolean>;
+
+  /**
+   * Set whether a packer other than `assignedToUserId` may still claim this
+   * parcel (ADR-074). `true` is unguarded beyond the row existing — it is
+   * both the column default and the state `clearAssignment` restores, so
+   * refusing it would refuse a no-op. `false` is additionally guarded
+   * `assignedToUserId IS NOT NULL`: an exclusive lock naming no packer is
+   * the unrepresentable state `CHK_fulfillment_works_exclusive_needs_packer`
+   * backstops at the database, and this guard is what keeps that state from
+   * being reachable through this port in the first place.
+   *
+   * `expectedVersion` (#3340 second follow-up) is optional and additive — see
+   * `assignToPacker`'s note; the same lost-update reasoning applies here,
+   * composed with the guard above rather than replacing it, so a version
+   * conflict and an unassigned-lock refusal stay distinguishable causes for
+   * the same `false`.
+   */
+  setSelfServeEligible(
+    workId: string,
+    selfServeEligible: boolean,
+    expectedVersion?: number
+  ): Promise<boolean>;
 
   /**
    * Claim a dispatch: move `requestStatus` to `submitted` and increment
@@ -419,11 +736,71 @@ export interface FulfillmentWorkRepositoryPort {
   recordRejection(input: RecordFulfillmentRejectionInput): Promise<boolean>;
 
   /**
+   * One page of `submitted` works nobody has answered for, oldest-idle first.
+   *
+   * Ordered `updatedAt ASC` so the longest-stalled work is reaped first — the
+   * fairness rule `inventory.reservations.expire` (#2346) uses — and matching
+   * `IDX_fulfillment_works_request_status` (`['requestStatus','updatedAt']`),
+   * which #2392 created for this sweep by name.
+   *
+   * Scans EVERY connection: a stalled dispatch is a stalled dispatch whoever
+   * holds it, and the index carries no connection axis.
+   */
+  listTimedOutDispatches(
+    input: ListTimedOutDispatchesInput
+  ): Promise<TimedOutFulfillmentDispatch[]>;
+
+  /**
+   * Live works that were routed to a holder and never offered to it (#3476):
+   * not terminal, `requestStatus = 'unsubmitted'`, a holder assigned, idle since
+   * before the cutoff. Ordered by id for the keyset.
+   */
+  listStalledUnsubmittedWorks(
+    input: ListStalledUnsubmittedWorksInput
+  ): Promise<StalledUnsubmittedFulfillmentWork[]>;
+
+  /**
    * The holders excluded from re-sourcing this work, most recent first.
    *
    * This slice RECORDS and EXPOSES the exclusion; selecting on it is #2395's.
    */
   listBlockingRejections(workId: string): Promise<FulfillmentWorkRejection[]>;
+
+  /**
+   * The #2728 reconcile frontier: works a holder reported SHIPPED whose dispatch
+   * relay never landed, oldest first.
+   *
+   * **Frontier-as-query, with no cursor** — a repaired work leaves the set by
+   * acquiring `dispatchRelayedAt`, so an advancing scan offset would step over
+   * rows, which here means a work whose source is never told and a marketplace
+   * that keeps asking for a tracking number (#1947, one grain up). The same
+   * distinction `bounded-sweep.ts` draws in its own header, and the same reading
+   * `listTimedOutDispatches` above already takes.
+   *
+   * **The page is deduplicated by `workId`**, keeping the oldest `shippedAt`. A
+   * work with two `shipped` claims is legitimate (a holder may re-report), and
+   * two candidates for one work would spend a second relay call to be told
+   * `already-relayed`. Because the LIMIT is applied to CLAIM rows before that
+   * dedupe, a page may yield fewer distinct works than `limit` — the frontier
+   * simply re-reads them next tick, and the honest alternative (an aggregate
+   * before the limit) would force a full grouping of the table on every run.
+   */
+  listUnrelayedShippedDispatches(
+    input: ListUnrelayedShippedDispatchesInput
+  ): Promise<UnrelayedShippedDispatch[]>;
+
+  /**
+   * The #3629 reconcile frontier: routed, non-cancelled works on a non-cancelled
+   * order for which NO `inventory.saleDecrement` job was ever enqueued, oldest first.
+   *
+   * **Frontier-as-query, no cursor** - an enqueued work leaves the set because the
+   * producers' idempotency key then exists in `sync_jobs`. A read-model reporting
+   * join onto `order_records` and `sync_jobs` by table name (ADR-036): read-only,
+   * parameterised, and dependent on `sync_jobs."idempotencyKey"` being unique.
+   */
+  listWorksMissingSaleDecrementJob(
+    input: ListWorksMissingSaleDecrementJobRepoInput
+  ): Promise<WorkMissingSaleDecrementJob[]>;
 
   /** At-most-once claim, `WHERE "dispatchRelayedAt" IS NULL`. #2401 is the caller. */
   claimDispatchRelay(workId: string, at: Date): Promise<boolean>;
@@ -462,6 +839,18 @@ export interface FulfillmentWorkRepositoryPort {
   setExpedited(input: SetFulfillmentWorkExpeditedInput): Promise<boolean>;
 
   recordLineProgress(input: RecordFulfillmentLineProgressInput): Promise<boolean>;
+
+  /**
+   * Add ONE line to an existing, still-open work (#3940: a gift added by hand to
+   * a routed order). A narrow conditional INSERT, never a save of the work:
+   * it lands only while the work is non-terminal and its parcel is not closed,
+   * and `(workId, orderLineId)` is the line's identity, so a retry adds nothing.
+   * The parent row is read `FOR SHARE` inside the same statement, so a parcel
+   * close that commits while the insert runs is waited for and `parcelClosedAt`
+   * is re-checked against it: a line never lands on a parcel closed concurrently.
+   * `false` means not applied (work closed, terminal, missing, or line present).
+   */
+  addLine(workId: string, line: CreateFulfillmentWorkLineInput): Promise<boolean>;
 
   /** Raises `FulfillmentHoldLimitExceededError` past `FULFILLMENT_HOLD_ACTIVE_LIMIT`. */
   placeHold(input: PlaceFulfillmentHoldInput): Promise<FulfillmentHold>;
@@ -596,4 +985,124 @@ export interface FulfillmentWorkRepositoryPort {
     input: ReopenParcelWriteInput,
     transaction?: FulfillmentWorkTransaction
   ): Promise<boolean>;
+
+  /**
+   * Stamp the FIRST time this parcel's invoice was printed at the bench
+   * (pack-bench completion). Fill-in-when-NULL — `WHERE "invoicePrintedAt" IS NULL` — so a
+   * reprint never moves it: the question is "was it ever printed", and a
+   * later value would make a reprint look like the original print.
+   *
+   * `false` means it was already recorded — an ordinary, successful outcome
+   * and never an error. Does NOT bump `version`: this is a display-only fact,
+   * the same reading `recordLineProgress`'s counters carry.
+   */
+  markInvoicePrinted(workId: string, at: Date): Promise<boolean>;
+
+  /**
+   * The label sibling of `markInvoicePrinted` (pack-bench completion). Same shape, same
+   * fill-in-when-NULL claim, same no-version-bump reading. Called from a
+   * SIBLING context (`shipping`) that resolves this work id off
+   * `Shipment.fulfillmentWorkId` (#2402) — this method itself takes only the
+   * id it is handed.
+   */
+  markLabelPrinted(workId: string, at: Date): Promise<boolean>;
+
+  /** The packing-slip sibling of `markInvoicePrinted` (#4369). Same fill-in-when-NULL claim. */
+  markSlipPrinted(workId: string, at: Date): Promise<boolean>;
+
+  /**
+   * Record that this parcel's buyer note was acknowledged at the bench (#3538,
+   * D12). Fill-in-when-NULL on `buyerNoteAcknowledgedAt`, with the actor in the
+   * same statement, so the FIRST acknowledgement wins and a replay is a no-op.
+   * `false` means "not applied" (already acknowledged, or no such work), never
+   * an error. Does NOT bump `version`: display-only.
+   */
+  acknowledgeBuyerNote(workId: string, at: Date, byUserId: string): Promise<boolean>;
+
+  /**
+   * Declare this parcel finished and off the bench — the explicit
+   * completion act the pack-bench completion research found missing.
+   * `"completedAt"` and `"completedByUserId"` in ONE guarded UPDATE
+   * (`WHERE "completedAt" IS NULL AND "parcelClosedAt" IS NOT NULL`), the
+   * `claimParcelClose` at-most-once idiom: a parcel cannot be completed
+   * twice, and cannot be completed before it is packed.
+   *
+   * Bumps `version`, unlike the two print marks above: unlike those, this IS
+   * the terminal legality-gated act on this surface.
+   *
+   * `false` means the guard did not hold — the caller re-reads to tell a
+   * stale token apart from an already-completed or not-yet-closed parcel,
+   * the `transitionStatus` / `applyAction` convention.
+   */
+  claimCompletion(input: ClaimFulfillmentCompletionInput): Promise<boolean>;
+
+  /**
+   * Undo a declared completion (#3340 follow-up) — the undo `claimCompletion`
+   * needed. An operator who tapped "done" by mistake must be able to take it
+   * back without `reopenParcel`'s destructive ceremony (which voids every
+   * verification): undoing touches ONLY `completedAt` / `completedByUserId`
+   * and leaves `parcelClosedAt` and the whole verification ledger untouched.
+   *
+   * Guarded `WHERE "completedAt" IS NOT NULL` — the mirror of `claimCompletion`'s
+   * own guard, at-most-once in the other direction. Bumps `version`: the same
+   * legality-gated-act reasoning `claimCompletion` states for itself.
+   *
+   * `false` means the guard did not hold — the caller re-reads to tell a stale
+   * token apart from a parcel that was never completed in the first place, the
+   * `complete` / `applyAction` convention.
+   */
+  undoCompletion(input: UndoFulfillmentCompletionInput): Promise<boolean>;
+
+  /**
+   * Locate the most recent ACTIVE verification on a work, without voiding it
+   * (#3405). A plain read: the caller decides whether to refuse (parcel
+   * closed) before spending a write.
+   *
+   * Ordered `verifiedAt DESC` — `CreateDateColumn` is `timestamptz`, whose
+   * resolution makes a genuine tie between two distinct physical scans
+   * vanishingly unlikely on one bench, the same tolerance the rest of this
+   * repository accepts elsewhere (e.g. an equal `observedAt` reading as a job
+   * retry). `null` when nothing is active to undo.
+   */
+  findLatestActiveVerification(
+    workId: string,
+    transaction?: FulfillmentWorkTransaction
+  ): Promise<LatestActiveParcelVerification | null>;
+
+  /**
+   * The most recent ACTIVE verification on ONE line of a work (#3961), or
+   * `null`. The line-scoped sibling of {@link findLatestActiveVerification}:
+   * a box the shop lowered must lose a unit of THAT item, whichever line the
+   * packer happened to scan last.
+   */
+  findLatestActiveVerificationForLine(
+    workId: string,
+    workLineId: string,
+    transaction?: FulfillmentWorkTransaction
+  ): Promise<LatestActiveParcelVerification | null>;
+
+  /**
+   * Void ONE row by id (#3405) — the write half of undo-last-scan.
+   *
+   * Guarded on `"voidedAt" IS NULL`, the same at-most-once claim idiom every
+   * other terminal write on this aggregate uses: if the row was already
+   * voided between the read and this write (a concurrent reopen, or a second
+   * undo racing the first), this answers `false` rather than voiding a row
+   * twice or double-decrementing a count that already moved.
+   */
+  voidVerificationById(
+    verificationId: string,
+    input: VoidLastVerificationWriteInput,
+    transaction?: FulfillmentWorkTransaction
+  ): Promise<boolean>;
+
+  /**
+   * The whole per-unit ledger for one work, newest first (#3411).
+   *
+   * Every row, active and voided alike — a "recent activity" log needs to
+   * show an undo happened, not just its absence from a count. No `LIMIT`:
+   * a parcel's line count already bounds the ledger's size, and the caller
+   * decides how much of it to render.
+   */
+  listVerifications(workId: string): Promise<readonly ParcelVerificationEvent[]>;
 }

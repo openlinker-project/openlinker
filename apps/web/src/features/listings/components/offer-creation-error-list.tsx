@@ -11,7 +11,7 @@
  * @module apps/web/src/features/listings/components
  */
 import type { ReactElement } from 'react';
-import { StructuredErrorList } from '../../../shared/ui/structured-error-list';
+import { StructuredErrorList } from '@openlinker/ui';
 import { translateAllegroError } from '../../allegro';
 import type { OfferCreationError } from '../api/listings.types';
 

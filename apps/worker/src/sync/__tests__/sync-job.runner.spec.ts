@@ -20,7 +20,11 @@ import {
   AuthFailureClassifierRegistryService,
 } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../handlers/sync-job-handler.registry';
-import { getCurrentPriority, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
+import {
+  getCurrentPriority,
+  RateLimitAbortedError,
+  RateLimitTimeoutError,
+} from '@openlinker/shared/rate-limit';
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
@@ -430,6 +434,77 @@ describe('SyncJobRunner', () => {
 
       expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
+    });
+
+    // #3505 (G01-2) — a handler owning a record outside `sync_jobs` must learn
+    // the job is dead, or that record stays "in progress" for ever.
+    describe('onDead hook', () => {
+      let deadAwareHandler: jest.Mocked<SyncJobHandler> & { onDead: jest.Mock };
+
+      beforeEach(() => {
+        deadAwareHandler = {
+          execute: jest.fn(),
+          onDead: jest.fn().mockResolvedValue(undefined),
+        } as unknown as jest.Mocked<SyncJobHandler> & { onDead: jest.Mock };
+        handlerRegistry.getHandler.mockReturnValue(deadAwareHandler);
+        jobRepository.markDead.mockResolvedValue(undefined);
+      });
+
+      it('should call onDead after markDead when attempts run out', async () => {
+        const job = createMockJob(9, 10);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(deadAwareHandler.onDead).toHaveBeenCalledWith(job, {
+          message: 'Test error',
+          nonRetryable: false,
+        });
+        expect(jobRepository.markDead.mock.invocationCallOrder[0]).toBeLessThan(
+          deadAwareHandler.onDead.mock.invocationCallOrder[0]
+        );
+      });
+
+      it('should call onDead with nonRetryable when the job dies on a non-retryable error', async () => {
+        const job = createMockJob(0, 10);
+        const error = new OfferCreationInvariantException('rec_test_1', 'pending');
+
+        await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+        expect(jobRepository.markDead).toHaveBeenCalled();
+        expect(deadAwareHandler.onDead).toHaveBeenCalledWith(
+          job,
+          expect.objectContaining({ nonRetryable: true })
+        );
+      });
+
+      it('should not call onDead when the job is scheduled for a retry', async () => {
+        const job = createMockJob(2, 10);
+        jobRepository.markFailed.mockResolvedValueOnce(undefined);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(deadAwareHandler.onDead).not.toHaveBeenCalled();
+      });
+
+      it('should keep the job dead and not throw when onDead itself fails', async () => {
+        const job = createMockJob(9, 10);
+        deadAwareHandler.onDead.mockRejectedValueOnce(new Error('db down'));
+
+        await expect(
+          (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS)
+        ).resolves.toBeUndefined();
+        expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
+        expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      });
+
+      it('should mark dead normally when the handler has no onDead hook', async () => {
+        const job = createMockJob(9, 10);
+        handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
+      });
     });
 
     it('should mark job as failed and schedule retry when attempts < maxAttempts', async () => {
@@ -888,6 +963,28 @@ describe('SyncJobRunner', () => {
       expect(jobRepository.markDead).not.toHaveBeenCalled();
     });
 
+    it('defers penalty-free when a request was cancelled while queued for a rate-limit slot', async () => {
+      const job = createMockJob(9, 10);
+      const wrapped = new SyncJobExecutionError(
+        'Handler failed',
+        job.id,
+        job.jobType,
+        job.connectionId,
+        new RateLimitAbortedError()
+      );
+
+      await (runner as any).handleJobFailure(job, wrapped, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        expect.stringContaining('Request ended while queued for a rate-limit slot'),
+        expect.any(Date),
+        { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 30_000 }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
     it('falls through to the ordinary backoff ladder when no classifier defers', async () => {
       registerDeferringClassifier(null);
       const job = createMockJob(2, 10);
@@ -1340,10 +1437,13 @@ describe('SyncJobRunner', () => {
   });
 
   describe('lane scheduling (ADR-050, #2278)', () => {
-    const createLaneJob = (connectionId: string): SyncJob =>
+    const createLaneJob = (
+      connectionId: string,
+      jobType: SyncJob['jobType'] = 'marketplace.order.sync'
+    ): SyncJob =>
       new SyncJob(
         randomUUID(),
-        'master.product.syncByExternalId',
+        jobType,
         connectionId,
         { externalId: '1', objectType: 'Product' },
         'running',
@@ -1419,6 +1519,58 @@ describe('SyncJobRunner', () => {
       );
     });
 
+    it('should exclude a connection hook-sync scope at its own cap without excluding its orders (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+
+      await (runner as any).claimAndStartForLane('realtime');
+
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalledWith(
+        expect.objectContaining({ excludedScopes: ['conn-1:hook-sync'] })
+      );
+    });
+
+    it('should start a queued order immediately while a webhook burst holds the hook-sync slot (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+      const order = createLaneJob('conn-1', 'marketplace.order.sync');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([order]);
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1')).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync')).toBe(1);
+    });
+
+    it('should start a stock webhook sync while a product webhook burst holds the product hook slot (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+      const stock = createLaneJob('conn-1', 'master.inventory.syncByExternalId');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([stock]);
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync-inventory')).toBe(1);
+    });
+
+    it('should hold a 1000-hook burst to one running job per connection (#3986)', async () => {
+      const hooks = Array.from({ length: 1000 }, () =>
+        createLaneJob('conn-1', 'master.product.syncByExternalId')
+      );
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce(hooks.slice(0, 4));
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync')).toBe(1);
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledTimes(3);
+    });
+
     it('should run two masters stock propagation concurrently in fan-out (#2609)', async () => {
       // The reported bug: one synthetic scope plus a per-scope cap of 1 meant
       // every stock write in the install queued behind every other one.
@@ -1477,14 +1629,14 @@ describe('SyncJobRunner', () => {
     });
 
     it('should release the slot when a rate-limited job requeues, in its own lane', async () => {
-      const job = createLaneJob('conn-rl');
+      const job = createLaneJob('conn-rl', 'master.product.syncByExternalId');
       jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([job]);
       handlerRegistry.getHandler.mockReturnValue(mockHandler);
       mockHandler.execute.mockRejectedValueOnce(new RateLimitTimeoutError(120_000));
 
       const started = await (runner as any).claimAndStartForLane('realtime');
       expect(started).toBe(1);
-      expect(laneInFlight('realtime').get('conn-rl')).toBe(1);
+      expect(laneInFlight('realtime').get('conn-rl:hook-sync')).toBe(1);
 
       await flushInFlight();
 
@@ -1495,7 +1647,7 @@ describe('SyncJobRunner', () => {
         expect.any(Date),
         { lastAttemptDurationMs: null }
       );
-      expect(laneInFlight('realtime').has('conn-rl')).toBe(false);
+      expect(laneInFlight('realtime').has('conn-rl:hook-sync')).toBe(false);
     });
 
     it('should sleep rather than spin when every lane is at cap with jobs in flight', async () => {
@@ -1534,6 +1686,17 @@ describe('SyncJobRunner', () => {
         // Buyer-facing and deadline-bearing lanes are deliberately unchanged.
         expect(caps.realtime).toEqual({ total: 4, perScope: 2 });
         expect(caps.fiscal).toEqual({ total: 2, perScope: 1 });
+      });
+
+      it('should start every lane at the same caps the resolver falls back to', () => {
+        // The pre-#2609 field initializer still declared `fan-out: 1/1` long
+        // after the resolver had been raised to 8/4, so the first numbers a
+        // reader met were wrong. Both now read one constant; this fails if a
+        // literal is ever re-introduced on either side. `onModuleInit` has not
+        // run for this instance, so the field still holds its initializer.
+        const initial = (runner as any).laneCaps;
+
+        expect(initial).toEqual(resolve({}));
       });
 
       it('should default fan-out above one slot so stock propagation is not serialised (#2609)', () => {

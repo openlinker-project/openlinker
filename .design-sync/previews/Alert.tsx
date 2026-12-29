@@ -1,4 +1,4 @@
-import { Alert, Button } from '@openlinker/web';
+import { Alert, Button } from '@openlinker/ui';
 
 const stack = {
   display: 'flex',

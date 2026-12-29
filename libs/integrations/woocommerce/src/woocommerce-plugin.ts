@@ -17,6 +17,7 @@ import { dispatchCapability, type AdapterPlugin, type HostServices } from '@open
 import type { AdapterMetadata } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { CustomerProjectionRepositoryPort } from '@openlinker/core/customers';
+import type { IMappingConfigService } from '@openlinker/core/mappings';
 import type { WooCommerceCustomerProvisioner } from './infrastructure/provisioners/woocommerce-customer-provisioner';
 import type { WooCommerceAddressProvisioner } from './infrastructure/provisioners/woocommerce-address-provisioner';
 import { WooCommerceConnectionTesterAdapter } from './infrastructure/adapters/woocommerce-connection-tester.adapter';
@@ -30,10 +31,14 @@ import { WooCommerceConfigException } from './domain/exceptions/woocommerce-conf
 import type { WooCommerceCredentials } from './domain/types/woocommerce-credentials.types';
 import type { WooCommerceConnectionConfig } from './domain/types/woocommerce-config.types';
 import { WooCommerceInventoryMasterAdapter } from './infrastructure/adapters/inventory-master/woocommerce-inventory-master.adapter';
-import { WooCommerceOrderSourceAdapter } from './infrastructure/adapters/woocommerce-order-source.adapter';
+import {
+  WooCommerceOrderSourceAdapter,
+  WooCommerceRefundingOrderSourceAdapter,
+} from './infrastructure/adapters/woocommerce-order-source.adapter';
 import { WooCommerceProductPublisherAdapter } from './infrastructure/adapters/product-publisher/woocommerce-product-publisher.adapter';
 import { WooCommerceOfferManagerAdapter } from './infrastructure/adapters/offer-manager/woocommerce-offer-manager.adapter';
 import { WooCommerceAuthFailureClassifierAdapter } from './infrastructure/adapters/woocommerce-auth-failure-classifier.adapter';
+import { WooCommerceRetryClassifierAdapter } from './infrastructure/adapters/woocommerce-retry-classifier.adapter';
 import { WooCommerceWebhookEventTranslatorAdapter } from './infrastructure/adapters/woocommerce-webhook-event-translator.adapter';
 import { WooCommerceInboundWebhookDecoderAdapter } from './infrastructure/adapters/woocommerce-inbound-webhook-decoder.adapter';
 import { buildWooCommerceSchedulerTasks } from './infrastructure/scheduler/woocommerce-scheduler-tasks';
@@ -49,6 +54,10 @@ import { buildWooCommerceSchedulerTasks } from './infrastructure/scheduler/wooco
  */
 export const woocommerceAdapterManifest: AdapterMetadata = {
   adapterKey: 'woocommerce.restapi.v3',
+  // The shop can restock a return handled in its own admin (#4624).
+  restocksOnSourceReturn: true,
+  // Read by any role: the returns UI words its refund button by it (#4624 E2).
+  publicConfigKeys: ['refundsEnabled'],
   platformType: 'woocommerce',
   supportedCapabilities: [
     'ProductMaster',
@@ -76,6 +85,11 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
     // getCapabilityAdapter('ShopProductStatusReader')). Backs the steady-state
     // `ShopStatusSyncService` reconcile scheduler.
     'ShopProductStatusReader',
+    // Shop-side visibility write (#3962). Advertised-without-dispatch: resolved
+    // by narrowing the dispatched ProductPublisher adapter with
+    // `isShopProductVisibilityWriter`. Takes a product deleted at the master
+    // off sale (draft) instead of relying on a stock write.
+    'ShopProductVisibilityWriter',
     // Inventory write-back to published products (#1498). Quantity-only —
     // WooCommerce is a destination shop, not a marketplace: no OfferCreator /
     // OfferLister sub-capabilities, so offer-creation flows (gated on
@@ -85,6 +99,8 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
     // the inventory master must never be a write-back target.
     'OfferManager',
   ],
+  // WooCommerce filters orders by modified-after, so a start date is honourable (OrderFeedDateBootstrap, #4228).
+  orderSyncStartModes: ['now', 'from', 'all'],
   displayName: 'WooCommerce REST API v3',
   version: '1.0.0',
   isDefault: true,
@@ -119,6 +135,13 @@ export interface CreateWooCommercePluginDeps {
   readonly customerProvisioner: WooCommerceCustomerProvisioner;
   readonly addressProvisioner: WooCommerceAddressProvisioner;
   readonly customerProjectionRepository: CustomerProjectionRepositoryPort;
+  /**
+   * Resolves an operator-configured carrier mapping for `createOrder`'s
+   * shipping line (#3471). Optional so the static / unit-test path
+   * (`createWooCommercePlugin()`) keeps working; when absent, carrier
+   * resolution falls back to the pre-#3471 hardcoded `flat_rate` default.
+   */
+  readonly mappingConfigService?: IMappingConfigService;
 }
 
 export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): AdapterPlugin {
@@ -141,6 +164,10 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
       host.authFailureClassifierRegistry.register(
         woocommerceAdapterManifest.adapterKey,
         new WooCommerceAuthFailureClassifierAdapter(),
+      );
+      host.retryClassifierRegistry.register(
+        woocommerceAdapterManifest.adapterKey,
+        new WooCommerceRetryClassifierAdapter(),
       );
       // Inbound webhook decoder (ADR-021 / #1563), provider-keyed by
       // platformType: authenticates the base64 HMAC-SHA256 `X-WC-Webhook-Signature`
@@ -225,9 +252,14 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
                   deps.customerProvisioner,
                   deps.addressProvisioner,
                   deps.customerProjectionRepository,
+                  deps.mappingConfigService,
                 );
               },
-              OrderSource: () => new WooCommerceOrderSourceAdapter(httpClient, connection),
+              // #4624 E2: refunds go to WooCommerce only on a connection that opted in.
+              OrderSource: () =>
+                (connection.config as { refundsEnabled?: unknown } | null)?.refundsEnabled === true
+                  ? new WooCommerceRefundingOrderSourceAdapter(httpClient, connection)
+                  : new WooCommerceOrderSourceAdapter(httpClient, connection),
               // ProductPublisher + CategoryProvisioner are the same instance —
               // CategoryProvisioner is a sub-capability of ShopProductManagerPort,
               // narrowed at the call site via isCategoryProvisioner.

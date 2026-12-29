@@ -66,6 +66,8 @@ export function buildInpostSchedulerTasks(): SchedulerTaskConfig[] {
     tasks.push({
       taskId: 'inpost-shipment-status-sync',
       platformType: 'inpost',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'ShippingProviderManager',
       jobType: 'marketplace.shipment.statusSync',
       cronExpression,
       enabledEnvVar: SCHEDULER_ENABLED_ENV,

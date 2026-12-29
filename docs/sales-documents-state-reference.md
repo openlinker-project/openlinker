@@ -7,19 +7,21 @@ The two document kinds have different states, because they are different things.
 > How a document kind is chosen: see [How OpenLinker decides](./sales-documents-how-routing-decides.md).
 > Setting a market up: see [Setting up a market](./sales-documents-setting-up-a-market.md).
 >
-> The fiscal-receipt states, the invoice document states, and the "check with the provider" flow already ship. The routing terms this page uses (rules, defaults, "not yet distinguished" reasons) belong to the #2513 redesign, proposed with no code yet.
+> Configuring the routing these states refer to: see [Setting up a market](./sales-documents-setting-up-a-market.md), or the user guide's [Sales documents (routing)](./user-guide/04b-sales-documents.md) for the screens with captures.
 
 ## The one you should read first
 
 **Unconfirmed** is the state that costs the most if you act on it wrongly.
 
-It means the provider took the sale and never answered, so OpenLinker genuinely does not know whether a receipt was created. Registering again could create a **second real fiscal receipt** for one sale. Nothing will happen on its own, deliberately.
+It means the provider took the sale and never answered, so OpenLinker genuinely does not know whether a receipt was created. Registering again could create a **second real fiscal receipt** for one sale. OpenLinker never registers it again on its own, deliberately.
 
 **What to do:** ask the provider what it has, using *Check with the provider* on the order. Do not register again first.
 
 A check comes back one of four ways: the provider confirms a receipt, says it holds nothing for this sale, says it holds the sale but has not registered it, or cannot be asked about this sale at all. Failing to reach the provider is a fifth outcome, and is not an answer about the sale. Retry it.
 
 Only a confirmation changes anything. In every other case the order is left exactly where it was, and you can check again later.
+
+OpenLinker also runs the same check by itself for a while after the sale, when the provider can be asked about a sale. By default it checks every 15 minutes, for receipts up to 2 hours old (`OL_FISCAL_RECONCILE_CRON`, `OL_FISCAL_RECONCILE_MAX_AGE_MS`; `OL_FISCAL_RECONCILE_ENABLED=false` turns it off). It follows the same rule: only a confirmation changes anything. A receipt still unconfirmed after that window waits for you.
 
 ## Fiscal receipt
 
@@ -53,7 +55,7 @@ An invoice has a state of its own, and separately an answer from the tax authori
 | **Failed** | The provider refused | Yes | Read the reason, fix it, issue again |
 | **Needs review** | We cannot confirm whether it was created | Yes | Check with the provider before issuing again |
 
-> The `/orders` list today shows this on one badge, not the two separate rows above: **Issuing**, **Issued**, **Failed**. It does not yet split "queued" from "being created" — that split is part of the #2513 redesign this page describes.
+> The `/orders` row shows one word for the most actionable fact rather than the two rows above. For an invoice that word is **Issuing** (covering both queued and being created), **At authority**, **Authority rejected**, **Issued**, **Failed**, or **Needs review**.
 
 ### The authority answer
 
@@ -64,7 +66,7 @@ An invoice has a state of its own, and separately an answer from the tax authori
 | **Cleared** | The authority accepted it. Fully done | No | Nothing |
 | **Rejected** | The authority refused it | Yes | Read the reason, fix it, then send it again |
 
-> Today's `/orders` badge renders this as **Cleared** (not "Clearing" — the authority has already accepted it, this isn't a processing state), **Submitted**, **Rejected**, or falls back to **Issued** when there is no authority answer yet or none applies.
+> The `/orders` row folds this into the same single word: an invoice waiting on the authority reads **At authority**, one the authority refused reads **Authority rejected**, and one that is cleared (or whose provider has no authority step) reads **Issued**. The full pair of states is on the order itself.
 
 An invoice can be **Issued** and **Rejected** at the same time: the document exists in OpenLinker, and the authority has not accepted it. Both facts are true and both are shown.
 
@@ -77,7 +79,7 @@ These states mean OpenLinker chose not to issue, and each one has a different fi
 | State | What it means | What to do |
 |---|---|---|
 | **Issued on request** | This provider only issues when you ask. Nothing is wrong | Issue it when you are ready, or change when the provider issues |
-| **Waiting for the batch** | This connection is set to issue in batches, and OpenLinker does not collect batches yet, so nothing will pick this order up on its own | Issue it by hand, or set the connection to issue automatically |
+| **Waiting for the batch** | This connection issues invoices in batches, so the order waits for the next batch run. Batches are for invoices only: a fiscal receipt is issued at the sale | Nothing, or issue it by hand if it cannot wait |
 | **Tax rate missing** | A line has no tax rate. Nothing is guessed | Set the rate in your shop catalogue, then try again |
 | **No routing** | Routing could not decide what this order needs | See [How OpenLinker decides](./sales-documents-how-routing-decides.md) |
 | **Provider offline** | The provider's connection needs signing in again | Reconnect it. The order waits; it is not moved to another provider |

@@ -2,13 +2,14 @@
  * Allegro Scheduler Tasks — Unit Spec
  *
  * Covers `buildAllegroSchedulerTasks`: enable-gate semantics for each of
- * the six tasks, payload shape, idempotency key, and the
+ * the eight tasks, payload shape, idempotency key, and the
  * `masterCatalogConnectionId` lookup on the offers-sync payload.
  *
  * @module libs/integrations/allegro/src/infrastructure/scheduler/__tests__
  */
 import type { ConfigService } from '@nestjs/config';
 import { Connection } from '@openlinker/core/identifier-mapping';
+import type { SchedulerTaskConfig } from '@openlinker/core/sync';
 import { buildAllegroSchedulerTasks } from '../allegro-scheduler-tasks';
 
 const makeConfig = (overrides: Record<string, string> = {}): jest.Mocked<ConfigService> => {
@@ -34,8 +35,18 @@ const makeConnection = (overrides: Partial<{ config: Record<string, unknown> }> 
   );
 
 describe('buildAllegroSchedulerTasks', () => {
+  it.each([
+    ['allegro-offers-sync', 'OfferManager'],
+    ['allegro-offer-status-sync', 'OfferManager'],
+    ['allegro-quantity-ack-reconcile', 'OfferManager'],
+    ['allegro-shipment-status-sync', 'ShippingProviderManager'],
+  ])('should gate %s on %s so a connection with it off gets no jobs (#4460)', (taskId, capability) => {
+    const task = buildAllegroSchedulerTasks(makeConfig()).find((t) => t.taskId === taskId);
+    expect(task?.requiredCapability).toBe(capability);
+  });
+
   describe('enable gates', () => {
-    it('should return the five default-ON tasks by default (env-vars unset) — the two returns tasks are opt-in (#2330)', () => {
+    it('should return the seven default-ON tasks by default (env-vars unset), returns tasks included since #4624', () => {
       const tasks = buildAllegroSchedulerTasks(makeConfig());
       expect(tasks.map((t) => t.taskId)).toEqual([
         'allegro-orders-poll',
@@ -43,6 +54,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -55,6 +68,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -67,6 +82,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -79,6 +96,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-quantity-ack-reconcile',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -91,6 +110,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-offer-status-sync',
         'allegro-shipment-status-sync',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -103,6 +124,8 @@ describe('buildAllegroSchedulerTasks', () => {
         'allegro-offers-sync',
         'allegro-offer-status-sync',
         'allegro-quantity-ack-reconcile',
+        'allegro-returns-poll',
+        'allegro-returns-status-sync',
       ]);
     });
 
@@ -114,6 +137,8 @@ describe('buildAllegroSchedulerTasks', () => {
           OL_ALLEGRO_OFFER_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
           OL_ALLEGRO_QUANTITY_ACK_RECONCILE_SCHEDULER_ENABLED: 'false',
           OL_ALLEGRO_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
         })
       );
       expect(tasks).toEqual([]);
@@ -362,21 +387,23 @@ describe('buildAllegroSchedulerTasks', () => {
       OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'true',
     };
 
-    it('should register NEITHER returns task by default', () => {
-      // Deliberate deviation from every other Allegro task. The endpoint is
-      // `[BETA]`, its cursor guarantees are undocumented, and nobody has
-      // exercised it against real buyer-initiated returns (SPIKE-2289 risks
-      // 1/3/6/7). Shipping it ON would add recurring marketplace load to every
-      // existing connection at deploy on fixture-deep evidence.
+    it('should register both returns tasks by default (#4624)', () => {
+      // Opt-in until the live run of 2026-12-21 ingested real buyer returns end
+      // to end; the mockup and the receiving flow assume returns arrive.
       const taskIds = buildAllegroSchedulerTasks(makeConfig()).map((t) => t.taskId);
-      expect(taskIds).not.toContain('allegro-returns-poll');
-      expect(taskIds).not.toContain('allegro-returns-status-sync');
-    });
-
-    it('should register both once the operator opts in', () => {
-      const taskIds = buildAllegroSchedulerTasks(makeConfig(enabled)).map((t) => t.taskId);
       expect(taskIds).toContain('allegro-returns-poll');
       expect(taskIds).toContain('allegro-returns-status-sync');
+    });
+
+    it('should register neither once the operator opts out', () => {
+      const taskIds = buildAllegroSchedulerTasks(
+        makeConfig({
+          OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED: 'false',
+          OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+        })
+      ).map((t) => t.taskId);
+      expect(taskIds).not.toContain('allegro-returns-poll');
+      expect(taskIds).not.toContain('allegro-returns-status-sync');
     });
 
     it('should keep the per-tick env gate on both, so a re-disable works without a restart', () => {
@@ -454,6 +481,59 @@ describe('buildAllegroSchedulerTasks', () => {
       expect(sweepPayload.limit).toBe(50);
       // Never 0 — an unbounded sweep is precisely what the age bound prevents.
       expect(sweepPayload.lookbackDays).toBe(90);
+    });
+  });
+
+  describe('source fulfillment status sync task (ADR-012 amendment)', () => {
+    const enabled = { OL_ALLEGRO_SOURCE_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'true' };
+    const find = (config: Record<string, string>): SchedulerTaskConfig | undefined =>
+      buildAllegroSchedulerTasks(makeConfig(config)).find(
+        (t) => t.taskId === 'allegro-source-fulfillment-status-sync'
+      );
+
+    it('should NOT register by default - two Allegro requests per order is opt-in load', () => {
+      expect(find({})).toBeUndefined();
+    });
+
+    it('should register once opted in, gated on OrderSource and default-off at the tick too', () => {
+      const task = find(enabled);
+      expect(task?.platformType).toBe('allegro');
+      expect(task?.requiredCapability).toBe('OrderSource');
+      expect(task?.jobType).toBe('marketplace.sourceFulfillment.statusSync');
+      expect(task?.cronExpression).toBe('*/15 * * * *');
+      expect(task?.enabledEnvVar).toBe('OL_ALLEGRO_SOURCE_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED');
+      // The scheduler re-reads the env var each tick with THIS default, so it
+      // must agree with the registration gate above.
+      expect(task?.enabledDefault).toBe(false);
+    });
+
+    it('should page with its own scan-offset cursor key and key every tick', () => {
+      const task = find(enabled);
+      expect(task?.generatePayload(makeConnection())).toEqual({
+        schemaVersion: 1,
+        limit: 50,
+        cursorKey: 'allegro.sourceFulfillmentStatus.scanOffset',
+        updatedSinceDays: 30,
+      });
+      expect(task?.generateIdempotencyKey(makeConnection(), '2026-10-26-10-15')).toBe(
+        'marketplace:conn-allegro-1:source:fulfillment:status:sync:2026-10-26-10-15'
+      );
+    });
+
+    it('should honour the cron and page-limit overrides and reject a junk page limit', () => {
+      const custom = find({
+        ...enabled,
+        OL_ALLEGRO_SOURCE_FULFILLMENT_STATUS_SYNC_INTERVAL_CRON: '0 * * * *',
+        OL_ALLEGRO_SOURCE_FULFILLMENT_STATUS_SYNC_PAGE_LIMIT: '20',
+      });
+      expect(custom?.cronExpression).toBe('0 * * * *');
+      expect((custom?.generatePayload(makeConnection()) as { limit: number }).limit).toBe(20);
+
+      const junk = find({
+        ...enabled,
+        OL_ALLEGRO_SOURCE_FULFILLMENT_STATUS_SYNC_PAGE_LIMIT: 'nope',
+      });
+      expect((junk?.generatePayload(makeConnection()) as { limit: number }).limit).toBe(50);
     });
   });
 });

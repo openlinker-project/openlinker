@@ -53,6 +53,24 @@ function makeClient(fetchImpl: jest.Mock, overrides: Partial<typeof CONFIG> = {}
 
 describe('EparagonyHttpClient', () => {
   describe('token lifecycle', () => {
+    it('should word a token-less response without naming a single document lane', async () => {
+      // The client is shared by the fiscalization and invoicing adapters (#3192),
+      // so an OAuth failure during INVOICE issuance must not read as e-receipt
+      // copy. Nothing else asserts this string, which is how the original
+      // "The e-receipt provider issued no access token." survived.
+      const fetchImpl = makeFetch([
+        (): Response => jsonResponse(200, { token_type: 'bearer', expires_in: 3600 }),
+      ]);
+      const error: unknown = await makeClient(fetchImpl)
+        .get('documents/x/status')
+        .then(() => null)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(EparagonyApiError);
+      expect((error as EparagonyApiError).reason.toLowerCase()).not.toContain('e-receipt');
+      expect((error as EparagonyApiError).reason).toContain('access token');
+    });
+
     it('should request a token from the OAuth host, not the API host', async () => {
       const fetchImpl = makeFetch([
         (): Response => jsonResponse(200, tokenBody()),
@@ -74,8 +92,10 @@ describe('EparagonyHttpClient', () => {
 
       const body = String((fetchImpl.mock.calls[0] as [string, RequestInit])[1].body);
       expect(body).toContain('document_create');
-      expect(body).toContain('printer_get');
       expect(body).toContain('ecommerce');
+      // No adapter reads a printer; a client refused printer_get must still
+      // issue documents (#4459).
+      expect(body).not.toContain('printer_get');
       // Requesting a refused scope fails the WHOLE token request, so these must
       // never be asked for.
       expect(body).not.toContain('document_get_jws');

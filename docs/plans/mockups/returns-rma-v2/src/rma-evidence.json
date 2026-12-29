@@ -1,0 +1,1991 @@
+{
+  "generatedAt": "2026-12-22T09:02:49.087Z",
+  "cells": [
+    {
+      "rows": [
+        "Odmowa z OL"
+      ],
+      "phase": "E0",
+      "title": "Odmowa z OL",
+      "text": "Odmowa doszła do Shopify i zdjęła zwrot z „Do przyjęcia”, z datą odmowy.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "return ol_return_2f5d63326f564327b0e63ce24a6f393f declined in Shopify through OpenLinker; absent from needs_receiving",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-1 Shopify: a declined return leaves the receiving worklist",
+      "at": "2026-12-22T07:06:45.314Z",
+      "shot": "shots/evidence/E0-1-shopify.png"
+    },
+    {
+      "rows": [
+        "Faktura i korekta"
+      ],
+      "phase": "E0",
+      "title": "Korekta in-doubt",
+      "text": "Korekta w inFakt dociągnięta od dostawcy, druga propozycja liczy od korekty, bez duplikatu.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 29 x2, inFakt invoice fcc5d128-fc7f-42ce-97a0-84e314055ad6; return 1 -> one correction (issued at once), the same key again creates none; return 2 proposes 1 -> 0 against the correction",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-2 inFakt: a return correction is never issued twice, and the next one builds on it",
+      "at": "2026-12-22T07:07:00.421Z",
+      "shot": "shots/evidence/E0-2-shoper.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E0",
+      "title": "Pełny zwrot w WooCommerce",
+      "text": "Zamówienie zostaje zrealizowane, nie anulowane, bez drugiego przywrócenia stanu.",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 59 completed then fully refunded with restock; OpenLinker cancelledAt stays null",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-3 WooCommerce: a refund after completion is not a cancellation",
+      "at": "2026-12-22T08:59:57.111Z",
+      "shot": "shots/evidence/E0-3-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Więcej sztuk niż zgłoszono / sprzedano"
+      ],
+      "phase": "E0",
+      "title": "Zwrot ręczny i limit sztuk",
+      "text": "Linia połączona z pozycją zamówienia; zwrot ponad sprzedane odrzucony.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "recorded line resolved to order line 28 with name \"Sylveco krem pod oczy łagodzący\"; a further unit refused 409 over-returned",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-4/5 Shoper: a recorded return is matched to its order line and capped at the units sold",
+      "at": "2026-12-22T07:07:15.673Z",
+      "shot": "shots/evidence/E0-4-5-shoper.png"
+    },
+    {
+      "rows": [],
+      "phase": "E0",
+      "title": "Powód 422 z inFakt",
+      "text": "OL zapisuje i pokazuje pola, które odrzucił inFakt.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "inFakt 422 on a PrestaShop order: OpenLinker stores and shows the refused field names",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-7 inFakt: a 4xx names the fields inFakt refused",
+      "at": "2026-12-22T08:55:02.996Z",
+      "shot": "shots/evidence/E0-7-prestashop.png"
+    },
+    {
+      "rows": [
+        "Podwójny stan"
+      ],
+      "phase": "E0",
+      "title": "Podwójny stan (strona zwrotu)",
+      "text": "Przyjęcie na stan w Shopify prosi o potwierdzenie stanu.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "restock of a Shopify return into Shopify asks to confirm the units are not on stock yet",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:18.996Z",
+      "shot": "shots/evidence/E0-6-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E0",
+      "title": "Blokada przyjęcia na stan",
+      "text": "Powód blokady to odpowiedź Shopify; jest „Spróbuj ponownie”.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "blocked restock shows the master refusal as the cause and offers \"Spróbuj ponownie\"",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:21.063Z",
+      "shot": "shots/evidence/E0-8a-shopify.png"
+    },
+    {
+      "rows": [
+        "Na stan w systemie głównym"
+      ],
+      "phase": "E0",
+      "title": "Ponowna próba",
+      "text": "Po poprawie lokalizacji „Spróbuj ponownie” przyjęło sztukę na stan.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "after fixing the location, \"Spróbuj ponownie\" restocked: Shopify available 4 -> 5",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:23.959Z",
+      "shot": "shots/evidence/E0-8b-shopify.png"
+    },
+    {
+      "rows": [
+        "Akceptacja zgłoszenia"
+      ],
+      "phase": "E1",
+      "title": "Akceptacja zgłoszenia",
+      "text": "Zgłoszenie zaakceptowane z OL, w Shopify zwrot jest otwarty.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42380886297 (order #1202) REQUESTED -> approved from OpenLinker -> OPEN",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-approve Shopify: a requested return is approved at Shopify from OpenLinker",
+      "at": "2026-12-22T07:08:15.861Z",
+      "shot": "shots/evidence/E1-approve-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału"
+      ],
+      "phase": "E1",
+      "title": "Zwrot z Erli",
+      "text": "Zwrot z zamówienia Erli w OL: powód i 1 szt., bez numeru konta kupującego.",
+      "platform": "erli",
+      "status": "ok",
+      "detail": "Erli order 260917x10001: returns[0] -> erli:260917x10001:0, reason resign, 1 unit; bank account not stored",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest Erli: a return inside an Erli order is found by the order fetch",
+      "at": "2026-12-22T07:09:45.630Z",
+      "shot": "shots/evidence/E1-ingest-erli.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału"
+      ],
+      "phase": "E1",
+      "title": "Zwrot z PrestaShop",
+      "text": "Zwrot przez moduł 1.12.0 z pytaniem kupującego; zmiana stanu odczytana.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 35 on order 14: line and buyer question read through module 1.12.0; state 1 -> 2 followed by the status re-read; 2 return events in the module outbox",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest PrestaShop: a merchandise return arrives with its line and follows its state",
+      "at": "2026-12-22T07:12:12.449Z",
+      "shot": "shots/evidence/E1-ingest-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E1",
+      "title": "Zwrot anulowany w kanale",
+      "text": "Stan „Anulowany w kanale”, zwrot znika z „Do przyjęcia”.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42380951833 cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist",
+      "at": "2026-12-22T07:09:42.106Z",
+      "shot": "shots/evidence/E1-cancelled-shopify.png"
+    },
+    {
+      "rows": [
+        "Powód i komentarz kupującego"
+      ],
+      "phase": "E1",
+      "title": "Powód i komentarz z Allegro",
+      "text": "Kod powodu na linii, komentarz kupującego jako notatka.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro return issue:b1b1e036-c903-4aba-ac6b-0a8ea58d90f3: reason code kept on the line, comment as the line note, status CLAIM_ACCEPTED",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-reason Allegro: a re-read keeps the buyer reason and comment apart",
+      "at": "2026-12-22T07:09:43.928Z",
+      "shot": "shots/evidence/E1-reason-allegro.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Więcej sztuk niż zgłoszono / sprzedano"
+      ],
+      "phase": "E3",
+      "title": "Nadwyżka, stan, zdjęcie, na stan",
+      "text": "Zgłoszono 2, w paczce 3. 2 szt. na stan, 1 do odesłania; zdjęcie zapisane.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 36: 2 announced, 3 in the parcel; 2 new to stock (PrestaShop stock 43 -> 45), 1 set aside to send back, condition and 1 photo recorded",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D3, D4, D5, E1 PrestaShop: more units than announced, condition and photo, back to stock",
+      "at": "2026-12-22T07:14:40.281Z",
+      "shot": "shots/evidence/D3-E1-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Mniej sztuk, blokada, ręcznie",
+      "text": "Zgłoszono 2, w paczce 1. Sklep nie przyjął na stan, przy zamknięciu ostrzeżenie, potem „obsłużone ręcznie”.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 37: 2 announced, 1 in the parcel, 1 still expected; the restock was refused (ambiguous-product), the bench said so on close, and the operator marked it handled by hand",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D1, D2, E4 PrestaShop: fewer units than announced; a restock the shop cannot place is settled by hand",
+      "at": "2026-12-22T07:16:24.195Z",
+      "shot": "shots/evidence/D1-D2-E4-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Utylizacja",
+      "text": "Uszkodzona sztuka zutylizowana, stan w sklepie bez zmian.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 38: damaged unit scrapped; PrestaShop stock unchanged at 45",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E2 PrestaShop: a damaged unit is scrapped and the shop stock does not move",
+      "at": "2026-12-22T07:17:23.997Z",
+      "shot": "shots/evidence/E2-prestashop.png"
+    },
+    {
+      "rows": [
+        "Podwójny stan",
+        "Przyjęcie paczki"
+      ],
+      "phase": "E3",
+      "title": "Podwójny stan (przyjęcie)",
+      "text": "Podsumowanie paczki prosi o potwierdzenie, potem sztuka na stan w Shopify.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42381377817: the bench summary asked to confirm Shopify had not restocked it already; restocked through OpenLinker, Shopify available 4 -> 5",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there",
+      "at": "2026-12-22T07:18:35.598Z",
+      "shot": "shots/evidence/E3-double-stock-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Pakowacz na stanowisku",
+      "text": "Nowe konto pakowacza przyjęło paczkę na /bench/returns; strona zwrotu dla niego zamknięta.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "a packer received PrestaShop return 39 at /bench/returns: stock 45 -> 46; the return page stays closed to the role",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
+      "at": "2026-12-22T07:20:37.542Z",
+      "shot": "shots/evidence/E3-bench-prestashop.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zwrot pieniędzy z OL",
+      "text": "Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 61 (bank transfer), refund 79.99 confirmed in OpenLinker: one refund in the shop, a second confirm answers 409",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
+      "at": "2026-12-22T09:00:19.353Z",
+      "shot": "shots/evidence/E2-refund-from-ol-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zwrot pieniędzy z OL",
+      "text": "Zwrot potwierdzony w OpenLinkerze wysłany do Allegro za zwrócone sztuki. Allegro przyjmuje go i rozlicza później.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: 79.80 PLN sent to Allegro by line; answer: Zwrot pieniędzy zapisany. Kanał odpowiedział: Allegro refund status: IN_PROGRESS",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: a refund confirmed in OpenLinker is sent to Allegro by returned line",
+      "at": "2026-12-21T22:17:06.176Z",
+      "shot": "shots/evidence/E2-refund-from-ol-allegro.png"
+    },
+    {
+      "rows": [
+        "Zamknięcie zwrotu w kanale",
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zamknięcie zwrotu w Shopify",
+      "text": "Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42381082905: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
+      "at": "2026-12-22T07:13:26.567Z",
+      "shot": "shots/evidence/K1-close-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Wniosek o zwrot prowizji",
+      "text": "Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: claimed before; claim ids: 820a38c4-c98e-4e69-848b-6d4c8a11d3cf",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: the commission claim is filed from the return page",
+      "at": "2026-12-22T07:13:28.209Z",
+      "shot": "shots/evidence/E2-commission-allegro.png"
+    },
+    {
+      "rows": [
+        "Faktura i korekta"
+      ],
+      "phase": "E6",
+      "title": "Korekta z dostawą i e-mail",
+      "text": "Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 32 (1 unit + 14.99 delivery), inFakt invoice 84ee0d25-6a69-4db2-91a1-fea3f97b0d62; correction 6a2bb12f-90b9-4721-a9b5-b96273455bca credits the unit and the delivery line(s) 2; delivery then reads already-credited; e-mail sent via provider to jan.testowy@example.com",
+      "test": "rma/e6-documents.spec.ts > RMA E6 documents (#4624) > E6 inFakt: the correction credits the returned unit and the delivery, then goes to the buyer by e-mail",
+      "at": "2026-12-22T07:23:17.376Z",
+      "shot": "shots/evidence/E6-documents-shoper.png"
+    },
+    {
+      "rows": [
+        "Reklamacja"
+      ],
+      "phase": "E4",
+      "title": "Reklamacja z Allegro",
+      "text": "Reklamacja z Allegro w OL z terminem i prośbą klienta. Odpowiedź „nie musi wracać” i decyzja (obniżenie ceny 20 zł) wysłane z OL; Allegro: reklamacja uznana.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Allegro: a claim is answered and decided from OpenLinker",
+      "at": "2026-12-22T07:20:43.882Z",
+      "shot": "shots/evidence/E4-complaint-allegro.png"
+    },
+    {
+      "rows": [
+        "Reklamacja"
+      ],
+      "phase": "E4",
+      "title": "Reklamacja wpisana w OL",
+      "text": "Reklamacja do zamówienia Shoper z terminem 14 dni. Decyzja „wymiana” zapisana raz, druga odrzucona (409).",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "operator complaint ol_return_3cea3aa43c26484e8476e9ec1eee2f04 on Shoper order 30: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
+      "at": "2026-12-22T07:20:51.068Z",
+      "shot": "shots/evidence/E4-complaint-shoper.png"
+    },
+    {
+      "rows": [
+        "Etykieta zwrotna"
+      ],
+      "phase": "E5",
+      "title": "Etykieta zwrotna InPost",
+      "text": "Etykieta InPost od kupującego do paczkomatu sklepu, utworzona ze zwrotu; PDF pobrany.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "return ol_return_1992f702fb1a4df69b4ce619b1d4701f: InPost return label 14979937 to locker BAL01G, direction return, PDF downloaded",
+      "test": "rma/e5-labels.spec.ts > RMA E5 labels > E5 InPost: a return label is bought from the return page",
+      "at": "2026-12-22T07:22:59.816Z",
+      "shot": "shots/evidence/E5-return-label-shoper.png"
+    },
+    {
+      "rows": [
+        "Wymiana"
+      ],
+      "phase": "E5",
+      "title": "Wymiana na inny towar",
+      "text": "Zwrot kubka (60,27 zł) wymieniony na mydło (29 zł): OL utworzył opłacone zamówienie w PrestaShop i zapisał zwrot różnicy 31,27 zł.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "return ol_return_08942a79128c4ae29f09eecc5013eae8: exchange created PrestaShop order 21 (029973be4): soap Lavender x1, paid 29.000000; the 31.27 difference recorded as a refund",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 PrestaShop: an exchange creates a paid replacement order in the shop",
+      "at": "2026-12-22T08:53:04.273Z",
+      "shot": "shots/evidence/E5-exchange-prestashop.png"
+    },
+    {
+      "rows": [
+        "Wymiana"
+      ],
+      "phase": "E5",
+      "title": "Wymiana w Shopify",
+      "text": "Wymiana zwrotu koszulki (82,99 zł) na inny towar: OL utworzył opłacone zamówienie #1185 w Shopify.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "return ol_return_569868ff38db422fa7411ae37ff43361: exchange created Shopify order #1206 (19128384094489), OL-BULK-0810 x1, PAID 10.99",
+      "test": "rma/e5-exchange.spec.ts > RMA E5 exchange > E5 Shopify: an exchange creates a paid replacement order in Shopify",
+      "at": "2026-12-22T07:22:51.124Z",
+      "shot": "shots/evidence/E5-exchange-shopify.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki"
+      ],
+      "phase": "E5",
+      "title": "Paczka bez zwrotu",
+      "text": "Paczka spoza listy dopasowana do zamówienia po numerze: OL zapisał zwrot z jego pozycjami i otworzył paczkę do sprawdzenia.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "parcel on no list matched to order ZLMHTIVAM: return ol_return_8c6b0c5a55ea4941834dab8753458021 recorded with 1 line(s) and opened for checking",
+      "test": "rma/e5-receive-unknown.spec.ts > RMA E5 parcel on no list > E5 PrestaShop: an unannounced parcel is matched to its order and opened",
+      "at": "2026-12-22T07:23:02.016Z",
+      "shot": "shots/evidence/E5-receive-unknown-prestashop.png"
+    },
+    {
+      "rows": [
+        "Etykieta zwrotna"
+      ],
+      "phase": "E5",
+      "title": "Nowy zwrot z kodem InPost",
+      "text": "Zwrot zapisany w OL do zamówienia Shoper z opcją „Kod InPost dla klienta”: od razu powstała etykieta zwrotna do paczkomatu sklepu.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "new return on Shoper order 18 with \"Kod InPost dla klienta\": return label ol_shipment_a34bf3a00906489abfe6dc0ed7f5b431 (no number yet) to locker BAL01G",
+      "test": "rma/e5-create.spec.ts > RMA E5 new return > E5 Shoper: a new return with an InPost code gets a return label to the shop locker",
+      "at": "2026-12-22T07:20:53.564Z",
+      "shot": "shots/evidence/E5-create-shoper.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Lista zwrotów",
+      "text": "Zakładki sumują się do wszystkich zwrotów; szukanie po kliencie znajduje zwroty przez zamówienie; CSV zaznaczonych.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "tabs {\"todo\":28,\"dispute\":0,\"transit\":83,\"closed\":58} sum to 169; \"Testowa\" found 6 return(s) through their orders; CSV of the ticked row downloaded",
+      "test": "rma/e7-list.spec.ts > RMA E7 returns list > E7 list: tabs partition the returns, search finds a buyer, CSV exports the ticked rows",
+      "at": "2026-12-22T07:23:25.479Z",
+      "shot": "shots/evidence/E7-list-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Raport powodów",
+      "text": "Raport z 90 dni: powody, najczęściej zwracane produkty i czasy, z żywych zwrotów.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "90 days: 168 returns, 3 reason(s), 3 top product(s), return rate 202%",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 report: reasons, most returned products and times from the live returns",
+      "at": "2026-12-22T07:23:31.339Z",
+      "shot": "shots/evidence/E7-report-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E7",
+      "title": "Reguły zwrotów",
+      "text": "Reguła na zdarzeniu zwrotu wyłączona i włączona z okna „Reguły” na liście zwrotów.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "rule \"Buyer email: return received\" switched on and back from the returns rules dialog",
+      "test": "rma/e7-rules-report.spec.ts > RMA E7 rules and report > E7 rules: a return rule is switched off and on from the returns list",
+      "at": "2026-12-22T07:23:29.309Z",
+      "shot": "shots/evidence/E7-rules-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Zwrot pieniędzy w panelu Shopify",
+      "text": "Zwrot pieniędzy zrobiony w panelu Shopify oznaczył pozycję zwrotu jako zwróconą.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "refund made in the Shopify admin, one line item named; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on shopify: refunded",
+      "at": "2026-12-22T07:23:18.842Z",
+      "shot": "shots/evidence/E7-channel-refund-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Korekta w PrestaShop",
+      "text": "Korekta (order slip) w PrestaShop oznaczyła pozycję zwrotu jako zwróconą.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "credit slip on the PrestaShop order; the OpenLinker attempt (triggered) is answered by it; read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on prestashop: refunded",
+      "at": "2026-12-22T07:23:20.362Z",
+      "shot": "shots/evidence/E7-channel-refund-prestashop.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Zwrot zakończony w Allegro",
+      "text": "Allegro zakończyło zwrot; OL oznaczył go jako zwrócony bez ręcznego potwierdzania.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro reports the return finished (now COMMISSION_REFUNDED); read by the order/return sync, every line refunded",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: refunded",
+      "at": "2026-12-22T07:23:21.878Z",
+      "shot": "shots/evidence/E7-channel-refund-allegro.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E7",
+      "title": "Odmowa w Allegro",
+      "text": "Allegro odrzuciło zwrot pieniędzy; OL oznaczył pozycję jako odmowę.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro reports the refund REJECTED; read by the order/return sync, every line denied",
+      "test": "rma/e7-channel-refunds.spec.ts > RMA E7 channel refunds > E7 channel refund on allegro: denied",
+      "at": "2026-12-22T07:23:23.328Z",
+      "shot": "shots/evidence/E7-channel-refusal-allegro.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Zwrot pieniędzy z OL",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot zapisany w OL, paczka przyjęta, sztuka wraca na stan w sklepie, jedno kliknięcie zwraca pieniądze w WooCommerce i wystawia korektę inFakt.",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 57, inFakt invoice 25/12/2026; return recorded in OpenLinker, 1 unit received and restocked in the shop (13 -> 14); one click refunded 79.99 PLN in WooCommerce and issued correction 4339c149-29ae-4f1c-a93a-d1a9a0a8b372",
+      "test": "rma/woocommerce-path.spec.ts > RMA WooCommerce path (#4624) > WooCommerce: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T08:59:35.459Z",
+      "shot": "shots/evidence/path-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału",
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot przychodzi ze sklepu do nowego, zafakturowanego zamówienia, paczka przyjęta, sztuka wraca na stan, jedno kliknięcie zapisuje zwrot pieniędzy i wystawia korektę inFakt.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PS order KRMDTDRCN, inFakt invoice 26/12/2026; return 42 from the shop received and restocked (38 -> 39); one click recorded the 60.27 PLN refund and issued correction 5a223e69-d6a0-4846-a86b-0ee6ac0d0ddb",
+      "test": "rma/prestashop-path.spec.ts > RMA PrestaShop path (#4624) > PrestaShop: a return from the shop is received, restocked, refunded and corrected in one click",
+      "at": "2026-12-22T09:01:33.606Z",
+      "shot": "shots/evidence/path-prestashop.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Faktura i korekta"
+      ],
+      "phase": "E3",
+      "title": "Cała ścieżka zwrotu",
+      "text": "Zwrot zapisany w OL do nowego, zafakturowanego zamówienia, paczka przyjęta, sztuka wraca na stan w Shoperze, jedno kliknięcie zapisuje zwrot pieniędzy i wystawia korektę inFakt.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 33, inFakt invoice 27/12/2026; return recorded in OpenLinker, received and restocked in Shoper (16 -> 17); one click recorded the 42.00 PLN refund and issued correction 9e004579-99f7-44ca-8c90-81d33bd5d7e6",
+      "test": "rma/shoper-path.spec.ts > RMA Shoper path (#4624) > Shoper: a recorded return is received, restocked in the shop, refunded and corrected in one click",
+      "at": "2026-12-22T09:02:17.307Z",
+      "shot": "shots/evidence/path-shoper.png"
+    }
+  ],
+  "parity": [
+    {
+      "state": "list",
+      "ratio": 0.0017356929311248706,
+      "at": "2026-12-22T07:23:33.754Z",
+      "files": {
+        "live": "shots/parity/list--desktop--light-live.png",
+        "mockup": "shots/parity/list--desktop--light-mockup.png",
+        "diff": "shots/parity/list--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-loading",
+      "ratio": 0,
+      "at": "2026-12-22T07:23:41.890Z",
+      "files": {
+        "live": "shots/parity/list-loading--desktop--light-live.png",
+        "mockup": "shots/parity/list-loading--desktop--light-mockup.png",
+        "diff": "shots/parity/list-loading--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-empty",
+      "ratio": 0,
+      "at": "2026-12-22T07:23:49.959Z",
+      "files": {
+        "live": "shots/parity/list-empty--desktop--light-live.png",
+        "mockup": "shots/parity/list-empty--desktop--light-mockup.png",
+        "diff": "shots/parity/list-empty--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-error",
+      "ratio": 0,
+      "at": "2026-12-22T07:23:56.596Z",
+      "files": {
+        "live": "shots/parity/list-error--desktop--light-live.png",
+        "mockup": "shots/parity/list-error--desktop--light-mockup.png",
+        "diff": "shots/parity/list-error--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-selected",
+      "ratio": 0.0011869383502444916,
+      "at": "2026-12-22T07:24:04.002Z",
+      "files": {
+        "live": "shots/parity/list-selected--desktop--light-live.png",
+        "mockup": "shots/parity/list-selected--desktop--light-mockup.png",
+        "diff": "shots/parity/list-selected--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "create",
+      "ratio": 0.0005732509646674317,
+      "at": "2026-12-22T07:24:13.703Z",
+      "files": {
+        "live": "shots/parity/create--desktop--light-live.png",
+        "mockup": "shots/parity/create--desktop--light-mockup.png",
+        "diff": "shots/parity/create--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "rules",
+      "ratio": 0.0009493177664111538,
+      "at": "2026-12-22T07:24:25.705Z",
+      "files": {
+        "live": "shots/parity/rules--desktop--light-live.png",
+        "mockup": "shots/parity/rules--desktop--light-mockup.png",
+        "diff": "shots/parity/rules--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "report",
+      "ratio": 0.00005429603528134211,
+      "at": "2026-12-22T07:24:34.732Z",
+      "files": {
+        "live": "shots/parity/report--desktop--light-live.png",
+        "mockup": "shots/parity/report--desktop--light-mockup.png",
+        "diff": "shots/parity/report--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-scan",
+      "ratio": 0.002022327458151063,
+      "at": "2026-12-22T07:24:43.097Z",
+      "files": {
+        "live": "shots/parity/receive-scan--desktop--light-live.png",
+        "mockup": "shots/parity/receive-scan--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-scan--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-item",
+      "ratio": 0.0017561381606325426,
+      "at": "2026-12-22T07:24:53.194Z",
+      "files": {
+        "live": "shots/parity/receive-item--desktop--light-live.png",
+        "mockup": "shots/parity/receive-item--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-item--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-complaint",
+      "ratio": 0.002196747632390801,
+      "at": "2026-12-22T07:25:01.910Z",
+      "files": {
+        "live": "shots/parity/receive-complaint--desktop--light-live.png",
+        "mockup": "shots/parity/receive-complaint--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-complaint--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-exchange",
+      "ratio": 0.0017892728429086283,
+      "at": "2026-12-22T07:25:10.582Z",
+      "files": {
+        "live": "shots/parity/receive-exchange--desktop--light-live.png",
+        "mockup": "shots/parity/receive-exchange--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-exchange--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-qty",
+      "ratio": 0.0016737513607610753,
+      "at": "2026-12-22T07:25:19.278Z",
+      "files": {
+        "live": "shots/parity/receive-qty--desktop--light-live.png",
+        "mockup": "shots/parity/receive-qty--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-qty--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over",
+      "ratio": 0.0013431688905258658,
+      "at": "2026-12-22T07:25:29.972Z",
+      "files": {
+        "live": "shots/parity/receive-over--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over-done-add",
+      "ratio": 0.0026738457873567256,
+      "at": "2026-12-22T07:25:39.386Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-add--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-add--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over-done-back",
+      "ratio": 0.002134551079892675,
+      "at": "2026-12-22T07:25:48.770Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-back--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-back--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over-done-hold",
+      "ratio": 0.002134551079892675,
+      "at": "2026-12-22T07:26:00.294Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-hold--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-hold",
+      "ratio": 0.0014446623673071382,
+      "at": "2026-12-22T07:26:09.761Z",
+      "files": {
+        "live": "shots/parity/detail-over-hold--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-add",
+      "ratio": 0.00009976656659469222,
+      "at": "2026-12-22T07:26:18.904Z",
+      "files": {
+        "live": "shots/parity/detail-over-add--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-add--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-back",
+      "ratio": 0.0017155623685197567,
+      "at": "2026-12-22T07:26:29.699Z",
+      "files": {
+        "live": "shots/parity/detail-over-back--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-back--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-sent",
+      "ratio": 0.001985257762697535,
+      "at": "2026-12-22T07:26:38.591Z",
+      "files": {
+        "live": "shots/parity/detail-over-sent--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-sent--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-sent--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-done",
+      "ratio": 0,
+      "at": "2026-12-22T07:26:47.882Z",
+      "files": {
+        "live": "shots/parity/receive-done--desktop--light-live.png",
+        "mockup": "shots/parity/receive-done--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T07:27:00.663Z",
+      "files": {
+        "live": "shots/parity/receive-closed--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-add",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T07:27:11.163Z",
+      "files": {
+        "live": "shots/parity/receive-closed-add--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-add--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-back",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T07:27:20.982Z",
+      "files": {
+        "live": "shots/parity/receive-closed-back--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-back--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-hold",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T07:27:32.797Z",
+      "files": {
+        "live": "shots/parity/receive-closed-hold--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-unknown",
+      "ratio": 0.001334587421831308,
+      "at": "2026-12-22T07:27:42.565Z",
+      "files": {
+        "live": "shots/parity/receive-unknown--desktop--light-live.png",
+        "mockup": "shots/parity/receive-unknown--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-unknown--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-refund",
+      "ratio": 0.0012676061417290652,
+      "at": "2026-12-22T07:27:52.096Z",
+      "files": {
+        "live": "shots/parity/detail-refund--desktop--light-live.png",
+        "mockup": "shots/parity/detail-refund--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-refund--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-company",
+      "ratio": 0.00126520195748681,
+      "at": "2026-12-22T07:28:03.328Z",
+      "files": {
+        "live": "shots/parity/detail-company--desktop--light-live.png",
+        "mockup": "shots/parity/detail-company--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-company--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-exchange",
+      "ratio": 0.0012008183760836002,
+      "at": "2026-12-22T07:28:13.099Z",
+      "files": {
+        "live": "shots/parity/detail-exchange--desktop--light-live.png",
+        "mockup": "shots/parity/detail-exchange--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-exchange--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-exchange-other",
+      "ratio": 0.0012013664447171391,
+      "at": "2026-12-22T07:28:24.764Z",
+      "files": {
+        "live": "shots/parity/detail-exchange-other--desktop--light-live.png",
+        "mockup": "shots/parity/detail-exchange-other--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-exchange-other--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-refuse",
+      "ratio": 0.0005884240932919653,
+      "at": "2026-12-22T07:28:38.134Z",
+      "files": {
+        "live": "shots/parity/detail-refuse--desktop--light-live.png",
+        "mockup": "shots/parity/detail-refuse--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-refuse--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-resolve",
+      "ratio": 0.0005884240932919653,
+      "at": "2026-12-22T07:28:48.007Z",
+      "files": {
+        "live": "shots/parity/detail-resolve--desktop--light-live.png",
+        "mockup": "shots/parity/detail-resolve--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-resolve--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-dispute",
+      "ratio": 0,
+      "at": "2026-12-22T07:28:57.639Z",
+      "files": {
+        "live": "shots/parity/detail-dispute--desktop--light-live.png",
+        "mockup": "shots/parity/detail-dispute--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-dispute--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-done",
+      "ratio": 0.0017634691416942047,
+      "at": "2026-12-22T07:29:08.603Z",
+      "files": {
+        "live": "shots/parity/detail-done--desktop--light-live.png",
+        "mockup": "shots/parity/detail-done--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "complaint",
+      "ratio": 0.0016866111798466764,
+      "at": "2026-12-22T07:29:17.860Z",
+      "files": {
+        "live": "shots/parity/complaint--desktop--light-live.png",
+        "mockup": "shots/parity/complaint--desktop--light-mockup.png",
+        "diff": "shots/parity/complaint--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "claim-allegro",
+      "ratio": 0.002063032069641455,
+      "at": "2026-12-22T07:29:26.837Z",
+      "files": {
+        "live": "shots/parity/claim-allegro--desktop--light-live.png",
+        "mockup": "shots/parity/claim-allegro--desktop--light-mockup.png",
+        "diff": "shots/parity/claim-allegro--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "claim-allegro-decide",
+      "ratio": 0.0016866111798466764,
+      "at": "2026-12-22T07:29:35.606Z",
+      "files": {
+        "live": "shots/parity/claim-allegro-decide--desktop--light-live.png",
+        "mockup": "shots/parity/claim-allegro-decide--desktop--light-mockup.png",
+        "diff": "shots/parity/claim-allegro-decide--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-channel-done",
+      "ratio": 0,
+      "at": "2026-12-22T07:29:46.226Z",
+      "files": {
+        "live": "shots/parity/detail-channel-done--desktop--light-live.png",
+        "mockup": "shots/parity/detail-channel-done--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-channel-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-request",
+      "ratio": 0,
+      "at": "2026-12-22T07:29:54.677Z",
+      "files": {
+        "live": "shots/parity/detail-request--desktop--light-live.png",
+        "mockup": "shots/parity/detail-request--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-request--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-cancelled",
+      "ratio": 0.0007457416263009669,
+      "at": "2026-12-22T07:30:03.364Z",
+      "files": {
+        "live": "shots/parity/detail-cancelled--desktop--light-live.png",
+        "mockup": "shots/parity/detail-cancelled--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-cancelled--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-ps",
+      "ratio": 0.0001392167895448191,
+      "at": "2026-12-22T07:30:13.872Z",
+      "files": {
+        "live": "shots/parity/detail-ps--desktop--light-live.png",
+        "mockup": "shots/parity/detail-ps--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-ps--desktop--light-diff.png"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "state": "list",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017356929311248706
+    },
+    {
+      "state": "list",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015213879875880245
+    },
+    {
+      "state": "list",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0003489319278792963
+    },
+    {
+      "state": "list",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003902688113214429
+    },
+    {
+      "state": "list-loading",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-selected",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0011869383502444916
+    },
+    {
+      "state": "list-selected",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001524372195451155
+    },
+    {
+      "state": "list-selected",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0003435044765211036
+    },
+    {
+      "state": "list-selected",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00038370180887995614
+    },
+    {
+      "state": "create",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0005732509646674317
+    },
+    {
+      "state": "create",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005325153142430725
+    },
+    {
+      "state": "create",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0019379703590229906
+    },
+    {
+      "state": "create",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.000534947903368956
+    },
+    {
+      "state": "rules",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0009493177664111538
+    },
+    {
+      "state": "rules",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0009044495137698306
+    },
+    {
+      "state": "rules",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007720270878165615
+    },
+    {
+      "state": "rules",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007550060181639129
+    },
+    {
+      "state": "report",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00005429603528134211
+    },
+    {
+      "state": "report",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000011080823526804512
+    },
+    {
+      "state": "report",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007514277126540427
+    },
+    {
+      "state": "report",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007745485653510902
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002022327458151063
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0019115809544904096
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-item",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017561381606325426
+    },
+    {
+      "state": "receive-item",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021076218829027818
+    },
+    {
+      "state": "receive-item",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0011041370779310028
+    },
+    {
+      "state": "receive-item",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0011255173256364442
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002196747632390801
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0025387783474872124
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0023924758864517903
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.002447396423300038
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017892728429086283
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.002147388333523589
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0011057498994772818
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0011320404565277906
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0016737513607610753
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0020077702047876845
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0010530346544131725
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0010780718420006186
+    },
+    {
+      "state": "receive-over",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0013431688905258658
+    },
+    {
+      "state": "receive-over",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0016112157048041521
+    },
+    {
+      "state": "receive-over",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0008771929824561404
+    },
+    {
+      "state": "receive-over",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0008980493191019506
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0026738457873567256
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.00255473672315694
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002134551079892675
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0020394654235639325
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006526806526806527
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007148407148407148
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002134551079892675
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0020394654235639325
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006526806526806527
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007148407148407148
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014446623673071382
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0017895529995789288
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0008335007029524001
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003749079467095133
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00009976656659469222
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000005090130948708787
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0015473764645950077
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.000717439293598234
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017155623685197567
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021061300370183137
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0010866077418978442
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0004900673842653365
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.001985257762697535
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.002438168278902296
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.001321976754502706
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0005962203886079318
+    },
+    {
+      "state": "receive-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000757020757020757
+    },
+    {
+      "state": "receive-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0008547008547008547
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.001334587421831308
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001261502872540546
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012676061417290652
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015537040665574366
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007508145629692591
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003399915002124947
+    },
+    {
+      "state": "detail-company",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00126520195748681
+    },
+    {
+      "state": "detail-company",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015531030204968728
+    },
+    {
+      "state": "detail-company",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000735929475043447
+    },
+    {
+      "state": "detail-company",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00033398382508568043
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012008183760836002
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001432103339436991
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005621196823750921
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003056184680874287
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012013664447171391
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0014194977608655978
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005812208366305564
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003056184680874287
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0005884240932919653
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005421435466285523
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00014368688401837572
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00014065124562362132
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0005884240932919653
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005421435466285523
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00014368688401837572
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00014065124562362132
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000001051465006193129
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006275303643724696
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.000708502024291498
+    },
+    {
+      "state": "detail-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017634691416942047
+    },
+    {
+      "state": "detail-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015506988362546175
+    },
+    {
+      "state": "detail-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00036555433704109873
+    },
+    {
+      "state": "detail-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00041124862917123607
+    },
+    {
+      "state": "complaint",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0016866111798466764
+    },
+    {
+      "state": "complaint",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021679001270838005
+    },
+    {
+      "state": "complaint",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005602072164327451
+    },
+    {
+      "state": "complaint",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0006324920185530992
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002063032069641455
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0019025991266572893
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.004373670241933715
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.004272773135048584
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0016866111798466764
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021679001270838005
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000503791982665222
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0005687973997833153
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0000014501748910918658
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0008222811671087533
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009283819628647215
+    },
+    {
+      "state": "detail-request",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-request",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0000014501748910918658
+    },
+    {
+      "state": "detail-request",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007993124194241513
+    },
+    {
+      "state": "detail-request",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009024495058014611
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0007457416263009669
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0007457416263009669
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0013257774512890476
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0013152831706719837
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0001392167895448191
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000007250874455459329
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0020408163265306124
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009253903990746096
+    }
+  ]
+}

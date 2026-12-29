@@ -87,6 +87,29 @@ export interface FulfillmentWorkDispatchPayloadV1 {
 }
 
 /**
+ * Buy a shipping label automatically for ONE accepted work (#3340, closing
+ * #2729).
+ *
+ * Carries the work and order ids and nothing else. `connectionId`
+ * (`SyncJob.connectionId`) is the work's own `assignedConnectionId` — the
+ * same executor connection `FulfillmentWorkDispatchPayloadV1` uses, and read
+ * again by the handler ONLY to re-check `Connection.config.autoDispatch` at
+ * execution time, in case it changed between enqueue and run. Everything else
+ * the label needs (the work's lines, the order's recipient/delivery-method
+ * facts) is resolved by the HANDLER from OpenLinker's own store — never from
+ * the payload, for the identical reason `FulfillmentWorkRoutePayloadV1` gives:
+ * a payload-carried address would put a buyer's data into durable,
+ * operator-visible `sync_jobs.payload` outside every PII control the ADR-062
+ * ship-to projection exists to apply, and a payload-carried line list would
+ * be a snapshot a later re-ingestion could silently make stale.
+ */
+export interface FulfillmentWorkAutoDispatchPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly workId: string;
+  readonly orderId: string;
+}
+
+/**
  * Route ONE order (#2395, `W3a-6`).
  *
  * Carries the order id and nothing else. Everything the router is told — the
@@ -105,4 +128,109 @@ export interface FulfillmentWorkDispatchPayloadV1 {
 export interface FulfillmentWorkRoutePayloadV1 {
   readonly schemaVersion: 1;
   readonly orderId: string;
+}
+
+/**
+ * Reap fulfilment dispatches nobody answered (#2712, ADR-054).
+ *
+ * Carries a page limit and nothing else. The pass is **frontier-as-query** — the
+ * candidate set is `requestStatus = 'submitted' AND updatedAt < cutoff` and
+ * every page consumes its own selection — so there is deliberately no cursor and
+ * no offset: an offset over a shrinking set steps over rows, which here means a
+ * work that is never reaped at all.
+ *
+ * The DEADLINE is likewise absent by design. It is resolved once per run by the
+ * handler through `resolveFulfillmentDispatchTimeoutMs`, the single resolution
+ * path (AC3), so a payload-carried value could only ever be a second, drifting
+ * copy of a number an operator reads back off the rejection row.
+ *
+ * Global scope: the work index carries no connection axis and a stalled dispatch
+ * is stalled whoever holds it, so the job runs once for the deployment under the
+ * nil-UUID system connection id — the `inventory.reservations.*` precedent.
+ */
+export interface FulfillmentWorkTimeoutSweepPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
+}
+
+/**
+ * `fulfillment.work.relaySweep` (#2728).
+ *
+ * Same shape and the same reading as its timeout-sweep sibling above: a
+ * scheduler tick carries only `schemaVersion`, and `pageLimit` exists so an
+ * operator draining a backlog can widen ONE run without moving the default.
+ *
+ * There is no cursor field and there must not be one. The pass is
+ * frontier-as-query — a repaired work leaves the candidate set by acquiring
+ * `dispatchRelayedAt` — so an offset would step over rows, which here means a
+ * work whose source is never told it shipped.
+ *
+ * The two age bounds are deliberately NOT on the payload. They are resolved from
+ * the environment through one path each (`resolveFulfillmentRelayGraceMs` /
+ * `resolveFulfillmentRelayStuckAfterMs`), and a payload override would be a
+ * second source for a number an operator reads back on the escalation it
+ * produced - the reported-versus-enforced gap #2229 exists to close.
+ */
+export interface FulfillmentWorkRelaySweepPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
+}
+
+/**
+ * `fulfillment.work.statusPoll`: reads a POLLING holder's progress for the
+ * work its connection accepted. Scoped to that executor connection (never a
+ * synthetic id, #2609). `cursorKey` names the connection cursor holding the
+ * rolling scan offset, so a connection with more live work than one page is
+ * read through over several ticks.
+ */
+export interface FulfillmentWorkStatusPollPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
+  readonly cursorKey?: string;
+}
+
+/**
+ * `fulfillment.work.rerouteSweep` (#3485).
+ *
+ * A scheduler tick carries only `schemaVersion`; `pageLimit` exists so an
+ * operator draining a backlog can widen ONE run without moving the default.
+ *
+ * Unlike its timeout- and relay-sweep siblings this pass is NOT
+ * frontier-as-query, and the cursor lives in `connection_cursors`, never on the
+ * payload: a re-refused order rewrites an identical block, so an oldest-first
+ * frontier would re-read the same head page for ever. It pages by keyset on
+ * `internalOrderId` instead, from a cursor the handler owns.
+ */
+export interface FulfillmentWorkRerouteSweepPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
+}
+
+/**
+ * `fulfillment.routing.reapSweep` (#2731).
+ *
+ * A scheduler tick carries only `schemaVersion`; `pageLimit` lets an operator
+ * widen ONE run. No cursor: the pass is frontier-as-query (a reaped decision
+ * leaves the `live` set). The TTL is not on the payload either — it is resolved
+ * once per run through `resolveRoutingDecisionTtlMs`, the single path that also
+ * feeds the detail the operator reads (#2229).
+ */
+export interface FulfillmentRoutingReapSweepPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
+}
+
+/**
+ * `inventory.saleDecrement.reconcileSweep` (#3629).
+ *
+ * A scheduler tick carries only `schemaVersion`; `pageLimit` lets an operator
+ * widen ONE run. No cursor field, and there must not be one: the pass is
+ * frontier-as-query - an enqueued work leaves the set because the producers'
+ * idempotency key then exists - so an offset would step over rows. The grace
+ * window is resolved from the environment through one path and is not on the
+ * payload (#2229).
+ */
+export interface InventorySaleDecrementReconcileSweepPayloadV1 {
+  readonly schemaVersion: 1;
+  readonly pageLimit?: number;
 }

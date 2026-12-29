@@ -19,6 +19,7 @@
  * @see docs/architecture/adrs/060-returns-aggregate-above-source-projection.md
  */
 import type { CreateReturnLineInput } from './return-line.types';
+import type { ComplaintDeadlineEffect, ComplaintRemedy } from './return-complaint.types';
 
 /**
  * Where the return came from.
@@ -71,4 +72,10 @@ export interface CreateReturnRecordInput {
   declinedAt: Date | null;
   closedAt: Date | null;
   lines: CreateReturnLineInput[];
+  /** #4624 E4: a complaint carries its deadline from the start. Absent = a plain return. */
+  complaint?: {
+    deadlineAt: Date;
+    deadlineEffect: ComplaintDeadlineEffect;
+    customerWants: ComplaintRemedy | null;
+  };
 }

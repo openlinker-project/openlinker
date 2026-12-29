@@ -31,10 +31,12 @@
  * @module apps/web/src/features/returns/api
  */
 import { z } from 'zod/v4';
+import { getMessages, interpolate } from '../../../shared/i18n';
 import {
   RETURN_BUCKET_VALUES,
   RETURN_ORIGIN_VALUES,
   RETURN_RESTOCK_TARGET_STATUS_VALUES,
+  type ReturnComplaint,
   type ReturnDeclineAvailability,
   type ReturnDetail,
   type ReturnLine,
@@ -53,10 +55,37 @@ export class ReturnDetailUnreadableError extends Error {
   readonly returnId: string;
 
   constructor(returnId: string) {
-    super(`Return ${returnId} could not be read`);
+    super(interpolate(getMessages('returns').apiErrors.detailUnreadable, { returnId }));
     this.name = 'ReturnDetailUnreadableError';
     this.returnId = returnId;
   }
+}
+
+const complaintSchema = z
+  .object({
+    deadlineAt: z.string().nullish(),
+    deadlineEffect: z.string().nullish(),
+    customerWants: z.string().nullish(),
+    itemReturn: z.string().nullish(),
+    itemReturnAt: z.string().nullish(),
+    decision: z.string().nullish(),
+    decisionAt: z.string().nullish(),
+    decisionMessage: z.string().nullish(),
+  })
+  .nullish();
+
+function toComplaint(raw: z.infer<typeof complaintSchema>): ReturnComplaint | null {
+  if (raw === undefined || raw === null) return null;
+  return {
+    deadlineAt: raw.deadlineAt ?? null,
+    deadlineEffect: raw.deadlineEffect ?? null,
+    customerWants: raw.customerWants ?? null,
+    itemReturn: raw.itemReturn ?? null,
+    itemReturnAt: raw.itemReturnAt ?? null,
+    decision: raw.decision ?? null,
+    decisionAt: raw.decisionAt ?? null,
+    decisionMessage: raw.decisionMessage ?? null,
+  };
 }
 
 const returnLineSchema = z.object({
@@ -78,6 +107,11 @@ const returnLineSchema = z.object({
   receivedAt: z.string().nullish(),
   disposedAt: z.string().nullish(),
   note: z.string().nullish(),
+  sourceReasonCode: z.string().nullish(),
+  sourceReasonLabel: z.string().nullish(),
+  commissionClaimId: z.string().nullish(),
+  commissionClaimStatus: z.string().nullish(),
+  commissionClaimedAt: z.string().nullish(),
 });
 
 const restockBlockSchema = z.object({
@@ -116,6 +150,7 @@ const restockTargetSchema = z.object({
   connectionId: z.string().nullish(),
   connectionName: z.string().nullish(),
   candidateCount: z.number().nullish(),
+  sourceRestocksOnReturn: z.boolean().nullish(),
 });
 
 const declineAvailabilitySchema = z.object({
@@ -147,12 +182,29 @@ const returnDetailSchema = z.object({
   openedAt: z.string().nullish(),
   authorizedAt: z.string().nullish(),
   declinedAt: z.string().nullish(),
+  // What the operator sent with a refusal made in OpenLinker (#4624); absent for one made in the channel.
+  decline: z
+    .object({ reasonCode: z.string(), reason: z.string().nullable(), comment: z.string().nullable() })
+    .nullish(),
   closedAt: z.string().nullish(),
+  sourceCancelledAt: z.string().nullish(),
+  kind: z.string().nullish(),
+  complaint: complaintSchema,
+  exchange: z
+    .object({ connectionId: z.string(), externalOrderId: z.string().nullable(), requestedAt: z.string(), createdAt: z.string().nullable() })
+    .nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lines: z.array(z.unknown()).nullish(),
   declineAvailability: declineAvailabilitySchema.nullish(),
-  restockTarget: restockTargetSchema.nullish(),
+  authorizeAvailability: declineAvailabilitySchema.nullish(),
+  commissionClaimSupported: z.boolean().nullish(),
+  // Keyed by return-line id (#3498 review) — several `InventoryMaster`
+  // connections can resolve a different owner per LINE, so one shared answer
+  // for the whole return could not represent that. `z.record` rather than
+  // `z.unknown()` per element: an unreadable individual target degrades to
+  // `UNREADABLE_RESTOCK_TARGET` below by KEY, never by dropping the whole map.
+  restockTargets: z.record(z.string(), restockTargetSchema).nullish(),
   // `z.unknown()` per element, parsed row by row below, so ONE unreadable block
   // does not discard the rest — the list schema's own rule.
   restockBlocks: z.array(z.unknown()).nullish(),
@@ -278,11 +330,16 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       receivedAt: orNull(line.data.receivedAt),
       disposedAt: orNull(line.data.disposedAt),
       note: orNull(line.data.note),
+      sourceReasonCode: orNull(line.data.sourceReasonCode),
+      sourceReasonLabel: orNull(line.data.sourceReasonLabel),
+      commissionClaimId: orNull(line.data.commissionClaimId),
+      commissionClaimStatus: orNull(line.data.commissionClaimStatus),
+      commissionClaimedAt: orNull(line.data.commissionClaimedAt),
     });
   }
 
   const availability = parsed.data.declineAvailability;
-  const target = parsed.data.restockTarget;
+  const targetsByLine = parsed.data.restockTargets;
 
   return {
     id: parsed.data.id,
@@ -310,7 +367,12 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     openedAt: orNull(parsed.data.openedAt),
     authorizedAt: orNull(parsed.data.authorizedAt),
     declinedAt: orNull(parsed.data.declinedAt),
+    decline: parsed.data.decline ?? null,
     closedAt: orNull(parsed.data.closedAt),
+    sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
+    kind: parsed.data.kind === 'complaint' ? 'complaint' : 'return',
+    complaint: toComplaint(parsed.data.complaint),
+    exchange: parsed.data.exchange ?? null,
     createdAt: parsed.data.createdAt,
     updatedAt: parsed.data.updatedAt,
     // The server orders by `lineIndex`; this preserves that order rather than
@@ -321,6 +383,18 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       availability === undefined || availability === null
         ? UNREADABLE_DECLINE_AVAILABILITY
         : { supported: availability.supported, reason: orNull(availability.reason) },
+    // Unreadable reads as "cannot", for the decline's reason: an enabled button
+    // for a write the channel may refuse is the worse failure.
+    authorizeAvailability:
+      parsed.data.authorizeAvailability === undefined || parsed.data.authorizeAvailability === null
+        ? UNREADABLE_DECLINE_AVAILABILITY
+        : {
+            supported: parsed.data.authorizeAvailability.supported,
+            reason: orNull(parsed.data.authorizeAvailability.reason),
+          },
+    // Absent or unreadable reads as "no claims", like the decline: no button
+    // for a write the channel may not take.
+    commissionClaimSupported: parsed.data.commissionClaimSupported === true,
     // An unreadable or absent array degrades to EMPTY, and that is safe ONLY
     // here: the row flag is what claims "this return has a problem", and it
     // degrades to `null` (not reported) rather than to `false`. If the detail's
@@ -361,15 +435,28 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       occurredAt: attestation.occurredAt,
       note: orNull(attestation.note),
     })),
-    restockTarget:
-      target === undefined || target === null
-        ? UNREADABLE_RESTOCK_TARGET
-        : {
-            status: toRestockTargetStatus(target.status),
-            connectionId: orNull(target.connectionId),
-            connectionName: orNull(target.connectionName),
-            candidateCount: orNull(target.candidateCount),
-          },
+    // Keyed by return-line id (#3498 review): built from EVERY line this
+    // parse read, never only from the keys the server sent, so a line whose
+    // target the server omitted (or that failed to parse) still gets the
+    // unreadable fallback rather than leaving the dispose form with no entry
+    // to read at all.
+    restockTargets: Object.fromEntries(
+      lines.map((line): [string, ReturnRestockTarget] => {
+        const target = targetsByLine?.[line.id];
+        return [
+          line.id,
+          target === undefined || target === null
+            ? UNREADABLE_RESTOCK_TARGET
+            : {
+                status: toRestockTargetStatus(target.status),
+                connectionId: orNull(target.connectionId),
+                connectionName: orNull(target.connectionName),
+                candidateCount: orNull(target.candidateCount),
+                sourceRestocksOnReturn: target.sourceRestocksOnReturn === true,
+              },
+        ];
+      })
+    ),
   };
 }
 

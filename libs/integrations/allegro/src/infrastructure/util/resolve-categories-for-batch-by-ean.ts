@@ -20,14 +20,15 @@
  * cannot drift in cache behaviour, GTIN filtering, or failure handling.
  *
  * No-throw contract: the util never throws for resolver-side failures.
- * HTTP errors collapse into `{ kind: 'no-match' }` (and are NOT cached, so
- * the next attempt can retry). Cache failures (Redis outage) are caught
+ * HTTP errors, timeouts and rejected resolvers report `{ kind: 'unavailable' }`
+ * (#4462) - Allegro never answered, so saying "not in the catalogue" would be
+ * false - and are NOT cached, so the next attempt can retry. Cache failures (Redis outage) are caught
  * + logged + bypassed - they MUST NOT abort the batch or the stream.
  *
  * Cache semantics:
  * - `matched` (unique exact-EAN hit)             → cached 24 h
  * - `no-match` from a successful empty response  → cached 24 h
- * - `no-match` from an HTTP failure              → NOT cached (allows retry)
+ * - `unavailable` (HTTP failure / timeout)       → NOT cached (allows retry)
  * - `multi-match`                                → NOT cached (operators may
  *                                                  resolve duplicates upstream)
  *
@@ -53,6 +54,7 @@ import type {
   AllegroProductsSearchResponse,
 } from '../../domain/types/allegro-api.types';
 import type { IAllegroHttpClient } from '../http/allegro-http-client.interface';
+import { hasExactGtin } from './allegro-card-gtin';
 import type {
   ResolveCategoriesForBatchByEanOptions,
   StreamCategoriesForBatchByEanOptions,
@@ -297,8 +299,8 @@ async function resolveOne(
 
   const products = await fetchSearchResults(httpClient, item.ean, searchLimit);
   if (products === null) {
-    // HTTP failure → no-match, do NOT cache (allows retry on next call).
-    return { variantId: item.variantId, outcome: { kind: 'no-match' } };
+    // HTTP failure → unavailable, do NOT cache (allows retry on next call).
+    return { variantId: item.variantId, outcome: { kind: 'unavailable' } };
   }
 
   const exact = products.filter((p) => hasExactGtin(p, item.ean));
@@ -360,8 +362,8 @@ async function resolveOne(
 }
 
 /**
- * Make the Allegro `/sale/products` call. Returns null on HTTP failure or
- * malformed response so the caller can collapse to no-match. Uses
+ * Make the Allegro `/sale/products` call. Returns null on HTTP failure so the
+ * caller reports `unavailable`; a malformed body reads as an empty answer. Uses
  * `mode=GTIN` for tighter matching than the phrase-only path #431 uses.
  */
 async function fetchSearchResults(
@@ -375,32 +377,11 @@ async function fetchSearchResults(
     });
     return Array.isArray(response.data?.products) ? response.data.products : [];
   } catch {
-    // HTTP failure must not abort the batch. Surface as no-match without
+    // HTTP failure must not abort the batch. Surface as unavailable without
     // caching — next attempt re-evaluates. Both `AllegroApiException`
     // (non-2xx) and ad-hoc network errors land here.
     return null;
   }
-}
-
-/**
- * True when the card carries an EAN-bearing parameter (`options.isGTIN === true`)
- * whose value matches `input.ean` exactly. Defensive against Allegro's fuzzy
- * matcher — even with `mode=GTIN` we re-filter on the GTIN parameter to be sure.
- *
- * Implementation note: the swagger documents the EAN as living inside the
- * `parameters[]` array under the GTIN-marked entry, NOT as a top-level field.
- * The `AllegroProductCardSummary.ean` field that the legacy #431 primitive
- * filters on is undocumented and may always be absent — we don't trust it here.
- */
-function hasExactGtin(card: AllegroProductCardSummary, ean: string): boolean {
-  if (!Array.isArray(card.parameters)) return false;
-  for (const param of card.parameters) {
-    if (param.options?.isGTIN !== true) continue;
-    if (Array.isArray(param.values) && param.values.some((v) => v === ean)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -456,9 +437,9 @@ function errorMessage(err: unknown): string {
  * unclaimed work.
  *
  * A rejection cannot take the rest of the batch down (no-throw contract): `fn`
- * is the resolver, which already maps HTTP errors to a fulfilled `no-match`, so
- * a rejection here can only be a defect. It is logged and reported as
- * `no-match` rather than swallowed, because the capability promises every input
+ * is the resolver, which already maps HTTP errors to a fulfilled `unavailable`,
+ * so a rejection here can only be a defect. It is logged and reported as
+ * `unavailable` (#4462) rather than swallowed, because the capability promises every input
  * item is yielded exactly once.
  *
  * Abort ends the iteration promptly: the drain races the in-flight wave against
@@ -491,11 +472,11 @@ async function* throttleStream(
             (value): SettledSlot => ({ slot, outcome: value }),
             (err): SettledSlot => {
               getLogger().warn(
-                `Resolver rejected for variant ${item.variantId}, reporting no-match: ${errorMessage(err)}`,
+                `Resolver rejected for variant ${item.variantId}, reporting unavailable: ${errorMessage(err)}`,
               );
               return {
                 slot,
-                outcome: { variantId: item.variantId, outcome: { kind: 'no-match' } },
+                outcome: { variantId: item.variantId, outcome: { kind: 'unavailable' } },
               };
             },
           ),

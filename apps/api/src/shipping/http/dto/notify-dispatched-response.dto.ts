@@ -30,12 +30,25 @@ export class NotifyDispatchedResponseDto {
   shipmentId!: string;
 
   @ApiProperty({
-    enum: ['notified', 'skipped-not-generated'],
+    enum: [
+      'notified',
+      'skipped-not-generated',
+      'skipped-inbound',
+      'skipped-awaiting-handover',
+      'shipment-not-found',
+    ],
     description:
       'Top-level outcome. `notified` — the gate was open and source + destinations were attempted. ' +
-      '`skipped-not-generated` — the shipment is past the gate (already dispatched/terminal), idempotent no-op.',
+      '`skipped-not-generated` — the shipment is past the gate (already dispatched/terminal), idempotent no-op. ' +
+      '`skipped-awaiting-handover` - a label-time notice found no channel that wants it; never returned ' +
+      'by this manual route, which always tells every channel.',
   })
-  outcome!: 'notified' | 'skipped-not-generated';
+  outcome!:
+    | 'notified'
+    | 'skipped-not-generated'
+    | 'skipped-inbound'
+    | 'skipped-awaiting-handover'
+    | 'shipment-not-found';
 
   @ApiProperty({
     enum: ['ok', 'failed', 'absent'],
@@ -53,7 +66,7 @@ export class NotifyDispatchedResponseDto {
     dto.shipmentId = result.shipmentId;
     // Caller filters `shipment-not-found` to a 404 before fromResult is invoked, so
     // narrow the wire-level union to the two values that can appear here.
-    dto.outcome = result.outcome as 'notified' | 'skipped-not-generated';
+    dto.outcome = result.outcome;
     dto.source = result.source;
     dto.destinations = result.destinations.map((d) => ({
       connectionId: d.connectionId,

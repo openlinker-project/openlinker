@@ -55,6 +55,13 @@ export interface AutomationsApi {
   getVocabulary: () => Promise<AutomationVocabulary>;
   /** `GET /automations/summary` — rule counts for all eight triggers, zeros included. */
   getSummary: () => Promise<ParsedAutomationSummary>;
+  /**
+   * `GET /automations` — every rule in one call, each with its newest run (#4419).
+   *
+   * The index groups these by event client-side; asking per trigger would be
+   * eleven requests for one page.
+   */
+  listAll: () => Promise<ParsedAutomationRules>;
   /** `GET /automations?trigger=` — the rules on one trigger, active and inactive. */
   listByTrigger: (trigger: AutomationTrigger) => Promise<ParsedAutomationRules>;
   /** `GET /automations/:id`. */
@@ -149,6 +156,10 @@ export function createAutomationsApi(request: ApiRequest): AutomationsApi {
       return parseAutomationSummary(await request<unknown>('/automations/summary'));
     },
 
+    async listAll(): Promise<ParsedAutomationRules> {
+      return parseAutomationRules(await request<unknown>('/automations'));
+    },
+
     async listByTrigger(trigger): Promise<ParsedAutomationRules> {
       const raw = await request<unknown>(
         `/automations?trigger=${encodeURIComponent(trigger)}`,
@@ -188,7 +199,7 @@ export function createAutomationsApi(request: ApiRequest): AutomationsApi {
       if (filters.outcome) params.set('outcome', filters.outcome);
       if (filters.from) params.set('from', filters.from);
       if (filters.to) params.set('to', filters.to);
-      if (filters.orderId) params.set('orderId', filters.orderId);
+      if (filters.reference) params.set('reference', filters.reference);
       if (filters.attentionOnly) params.set('attentionOnly', 'true');
       if (pagination?.limit !== undefined) params.set('limit', String(pagination.limit));
       if (pagination?.offset !== undefined) params.set('offset', String(pagination.offset));

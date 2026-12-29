@@ -1,0 +1,2 @@
+/* settings-glyph: moved verbatim from the app stylesheet, original order kept. */
+.settings-glyph__node { fill: var(--settings-glyph-accent, var(--accent-primary)); }

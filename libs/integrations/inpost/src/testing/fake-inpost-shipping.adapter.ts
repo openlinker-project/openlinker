@@ -85,6 +85,7 @@ export class FakeInpostShippingAdapter
       providerShipmentId,
       trackingNumber: null,
       labelPdfRef: `shipx:label:${providerShipmentId}`,
+      serviceCode: cmd.shippingMethod === 'paczkomat' ? 'inpost_locker_standard' : 'inpost_courier_standard',
     });
   }
 

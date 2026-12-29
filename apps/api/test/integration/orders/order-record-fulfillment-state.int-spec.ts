@@ -19,6 +19,7 @@ import {
   type Order,
 } from '@openlinker/core/orders';
 import { OrderRecordOrmEntity } from '@openlinker/core/orders/orm-entities';
+import { OrderRecordRepository } from '@openlinker/core/orders/infrastructure/persistence/repositories/order-record.repository';
 import {
   getTestHarness,
   resetTestHarness,
@@ -108,6 +109,28 @@ describe('Order record fulfillment state survives re-ingestion (#2101)', () => {
     expect(found!.fulfillmentState).toBe('dispatched');
     // The re-pull still refreshes the columns it does own.
     expect(found!.sourceEventId).toBe('evt-2');
+  });
+
+  it('lets exactly one of two racing recomputes enter delivered, and never again (#4472)', async () => {
+    const dataSource = harness.getDataSource();
+    const repository = new OrderRecordRepository(dataSource.getRepository(OrderRecordOrmEntity));
+    const connection = await createTestConnection(dataSource, {
+      platformType: 'allegro',
+      name: 'Allegro source',
+      adapterKey: 'allegro.test.unused',
+    });
+    const order = makeOrder();
+    await orderRecordService.persistOrder(order, connection.id, 'evt-1');
+    await orderRecordService.updateFulfillmentState(order.id, 'dispatched');
+
+    // `order.delivered` fires off this answer, so two recomputes must not both win.
+    const entered = await Promise.all([
+      repository.enterDelivered(order.id),
+      repository.enterDelivered(order.id),
+    ]);
+
+    expect(entered.filter(Boolean)).toHaveLength(1);
+    expect(await repository.enterDelivered(order.id)).toBe(false);
   });
 
   it('does not reclassify a re-polled dispatched order as not-shipped or SLA-pressured', async () => {

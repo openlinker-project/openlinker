@@ -69,6 +69,7 @@ import { assertRoutingPlanResolved } from '../../domain/exceptions/pending-routi
 import { FulfillmentWorkRepositoryPort } from '../../domain/ports/fulfillment-work-repository.port';
 import { RoutingDecisionRepositoryPort } from '../../domain/ports/routing-decision-repository.port';
 import type { RoutingDecision } from '../../domain/entities/routing-decision.entity';
+import type { RoutedWorkRef } from '../../domain/types/fulfillment-dispatch-enqueue.types';
 import {
   deriveRouteIdempotencyKey,
   type RoutingDecisionAbandonReason,
@@ -77,6 +78,7 @@ import {
   checkRoutingPlanConservesQuantities,
   type ResolvedRoutingPlan,
   type RoutingInput,
+  type RoutingUnfulfillableLine,
 } from '../../domain/types/routing.types';
 import {
   FULFILLMENT_WORK_REPOSITORY_TOKEN,
@@ -184,7 +186,12 @@ export class RoutingCommitService implements IRoutingCommitService {
 
     const refusal = this.refusalFor(resolved, routingInput);
     if (refusal !== null) {
-      return await this.refuse(decision, refusal, resolved.decisionId);
+      return await this.refuse(
+        decision,
+        refusal,
+        resolved.decisionId,
+        refusal === 'plan-carries-unfulfillable' ? distinctReasons(resolved.unfulfillable) : []
+      );
     }
 
     // `RoutingAssignment` names an `orderLineId` but no variant, while a work
@@ -227,6 +234,13 @@ export class RoutingCommitService implements IRoutingCommitService {
     const existingWork = await this.works.findByOrderId(input.orderId);
     if (existingWork.some((work) => work.cancelledAt === null)) {
       return { decision: null, outcome: { status: 'skipped', reason: 'already-routed' } };
+    }
+
+    // #4033: a new decision is claimed only for a paid order. Checked after the
+    // two guards above on purpose: a live decision may already be committed on
+    // the router's side, and existing work belongs to an order routed earlier.
+    if (await input.isAwaitingPayment()) {
+      return { decision: null, outcome: { status: 'skipped', reason: 'awaiting-payment' } };
     }
 
     try {
@@ -331,7 +345,8 @@ export class RoutingCommitService implements IRoutingCommitService {
   private async refuse(
     decision: RoutingDecision,
     reason: RoutingDecisionAbandonReason,
-    routerDecisionRef: string | null
+    routerDecisionRef: string | null,
+    unfulfillableReasons: readonly string[] = []
   ): Promise<RoutingCommitOutcome> {
     // Safe to terminalise: the router DEFINITELY answered, so there is no
     // in-flight call a re-route could race. Contrast {@link leaveInDoubt}.
@@ -366,7 +381,7 @@ export class RoutingCommitService implements IRoutingCommitService {
           : '')
     );
 
-    return { status: 'refused', decisionId: decision.id, reason };
+    return { status: 'refused', decisionId: decision.id, reason, unfulfillableReasons };
   }
 
   /**
@@ -378,8 +393,8 @@ export class RoutingCommitService implements IRoutingCommitService {
     plan: ResolvedRoutingPlan,
     variantByOrderLineId: ReadonlyMap<string, string>
   ): Promise<RoutingCommitOutcome> {
-    const workIds = await this.works.runInTransaction(async (transaction) => {
-      const created: string[] = [];
+    const works = await this.works.runInTransaction(async (transaction) => {
+      const created: RoutedWorkRef[] = [];
 
       for (const assignment of groupAssignmentsIntoWork(plan, variantByOrderLineId)) {
         const work = await this.works.create(
@@ -392,7 +407,9 @@ export class RoutingCommitService implements IRoutingCommitService {
           },
           transaction
         );
-        created.push(work.id);
+        // The HOLDER travels with the id (#2955) — the dispatch producer needs
+        // it for `SyncJob.connectionId` and must not re-read the row for it.
+        created.push({ workId: work.id, assignedConnectionId: work.assignedConnectionId });
       }
 
       const terminalised = await this.decisions.terminalise({
@@ -414,7 +431,7 @@ export class RoutingCommitService implements IRoutingCommitService {
       return created;
     });
 
-    return { status: 'routed', decisionId: decision.id, workIds };
+    return { status: 'routed', decisionId: decision.id, works };
   }
 
   /**
@@ -540,4 +557,15 @@ function groupAssignmentsIntoWork(
     deliveryMethod: bucket.deliveryMethod,
     lines: [...bucket.lines.values()],
   }));
+}
+
+/**
+ * The router's per-line reasons, de-duplicated and sorted (#3476).
+ *
+ * Sorted so the same plan always yields the same list: the hold outcome writes
+ * it into the order's block detail, and a value that reordered on every
+ * re-route would defeat the `IS DISTINCT FROM` guards on that column.
+ */
+function distinctReasons(lines: readonly RoutingUnfulfillableLine[]): readonly string[] {
+  return [...new Set(lines.map((line) => line.reason))].sort();
 }

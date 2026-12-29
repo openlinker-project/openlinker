@@ -13,9 +13,16 @@ import { describe, expect, it } from 'vitest';
 import type { ReactElement } from 'react';
 import { ProductDetailFields, ProductDetailLinks } from './product-detail-summary';
 import type { Product } from '../api/products.types';
+import { LocaleProvider } from '../../../shared/i18n';
 
+// TimeDisplay now formats through @openlinker/ui's labels context, which the
+// app's LocaleProvider fills; without it the package falls back to US English.
 function renderWithRouter(ui: ReactElement): ReturnType<typeof render> {
-  return render(<MemoryRouter>{ui}</MemoryRouter>);
+  return render(
+    <LocaleProvider locale="en">
+      <MemoryRouter>{ui}</MemoryRouter>
+    </LocaleProvider>,
+  );
 }
 
 const product: Product = {
@@ -54,7 +61,7 @@ describe('ProductDetailFields', () => {
     expect(screen.getByText('ol_product_1')).toBeInTheDocument();
     expect(screen.getByText('prestashop · 42')).toBeInTheDocument();
     expect(screen.getByText('PLN')).toBeInTheDocument();
-    expect(screen.getByText(/Aug 31, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/31 Aug 2026/)).toBeInTheDocument();
   });
 
   it('falls back to placeholders for every field when product is not resolved yet', () => {

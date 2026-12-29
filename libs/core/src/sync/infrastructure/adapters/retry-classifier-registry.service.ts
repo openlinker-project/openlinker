@@ -22,7 +22,9 @@
  * @see {@link RetryClassifierPort} for the port interface.
  */
 import { Injectable } from '@nestjs/common';
+import { findRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import type { RetryClassifierPort, RetryDeferral } from '../../domain/ports/retry-classifier.port';
+import type { IRetryClassifierRegistry } from './retry-classifier-registry.service.interface';
 
 /**
  * Hard ceiling on a single classifier-reported deferral (#2613 review).
@@ -32,8 +34,15 @@ import type { RetryClassifierPort, RetryDeferral } from '../../domain/ports/retr
  */
 const MAX_DEFERRAL_DELAY_SECONDS = 3600;
 
+/**
+ * Wait after a request ended in OpenLinker's own rate-limit queue (#4608).
+ * Fixed, not the remaining pause: the extra claim churn during a long pause is
+ * a known tradeoff (ADR-038, amendment #4608, point 5).
+ */
+const RATE_LIMIT_WAIT_DEFERRAL_SECONDS = 30;
+
 @Injectable()
-export class RetryClassifierRegistryService {
+export class RetryClassifierRegistryService implements IRetryClassifierRegistry {
   private readonly classifiers: Map<string, RetryClassifierPort> = new Map();
 
   register(adapterKey: string, classifier: RetryClassifierPort): void {
@@ -74,6 +83,10 @@ export class RetryClassifierRegistryService {
    * miscomputed zero cannot turn a deferral into a hot requeue loop, and a
    * delay longer than the cap is clamped down so a buggy plugin returning
    * 10^9 cannot park a job for decades.
+   *
+   * With no classifier answer, a rate-limit wait error defers too. It comes from
+   * the shared transport, so no plugin owns it, and every consumer must get the
+   * same answer. Callers test {@link isNonRetryable} first.
    */
   resolveRetryDeferral(cause: unknown): RetryDeferral | null {
     for (const classifier of this.classifiers.values()) {
@@ -88,6 +101,12 @@ export class RetryClassifierRegistryService {
         return { reason: deferral.reason, delaySeconds: MAX_DEFERRAL_DELAY_SECONDS };
       }
       return deferral;
+    }
+    if (findRateLimitWaitError(cause) !== null) {
+      return {
+        delaySeconds: RATE_LIMIT_WAIT_DEFERRAL_SECONDS,
+        reason: 'Request ended while queued for a rate-limit slot',
+      };
     }
     return null;
   }

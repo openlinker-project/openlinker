@@ -29,11 +29,18 @@ export interface InboundWebhookDecoderPort {
    * shared secret. Returns `ok` plus the normalized (epoch-ms) timestamp the
    * host feeds to the shared replay-window check. A scheme without a shared
    * secret (e.g. cert-based) resolves its own material and may ignore `secret`.
+   *
+   * `query` carries the delivery URL's query parameters (first value of each
+   * key). It exists for a provider that also authenticates by a token in the
+   * delivery URL (Shoper, alongside its body signature). It is OPTIONAL
+   * and ignored by every signature-based decoder, so adding it did not touch an
+   * existing implementer. Never log it: it may hold the credential.
    */
   verify(input: {
     rawBody: Buffer;
     headers: Record<string, string>;
     secret: string;
+    query?: Readonly<Record<string, string>>;
   }): WebhookVerifyResult;
 
   /**
@@ -53,4 +60,13 @@ export interface InboundWebhookDecoderPort {
    * omit it, and the host skips straight to `verify`.
    */
   detectHandshake?(rawBody: Buffer, headers: Record<string, string>): Record<string, unknown> | null;
+
+  /**
+   * The JSON body a provider requires in answer to every delivery the host
+   * accepted, sent with 200 instead of the default bodiless 202. Furgonetka
+   * verifies a webhook only when it answers exactly 200 `{"status":"ok"}`
+   * (measured on its sandbox, 2026-12-07). Optional: providers that accept a
+   * 202 omit it. Refusals (400/401/404) keep their own status either way.
+   */
+  acknowledgement?(): Record<string, unknown>;
 }

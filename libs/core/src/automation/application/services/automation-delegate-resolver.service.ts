@@ -57,8 +57,8 @@ export class AutomationDelegateResolverService implements IAutomationDelegateRes
   /**
    * Resolve a sibling service, or `null` when it is not bound in this process.
    *
-   * `null` is a normal, expected answer rather than an error: `MAILER_TOKEN` is
-   * bound only in `apps/api` today, and automation fires from the worker. The
+   * `null` is a normal, expected answer rather than an error: a delegate's
+   * owning module may not be wired into every process or worker role. The
    * CALLER turns that into an operator-facing `failed` step naming the missing
    * binding — this resolver never decides what an absence means.
    */
@@ -85,6 +85,19 @@ export class AutomationDelegateResolverService implements IAutomationDelegateRes
         `Could not resolve automation delegate ${ref.tokenName} from ${ref.barrel} ` +
           `(treating it as not wired into this process): ` +
           `${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
+  resolveExport<T>(barrel: string, name: string): T | null {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- lazy require breaks a CommonJS barrel-load cycle with the sibling context (see the class doc comment)
+      const value = (require(barrel) as Record<string, unknown>)[name];
+      return value === undefined ? null : (value as T);
+    } catch (error) {
+      this.logger.warn(
+        `Could not load ${name} from ${barrel}: ${error instanceof Error ? error.message : String(error)}`,
       );
       return null;
     }

@@ -37,30 +37,26 @@
  *
  * @module apps/web/src/features/returns/components
  */
+import { createPortal } from 'react-dom';
 import { useState, type FormEvent, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input, Textarea } from '@openlinker/ui';
+import { Choice } from './receive/receive-shared';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useDeclineReturnMutation } from '../hooks/use-decline-return-mutation';
 import { describeDeclineError } from '../lib/decline-error';
-import {
-  RETURN_DECLINE_COPY,
-  RETURN_DECLINE_OUTCOME_COPY,
-} from '../lib/return-detail.copy';
-import type { DeclineReturnResult, ReturnDetail } from '../api/returns.types';
+import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import type { DeclineReturnResult, ReturnDeclineReason, ReturnDetail } from '../api/returns.types';
+
+type DeclineCopy = ResolvedCopy<Messages['returns']>['detail']['decline'];
+type DeclineOutcomeCopy = ResolvedCopy<Messages['returns']>['detail']['declineOutcome'];
 
 /** Mirrors the request DTO's `@MaxLength(500)` so a long comment is caught here. */
 const COMMENT_MAX_LENGTH = 500;
+
+/** A refusal of the money, in the order the mockup lists them (#4624 E4). */
+const REFUSE_REASONS = ['damaged', 'wrong_item', 'business_buyer', 'late', 'other'] as const satisfies readonly ReturnDeclineReason[];
+/** A remedy that replaces the money; the channel records it as a decline. */
+const RESOLUTIONS = ['replacement_sent', 'repaired', 'part_sent'] as const satisfies readonly ReturnDeclineReason[];
 
 interface ReturnDeclineActionProps {
   detail: ReturnDetail;
@@ -71,6 +67,29 @@ interface ReturnDeclineActionProps {
    * No `returns:*` permission is introduced (returns spec §9).
    */
   writeAccess: { canWrite: boolean; demoReadOnly: boolean; visible: boolean };
+  /**
+   * `section` (default) is the page section with its explanation and outcome
+   * alert. `header` is the button alone for the page's action slot (#3935); its
+   * blocked reason and outcome alert are portalled into `notesTarget` so they
+   * stay readable next to the content rather than inside the header.
+   */
+  placement?: 'section' | 'header';
+  /** Where a `header` placement renders its reason and outcome. */
+  notesTarget?: HTMLElement | null;
+  /**
+   * Controlled open state (#4624): the return page opens this dialog from its
+   * own "Odmów" button. When `hideTrigger` is set, no button is rendered.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+  /**
+   * `refuse` asks why the money is refused; `resolve` records what was done
+   * instead (a new item, a repair, a missing part). Both decline at the channel.
+   */
+  mode?: 'refuse' | 'resolve';
+  /** One line naming the return under the title, e.g. "Zwrot #A-1, Allegro, 99,00 zł". */
+  summary?: string;
 }
 
 /**
@@ -81,115 +100,163 @@ interface ReturnDeclineActionProps {
  * so naming the source's capability first would answer a question the operator
  * did not have.
  */
-function resolveBlockedReason(detail: ReturnDetail): string | null {
+function resolveBlockedReason(detail: ReturnDetail, copy: DeclineCopy): string | null {
   if (detail.bucket === 'orphan') {
-    return RETURN_DECLINE_COPY.blockedOrphan;
+    return copy.blockedOrphan;
   }
   if (detail.declinedAt !== null) {
-    return RETURN_DECLINE_COPY.blockedAlreadyDeclined;
+    return copy.blockedAlreadyDeclined;
   }
   if (detail.declineAvailability.supported) {
     return null;
   }
   if (detail.declineAvailability.reason === 'no-source-return-id') {
-    return RETURN_DECLINE_COPY.blockedNoSourceReturnId;
+    return copy.blockedNoSourceReturnId;
   }
   if (detail.declineAvailability.reason === 'source-declares-no-decline') {
-    return RETURN_DECLINE_COPY.blockedSourceDeclaresNoDecline;
+    return copy.blockedSourceDeclaresNoDecline;
   }
   // A reason this build does not recognise, or none reported at all. It must not
   // read as "this channel has no decline" — that is a claim about the channel
   // that OpenLinker cannot make from a value it could not interpret.
-  return RETURN_DECLINE_COPY.blockedUnknownReason;
+  return copy.blockedUnknownReason;
 }
 
 /** The outcome copy for a result, falling back for a value this build predates. */
 function resolveOutcomeCopy(
   result: DeclineReturnResult,
+  outcomes: DeclineOutcomeCopy,
 ): { title: string; body: string } {
   const known = (
-    RETURN_DECLINE_OUTCOME_COPY as Record<string, { title: string; body: string } | undefined>
+    outcomes as Readonly<Record<string, { title: string; body: string } | undefined>>
   )[result.outcome];
-  return known ?? RETURN_DECLINE_OUTCOME_COPY.unknown;
+  return known ?? outcomes.unknown;
 }
 
 export function ReturnDeclineAction({
   detail,
   writeAccess,
+  placement = 'section',
+  notesTarget = null,
+  open,
+  onOpenChange,
+  hideTrigger = false,
+  mode = 'refuse',
+  summary,
 }: ReturnDeclineActionProps): ReactElement | null {
-  const [isOpen, setIsOpen] = useState(false);
-  const [reasonCode, setReasonCode] = useState('');
+  const [isOpenState, setIsOpenState] = useState(false);
+  const isOpen = open ?? isOpenState;
+  const setIsOpen = (next: boolean): void => {
+    onOpenChange?.(next);
+    if (open === undefined) setIsOpenState(next);
+  };
+  const [reason, setReason] = useState<ReturnDeclineReason>(mode === 'refuse' ? 'damaged' : 'replacement_sent');
   const [comment, setComment] = useState('');
-  const [reasonCodeError, setReasonCodeError] = useState<string | undefined>(undefined);
+  const [waybill, setWaybill] = useState('');
   const [commentError, setCommentError] = useState<string | undefined>(undefined);
   const [result, setResult] = useState<DeclineReturnResult | null>(null);
 
+  const returnsCopy = useMessages('returns');
+  const copy = returnsCopy.detail.decline;
   const mutation = useDeclineReturnMutation(detail.id);
 
   if (!writeAccess.visible) {
     return null;
   }
 
-  const blockedReason = resolveBlockedReason(detail);
+  const blockedReason = resolveBlockedReason(detail, copy);
   const isBlocked = blockedReason !== null;
   const isDisabled = isBlocked || writeAccess.demoReadOnly || mutation.isPending;
 
   function openDialog(): void {
     setResult(null);
-    setReasonCodeError(undefined);
     setCommentError(undefined);
     setIsOpen(true);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
+  function handleSubmit(event?: FormEvent<HTMLFormElement>): void {
+    event?.preventDefault();
 
     // Belt to the disabled confirm button's braces: a form can also be submitted
     // with Enter, and the in-flight request must not be duplicated from there.
     if (mutation.isPending) return;
 
-    const trimmedCode = reasonCode.trim();
-    const nextReasonCodeError =
-      trimmedCode === '' ? RETURN_DECLINE_COPY.reasonCodeRequired : undefined;
+    const note = comment.trim();
+    const number = waybill.trim();
+    // The waybill rides in the comment: no channel takes it as a field of its own.
+    const text = [note, mode === 'resolve' && reason !== 'repaired' && number !== '' ? interpolate(copy.waybillInComment, { waybill: number }) : '']
+      .filter((part) => part !== '')
+      .join(' ');
     const nextCommentError =
-      comment.length > COMMENT_MAX_LENGTH ? RETURN_DECLINE_COPY.commentTooLong : undefined;
+      mode === 'refuse' && note === ''
+        ? copy.justificationRequired
+        : text.length > COMMENT_MAX_LENGTH
+          ? copy.commentTooLong
+          : undefined;
 
-    setReasonCodeError(nextReasonCodeError);
     setCommentError(nextCommentError);
-    if (nextReasonCodeError !== undefined || nextCommentError !== undefined) return;
+    if (nextCommentError !== undefined) return;
 
     mutation.mutate(
-      { reasonCode: trimmedCode, comment: comment.trim() },
+      { reason, comment: text },
       {
         onSuccess: (declineResult) => {
           setResult(declineResult);
           setIsOpen(false);
         },
-        // The dialog deliberately STAYS OPEN on failure: the reason code the
-        // operator typed is the thing the channel most often rejects, and its
-        // refusal names the codes it accepts — closing would discard both.
+        // The dialog deliberately STAYS OPEN on failure: the channel's refusal
+        // names what it accepts, and closing would discard what was typed.
       },
     );
   }
 
-  const outcomeCopy = result === null ? null : resolveOutcomeCopy(result);
+  const outcomeCopy = result === null ? null : resolveOutcomeCopy(result, returnsCopy.detail.declineOutcome);
+
+  const Wrapper = placement === 'header' ? 'span' : 'section';
 
   return (
-    <section className="returns-decline">
-      <h2 className="section-title">{RETURN_DECLINE_COPY.sectionTitle}</h2>
+    <Wrapper
+      className={placement === 'header' ? 'returns-decline--header' : 'returns-decline'}
+      // Without its button the wrapper holds only portalled content; as an inline
+      // box it would still open an empty line under the page (#4624 E7).
+      style={hideTrigger ? { display: 'contents' } : undefined}
+    >
+      {placement === 'header' ? null : <h2 className="section-title">{copy.sectionTitle}</h2>}
 
       {/* Independent parts, never one ternary (#2100): the reason renders
           beside the button rather than replacing it, so a disabled action
           always carries its explanation. */}
-      {blockedReason !== null ? <p className="text-muted">{blockedReason}</p> : null}
+      {blockedReason !== null && placement !== 'header' ? <p className="text-muted">{blockedReason}</p> : null}
+      {placement === 'header' && notesTarget !== null
+        ? createPortal(
+            <>
+              {blockedReason !== null ? <p className="text-muted">{blockedReason}</p> : null}
+              {outcomeCopy !== null && result !== null ? (
+                <Alert tone={result.outcome === 'refused' ? 'warning' : 'info'} title={outcomeCopy.title}>
+                  <p>{outcomeCopy.body}</p>
+                  {result.refusalReason !== null ? <p className="mono-text">{result.refusalReason}</p> : null}
+                </Alert>
+              ) : null}
+            </>,
+            notesTarget,
+          )
+        : null}
 
-      <ReadOnlyLock active={writeAccess.demoReadOnly} message={RETURN_DECLINE_COPY.readOnly}>
-        <Button tone="danger" disabled={isDisabled} onClick={openDialog}>
-          {RETURN_DECLINE_COPY.action}
+      {hideTrigger ? null : (
+      <ReadOnlyLock active={writeAccess.demoReadOnly} message={copy.readOnly}>
+        <Button
+          tone={placement === 'header' ? 'secondary' : 'danger'}
+          className={placement === 'header' ? 'button--sm' : undefined}
+          disabled={isDisabled}
+          title={placement === 'header' ? (blockedReason ?? undefined) : undefined}
+          onClick={openDialog}
+        >
+          {copy.action}
         </Button>
       </ReadOnlyLock>
+      )}
 
-      {outcomeCopy !== null && result !== null ? (
+      {placement !== 'header' && outcomeCopy !== null && result !== null ? (
         <Alert
           tone={result.outcome === 'refused' ? 'warning' : 'info'}
           title={outcomeCopy.title}
@@ -210,64 +277,51 @@ export function ReturnDeclineAction({
           if (!mutation.isPending) setIsOpen(open);
         }}
       >
-        <DialogContent>
-          <DialogTitle>{RETURN_DECLINE_COPY.confirmTitle}</DialogTitle>
-          <DialogDescription>{RETURN_DECLINE_COPY.confirmBody}</DialogDescription>
-
-          <form onSubmit={handleSubmit}>
-            <FormField
-              name="reasonCode"
-              label={RETURN_DECLINE_COPY.reasonCodeLabel}
-              description={RETURN_DECLINE_COPY.reasonCodeDescription}
-              error={reasonCodeError}
+        <DialogContent className="rv-dialog" onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DialogTitle>{mode === 'refuse' ? copy.refuseTitle : copy.resolveTitle}</DialogTitle>
+          <DialogDescription>
+            {mode === 'refuse' ? (summary ?? copy.confirmBody) : `${summary ?? ''}${copy.resolveLead}`.trim()}
+          </DialogDescription>
+          <Choice
+            name={`decline-${mode}`}
+            label={mode === 'refuse' ? copy.reasonLabel : copy.resolveLabel}
+            options={(mode === 'refuse' ? REFUSE_REASONS : RESOLUTIONS).map((value) => ({ value, label: copy.reasons[value] }))}
+            value={reason}
+            onChange={setReason}
+            cols={1}
+          />
+          {mode === 'resolve' && reason !== 'repaired' ? (
+            <label className="rv-field">
+              <span>{copy.waybillLabel}</span>
+              <Input value={waybill} placeholder={copy.waybillPlaceholder} onChange={(event) => setWaybill(event.target.value)} />
+            </label>
+          ) : null}
+          <label className="rv-field">
+            <span>{mode === 'refuse' ? copy.justificationLabel : copy.messageLabel}</span>
+            <Textarea
+              rows={3}
+              value={comment}
+              aria-invalid={commentError !== undefined || undefined}
+              onChange={(event) => setComment(event.target.value)}
+            />
+            {commentError !== undefined ? <small className="rv-field__error">{commentError}</small> : null}
+          </label>
+          {mutation.isError ? <Alert tone="error">{describeDeclineError(mutation.error)}</Alert> : null}
+          <DialogFooter>
+            <Button type="button" tone="ghost" disabled={mutation.isPending} onClick={() => setIsOpen(false)}>
+              {copy.cancel}
+            </Button>
+            <Button
+              type="button"
+              tone={mode === 'refuse' ? 'danger' : 'primary'}
+              disabled={mutation.isPending}
+              onClick={() => handleSubmit()}
             >
-              <Input
-                value={reasonCode}
-                onChange={(event) => {
-                  setReasonCode(event.target.value);
-                }}
-              />
-            </FormField>
-
-            <FormField
-              name="comment"
-              label={RETURN_DECLINE_COPY.commentLabel}
-              description={RETURN_DECLINE_COPY.commentDescription}
-              error={commentError}
-            >
-              <Textarea
-                value={comment}
-                rows={3}
-                onChange={(event) => {
-                  setComment(event.target.value);
-                }}
-              />
-            </FormField>
-
-            {mutation.isError ? (
-              <Alert tone="error">{describeDeclineError(mutation.error)}</Alert>
-            ) : null}
-
-            <DialogFooter>
-              <Button
-                type="button"
-                tone="secondary"
-                disabled={mutation.isPending}
-                onClick={() => {
-                  setIsOpen(false);
-                }}
-              >
-                {RETURN_DECLINE_COPY.cancel}
-              </Button>
-              <Button type="submit" tone="danger" disabled={mutation.isPending}>
-                {mutation.isPending
-                  ? RETURN_DECLINE_COPY.submitting
-                  : RETURN_DECLINE_COPY.confirmAction}
-              </Button>
-            </DialogFooter>
-          </form>
+              {mutation.isPending ? copy.submitting : mode === 'refuse' ? copy.refuseAction : copy.save}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </Wrapper>
   );
 }

@@ -98,5 +98,11 @@ export class AutomationRun {
      * Appended last so every existing positional construction stays valid.
      */
     public readonly retryAttempt: number = 0,
+    /**
+     * `{ ruleId: ruleName }` of the colliding rules, frozen when the blocked run
+     * was written (#4418). `null` for other runs and for blocked runs that
+     * predate the column. Appended last so every positional construction stays valid.
+     */
+    public readonly blockedByRuleNames: Readonly<Record<string, string>> | null = null,
   ) {}
 }

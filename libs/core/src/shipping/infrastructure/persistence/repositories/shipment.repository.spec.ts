@@ -11,8 +11,16 @@
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, IsNull, Not, type Repository, type UpdateResult } from 'typeorm';
+import {
+  In,
+  IsNull,
+  MoreThan,
+  Not,
+  type Repository,
+  type UpdateResult,
+} from 'typeorm';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import { TerminalShipmentStatusValues } from '../../../domain/types/shipment-status.types';
 import { ShipmentOrmEntity } from '../entities/shipment.orm-entity';
@@ -42,13 +50,37 @@ describe('ShipmentRepository', () => {
     deliveredAt: null,
     cancelledAt: null,
     failedAt: null,
+    voidInDoubtAt: null,
+    parcelTemplate: null,
+    parcelLengthMm: null,
+    parcelWidthMm: null,
+    parcelHeightMm: null,
+    parcelWeightGrams: null,
+    serviceCode: null,
+    codAmount: null,
+    codCurrency: null,
     errorMessage: null,
     providerCode: null,
+    providerFieldErrors: null,
     waybillRelayedAt: null,
     reservationConsumedAt: null,
     createdAt: now,
     updatedAt: now,
     fulfillmentWorkId: null,
+    // #2073 waybill-relay failure history — a fresh row has none.
+    waybillRelayFailureCount: 0,
+    waybillRelayFirstFailedAt: null,
+    waybillRelayLastFailedAt: null,
+    waybillRelayLastFailureReason: null,
+    waybillRelayLastFailureConnectionId: null,
+    // #3506 delivered-relay tracking — a fresh row has none.
+    deliveredRelayedAt: null,
+    deliveredRelayFailureCount: 0,
+    deliveredRelayLastFailureAt: null,
+    // #4467 - an ordinary label.
+    labelReason: null,
+    replacesShipmentId: null,
+    supersededAt: null,
     ...overrides,
   });
 
@@ -62,6 +94,9 @@ describe('ShipmentRepository', () => {
       findAndCount: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
+      // #2073 — `releaseWaybillRelay` is raw parameterized SQL (the increment
+      // and the COALESCE are expressions the object form cannot carry).
+      query: jest.fn(),
     } as unknown as jest.Mocked<Repository<ShipmentOrmEntity>>;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -296,8 +331,8 @@ describe('ShipmentRepository', () => {
   });
 
   describe('findActiveByOrderId', () => {
-    it('should query with the terminal-status filter and most-recent ordering, then return the row', async () => {
-      ormRepository.findOne.mockResolvedValue(buildOrm({ status: 'generated' }));
+    it('should query with the terminal-status and superseded filters and most-recent ordering, then return the row', async () => {
+      ormRepository.find.mockResolvedValue([buildOrm({ status: 'generated' })]);
 
       const result = await repository.findActiveByOrderId(
         'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -306,21 +341,43 @@ describe('ShipmentRepository', () => {
 
       expect(result?.status).toBe('generated');
       // Pin the full query shape — both the WHERE clause (orderId + status
-      // filter that excludes every terminal value) and the ordering. A
-      // regression that drops the status filter would change the WHERE
+      // filter that excludes every terminal value + no superseded label) and
+      // the ordering. A regression that drops a filter would change the WHERE
       // shape and fail this assertion.
-      expect(ormRepository.findOne).toHaveBeenCalledWith({
+      expect(ormRepository.find).toHaveBeenCalledWith({
         where: {
           orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
           direction: 'outbound',
           status: Not(In([...TerminalShipmentStatusValues])),
+          supersededAt: IsNull(),
         },
         order: { createdAt: 'DESC' },
       });
     });
 
+    it('should prefer the label the channel knows over a newer second parcel (#4467)', async () => {
+      ormRepository.find.mockResolvedValue([
+        buildOrm({ id: 'ol_shipment_second', labelReason: 'second-parcel' }),
+        buildOrm({ id: 'ol_shipment_first' }),
+      ]);
+
+      const result = await repository.findActiveByOrderId('ol_order_1', 'outbound');
+
+      expect(result?.id).toBe('ol_shipment_first');
+    });
+
+    it('should fall back to a second parcel when it is the only live label (#4467)', async () => {
+      ormRepository.find.mockResolvedValue([
+        buildOrm({ id: 'ol_shipment_second', labelReason: 'second-parcel' }),
+      ]);
+
+      const result = await repository.findActiveByOrderId('ol_order_1', 'outbound');
+
+      expect(result?.id).toBe('ol_shipment_second');
+    });
+
     it('should return null when the query returns no rows (no shipments, or every shipment terminal)', async () => {
-      ormRepository.findOne.mockResolvedValue(null);
+      ormRepository.find.mockResolvedValue([]);
 
       const result = await repository.findActiveByOrderId('ol_order_none', 'outbound');
 
@@ -425,6 +482,60 @@ describe('ShipmentRepository', () => {
           labelPdfRef: 'https://example/label.pdf',
         },
       );
+    });
+
+    it('should write the carrier service and the COD columns, and read the COD back as a decimal string (#4337)', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(
+        buildOrm({ serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' }),
+      );
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        serviceCode: 'inpost_locker_standard',
+        cod: { amount: '39.99', currency: 'PLN' },
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' },
+      );
+      expect(result.serviceCode).toBe('inpost_locker_standard');
+      expect(result.cod).toEqual({ amount: '39.99', currency: 'PLN' });
+    });
+
+    it('should clear the COD columns on an explicit null and read a row without them as no COD', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(buildOrm({}));
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        cod: null,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { codAmount: null, codCurrency: null },
+      );
+      expect(result.cod).toBeNull();
+      expect(result.serviceCode).toBeNull();
+    });
+
+    it('should write the carrier field errors and read them back (#4462)', async () => {
+      const fieldErrors = { 'custom_attributes.target_point': ['does_not_exist'] };
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(
+        buildOrm({ status: 'failed', providerFieldErrors: fieldErrors }),
+      );
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        status: 'failed',
+        providerFieldErrors: fieldErrors,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { status: 'failed', providerFieldErrors: fieldErrors },
+      );
+      expect(result.providerFieldErrors).toEqual(fieldErrors);
     });
 
     it('should allow clearing errorMessage via explicit null', async () => {
@@ -557,12 +668,85 @@ describe('ShipmentRepository', () => {
       await expect(repository.claimWaybillRelay(ID, at)).resolves.toBe(false);
     });
 
-    it('should release the claim so a later tick can retry', async () => {
-      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+    it('should release the claim and record the failure in ONE statement', async () => {
+      // #2073. The point of the assertion is the *conjunction*: the release and
+      // the count must not be separable, or a future edit could drop one and
+      // leave a permanently-failing relay invisible again.
+      ormRepository.query.mockResolvedValue([]);
+      const failedAt = new Date('2026-05-19T11:00:00Z');
 
-      await repository.releaseWaybillRelay(ID);
+      await repository.releaseWaybillRelay(ID, {
+        reason: 'rejected',
+        connectionId: '00000000-0000-0000-0000-0000000000aa',
+        failedAt,
+      });
 
-      expect(ormRepository.update).toHaveBeenCalledWith({ id: ID }, { waybillRelayedAt: null });
+      expect(ormRepository.query).toHaveBeenCalledTimes(1);
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"waybillRelayedAt" = NULL');
+      expect(sql).toContain('"waybillRelayFailureCount" = "waybillRelayFailureCount" + 1');
+      // COALESCE, not assignment: `firstFailedAt` marks the start of the run.
+      expect(sql).toContain('COALESCE("waybillRelayFirstFailedAt", $2)');
+      expect(params).toEqual([ID, failedAt, 'rejected', '00000000-0000-0000-0000-0000000000aa']);
+    });
+
+    it('should count the failure but keep the claim when the relay is given up on (#3506)', async () => {
+      ormRepository.query.mockResolvedValue([]);
+      const failedAt = new Date('2026-10-05T11:00:00Z');
+
+      await repository.giveUpWaybillRelay(ID, {
+        reason: 'rejected',
+        connectionId: '00000000-0000-0000-0000-0000000000aa',
+        failedAt,
+      });
+
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      // The whole point: the claim stays taken, so no later tick re-drives it.
+      expect(sql).not.toContain('"waybillRelayedAt"');
+      expect(sql).toContain('"waybillRelayFailureCount" = "waybillRelayFailureCount" + 1');
+      expect(params).toEqual([ID, failedAt, 'rejected', '00000000-0000-0000-0000-0000000000aa']);
+    });
+
+    it('should reopen only a claim whose failure count reached the give-up bound (#4464)', async () => {
+      ormRepository.query.mockResolvedValue([[], 1]);
+
+      await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(true);
+
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('SET "waybillRelayedAt" = NULL');
+      expect(sql).toContain('"waybillRelayedAt" IS NOT NULL');
+      expect(sql).toContain('"waybillRelayFailureCount" >= $2');
+      expect(params).toEqual([ID, WAYBILL_RELAY_MAX_FAILURES]);
+    });
+
+    it('should not reopen a claim taken after its last failure (#4464)', async () => {
+      // An operator retry IN FLIGHT holds a claim at the bound (the reopen does
+      // not reset the count). Only a give-up stamps a failure after its own
+      // claim, so the predicate tells the finished claim from the live one.
+      ormRepository.query.mockResolvedValue([[], 0]);
+
+      await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(false);
+
+      const [sql] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"waybillRelayLastFailedAt" >= "waybillRelayedAt"');
+    });
+
+    it('should clear the failure history only when a run is in progress', async () => {
+      // Guarded on `> 0`, so a relay that has never failed writes nothing.
+      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+
+      await repository.clearWaybillRelayFailures(ID);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: ID, waybillRelayFailureCount: MoreThan(0) },
+        {
+          waybillRelayFailureCount: 0,
+          waybillRelayFirstFailedAt: null,
+          waybillRelayLastFailedAt: null,
+          waybillRelayLastFailureReason: null,
+          waybillRelayLastFailureConnectionId: null,
+        },
+      );
     });
   });
 
@@ -584,6 +768,19 @@ describe('ShipmentRepository', () => {
         // rather than passing on a `null === null` coincidence (#2347).
         reservationConsumedAt: new Date('2026-05-21T16:00:00Z'),
         fulfillmentWorkId: 'ol_fulfillmentwork_aaaaaaaaaaaaaaaaaaaaaaaa',
+        // Non-null for the same reason as `reservationConsumedAt` above: a
+        // `null === null` round trip would pass against a mapper that dropped
+        // the projection entirely (#2073).
+        waybillRelayFailureCount: 4,
+        waybillRelayFirstFailedAt: new Date('2026-05-21T10:00:00Z'),
+        waybillRelayLastFailedAt: new Date('2026-05-21T15:00:00Z'),
+        waybillRelayLastFailureReason: 'adapter-unresolved',
+        waybillRelayLastFailureConnectionId: '00000000-0000-0000-0000-0000000000aa',
+        // Non-null for the same reason again: the delivered-relay state (#3506)
+        // is three columns that must all reach the value object.
+        deliveredRelayedAt: new Date('2026-05-21T17:00:00Z'),
+        deliveredRelayFailureCount: 2,
+        deliveredRelayLastFailureAt: new Date('2026-05-21T16:30:00Z'),
         status: 'delivered',
       });
       ormRepository.findOne.mockResolvedValue(fullyPopulated);
@@ -609,10 +806,33 @@ describe('ShipmentRepository', () => {
         failedAt: fullyPopulated.failedAt,
         errorMessage: fullyPopulated.errorMessage,
         providerCode: fullyPopulated.providerCode,
+        providerFieldErrors: null,
         waybillRelayedAt: fullyPopulated.waybillRelayedAt,
         direction: fullyPopulated.direction,
         reservationConsumedAt: fullyPopulated.reservationConsumedAt,
         fulfillmentWorkId: fullyPopulated.fulfillmentWorkId,
+        // Nothing recorded for these on a plain row: all four read as absent.
+        voidInDoubtAt: null,
+        parcel: null,
+        serviceCode: null,
+        cod: null,
+        labelReason: null,
+        replacesShipmentId: null,
+        supersededAt: null,
+        // The five columns collapse into ONE value object; `null` is the single
+        // representation of healthy, so a caller tests one thing.
+        waybillRelayFailure: {
+          count: 4,
+          firstFailedAt: fullyPopulated.waybillRelayFirstFailedAt,
+          lastFailedAt: fullyPopulated.waybillRelayLastFailedAt,
+          reason: 'adapter-unresolved',
+          connectionId: '00000000-0000-0000-0000-0000000000aa',
+        },
+        deliveredRelay: {
+          relayedAt: fullyPopulated.deliveredRelayedAt,
+          failureCount: 2,
+          lastFailureAt: fullyPopulated.deliveredRelayLastFailureAt,
+        },
         createdAt: fullyPopulated.createdAt,
         updatedAt: fullyPopulated.updatedAt,
       });

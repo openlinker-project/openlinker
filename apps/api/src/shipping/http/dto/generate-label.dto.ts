@@ -12,6 +12,7 @@
  */
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDefined,
   IsEmail,
   IsEnum,
@@ -22,7 +23,9 @@ import {
   IsString,
   IsUUID,
   Matches,
+  IsIn,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -31,7 +34,43 @@ import {
   type ShippingMethod,
   DeliveryIntentValues,
   type DeliveryIntent,
+  ShipmentLabelReasonValues,
+  type ShipmentLabelReason,
 } from '@openlinker/core/shipping';
+
+/** One more label for an order that already has one (#4467). */
+class AdditionalLabelDto {
+  @ApiProperty({
+    enum: ShipmentLabelReasonValues,
+    description:
+      '`second-parcel`: another box next to the first; its number is not sent to the sales channel. ' +
+      '`replacement`: the carrier cancels `replacesShipmentId` first, then a new label is bought.',
+  })
+  @IsIn(ShipmentLabelReasonValues)
+  reason!: ShipmentLabelReason;
+
+  @ApiPropertyOptional({ description: 'Required for `replacement`: the label to cancel and replace.' })
+  @ValidateIf((o: AdditionalLabelDto) => o.reason === 'replacement')
+  @IsString()
+  @IsNotEmpty()
+  replacesShipmentId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Carrier connection to buy the label from. Omitted = the replaced label\'s connection, or the routed one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  connectionId?: string;
+  @ApiPropertyOptional({
+    description:
+      'Replacement only: buy the new label even if the carrier does not cancel the old one. ' +
+      'The old label is then marked superseded and stays at the carrier.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  proceedIfNotCancelled?: boolean;
+}
 
 class ShipmentAddressDto {
   @ApiProperty()
@@ -246,4 +285,14 @@ export class GenerateLabelDto {
   @ValidateNested()
   @Type(() => ShipmentInsuredValueDto)
   insuredValue?: ShipmentInsuredValueDto;
+
+  @ApiPropertyOptional({
+    type: AdditionalLabelDto,
+    description:
+      'Add one more label to an order that already has one (#4467), instead of returning its existing label.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AdditionalLabelDto)
+  additionalLabel?: AdditionalLabelDto;
 }

@@ -8,3 +8,4 @@
  * @module libs/shared/src/html
  */
 export { sanitizeStoredHtml } from './sanitize-stored-html';
+export { htmlToText } from './html-to-text';

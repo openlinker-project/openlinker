@@ -17,6 +17,22 @@ import { BulkOfferWizard } from './bulk-offer-wizard.page';
 import { BulkBatchProgressPage } from './bulk-batch-progress.page';
 import { OrdersListPage, OrderDetailPage } from './orders.page';
 import { WooCommerceAdminPage } from './woocommerce-admin.page';
+import { AnalyticsPage } from './analytics.page';
+import { AnalyticsMockupPage } from './analytics-mockup.page';
+import { BenchPage } from './bench.page';
+import { PackBenchMockupPage } from './pack-bench-mockup.page';
+import { AssignPackingWorkPage } from './assign-packing-work.page';
+import { AssignPackingWorkMockupPage } from './assign-packing-work-mockup.page';
+import {
+  BuyerDataConnectionSection,
+  BuyerDataSettingsPage,
+  BuyerDataWizardStepView,
+} from './buyer-data.page';
+import {
+  AllegroWizardPage,
+  DeliveryOnDocumentsTab,
+  ErliWizardPage,
+} from './delivery-on-documents.page';
 
 export interface PageObjects {
   login: LoginPage;
@@ -30,6 +46,18 @@ export interface PageObjects {
   ordersList: OrdersListPage;
   orderDetail: OrderDetailPage;
   woocommerceAdmin: WooCommerceAdminPage;
+  analytics: AnalyticsPage;
+  analyticsMockup: AnalyticsMockupPage;
+  bench: BenchPage;
+  packBenchMockup: PackBenchMockupPage;
+  assignPackingWork: AssignPackingWorkPage;
+  assignPackingWorkMockup: AssignPackingWorkMockupPage;
+  deliveryOnDocuments: DeliveryOnDocumentsTab;
+  allegroWizard: AllegroWizardPage;
+  erliWizard: ErliWizardPage;
+  buyerDataSettings: BuyerDataSettingsPage;
+  buyerDataSection: BuyerDataConnectionSection;
+  buyerDataWizardStep: BuyerDataWizardStepView;
 }
 
 export function createPageObjects(page: Page): PageObjects {
@@ -45,6 +73,18 @@ export function createPageObjects(page: Page): PageObjects {
     ordersList: new OrdersListPage(page),
     orderDetail: new OrderDetailPage(page),
     woocommerceAdmin: new WooCommerceAdminPage(page),
+    analytics: new AnalyticsPage(page),
+    analyticsMockup: new AnalyticsMockupPage(page),
+    bench: new BenchPage(page),
+    packBenchMockup: new PackBenchMockupPage(page),
+    assignPackingWork: new AssignPackingWorkPage(page),
+    assignPackingWorkMockup: new AssignPackingWorkMockupPage(page),
+    deliveryOnDocuments: new DeliveryOnDocumentsTab(page),
+    allegroWizard: new AllegroWizardPage(page),
+    erliWizard: new ErliWizardPage(page),
+    buyerDataSettings: new BuyerDataSettingsPage(page),
+    buyerDataSection: new BuyerDataConnectionSection(page),
+    buyerDataWizardStep: new BuyerDataWizardStepView(page),
   };
 }
 
@@ -58,3 +98,10 @@ export * from './bulk-batch-progress.page';
 export * from './orders.page';
 export * from './invoice-panel.page';
 export * from './woocommerce-admin.page';
+export * from './analytics.page';
+export * from './analytics-mockup.page';
+export * from './bench.page';
+export * from './pack-bench-mockup.page';
+export * from './assign-packing-work.page';
+export * from './assign-packing-work-mockup.page';
+export * from './buyer-data.page';

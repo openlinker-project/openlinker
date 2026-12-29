@@ -367,6 +367,92 @@ export class XOrderProcessorManagerAdapter
 Concrete worked example:
 [`libs/integrations/prestashop/src/infrastructure/adapters/prestashop-order-processor-manager.adapter.ts`](../libs/integrations/prestashop/src/infrastructure/adapters/prestashop-order-processor-manager.adapter.ts).
 
+#### Choosing where order sync starts (`OrderFeedBootstrap`, `OrderFeedDateBootstrap`, `OrderWindowReader`)
+
+By default a new `OrderSource` connection must not import the source's whole
+history. Three optional, guard-only sub-capabilities (not in the manifest's
+`supportedCapabilities`) let the first poll start somewhere else, and let an
+operator import older orders on demand:
+
+- `OrderFeedBootstrap.headCursor(): Promise<string | null>` returns a cursor at
+  the source's current head ("from now"). Return `null` only when the source has
+  no orders yet: core then writes nothing and retries on the next poll.
+- `OrderFeedDateBootstrap.cursorForDate(date): Promise<string>` returns a cursor
+  at the start of an ISO date ("from a date"). Throw
+  `OrderSyncStartUnavailableError` (from `@openlinker/core/orders`) for a
+  deterministic refusal, e.g. the shop cannot filter by date; core turns it into
+  a business failure instead of ten retries. Any other error retries.
+- `OrderWindowReader.listOrdersInWindow({from, to, direction, cursor, limit})`
+  reads one page of a date window without touching the live feed cursor. It
+  backs "import history newest-first" and the manual "import this date range"
+  action (`marketplace.orders.import` jobs).
+
+Declare what your adapter supports in the static manifest (see the example in
+[Static manifest export](#static-manifest-export-575)):
+
+- `orderSyncStartModes`: the modes the operator may pick (`'now'`, `'from'`,
+  `'all'`). Absent means `['now', 'all']`.
+- `orderWindowImport: true` when you implement `OrderWindowReader`. Absent means
+  `false`.
+
+Both are static because an OAuth connection has no adapter instance until the
+callback. The operator's choice is stored as a one-shot `orders.syncStart` cursor
+row (never in `Connection.config`), which core deletes once consumed; you never
+read it. Connections without that row are legacy and keep reading history, so a
+plugin needs no migration path.
+
+**Checklist for an `OrderSource` integrator**
+
+1. **MUST implement `headCursor`.** The default start is "now". An adapter
+   without it fails the first poll of a connection that has a stored start
+   intent with `OrderSyncStartUnavailableError`; core no longer falls back to
+   reading history (that silent fallback imported the whole shop, which is what
+   the choice exists to prevent). A manifest that omits `orderSyncStartModes`
+   still advertises `now` and `all`, so the declaration is only honest if
+   `headCursor` exists.
+2. **SHOULD implement `cursorForDate`** and list `'from'` in
+   `orderSyncStartModes`, if the source can place a cursor at a date. If it
+   cannot (an event journal or an unread inbox has no date position), leave both
+   out: do not fake it with a cursor that means "all" or "now".
+3. **SHOULD implement `listOrdersInWindow`** and set `orderWindowImport: true`,
+   if the source can filter by placement date. It enables "newest first" history
+   and "import a date range".
+4. **Cursor format.** `headCursor` and `cursorForDate` must return a value your
+   own `listOrderFeed` accepts as `fromCursor` and resumes from without a gap.
+   The window cursor is separate and opaque; never reuse the feed cursor for it.
+5. **Throw, never guess.** If you cannot honour a request (a date filter the
+   shop refuses, a scope the token lacks), throw. Never return an unfiltered or
+   reordered page, or a cursor that silently means "all".
+6. **Typed refusal.** A deterministic refusal throws
+   `OrderSyncStartUnavailableError` with an operator-readable message naming the
+   remedy; core records a business failure. Transient errors (network, 5xx, 429)
+   stay plain errors and retry. Auth rejections must still reach your auth
+   classifier so the connection can move to `needs_reauth`.
+7. **`headCursor` returns `null` only for an empty source.** A `null` means the
+   source has no orders, so "only new orders" is the same as "every order": core
+   writes the seeded marker and the applied record, deletes the intent, and the
+   same poll reads from the beginning, so the first orders are not lost. Never
+   return `null` for a source that has orders. (Allegro: an empty event journal
+   on an account that has orders reads the journal from its start, which holds
+   nothing older anyway.)
+8. **`eventKey` is identical in the window and the feed.** The same order must
+   produce the same `eventKey` from `listOrdersInWindow` and from
+   `listOrderFeed`, so the two deduplicate downstream.
+9. **Document your platform limits** in the plugin README: time zone of dates,
+   page caps, history cut-offs, which modes are unavailable and why.
+10. **If you skip a piece**, the operator sees: no `'from'` mode in the wizard
+   (item 2), "import older orders" shown as unavailable (item 3), or, for a
+   missing `headCursor`, a failed first poll with the typed error (item 1).
+
+Enforcement: `scripts/check-order-source-start-declarations.mjs` (run from
+`pnpm lint`) checks that the manifest declarations match the implemented
+capabilities (`now` with `headCursor`, `from` with `cursorForDate`,
+`orderWindowImport` with `listOrdersInWindow`). The shared contract kit
+`runOrderSourceStartContract` (from `@openlinker/core/orders/testing`) exercises
+the behaviour (head then feed round trip, typed refusal, window walk complete
+and disjoint); call it from your adapter spec. There is deliberately no runtime
+cross-check of the manifest: the script and the kit are the guard.
+
 ### Error handling
 
 Adapters must translate platform errors into domain exceptions. Per
@@ -374,6 +460,72 @@ Adapters must translate platform errors into domain exceptions. Per
 domain exceptions live in `<plugin>/src/domain/exceptions/`. Never
 leak platform HTTP status codes or SDK error types through the port
 return.
+
+### Ambiguous writes and the job runner
+
+`SyncJobRunner` retries every job-level failure unless a registered
+[`RetryClassifierPort`](../libs/core/src/sync/domain/ports/retry-classifier.port.ts)
+says otherwise. That default is right for reads and wrong for one case
+every outbound-writing plugin has (#3469):
+
+> A non-idempotent write (POST/PATCH not opted into `idempotent: true`)
+> that fails ambiguously — a `5xx` or a network/timeout error after the
+> request may already have been applied — must raise a distinguishable
+> exception, and the plugin must register a `RetryClassifier` that marks
+> it non-retryable. Without the classifier the job runner re-sends it.
+
+Your HTTP client refusing to retry that write internally is not enough:
+the failure still leaves the job, the runner re-runs the job, and the
+same POST goes out again — a second paid label, a second order. So:
+
+1. Throw a dedicated `<Platform>AmbiguousWriteException` for that
+   failure. Where the client already throws a transport exception for
+   it, subclass that one so existing `instanceof` checks keep working.
+2. Return `true` for it from your classifier's `isNonRetryable`, checked
+   **before** any branch for its parent class, and register the
+   classifier in `register(host)` via
+   `host.retryClassifierRegistry.register(adapterKey, classifier)`.
+3. Keep the rule narrow. The registry ORs every classifier's answer, so
+   matching your generic transport exception would make every transient
+   failure of your plugin terminal.
+
+`429` is **not** ambiguous — the destination refused before processing
+the request — so it stays retryable even for a non-idempotent write and
+honours `Retry-After` (Allegro raises `AllegroRateLimitException` and
+waits inside its client; PrestaShop additionally answers
+`getRetryDeferral` so the runner requeues without spending an attempt).
+
+A rate-limit wait error is **not** ambiguous either. When your request
+timeout ends while the request is still queued in OpenLinker's own
+limiter, the transport throws `RateLimitAbortedError` or
+`RateLimitTimeoutError`, and nothing was sent. Rethrow it unwrapped,
+before any other branch of your `catch`:
+
+```ts
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
+
+if (isRateLimitWaitError(error)) {
+  throw error;
+}
+```
+
+The runner then requeues the job without spending an attempt.
+
+Plugins may not import each other (ADR-003), so the same shape exists
+once per plugin. Copy whichever is closest to yours:
+
+| Plugin | Exception | Classifier |
+|---|---|---|
+| InPost | `inpost/src/domain/exceptions/inpost-ambiguous-write.exception.ts` | `inpost/src/infrastructure/adapters/inpost-retry-classifier.adapter.ts` |
+| Allegro | `allegro/src/domain/exceptions/allegro-ambiguous-write.exception.ts` | `allegro/src/infrastructure/adapters/allegro-retry-classifier.adapter.ts` |
+| WooCommerce | `woocommerce/src/domain/exceptions/woocommerce-ambiguous-write.exception.ts` | `woocommerce/src/infrastructure/adapters/woocommerce-retry-classifier.adapter.ts` |
+| PrestaShop | `prestashop/src/domain/exceptions/prestashop-ambiguous-write.exception.ts` | `prestashop/src/infrastructure/adapters/prestashop-retry-classifier.adapter.ts` |
+
+(Paths are relative to `libs/integrations/`.) A non-retryable job is
+final, so pair the classifier with a recovery path where the platform
+allows one — InPost's `findShipmentByReference` (#1917) lets an
+operator-initiated retry adopt the label the ambiguous POST may already
+have created instead of minting a second one.
 
 ---
 
@@ -464,6 +616,9 @@ export const xAdapterManifest: AdapterMetadata = {
   displayName: 'X Public API v1',
   version: '1.0.0',
   isDefault: true,
+  // Only for an OrderSource plugin (see "Choosing where order sync starts"):
+  // orderSyncStartModes: ['now', 'from', 'all'], // absent means ['now', 'all']
+  // orderWindowImport: true,                     // absent means false
 };
 ```
 
@@ -742,6 +897,11 @@ The recipe in three edits:
      [`scripts/plugin-migration-dirs.json`](../scripts/plugin-migration-dirs.json).
    - `scripts/check-migration-timestamps.mjs` cross-checks the two
      lists; drift fails `pnpm lint`.
+   - The directory must be `<package>/src/migrations` (compiled to
+     `<package>/dist/migrations`), and the package's `dist` must be
+     COPY-ed into the `production` stage of the `Dockerfile`. The migrate
+     image runs only the compiled files, so either mistake skips the
+     plugin's migrations; the same script fails `pnpm lint` on both.
 
 A plugin in `plugins.ts` whose migration globs are *not* also in
 `plugin-migrations.ts` will boot, register its adapter, and then crash

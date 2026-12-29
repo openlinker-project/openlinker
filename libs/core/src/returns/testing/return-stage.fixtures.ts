@@ -28,6 +28,8 @@ export interface ReturnStageFixture {
   name: string;
   counters: ReturnStageCounters;
   declined: boolean;
+  /** #4624: the channel cancelled the return. Absent means it did not. */
+  cancelledAtSource?: boolean;
   expected: ReturnStage;
 }
 
@@ -192,6 +194,29 @@ export const RETURN_STAGE_FIXTURES: readonly ReturnStageFixture[] = [
       notReturnedQuantityAdvised: 5,
     }),
     declined: true,
+    expected: 'declined',
+  },
+
+  // --- cancelled (#4624) ---------------------------------------------------
+  {
+    name: 'the channel cancelled it before anything arrived',
+    counters: counters(),
+    declined: false,
+    cancelledAtSource: true,
+    expected: 'cancelled',
+  },
+  {
+    name: 'a cancelled return whose goods arrived anyway is handled as the goods say',
+    counters: counters({ quantityReceived: 5 }),
+    declined: false,
+    cancelledAtSource: true,
+    expected: 'received_awaiting_disposition',
+  },
+  {
+    name: 'declined outranks cancelled',
+    counters: counters(),
+    declined: true,
+    cancelledAtSource: true,
     expected: 'declined',
   },
 ];

@@ -9,10 +9,18 @@
  *
  * @module libs/core/src/shipping/application/types
  */
+import type { TrackingNoticeMoment } from '../../domain/types/dispatch-notification.types';
 
 export interface ShipmentDispatchNotificationInput {
   /** Internal Shipment id (`ol_shipment_*`) that has reached `generated`. */
   shipmentId: string;
+  /**
+   * Which moment triggered this call (#4465). `on-label` - the label was just
+   * bought - tells only the participants that chose `on-label`. `on-handover`
+   * (default) - the carrier reported the pickup or the operator clicked "Mark
+   * dispatched" - tells every participant, whatever it chose.
+   */
+  moment?: TrackingNoticeMoment;
 }
 
 /** Source mark-sent: `absent` = no source / source has no writeback capability. */
@@ -35,9 +43,23 @@ export interface ShipmentDispatchNotificationResult {
   /**
    * - `notified` — the shipment was `generated` and the notify ran.
    * - `skipped-not-generated` — the status-gate skipped it (already dispatched/terminal).
+   * - `skipped-inbound` — the shipment is a RETURN (#2373 `direction`), so there is
+   *   nothing to tell the order's source: a return label moving goods back to the
+   *   seller is not the seller dispatching the order. Reported rather than silently
+   *   folded into `skipped-not-generated`, because the two say different things to
+   *   an operator reading a job result — one is "already done", this one is "never
+   *   applicable". See the guard's own comment at the call site for why this is
+   *   checked here rather than relied on upstream.
+   * - `skipped-awaiting-handover` - a label-time call found no participant that
+   *   wants to be told at label time (#4465); they are told at handover.
    * - `shipment-not-found` — no shipment for the id.
    */
-  outcome: 'notified' | 'skipped-not-generated' | 'shipment-not-found';
+  outcome:
+    | 'notified'
+    | 'skipped-not-generated'
+    | 'skipped-inbound'
+    | 'skipped-awaiting-handover'
+    | 'shipment-not-found';
   source: DispatchNotificationSourceOutcome;
   destinations: ReadonlyArray<DispatchNotificationDestinationOutcome>;
 }

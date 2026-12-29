@@ -53,6 +53,11 @@ export const KnownCarrierValues = [
   'poczta-polska',
   'ups',
   'packeta',
+  'gls',
+  'fedex',
+  'ambro-express',
+  'meest',
+  'novapost',
 ] as const;
 
 /**
@@ -66,6 +71,14 @@ export interface TrackingSnapshot {
   status: ShipmentStatus;
   /** Time the courier picked up the parcel, if known. */
   dispatchedAt?: Date;
+  /**
+   * False when `status` is read from paperwork rather than from a carrier
+   * scan: Allegro's shipment resource reports `dispatched` as soon as a
+   * waybill exists, before any courier has the parcel (#831). Absent means the
+   * status is the carrier's own scan. Only a scanned status takes a parcel off
+   * the handover desk.
+   */
+  scanned?: boolean;
   /** Time the parcel was delivered, if known. */
   deliveredAt?: Date;
   /**
@@ -100,4 +113,26 @@ export interface TrackingSnapshot {
   /** Provider-native status code, for diagnostics. Not used by core
    * branching logic. */
   providerStatus?: string;
+  /**
+   * Something went wrong on the way that the status alone cannot say (#4517):
+   * a parcel still `in-transit` the courier could not deliver, or a `failed`
+   * one that is a parcel sent back rather than a label that was refused.
+   * Absent means nothing unusual.
+   */
+  exception?: TrackingException;
+}
+
+/** What a carrier can report beyond the status (#4517). */
+export const TrackingExceptionValues = ['delivery-problem', 'returned'] as const;
+export type TrackingException = (typeof TrackingExceptionValues)[number];
+
+/**
+ * `Shipment.providerCode` prefix for a tracking exception. A label refusal
+ * stores the carrier's own code there; the prefix keeps the two apart so the
+ * sync never overwrites a refusal and never leaves a stale exception behind.
+ */
+export const TRACKING_EXCEPTION_CODE_PREFIX = 'tracking.';
+
+export function trackingExceptionProviderCode(exception: TrackingException): string {
+  return `${TRACKING_EXCEPTION_CODE_PREFIX}${exception}`;
 }

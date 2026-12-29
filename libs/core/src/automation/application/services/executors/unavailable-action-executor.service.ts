@@ -28,9 +28,9 @@
  *   and `parcel`, which its own file header documents as not derivable from a
  *   persisted order, and carries no `carrierId` / `serviceId` /
  *   `packagePresetId`. Package presets do not exist anywhere in the tree.
- * - **A5 `place-hold` / A6 `release-hold`** — `order-lifecycle` is a
- *   vocabulary-only leaf. No `order_holds` table, service or token exists.
- *   #2338/#2339 have not landed.
+ * - **A5 `place-hold` / A6 `release-hold`** — `order_holds` and `IOrderHoldService`
+ *   exist and operators place and release holds by hand, but no automation
+ *   step calls them. The missing piece is the step, not the holds.
  *
  * @module libs/core/src/automation/application/services/executors
  * @implements {AutomationActionExecutorPort}
@@ -45,6 +45,7 @@ import type {
 import { AutomationActionValues } from '../../../domain/types/automation-action.types';
 import {
   AUTOMATION_ACTION_AVAILABILITY,
+  type AutomationActionAvailabilityEntry,
   unavailableReasonForAction,
 } from '../../../domain/types/automation-action-availability.types';
 import { ATTRIBUTION_OPENLINKER } from '../../../domain/types/automation-step-result.types';
@@ -65,10 +66,13 @@ import type { AutomationStepResult } from '../../../domain/types/automation-step
  * Kept as a named export because it is this file's published surface; only its
  * source moved.
  */
+const AVAILABILITY: Readonly<Record<string, AutomationActionAvailabilityEntry>> = AUTOMATION_ACTION_AVAILABILITY;
+
 export const AUTOMATION_UNAVAILABLE_ACTION_REASONS = Object.fromEntries(
-  AutomationActionValues.filter(
-    (action) => AUTOMATION_ACTION_AVAILABILITY[action].availability === 'unavailable',
-  ).map((action) => [action, AUTOMATION_ACTION_AVAILABILITY[action].reason]),
+  AutomationActionValues.flatMap((action) => {
+    const entry = AVAILABILITY[action];
+    return entry?.availability === 'unavailable' && entry.reason !== null ? [[action, entry.reason]] : [];
+  }),
 ) as Readonly<Record<string, string>>;
 
 @Injectable()
@@ -92,6 +96,7 @@ export class UnavailableActionExecutorService implements AutomationActionExecuto
       stepIndex: input.stepIndex,
       action,
       status: 'failed',
+      reasonCode: 'action-unavailable',
       detail: reason,
       // OpenLinker's own statement about its own build (#2387) — no external
       // operation was reached, so there is nobody else to attribute it to.

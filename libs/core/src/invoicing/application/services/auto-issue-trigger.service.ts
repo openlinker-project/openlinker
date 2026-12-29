@@ -25,43 +25,46 @@
  *          facts. Any decision OTHER than `unresolved`/
  *          `'no-configuration-for-country'` is used AS-IS (including a
  *          `route`, an `aggregate`, or a different `unresolved` reason such as
- *          `'threshold-currency-mismatch'` — surfaced via the SAME
+ *          `'net-priced-order'` — surfaced via the SAME
  *          `SalesDocumentBlockOutcome` reporting seam below, never silently
  *          dropped).
- *       c. Only when the engine reports `'no-configuration-for-country'` (the
- *          operator never touched the rule-engine UI for this order's
- *          country) — or when no order facts could be built at all — fall
- *          back to the pre-#2170, `operator-configured` single-primary model,
- *          the `sales-documents` context's pure `resolveSalesDocumentRouting`
- *          (#2155). This is what keeps an untouched install's behaviour
- *          byte-identical to before #2170 shipped its authoring surface.
- *     (That selection logic is INSIDE the resolvers; this service only calls
- *     them, and feeds whichever decision won into the SAME dispatch pipeline
- *     below regardless of which resolver produced it.)
+ *       c. When the engine reports `'no-configuration-for-country'` (it
+ *          already tried the `'*'` Rest of world default) - or when no order
+ *          facts could be built at all - the order is HELD. Before #4488 this
+ *          step fell back to the `config.invoicing.isPrimary` connection; that
+ *          key is no longer read (the migration that retired it turned each
+ *          install's primary into a `'*'` default).
+ *     (That selection logic is INSIDE `chooseSalesDocumentDecision`; this
+ *     service only calls it and feeds the decision into the dispatch pipeline
+ *     below.)
  *  3. Validates the resolved connection actually supports the resolved
- *     `documentKind` before dispatch (decision 7): for `'invoice'`, by asking
+ *     `documentKind` before dispatch (decision 7). First structurally: the
+ *     connection must be among the active candidates from (1) and carry the
+ *     capability the kind needs. A rule's connection is a persisted value that
+ *     can point at a connection since disabled, removed or stripped of that
+ *     capability, and that is reported as `'routed-connection-unavailable'`.
+ *     Then, for `'invoice'`, by asking
  *     the resolved `InvoicingPort` adapter's `getSupportedDocumentTypes()` —
  *     the resolver's own structural check (capability enabled) already ran,
  *     this is the DEEPER, adapter-level check. `'fiscal-receipt'` has no
  *     adapter-level discovery method yet (`FiscalizationPort` carries no
  *     `getSupportedDocumentTypes()` equivalent), so the structural check is
  *     the whole story for that kind today — documented, not silently skipped.
- *  4. Reads the winning connection's `config.invoicing.triggerModel`
- *     (`parseTriggerModel`) — reused verbatim for BOTH document kinds. The key
- *     predates the two-kind split and is historically named after invoicing
- *     only; ADR-041 decision 4 fixes the shape of `isPrimary` /
- *     `salesDocument.documentKind` but says nothing about renaming
- *     `triggerModel`, so this service treats it as "this connection's
- *     document-issuance trigger model" regardless of which kind it issues.
- *     Introducing a kind-scoped trigger-model key is a separate, out-of-scope
- *     config-shape decision.
+ *  4. Reads the winning connection's trigger model FOR THE RESOLVED KIND
+ *     (#3582, `resolveTriggerModelForKind`): `config.salesDocument.triggerModels[kind]`,
+ *     falling back to the legacy kind-agnostic `config.invoicing.triggerModel`,
+ *     then `manual`. One connection can therefore batch invoices and register
+ *     receipts at once, while an install that never set a kind-scoped value
+ *     resolves the same model for both kinds, exactly as before the split.
  *  5. Evaluates the transition against that trigger model (level-evaluated,
  *     D3, via `evaluateGate` — separating "not yet" from "not without a
  *     human", #2100): `auto-on-paid` / `auto-on-shipped` `proceed` when their
  *     condition holds and `waiting` otherwise (D6 + one-time viability log,
- *     F7); `manual` is `blocked`; `batched` throws
- *     `BatchedTriggerNotImplementedError`, mapped to a `trigger-model-batched`
- *     block by the PII-safe catch.
+ *     F7); `manual` is `blocked`; `batched` (#3583) waits until paid and is
+ *     then reported as a `trigger-model-batched` block naming its connection
+ *     and kind - the order's place in that connection's batch queue - except
+ *     inside that connection's own run (`options.batchRun`), where it proceeds
+ *     through the same enqueue as `auto-on-paid`.
  *  6. Composes the job payload from the clean in-hand `Order` and enqueues
  *     the matching job type with a deterministic key: `invoicing.issue` /
  *     `invoice:{connId}:{orderId}` for `'invoice'` (unchanged from before
@@ -84,8 +87,10 @@
  *  - `none`          — job enqueued; or the `auto-on-*` condition is simply not
  *    met yet (level-evaluated, D3 — an unpaid order is waiting, not blocked); or
  *    no sales-document candidate exists at all; or a document already exists.
- *  - `indeterminate` — a compose/enqueue error, or the unreachable
- *    vanished-connection / unimplemented-aggregate branches. The caller leaves
+ *  - `indeterminate` - a compose/enqueue error, an unreadable projection or
+ *    rule set, or the unimplemented aggregate / self-routing branches. A routed
+ *    connection that cannot issue is NOT one of these: it is a persisted
+ *    `'routed-connection-unavailable'` block. The caller leaves
  *    the persisted reason ALONE: clearing on a deterministic error would erase a
  *    true reason and put nothing in its place, which is the silent decline §54
  *    forbids.
@@ -95,8 +100,7 @@
  * `sourceEventId` (when present) — never the raw error / message / payload.
  * `error.message` is added ONLY for the allow-listed deterministic, PII-clean
  * errors (`InvalidBuyerProfileError`, `UnsupportedPriceTreatmentError`,
- * `InvalidFiscalLineError`, `UnsupportedFiscalPriceTreatmentError`,
- * `BatchedTriggerNotImplementedError`).
+ * `InvalidFiscalLineError`, `UnsupportedFiscalPriceTreatmentError`).
  *
  * ONE-WAY EDGE (F3): depends on `CONNECTION_PORT_TOKEN` (identifier-mapping),
  * `SYNC_JOBS_SERVICE_TOKEN` (sync), `INVOICE_SERVICE_TOKEN` (SAME context —
@@ -122,42 +126,71 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  ConnectionNotFoundException,
   ConnectionPort,
   CONNECTION_PORT_TOKEN,
 } from '@openlinker/core/identifier-mapping';
-import type { Connection } from '@openlinker/core/identifier-mapping';
+import type { Connection, ConnectionStatus } from '@openlinker/core/identifier-mapping';
 import {
   ISyncJobsService,
   SYNC_JOBS_SERVICE_TOKEN,
 } from '@openlinker/core/sync';
+import { InvalidInvoiceLineError } from '../mappers/errors/invalid-invoice-line.error';
+// Same-context relative reach into `fiscalization`'s mapper error is not
+// available (cross-context), so the fiscal arm narrows by NAME rather than by
+// `instanceof` - see `isFiscalLineError` below.
 import { IInvoiceService } from './invoice.service.interface';
 import { INVOICE_SERVICE_TOKEN } from '../../invoicing.tokens';
 import type { Order } from '@openlinker/core/orders';
 // `@openlinker/core/orders/types` sub-barrel: exports dependency-free constants
 // without pulling in `OrdersModule`. Using the main barrel would close a CJS
 // cycle (OrdersModule imports InvoicingModule which provides this service).
-import { PAYMENT_STATUS } from '@openlinker/core/orders/types';
+import { PAYMENT_STATUS, decodeBuyerTaxIdColumn } from '@openlinker/core/orders/types';
 import {
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
 } from '@openlinker/core/integrations';
 import {
   ISalesDocumentRulesService,
+  ISalesDocumentSettingsService,
+  SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN,
+  DEFAULT_GIFT_LINE_FORM,
+  REQUIRED_CAPABILITY_BY_CORE_KIND,
   SALES_DOCUMENT_RULES_SERVICE_TOKEN,
   chooseSalesDocumentDecision,
+  isCoreSalesDocumentKind,
+  expandSalesDocumentRoutingCandidates,
   readSalesDocumentRouting,
 } from '@openlinker/core/sales-documents';
 import type {
   SalesDocumentBlock,
   SalesDocumentBlockOutcome,
   SalesDocumentDecision,
+  SalesDocumentEnqueued,
+  SalesDocumentGateBlockReason,
+  SalesDocumentKind,
   SalesDocumentRoutingCandidate,
   SalesDocumentUnresolvedReason,
+  RoutedConnectionState,
+  SalesDocumentBlockParams,
+  SalesDocumentPoolKind,
 } from '@openlinker/core/sales-documents';
-import { isTaxRateEnforced } from '@openlinker/core/sales-documents';
+import {
+  SalesDocumentUncountedUnresolvedReasonValues,
+  isTaxRateEnforced,
+  readDeliveryOnDocuments,
+  readGiftDocumentSettings,
+  BundleSplitUnknownError,
+  type BundleDocumentPresentation,
+  readZeroValueLineSupport,
+  resolveDeliveryLine,
+  shippingSplitInputs,
+} from '@openlinker/core/sales-documents';
+import type { GiftDocumentSettings, ResolvedDeliveryLine } from '@openlinker/core/sales-documents';
 import { Logger } from '@openlinker/shared/logging';
 import {
   describeMissingTaxRate,
+  missingTaxRateParams,
   findOrderTaxRateGap,
 } from '../../domain/types/order-tax-rate-gate.types';
 // Type-only NAMED import (never a wildcard — see
@@ -180,17 +213,19 @@ import type {
 import type { IAutoIssueTriggerService } from './auto-issue-trigger.service.interface';
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import type {
+  AutoIssueOptions,
   InvoiceTriggerModel,
   TriggerGateOutcome,
 } from '../../domain/types/invoice-trigger.types';
 import {
   BLOCK_REASON_BY_TRIGGER_MODEL,
-  parseTriggerModel,
+  isInBatchRun,
+  resolveTriggerModelForKind,
 } from '../../domain/types/invoice-trigger.types';
 import { normalizeShippingLineName } from '../../domain/types/shipping-line-label.types';
+import { invoiceIdempotencyKey } from '../../domain/types/invoice-idempotency-key.types';
 import { toIssueInvoiceCommand } from '../mappers/order-to-issue-invoice-command.mapper';
 import { toSalesDocumentOrderFacts } from '../mappers/order-to-sales-document-order-facts.mapper';
-import { BatchedTriggerNotImplementedError } from '../../domain/exceptions/batched-trigger-not-implemented.error';
 import type {
   InvoicingIssuePayloadV1,
   FiscalizationRegisterPayloadV1,
@@ -210,6 +245,64 @@ const INVOICING_CAPABILITY = 'Invoicing';
 const FISCALIZATION_CAPABILITY = 'Fiscalization';
 
 /**
+ * Operator-facing state of a connection that is not `active`, phrased to
+ * follow "which" in the `'routed-connection-unavailable'` detail. Keyed on
+ * the full status union so a new status is a compile error here, not an
+ * unexplained raw value on an operator screen.
+ */
+const CONNECTION_STATE_PHRASE: Readonly<Record<Exclude<ConnectionStatus, 'active'>, string>> = {
+  disabled: 'is disabled',
+  error: 'is in an error state',
+  needs_reauth: 'needs to be signed in again',
+  archived: 'is archived',
+};
+
+/** The same states as codes for `SalesDocumentBlockParams.connectionState` (#3866). */
+const CONNECTION_STATE_CODE: Readonly<Record<Exclude<ConnectionStatus, 'active'>, RoutedConnectionState>> = {
+  disabled: 'disabled',
+  error: 'error',
+  needs_reauth: 'needs-reauth',
+  archived: 'archived',
+};
+
+/** Why the routed connection cannot issue: a code for the frontend and the English phrase for `detail`. */
+interface RoutedConnectionStateDescription {
+  readonly code: RoutedConnectionState;
+  readonly phrase: string;
+  readonly missingCapabilities?: readonly string[];
+}
+
+/**
+ * The capability `documentKind` needs that `connection` does not have
+ * enabled, or `null` when nothing is missing. Reads the same map the fallback
+ * resolver and the rule save-time guard read, so the three cannot disagree
+ * about which capability a kind needs. An open-world kind needs one of the
+ * two sales-document capabilities, which is all `connections` was filtered on.
+ */
+function missingRequiredCapability(
+  connection: Connection,
+  documentKind: SalesDocumentKind | null,
+): readonly string[] | null {
+  if (documentKind !== null && isCoreSalesDocumentKind(documentKind)) {
+    const required = REQUIRED_CAPABILITY_BY_CORE_KIND[documentKind];
+    return connection.enabledCapabilities.includes(required) ? null : [required];
+  }
+  const canIssueAny =
+    connection.enabledCapabilities.includes(INVOICING_CAPABILITY) ||
+    connection.enabledCapabilities.includes(FISCALIZATION_CAPABILITY);
+  // Either one would do, so both are named; the detail joins them with "or".
+  return canIssueAny ? null : [INVOICING_CAPABILITY, FISCALIZATION_CAPABILITY];
+}
+
+/** The document a routing decision names, as a noun for the block detail. */
+function describeDocumentNoun(documentKind: SalesDocumentKind | null): string {
+  if (documentKind === 'invoice') return 'invoice';
+  if (documentKind === 'fiscal-receipt') return 'receipt';
+  if (documentKind === null) return 'document';
+  return `'${documentKind}' document`;
+}
+
+/**
  * Error names whose `message` is deterministic and PII-clean (each cites only
  * `order.id` / `connectionId`), so they MAY be added to the per-connection log
  * envelope. Any other error logs `error.name` only (F9/D11).
@@ -220,8 +313,18 @@ const PII_SAFE_ERROR_NAMES: ReadonlySet<string> = new Set([
   'UnsupportedPriceTreatmentError',
   'InvalidFiscalLineError',
   'UnsupportedFiscalPriceTreatmentError',
-  'BatchedTriggerNotImplementedError',
+  'BundleSplitUnknownError',
 ]);
+
+/** `none`, carrying what was enqueued (#3583) and the routing rule as before (#3186). */
+function withEnqueued(
+  matchedRuleId: string | undefined,
+  enqueued: SalesDocumentEnqueued,
+): SalesDocumentBlockOutcome {
+  return matchedRuleId !== undefined
+    ? { kind: 'none', matchedRuleId, enqueued }
+    : { kind: 'none', enqueued };
+}
 
 @Injectable()
 export class AutoIssueTriggerService implements IAutoIssueTriggerService {
@@ -239,6 +342,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private readonly shippedViabilityWarned = new Set<string>();
 
   /**
+   * Connections warned once about an `auto-on-paid` order whose source reports
+   * no payment status at all. Same shape and same reason as
+   * {@link shippedViabilityWarned}: the condition is connection-level, so one
+   * warning carries it and per-order logging would bury it.
+   */
+  private readonly paidViabilityWarned = new Set<string>();
+
+  /**
    * One-time diagnosis: connection ids already warned about being the chosen
    * winner while carrying a `manual` trigger model on an install that has
    * OTHER sales-document candidates. Routing resolves the winning connection
@@ -249,6 +360,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * connection, not per order.
    */
   private readonly manualWinnerWarned = new Set<string>();
+
+  /**
+   * Latch for the once-per-process "nobody declared a document kind" warning.
+   * Not keyed by connection, unlike {@link manualWinnerWarned}: the condition is a
+   * property of the WHOLE install (no connection declares a kind), so there is no
+   * one connection it is about.
+   */
+  private unconfiguredRoutingWarned = false;
 
   constructor(
     @Inject(CONNECTION_PORT_TOKEN)
@@ -268,13 +387,16 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // conditional UPDATE in `updateSalesDocumentBlock` gives back more than it.
     @Inject(INVOICE_SERVICE_TOKEN)
     private readonly invoices: IInvoiceService,
-    // #2173: the country-agnostic rule engine, consulted BEFORE the
-    // single-primary resolver — see the file-level docstring point 2. A
+    // #2173: the country-agnostic rule engine - the only router since #4488
+    // retired the single-primary fallback (file-level docstring point 2). A
     // `sales-documents`-context dependency (zero outbound core-context edges
     // of its own), so this neither forms a module cycle nor touches the F3
     // one-way edge above.
     @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
     private readonly salesDocumentRules: ISalesDocumentRulesService,
+    // #3941: the OpenLinker-wide gift form, the lowest of the three levels.
+    @Inject(SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN)
+    private readonly salesDocumentSettings: ISalesDocumentSettingsService,
     // Resolved lazily via `resolveFiscalRegistrationService` (review finding
     // 6) — never a constructor-typed `IFiscalRegistrationService`, which
     // would require `FiscalizationModule` and close the
@@ -363,20 +485,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private async reportBlock(
     block: SalesDocumentBlock,
     orderId: string,
+    matchedRuleId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
-      const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
-      if (existing !== null && existing.blocksIssuanceElsewhere) {
-        return { kind: 'none' };
-      }
-
-      const fiscalRegistrationService = this.resolveFiscalRegistrationService();
-      if (fiscalRegistrationService !== null) {
-        const registrations = await fiscalRegistrationService.getByOrderId(orderId);
-        if (registrations.some((record) => record.blocksFurtherRegistration)) {
-          return { kind: 'none' };
-        }
-      }
+      const documented = await this.alreadyDocumented(orderId, matchedRuleId);
+      if (documented !== null) return documented;
     } catch (error) {
       const name = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(
@@ -386,7 +499,34 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       );
       return { kind: 'indeterminate' };
     }
-    return { kind: 'blocked', block };
+    return matchedRuleId !== undefined
+      ? { kind: 'blocked', block, matchedRuleId }
+      : { kind: 'blocked', block };
+  }
+
+  /**
+   * `{ kind: 'none', alreadyDocumented: true }` when the order already carries
+   * a document that blocks another one (either kind), else null. Throws on a
+   * read failure; each caller decides what that means. `alreadyDocumented`
+   * (#3583) tells a batch run WHY nothing happened, so it records "already has
+   * a document" instead of a silent skip.
+   */
+  private async alreadyDocumented(
+    orderId: string,
+    matchedRuleId?: string,
+  ): Promise<SalesDocumentBlockOutcome | null> {
+    const documented: SalesDocumentBlockOutcome =
+      matchedRuleId !== undefined
+        ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
+        : { kind: 'none', alreadyDocumented: true };
+    const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
+    if (existing !== null && existing.blocksIssuanceElsewhere) return documented;
+    const fiscalRegistrationService = this.resolveFiscalRegistrationService();
+    if (fiscalRegistrationService !== null) {
+      const registrations = await fiscalRegistrationService.getByOrderId(orderId);
+      if (registrations.some((record) => record.blocksFurtherRegistration)) return documented;
+    }
+    return null;
   }
 
   async onOrderTransition(
@@ -394,6 +534,9 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceConnectionId: string,
     sourceEventId?: string,
     taxRateEra?: string | null,
+    buyerTaxId?: string | null,
+    bundleDocument?: BundleDocumentPresentation,
+    options?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     // D8: only ACTIVE connections receive issuance jobs. The scheduler's
     // `status: 'active'` filter already excludes disabled/error/needs_reauth
@@ -409,11 +552,19 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     );
 
     if (connections.length === 0) {
-      // NOT a block: no connection can issue a sales document at all, so there
-      // is nothing for an operator to unblock on THIS order. Reporting a
-      // reason here would badge every order on an install that simply does
-      // not do invoicing or fiscalization.
-      return { kind: 'none' };
+      // Usually NOT a block: no connection can issue a sales document at all,
+      // so there is nothing for an operator to unblock on THIS order, and
+      // reporting a reason would badge every order on an install that simply
+      // does not do invoicing or fiscalization. The one exception is a rule
+      // that still routes this order somewhere - see the method.
+      //
+      // Cost, for a profiler reader: this adds ONE rule-engine read per order
+      // transition on an install with no capable connection (four
+      // country-scoped lookups run in parallel, sized by the operator's own
+      // rule count rather than by order volume). Accepted because the rules are the only place
+      // that can say this order should still get a document, and skipping the
+      // read would bring back the silent decline ADR-041 §54 forbids.
+      return this.reportWhenNothingCanIssue(order, sourceConnectionId, sourceEventId);
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc
@@ -423,26 +574,50 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // answer `false` today would be a per-order-transition I/O cost with no
     // observable effect; wiring the real per-connection resolution is
     // deferred until a self-routing adapter actually exists to exercise it.
-    const candidates: SalesDocumentRoutingCandidate[] = connections.map((connection) => {
+    //
+    // `expandSalesDocumentRoutingCandidates` (#3195) is the flatMap: a
+    // connection configured `documentKind: 'both'` becomes TWO candidate
+    // rows (one `'invoice'`, one `'fiscal-receipt'`) sharing this
+    // `connectionId`; every other connection expands to exactly the one row
+    // this site produced before #3195, byte-identical.
+    const candidates: SalesDocumentRoutingCandidate[] = connections.flatMap((connection) => {
       const routing = readSalesDocumentRouting(connection.config);
-      return {
+      return expandSalesDocumentRoutingCandidates({
         connectionId: connection.id,
         documentKind: routing.documentKind,
-        isPrimary: routing.isPrimary,
+        // #4488: routing no longer reads `config.invoicing.isPrimary`.
+        isPrimary: false,
         enabledCapabilities: connection.enabledCapabilities,
         selfRoutesDocumentKind: false,
-      };
+      });
     });
 
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
-    const decision = await this.resolveSalesDocumentDecision(order, candidates);
+    const decision = await this.resolveSalesDocumentDecision(order, sourceConnectionId, candidates);
     if (decision === null) {
-      // Neither the rule engine nor the operator-configured resolver has
-      // anything to route with — mirrors the pre-#2173 zero-eligible-candidate
-      // short-circuit below, NOT a block, same reasoning as the
-      // zero-connections case above.
-      return { kind: 'none' };
+      // Connections that CAN issue exist - the zero-connections arm above
+      // already returned - but not one of them declares
+      // `config.salesDocument.documentKind`, so there was no candidate to
+      // route to.
+      //
+      // This used to `return { kind: 'none' }` with nothing persisted, and
+      // that silence was the defect (#3365). An order reached its destination,
+      // carried no document, and every operator surface agreed nothing was
+      // wrong: no badge, no counter, no failed job, one log line nobody reads.
+      // A Subiekt connection created through the guided wizard was in exactly
+      // this state from the moment it was created.
+      //
+      // It is a genuine block rather than a "nothing to do", by the same test
+      // the zero-connections arm passes in the opposite direction: there IS an
+      // operator action that fixes it, on this order, today - name the kind on
+      // Settings -> Sales documents.
+      return this.reportUnresolved(
+        'no-connection-declares-document-kind',
+        candidates,
+        order,
+        sourceEventId,
+      );
     }
 
     switch (decision.kind) {
@@ -471,6 +646,9 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           sourceConnectionId,
           sourceEventId,
           taxRateEra,
+          buyerTaxId,
+          bundleDocument,
+          options,
         );
     }
   }
@@ -479,31 +657,27 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * Resolve EXACTLY ONE `SalesDocumentDecision` (or `null` for "nothing to
    * route with at all") via the #2173 two-step precedence:
    *
-   *  1. Build order facts (`toSalesDocumentOrderFacts`) and, when a delivery
-   *     country could be determined, call the country-agnostic rule engine
+   *  1. Build order facts (`toSalesDocumentOrderFacts`; an order with no
+   *     delivery country reads as `'*'`, Rest of world) and call the
+   *     country-agnostic rule engine
    *     (`ISalesDocumentRulesService.resolveRouting`, #2170). ANY decision
    *     other than `unresolved`/`'no-configuration-for-country'` is returned
    *     AS-IS — a `route`, an `aggregate`, or a different `unresolved` reason
-   *     (e.g. `'threshold-currency-mismatch'`) all flow into the SAME
+   *     (e.g. `'net-priced-order'`) all flow into the SAME
    *     dispatch switch in `onOrderTransition`, which is what makes the
    *     "surface it, never silently fall back" rule automatic rather than a
    *     second thing to remember.
-   *  2. Only when the engine reports `'no-configuration-for-country'` — the
-   *     operator never touched the rule-engine UI for this order's country —
-   *     or when no order facts could be built at all (no delivery address),
-   *     fall back to the pre-#2170 `resolveSalesDocumentRouting`. That
-   *     resolver's own zero-eligible-candidate short-circuit (since #2516
-   *     inside `chooseSalesDocumentDecision`) is preserved verbatim, so an
-   *     untouched install's behaviour is byte-identical to before #2170
-   *     shipped its authoring surface.
+   *  2. When the engine reports `'no-configuration-for-country'`, the order is
+   *     held - the primary-connection fallback was retired by #4488.
    */
   private async resolveSalesDocumentDecision(
     order: Order,
+    sourceConnectionId: string,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
-    const orderFacts = toSalesDocumentOrderFacts(order);
-    const ruleDecision =
-      orderFacts === null ? null : await this.salesDocumentRules.resolveRouting(orderFacts);
+    const ruleDecision = await this.salesDocumentRules.resolveRouting(
+      toSalesDocumentOrderFacts(order, sourceConnectionId),
+    );
 
     // The precedence itself lives in `sales-documents` (#2516) because the
     // per-order sales-document projection (ADR-065) states which document an
@@ -540,19 +714,40 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     const eligible = candidates.filter((candidate) => candidate.documentKind !== null);
     const candidateIds = eligible.map((candidate) => candidate.connectionId);
 
-    this.logger.error(
-      `Auto-issue skipped: sales-document routing unresolved (reason=${reason}) — issuing nothing ` +
-        `rather than issuing on an ambiguous or unsupported pick. orderId=${order.id} ` +
-        `candidateConnectionIds=${candidateIds.join(',')} sourceEventId=${sourceEventId ?? 'n/a'}. ` +
-        `Set config.salesDocument.documentKind and config.invoicing.isPrimary appropriately.`,
-    );
+    // #3365 review: `'no-connection-declares-document-kind'` is what an install
+    // that never opted into sales-document routing looks like - #2156 does not
+    // back-fill `config.salesDocument.documentKind` - so logging it at ERROR on
+    // every order told a healthy install that something was broken, once per
+    // order, forever. It is warned ONCE (the `warnOnceIfManualWinnerDisablesInstall`
+    // shape, for the same reason), while a genuine misconfiguration such as
+    // `'ambiguous-connection-no-primary'` keeps its per-order error.
+    if (SalesDocumentUncountedUnresolvedReasonValues.includes(reason)) {
+      if (!this.unconfiguredRoutingWarned) {
+        this.unconfiguredRoutingWarned = true;
+        this.logger.warn(
+          `Auto-issue is not running: no connection declares config.salesDocument.documentKind, ` +
+            `so there is nothing to route to (${candidates.length} capable connection(s)). This is ` +
+            `the normal state of an install that has not configured sales documents - orders still ` +
+            `carry the per-order reason, and this is logged once rather than per order. Set the ` +
+            `document kind on Settings -> Sales documents to turn issuing on.`,
+        );
+      }
+    } else {
+      this.logger.error(
+        `Auto-issue skipped: sales-document routing unresolved (reason=${reason}) — issuing nothing ` +
+          `rather than issuing on an ambiguous or unsupported pick. orderId=${order.id} ` +
+          `candidateConnectionIds=${candidateIds.join(',')} sourceEventId=${sourceEventId ?? 'n/a'}. ` +
+          `Configure a rule or a country default on Settings -> Sales documents.`,
+      );
+    }
 
     // PII-free detail: a count and the neutral routing reason only. It reaches
     // an operator screen verbatim, so it must never carry buyer data.
-    const detail = this.describeUnresolvedDetail(reason, eligible);
+    const detail = this.describeUnresolvedDetail(reason, eligible, candidates);
+    const params = this.describeUnresolvedParams(reason, eligible, candidates);
 
     return this.reportBlock(
-      { reason: 'unresolved-routing', unresolvedReason: reason, detail },
+      { reason: 'unresolved-routing', unresolvedReason: reason, detail, params },
       order.id,
     );
   }
@@ -574,14 +769,54 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private describeUnresolvedDetail(
     reason: SalesDocumentUnresolvedReason,
     eligible: readonly SalesDocumentRoutingCandidate[],
+    candidates: readonly SalesDocumentRoutingCandidate[],
   ): string {
+    if (reason === 'no-connection-declares-document-kind') {
+      // `eligible` is empty by construction here, so the count that means
+      // anything to an operator is the pool they can go and fix.
+      const noun = candidates.length === 1 ? 'connection' : 'connections';
+      return `${candidates.length} capable ${noun}, none declaring a document kind`;
+    }
     if (reason === 'ambiguous-connection-no-primary') {
-      const primaryCount = eligible.filter((candidate) => candidate.isPrimary).length;
-      const qualifier = primaryCount === 0 ? 'none marked primary' : 'more than one marked primary';
+      // #4488: only the engine produces this now - one country default per
+      // kind and no rule to choose between them. `isPrimary` is not read.
       const noun = this.describeEligiblePoolNoun(eligible);
-      return `${eligible.length} ${noun}, ${qualifier}`;
+      return `${eligible.length} ${noun}, an invoice and a receipt default with no rule to choose`;
     }
     return `${eligible.length} sales-document candidates, reason=${reason}`;
+  }
+
+  /**
+   * The values {@link describeUnresolvedDetail} states, for the frontend to
+   * phrase in the operator's language (#3866). Same counts, same pool.
+   */
+  private describeUnresolvedParams(
+    reason: SalesDocumentUnresolvedReason,
+    eligible: readonly SalesDocumentRoutingCandidate[],
+    candidates: readonly SalesDocumentRoutingCandidate[],
+  ): SalesDocumentBlockParams {
+    if (reason === 'no-connection-declares-document-kind') {
+      return { candidateCount: candidates.length };
+    }
+    if (reason === 'ambiguous-connection-no-primary') {
+      return {
+        eligibleCount: eligible.length,
+        poolKind: this.describeEligiblePoolKind(eligible),
+      };
+    }
+    return { eligibleCount: eligible.length };
+  }
+
+  /** {@link describeEligiblePoolNoun} as a code. */
+  private describeEligiblePoolKind(
+    eligible: readonly SalesDocumentRoutingCandidate[],
+  ): SalesDocumentPoolKind {
+    const kinds = new Set(eligible.map((candidate) => candidate.documentKind));
+    if (kinds.size === 1) {
+      const [kind] = kinds;
+      if (kind === 'invoice' || kind === 'fiscal-receipt') return kind;
+    }
+    return 'mixed';
   }
 
   /**
@@ -602,8 +837,146 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   }
 
   /**
-   * Dispatch a resolved `route` decision: validate the resolved connection
-   * still exists in the candidate list, then branch on `documentKind`.
+   * The zero-candidate exit. An install with no active connection able to issue
+   * gets `none`, exactly as before - unless the rule engine still routes this
+   * order to a connection. That happens when the operator disabled (or
+   * removed, or stripped the capability from) the only connection their rules
+   * name: the rules still say these orders get a document, and none ever will,
+   * which is the silent decline ADR-041 §54 forbids. Only a `route` answer
+   * counts here; every other answer keeps the old `none`, because with nothing
+   * able to issue there is no other routing outcome an operator could act on.
+   *
+   * Costs one rule-engine read per transition on such an install.
+   */
+  private async reportWhenNothingCanIssue(
+    order: Order,
+    sourceConnectionId: string,
+    sourceEventId?: string,
+  ): Promise<SalesDocumentBlockOutcome> {
+    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
+
+    let ruleDecision: SalesDocumentDecision;
+    try {
+      ruleDecision = await this.salesDocumentRules.resolveRouting(orderFacts);
+    } catch (error) {
+      // Leave any persisted reason alone: a failed read cannot tell us the
+      // rule that produced it has gone, so clearing it would be a guess.
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(
+        `Could not read sales-document rules while no connection can issue; leaving the ` +
+          `persisted reason untouched: error=${name} orderId=${order.id}`,
+      );
+      return { kind: 'indeterminate' };
+    }
+
+    if (ruleDecision.kind !== 'route') {
+      return { kind: 'none' };
+    }
+    return this.reportRoutedConnectionUnavailable(ruleDecision, order, sourceEventId);
+  }
+
+  /**
+   * Report `'routed-connection-unavailable'`: routing named a connection that
+   * cannot issue the decided kind. `candidate` is the connection when it is
+   * active and capable of SOME sales document but not this one; when it is
+   * absent from the active candidates altogether it is read back so the detail
+   * can say why (disabled, gone, missing the capability).
+   *
+   * The block itself does not depend on that read: the connection is already
+   * known not to be able to issue, so a failed read only makes the detail
+   * vaguer. The detail carries ids and connection state only - it reaches an
+   * operator screen verbatim.
+   */
+  private async reportRoutedConnectionUnavailable(
+    decision: Extract<SalesDocumentDecision, { kind: 'route' }>,
+    order: Order,
+    sourceEventId?: string,
+    candidate?: Connection,
+  ): Promise<SalesDocumentBlockOutcome> {
+    const described = await this.describeRoutedConnectionState(decision, candidate);
+    const state = described.phrase;
+    const router =
+      decision.ruleId !== undefined ? `Rule ${decision.ruleId} routes` : 'Routing sends';
+    const detail =
+      `${router} this order's ${describeDocumentNoun(decision.documentKind)} to connection ` +
+      `${decision.connectionId}, which ${state}`;
+    const params: SalesDocumentBlockParams = {
+      connectionId: decision.connectionId,
+      connectionState: described.code,
+      ...(decision.ruleId !== undefined ? { ruleId: decision.ruleId } : {}),
+      ...(decision.documentKind !== null ? { documentKind: decision.documentKind } : {}),
+      ...(described.missingCapabilities ? { missingCapabilities: described.missingCapabilities } : {}),
+    };
+
+    this.logger.error(
+      `Auto-issue skipped: sales-document routing names connection ${decision.connectionId}, ` +
+        `which ${state}; issuing nothing. Enable it or point the rule at another connection. ` +
+        `orderId=${order.id} ruleId=${decision.ruleId ?? 'n/a'} ` +
+        `sourceEventId=${sourceEventId ?? 'n/a'}`,
+    );
+
+    return this.reportBlock(
+      {
+        reason: 'unresolved-routing',
+        unresolvedReason: 'routed-connection-unavailable',
+        detail,
+        params,
+      },
+      order.id,
+      decision.ruleId,
+    );
+  }
+
+  /**
+   * Why the routed connection cannot issue: a code, and the English phrase
+   * (to follow "which") that `detail` and the log carry.
+   */
+  private async describeRoutedConnectionState(
+    decision: Extract<SalesDocumentDecision, { kind: 'route' }>,
+    candidate?: Connection,
+  ): Promise<RoutedConnectionStateDescription> {
+    let connection: Connection | undefined = candidate;
+    if (connection === undefined) {
+      try {
+        connection = await this.connectionPort.get(decision.connectionId);
+      } catch (error) {
+        if (error instanceof ConnectionNotFoundException) {
+          return { code: 'not-found', phrase: 'no longer exists' };
+        }
+        return { code: 'unreadable', phrase: 'is not an active connection that can issue it' };
+      }
+    }
+
+    if (connection.status !== 'active') {
+      return {
+        code: CONNECTION_STATE_CODE[connection.status],
+        phrase: CONNECTION_STATE_PHRASE[connection.status],
+      };
+    }
+    const missing = missingRequiredCapability(connection, decision.documentKind);
+    if (missing !== null) {
+      return {
+        code: 'missing-capability',
+        phrase: `does not have ${missing.join(' or ')} enabled`,
+        missingCapabilities: missing,
+      };
+    }
+    // Active and capable on a re-read, yet absent from the list read moments
+    // earlier: the connection changed in between. The block is still the truth
+    // for this evaluation, and the next transition re-decides.
+    return { code: 'changed', phrase: 'was not available when this order was checked' };
+  }
+
+  /**
+   * Dispatch a resolved `route` decision: confirm the routed connection can
+   * issue the decided kind right now, then branch on `documentKind`.
+   *
+   * The confirmation is not defensive. The fallback resolver only ever picks
+   * from `connections`, but since #2173 the rule engine is consulted first, and
+   * a rule's (or a country default's) `connectionId` is a persisted value. It
+   * was checked against the connection when the rule was saved and is never
+   * re-checked, so a connection disabled, removed or stripped of a capability
+   * after that keeps receiving orders here.
    */
   private async dispatchRoute(
     decision: Extract<SalesDocumentDecision, { kind: 'route' }>,
@@ -613,21 +986,16 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceConnectionId: string,
     sourceEventId?: string,
     taxRateEra?: string | null,
+    buyerTaxId?: string | null,
+    bundleDocument?: BundleDocumentPresentation,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     const connection = connections.find((candidate) => candidate.id === decision.connectionId);
-    if (connection === undefined) {
-      // Unreachable: `decision.connectionId` is always an id this method just
-      // read out of `connections`. Logged rather than returned silently
-      // because this method's whole contract is "at most one job, and never
-      // quietly none" — a silent return here would be indistinguishable from
-      // a legitimate skip while actually being a defect.
-      this.logger.error(
-        `Auto-issue skipped: selected connection ${decision.connectionId} vanished from the ` +
-          `candidate list it was chosen from. orderId=${order.id} sourceEventId=${sourceEventId ?? 'n/a'}`,
-      );
-      // NOT a block, and NOT a clear either: this is a defect, so neither naming a
-      // reason the operator cannot act on nor erasing one they can is right.
-      return { kind: 'indeterminate' };
+    if (
+      connection === undefined ||
+      missingRequiredCapability(connection, decision.documentKind) !== null
+    ) {
+      return this.reportRoutedConnectionUnavailable(decision, order, sourceEventId, connection);
     }
 
     if (decision.documentKind === null) {
@@ -653,6 +1021,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         sourceConnectionId,
         sourceEventId,
         taxRateEra,
+        decision.ruleId,
+        buyerTaxId,
+        bundleDocument,
+        issueOptions,
       );
     }
     if (decision.documentKind === 'fiscal-receipt') {
@@ -663,6 +1035,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         sourceConnectionId,
         sourceEventId,
         taxRateEra,
+        decision.ruleId,
+        buyerTaxId,
+        bundleDocument,
+        issueOptions,
       );
     }
 
@@ -682,8 +1058,13 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         reason: 'unresolved-routing',
         unresolvedReason: 'unsupported-document-kind-on-connection',
         detail: `connection ${connection.id} resolved to unrecognized kind '${decision.documentKind}'`,
+        params: {
+          connectionId: connection.id,
+          ...(decision.documentKind !== null ? { documentKind: decision.documentKind } : {}),
+        },
       },
       order.id,
+      decision.ruleId,
     );
   }
 
@@ -700,8 +1081,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceConnectionId: string,
     sourceEventId?: string,
     taxRateEra?: string | null,
+    matchedRuleId?: string,
+    buyerTaxId?: string | null,
+    bundleDocument?: BundleDocumentPresentation,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
-    const supported = await this.connectionSupportsInvoiceDocumentType(connection.id);
+    const { supported, acceptsZeroValueLine } = await this.connectionSupportsInvoiceDocumentType(
+      connection.id,
+    );
     if (!supported) {
       this.logger.error(
         `Auto-issue skipped: connection ${connection.id} is routed for 'invoice' but its adapter ` +
@@ -713,8 +1100,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           reason: 'unresolved-routing',
           unresolvedReason: 'unsupported-document-kind-on-connection',
           detail: `connection ${connection.id} does not list 'invoice' in getSupportedDocumentTypes()`,
+          params: { connectionId: connection.id, documentKind: 'invoice' },
         },
         order.id,
+        matchedRuleId,
       );
     }
 
@@ -723,8 +1112,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // swallows too, but defense in depth here keeps an invoicing fault from
     // surfacing as an order-ingestion failure).
     try {
-      const triggerModel = parseTriggerModel(connection.config.invoicing?.triggerModel);
-      this.warnOnceIfManualWinnerDisablesInstall(triggerModel, connection.id, eligibleCount);
+      // #3582: the model for THIS kind, falling back to the legacy key.
+      const triggerModel = resolveTriggerModelForKind(connection.config, 'invoice').model;
+      this.warnOnceIfManualWinnerDisablesInstall(
+        triggerModel,
+        connection.id,
+        eligibleCount,
+        'invoice',
+      );
 
       // #2248 (ADR-063 § 6): a line with no tax rate is checked BEFORE the
       // trigger-model gate, and deliberately so. On a `manual` connection both
@@ -745,41 +1140,75 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // passed an items-only scan, enqueued, composed a blank-rate shipping line
       // and then threw on every attempt with no reason persisted anywhere - the
       // silent decline ADR-041 §54 forbids.
+      // The source connection is loaded BEFORE the gate (#3905): its
+      // `deliveryOnDocuments` decides whether the shipping needs a rate split
+      // at all, and the gate must ask the question the composer will.
+      const sourceConnection = await this.loadSourceConnection(sourceConnectionId);
+      const deliveryLine = this.resolveDeliveryLineFor(order, sourceConnection, connection);
       if (isTaxRateEnforced(taxRateEra)) {
+        // GROSS inputs, the same ones both mappers split by (#3905). The gate
+        // used to weigh by net `price` and `totals.shipping`, so on a
+        // net-priced source it judged a split the issued document did not hold.
+        const splitInputs = shippingSplitInputs(order);
         const missingRate = findOrderTaxRateGap(
-          order.items.map((item) => ({
+          order.items.map((item, index) => ({
             productId: item.productId,
             taxRate: item.taxRate,
-            gross: item.price * item.quantity,
+            gross: splitInputs.lines[index].gross,
           })),
-          order.totals.shipping,
+          splitInputs.shipping,
+          {
+            minorUnitExponent: splitInputs.exponent,
+            skipShippingSplit: deliveryLine.rate !== 'goods',
+            sourceShippingTaxRate: order.totals.shippingTaxRate,
+          },
         );
         if (missingRate) {
           return await this.reportBlock(
             {
               reason: 'missing-tax-rate',
               detail: describeMissingTaxRate(missingRate),
+              params: missingTaxRateParams(missingRate),
             },
             order.id,
+            matchedRuleId,
           );
         }
       }
 
-      const gate = this.evaluateGate(order, triggerModel, connection.id);
+      const gate = this.evaluateGate(
+        order,
+        triggerModel,
+        connection.id,
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'invoice'),
+        issueOptions?.explicit === true,
+      );
       if (gate.kind === 'waiting') {
-        return { kind: 'none' };
+        return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
       }
       if (gate.kind === 'blocked') {
-        return await this.reportBlock({ reason: gate.reason }, order.id);
+        return await this.reportBlock(
+          this.blockFromGate(gate.reason, connection.id, 'invoice'),
+          order.id,
+          matchedRuleId,
+        );
+      }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
       }
 
       // F4: compose the deterministic key ONCE and thread it into BOTH the
       // job-row idempotencyKey AND payload.idempotencyKey.
-      const idempotencyKey = `invoice:${connection.id}:${order.id}`;
+      const idempotencyKey = invoiceIdempotencyKey(connection.id, order.id);
       // #1694: resolve the source connection's neutral platformType for the
       // per-source numbering axis. Best-effort — a lookup failure leaves it
       // absent (routing falls back past the source axis), never aborting issuance.
-      const sourcePlatformType = await this.resolveSourcePlatformType(sourceConnectionId);
+      const sourcePlatformType = this.platformTypeOf(sourceConnection);
       const payload = this.composeInvoicePayload(
         order,
         connection.id,
@@ -790,6 +1219,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         this.readShippingLineName(connection),
         sourcePlatformType,
         taxRateEra,
+        buyerTaxId,
+        deliveryLine,
+        await this.resolveGiftDocumentSettings(sourceConnection?.config),
+        acceptsZeroValueLine,
+        bundleDocument,
       );
 
       await this.syncJobs.schedule({
@@ -802,23 +1236,42 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       });
       // Enqueued: report NO block, which is what clears a previously persisted
       // reason once the operator has fixed the configuration. This is the
-      // level-triggered half of the clear-on-success rule.
-      return { kind: 'none' };
+      // level-triggered half of the clear-on-success rule. `matchedRuleId`
+      // (#3186) rides along here too, level-triggered exactly like the block
+      // reason: it is what lets "Why this kind?" name the rule that decided
+      // this order's document, once one issues.
+      return withEnqueued(matchedRuleId, {
+        connectionId: connection.id,
+        documentKind: 'invoice',
+        idempotencyKey,
+      });
     } catch (error) {
       this.logIssuanceFailure(error, connection.id, order.id, sourceEventId);
-      if (error instanceof BatchedTriggerNotImplementedError) {
-        // The one error that IS an operator-visible block rather than a fault:
-        // OpenLinker cannot group this order into a batch yet, and no retry will
-        // change that until the feature ships or the operator picks another model.
+      if (error instanceof BundleSplitUnknownError) {
         return await this.reportBlock(
-          { reason: BLOCK_REASON_BY_TRIGGER_MODEL.batched },
+          { reason: 'bundle-split-unknown', detail: describeLineTotalMismatch(error) },
           order.id,
+          matchedRuleId,
         );
       }
-      // Anything else is `indeterminate`, NOT a clear (#2100 review). Three of the
+      if (error instanceof InvalidInvoiceLineError) {
+        // #3365 - the order's own lines do not sum to its own total, so no
+        // document could state an amount without contradicting itself. This is
+        // a fact about the order's numbers and will throw identically on every
+        // future transition, so it earns a persisted, visible reason instead of
+        // the silence below. Note this does not weaken the `indeterminate`
+        // argument in the next comment: that one defends against CLEARING a
+        // true reason, and this SETS one.
+        return await this.reportBlock(
+          { reason: 'line-total-mismatch', detail: describeLineTotalMismatch(error) },
+          order.id,
+          matchedRuleId,
+        );
+      }
+      // Anything else is `indeterminate`, NOT a clear (#2100 review). Two of the
       // four errors this class allow-lists as deterministic and PII-clean
-      // (`InvalidBuyerProfileError`, `InvalidInvoiceLineError`,
-      // `UnsupportedPriceTreatmentError`) come out of command composition here and
+      // (`InvalidBuyerProfileError`, `UnsupportedPriceTreatmentError`) come out
+      // of command composition here and
       // will throw identically on every future transition. Clearing on them would
       // erase a true reason — say, the ambiguity the operator has just fixed — and
       // replace it with nothing at all: no invoice, no badge, no count, and no
@@ -847,13 +1300,21 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceConnectionId: string,
     sourceEventId?: string,
     taxRateEra?: string | null,
+    matchedRuleId?: string,
+    buyerTaxId?: string | null,
+    bundleDocument?: BundleDocumentPresentation,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
-      // Reused verbatim from `config.invoicing.triggerModel` — see the
-      // file-level docstring point 4 for why this is deliberate, not an
-      // oversight.
-      const triggerModel = parseTriggerModel(connection.config.invoicing?.triggerModel);
-      this.warnOnceIfManualWinnerDisablesInstall(triggerModel, connection.id, eligibleCount);
+      // #3582: the receipt's own model, so a connection may batch invoices and
+      // still register receipts at once - see file-level docstring point 4.
+      const triggerModel = resolveTriggerModelForKind(connection.config, 'fiscal-receipt').model;
+      this.warnOnceIfManualWinnerDisablesInstall(
+        triggerModel,
+        connection.id,
+        eligibleCount,
+        'fiscal-receipt',
+      );
 
       // The same tax-rate gate `dispatchInvoice` runs, in the same position
       // (#2252). A receipt is not an invoice, but the reason an operator needs
@@ -862,32 +1323,66 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // could only fail, and persisted no reason for it, which is the silent
       // decline ADR-041 §54 forbids. The persisted reason columns are
       // document-kind-agnostic, so nothing else has to change to render it.
+      // The source connection is loaded BEFORE the gate (#3905): its
+      // `deliveryOnDocuments` decides whether the shipping needs a rate split
+      // at all, and the gate must ask the question the composer will.
+      const sourceConnection = await this.loadSourceConnection(sourceConnectionId);
+      const deliveryLine = this.resolveDeliveryLineFor(order, sourceConnection, connection);
       if (isTaxRateEnforced(taxRateEra)) {
+        // GROSS inputs, the same ones both mappers split by (#3905). The gate
+        // used to weigh by net `price` and `totals.shipping`, so on a
+        // net-priced source it judged a split the issued document did not hold.
+        const splitInputs = shippingSplitInputs(order);
         const missingRate = findOrderTaxRateGap(
-          order.items.map((item) => ({
+          order.items.map((item, index) => ({
             productId: item.productId,
             taxRate: item.taxRate,
-            gross: item.price * item.quantity,
+            gross: splitInputs.lines[index].gross,
           })),
-          order.totals.shipping,
+          splitInputs.shipping,
+          {
+            minorUnitExponent: splitInputs.exponent,
+            skipShippingSplit: deliveryLine.rate !== 'goods',
+            sourceShippingTaxRate: order.totals.shippingTaxRate,
+          },
         );
         if (missingRate) {
           return await this.reportBlock(
             {
               reason: 'missing-tax-rate',
               detail: describeMissingTaxRate(missingRate),
+              params: missingTaxRateParams(missingRate),
             },
             order.id,
+            matchedRuleId,
           );
         }
       }
 
-      const gate = this.evaluateGate(order, triggerModel, connection.id);
+      const gate = this.evaluateGate(
+        order,
+        triggerModel,
+        connection.id,
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'fiscal-receipt'),
+        issueOptions?.explicit === true,
+      );
       if (gate.kind === 'waiting') {
-        return { kind: 'none' };
+        return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
       }
       if (gate.kind === 'blocked') {
-        return await this.reportBlock({ reason: gate.reason }, order.id);
+        return await this.reportBlock(
+          this.blockFromGate(gate.reason, connection.id, 'fiscal-receipt'),
+          order.id,
+          matchedRuleId,
+        );
+      }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
       }
 
       // ONE definition of the key, shared with every other caller that asks for
@@ -903,6 +1398,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         sourceConnectionId,
         sourceEventId,
         taxRateEra,
+        buyerTaxId,
+        deliveryLine,
+        await this.resolveGiftDocumentSettings(sourceConnection?.config),
+        await this.readFiscalZeroValueLineSupport(connection.id),
+        bundleDocument,
       );
 
       await this.syncJobs.schedule({
@@ -913,20 +1413,60 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         maxAttempts: AUTO_ISSUE_RETRY_BUDGET,
         runAfter: new Date(),
       });
-      return { kind: 'none' };
+      // Same level-triggered `matchedRuleId` (#3186) as `dispatchInvoice`.
+      return withEnqueued(matchedRuleId, {
+        connectionId: connection.id,
+        documentKind: 'fiscal-receipt',
+        idempotencyKey,
+      });
     } catch (error) {
       this.logIssuanceFailure(error, connection.id, order.id, sourceEventId);
-      if (error instanceof BatchedTriggerNotImplementedError) {
+      if (error instanceof BundleSplitUnknownError) {
         return await this.reportBlock(
-          { reason: BLOCK_REASON_BY_TRIGGER_MODEL.batched },
+          { reason: 'bundle-split-unknown', detail: describeLineTotalMismatch(error) },
           order.id,
+          matchedRuleId,
         );
       }
-      // Same reasoning as dispatchInvoice's catch: InvalidFiscalLineError /
-      // UnsupportedFiscalPriceTreatmentError are deterministic and will throw
-      // identically on every future transition, so clearing on them would
+      if (isFiscalLineError(error)) {
+        // #3365 - the receipt half of the same fact. A fiscal registration may
+        // not transmit lines that contradict their own total either, and the
+        // condition is equally permanent, so it earns the same persisted
+        // reason rather than the silence below.
+        return await this.reportBlock(
+          { reason: 'line-total-mismatch', detail: describeLineTotalMismatch(error) },
+          order.id,
+          matchedRuleId,
+        );
+      }
+      // Same reasoning as dispatchInvoice's catch:
+      // UnsupportedFiscalPriceTreatmentError is deterministic and will throw
+      // identically on every future transition, so clearing on it would
       // erase a true reason and replace it with nothing at all.
       return { kind: 'indeterminate' };
+    }
+  }
+
+  /**
+   * The Fiscalization adapter's zero-value line declaration (#3930), so a
+   * receipt is composed the way the manual route composes it. A resolution
+   * failure is logged and answers `undefined`; it never blocks the receipt.
+   */
+  private async readFiscalZeroValueLineSupport(connectionId: string): Promise<boolean | undefined> {
+    try {
+      return readZeroValueLineSupport(
+        await this.integrations.getCapabilityAdapter<unknown>(
+          connectionId,
+          FISCALIZATION_CAPABILITY,
+        ),
+      );
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(
+        `Could not resolve connection ${connectionId}'s Fiscalization adapter for its zero-value ` +
+          `line declaration (error=${name}); a gift is composed as if undeclared.`,
+      );
+      return undefined;
     }
   }
 
@@ -937,13 +1477,19 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * CLOSED (returns `false`) on any adapter-resolution error — a connection
    * this gate cannot even resolve is not one it should dispatch to.
    */
-  private async connectionSupportsInvoiceDocumentType(connectionId: string): Promise<boolean> {
+  private async connectionSupportsInvoiceDocumentType(
+    connectionId: string,
+  ): Promise<{ supported: boolean; acceptsZeroValueLine?: boolean }> {
     try {
       const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
         connectionId,
         INVOICING_CAPABILITY,
       );
-      return adapter.getSupportedDocumentTypes().includes('invoice');
+      // The zero-line declaration rides on the adapter already in hand (#3930).
+      return {
+        supported: adapter.getSupportedDocumentTypes().includes('invoice'),
+        acceptsZeroValueLine: readZeroValueLineSupport(adapter),
+      };
     } catch (error) {
       const name = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(
@@ -951,7 +1497,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           `support (error=${name}); skipping this issuance rather than risk dispatching to an ` +
           `unresolvable adapter.`,
       );
-      return false;
+      return { supported: false };
     }
   }
 
@@ -969,20 +1515,24 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     triggerModel: InvoiceTriggerModel,
     connectionId: string,
     eligibleCount: number,
+    documentKind: SalesDocumentKind,
   ): void {
     if (triggerModel !== 'manual' || eligibleCount < 2) {
       return;
     }
-    if (this.manualWinnerWarned.has(connectionId)) {
+    // Keyed per kind (#3582): a 'both' connection may be manual for one kind only.
+    const warnKey = `${connectionId}:${documentKind}`;
+    if (this.manualWinnerWarned.has(warnKey)) {
       return;
     }
-    this.manualWinnerWarned.add(connectionId);
+    this.manualWinnerWarned.add(warnKey);
     this.logger.warn(
-      `Winning sales-document connection ${connectionId} has triggerModel=manual, so NO ` +
-        `connection auto-issues on this install (${eligibleCount} candidates). Routing resolves ` +
+      `Winning sales-document connection ${connectionId} has triggerModel=manual for ` +
+        `'${documentKind}', so NO connection auto-issues that kind on this install ` +
+        `(${eligibleCount} candidates). Routing resolves ` +
         `the winner before the trigger model is read — a sibling candidate set to auto-on-paid is ` +
-        `deliberately not consulted. Set the primary on the connection that should auto-issue, or ` +
-        `leave this one the winner if manual issuing is intended.`,
+        `deliberately not consulted. Point the rule or default at the connection that should ` +
+        `auto-issue, or leave this one the winner if manual issuing is intended.`,
     );
   }
 
@@ -1013,9 +1563,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * Decide whether the trigger model qualifies for THIS transition
    * (level-evaluated, D3), separating "not yet" from "not without a human"
    * (#2100): `auto-on-paid` / `auto-on-shipped` `proceed` when their condition
-   * holds and `waiting` otherwise; `manual` is `blocked`; `batched` throws
-   * `BatchedTriggerNotImplementedError`, which the caller's PII-safe catch maps to
-   * a `trigger-model-batched` block. For `auto-on-shipped` on a non-shipped order
+   * holds and `waiting` otherwise; `manual` is `blocked`; `batched` (#3583)
+   * waits until paid, then is `blocked` as `trigger-model-batched` (the order is
+   * queued for its connection's next run) unless this call IS that run, where it
+   * proceeds. For `auto-on-shipped` on a non-shipped order
    * it emits the F7/D6 one-time viability warning (keyed by `connectionId`) so a
    * source that never surfaces `'shipped'` is operator-diagnosable. Reused
    * verbatim for BOTH document kinds (#2156) — the trigger-model vocabulary is
@@ -1025,14 +1576,45 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     order: Order,
     triggerModel: InvoiceTriggerModel,
     connectionId: string,
+    inBatchRun = false,
+    explicit = false,
   ): TriggerGateOutcome {
+    // #4472: an automation step is the instruction to issue now, whatever the trigger model says.
+    if (explicit) return { kind: 'proceed' };
     switch (triggerModel) {
-      case 'auto-on-paid':
+      case 'auto-on-paid': {
         // D3 level-evaluated: qualifies iff the order is currently paid. An unpaid
         // order is `waiting`, never `blocked` — the next transition re-evaluates it.
-        return order.paymentStatus === PAYMENT_STATUS.Paid
-          ? { kind: 'proceed' }
-          : { kind: 'waiting' };
+        if (order.paymentStatus === PAYMENT_STATUS.Paid) {
+          return { kind: 'proceed' };
+        }
+        // An order whose source reports NO payment status at all is a different
+        // fact from one reporting it unpaid, and the difference is invisible
+        // without this (#3365 audit). A connection whose source never populates
+        // the field waits for ever: no document, no warehouse release, no stock
+        // movement, and nothing written anywhere - because `waiting` is
+        // legitimately not a block, so no reason is persisted and no badge
+        // renders.
+        //
+        // That is exactly the shape a shop source was in before it learnt to
+        // report `paid`, and it survives for any source whose vocabulary an
+        // adapter does not know: a WooCommerce store running a custom
+        // order-status plugin, or a PrestaShop state id the shop does not have.
+        //
+        // Warned ONCE per connection, mirroring the `auto-on-shipped` viability
+        // warning twelve lines below, so the silence is diagnosable without
+        // per-poll spam. PII-clean: connection id and the absence itself.
+        if (order.paymentStatus === undefined && !this.paidViabilityWarned.has(connectionId)) {
+          this.paidViabilityWarned.add(connectionId);
+          this.logger.warn(
+            `auto-on-paid connection has seen an order whose source reports NO payment status: ` +
+              `connectionId=${connectionId}. If this source never populates it, the connection ` +
+              `will never auto-issue - and because an unpaid order is 'waiting' rather than ` +
+              `blocked, nothing else will say so.`,
+          );
+        }
+        return { kind: 'waiting' };
+      }
       case 'auto-on-shipped':
         // D6: honored only where the source surfaces 'shipped' inbound.
         if (order.status === 'shipped') {
@@ -1062,13 +1644,36 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         // "Issue invoice" affordance rather than in place of it).
         return { kind: 'blocked', reason: BLOCK_REASON_BY_TRIGGER_MODEL.manual };
       case 'batched':
-        // Deferred to a future issue — rejected cleanly, never silently ignored.
-        // Still thrown rather than returned so the existing PII-safe catch keeps
-        // logging it; the catch maps it to `trigger-model-batched`.
-        throw new BatchedTriggerNotImplementedError(
-          `Batched trigger model is not implemented (order ${order.id})`,
-        );
+        // #3583. Batching changes WHEN a document is issued, never whether the
+        // order qualifies: it qualifies when paid, exactly as `auto-on-paid`
+        // (M15 note 11), so an unpaid order is only `waiting` and is never queued.
+        if (order.paymentStatus !== PAYMENT_STATUS.Paid) {
+          return { kind: 'waiting' };
+        }
+        // Inside this connection's own run the order goes out through the SAME
+        // enqueue and the SAME idempotency key as an auto-issued one. Anywhere
+        // else it is queued: a `blocked` carrying the batched reason, which the
+        // attention count deliberately leaves out and which the caller persists
+        // with its target so the run can find it.
+        return inBatchRun
+          ? { kind: 'proceed' }
+          : { kind: 'blocked', reason: BLOCK_REASON_BY_TRIGGER_MODEL.batched };
     }
+  }
+
+  /**
+   * The block to report for a trigger-model gate outcome. A batched block names
+   * the connection and kind it is queued for (#3583); the other reasons stay as
+   * they were, so nothing new is persisted for them.
+   */
+  private blockFromGate(
+    reason: SalesDocumentGateBlockReason,
+    connectionId: string,
+    documentKind: SalesDocumentKind,
+  ): SalesDocumentBlock {
+    return reason === BLOCK_REASON_BY_TRIGGER_MODEL.batched
+      ? { reason, connectionId, documentKind }
+      : { reason };
   }
 
   /**
@@ -1087,6 +1692,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     shippingLineName?: string,
     sourcePlatformType?: string,
     taxRateEra?: string | null,
+    buyerTaxId?: string | null,
+    deliveryLine?: ResolvedDeliveryLine,
+    giftSettings?: GiftDocumentSettings,
+    acceptsZeroValueLine?: boolean,
+    bundleDocument?: BundleDocumentPresentation,
   ): InvoicingIssuePayloadV1 {
     // The mapper owns the neutral Order->command rules and may surface
     // InvalidBuyerProfileError / UnsupportedPriceTreatmentError (both PII-clean).
@@ -1096,12 +1706,38 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // `payload.lines` verbatim, so the label MUST be baked here, where the
     // Connection is in hand; a blank/absent value defers to the mapper's neutral
     // `SHIPPING_LINE_NAME` default.
+    // #3224, ADR-073 decision 1 - the invoice half of what #3187 did for the
+    // receipt. The persisted three-state column decodes to a real number, to a
+    // positively-asserted "has none" (`null`), or to "not asserted"
+    // (`undefined`); only the first is a tax id to send, and the other two both
+    // mean the same thing to the mapper, which reads `null`/absent as B2C.
+    //
+    // The identifier is handed over UNTAGGED. `order_records.buyerTaxId` stores
+    // a bare number, and minting a `scheme` here would make core name a
+    // country's identifier system - the one thing ADR-073 decision 1 forbids,
+    // and its Alternatives section rejects a per-connection default by name.
+    // Whichever adapter issues the document tags it for its own market.
+    const decodedBuyerTaxId = decodeBuyerTaxIdColumn(buyerTaxId);
+    // Trimmed, and stamped only when something survives. `decodeBuyerTaxIdColumn`
+    // maps an EMPTY column to `null`, but a whitespace-only one decodes to the
+    // blank string itself - so without this an adapter would receive
+    // `{ value: '   ' }` and, because an untagged identifier is read as domestic
+    // (#3224), file a blank tax number on a real document. `encodeBuyerTaxIdColumn`
+    // makes that column unreachable through the ordinary write path; core still
+    // does not hand a downstream adapter a value it has not confirmed.
+    const buyerTaxNumber =
+      typeof decodedBuyerTaxId === 'string' ? decodedBuyerTaxId.trim() : '';
     const command = toIssueInvoiceCommand({
       order,
       connectionId: invoicingConnectionId,
       idempotencyKey,
       shippingLineName,
+      deliveryLine,
+      ...giftSettings,
+      acceptsZeroValueLine,
+      bundleDocument,
       taxRateEra,
+      buyerTaxId: buyerTaxNumber.length > 0 ? { value: buyerTaxNumber } : null,
     });
 
     // #12: flatten the BuyerProfile class into the PLAIN, jsonb-safe field-set.
@@ -1118,9 +1754,19 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         address: command.buyer.address,
         type: command.buyer.type,
         email: command.buyer.email,
+        ...(command.buyer.isPublicSectorEntity !== undefined
+          ? { isPublicSectorEntity: command.buyer.isPublicSectorEntity }
+          : {}),
+        ...(command.buyer.isTaxGroupMember !== undefined
+          ? { isTaxGroupMember: command.buyer.isTaxGroupMember }
+          : {}),
       },
       sourceConnectionId,
       trigger: triggerModel,
+      // #3188 - the RAW three-state column, not the decoded/trimmed number the
+      // command carries: the record freezes which of the two ABSENCES this
+      // order is in, and trimming has already collapsed them above.
+      buyerTaxIdAssertion: buyerTaxId ?? null,
     };
 
     if (command.documentType !== undefined) {
@@ -1130,6 +1776,9 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // date and the auto-issued document loses its P_6 counterpart.
     if (command.saleDate !== undefined) {
       payload.saleDate = command.saleDate;
+    }
+    if (command.saleInstant !== undefined) {
+      payload.saleInstant = command.saleInstant.toISOString();
     }
     if (sourceEventId !== undefined) {
       payload.sourceEventId = sourceEventId;
@@ -1177,6 +1826,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceConnectionId: string,
     sourceEventId?: string,
     taxRateEra?: string | null,
+    buyerTaxId?: string | null,
+    deliveryLine?: ResolvedDeliveryLine,
+    giftSettings?: GiftDocumentSettings,
+    acceptsZeroValueLine?: boolean,
+    bundleDocument?: BundleDocumentPresentation,
   ): FiscalizationRegisterPayloadV1 {
     // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- lazy require needed to break a CommonJS barrel-load cycle with `@openlinker/core/fiscalization` (see the doc comment above)
     const fiscalization = require('@openlinker/core/fiscalization') as {
@@ -1189,7 +1843,15 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       connectionId: connection.id,
       idempotencyKey,
       shippingLineName: this.readShippingLineName(connection),
+      deliveryLine,
+      ...giftSettings,
+      acceptsZeroValueLine,
+      bundleDocument,
       taxRateEra,
+      // #3187, ADR-073 decision 1 — the persisted three-state column; the
+      // mapper decodes it and stamps the command only when there is a real
+      // number to send.
+      buyerTaxId,
     });
 
     return toFiscalizationRegisterPayload(command, {
@@ -1223,25 +1885,110 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   }
 
   /**
-   * Resolve the source connection's neutral `platformType` for the per-source
-   * numbering axis (#1694). Best-effort: any lookup failure returns `undefined`
-   * (the source axis is simply not applied) rather than breaking issuance — the
-   * downstream numbering resolution degrades gracefully past a missing source.
+   * Load the order-source connection once (#1694, #3905). Best-effort: a lookup
+   * failure returns `null` and the callers degrade - no per-source numbering
+   * axis, and the delivery line falls back to the legacy name - rather than
+   * breaking issuance.
    */
-  private async resolveSourcePlatformType(
-    sourceConnectionId: string,
-  ): Promise<string | undefined> {
+  private async loadSourceConnection(sourceConnectionId: string): Promise<Connection | null> {
     try {
-      const connection = await this.connectionPort.get(sourceConnectionId);
-      const platformType = connection.platformType.trim();
-      return platformType.length > 0 ? platformType : undefined;
+      // A port that answers with nothing is the same as no connection, never a
+      // value to dereference.
+      return (await this.connectionPort.get(sourceConnectionId)) ?? null;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.debug(
-        `Source platformType lookup failed for connection ${sourceConnectionId}; ` +
-          `per-source numbering axis not applied: ${message}`,
+        `Source connection lookup failed for connection ${sourceConnectionId}; ` +
+          `per-source numbering axis and delivery settings not applied: ${message}`,
       );
-      return undefined;
+      return null;
     }
   }
+
+  /**
+   * The connection override plus the OpenLinker-wide default (#3941). A failed
+   * read of the default falls back to the code default: it must never break an
+   * issuance.
+   */
+  private async resolveGiftDocumentSettings(config: unknown): Promise<GiftDocumentSettings> {
+    try {
+      const { form, unitPrice } = await this.salesDocumentSettings.getGiftDocumentForm();
+      return readGiftDocumentSettings(config, form, unitPrice);
+    } catch (error) {
+      this.logger.warn(
+        `Gift default lookup failed; the code default form applies, which may differ from the ` +
+          `operator's saved setting: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return readGiftDocumentSettings(config, DEFAULT_GIFT_LINE_FORM);
+    }
+  }
+
+  /** The source connection's neutral `platformType` for the numbering axis (#1694). */
+  private platformTypeOf(sourceConnection: Connection | null): string | undefined {
+    const platformType = sourceConnection?.platformType.trim();
+    return platformType !== undefined && platformType.length > 0 ? platformType : undefined;
+  }
+
+  /**
+   * Resolve the delivery line for this order (#3905, ADR-082): the source
+   * connection's per-country settings, then the invoicing connection's legacy
+   * name, then the neutral default.
+   */
+  private resolveDeliveryLineFor(
+    order: Order,
+    sourceConnection: Connection | null,
+    invoicingConnection: Connection,
+  ): ResolvedDeliveryLine {
+    return resolveDeliveryLine(
+      sourceConnection !== null ? readDeliveryOnDocuments(sourceConnection.config) : null,
+      {
+        countryIso2: order.shippingAddress?.country,
+        methodId: order.shipping?.methodId,
+        legacyName: this.readShippingLineName(invoicingConnection),
+      },
+    );
+  }
+
+}
+
+/**
+ * Turn a line-vs-total refusal into the PII-FREE `detail` the operator reads
+ * beside the block badge (#3365).
+ *
+ * The message these errors carry is composed entirely from the order id, two
+ * amounts and, where the adapter reported one, the discount that explains the
+ * gap (`describeDiscountCause`) - ids, numbers and neutral vocabulary, which is
+ * exactly what `SalesDocumentBlock.detail` permits. It carries no buyer data
+ * and no provider error text; both errors are already on this class's
+ * `PII_SAFE_ERROR_NAMES` allow-list for the same reason.
+ *
+ * Truncated because `detail` reaches a badge rather than a log, and a sentence
+ * an operator cannot finish reading is not a better answer than a short one.
+ */
+function describeLineTotalMismatch(error: Error): string {
+  const message = error.message.trim();
+  return message.length > LINE_TOTAL_MISMATCH_DETAIL_MAX
+    ? `${message.slice(0, LINE_TOTAL_MISMATCH_DETAIL_MAX - 1)}\u2026`
+    : message;
+}
+
+const LINE_TOTAL_MISMATCH_DETAIL_MAX = 400;
+
+/**
+ * Recognise the fiscal twin of `InvalidInvoiceLineError` by NAME.
+ *
+ * `InvalidFiscalLineError` lives in `@openlinker/core/fiscalization`, and this
+ * service already reaches that context only through a lazy `ModuleRef` so the
+ * module graph stays acyclic (`fiscalization` imports `invoicing`, never the
+ * reverse). A top-level `import` for an `instanceof` would reverse that edge
+ * for one error class.
+ *
+ * Narrowing by name is weaker than `instanceof` and the weakness is bounded:
+ * the worst case is that a same-named error from elsewhere is reported as a
+ * line-total mismatch, which is a mislabelled block rather than a missed one -
+ * and the class is already on this file's `PII_SAFE_ERROR_NAMES` allow-list by
+ * the same name, so the two agree.
+ */
+function isFiscalLineError(error: unknown): error is Error {
+  return error instanceof Error && error.name === 'InvalidFiscalLineError';
 }

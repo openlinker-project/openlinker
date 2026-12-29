@@ -40,7 +40,14 @@ export interface AllegroCheckoutForm {
    * order-ingestion transition-gate (`priorStatus !== 'cancelled'`) already
    * suppresses a re-fire once OL's own record is cancelled.
    */
-  fulfillment?: { status?: string };
+  fulfillment?: {
+    status?: string;
+    /**
+     * Who manages the order (`CheckoutFormFulfillmentProvider.id` in the
+     * Allegro swagger): `SELLER` or `ALLEGRO` (One Fulfillment).
+     */
+    provider?: { id?: string };
+  };
   messageToSeller?: string;
   buyer: {
     id: string;
@@ -56,6 +63,11 @@ export interface AllegroCheckoutForm {
       countryCode?: string;
     };
   };
+  /**
+   * `null` while the buyer has not chosen a payment yet: Allegro sends it on a
+   * `BOUGHT` checkout form (bought, checkout form not filled in). Seen on the
+   * sandbox for checkout e01a5111 (#4454).
+   */
   payment: {
     type: string;
     provider?: string;
@@ -64,12 +76,21 @@ export interface AllegroCheckoutForm {
       amount: string;
       currency: string;
     };
-  };
+  } | null;
   lineItems: Array<{
     id: string;
     offer: {
       id: string;
       name: string;
+      /**
+       * Present only when the offer is a product set (swagger
+       * `OfferProductSetReference`). `products[].quantity` counts that product
+       * inside ONE set, while `quantity` below counts sets sold, so the units of
+       * a product per sold unit is the per-set count (#3929).
+       */
+      productSet?: {
+        products?: Array<{ id?: string; quantity?: number }>;
+      } | null;
     };
     quantity: number;
     price: {
@@ -167,6 +188,12 @@ export interface AllegroCheckoutForm {
    * invoice) checkout — never guess a value from anything else on the order.
    */
   invoice?: {
+    /**
+     * Whether the buyer asked for an invoice at checkout (#4437). The one
+     * explicit statement of that fact Allegro makes; read verbatim, never
+     * inferred from the address or the company ids.
+     */
+    required?: boolean;
     address?: {
       company?: {
         name?: string;
@@ -202,6 +229,20 @@ export interface AllegroOrderEvent {
 export interface AllegroOrderEventsResponse {
   events: AllegroOrderEvent[];
   lastEventId?: string;
+}
+
+/**
+ * Allegro order event statistics (from GET /order/event-stats, #4228).
+ * `latestEvent` is absent when the seller has no order events yet.
+ */
+export interface AllegroCheckoutFormsResponse {
+  checkoutForms?: AllegroCheckoutForm[];
+  count?: number;
+  totalCount?: number;
+}
+
+export interface AllegroOrderEventStatsResponse {
+  latestEvent?: { id: string; occurredAt: string };
 }
 
 /**
@@ -353,14 +394,23 @@ export interface AllegroProductSetEntry {
      */
     id?: string;
     name?: string;
+    /** Inline products only: the product's own category (bundle components). */
+    category?: { id: string };
     parameters?: AllegroOfferParameter[];
     images?: string[];
+    /**
+     * Read-side only: the product card's own state. Allegro sets `REMOVED`
+     * when its asynchronous processing of an inline product rejected it
+     * (E2E-11) - the offer then stays INACTIVE with an empty
+     * `validation.errors`, so this is the only trace left on the offer.
+     */
+    publication?: { status?: string };
   };
   /**
    * How many units of the catalog product one offer item contains
    * (`quantity.value`, default 1 - Allegro uses it for bundles/sets).
-   * Read-side field consumed by `getOffer` (#1482); the create path never
-   * sets it.
+   * Read by `getOffer` (#1482); written on create only for a bundle's
+   * product-set entries (#3520).
    */
   quantity?: { value?: number };
   /**
@@ -774,6 +824,19 @@ export interface AllegroProductDtoParameter {
 /**
  * Response from `POST /sale/product-offers`.
  */
+/**
+ * Body of `GET /sale/product-offers/{offerId}/operations/{operationId}` while
+ * Allegro is still processing an asynchronous create (HTTP 202). A finished
+ * operation does not answer with this shape: a failed one answers 4xx with
+ * the usual `{ errors: [...] }` envelope (observed live: 422
+ * `GtinNotExistsInGtinParameter`), a successful one redirects (303) to the
+ * offer itself.
+ */
+export interface AllegroProductOfferOperationResponse {
+  offer?: { id?: string };
+  operation?: { id?: string; status?: string; startedAt?: string };
+}
+
 export interface AllegroProductOfferCreateResponse {
   id: string;
   name?: string;
@@ -803,6 +866,12 @@ export interface AllegroResponsibleProducerEntry {
   id: string;
   name?: string;
   type?: 'PRODUCER' | 'IMPORTER' | 'AUTHORIZED_REPRESENTATIVE' | 'FULFILLMENT_SERVICE_PROVIDER';
+  /**
+   * The producer's registered details. Only `tradeName` is read: it is the
+   * legal name the seller entered, which is what a product's GPSR producer
+   * name is matched against alongside the seller's own label (`name`).
+   */
+  producerData?: { tradeName?: string };
 }
 
 export interface AllegroResponsibleProducersResponse {

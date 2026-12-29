@@ -23,8 +23,13 @@
  * (`pa_*`) attribute, otherwise it falls back to a free-text custom attribute
  * (#1835).
  *
+ * `ShopProductVisibilityWriter` (#3962) takes a product off sale by moving it
+ * to `draft` (and back to `publish`) when it is deleted at the master.
+ *
  * @module libs/integrations/woocommerce/src/infrastructure/adapters/product-publisher
  */
+import { createHash } from 'node:crypto';
+
 import { Logger } from '@openlinker/shared/logging';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import {
@@ -46,12 +51,22 @@ import {
   type ShopCategory,
   type ShopCategoryBrowser,
   type ShopProductManagerPort,
+  type ShopProductPriceUpdater,
+  type ShopProductVisibilityWriter,
+  type SetShopProductVisibilityCommand,
   type ShopProductStatusReadResult,
   type ShopProductStatusReader,
   type ShopPublicationStatus,
+  type UpdateShopProductPriceCommand,
 } from '@openlinker/core/listings';
 
 import { WOOCOMMERCE_DESCRIPTION_FORMAT } from './woocommerce-description-format';
+import { WooCommerceTaxClassResolver } from '../order-processor/woocommerce-tax-class.resolver';
+import {
+  effectiveTaxClass,
+  isStoredPriceGross,
+  toNetPrice,
+} from '../../tax/woocommerce-price-basis';
 
 import { WooCommerceHttpResponseException } from '../../http/woocommerce-http-response.exception';
 import type { IWooCommerceHttpClient } from '../../http/woocommerce-http-client.interface';
@@ -60,6 +75,7 @@ import type {
   WooCommerceAttributeTermResponse,
   WooCommerceCategoryResponse,
   WooCommercePriceCommerceFields,
+  WooCommercePriceOnlyUpdateRequest,
   WooCommerceProductAttribute,
   WooCommerceProductPublishRequest,
   WooCommerceProductResponse,
@@ -67,6 +83,7 @@ import type {
   WooCommerceProductStatusResponse,
   WooCommerceVariationPublishRequest,
   WooCommerceVariationResponse,
+  WooCommerceVisibilityOnlyUpdateRequest,
 } from './woocommerce-product-publish.types';
 
 const PRODUCTS_PATH = '/wp-json/wc/v3/products';
@@ -100,13 +117,26 @@ const WC_TERM_EXISTS_CODE = 'term_exists';
 const SEO_TITLE_META_KEYS = ['_yoast_wpseo_title', 'rank_math_title'] as const;
 const SEO_DESCRIPTION_META_KEYS = ['_yoast_wpseo_metadesc', 'rank_math_description'] as const;
 
+// WooCommerce sideloads images by `src` and re-imports (duplicates) the media on
+// every write that carries them (#1846 fix 7). So the image list OpenLinker last
+// sent is fingerprinted onto the product as post meta, and an upsert sends images
+// only when that fingerprint no longer matches - a real change goes through, an
+// unchanged re-publish creates no duplicate media. Old media stays in the library.
+const IMAGES_FINGERPRINT_META_KEY = '_openlinker_images';
+
+function imagesFingerprint(urls: readonly string[]): string {
+  return createHash('sha256').update(JSON.stringify(urls)).digest('hex');
+}
+
 export class WooCommerceProductPublisherAdapter
   implements
     ShopProductManagerPort,
     CategoryProvisioner,
     ShopCategoryBrowser,
     ShopAttributeReader,
-    ShopProductStatusReader
+    ShopProductStatusReader,
+    ShopProductPriceUpdater,
+    ShopProductVisibilityWriter
 {
   private readonly logger = new Logger(WooCommerceProductPublisherAdapter.name);
 
@@ -132,25 +162,170 @@ export class WooCommerceProductPublisherAdapter
   }
 
 
+  /** Store tax settings + class x country rates, read once per instance (ADR-077). */
+  private readonly taxClassResolver: WooCommerceTaxClassResolver;
+
   constructor(
     private readonly httpClient: IWooCommerceHttpClient,
     private readonly connection: Connection,
-  ) {}
+  ) {
+    this.taxClassResolver = new WooCommerceTaxClassResolver(httpClient);
+  }
 
   async publishProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
-    if (cmd.variantGroup) {
-      return this.publishGroupedVariant(cmd, cmd.variantGroup);
+    // `cmd.price` is gross (ADR-077); a store that enters prices without tax
+    // gets the net figure its own tax computation turns back into that gross.
+    const shopCmd = await this.toStorePriceBasis(cmd);
+    if (shopCmd.variantGroup) {
+      return this.publishGroupedVariant(shopCmd, shopCmd.variantGroup);
     }
-    return this.publishSimpleProduct(cmd);
+    return this.publishSimpleProduct(shopCmd);
+  }
+
+  /**
+   * The command with its prices in the store's own basis (ADR-077).
+   *
+   * Unchanged when the store does not tax, enters prices with tax, or the
+   * product's tax status means it is not taxed. Otherwise the regular and sale
+   * prices become net at the store's rate for the product's tax class in the
+   * store's base country. The class and status are the command's own when it
+   * sets them (they are written onto the product), else the existing product's
+   * on an upsert, else WooCommerce's defaults (standard, taxable).
+   *
+   * @throws ProductPublishRejectedException (status 0, terminal) when the store
+   *   has no single rate for that class - writing the gross figure there would
+   *   charge the buyer tax twice.
+   */
+  private async toStorePriceBasis(cmd: PublishProductCommand): Promise<PublishProductCommand> {
+    const basis = await this.taxClassResolver.readPriceBasis();
+    if (isStoredPriceGross(basis, undefined)) {
+      return cmd;
+    }
+    const platformTaxClass =
+      typeof cmd.platformParams?.['tax_class'] === 'string'
+        ? cmd.platformParams['tax_class']
+        : undefined;
+    let taxClass: string | undefined = cmd.commerce?.taxClass ?? platformTaxClass;
+    let taxStatus: string | undefined = cmd.commerce?.taxStatus;
+    const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
+    if (isUpsert && (taxClass === undefined || taxStatus === undefined)) {
+      const parentId = cmd.variantGroup?.externalParentProductId ?? undefined;
+      let current: { taxClass: string | undefined; taxStatus: string | undefined };
+      try {
+        current = await this.readTargetTaxFields(String(cmd.externalProductId), parentId);
+      } catch (err) {
+        // Same classification as the write itself: a vanished target is a
+        // `TargetNotFound`, a transient error stays retryable.
+        throw this.toPublishError(err, true, cmd.externalProductId);
+      }
+      taxClass ??= current.taxClass;
+      taxStatus ??= current.taxStatus;
+    } else if (
+      !isUpsert &&
+      (taxClass === undefined || taxStatus === undefined) &&
+      cmd.variantGroup?.externalParentProductId
+    ) {
+      // A NEW variation under an existing parent: WooCommerce defaults its
+      // class to 'parent', so it is taxed at the parent's class, not standard.
+      const parentId = String(cmd.variantGroup.externalParentProductId);
+      let parent: { taxClass: string | undefined; taxStatus: string | undefined };
+      try {
+        parent = await this.readTargetTaxFields(parentId, undefined);
+      } catch (err) {
+        throw this.toPublishError(err, true, parentId);
+      }
+      taxClass ??= effectiveTaxClass(undefined, parent.taxClass);
+      taxStatus ??= parent.taxStatus;
+    }
+    if (isStoredPriceGross(basis, taxStatus)) {
+      return cmd;
+    }
+    const rate = await this.storeRateFor(effectiveTaxClass(taxClass), basis.storeCountry);
+    const toNet = (gross: number): number => Number(toNetPrice(gross, rate));
+    return {
+      ...cmd,
+      price: { ...cmd.price, amount: toNet(cmd.price.amount) },
+      ...(cmd.commerce?.salePrice
+        ? {
+            commerce: {
+              ...cmd.commerce,
+              salePrice: { ...cmd.commerce.salePrice, amount: toNet(cmd.commerce.salePrice.amount) },
+            },
+          }
+        : {}),
+    };
+  }
+
+  /** The store's rate for a line tax class, or a terminal publish refusal. */
+  private async storeRateFor(lineTaxClass: string, storeCountry: string | null): Promise<number> {
+    const table = await this.taxClassResolver.load();
+    const rate =
+      table !== null && storeCountry !== null ? table.rateFor(lineTaxClass, storeCountry) : null;
+    if (rate === null) {
+      throw new ProductPublishRejectedException(this.connection.adapterKey ?? DEFAULT_ADAPTER_KEY, 0, [
+        {
+          code: 'TAX_RATE_UNRESOLVED',
+          message:
+            `This store enters prices without tax, and its tax class ` +
+            `'${lineTaxClass || 'standard'}' has no single rate for ` +
+            `${storeCountry ?? 'its base country (none is set)'}. OpenLinker sends the price a ` +
+            `buyer pays, so it needs that rate to write the store's net price. Set one rate for ` +
+            `the class in WooCommerce > Settings > Tax, or switch the store to prices entered ` +
+            `with tax.`,
+        },
+      ]);
+    }
+    return rate;
+  }
+
+  /**
+   * The `tax_class` / `tax_status` an existing product or variation carries,
+   * with a variation's `parent` class resolved through its parent.
+   */
+  private async readTargetTaxFields(
+    externalProductId: string,
+    externalParentProductId: string | undefined,
+  ): Promise<{ taxClass: string | undefined; taxStatus: string | undefined }> {
+    type TaxFields = { tax_class?: string; tax_status?: string };
+    const fields = { _fields: 'tax_class,tax_status' };
+    if (externalParentProductId) {
+      const variation = await this.httpClient.get<TaxFields>(
+        `${PRODUCTS_PATH}/${encodeURIComponent(externalParentProductId)}/variations/` +
+          encodeURIComponent(externalProductId),
+        fields,
+      );
+      if (variation.tax_class === undefined || variation.tax_class === 'parent') {
+        const parent = await this.httpClient.get<TaxFields>(
+          `${PRODUCTS_PATH}/${encodeURIComponent(externalParentProductId)}`,
+          fields,
+        );
+        return {
+          taxClass: effectiveTaxClass(variation.tax_class, parent.tax_class),
+          taxStatus: variation.tax_status ?? parent.tax_status,
+        };
+      }
+      return { taxClass: variation.tax_class, taxStatus: variation.tax_status };
+    }
+    const product = await this.httpClient.get<TaxFields>(
+      `${PRODUCTS_PATH}/${encodeURIComponent(externalProductId)}`,
+      fields,
+    );
+    return { taxClass: product.tax_class, taxStatus: product.tax_status };
   }
 
   /** Pre-#1836 single-variant / simple-product path — unchanged. */
   private async publishSimpleProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
     const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
-    const body = this.buildProductBody(cmd, isUpsert);
     const path = isUpsert
       ? `${PRODUCTS_PATH}/${encodeURIComponent(String(cmd.externalProductId))}`
       : PRODUCTS_PATH;
+    const images = await this.imagesToSend(
+      cmd.content?.imageUrls,
+      isUpsert,
+      path,
+      cmd.externalProductId,
+    );
+    const body = this.buildProductBody(cmd, images);
 
     this.logger.debug(
       `Publishing variant=${cmd.internalVariantId} connection=${this.connection.id} ` +
@@ -199,10 +374,16 @@ export class WooCommerceProductPublisherAdapter
     group: PublishProductVariantGroup,
   ): Promise<string> {
     const isUpsert = group.externalParentProductId != null && group.externalParentProductId !== '';
-    const body = this.buildParentVariableProductBody(cmd, group, isUpsert);
     const path = isUpsert
       ? `${PRODUCTS_PATH}/${encodeURIComponent(String(group.externalParentProductId))}`
       : PRODUCTS_PATH;
+    const images = await this.imagesToSend(
+      cmd.content?.imageUrls,
+      isUpsert,
+      path,
+      group.externalParentProductId,
+    );
+    const body = this.buildParentVariableProductBody(cmd, group, images);
 
     this.logger.debug(
       `Publishing grouped parent groupId=${group.groupId} connection=${this.connection.id} ` +
@@ -231,11 +412,21 @@ export class WooCommerceProductPublisherAdapter
     parentId: string,
   ): Promise<PublishProductResult> {
     const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
-    const body = this.buildVariationBody(cmd, group, isUpsert);
     const variationsPath = `${PRODUCTS_PATH}/${encodeURIComponent(parentId)}/variations`;
     const path = isUpsert
       ? `${variationsPath}/${encodeURIComponent(String(cmd.externalProductId))}`
       : variationsPath;
+    // The variation's OWN default images come first - `content.imageUrls` is the
+    // parent's whole gallery, so its first entry would give every variation the
+    // product's main picture.
+    const imageUrl = group.imageUrls?.[0] ?? cmd.content?.imageUrls?.[0];
+    const images = await this.imagesToSend(
+      imageUrl != null ? [imageUrl] : undefined,
+      isUpsert,
+      path,
+      cmd.externalProductId,
+    );
+    const body = this.buildVariationBody(cmd, group, images);
 
     this.logger.debug(
       `Publishing variation variant=${cmd.internalVariantId} parent=${parentId} ` +
@@ -252,6 +443,117 @@ export class WooCommerceProductPublisherAdapter
     }
 
     return { externalProductId: String(raw.id), status: cmd.status };
+  }
+
+  /**
+   * The image list to write, or `null` to leave the target's images untouched.
+   *
+   * Create: every supplied list. Upsert: only a non-empty list whose fingerprint
+   * differs from the one stored on the target (absent on a product published
+   * before the fingerprint existed - it is sent once and stamped). An empty list
+   * on upsert is never sent, so a re-publish never clears a gallery.
+   */
+  private async imagesToSend(
+    urls: string[] | null | undefined,
+    isUpsert: boolean,
+    path: string,
+    externalId: string | null | undefined,
+  ): Promise<string[] | null> {
+    if (urls == null) return null;
+    if (!isUpsert) return urls;
+    if (urls.length === 0) return null;
+    type MetaFields = { meta_data?: Array<{ key?: string; value?: unknown }> };
+    let current: MetaFields | undefined;
+    try {
+      current = await this.httpClient.get<MetaFields | undefined>(path, { _fields: 'meta_data' });
+    } catch (err) {
+      throw this.toPublishError(err, true, externalId);
+    }
+    const stored = current?.meta_data?.find((m) => m.key === IMAGES_FINGERPRINT_META_KEY)?.value;
+    return stored === imagesFingerprint(urls) ? null : urls;
+  }
+
+  /**
+   * Price-only write (#3505, G01-10, `ShopProductPriceUpdater`): a sparse PUT
+   * carrying `regular_price` (and `sale_price` only when the command has one).
+   *
+   * Deliberately NOT `buildProductBody`: that body always sends
+   * `manage_stock: true` + `stock_quantity`, and name/description whenever
+   * content is present, so a price change through `publishProduct` overwrote
+   * the shop's stock — and turned stock management on for a product the shop
+   * did not manage — plus its title and description. A variation of a grouped
+   * publish lives under its parent (`products/{parentId}/variations/{id}`),
+   * the same addressing `getShopVariationStatus` uses.
+   */
+  async updateShopProductPrice(cmd: UpdateShopProductPriceCommand): Promise<void> {
+    // The amounts are gross (ADR-077). A store entering prices without tax gets
+    // net at the target product's own class rate, read from the product since
+    // this command carries no tax class.
+    let toStore = (amount: string): string => amount;
+    const basis = await this.taxClassResolver.readPriceBasis();
+    if (!isStoredPriceGross(basis, undefined)) {
+      let current: { taxClass: string | undefined; taxStatus: string | undefined };
+      try {
+        current = await this.readTargetTaxFields(
+          cmd.externalProductId,
+          cmd.externalParentProductId,
+        );
+      } catch (err) {
+        throw this.toPublishError(err, true, cmd.externalProductId);
+      }
+      if (!isStoredPriceGross(basis, current.taxStatus)) {
+        const rate = await this.storeRateFor(effectiveTaxClass(current.taxClass), basis.storeCountry);
+        toStore = (amount: string): string => toNetPrice(Number(amount), rate);
+      }
+    }
+    const body: WooCommercePriceOnlyUpdateRequest = { regular_price: toStore(cmd.price.amount) };
+    if (cmd.salePrice) body.sale_price = toStore(cmd.salePrice.amount);
+
+    const productPath = `${PRODUCTS_PATH}/${encodeURIComponent(cmd.externalProductId)}`;
+    const path = cmd.externalParentProductId
+      ? `${PRODUCTS_PATH}/${encodeURIComponent(cmd.externalParentProductId)}/variations/` +
+        encodeURIComponent(cmd.externalProductId)
+      : productPath;
+
+    this.logger.debug(
+      `Updating price only for product=${cmd.externalProductId}` +
+        `${cmd.externalParentProductId ? ` parent=${cmd.externalParentProductId}` : ''} ` +
+        `connection=${this.connection.id}`,
+    );
+
+    try {
+      await this.httpClient.put<WooCommerceProductResponse>(path, body);
+    } catch (err) {
+      throw this.toPublishError(err, true, cmd.externalProductId);
+    }
+  }
+
+  /**
+   * Visibility-only write (#3962, `ShopProductVisibilityWriter`): a sparse PUT
+   * carrying `status` alone. `draft` rather than `private` or trash, because a
+   * draft is off sale for every visitor yet keeps the product, its history and
+   * its mapping intact, so the operator can put it back.
+   *
+   * Always the product resource, never a variation: the command names the
+   * parent of a grouped publish, and WooCommerce hides a variable product as a
+   * whole.
+   */
+  async setShopProductVisibility(cmd: SetShopProductVisibilityCommand): Promise<void> {
+    const body: WooCommerceVisibilityOnlyUpdateRequest = {
+      status: cmd.visible ? 'publish' : 'draft',
+    };
+    const path = `${PRODUCTS_PATH}/${encodeURIComponent(cmd.externalProductId)}`;
+
+    this.logger.debug(
+      `Setting visibility=${body.status} for product=${cmd.externalProductId} ` +
+        `connection=${this.connection.id}`,
+    );
+
+    try {
+      await this.httpClient.put<WooCommerceProductResponse>(path, body);
+    } catch (err) {
+      throw this.toPublishError(err, true, cmd.externalProductId);
+    }
   }
 
   /**
@@ -462,7 +764,7 @@ export class WooCommerceProductPublisherAdapter
    */
   private buildProductBody(
     cmd: PublishProductCommand,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
@@ -488,12 +790,8 @@ export class WooCommerceProductPublisherAdapter
     if (content?.tags != null && content.tags.length > 0) {
       typed.tags = content.tags.map((name) => ({ name }));
     }
-    // Images are sideloaded by `src`; WooCommerce re-imports (churns/duplicates)
-    // the media on every update. Only send them on create — image updates on
-    // upsert need media-id tracking and are a deferred enhancement (#1846 fix 7).
-    if (!isUpsert && content?.imageUrls != null) {
-      typed.images = content.imageUrls.map((src) => ({ src }));
-    }
+    // `images` is null unless they are new or changed - see `imagesToSend`.
+    if (images != null) typed.images = images.map((src) => ({ src }));
     // Per-item slug: bulk publishes several sibling variants as distinct simple
     // products. Sending the same base slug for each lets WooCommerce silently
     // auto-suffix (-2/-3), drifting the canonical URL. Discriminate the slug per
@@ -510,10 +808,17 @@ export class WooCommerceProductPublisherAdapter
 
     // SEO title/description have no native WooCommerce product field — route them
     // to the SEO-plugin post-meta keys so they aren't silently dropped (#1833).
-    const metaData = this.buildSeoMetaData(content?.seo);
+    const metaData = [...this.buildSeoMetaData(content?.seo), ...this.imagesMetaData(images)];
     if (metaData.length > 0) typed.meta_data = metaData;
 
     return { ...(cmd.platformParams ?? {}), ...typed };
+  }
+
+  /** The fingerprint row stamped beside a written image list (none when not written). */
+  private imagesMetaData(images: string[] | null): Array<{ key: string; value: string }> {
+    return images == null
+      ? []
+      : [{ key: IMAGES_FINGERPRINT_META_KEY, value: imagesFingerprint(images) }];
   }
 
   /**
@@ -527,7 +832,7 @@ export class WooCommerceProductPublisherAdapter
   private buildParentVariableProductBody(
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
@@ -541,11 +846,7 @@ export class WooCommerceProductPublisherAdapter
     if (content?.tags != null && content.tags.length > 0) {
       typed.tags = content.tags.map((name) => ({ name }));
     }
-    // Images churn on every WC re-import (#1846 fix 7) — create-only, same
-    // guard as the simple-product path.
-    if (!isUpsert && content?.imageUrls != null) {
-      typed.images = content.imageUrls.map((src) => ({ src }));
-    }
+    if (images != null) typed.images = images.map((src) => ({ src }));
     // The parent's slug is keyed on the GROUP id (not the variant id) so every
     // sibling's publish resolves to the same stable slug, regardless of which
     // sibling happens to trigger the parent upsert (#1846 fix 4 extended).
@@ -569,7 +870,7 @@ export class WooCommerceProductPublisherAdapter
     // writes dimensions/tax_class, which ARE legitimate parent-level fields.
     this.applyCommerce(typed, cmd, { includePricing: false });
 
-    const metaData = this.buildSeoMetaData(content?.seo);
+    const metaData = [...this.buildSeoMetaData(content?.seo), ...this.imagesMetaData(images)];
     if (metaData.length > 0) typed.meta_data = metaData;
 
     return { ...(cmd.platformParams ?? {}), ...typed };
@@ -599,7 +900,7 @@ export class WooCommerceProductPublisherAdapter
   private buildVariationBody(
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const typed: WooCommerceVariationPublishRequest = {
       status: cmd.status === 'published' ? 'publish' : 'draft',
@@ -611,10 +912,11 @@ export class WooCommerceProductPublisherAdapter
     if (cmd.sku) typed.sku = cmd.sku;
     if (cmd.barcode) typed.global_unique_id = cmd.barcode;
     if (cmd.weight != null) typed.weight = String(cmd.weight);
-    // Single sideloaded image, create-only (same re-import churn guard as the
-    // simple-product / parent paths, #1846 fix 7).
-    const imageUrl = cmd.content?.imageUrls?.[0];
-    if (!isUpsert && imageUrl != null) typed.image = { src: imageUrl };
+    // Single sideloaded image, only when new or changed - see `imagesToSend`.
+    if (images?.[0] != null) {
+      typed.image = { src: images[0] };
+      typed.meta_data = this.imagesMetaData(images);
+    }
 
     const attributes = group.attributes
       .filter((a) => a.name.length > 0 && a.value.length > 0)

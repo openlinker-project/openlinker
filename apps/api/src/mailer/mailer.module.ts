@@ -12,11 +12,21 @@
  * @module apps/api/src/mailer
  */
 import { Module } from '@nestjs/common';
-import { MailerModule as CoreMailerModule } from '@openlinker/core/mailer';
+import { AutomationModule } from '@openlinker/core/automation';
+import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
+import { MailerModule as CoreMailerModule, MailerTransportModule } from '@openlinker/core/mailer';
+import { UsersApiModule } from '../users/users.module';
+import { MailboxesController } from './http/mailboxes.controller';
 import { MailerSettingsController } from './http/mailer-settings.controller';
 
 @Module({
-  imports: [CoreMailerModule],
-  controllers: [MailerSettingsController],
+  imports: [
+    CoreMailerModule,
+    MailerTransportModule,
+    IdentifierMappingModule,
+    AutomationModule,
+    UsersApiModule,
+  ],
+  controllers: [MailerSettingsController, MailboxesController],
 })
 export class MailerApiModule {}

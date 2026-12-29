@@ -31,13 +31,20 @@ import { useOrdersQuery } from '../features/orders/hooks/use-orders-query';
 import { useProductsQuery } from '../features/products/hooks/use-products-query';
 import { useSyncJobsQuery } from '../features/sync-jobs/hooks/use-sync-jobs-query';
 import { useDebouncedValue } from '../shared/hooks/use-debounced-value';
-import { CommandPalette } from '../shared/ui/command-palette';
-import type { PaletteGroup, PaletteItem } from '../shared/ui/command-palette';
+import { CommandPalette } from '@openlinker/ui';
+import type { PaletteGroup, PaletteItem } from '@openlinker/ui';
 import { useSession } from '../shared/auth/use-session';
 import { useDemoMode } from '../features/system';
 import { captureDemoEvent } from '../features/demo';
-import { BASE_NAV_GROUPS } from './nav-registry';
-import type { LiveNavGroup } from './nav-registry.types';
+import { useOmsRoutingState } from '../features/fulfillment-authority';
+import {
+  baseNavLeaves,
+  navLeafAccess,
+  navRoleOf,
+  sessionNeedsOmsRouting,
+  type BaseNavLeafRef,
+} from './nav-registry';
+import { useMessages, type Messages, type ResolvedCopy } from '../shared/i18n';
 
 // ── Recents ──────────────────────────────────────────────────────────
 
@@ -80,6 +87,18 @@ function clearRecents(): void {
 function pushRecent(entry: RecentEntry, current: RecentEntry[]): RecentEntry[] {
   const deduped = current.filter((r) => r.id !== entry.id);
   return [entry, ...deduped].slice(0, MAX_RECENTS);
+}
+
+/** A page's name and the sidebar group it sits under, in the current language. */
+function navLeafText(
+  { item, group }: Pick<BaseNavLeafRef, 'item' | 'group'>,
+  copy: ResolvedCopy<Messages['app']>
+): { label: string; description: string } {
+  return {
+    label: copy.pages[item.page],
+    // The top block has no heading, so it shows the address instead.
+    description: group.headless ? item.to : copy.sections[group.section],
+  };
 }
 
 // ── Result-source attribution ────────────────────────────────────────
@@ -163,7 +182,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
       setIsOpen(false);
       void navigate(entry.to);
     },
-    [navigate, recents],
+    [navigate, recents]
   );
 
   // ── Data queries (unconditional — served from TanStack Query cache) ──
@@ -175,49 +194,60 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
   const ordersQuery = useOrdersQuery(undefined, { limit: 20 });
   const productsQuery = useProductsQuery(
     searchTerm.length >= 2 ? { search: debouncedQuery } : undefined,
-    { limit: 10 },
+    { limit: 10 }
   );
   const syncJobsQuery = useSyncJobsQuery(undefined, { limit: 20 });
   const demoMode = useDemoMode();
+  const copy = useMessages('app');
   const isAdmin = session.status === 'authenticated' && session.user?.role === 'admin';
+  // Same `requiresOms` gate as the sidebar (#3505) — and the same cached read.
+  const omsRouting = useOmsRoutingState({
+    enabled: sessionNeedsOmsRouting(session.user?.permissions, navRoleOf(session)),
+  });
 
   // ── Navigation source ─────────────────────────────────────────────
 
   const navItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
-    for (const group of BASE_NAV_GROUPS) {
-      if (group.kind !== 'live') continue;
-      const liveGroup = group as LiveNavGroup;
-      // In demo mode the admin areas are locked in the sidebar for non-admins —
-      // keep them out of the command palette too, so ⌘K can't bypass the lock.
-      // Admins keep full access in every mode (#1379).
-      if (demoMode && !isAdmin && liveGroup.requiresRole !== undefined) continue;
-      for (const item of liveGroup.items) {
-        // Same per-item permission gate the sidebar applies (#2358 review I5):
-        // otherwise ⌘K is a way around it into a page that 403s.
-        if (
-          item.requiresPermission !== undefined &&
-          !(session.user?.permissions ?? []).includes(item.requiresPermission)
-        ) {
-          continue;
-        }
-        if (
-          searchTerm.length === 0 ||
-          item.label.toLowerCase().includes(searchTerm) ||
-          item.to.toLowerCase().includes(searchTerm)
-        ) {
-          items.push({
-            id: 'nav:' + item.to,
-            label: item.label,
-            description: item.to,
-            onSelect: () =>
-              handleSelect({ id: 'nav:' + item.to, label: item.label, to: item.to }),
-          });
-        }
+    // Same gates as the sidebar through the shared `navLeafAccess` (#2358
+    // review I5, #3108, #3505, #1379): two independent implementations of this
+    // check is how ⌘K became a way around whichever one drifted. Only `open`
+    // entries are listed, so a locked admin area stays out of reach here too.
+    for (const { item, group } of baseNavLeaves()) {
+      const access = navLeafAccess(item, {
+        isAdmin,
+        demoMode,
+        permissions: session.user?.permissions,
+        role: navRoleOf(session),
+        omsRouting,
+      });
+      if (access !== 'open') continue;
+      const { label, description } = navLeafText({ item, group }, copy);
+      if (
+        searchTerm.length === 0 ||
+        label.toLowerCase().includes(searchTerm) ||
+        item.to.toLowerCase().includes(searchTerm)
+      ) {
+        items.push({
+          id: 'nav:' + item.to,
+          label,
+          description,
+          onSelect: () => handleSelect({ id: 'nav:' + item.to, label, description, to: item.to }),
+        });
       }
     }
     return items;
-  }, [searchTerm, handleSelect, demoMode, isAdmin, session.user?.permissions]);
+  }, [
+    searchTerm,
+    handleSelect,
+    demoMode,
+    isAdmin,
+    session.status,
+    session.user?.permissions,
+    session.user?.role,
+    omsRouting,
+    copy,
+  ]);
 
   // ── Connection source ─────────────────────────────────────────────
 
@@ -228,7 +258,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
         (c) =>
           searchTerm.length === 0 ||
           c.name.toLowerCase().includes(searchTerm) ||
-          c.platformType.toLowerCase().includes(searchTerm),
+          c.platformType.toLowerCase().includes(searchTerm)
       )
       .slice(0, 5)
       .map((c) => ({
@@ -300,8 +330,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
       .filter((j) => {
         if (searchTerm.length === 0) return true;
         return (
-          j.jobType.toLowerCase().includes(searchTerm) ||
-          j.id.toLowerCase().includes(searchTerm)
+          j.jobType.toLowerCase().includes(searchTerm) || j.id.toLowerCase().includes(searchTerm)
         );
       })
       .slice(0, 5)
@@ -323,31 +352,34 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const recentItems = useMemo<PaletteItem[]>(() => {
     if (searchTerm.length > 0) return [];
-    return recents.map((r) => ({
-      id: 'recent:' + r.id,
-      label: r.label,
-      description: r.description,
-      onSelect: () => handleSelect(r, true),
-    }));
-  }, [recents, searchTerm, handleSelect]);
+    const navLeaves = new Map(baseNavLeaves().map((leaf) => ['nav:' + leaf.item.to, leaf]));
+    return recents.map((r) => {
+      // A page's name was stored in the language of the day it was picked.
+      const leaf = navLeaves.get(r.id);
+      const text = leaf ? navLeafText(leaf, copy) : r;
+      return {
+        id: 'recent:' + r.id,
+        label: text.label,
+        description: text.description,
+        onSelect: () => handleSelect(r, true),
+      };
+    });
+  }, [recents, searchTerm, handleSelect, copy]);
 
   // ── Groups assembly ───────────────────────────────────────────────
 
   const groups = useMemo<PaletteGroup[]>(() => {
     const out: PaletteGroup[] = [];
-    if (recentItems.length > 0)
-      out.push({ key: 'recents', heading: 'Recent', items: recentItems });
-    if (navItems.length > 0) out.push({ key: 'nav', heading: 'Navigation', items: navItems });
+    if (recentItems.length > 0) out.push({ key: 'recents', heading: copy.palette.recent, items: recentItems });
+    if (navItems.length > 0) out.push({ key: 'nav', heading: copy.palette.navigation, items: navItems });
     if (connectionItems.length > 0)
-      out.push({ key: 'connections', heading: 'Connections', items: connectionItems });
-    if (orderItems.length > 0)
-      out.push({ key: 'orders', heading: 'Orders', items: orderItems });
+      out.push({ key: 'connections', heading: copy.palette.connections, items: connectionItems });
+    if (orderItems.length > 0) out.push({ key: 'orders', heading: copy.palette.orders, items: orderItems });
     if (productItems.length > 0)
-      out.push({ key: 'products', heading: 'Products', items: productItems });
-    if (syncJobItems.length > 0)
-      out.push({ key: 'jobs', heading: 'Jobs', items: syncJobItems });
+      out.push({ key: 'products', heading: copy.palette.products, items: productItems });
+    if (syncJobItems.length > 0) out.push({ key: 'jobs', heading: copy.palette.jobs, items: syncJobItems });
     return out;
-  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems]);
+  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems, copy]);
 
   const isLoading =
     connectionsQuery.isLoading ||
@@ -362,7 +394,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
         setIsOpen(true);
       },
     }),
-    [],
+    []
   );
 
   return (

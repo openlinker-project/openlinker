@@ -2,8 +2,8 @@
  * Update Mailer Settings DTO
  *
  * Request body for `PUT /mailer-settings`. Non-secret transport fields only
- * — the SMTP password is written separately via
- * `PUT /mailer-settings/credentials`. `smtpHost`/`smtpPort` are required
+ * — the legacy SMTP password comes from `MAIL_SMTP_PASSWORD` (#4472 retired
+ * its write route). `smtpHost`/`smtpPort` are required
  * when `transport === 'smtp'`; the controller does not cross-validate this
  * (matching the AI settings precedent of trusting the admin form) so an
  * operator can stage a partial SMTP config before switching transport.

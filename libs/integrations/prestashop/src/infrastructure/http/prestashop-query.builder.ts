@@ -29,6 +29,19 @@ export interface PrestashopQueryFilters {
   dateTo?: Date;
 
   /**
+   * `date_add` window, both ends INCLUSIVE, as the shop's own wall clock
+   * (`YYYY-MM-DD HH:MM:SS`) and emitted verbatim; either end may be omitted.
+   *
+   * A separate filter from `dateFrom`/`dateTo` because those cannot express a
+   * range: the webservice honours a second `filter[date_add]` parameter by
+   * dropping the first, and does not know the `<=` operator at all (measured
+   * against a live shop, where both returned the whole table). The one form it
+   * honours for a bounded range is `[from,to]`, so an open end is closed with a
+   * sentinel instead of being left out.
+   */
+  dateAddBetween?: { from?: string; to?: string };
+
+  /**
    * `date_upd` lower bound, exclusive, as the shop's own wall clock
    * (`YYYY-MM-DD HH:MM:SS`) and emitted verbatim.
    *
@@ -51,6 +64,8 @@ export interface PrestashopQueryFilters {
    * incrementally by resuming after the highest `id` already read.
    */
   idAfter?: number;
+  /** `id` upper bound, exclusive: only rows with `id < idBefore` (newest-first keyset paging). */
+  idBefore?: number;
 
   /**
    * Status filters
@@ -76,6 +91,12 @@ export interface PrestashopQueryFilters {
   sort?: PrestashopSort[];
 
   /**
+   * Virtual price fields PrestaShop should compute per row (ADR-077). See
+   * {@link PrestashopPriceField}.
+   */
+  priceFields?: readonly PrestashopPriceField[];
+
+  /**
    * Field selection override.
    *
    * Defaults to `'full'`. Set to `'[id]'` (or another PrestaShop display clause)
@@ -84,6 +105,35 @@ export interface PrestashopQueryFilters {
    */
   display?: string;
 }
+
+/**
+ * A price PrestaShop computes for us, returned as an extra field named `name`
+ * on every product or combination row (the WebService "specific price" fields,
+ * `price[<name>][...]`).
+ *
+ * This is how the product master reads a GROSS catalogue price (ADR-077):
+ * PrestaShop applies its own tax rules and rounding for the given country, so
+ * OpenLinker transcribes the shop's own figure instead of multiplying by a rate.
+ * Verified on PrestaShop 9.0.2 on single-product reads and on `display=full`
+ * product and combination list reads. A combination row's field is the full
+ * price (base + impact). Without a country PrestaShop answers `0.000000`, so
+ * the country is required here.
+ */
+export interface PrestashopPriceField {
+  /** Field name PrestaShop adds to each row; lowercase letters, digits and `_`. */
+  name: string;
+  /** PrestaShop `id_country` the tax is computed for. */
+  countryId: number;
+  /** `true` = gross (tax included). */
+  useTax: boolean;
+  /**
+   * Combination to price. `0` = the bare product without any combination. Omit
+   * on a combination read - each row then prices itself.
+   */
+  productAttribute?: number;
+}
+
+const PRICE_FIELD_NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 /**
  * Sortable columns, as a closed union rather than a runtime allow-list.
@@ -160,9 +210,14 @@ export class PrestashopQueryBuilder {
       }
     }
 
-    // Date filtering: PrestaShop requires date=1 to enable date filters
-    const hasDateFilters = filters?.dateFrom || filters?.dateTo || filters?.updatedAfter;
-    if (hasDateFilters) {
+    // Date filtering: PrestaShop requires date=1 to enable date filters. It also
+    // needs it to SORT by a date column: without it `date_upd_DESC` answers 500
+    // "Unable to filter by this field" on every shop, which the order feed reads as
+    // "this shop refuses date_upd" and falls back to id order for good (#4228).
+    const hasDateFilters =
+      filters?.dateFrom || filters?.dateTo || filters?.updatedAfter || filters?.dateAddBetween;
+    const sortsByDate = filters?.sort?.some((entry) => /^date_(add|upd)_(ASC|DESC)$/.test(entry));
+    if (hasDateFilters || sortsByDate) {
       params.push('date=1');
     }
 
@@ -188,6 +243,12 @@ export class PrestashopQueryBuilder {
       params.push(`filter[date_add]=<=[${dateStr}]`);
     }
 
+    if (filters?.dateAddBetween && (filters.dateAddBetween.from || filters.dateAddBetween.to)) {
+      const from = filters.dateAddBetween.from ?? '1970-01-01 00:00:00';
+      const to = filters.dateAddBetween.to ?? '9999-12-31 23:59:59';
+      params.push(`filter[date_add]=[${from},${to}]`);
+    }
+
     // Updated since filter
     if (filters?.updatedAfter) {
       params.push(`filter[date_upd]=>[${filters.updatedAfter}]`);
@@ -196,6 +257,11 @@ export class PrestashopQueryBuilder {
     // Id lower-bound filter (fallback pagination key, #2877)
     if (filters?.idAfter !== undefined) {
       params.push(`filter[id]=>[${filters.idAfter}]`);
+    }
+
+    // Id upper-bound filter (descending keyset paging, #4228)
+    if (filters?.idBefore !== undefined) {
+      params.push(`filter[id]=<[${filters.idBefore}]`);
     }
 
     // Result ordering
@@ -214,6 +280,10 @@ export class PrestashopQueryBuilder {
       const statusArray = Array.isArray(filters.status) ? filters.status : [filters.status];
       const statusParam = statusArray.map(String).join('|');
       params.push(`filter[current_state]=[${statusParam}]`);
+    }
+
+    if (filters?.priceFields && filters.priceFields.length > 0) {
+      params.push(...this.buildPriceFieldParams(filters.priceFields));
     }
 
     // Custom filters
@@ -276,6 +346,31 @@ export class PrestashopQueryBuilder {
     }
 
     return params.join('&');
+  }
+
+  /**
+   * The `price[<name>][...]` parameters for virtual price fields.
+   *
+   * Promotions are always excluded (`use_reduction=0`): a catalogue price is the
+   * regular price (ADR-077), so a running specific price must not leak into it.
+   *
+   * @throws PrestashopInvalidFilterException when a field name is not a bare identifier
+   */
+  static buildPriceFieldParams(fields: readonly PrestashopPriceField[]): string[] {
+    const params: string[] = [];
+    for (const field of fields) {
+      if (!PRICE_FIELD_NAME_PATTERN.test(field.name)) {
+        throw new PrestashopInvalidFilterException(`price[${field.name}]`);
+      }
+      const prefix = `price[${field.name}]`;
+      params.push(`${prefix}[use_tax]=${field.useTax ? 1 : 0}`);
+      params.push(`${prefix}[country]=${Math.trunc(field.countryId)}`);
+      params.push(`${prefix}[use_reduction]=0`);
+      if (field.productAttribute !== undefined) {
+        params.push(`${prefix}[product_attribute]=${Math.trunc(field.productAttribute)}`);
+      }
+    }
+    return params;
   }
 
   /**

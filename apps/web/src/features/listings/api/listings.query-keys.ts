@@ -1,3 +1,4 @@
+import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
 import { CATEGORY_PARAMETERS_SCHEMA_VERSION } from './listings.types';
 import type { ListingsFilters, ListingsPagination } from './listings.types';
 
@@ -8,6 +9,24 @@ export const listingsQueryKeys = {
   lists: () => ['listings', 'list'] as const,
   list: (filters?: ListingsFilters, pagination?: ListingsPagination) =>
     ['listings', 'list', filters ?? {}, pagination ?? {}] as const,
+  /**
+   * The rows-only page (#2947) - a different response shape, so a different key.
+   *
+   * `includeLifecycleCounts` is stripped (#2957 review, S3): the buckets are
+   * `count()`'s job now and the rows route declines the flag, so leaving it in
+   * would split one page's cache across two keys over a parameter that changes
+   * nothing about the response.
+   */
+  rows: (filters?: ListingsFilters, pagination?: ListingsPagination) =>
+    ['listings', 'rows', listingRowFilters(filters), pagination ?? {}] as const,
+  /**
+   * The two-stage total, and the tab-bar buckets it is derived from (#2947).
+   *
+   * Carries no pagination - the answer depends on the filters alone - and the
+   * caller additionally keys it without `lifecycle`, so switching tabs is a
+   * cache hit rather than a refetch that blanks the tab bar (#2029).
+   */
+  count: (filters?: ListingsFilters) => ['listings', 'count', filters ?? {}] as const,
   detail: (id: string) => ['listings', 'detail', id] as const,
   marketplaceOffer: (mappingId: string) => ['listings', 'marketplaceOffer', mappingId] as const,
   offerCreationStatus: (connectionId: string, offerCreationRecordId: string) =>
@@ -15,6 +34,9 @@ export const listingsQueryKeys = {
   /** #1760 — live publication status of a product's offers (per snapshot). */
   offerPublicationStatus: (productId: string, connectionId?: string) =>
     ['listings', 'offerPublicationStatus', productId, connectionId ?? ''] as const,
+  /** #3962 - per-channel sale status of a product deleted at the source. */
+  productSaleStatus: (productId: string) => ['listings', 'productSaleStatus', productId] as const,
+  saleHoldAttentionCount: () => ['listings', 'saleHoldAttentionCount'] as const,
   sellerPolicies: (connectionId: string) => ['listings', 'sellerPolicies', connectionId] as const,
   responsibleProducers: (connectionId: string) =>
     ['listings', 'responsibleProducers', connectionId] as const,
@@ -75,4 +97,75 @@ export const listingsQueryKeys = {
    */
   publishedVariants: (connectionId: string, variantIds: readonly string[]) =>
     ['listings', 'publishedVariants', connectionId, [...variantIds].sort()] as const,
+  /**
+   * #3995 - one chunk of the attribute projection preview. The signature folds
+   * in each item's category and EAN override, because a rule can be scoped to a
+   * category and a `place-value` rule can read the EAN.
+   */
+  bundleOfferPreview: (connectionId: string, signature: string) =>
+    ['listings', 'bundleOfferPreview', connectionId, signature] as const,
+  attributeProjectionPreview: (connectionId: string, signature: string) =>
+    ['listings', 'attributeProjectionPreview', connectionId, signature] as const,
 };
+
+/**
+ * A rows-only request's filters: everything except `includeLifecycleCounts`.
+ *
+ * The buckets moved to `count()` in #2943 and the rows route declines the flag
+ * under `?withTotal=false`, so carrying it splits one page's cache across two
+ * keys over a parameter that changes nothing about the response (#2957 review,
+ * S3). Exported so the key and the URL narrow through one function.
+ */
+export function listingRowFilters(
+  filters?: ListingsFilters,
+): Omit<ListingsFilters, 'includeLifecycleCounts'> {
+  if (!filters) return {};
+  const rowFilters: Omit<ListingsFilters, 'includeLifecycleCounts'> = { ...filters };
+  delete (rowFilters as Partial<ListingsFilters>).includeLifecycleCounts;
+  return rowFilters;
+}
+
+/**
+ * A COUNT request's filters: everything that decides membership, plus the
+ * buckets, minus the tab.
+ *
+ * `lifecycle` is omitted so switching tabs is a cache hit rather than a
+ * refetch that blanks the tab bar (#2029), and `includeLifecycleCounts` is
+ * forced on because this one request answers both aggregates.
+ *
+ * Written as OMISSION rather than enumeration (#2957 review round 3, I5).
+ * Every field of `ListingsFilters` is optional, so an enumerating version
+ * compiles cleanly when a sixth membership filter is added and silently drops
+ * it from the count - the pager and the whole tab bar would then answer for a
+ * broader set, presented as `known`. That is the authoritative-wrong-number
+ * failure this epic exists to prevent.
+ *
+ * Omission here is NOT sufficient on its own, and an earlier version of this
+ * docblock implied it was (#2957 review round 4, I1). `buildQuery` in
+ * `listings.api.ts` turns these filters into the request and enumerates, so a
+ * new field would reach the cache key and never the URL - strictly worse than
+ * enumerating in both places, because one un-narrowed answer would then be
+ * cached under many filter-specific keys. `LISTINGS_FILTER_KEYS` beside that
+ * function is what closes it, by failing to compile.
+ */
+export function listingCountFilters(filters: ListingsFilters): ListingsFilters {
+  const countFilters: ListingsFilters = { ...filters, includeLifecycleCounts: true };
+  delete countFilters.lifecycle;
+  return countFilters;
+}
+
+/**
+ * True for a read the listings list makes when it opens unfiltered: the first
+ * page of `rows`, or the `count`, with no search, channel or "needs a look"
+ * filter (#4577). See `isUnfilteredOrdersListLoad`.
+ *
+ * The lifecycle tab is ignored: the page always has one selected (Active by
+ * default), and the sidebar total counts every tab. `includeLifecycleCounts`
+ * is ignored because the count key always forces it on.
+ */
+export function isUnfilteredListingsListLoad(queryKey: readonly unknown[]): boolean {
+  const [resource, read, filters, pagination] = queryKey;
+  if (resource !== listingsQueryKeys.all[0]) return false;
+  if (read !== 'rows' && read !== 'count') return false;
+  return isFirstPage(pagination) && hasNoFilter(filters, ['lifecycle', 'includeLifecycleCounts']);
+}

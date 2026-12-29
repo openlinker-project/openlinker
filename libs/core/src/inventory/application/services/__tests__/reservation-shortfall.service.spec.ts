@@ -118,6 +118,10 @@ describe('ReservationShortfallService', () => {
       const result = await service.detectShortfalls(RUN);
 
       expect(result.episodesOpened).toBe(1);
+      // #4415: the NEW episode is reported so a caller can react once per episode.
+      expect(result.openedEpisodes).toEqual([
+        { orderRecordId: 'ol_order_a', openedAt: expect.any(Date) },
+      ]);
       expect(repository.openEpisode).toHaveBeenCalledWith(
         expect.objectContaining({
           orderRecordId: 'ol_order_a',

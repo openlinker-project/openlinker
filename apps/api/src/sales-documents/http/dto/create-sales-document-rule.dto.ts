@@ -17,7 +17,12 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { CoreSalesDocumentKindValues, type SalesDocumentKind } from '@openlinker/core/sales-documents';
+import {
+  CoreSalesDocumentKindValues,
+  SalesDocumentRuleStatusValues,
+  type SalesDocumentKind,
+  type SalesDocumentRuleStatus,
+} from '@openlinker/core/sales-documents';
 import { SalesDocumentConditionDto } from './sales-document-condition.dto';
 
 export class CreateSalesDocumentRuleDto {
@@ -58,4 +63,13 @@ export class CreateSalesDocumentRuleDto {
   @IsOptional()
   @IsString()
   provenance?: string | null;
+
+  @ApiProperty({
+    required: false,
+    enum: SalesDocumentRuleStatusValues,
+    description: 'A draft never routes and never collides. Absent means active (#4488).',
+  })
+  @IsOptional()
+  @IsIn(SalesDocumentRuleStatusValues)
+  status?: SalesDocumentRuleStatus;
 }

@@ -34,7 +34,7 @@ export interface EanCategoryMatcher {
    *
    * - Variants without an EAN (`null`, empty string, whitespace-only) return
    *   `{ kind: 'no-ean' }` and never produce an HTTP call.
-   * - Per-EAN HTTP failures collapse to `{ kind: 'no-match' }` (no-throw
+   * - Per-EAN HTTP failures report `{ kind: 'unavailable' }` (#4462; no-throw
    *   contract, mirrors #431); the batch never aborts on per-item failure.
    * - Returned map is keyed by `variantId`. Every input item has exactly
    *   one map entry.

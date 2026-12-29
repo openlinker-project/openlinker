@@ -25,6 +25,7 @@ import { PrestashopCurrencyUnknownException } from '../../domain/exceptions/pres
 import { PrestashopParseException } from '../../domain/exceptions/prestashop-parse.exception';
 import { Logger } from '@openlinker/shared/logging';
 import { toPrestashopProductAttributeId } from './prestashop-variant-id';
+import { splitGiftLines, type PrestashopGiftCartRule } from './prestashop-gift-split';
 
 /**
  * Default values for PrestaShop cart creation. Kept at module scope as the
@@ -50,12 +51,14 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
   private readonly logger = new Logger(PrestashopOrderMapper.name);
   mapOrder(
     prestashopOrder: PrestashopOrder,
-    orderRows: PrestashopOrderRow[]
+    orderRows: PrestashopOrderRow[],
+    giftCartRules: readonly PrestashopGiftCartRule[] = [],
+    minorUnitExponent = 2
   ): MappedPrestashopOrder {
-    // Strictly 1:1 and order-preserving: `PrestashopOrderSourceAdapter` re-correlates
-    // `mapped.items[i]` back to `orderRows[i]` positionally to build each product ref.
-    // Filtering or reordering rows here would silently mis-pair every later line.
-    const items: OrderItem[] = orderRows.map((row, index) => {
+    // One item per row, in row order, until the gift split below: the adapter
+    // re-correlates each item to its row by `sourceRowIdOfLineId(item.id)`, so a
+    // split line must keep its source row's id as the prefix of its own.
+    const rowItems: OrderItem[] = orderRows.map((row, index) => {
       // PrestaShop uses "0" or 0 to indicate no variant, treat as undefined
       const variantId =
         row.product_attribute_id &&
@@ -64,6 +67,16 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
           ? String(row.product_attribute_id)
           : undefined;
 
+      // The gross unit price PrestaShop already computed. Carried, never
+      // derived: this mapper does not multiply `product_price` by a rate, it
+      // reads the column the shop filled in at checkout. Absent or unparseable
+      // leaves the field unset, which reads downstream as "the source did not
+      // report one" and restores the pre-#3365 refusal for that order rather
+      // than inventing a figure. `|| 0` is deliberately NOT used here - a zero
+      // gross price is a real, free line, and coercing an unreadable value into
+      // one would put 0.00 on a fiscal document.
+      const unitPriceGross = this.parseNumber(row.unit_price_tax_incl);
+
       return {
         id: this.resolveOrderRowId(row, index, prestashopOrder.id),
         productId: '', // Will be set by adapter using identifier mapping
@@ -71,8 +84,20 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
         quantity: this.parseNumber(row.product_quantity) || 0,
         price: this.parseNumber(row.product_price) || 0,
         sku: this.getStringField(row.product_reference),
+        ...(unitPriceGross !== undefined && Number.isFinite(unitPriceGross)
+          ? { unitPriceGross }
+          : {}),
       };
     });
+
+    // A gift cart rule arrives merged into its product's line at full price;
+    // split out, the discount drops by the same amount so the total is unchanged.
+    const { items, giftValueTaxIncl } = splitGiftLines(
+      rowItems,
+      orderRows,
+      giftCartRules,
+      minorUnitExponent
+    );
 
     // Map totals. No `currency` (#2277): the order's denomination lives behind a
     // `GET /currencies/{id}` read keyed on `id_currency`, and this mapper does no
@@ -106,6 +131,39 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
       // sales-document rule condition can trust it without also relabeling
       // the (still net) line prices as gross (#2829).
       totalTaxTreatment: 'inclusive',
+      // Gross shipping, same rule as the per-line gross above: read, not
+      // derived, and left unset when the shop does not report it.
+      ...(((): { shippingGross?: number } => {
+        const gross = this.parseNumber(prestashopOrder.total_shipping_tax_incl);
+        return gross !== undefined && Number.isFinite(gross) ? { shippingGross: gross } : {};
+      })()),
+      // The delivery VAT rate PrestaShop itself charged. Carried, never
+      // computed (ADR-063); left unset when it is not credible.
+      ...(((): { shippingTaxRate?: string } => {
+        const rate = this.readCarrierTaxRate(prestashopOrder);
+        return rate !== undefined ? { shippingTaxRate: rate } : {};
+      })()),
+      // A whole-order discount (`CartRule`) never reaches a line: PrestaShop
+      // applies it outside `OrderDetail::setSpecificPrice()`, so the per-line
+      // `reduction_*` fields read 0.00 while `total_paid_tax_incl` above is
+      // net of it. Carried so a refusal downstream can name the cause; nothing
+      // here apportions it, and a reported 0 is carried as 0 rather than
+      // dropped, because "the shop looked and there was none" is an answer.
+      ...(((): { discountTotal?: number } => {
+        const discount = this.parseNumber(prestashopOrder.total_discounts_tax_incl);
+        return discount !== undefined && Number.isFinite(discount)
+          ? {
+              discountTotal:
+                giftValueTaxIncl === 0
+                  ? discount
+                  : Math.max(
+                      0,
+                      Math.round((discount - giftValueTaxIncl) * 10 ** minorUnitExponent) /
+                        10 ** minorUnitExponent
+                    ),
+            }
+          : {};
+      })()),
     };
 
     return {
@@ -155,6 +213,30 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
     }
 
     return String(rawId);
+  }
+
+  /**
+   * The carrier VAT rate as a percent code without trailing zeros (`'23.000'`
+   * -> `'23'`, `'5.500'` -> `'5.5'`).
+   *
+   * A `0` rate beside a shipping charge whose gross exceeds its net is treated
+   * as unknown: PrestaShop reports `0.000` for a carrier with no tax rules
+   * group even when tax was added by another rule, so the zero would state a
+   * rate the shop's own figures contradict.
+   */
+  private readCarrierTaxRate(order: PrestashopOrder): string | undefined {
+    const rate = this.parseNumber(order.carrier_tax_rate);
+    if (rate === undefined || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+      return undefined;
+    }
+    if (rate === 0) {
+      const gross = this.parseNumber(order.total_shipping_tax_incl);
+      const net = this.parseNumber(order.total_shipping);
+      if (gross !== undefined && net !== undefined && gross > net) {
+        return undefined;
+      }
+    }
+    return String(Number(rate.toFixed(3)));
   }
 
   /**
@@ -223,7 +305,7 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
     externalCarrierId?: number
   ): Record<string, unknown> {
     // Map cart rows (products)
-    const cartRows = orderCreate.items.map((item, index) => {
+    const rawCartRows = orderCreate.items.map((item) => {
       const externalProductId = externalProductIds.get(item.productId);
       if (!externalProductId) {
         // Log warning before throwing to help debug mapping issues
@@ -246,12 +328,24 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
       );
 
       return {
-        id: index + 1,
         id_product: externalProductId,
         id_product_attribute: externalVariantId,
         quantity: item.quantity,
       };
     });
+    // One cart row per (product, combination): a gift of a product the buyer
+    // also paid for shares the key, and the cart cannot hold the pair twice.
+    const mergedRows = new Map<string, (typeof rawCartRows)[number]>();
+    for (const row of rawCartRows) {
+      const key = `${String(row.id_product)}:${String(row.id_product_attribute)}`;
+      const existing = mergedRows.get(key);
+      if (existing === undefined) {
+        mergedRows.set(key, { ...row });
+      } else {
+        existing.quantity += row.quantity;
+      }
+    }
+    const cartRows = [...mergedRows.values()].map((row, index) => ({ id: index + 1, ...row }));
 
     // The cart's `id_currency` is the live write the #2139 refusal protects:
     // `importorder` builds the PrestaShop context from `$cart->id_currency`,

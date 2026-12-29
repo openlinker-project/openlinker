@@ -802,6 +802,58 @@ export class ProductService {
 }
 ```
 
+### When A Paginated Total Is Expensive (#2950)
+
+**A paged read stops after its `LIMIT`. The `COUNT` beside it cannot stop at all.**
+
+That is the whole rule, and everything below follows from it. `getManyAndCount()` is the obvious call, it is what a paged read reaches for by default, and for most reads it is right — so the question is not whether to use it but when it stops being free.
+
+**When the filter is sargable — an indexed equality — the total is nearly free, and `getManyAndCount()` is correct.** The index answers both the page and the count.
+
+**When it is not, the count scans the table however small the page is.** Check your own `WHERE` for these shapes:
+
+| Shape | Example |
+|---|---|
+| jsonb containment | `rec."syncStatus" @> :filter::jsonb` |
+| jsonb field extraction | `rec."orderSnapshot" ->> 'currency' = :c` |
+| `ILIKE` / `LIKE` | `product.name ILIKE :search` |
+| a function-wrapped column | `LOWER(customer.email) = :email` |
+
+The measured evidence, from #2843 against a seeded `order_records`: under one identical predicate, the paged `SELECT ... LIMIT 20` averaged **0.256 ms** and the `COUNT(*)` beside it **39.6 ms** — **155x** — and at a million rows that count was **142 ms of a 149 ms request**, reading about 540 MB through the buffer pool per execution, so the cost lands application-wide rather than on one page.
+
+**The remedy depends on which shape it is.**
+
+For `ILIKE`, the count can be made sargable: a trigram index. This repository already does exactly that for `DestinationCategory.searchText` — a GIN `gin_trgm_ops` index on `DestinationCategory.searchText`, declared in a migration, with the search text diacritic-folded in application code and matched with `LIKE` rather than the `%` similarity operator, so correctness never depends on `pg_trgm` being installed.
+
+For a jsonb containment there is no such trick at this scale, so the total moves to a **second stage** instead (#2944): the caller asks for the page and the total separately, and the page no longer waits.
+
+**The shape a repository takes for that split**, from the five that have it (`order-record`, `offer-mapping`, `product`, `product-variant`, `customer-projection`):
+
+```ts
+private buildFilteredQuery(filters): SelectQueryBuilder<X>   // the predicate, once
+async findMany(filters, pagination)      // rows AND total
+async findManyRows(filters, pagination)  // the page alone
+async countMany(filters)                 // the total alone - takes NO pagination
+```
+
+Where a repository layers a **second** builder over that base predicate, all three
+methods start from the OUTER one. `offer-mapping` is the worked example: its
+`buildFilteredQuery` deliberately omits the lifecycle narrowing so
+`countByLifecycle` can partition the un-narrowed set, and `buildListQuery` adds it
+back — so `countMany` starting from the inner builder would silently ignore a
+filter the page applied, which is the first property below, broken.
+
+Four properties are not negotiable.
+
+- **The predicate is built once and shared.** Rows and total must select the same set, or the number describes something the page does not.
+- **`countMany` takes no pagination, and no sort.** Neither can change a count, and an answer that depends on the filters alone is what makes it cacheable per filter combination — so paging through a result set never recomputes it.
+- **`findMany` keeps whatever shape it already had.** Three of the five end in a single `getManyAndCount()` and still do, so `?withTotal=true` — the default, and every caller not yet migrated — emits exactly the statements it emitted before the split, on the one query runner it emitted them on. Recomposing a shipped read is a second, unmeasured change riding inside the first. Where a list never used `getManyAndCount` there is nothing to preserve and it may compose freely: `product` does, under `Promise.all`, because a joined alias in its `ORDER BY` makes TypeORM's `skip`/`take` miscount and it pages with raw `offset`/`limit`.
+
+  Note what this does **not** claim. Read against the pinned `typeorm@0.3.17` rather than assumed: `getManyAndCount` awaits `executeEntitiesAndRawResults` and then `executeCountQuery`, unconditionally and sequentially — there is no short-page branch, and no `lazyCount` (the identifier does not exist in that version). **The count always runs.** That is the argument for moving it off the page's critical path, not against.
+- **A caller that asks for rows only gets no total field — not `0`.** Over HTTP that is `?withTotal=false` omitting the key entirely; see `apps/api/src/common/dto/paginated-read-query.dto.ts`. Absence and "none matched" are different claims.
+
+Rendering a total that arrives late is the frontend's half of this rule — see `docs/frontend-architecture.md` § Paginated Totals As A Second Stage, which covers the debounce, the cancellation, the delayed loader and the never-render-zero rule that make it an improvement rather than a regression.
+
 ### Symbol DI Token Re-export Convention
 
 **Symbol tokens are used for every kind of DI binding** — repository ports, service interfaces, port interfaces, message-bus producers. The token-layout rule applies uniformly across all of them, not just repository ports.
@@ -1104,6 +1156,15 @@ export class IdentifierMappingService {
 }
 ```
 
+**Error codes on HTTP responses (#3860):**
+
+Every error the API sends carries a stable `code` next to its English `message` (`ApiErrorEnvelope` in `@openlinker/shared/errors`). The frontend picks its copy by `code` (ADR-081); `message` is for developers and logs.
+
+- The catch-all `ApiErrorCodeFilter` fills `code` for any error that has none: a legacy upper-snake-case `error` value, else `HTTP_<status>`. A domain filter wraps its body in `withApiErrorCode(body, status)`.
+- When an operator should be told WHY a request was refused, throw `CodedHttpException(status, code, message, params?)` (`apps/api/src/common/errors`) and add the code to `ApiErrorCodeValues`. A code is a contract: never rename it or change its meaning. `params` are values for the copy, never sentences.
+- A request body that fails DTO validation answers `code: 'VALIDATION_FAILED'` with one `fields` entry per failed constraint: dotted `path` (`items.0.quantity`), `code` = the class-validator constraint key, `params` = its primitive arguments (`{ min: 1 }`). Register the pipe through `createValidationPipe()` (`apps/api/src/common/validation`), the one producer `main.ts` and the integration harness share; a plugin's config shape errors carry the same `fields`.
+- `ApiErrorCodeFilter` must stay first in `buildGlobalExceptionFilters`: Nest checks global filters in reverse order and its empty `@Catch()` matches everything.
+
 ### Nullability
 
 **Use strict null checks** and handle null/undefined explicitly.
@@ -1222,6 +1283,34 @@ export class CreateProductDto {
 async createProduct(@Body() dto: CreateProductDto): Promise<ProductResponse> {
   return this.productService.createProduct(dto);
 }
+```
+
+### User-facing copy (frontend)
+
+*See [ADR-081](./architecture/adrs/081-frontend-owned-ui-translation.md) and [frontend-architecture.md § Internationalization](./frontend-architecture.md#internationalization-i18n).*
+
+Every word an operator reads in `apps/web` comes from a translation file, in English and Polish.
+
+- **File**: core copy goes in `apps/web/src/locales/en/<namespace>.json` and `pl/<namespace>.json`, one file per namespace named after the feature folder (`orders`, `returns`; `ui` for the shared primitives, `format` for the formatters). A plugin keeps its namespace in `plugins/<id>/locales/<lang>.json` and registers it with `definePluginMessages`. Existing English-only `*.copy.ts` / `-copy.ts` modules move into their feature's namespace in the extraction PRs.
+- **Shape**: nest keys by component, then by element: `orders.header.title`, `orders.filters.status.label`. Keys are sorted at every level (`pnpm i18n:sort`); a namespace reads only itself and `ui.common`.
+- **Keys**: `camelCase`, named for meaning, not for the English text (`emptyState.title`, not `noOrdersFound`). One key for a repeated sentence; one sentence per key, never fragments joined at runtime.
+- **Params**: `{name}` placeholders; the same placeholders in every language.
+- **Tight spots**: give a key that sits in a button, nav item, chip or header a character budget in `locales/limits.json` (`"orders:header.createShipment": 18`); `check-locales` fails when either language exceeds it.
+- **Plurals**: `{ one, other }` in English, `{ one, few, many, other }` in Polish, rendered with `usePlural`; the count is `{n}`. An object with exactly the keys `one` and `other` is a plural, so never name a section that way.
+- **Numbers, money, dates**: `useFormat`. Never `toLocaleString()` without the active locale, `toFixed()` for display, or a hard-coded `'en-US'`.
+- **Style**: sentence case, plain hyphen (no em dash), British English, operator vocabulary, Polish terms from [i18n-glossary.md](./i18n-glossary.md).
+- **Server text**: never render an API error's `message`. Show `describeApiError(error, '<namespace>')`, which picks the copy by the error's `code` (`locales/<lang>/errors.json`, or the feature's `apiErrors.<CODE>`); branch on `error.code`, never on the message text (#3867). A reason the backend stores or returns gets a code (and params) beside its English sentence, and the frontend phrases the code; the sentence is shown only under the not-translated label (#3866).
+
+✅ **Good**:
+```tsx
+const copy = useMessages('orders').header;
+const plural = usePlural();
+return <PageHeader title={copy.title}>{plural(count, copy.needsAttention)}</PageHeader>;
+```
+
+❌ **Bad**:
+```tsx
+<PageHeader title="Orders">{count} order{count === 1 ? '' : 's'} need attention</PageHeader>
 ```
 
 ### Route authorization
@@ -1396,16 +1485,6 @@ import { Logger } from '../../../shared/logging';
 - **Short relative for same-context cross-layer**: avoids the `ERR_PACKAGE_PATH_NOT_EXPORTED` runtime trap and keeps intra-context refactors local.
 - **Enforceable**: ESLint guards at `.eslintrc.js` (port files, integration packages, host apps) reject deep aliases at lint time; package.json `exports` reject them at Node runtime.
 
-#### Workspace dependency declarations
-
-The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
-
-Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
-
-All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
-
-**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
-
 **Sub-barrels** are the narrow exception to "top-level-barrel-only". They exist to expose a host-only seam that would otherwise pollute the contract surface plugins consume. Four families exist today:
 
 - `@openlinker/core/listings/services` — the `ListingsModule` + the 8 `@Injectable` service classes. Kept off the main `@openlinker/core/listings` barrel to prevent runtime circular requires when sibling packages value-import the contract from the main barrel (#337/#359).
@@ -1443,6 +1522,27 @@ import { IdentifierMappingDto } from '../dto/identifier-mapping.dto';
 - Allow relative imports up to `../..`
 - Require aliases for `../../../` or deeper
 - Require aliases for cross-package imports
+
+#### Workspace dependency declarations
+
+The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
+
+Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
+
+All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
+
+**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
+
+#### Host-app `paths` aliases
+
+`apps/api` and `apps/worker` start in development from source, through the `compilerOptions.paths` aliases in their own `tsconfig.json`. A workspace package with no alias resolves to its `dist/`, which does not exist on a clean clone until `pnpm build` runs, so `pnpm start:dev:api` or `pnpm start:dev:worker` fails with `TS2307`. When an app starts to import a new `@openlinker/*` package, add both aliases to that app's `tsconfig.json`:
+
+```json
+"@openlinker/integrations-<name>": ["../../libs/integrations/<name>/src/index.ts"],
+"@openlinker/integrations-<name>/*": ["../../libs/integrations/<name>/src/*"],
+```
+
+**Enforcement.** `scripts/check-app-tsconfig-paths.mjs` (run from `pnpm lint` via `pnpm check:invariants`) fails when a non-test file in an app's `src/` imports an `@openlinker/*` specifier that no alias matches, when an integration alias has no `/*` sibling, or when an alias points at a missing file (or, for a `/*` alias, a missing directory). It prints the lines to add. The Jest integration harness resolves through `moduleNameMapper` instead; `scripts/check-jest-integration-mappers.mjs` guards that list.
 
 ---
 
@@ -1603,6 +1703,21 @@ status is null.
 Fixes #456
 ```
 
+### Working in a git worktree (#2767)
+
+Every worktree needs its **own** `pnpm install`. The install creates the worktree's `node_modules`
+(whose `@openlinker/*` links must point at that worktree's own packages) and its `.husky/_`, which
+is generated by the `prepare` script and untracked - a worktree that never ran it has **no
+pre-commit hook at all**, so a commit there runs no checks.
+
+Do not link `node_modules` into another worktree to skip the install: eslint and tsc would then
+report - and "validate" - the other tree. `scripts/check-worktree-identity.mjs` runs first in the
+pre-commit hook and refuses the commit when the working directory is not the git toplevel or when
+`node_modules`, a workspace link, or the `node_modules` of any package named in
+`pnpm-workspace.yaml` (including `libs/integrations/*`) resolves outside the tree. Its
+`--self-check` (the pure rules plus real linked-`node_modules` cases) runs under
+`pnpm check:invariants`.
+
 ### Pull Requests
 
 **PR Title**: Use conventional commit format
@@ -1611,6 +1726,7 @@ Fixes #456
 - How to test
 - Related issues
 - Screenshots (if UI changes)
+- A `## Docs` section stating the documentation impact (`path → what changed`, or `None - <reason>` for a doc-neutral change) - a self-attested convention the `/work` and `/ship` skills require so the documentation decision is visible in review
 
 ---
 

@@ -15,6 +15,7 @@ import {
   resolveDryRunGate,
   siblingVerdicts,
   subjectVerdict,
+  describeVerdict,
   verdictHeadline,
 } from './dry-run-verdict';
 import { newActionDraft, newConditionDraft } from './automation-composer.schema';
@@ -121,9 +122,15 @@ describe('fingerprintDraft', () => {
   const base = {
     trigger: 'order.packed',
     triggerConfigValue: '24',
+    channelScope: 'all' as const,
+    channelIds: [] as string[],
     conditions: [],
     actions: [{ ...newActionDraft(), action: 'dispatch-shipment' as const, carrierId: 'c1' }],
   };
+
+  it("should change when the rule's channels change (#4472)", () => {
+    expect(fingerprintDraft(base)).not.toBe(fingerprintDraft({ ...base, channelScope: 'some', channelIds: ['c-1'] }));
+  });
 
   it('should change when an action parameter changes', () => {
     expect(fingerprintDraft(base)).not.toBe(
@@ -233,5 +240,41 @@ describe('verdict selection', () => {
     // that will be held back.
     expect(subject.matches).toBe(true);
     expect(subject.wouldFire).toBe(false);
+  });
+});
+
+describe('describeVerdict', () => {
+  const base: AutomationVerdict = {
+    ruleId: 'r',
+    ruleName: 'R',
+    isSubject: true,
+    isActive: true,
+    matches: true,
+    wouldFire: true,
+    nonFiringReason: null,
+    conditionTraces: [],
+    retroactivityFloorWaived: false,
+    blockedBy: null,
+    stepAvailability: [],
+  };
+
+  it('should read a firing verdict with no reason', () => {
+    expect(describeVerdict(base, false)).toEqual({ headline: 'fire', reason: null });
+  });
+
+  it('should read a waived verdict as an older order for an edit and a new rule for a draft', () => {
+    const waived = { ...base, retroactivityFloorWaived: true };
+    expect(describeVerdict(waived, true).reason).toBe('older');
+    expect(describeVerdict(waived, false).reason).toBe('new-rule');
+  });
+
+  it('should read a collision as matching but blocked', () => {
+    const blocked = { ...base, wouldFire: false, blockedBy: { collidingRuleIds: ['x'], actions: ['a'] } };
+    expect(describeVerdict(blocked, false)).toEqual({ headline: 'match-no-fire', reason: 'blocked' });
+  });
+
+  it('should read an unmet condition as not running because of the conditions', () => {
+    const unmet = { ...base, wouldFire: false, matches: false, nonFiringReason: 'condition-not-met' as const };
+    expect(describeVerdict(unmet, false)).toEqual({ headline: 'no-fire', reason: 'conditions' });
   });
 });

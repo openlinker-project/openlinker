@@ -20,18 +20,28 @@ import {
   In,
   IsNull,
   LessThanOrEqual,
+  MoreThan,
   MoreThanOrEqual,
   Not,
+  Raw,
   Repository,
 } from 'typeorm';
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
+import {
+  toShipmentParcelRecord,
+  type ShipmentParcelRecord,
+} from '../../../domain/types/shipment-parcel-record.types';
+import type { ShipmentCod } from '../../../domain/types/shipment-cod.types';
+import type { ShipmentParcel } from '../../../domain/types/shipment-parcel.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
   ReservationConsumeCandidateStatusValues,
+  SHIPMENT_STATUS,
   TerminalShipmentStatusValues,
 } from '../../../domain/types/shipment-status.types';
 import type {
@@ -40,6 +50,16 @@ import type {
   ShipmentPagination,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
+import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
+import type {
+  DeliveredRelayState,
+  FindDeliveredRelayPendingOptions,
+} from '../../../domain/types/delivered-relay.types';
+import {
+  readWaybillRelayFailureReason,
+  type RecordWaybillRelayFailureInput,
+  type WaybillRelayFailure,
+} from '../../../domain/types/waybill-relay-failure.types';
 import type {
   CreateShipmentInput,
   UpdateShipmentInput,
@@ -73,9 +93,27 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     return { items: entities.map((entity) => this.toDomain(entity)), total };
   }
 
+  async count(filters: ShipmentFilters): Promise<number> {
+    return this.repository.count({ where: this.buildWhere(filters) });
+  }
+
+  async listConnectionIds(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('shipment')
+      .select('DISTINCT shipment.connectionId', 'connectionId')
+      .getRawMany<{ connectionId: string }>();
+    return rows.map((row) => row.connectionId);
+  }
+
   async findById(id: string): Promise<Shipment | null> {
     const entity = await this.repository.findOne({ where: { id } });
     return entity ? this.toDomain(entity) : null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<Shipment[]> {
+    if (ids.length === 0) return [];
+    const entities = await this.repository.find({ where: { id: In([...ids]) } });
+    return entities.map((entity) => this.toDomain(entity));
   }
 
   async findByOrderId(
@@ -93,14 +131,19 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     orderId: string,
     direction: ShipmentDirection,
   ): Promise<Shipment | null> {
-    const entity = await this.repository.findOne({
+    // #4467: a superseded label no longer counts for the order, and a second
+    // parcel is never the order's label while a label the channel knows is live.
+    // An order has a handful of rows, so the preference is applied here.
+    const entities = await this.repository.find({
       where: {
         orderId,
         direction,
         status: Not(In([...TerminalShipmentStatusValues])),
+        supersededAt: IsNull(),
       },
       order: { createdAt: 'DESC' },
     });
+    const entity = entities.find((e) => e.labelReason !== 'second-parcel') ?? entities[0];
     return entity ? this.toDomain(entity) : null;
   }
 
@@ -215,10 +258,153 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     return (result.affected ?? 0) > 0;
   }
 
-  async releaseWaybillRelay(id: string): Promise<void> {
+  async releaseWaybillRelay(
+    id: string,
+    failure: RecordWaybillRelayFailureInput,
+  ): Promise<void> {
     // Unconditional: only the claim holder calls this, and re-releasing an
     // already-NULL row is harmless.
-    await this.repository.update({ id }, { waybillRelayedAt: null });
+    //
+    // The release and the failure record are ONE statement (#2073), so a
+    // release that does not count is not expressible.
+    //
+    // Raw parameterized SQL rather than the object form of `update()`, because
+    // the increment and the COALESCE are expressions that form cannot carry —
+    // the same shape, and for the same reason, as the `webhook_auth_rejections`
+    // rolling counter (#1814). Values are bound, never interpolated.
+    //
+    // `firstFailedAt` is COALESCE'd so it marks the start of the CURRENT run
+    // rather than being overwritten on every attempt, which is what lets an
+    // operator see how long a relay has been stuck. `updatedAt` is bumped
+    // explicitly: a raw statement does not fire `@UpdateDateColumn`, and the
+    // `repository.update()` call this replaces did bump it.
+    await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayedAt" = NULL,
+              "waybillRelayFailureCount" = "waybillRelayFailureCount" + 1,
+              "waybillRelayFirstFailedAt" = COALESCE("waybillRelayFirstFailedAt", $2),
+              "waybillRelayLastFailedAt" = $2,
+              "waybillRelayLastFailureReason" = $3,
+              "waybillRelayLastFailureConnectionId" = $4,
+              "updatedAt" = now()
+        WHERE "id" = $1`,
+      [id, failure.failedAt, failure.reason, failure.connectionId],
+    );
+  }
+
+  async giveUpWaybillRelay(id: string, failure: RecordWaybillRelayFailureInput): Promise<void> {
+    // `releaseWaybillRelay`'s statement without the release: the claim stays
+    // taken, so no later tick re-drives the relay.
+    await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayFailureCount" = "waybillRelayFailureCount" + 1,
+              "waybillRelayFirstFailedAt" = COALESCE("waybillRelayFirstFailedAt", $2),
+              "waybillRelayLastFailedAt" = $2,
+              "waybillRelayLastFailureReason" = $3,
+              "waybillRelayLastFailureConnectionId" = $4,
+              "updatedAt" = now()
+        WHERE "id" = $1`,
+      [id, failure.failedAt, failure.reason, failure.connectionId],
+    );
+  }
+
+  async reopenGivenUpWaybillRelay(id: string): Promise<boolean> {
+    // The give-up bound, not `> 0`: the claim does not reset the count, so a
+    // relay IN FLIGHT after earlier failures, or a success whose best-effort
+    // reset did not land, is also "claimed with failures". Reopening either
+    // would release the claim and send the number twice (#1947).
+    // The bound alone is not enough either: the reopen leaves the count at the
+    // bound, so an operator retry still IN FLIGHT also reads "claimed, count at
+    // the bound". Only a give-up stamps a failure after its own claim; a live
+    // relay or a success holds a claim newer than its last failure.
+    const result = (await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayedAt" = NULL,
+              "updatedAt" = now()
+        WHERE "id" = $1
+          AND "waybillRelayedAt" IS NOT NULL
+          AND "waybillRelayFailureCount" >= $2
+          AND "waybillRelayLastFailedAt" >= "waybillRelayedAt"`,
+      [id, WAYBILL_RELAY_MAX_FAILURES],
+    )) as [unknown, number];
+    return result[1] > 0;
+  }
+
+  async clearWaybillRelayFailures(id: string): Promise<void> {
+    // Guarded on `> 0` so the healthy case - every relay that has never failed
+    // - matches zero rows and writes nothing. Idempotent either way.
+    await this.repository.update(
+      { id, waybillRelayFailureCount: MoreThan(0) },
+      {
+        waybillRelayFailureCount: 0,
+        waybillRelayFirstFailedAt: null,
+        waybillRelayLastFailedAt: null,
+        waybillRelayLastFailureReason: null,
+        waybillRelayLastFailureConnectionId: null,
+      },
+    );
+  }
+
+  async findDeliveredRelayPending(
+    connectionId: string,
+    options: FindDeliveredRelayPendingOptions,
+  ): Promise<readonly Shipment[]> {
+    // Query builder rather than `find`: the age bound is a COALESCE and the
+    // back-off is an OR, neither of which the object form can carry. The OR is
+    // bracketed on purpose — `AND` binds tighter than `OR`. Values are bound.
+    const entities = await this.repository
+      .createQueryBuilder('shipment')
+      .where('shipment.connectionId = :connectionId', { connectionId })
+      // Outbound only: a return label is not a delivery to the buyer (#2373).
+      .andWhere('shipment.direction = :direction', { direction: 'outbound' })
+      .andWhere('shipment.status = :status', { status: 'delivered' })
+      // Provider-backed rows only, exactly the set the status scan polls:
+      // branch-1 projection rows (no provider id) belong to
+      // `FulfillmentStatusSyncService`, which owns their relays.
+      .andWhere('shipment.providerShipmentId IS NOT NULL')
+      .andWhere('shipment.deliveredRelayedAt IS NULL')
+      .andWhere('shipment.deliveredRelayFailureCount < :maxFailures', {
+        maxFailures: options.maxFailures,
+      })
+      .andWhere('COALESCE(shipment.deliveredAt, shipment.createdAt) >= :deliveredSince', {
+        deliveredSince: options.deliveredSince,
+      })
+      .andWhere(
+        '(shipment.deliveredRelayLastFailureAt IS NULL OR shipment.deliveredRelayLastFailureAt < :lastFailureBefore)',
+        { lastFailureBefore: options.lastFailureBefore },
+      )
+      .orderBy('shipment.createdAt', 'ASC')
+      .take(options.limit)
+      .getMany();
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
+  async markDeliveredRelayed(id: string, at: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      { id, deliveredRelayedAt: IsNull() },
+      { deliveredRelayedAt: at },
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  async recordDeliveredRelayFailure(id: string, at: Date): Promise<number> {
+    // The increment is an expression, so the query builder rather than the
+    // object form of `update()`; `RETURNING` hands back the post-increment count
+    // so the caller can tell the attempt that exhausted the bound.
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(ShipmentOrmEntity)
+      .set({
+        deliveredRelayFailureCount: () => '"deliveredRelayFailureCount" + 1',
+        deliveredRelayLastFailureAt: at,
+      })
+      .where('id = :id', { id })
+      .andWhere('"deliveredRelayedAt" IS NULL')
+      .returning(['deliveredRelayFailureCount'])
+      .execute();
+    const rows = result.raw as ReadonlyArray<{ deliveredRelayFailureCount?: unknown }>;
+    const count = rows[0]?.deliveredRelayFailureCount;
+    return typeof count === 'number' && Number.isFinite(count) ? count : 0;
   }
 
   private buildOrmEntity(input: CreateShipmentInput): ShipmentOrmEntity {
@@ -240,6 +426,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.providerShipmentId = null;
     entity.paczkomatId = input.paczkomatId ?? null;
     entity.sourceDeliveryMethodId = input.sourceDeliveryMethodId ?? null;
+    Object.assign(entity, this.parcelColumns(input.parcel));
+    entity.serviceCode = null;
+    Object.assign(entity, this.codColumns(input.cod));
     entity.trackingNumber = input.trackingNumber ?? null;
     entity.labelPdfRef = null;
     entity.dispatchedAt = input.dispatchedAt ?? null;
@@ -249,6 +438,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.errorMessage = null;
     entity.carrier = null;
     entity.providerCode = null;
+    entity.providerFieldErrors = null;
     // Unclaimed at birth (#1947) — even on the atomic-terminal branch-1 path,
     // which is born with a `trackingNumber` but has told no source yet.
     entity.waybillRelayedAt = null;
@@ -260,6 +450,30 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // `save` would simply write NULL on every row, silently. That is why the
     // spec asserts the PERSISTED value rather than the call argument.
     entity.fulfillmentWorkId = input.fulfillmentWorkId ?? null;
+    // #4467: assigned explicitly for the same reason as `fulfillmentWorkId` -
+    // a fully-populated `save` would otherwise write NULL with no complaint.
+    entity.labelReason = input.labelReason ?? null;
+    entity.replacesShipmentId = input.replacesShipmentId ?? null;
+    entity.supersededAt = null;
+    // No relay failures at birth (#2073). The count is assigned EXPLICITLY
+    // rather than left to the column default: `save` on a fully-populated
+    // entity would otherwise emit `DEFAULT` for it, making the insert depend on
+    // a default that a `synchronize`-built schema takes from the decorator and
+    // a migration-built one from the DDL (`docs/lessons.md`, out-of-band-UPDATE
+    // entry, trap 2). Assigning here means the insert depends on neither.
+    entity.waybillRelayFailureCount = 0;
+    entity.waybillRelayFirstFailedAt = null;
+    entity.waybillRelayLastFailedAt = null;
+    entity.waybillRelayLastFailureReason = null;
+    entity.waybillRelayLastFailureConnectionId = null;
+    // Nothing relayed at birth (#3506). A branch-1 row born `delivered` keeps
+    // NULL too: it carries no provider id, and the re-drive pass — like the
+    // scan it follows — only ever reads provider-backed rows (branch-1 is
+    // `FulfillmentStatusSyncService`'s, disjoint by branch). The count is
+    // explicit for the same reason as the waybill count above.
+    entity.deliveredRelayedAt = null;
+    entity.deliveredRelayFailureCount = 0;
+    entity.deliveredRelayLastFailureAt = null;
     return entity;
   }
 
@@ -279,8 +493,39 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (filters.hasTracking !== undefined) {
       where.trackingNumber = filters.hasTracking ? Not(IsNull()) : IsNull();
     }
+    // #3528 — exact match, unlike `hasTracking`'s presence test. A tracking
+    // number is an opaque carrier-issued code; nobody types a partial one and
+    // gets a useful answer, so this is `=`, never `LIKE`.
+    if (filters.trackingNumber !== undefined) {
+      where.trackingNumber = filters.trackingNumber;
+    }
     if (filters.hasProviderShipmentId !== undefined) {
       where.providerShipmentId = filters.hasProviderShipmentId ? Not(IsNull()) : IsNull();
+    }
+    // #2073. A numeric floor, never a "stuck" boolean — the repository is not
+    // where the policy of which number means stuck belongs.
+    if (filters.waybillRelayFailureCountAtLeast !== undefined) {
+      where.waybillRelayFailureCount = MoreThanOrEqual(filters.waybillRelayFailureCountAtLeast);
+    }
+    if (filters.awaitingHandover === true) {
+      // Narrows the caller's own status and direction filters, never replaces them:
+      // `status=delivered&awaitingHandover=true` is empty, not the waiting parcels.
+      const waiting = [SHIPMENT_STATUS.Generated, SHIPMENT_STATUS.Dispatched];
+      const asked: readonly string[] | null =
+        filters.statuses !== undefined && filters.statuses.length > 0
+          ? filters.statuses
+          : filters.status !== undefined
+            ? [filters.status]
+            : null;
+      const outboundAsked = filters.direction === undefined || filters.direction === 'outbound';
+      where.direction = 'outbound';
+      where.status = In(outboundAsked ? waiting.filter((s) => asked === null || asked.includes(s)) : []);
+      where.providerShipmentId = Not(IsNull());
+      where.supersededAt = IsNull();
+      where.id = Raw(
+        (alias) =>
+          `NOT EXISTS (SELECT 1 FROM "courier_handover_shipments" h WHERE h."shipmentId" = ${alias})`,
+      );
     }
     const { createdFrom, createdTo } = filters;
     if (createdFrom !== undefined && createdTo !== undefined) {
@@ -311,9 +556,21 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.deliveredAt !== undefined) payload.deliveredAt = patch.deliveredAt;
     if (patch.cancelledAt !== undefined) payload.cancelledAt = patch.cancelledAt;
     if (patch.failedAt !== undefined) payload.failedAt = patch.failedAt;
+    if (patch.parcel !== undefined) Object.assign(payload, this.parcelColumns(patch.parcel));
+    if (patch.serviceCode !== undefined) payload.serviceCode = patch.serviceCode;
+    if (patch.cod !== undefined) Object.assign(payload, this.codColumns(patch.cod));
+    if (patch.voidInDoubtAt !== undefined) payload.voidInDoubtAt = patch.voidInDoubtAt;
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.labelReason !== undefined) payload.labelReason = patch.labelReason;
+    if (patch.replacesShipmentId !== undefined) {
+      payload.replacesShipmentId = patch.replacesShipmentId;
+    }
+    if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
+    if (patch.providerFieldErrors !== undefined) {
+      payload.providerFieldErrors = patch.providerFieldErrors;
+    }
     return payload;
   }
 
@@ -343,6 +600,94 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       entity.direction,
       entity.reservationConsumedAt,
       entity.fulfillmentWorkId,
+      this.toWaybillRelayFailure(entity),
+      this.toDeliveredRelayState(entity),
+      entity.voidInDoubtAt,
+      this.toParcelRecord(entity),
+      entity.serviceCode ?? null,
+      this.toCod(entity),
+      isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
+      entity.replacesShipmentId ?? null,
+      entity.supersededAt ?? null,
+      entity.providerFieldErrors ?? null,
     );
+  }
+
+  private codColumns(
+    cod: ShipmentCod | null | undefined,
+  ): Pick<ShipmentOrmEntity, 'codAmount' | 'codCurrency'> {
+    return { codAmount: cod?.amount ?? null, codCurrency: cod?.currency ?? null };
+  }
+
+  private toCod(entity: ShipmentOrmEntity): ShipmentCod | null {
+    // A numeric column reads back as a string with its scale ("39.00"): the
+    // command's own decimal string, never a float.
+    if (entity.codAmount === null || entity.codAmount === undefined) return null;
+    if (entity.codCurrency === null || entity.codCurrency === undefined) return null;
+    return { amount: entity.codAmount, currency: entity.codCurrency.trim() };
+  }
+
+  private parcelColumns(
+    parcel: ShipmentParcel | null | undefined,
+  ): Pick<
+    ShipmentOrmEntity,
+    'parcelTemplate' | 'parcelLengthMm' | 'parcelWidthMm' | 'parcelHeightMm' | 'parcelWeightGrams'
+  > {
+    const record = toShipmentParcelRecord(parcel);
+    return {
+      parcelTemplate: record?.template ?? null,
+      parcelLengthMm: record?.lengthMm ?? null,
+      parcelWidthMm: record?.widthMm ?? null,
+      parcelHeightMm: record?.heightMm ?? null,
+      parcelWeightGrams: record?.weightGrams ?? null,
+    };
+  }
+
+  private toParcelRecord(entity: ShipmentOrmEntity): ShipmentParcelRecord | null {
+    const record: ShipmentParcelRecord = {
+      template: entity.parcelTemplate ?? null,
+      lengthMm: entity.parcelLengthMm ?? null,
+      widthMm: entity.parcelWidthMm ?? null,
+      heightMm: entity.parcelHeightMm ?? null,
+      weightGrams: entity.parcelWeightGrams ?? null,
+    };
+    return Object.values(record).every((value) => value === null) ? null : record;
+  }
+
+  private toDeliveredRelayState(entity: ShipmentOrmEntity): DeliveredRelayState {
+    return {
+      relayedAt: entity.deliveredRelayedAt,
+      failureCount: entity.deliveredRelayFailureCount,
+      lastFailureAt: entity.deliveredRelayLastFailureAt,
+    };
+  }
+
+  /**
+   * Project the five failure columns into one value object, or `null` (#2073).
+   *
+   * `null` is the single representation of healthy, so the gate is the COUNT
+   * rather than the presence of a timestamp. The two timestamps are asserted
+   * non-null before the object is built: a positive count without them would be
+   * a row no writer here can produce, and fabricating an instant to satisfy the
+   * type would put a false fact on an operator's screen — so such a row reads
+   * as no failure history rather than as an invented one.
+   */
+  private toWaybillRelayFailure(entity: ShipmentOrmEntity): WaybillRelayFailure | null {
+    if (
+      entity.waybillRelayFailureCount <= 0 ||
+      entity.waybillRelayFirstFailedAt === null ||
+      entity.waybillRelayLastFailedAt === null
+    ) {
+      return null;
+    }
+    return {
+      count: entity.waybillRelayFailureCount,
+      firstFailedAt: entity.waybillRelayFirstFailedAt,
+      lastFailedAt: entity.waybillRelayLastFailedAt,
+      // Coerced, so a value this build does not recognise reads as absent
+      // rather than being asserted onward to a frontend that cannot render it.
+      reason: readWaybillRelayFailureReason(entity.waybillRelayLastFailureReason),
+      connectionId: entity.waybillRelayLastFailureConnectionId,
+    };
   }
 }

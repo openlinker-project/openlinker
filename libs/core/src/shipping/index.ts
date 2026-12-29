@@ -32,8 +32,48 @@ export type {
   TerminalShipmentStatus,
 } from './domain/types/shipment-status.types';
 
+export type { ShipmentCancellationResult } from './domain/types/shipment-cancellation.types';
 export { ShipmentDirectionValues } from './domain/types/shipment-direction.types';
 export type { ShipmentDirection } from './domain/types/shipment-direction.types';
+export {
+  ShipmentLabelReasonValues,
+  isShipmentLabelReason,
+  relaysToParticipants,
+  countsForOrder,
+} from './domain/types/shipment-label-reason.types';
+export type { ShipmentLabelReason } from './domain/types/shipment-label-reason.types';
+
+// #4465 - the per-shop moment a sales channel is told the parcel shipped.
+// Exported so the API and other contexts name the key rather than spelling it.
+export {
+  SHIPPING_CONFIG_KEY,
+  TRACKING_NOTICE_MOMENT_CONFIG_KEY,
+  TrackingNoticeMomentValues,
+  readTrackingNoticeMoment,
+} from './domain/types/dispatch-notification.types';
+export type { TrackingNoticeMoment } from './domain/types/dispatch-notification.types';
+// #2073 — the waybill-relay failure vocabulary and its two pure rules. The
+// threshold constants are deliberately NOT exported: only
+// `resolveWaybillRelayAlertThreshold` may produce the number a caller compares
+// against, so a second call site cannot reopen the reported-vs-enforced gap.
+export {
+  WaybillRelayFailureReasonValues,
+  readWaybillRelayFailureReason,
+  resolveWaybillRelayAlertThreshold,
+  isWaybillRelayStuck,
+} from './domain/types/waybill-relay-failure.types';
+export type {
+  WaybillRelayFailureReason,
+  WaybillRelayFailure,
+  RecordWaybillRelayFailureInput,
+} from './domain/types/waybill-relay-failure.types';
+// #3506 (G02-7) — the delivered-relay bookkeeping `Shipment.deliveredRelay`
+// carries. The re-drive bounds stay private to the status-sync service.
+export { NO_DELIVERED_RELAY_STATE } from './domain/types/delivered-relay.types';
+export type {
+  DeliveredRelayState,
+  FindDeliveredRelayPendingOptions,
+} from './domain/types/delivered-relay.types';
 
 export { ShippingMethodValues, SHIPPING_METHOD } from './domain/types/shipping-method.types';
 export type { ShippingMethod } from './domain/types/shipping-method.types';
@@ -72,11 +112,52 @@ export type {
   ShipmentParcel,
   ShipmentDimensions,
 } from './domain/types/shipment-parcel.types';
+export type { ShipmentParcelRecord } from './domain/types/shipment-parcel-record.types';
 export type { ShipmentCod } from './domain/types/shipment-cod.types';
 export type { ShipmentInsuredValue } from './domain/types/shipment-insured-value.types';
 
-export type { TrackingSnapshot, KnownCarrier } from './domain/types/tracking-snapshot.types';
-export { KnownCarrierValues } from './domain/types/tracking-snapshot.types';
+// Auto-dispatch parcel derivation (#3340, closing #2729) — pure functions the
+// `fulfillment.work.autoDispatch` worker handler composes with a variant
+// weight lookup and an order read. Exported at the barrel because a host app
+// cannot reach a deep `libs/core/src/shipping/domain/*` path (#591).
+export {
+  AutoDispatchRefusalReasonValues,
+  resolveAutoDispatchDeliveryIntent,
+  resolveAutoDispatchParcel,
+  resolveAutoDispatchRecipient,
+  resolveOrderDispatchTarget,
+  mergeAutoDispatchParcelOptions,
+  findMissingParcelRequirement,
+  planAutoDispatch,
+  planAutoDispatchParcel,
+  planAutoDispatchTarget,
+  checkAutoDispatchParcelRequirements,
+  classifyAutoDispatchJob,
+  AutoDispatchRefusalBucketValues,
+  AUTO_DISPATCH_OUTCOME_REASONS,
+} from './domain/auto-dispatch';
+export type {
+  AutoDispatchPlan,
+  AutoDispatchPlanConfig,
+  AutoDispatchTargetPlan,
+  AutoDispatchRefusalBucket,
+  AutoDispatchRefusalCode,
+  AutoDispatchOutcomeReason,
+  AutoDispatchRefusalReason,
+  AutoDispatchWorkLine,
+  OrderDispatchTarget,
+  AutoDispatchParcelProfile,
+  AutoDispatchParcelOptions,
+} from './domain/auto-dispatch';
+export { resolveCarrierMethod } from './domain/delivery-intent-resolution';
+
+export type { TrackingSnapshot, KnownCarrier, TrackingException } from './domain/types/tracking-snapshot.types';
+export {
+  KnownCarrierValues,
+  TrackingExceptionValues,
+  TRACKING_EXCEPTION_CODE_PREFIX,
+  trackingExceptionProviderCode,
+} from './domain/types/tracking-snapshot.types';
 export type { KnownProviderRejectionCode } from './domain/types/shipping-provider-rejection.types';
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';
@@ -92,7 +173,11 @@ export type {
   ShipmentFilters,
   ShipmentPagination,
   PaginatedShipments,
+  ShipmentFailedCauseGroup,
+  ShipmentSummary,
+  ShipmentSummaryOptions,
 } from './domain/types/shipment-query.types';
+export { groupFailedShipmentCauses } from './domain/failed-shipment-causes';
 
 // Domain entity
 export { Shipment } from './domain/entities/shipment.entity';
@@ -108,16 +193,35 @@ export type { PickupPointQueryStatsPort } from './domain/ports/pickup-point-quer
 // engineering-standards §"Port sub-capabilities").
 export type { ShipmentCanceller } from './domain/ports/capabilities/shipment-canceller.capability';
 export { isShipmentCanceller } from './domain/ports/capabilities/shipment-canceller.capability';
+export { isReturnLabelIssuer } from './domain/ports/capabilities/return-label-issuer.capability';
+export type { ReturnLabelIssuer } from './domain/ports/capabilities/return-label-issuer.capability';
+export type {
+  ParcelRequirements,
+  ParcelRequirementsReader,
+} from './domain/ports/capabilities/parcel-requirements-reader.capability';
+export type { WriteOutcomeUnknown } from './domain/types/write-outcome-unknown.types';
+export {
+  WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE,
+  isWriteOutcomeUnknown,
+} from './domain/types/write-outcome-unknown.types';
+export { isParcelRequirementsReader } from './domain/ports/capabilities/parcel-requirements-reader.capability';
 export type { PickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';
 export { isPickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';
 export type { LabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export { isLabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
-export { isDispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
+export {
+  expectsDispatchProtocol,
+  generateDispatchProtocols,
+  isDispatchProtocolReader,
+} from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export { isShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
+export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export { isShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export type { ShippingServiceOption } from './domain/types/shipping-service.types';
 export type { ReconciledShipment } from './domain/types/reconciled-shipment.types';
-export type { LabelDocument } from './domain/types/label-document.types';
+export type { LabelDocument, ProtocolDocument } from './domain/types/label-document.types';
 
 // `FulfillmentStatusReader` (#834) lives in `@openlinker/core/orders`
 // alongside `OrderFulfillmentUpdater` (#858) — both are sub-capabilities of
@@ -130,23 +234,108 @@ export { ShipmentNotFoundException } from './domain/exceptions/shipment-not-foun
 export { UndispatchableResolutionException } from './domain/exceptions/undispatchable-resolution.exception';
 export { OrderNotDispatchablePaymentStatusException } from './domain/exceptions/order-not-dispatchable-payment-status.exception';
 export { OrderNotDispatchableHeldException } from './domain/exceptions/order-not-dispatchable-held.exception';
+export { FulfillmentWorkDispatchConflictException } from './domain/exceptions/fulfillment-work-dispatch-conflict.exception';
+export { LabelPurchaseUnsettledException } from './domain/exceptions/label-purchase-unsettled.exception';
 export { ShipmentNotCancellableException } from './domain/exceptions/shipment-not-cancellable.exception';
 export { ShipmentCancellationNotSupportedException } from './domain/exceptions/shipment-cancellation-not-supported.exception';
+export { ReturnLabelUnsupportedException } from './domain/exceptions/return-label-unsupported.exception';
 export { PickupPointFinderNotSupportedException } from './domain/exceptions/pickup-point-finder-not-supported.exception';
-export { ShippingProviderRejectionException } from './domain/exceptions/shipping-provider-rejection.exception';
+export {
+  REJECTED_PROVIDER_SHIPMENT_IDS,
+  PICKUP_ALREADY_BOOKED_CODE,
+  rejectedProviderShipmentIdsOf,
+  ShippingProviderRejectionException,
+} from './domain/exceptions/shipping-provider-rejection.exception';
 export { ShippingProviderAuthException } from './domain/exceptions/shipping-provider-auth.exception';
 export { LabelDocumentNotSupportedException } from './domain/exceptions/label-document-not-supported.exception';
 export { LabelNotAvailableException } from './domain/exceptions/label-not-available.exception';
+export { LabelNotReadyException } from './domain/exceptions/label-not-ready.exception';
 export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispatch-protocol-not-supported.exception';
+export { DispatchProtocolNotReadyException } from './domain/exceptions/dispatch-protocol-not-ready.exception';
+export type { DropOffMethodsReader } from './domain/ports/capabilities/drop-off-methods.capability';
+export { dropOffShippingMethodsOf } from './domain/ports/capabilities/drop-off-methods.capability';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
+export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
+export { CourierHandover, HandoverProtocolIssueValues, HandoverSourceValues } from './domain/entities/courier-handover.entity';
+export type { HandoverProtocolIssue, HandoverProtocolPart, HandoverSource } from './domain/entities/courier-handover.entity';
+export { CourierPickup } from './domain/entities/courier-pickup.entity';
+export {
+  CourierPickupNotFoundException,
+  InvalidPickupBatchException,
+  PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
+  PickupSchedulingNotSupportedException,
+  ShipmentAlreadyInPickupException,
+} from './domain/exceptions/courier-pickup.exceptions';
+export {
+  ActiveCourierPickupStatusValues,
+  COURIER_PICKUP_POLL_DELAYS_SECONDS,
+  COURIER_PICKUP_STATUS,
+  CourierPickupStatusValues,
+  MAX_PICKUP_PARCELS,
+  type BookPickupInput,
+  type CourierPickupStatus,
+  type ListPickupWindowsInput,
+  type PickupAddress,
+  type PickupBookingSnapshot,
+  type PickupContact,
+  type PickupContactFields,
+  type PickupParcelSummary,
+  type PickupProviderRef,
+  type PickupWindow,
+  type PickupWindowsAnswer,
+} from './domain/types/courier-pickup.types';
+export {
+  isBookingIdempotent,
+  isPickupScheduler,
+  pickupAddressOf,
+  pickupContactFieldsOf,
+  type PickupScheduler,
+} from './domain/ports/capabilities/pickup-scheduler.capability';
+export {
+  acceptsDayOnlyPickup,
+  isPickupWindowProposer,
+  type PickupWindowProposer,
+} from './domain/ports/capabilities/pickup-window-proposer.capability';
+export {
+  cancelsConfirmedPickup,
+  isPickupCanceller,
+  type PickupCanceller,
+} from './domain/ports/capabilities/pickup-canceller.capability';
+export type {
+  BookCourierPickupInput,
+  ICourierPickupService,
+  PickupBatchInput,
+  PickupCapabilities,
+} from './application/interfaces/courier-pickup.service.interface';
+export {
+  HandoverShipmentOutcomeValues,
+  type HandoverShipmentOutcome,
+  type HandoverShipmentResult,
+  type HandoverParcel,
+} from './domain/types/courier-handover.types';
+export type {
+  CourierHandoverInput,
+  CourierHandoverResult,
+  ICourierHandoverService,
+  ListedCourierHandover,
+} from './application/interfaces/courier-handover.service.interface';
 export { ShipmentDispatchContendedException } from './domain/exceptions/shipment-dispatch-contended.exception';
+export {
+  AdditionalLabelRefusedException,
+  AdditionalLabelRefusalValues,
+} from './domain/exceptions/additional-label-refused.exception';
+export type { AdditionalLabelRefusal } from './domain/exceptions/additional-label-refused.exception';
+export { ReplacementCancelFailedException } from './domain/exceptions/replacement-cancel-failed.exception';
 
 // Application — dispatch seam (#835). Interface + types only; the service
 // class is injected via SHIPMENT_DISPATCH_SERVICE_TOKEN (exported above via
 // `export * from './shipping.tokens'`), never value-imported.
 export type { IShipmentDispatchService } from './application/interfaces/shipment-dispatch.service.interface';
+export type { IReturnLabelService, IssueReturnLabelInput } from './application/interfaces/return-label.service.interface';
 export type {
   ShipmentDispatchInput,
+  AdditionalLabelRequest,
   ShipmentDispatchResult,
 } from './application/types/shipment-dispatch.types';
 
@@ -199,6 +388,15 @@ export type {
 // service is injected via SHIPMENT_STATUS_SYNC_SERVICE_TOKEN. The cursor-based
 // worker handler drives it the same way OfferStatusSync (#816) drives its service.
 export type { IShipmentStatusSyncService } from './application/interfaces/shipment-status-sync.service.interface';
+
+// Application - operator retry of a waybill relay that did not land (#4464).
+// Interface + result types only; injected via WAYBILL_RELAY_RETRY_SERVICE_TOKEN.
+export type { IWaybillRelayRetryService } from './application/interfaces/waybill-relay-retry.service.interface';
+export {
+  WaybillRelayRetryPathValues,
+  type WaybillRelayRetryPath,
+  type WaybillRelayRetryResult,
+} from './application/types/waybill-relay-retry.types';
 export type {
   ShipmentStatusSyncOptions,
   ShipmentStatusSyncResult,
@@ -214,3 +412,53 @@ export type {
   FulfillmentStatusSyncResult,
 } from './application/types/fulfillment-status-sync.types';
 export { DEFAULT_UPDATED_SINCE_DAYS } from './application/types/fulfillment-status-sync.types';
+
+// Application - source-side fulfilment read-back (ADR-012 amendment). The
+// source-side twin of the seam above: one page of an order SOURCE's own view of
+// its orders' fulfilment, recorded as source-observed branch-1 rows. Interface +
+// result types only; the service is injected via
+// SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN.
+export type { ISourceFulfillmentStatusSyncService } from './application/interfaces/source-fulfillment-status-sync.service.interface';
+export type {
+  SourceFulfillmentStatusSyncOptions,
+  SourceFulfillmentStatusSyncResult,
+} from './application/types/source-fulfillment-status-sync.types';
+
+// Application — shipment-first dispatch routing for a fulfilment work (#3506,
+// G02-4). Interface + outcome types only; the service is injected via
+// FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN by the API's parcel-closure
+// notifier and the worker's `fulfillment.work.relaySweep` handler.
+export type { IFulfillmentWorkDispatchRouterService } from './application/interfaces/fulfillment-work-dispatch-router.service.interface';
+export type {
+  WorkDispatchRouteOutcome,
+  WorkDispatchRouteStatus,
+} from './application/types/fulfillment-work-dispatch-router.types';
+
+// Domain + application — line-grain shipment read model (#2727,
+// `DECISION-oms-fulfilment-grain` option C). Contracts and the pure capacity
+// rule only; the service is injected via SHIPMENT_LINE_SERVICE_TOKEN and the
+// repository via SHIPMENT_LINE_REPOSITORY_TOKEN (both exported above by
+// `export * from './shipping.tokens'`).
+//
+// The ORM entities are deliberately NOT here: they are TypeORM-decorated
+// infrastructure, private to `ShippingModule` per engineering-standards
+// §"ORM ↔ Domain Mapping".
+export { ShipmentLineActKindValues } from './domain/types/shipment-line.types';
+export type {
+  ShipmentLine,
+  ShipmentLineAct,
+  ShipmentLineActKind,
+  ShipmentLineCapacityInput,
+  FulfillmentQuantityCoverage,
+} from './domain/types/shipment-line.types';
+export {
+  checkShipmentLineCapacity,
+  netShippedQuantity,
+} from './domain/types/shipment-line.types';
+export type {
+  ShipmentLineRepositoryPort,
+  UpsertShipmentLineInput,
+  RecordShipmentLineActInput,
+  OrderLineQuantities,
+} from './domain/ports/shipment-line-repository.port';
+export type { IShipmentLineService } from './application/interfaces/shipment-line.service.interface';

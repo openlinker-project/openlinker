@@ -50,7 +50,7 @@
  * @module apps/api/src/automation/application
  * @implements {IAutomationDryRunService}
  */
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   AUTOMATION_RULES_SERVICE_TOKEN,
   AutomationRule,
@@ -63,8 +63,11 @@ import {
   type IAutomationRulesService,
 } from '@openlinker/core/automation';
 import {
+  ORDER_HOLD_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderAutomationFacts,
+  type IOrderHoldService,
+  type OrderHold,
   type IOrderRecordService,
 } from '@openlinker/core/orders';
 
@@ -75,6 +78,8 @@ import type {
   IAutomationDryRunService,
 } from './automation-dry-run.service.interface';
 import { AUTOMATION_DRAFT_RULE_ID } from './automation-dry-run.service.interface';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
+import { automationRuleNotFound } from '../automation-errors';
 
 @Injectable()
 export class AutomationDryRunService implements IAutomationDryRunService {
@@ -82,13 +87,17 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     @Inject(AUTOMATION_RULES_SERVICE_TOKEN)
     private readonly rules: IAutomationRulesService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
-    private readonly orders: IOrderRecordService
+    private readonly orders: IOrderRecordService,
+    @Inject(ORDER_HOLD_SERVICE_TOKEN)
+    private readonly holds: IOrderHoldService
   ) {}
 
   async evaluate(input: AutomationDryRunInput): Promise<AutomationDryRunResult> {
     const record = await this.orders.getOrderRecord(input.orderId);
     if (record === null) {
-      throw new NotFoundException(`Order "${input.orderId}" not found.`);
+      throw codedHttpError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', `Order "${input.orderId}" not found.`, {
+        orderId: input.orderId,
+      });
     }
 
     const now = new Date();
@@ -98,13 +107,22 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     // (WooCommerce, #2097) — absent it entirely, the floor could not be cleared
     // and every verdict would read `fact-time-unknown`, which tells the operator
     // about OUR ingestion rather than about their rule.
-    const facts = buildOrderAutomationFacts(record, record.placedAt ?? record.createdAt);
+    // The open hold is read through the hold service, never from the display
+    // cache `order_records.activeHoldReason` (#2341): `null` = looked, none open.
+    const facts = buildOrderAutomationFacts(
+      record,
+      record.placedAt ?? record.createdAt,
+      await this.resolveHoldReason(input.orderId, subject.trigger)
+    );
 
     // Every rule scoped to the trigger, plus the subject when it is not one of
     // them (a draft, or a saved rule that is somehow absent from the read).
     const siblings = await this.rules.listRulesByTrigger(subject.trigger);
+    // An EDIT preview (`ruleId` + `draft`, #4420) takes the saved rule's id, so the
+    // draft must REPLACE its saved copy in the sibling list - left in, the rule
+    // would be evaluated twice and a money rule would "collide with itself".
     const rules = siblings.some((rule) => rule.id === subject.id)
-      ? siblings
+      ? siblings.map((rule) => (rule.id === subject.id ? subject : rule))
       : [...siblings, subject];
 
     const evaluation = evaluateAutomationRules({
@@ -134,6 +152,22 @@ export class AutomationDryRunService implements IAutomationDryRunService {
         this.toVerdict(entry, rulesById, blockedByRuleId, subject.id)
       ),
     };
+  }
+
+  /**
+   * The hold reason the live emitter would pass for this trigger. A T2
+   * (`order.hold.released`) firing carries the reason of the hold it released
+   * (`OrderHoldService.release`), and once released `getOpenHold` answers `null` -
+   * so the preview falls back to the newest released hold, or a "released after
+   * payment-review" rule would preview as not firing on exactly its orders.
+   */
+  private async resolveHoldReason(orderId: string, trigger: string): Promise<OrderHold['reason'] | null> {
+    const openHold = await this.holds.getOpenHold(orderId);
+    if (openHold !== null || trigger !== 'order.hold.released') {
+      return openHold?.reason ?? null;
+    }
+    const holds = await this.holds.listHolds(orderId);
+    return holds.find((hold) => hold.releasedAt !== null)?.reason ?? null;
   }
 
   private toVerdict(
@@ -187,21 +221,29 @@ export class AutomationDryRunService implements IAutomationDryRunService {
    * why the draft arm needs no validation of its own.
    */
   private async resolveSubject(input: AutomationDryRunInput, now: Date): Promise<AutomationRule> {
+    let saved: AutomationRule | null = null;
     if (input.ruleId !== undefined) {
-      const rule = await this.rules.getRule(input.ruleId);
-      if (rule === null) {
-        throw new NotFoundException(`Automation rule "${input.ruleId}" not found.`);
+      saved = await this.rules.getRule(input.ruleId);
+      if (saved === null) {
+        throw automationRuleNotFound(input.ruleId);
       }
-      return rule;
+      if (input.draft === undefined) return saved;
     }
     if (input.draft === undefined) {
       // Unreachable through the DTO, whose validator requires exactly one.
-      throw new NotFoundException('No automation rule was named to evaluate.');
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'AUTOMATION_DRY_RUN_RULE_MISSING',
+        'No automation rule was named to evaluate.'
+      );
+
     }
 
     const validated = this.rules.validateRule(input.draft);
     return new AutomationRule(
-      AUTOMATION_DRAFT_RULE_ID,
+      // An edit keeps the saved rule's identity and creation date, so it is
+      // judged exactly as the saved rule would be (#4420).
+      saved?.id ?? AUTOMATION_DRAFT_RULE_ID,
       validated.name,
       validated.trigger,
       validated.triggerConfig,
@@ -213,11 +255,11 @@ export class AutomationDryRunService implements IAutomationDryRunService {
       validated.effectiveTo,
       null,
       null,
-      // A draft's `createdAt` is now, which is precisely why the floor must be
+      // A NEW draft's `createdAt` is now, which is precisely why the floor must be
       // waived on this path: enforced, it would block a draft against every
       // order that already exists — i.e. against every order an operator could
-      // test with.
-      now,
+      // test with. An edit preview carries the saved rule's real date instead.
+      saved?.createdAt ?? now,
       now
     );
   }

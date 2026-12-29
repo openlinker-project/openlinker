@@ -26,29 +26,17 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { OrderLineMatchBanner } from './order-line-match-banner';
 import { ReturnLinesTable } from './return-lines-table';
 import { ReturnReceiveForm } from './return-receive-form';
 import { ReturnDisposeForm } from './return-dispose-form';
 import { ReturnNotReturnedAction } from './return-not-returned-action';
 import { ReturnRestockBlockedNotice } from './return-restock-blocked-notice';
 import { describeCustodyError } from '../lib/custody-error';
-import { RETURN_RESTOCK_ATTESTED_COPY } from '../lib/restock-blocked.copy';
-import { RETURN_LINES_COPY } from '../lib/return-detail.copy';
-import {
-  RETURN_DISPOSE_COPY,
-  RETURN_RECEIVE_COPY,
-  RETURN_NOT_RETURNED_COPY,
-} from '../lib/return-custody.copy';
+import { useMessages } from '../../../shared/i18n';
 import { outstandingToDispose, outstandingToReceive } from '../lib/return-line-quantities';
 import {
   useDisposeReturnLineMutation,
@@ -56,7 +44,25 @@ import {
   useMarkStockHandledMutation,
   useReceiveReturnLineMutation,
 } from '../hooks/use-return-custody-mutations';
-import type { ReturnDetail, ReturnLine } from '../api/returns.types';
+import type {
+  ReturnDetail,
+  ReturnLine,
+  ReturnRestockBlock,
+  ReturnRestockTarget,
+} from '../api/returns.types';
+
+/**
+ * Defensive only (#3498 review): `parseReturnDetail` guarantees a
+ * `restockTargets` entry for every line it parsed, so this is never reached
+ * on a well-formed detail — it exists so a mismatched id degrades to "cannot
+ * tell" rather than throwing while rendering a line's dispose form.
+ */
+const UNREADABLE_RESTOCK_TARGET_FALLBACK: ReturnRestockTarget = {
+  status: 'adapter-unresolved',
+  connectionId: null,
+  connectionName: null,
+  candidateCount: null,
+};
 
 interface ReturnCustodyPanelProps {
   detail: ReturnDetail;
@@ -83,6 +89,9 @@ export function ReturnCustodyPanel({
   sessionUserId = null,
 }: ReturnCustodyPanelProps): ReactElement {
   const { showToast } = useToast();
+  const messages = useMessages('returns');
+  const receiveCopy = messages.custody.receive;
+  const disposeCopy = messages.custody.dispose;
 
   const receive = useReceiveReturnLineMutation(detail.id);
   const dispose = useDisposeReturnLineMutation(detail.id);
@@ -121,6 +130,12 @@ export function ReturnCustodyPanel({
       ),
     }))
     .filter(({ blocks, attestations }) => blocks.length > 0 || attestations.length > 0);
+  // #3466 — lines with an outstanding (unattested) restock block. The server
+  // refuses a second restock on them (409 `restock-already-blocked`), so the
+  // dispose form disables `Restock` there — but only `Restock`: scrap makes no
+  // master write, the server accepts it, and hiding it would make the UI
+  // stricter than the gate it mirrors.
+  const restockBlockedLineIds = new Set(detail.restockBlocks.map((block) => block.returnLineId));
   const outstandingLines = detail.lines.filter((line) => outstandingToReceive(line) > 0);
 
   const setError = (lineId: string, message: string | null): void => {
@@ -138,7 +153,7 @@ export function ReturnCustodyPanel({
     receive.mutate(
       { lineId: line.id, input },
       {
-        onSuccess: () => showToast({ tone: 'success', description: RETURN_RECEIVE_COPY.success }),
+        onSuccess: () => showToast({ tone: 'success', description: receiveCopy.success }),
         onError: (error) => setError(line.id, describeCustodyError(error)),
         onSettled: () => setPendingLineId(null),
       }
@@ -147,7 +162,13 @@ export function ReturnCustodyPanel({
 
   const runDispose = (
     line: ReturnLine,
-    input: { quantity: number; disposition: 'restock' | 'scrap'; note?: string }
+    input: {
+      quantity: number;
+      disposition: 'restock' | 'scrap';
+      note?: string;
+      returnedVariantIds?: string[];
+      retryBlocked?: boolean;
+    }
   ): void => {
     setError(line.id, null);
     setPendingLineId(line.id);
@@ -162,8 +183,8 @@ export function ReturnCustodyPanel({
           // no window in which the two can disagree.
           showToast(
             result.restockBlocked === null
-              ? { tone: 'success', description: RETURN_DISPOSE_COPY.success }
-              : { tone: 'error', description: RETURN_DISPOSE_COPY.restockBlockedToast }
+              ? { tone: 'success', description: disposeCopy.success }
+              : { tone: 'error', description: disposeCopy.restockBlockedToast }
           );
         },
         onError: (error) => setError(line.id, describeCustodyError(error)),
@@ -179,11 +200,16 @@ export function ReturnCustodyPanel({
       { lineId: line.id, input },
       {
         onSuccess: () =>
-          showToast({ tone: 'success', description: RETURN_NOT_RETURNED_COPY.success }),
+          showToast({ tone: 'success', description: messages.custody.notReturned.success }),
         onError: (error) => setError(line.id, describeCustodyError(error)),
         onSettled: () => setPendingLineId(null),
       }
     );
+  };
+
+  /** #4624: the same restock again, after the operator fixed what the master refused. */
+  const runRetry = (line: ReturnLine, quantity: number): void => {
+    runDispose(line, { quantity, disposition: 'restock', retryBlocked: true });
   };
 
   const runAttest = (line: ReturnLine): void => {
@@ -193,7 +219,7 @@ export function ReturnCustodyPanel({
       { lineId: line.id, input: {} },
       {
         onSuccess: () =>
-          showToast({ tone: 'success', description: RETURN_RESTOCK_ATTESTED_COPY.toast }),
+          showToast({ tone: 'success', description: messages.restockAttested.toast }),
         onError: (error) => setError(line.id, describeCustodyError(error)),
         onSettled: () => setPendingLineId(null),
       }
@@ -239,8 +265,8 @@ export function ReturnCustodyPanel({
 
     showToast(
       failed === 0
-        ? { tone: 'success', description: RETURN_RECEIVE_COPY.bulkSuccess }
-        : { tone: 'error', description: RETURN_RECEIVE_COPY.bulkPartial }
+        ? { tone: 'success', description: receiveCopy.bulkSuccess }
+        : { tone: 'error', description: receiveCopy.bulkPartial }
     );
   };
 
@@ -253,8 +279,17 @@ export function ReturnCustodyPanel({
     const error = errorByLine[line.id] ?? null;
 
     return (
-      <ReadOnlyLock active={writeAccess.demoReadOnly} message={RETURN_RECEIVE_COPY.readOnly}>
+      <ReadOnlyLock active={writeAccess.demoReadOnly} message={receiveCopy.readOnly}>
         <div className="return-custody-detail">
+          {/* Only an attributed return has an order to match against (#3933). */}
+          {!isOrphan ? (
+            <OrderLineMatchBanner
+              canWrite={writeAccess.canWrite}
+              currency={detail.orderCurrency}
+              line={line}
+              returnId={detail.id}
+            />
+          ) : null}
 
           {canReceive && canDispose ? (
             <div className="return-custody-detail__switch">
@@ -263,14 +298,14 @@ export function ReturnCustodyPanel({
                 type="button"
                 tone={mode === 'receive' ? 'primary' : 'secondary'}
               >
-                {RETURN_RECEIVE_COPY.action}
+                {receiveCopy.action}
               </Button>
               <Button
                 onClick={() => setModeByLine((current) => ({ ...current, [line.id]: 'dispose' }))}
                 type="button"
                 tone={mode === 'dispose' ? 'primary' : 'secondary'}
               >
-                {RETURN_DISPOSE_COPY.action}
+                {disposeCopy.action}
               </Button>
             </div>
           ) : null}
@@ -290,15 +325,23 @@ export function ReturnCustodyPanel({
               error={error}
               isOrphan={isOrphan}
               line={line}
+              restockBlocked={restockBlockedLineIds.has(line.id)}
+              bundleScope={{ returnId: detail.id, currency: detail.orderCurrency }}
               onCancel={() => setError(line.id, null)}
               onSubmit={(input) => runDispose(line, input)}
               pending={dispose.isPending && pendingLineId === line.id}
-              restockTarget={detail.restockTarget}
+              // Keyed by THIS line's id (#3498 review) — several
+              // `InventoryMaster` connections can resolve a different owner
+              // per line, so the return-wide answer this used to read would
+              // show the wrong destination for a sibling line's target.
+              // `parseReturnDetail` guarantees an entry per parsed line; the
+              // fallback below is defensive only.
+              restockTarget={detail.restockTargets[line.id] ?? UNREADABLE_RESTOCK_TARGET_FALLBACK}
             />
           ) : null}
 
           {!canReceive && !canDispose ? (
-            <p className="text-muted">{RETURN_DISPOSE_COPY.nothingToDispose}</p>
+            <p className="text-muted">{disposeCopy.nothingToDispose}</p>
           ) : null}
 
           <ReturnNotReturnedAction
@@ -314,10 +357,10 @@ export function ReturnCustodyPanel({
   return (
     <section className="return-custody-panel" id="custody">
       {writeAccess.visible && outstandingLines.length > 0 ? (
-        <ReadOnlyLock active={writeAccess.demoReadOnly} message={RETURN_RECEIVE_COPY.bulkAction}>
+        <ReadOnlyLock active={writeAccess.demoReadOnly} message={receiveCopy.bulkAction}>
           <div className="return-custody-panel__bulk">
             <Button onClick={() => setBulkOpen(true)} tone="secondary" type="button">
-              {RETURN_RECEIVE_COPY.bulkAction}
+              {receiveCopy.bulkAction}
             </Button>
           </div>
         </ReadOnlyLock>
@@ -332,13 +375,18 @@ export function ReturnCustodyPanel({
       {linesWithCustodyNotices.map(({ line, blocks, attestations }) => (
         <div className="returns-restock-notice" key={line.id}>
           <p className="returns-restock-notice__line text-muted">
-            {line.name ?? line.sku ?? RETURN_LINES_COPY.unnamedItem}
+            {line.name ?? line.sku ?? messages.detail.lines.unnamedItem}
           </p>
           <ReturnRestockBlockedNotice
             attestations={attestations}
             blocks={blocks}
             lineSku={line.sku}
             onAttest={() => runAttest(line)}
+            onRetry={
+              retryableQuantity(blocks, line.sku) === null
+                ? undefined
+                : () => runRetry(line, retryableQuantity(blocks, line.sku) ?? 0)
+            }
             pending={attest.isPending && pendingLineId === line.id}
             sessionUserId={sessionUserId}
           />
@@ -359,22 +407,35 @@ export function ReturnCustodyPanel({
 
       <Dialog onOpenChange={setBulkOpen} open={bulkOpen}>
         <DialogContent>
-          <DialogTitle>{RETURN_RECEIVE_COPY.bulkConfirmTitle}</DialogTitle>
-          <DialogDescription>{RETURN_RECEIVE_COPY.bulkConfirmBody}</DialogDescription>
+          <DialogTitle>{receiveCopy.bulkConfirmTitle}</DialogTitle>
+          <DialogDescription>{receiveCopy.bulkConfirmBody}</DialogDescription>
           <DialogFooter>
             <Button
               disabled={receive.isPending}
               onClick={() => void runBulkReceive()}
               type="button"
             >
-              {receive.isPending ? RETURN_RECEIVE_COPY.pending : RETURN_RECEIVE_COPY.bulkConfirm}
+              {receive.isPending ? receiveCopy.pending : receiveCopy.bulkConfirm}
             </Button>
             <Button onClick={() => setBulkOpen(false)} tone="secondary" type="button">
-              {RETURN_RECEIVE_COPY.bulkCancel}
+              {receiveCopy.bulkCancel}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </section>
   );
+}
+
+/**
+ * The units a retry re-sends, or `null` when no retry is offered (#4624): an
+ * attempt still in doubt may already be booked, and a block carrying another
+ * SKU than its line is a bundle component, which the server refuses to retry.
+ */
+function retryableQuantity(blocks: ReturnRestockBlock[], lineSku: string | null): number | null {
+  if (blocks.length === 0) return null;
+  const retryable = blocks.every(
+    (block) => block.state === 'blocked' && (block.sku === null || block.sku === lineSku)
+  );
+  return retryable ? blocks.reduce((sum, block) => sum + block.quantity, 0) : null;
 }

@@ -32,7 +32,7 @@
  * The six segments, in strip order.
  *
  * - `needs_receiving` — custody `advised` / `in_transit`, or `received` with
- *   units still expected.
+ *   units still expected, on a return the source has not declined.
  * - `needs_disposition` — received units neither restocked nor scrapped.
  * - `restock_blocked` — a master write refused and nobody has attested.
  * - `money_pending` — money `pending` **or** `in_doubt` on any line.

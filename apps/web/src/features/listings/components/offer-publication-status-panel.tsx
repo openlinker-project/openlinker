@@ -22,62 +22,53 @@
  *
  * @module apps/web/src/features/listings/components
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ReactElement } from 'react';
-import { useApiClient } from '../../../app/api/api-client-provider';
-import { Button } from '../../../shared/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { TimeDisplay } from '../../../shared/ui/time-display';
-import { listingsQueryKeys } from '../api/listings.query-keys';
+import type { ReactElement, ReactNode } from 'react';
+import { Button, DataTable, ErrorState, LoadingState, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
+import { useMessages } from '../../../shared/i18n';
 import type {
   OfferPublicationStatusResponse,
   OfferValidationProblem,
 } from '../api/listings.types';
 import { useOfferPublicationStatusQuery } from '../hooks/use-offer-publication-status-query';
+import { useRefreshOfferPublicationStatusMutation } from '../hooks/use-refresh-offer-publication-status-mutation';
 import { OfferPublicationStatusBadge } from './offer-publication-status-badge';
+import { describeApiError } from '../../../shared/api/describe-api-error';
+
+const COLLAPSE_AFTER = 5;
 
 interface OfferPublicationStatusPanelProps {
   productId: string;
   /** Gate the fetch until the surface is visible (e.g. drawer expanded). */
   enabled?: boolean;
+  /** The next step offered beside the "no offers" line, e.g. Create offer. */
+  emptyAction?: ReactNode;
 }
 
 export function OfferPublicationStatusPanel({
   productId,
   enabled = true,
+  emptyAction,
 }: OfferPublicationStatusPanelProps): ReactElement | null {
-  const apiClient = useApiClient();
-  const queryClient = useQueryClient();
+  const copy = useMessages('listings').offerPublicationStatusPanel;
   const query = useOfferPublicationStatusQuery(productId, undefined, { enabled });
 
-  const refresh = useMutation({
-    mutationFn: (offer: OfferPublicationStatusResponse) =>
-      apiClient.listings.refreshOfferPublicationStatus(
-        offer.connectionId,
-        offer.externalOfferId,
-        offer.internalVariantId,
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: listingsQueryKeys.offerPublicationStatus(productId),
-      });
-    },
-  });
+  const refresh = useRefreshOfferPublicationStatusMutation(productId);
 
   if (!enabled) {
     return null;
   }
 
   if (query.isLoading) {
-    return <LoadingState title="Loading publication status" message="Fetching live offer status…" />;
+    return <LoadingState title={copy.loadingTitle} message={copy.loadingMessage} />;
   }
 
   if (query.error) {
     return (
       <ErrorState
-        title="Unable to load publication status"
-        message={query.error.message}
-        action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+        title={copy.errorTitle}
+        message={describeApiError(query.error, 'listings')}
+        action={<Button onClick={() => void query.refetch()}>{copy.retry}</Button>}
       />
     );
   }
@@ -86,11 +77,16 @@ export function OfferPublicationStatusPanel({
   if (offers.length === 0) {
     // Now genuinely "no offers", not "no status": an offer that exists without
     // a snapshot comes back with a null status and renders a row below (#2039).
+    // A quiet line with the next step, not a full empty-state card: in a peek
+    // the card outweighed the facts it sat between.
     return (
-      <EmptyState
-        title="No offers on marketplaces"
-        message="This product isn't listed on any marketplace connection yet."
-      />
+      <div className="offer-publication-status__empty">
+        <div className="offer-publication-status__empty-text">
+          <strong>{copy.emptyTitle}</strong>
+          <span>{copy.emptyMessage}</span>
+        </div>
+        {emptyAction}
+      </div>
     );
   }
 
@@ -98,42 +94,78 @@ export function OfferPublicationStatusPanel({
     ? (refresh.variables as OfferPublicationStatusResponse | undefined)?.externalOfferId
     : undefined;
 
+  const columns: DataTableColumn<OfferPublicationStatusResponse>[] = [
+    {
+      id: 'status',
+      header: copy.columns.status,
+      cell: (offer) => <OfferPublicationStatusBadge status={offer.publicationStatus} compact />,
+    },
+    {
+      id: 'offer',
+      header: copy.columns.offer,
+      lines: 2,
+      cell: (offer) => (
+        <span className="offer-publication-status__offer">
+          <span className="offer-publication-status__id mono-text">{offer.externalOfferId}</span>
+          <OfferProblemList offer={offer} />
+        </span>
+      ),
+    },
+    {
+      id: 'synced',
+      header: copy.columns.synced,
+      hideBelow: 480,
+      cell: (offer) =>
+        offer.lastStatusSyncedAt === null ? (
+          <span className="text-muted">{copy.neverSynced}</span>
+        ) : (
+          <TimeDisplay iso={offer.lastStatusSyncedAt} format="relative" />
+        ),
+    },
+    {
+      id: 'action',
+      header: <span className="sr-only">{copy.columns.action}</span>,
+      align: 'right',
+      cell: (offer) => (
+        <Button
+          tone="ghost"
+          className="button--sm"
+          disabled={refresh.isPending}
+          onClick={() => refresh.mutate(offer)}
+        >
+          {pendingOfferId === offer.externalOfferId
+            ? copy.refreshing
+            : offer.publicationStatus === null
+              ? copy.checkStatus
+              : copy.refresh}
+        </Button>
+      ),
+    },
+  ];
+
+  const table = (
+    <DataTable
+      className="peek-table offer-publication-status"
+      caption={copy.caption}
+      columns={columns}
+      rows={offers}
+      rowKey={(offer) => `${offer.connectionId}:${offer.externalOfferId}`}
+    />
+  );
+
+  // A product mapped to dozens of offers must not push the page down: the
+  // table sits in an accordion once it passes a handful of rows.
+  if (offers.length <= COLLAPSE_AFTER) {
+    return table;
+  }
   return (
-    <div className="offer-publication-status">
-      <ul className="offer-publication-status__list">
-        {offers.map((offer) => {
-          const isRefreshing = pendingOfferId === offer.externalOfferId;
-          return (
-            <li key={`${offer.connectionId}:${offer.externalOfferId}`} className="offer-publication-status__row">
-              <OfferPublicationStatusBadge status={offer.publicationStatus} compact />
-              <span className="offer-publication-status__id mono-text">{offer.externalOfferId}</span>
-              <span className="sync-freshness">
-                <span className="sync-freshness__dot" aria-hidden="true" />
-                {offer.lastStatusSyncedAt === null ? (
-                  'Never synced'
-                ) : (
-                  <>
-                    Synced <TimeDisplay iso={offer.lastStatusSyncedAt} format="relative" />
-                  </>
-                )}
-              </span>
-              <Button
-                tone="ghost"
-                disabled={refresh.isPending}
-                onClick={() => refresh.mutate(offer)}
-              >
-                {isRefreshing
-                  ? 'Refreshing…'
-                  : offer.publicationStatus === null
-                    ? 'Check status'
-                    : 'Refresh'}
-              </Button>
-              <OfferProblemList offer={offer} />
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <details className="overflow-accordion">
+      <summary className="overflow-accordion__summary">
+        <span>{copy.caption}</span>
+        <span className="overflow-accordion__count">{offers.length}</span>
+      </summary>
+      {table}
+    </details>
   );
 }
 

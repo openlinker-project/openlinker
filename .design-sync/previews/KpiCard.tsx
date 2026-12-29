@@ -1,4 +1,4 @@
-import { KpiCard } from '@openlinker/web';
+import { KpiCard } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui (primitives-section.tsx "KPI & metric cards" + the
@@ -57,5 +57,14 @@ export const WithValueSuffix = () => (
   <div style={grid2}>
     <KpiCard label="Ingest lag · p95" value="42" valueSuffix="s" tone="warning" />
     <KpiCard label="Channels live" value="4" valueSuffix="/ 6" tone="neutral" />
+  </div>
+);
+
+export const Linked = () => (
+  <div style={grid4}>
+    <KpiCard label="Integration health" value="6 / 6" tone="warning" href="#connections" description="1 connection with failing jobs" />
+    <KpiCard label="System health" value="OK" tone="success" href="#infrastructure" description="PostgreSQL, Redis, Worker" />
+    <KpiCard label="Failed jobs" value="45" tone="error" href="#jobs" description="45 jobs need attention" />
+    <KpiCard label="Queued jobs" value="0" tone="neutral" href="#queue" description="Queue empty" />
   </div>
 );

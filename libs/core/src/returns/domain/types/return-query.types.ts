@@ -33,6 +33,7 @@
  */
 import type { ReturnBucket } from './return-bucket.types';
 import type { ReturnStage } from './return-stage.types';
+
 import type { ReturnSegment } from './return-segment.types';
 import type { ReturnMoneyState } from './return-line.types';
 import type { RefundReason } from '@openlinker/core/orders/types';
@@ -50,6 +51,17 @@ export interface ReturnListFilter {
   sourceConnectionId?: string;
   /** Which side of the attribution partition. Absent = both. */
   bucket?: ReturnBucket;
+  /**
+   * One order's returns (#2640) — what the order-detail returns panel reads.
+   *
+   * A SEPARATE dimension from {@link ReturnListFilter.bucket}, and never
+   * translated into `bucket: 'attributed'` at any boundary. It does imply
+   * attribution (an orphan has no `internalOrderId`), but writing the bucket
+   * for the caller is the conflation `segment` documents above: the bucket
+   * counts strip `bucket` and would then report a scope the caller never asked
+   * for, and `bucket` must stay independently usable beside this arm.
+   */
+  internalOrderId?: string;
   /** Inclusive lower bound on `createdAt`. */
   createdFrom?: Date;
   /** Inclusive upper bound on `createdAt`. */
@@ -86,7 +98,36 @@ export interface ReturnListFilter {
   openedFrom?: Date;
   /** Inclusive upper bound on `openedAt`. See {@link ReturnListFilter.openedFrom}. */
   openedTo?: Date;
+  /** One list tab (#4624 E7). Absent = every tab. See {@link ReturnListTabValues}. */
+  tab?: ReturnListTab;
+  /**
+   * Free text (#4624 E7): the return's or order's number, the channel's own
+   * reference, or a line's SKU or name. Case-insensitive substring.
+   */
+  search?: string;
+  /**
+   * Orders the caller already matched against the same text (the buyer's name
+   * or e-mail live on the order, not on the return): a return of any of them
+   * matches too. Only read alongside `search`.
+   */
+  searchOrderIds?: readonly string[];
 }
+
+/**
+ * The returns list tabs (#4624 E7) - a PARTITION of every return, unlike the
+ * overlapping segments: each return is in exactly one tab.
+ *
+ * - `closed`: nothing left on either rail (the complement of the `all_open` segment).
+ * - `dispute`: open, and the channel reports a dispute.
+ * - `transit`: open, nothing arrived yet, and nothing for the operator to do
+ *   until it does - no request to accept, no complaint to decide.
+ * - `todo`: every other open return.
+ */
+export const ReturnListTabValues = ['todo', 'dispute', 'transit', 'closed'] as const;
+export type ReturnListTab = (typeof ReturnListTabValues)[number];
+
+/** How many returns sit in each tab, over one filter scope with `tab` removed. */
+export type ReturnTabCounts = Record<ReturnListTab, number>;
 
 /**
  * How many returns sit in each derived stage, over one filter scope (#2377).
@@ -212,4 +253,41 @@ export type ReturnDeclineUnsupportedReason =
 export interface ReturnDeclineAvailability {
   supported: boolean;
   reason: ReturnDeclineUnsupportedReason | null;
+}
+
+/**
+ * The "Open return" badge + filter for `/orders` (#2998).
+ *
+ * "Open" is the SAME `all_open` segment predicate `/returns` already uses
+ * (#2378, `ReturnSegmentValues`) — reused, never redefined, so the badge, the
+ * filter and the `/returns` worklist strip can never disagree about which
+ * returns count as open. Defined once here and read from the returns SQL
+ * (`ReturnRepository.SEGMENT_PREDICATES.all_open`).
+ */
+export interface OpenReturnOrderSummary {
+  /** How many `all_open` returns this order currently has. Always >= 1. */
+  openCount: number;
+  /**
+   * The stage of the MOST RECENTLY OPENED open return on this order — what
+   * the badge's hint renders. An order can have more than one open return;
+   * this reports one representative stage rather than a list, mirroring how
+   * the badge is a single pill.
+   */
+  latestStage: ReturnStage;
+}
+
+/** What the returns reasons report reads over one window (#4624 E7). */
+export interface ReturnReasonsReport {
+  /** Returns and complaints opened in the window. */
+  returnCount: number;
+  /** Units announced on those returns. */
+  units: number;
+  /** Units per reason, most first. */
+  byReason: Array<{ reason: string; units: number }>;
+  /** The most returned products, most first, with their most common reason. */
+  topProducts: Array<{ productId: string; name: string | null; units: number; reason: string | null }>;
+  /** Mean hours from the return being opened to its first unit arriving; null with nothing arrived. */
+  openToReceiveHours: number | null;
+  /** Mean hours from the first unit arriving to the first refund recorded; null with no refund. */
+  receiveToRefundHours: number | null;
 }

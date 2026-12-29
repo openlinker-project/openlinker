@@ -11,6 +11,10 @@
  * @module apps/web/src/features/orders/api
  */
 import { z } from 'zod/v4';
+import { PaymentMethodValues, type PaymentMethod } from '../../../shared/types/payment-method.types';
+
+// Re-exported so existing readers keep importing it from the snapshot schema.
+export { PaymentMethodValues, type PaymentMethod };
 
 // Optional string fields use `.nullish()` (string | null | undefined), not
 // `.optional()` (string | undefined): the persisted snapshot serialises absent
@@ -37,6 +41,12 @@ const orderItemSchema = z.object({
   variantId: z.string().nullish(),
   quantity: z.number(),
   price: z.number(),
+  /**
+   * Tax-inclusive unit price, present when the source priced the line net
+   * (`price` is then the net figure). The shipping-split weight uses it so the
+   * preview divides delivery by the same gross the document does (#3909).
+   */
+  unitPriceGross: z.number().nullish(),
   sku: z.string().nullish(),
   name: z.string().nullish(),
   imageUrl: z.string().nullish(),
@@ -61,9 +71,23 @@ const orderItemSchema = z.object({
    * best-effort provenance, never a confirmed shop/channel read. Render it
    * as "estimated from catalogue", distinct from both other sources.
    */
-  taxSource: z.enum(['shop', 'channel', 'backfill']).nullish(),
+  // `'operator'` (#4461): picked by an operator for a line with no catalogue product.
+  taxSource: z.enum(['shop', 'channel', 'backfill', 'operator']).nullish(),
   taxRateReadAt: z.string().nullish(),
   taxRateChannel: z.string().nullish(),
+  /**
+   * Present on a gift line (#3940): who decided it was a gift. Absent means an
+   * ordinary line. A source this build does not know drops the mark rather than
+   * the line, so an unfamiliar value shows an ordinary line, never an error.
+   */
+  gift: z
+    .object({
+      source: z.enum(['channel', 'cart-rule', 'ol-rule', 'operator']),
+      ruleRef: z.string().nullish(),
+      documentForm: z.string().nullish(),
+    })
+    .nullish()
+    .catch(undefined),
 });
 
 /**
@@ -80,8 +104,12 @@ const orderTotalsSchema = z.object({
   subtotal: z.number(),
   tax: z.number(),
   shipping: z.number(),
+  /** Tax-inclusive shipping, when the source priced shipping net (#3909). */
+  shippingGross: z.number().nullish(),
   total: z.number(),
   currency: z.string(),
+  /** Whole-order discount the channel applied (absent = not reported). Optional so older snapshots still parse (E-44). */
+  discountTotal: z.number().nullish(),
   /** Whether `total` is tax-inclusive (gross) or tax-exclusive (net). Optional —
    *  absent for sources that don't report it. */
   // `.nullish()`, not `.optional()` (#939): core documents `null` as "the source
@@ -168,6 +196,33 @@ const orderInvoiceSchema = z.object({
    *  blocks are still worth explaining. Optional: a snapshot written before this
    *  field existed is treated as suppressing, matching the pre-#2100 behaviour. */
   blocksIssuanceElsewhere: z.boolean().optional(),
+  /** How many of the document's lines the provider could not link to its own
+   *  catalogue and issued as free text - on Subiekt such a line does not move
+   *  warehouse stock, so the document looks correct while the sale never
+   *  reaches the warehouse. TRI-STATE, and `nullish` is load-bearing: absent /
+   *  `null` means the provider does not report linkage (inFakt, KSeF and
+   *  eparagony never will), `0` means every line was linked, `> 0` is the
+   *  badge. Read it through `unlinkedCatalogueLineCount`, never as a
+   *  truthiness test, which reports false for `0` and for `null` alike while
+   *  meaning two different things. */
+  unlinkedCatalogueLines: z.number().int().nullish(),
+  /** Whether the goods this document billed for left the warehouse in the
+   *  provider's own books. FOUR states and only one of them is a claim:
+   *  `'not-released'` means a release was expected and none was made - the
+   *  badge. `'released'` is the ordinary success (its number is below),
+   *  `'not-applicable'` means there was nothing to release, and absent /
+   *  `null` means this provider has no warehouse and never reports (inFakt,
+   *  KSeF and eparagony never will). Read the OUTCOME, never the number's
+   *  nullability: the number is legitimately absent on three of the four, so a
+   *  test on it reports "nothing released" for a service-only document and for
+   *  a provider that was never asked. */
+  warehouseReleaseOutcome: z
+    .enum(['released', 'not-released', 'not-applicable'])
+    .nullish()
+    .catch(null),
+  /** The release document number the provider created or detected (Subiekt:
+   *  the WZ). Present only when the outcome is `'released'`. */
+  warehouseReleaseNumber: z.string().nullish(),
 });
 export type ParsedOrderInvoice = z.infer<typeof orderInvoiceSchema>;
 
@@ -235,6 +290,16 @@ export interface ParsedOrderSnapshot {
   pickupPoint?: ParsedOrderPickupPoint;
   /** Source-reported payment status (#928); absent when the source didn't report it. */
   paymentStatus?: PaymentStatus;
+  /**
+   * How the buyer pays (#3294); absent for an order ingested before the field
+   * existed or when the source reported nothing. An absent value and an
+   * explicit `'unknown'` must be rendered identically.
+   */
+  paymentMethod?: PaymentMethod;
+  /** The source's own payment id (#3774), the key an operator maps; absent when not reported. */
+  sourcePaymentMethod?: string;
+  /** The source's name for that id (#3775); display only. */
+  sourcePaymentMethodLabel?: string;
   /** Invoice projection (#1713); absent when the order has no invoice record. */
   invoice?: ParsedOrderInvoice;
   /**
@@ -270,6 +335,32 @@ function readPaymentStatus(value: unknown, warnings: ParseWarning[]): PaymentSta
     message: `unrecognised payment status: ${String(value)}`,
   });
   return undefined;
+}
+
+/**
+ * Read the optional payment method (#3294) with the same degrade-to-absent rule
+ * as {@link readPaymentStatus}: an unrecognised value is a warning, never a
+ * crash and never a guess.
+ */
+function readPaymentMethod(value: unknown, warnings: ParseWarning[]): PaymentMethod | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === 'string' && (PaymentMethodValues as readonly string[]).includes(value)) {
+    return value as PaymentMethod;
+  }
+  warnings.push({
+    field: 'paymentMethod',
+    message: `unrecognised payment method: ${String(value)}`,
+  });
+  return undefined;
+}
+
+/** A trimmed string, or `undefined` for anything else or a blank one. */
+function readNonBlankString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
 }
 
 function firstZodMessage(error: z.ZodError): string {
@@ -440,6 +531,9 @@ export function parseOrderSnapshot(snapshot: Record<string, unknown>): ParsedOrd
     shipping,
     pickupPoint,
     paymentStatus: readPaymentStatus(snapshot.paymentStatus, warnings),
+    paymentMethod: readPaymentMethod(snapshot.paymentMethod, warnings),
+    sourcePaymentMethod: readNonBlankString(snapshot.sourcePaymentMethod),
+    sourcePaymentMethodLabel: readNonBlankString(snapshot.sourcePaymentMethodLabel),
     invoice,
     codToCollect,
     parseWarnings: warnings,

@@ -33,6 +33,10 @@ export const FULFILLMENT_HANDSHAKE_SERVICE_TOKEN = Symbol('IFulfillmentHandshake
 /** Progress ingress (#2400). `FulfillmentProgressService` binds here. */
 export const FULFILLMENT_PROGRESS_SERVICE_TOKEN = Symbol('IFulfillmentProgressService');
 
+/** Packing-step ticks (#4371). Repository port is intra-context; the service is the seam. */
+export const FULFILLMENT_STEP_TICK_REPOSITORY_TOKEN = Symbol('FulfillmentStepTickRepositoryPort');
+export const FULFILLMENT_STEP_TICK_SERVICE_TOKEN = Symbol('IFulfillmentStepTickService');
+
 /** At-most-once progress claim (#2400). Intra-context; not on the barrel's port surface. */
 export const FULFILLMENT_PROGRESS_CLAIM_REPOSITORY_TOKEN = Symbol(
   'FulfillmentProgressClaimRepositoryPort'
@@ -70,3 +74,62 @@ export const FULFILLMENT_WORKLIST_SERVICE_TOKEN = Symbol('IFulfillmentWorklistSe
 
 /** Parcel verification at the pack bench (#2418). `FulfillmentVerificationService` binds here. */
 export const FULFILLMENT_VERIFICATION_SERVICE_TOKEN = Symbol('IFulfillmentVerificationService');
+
+/**
+ * {@link FulfillmentRouterResolverPort} — the ONE seam answering "is there a
+ * fulfilment router for this connection?" (#2408).
+ *
+ * Bound host-side, because the implementation lives in `@openlinker/oms` and
+ * `libs/core` may not import it. The injection is REQUIRED at both call sites,
+ * so a host that forgets the binding fails at boot rather than silently running
+ * router-less — see the port's header.
+ */
+export const FULFILLMENT_ROUTER_RESOLVER_TOKEN = Symbol('FulfillmentRouterResolverPort');
+
+/**
+ * ADR-054's timeout-as-rejection sweep (#2712).
+ * `FulfillmentDispatchTimeoutService` binds here.
+ */
+export const FULFILLMENT_DISPATCH_TIMEOUT_SERVICE_TOKEN = Symbol(
+  'IFulfillmentDispatchTimeoutService'
+);
+
+/**
+ * The #3629 sale-decrement reconcile read. Its consumer is the WORKER's
+ * `inventory.saleDecrement.reconcileSweep` handler, which performs the enqueue
+ * this context may not.
+ */
+export const FULFILLMENT_SALE_DECREMENT_RECONCILE_SERVICE_TOKEN = Symbol(
+  'IFulfillmentSaleDecrementReconcileService'
+);
+
+/**
+ * The #2728 dispatch-relay reconcile read. Its consumer is the WORKER's
+ * `fulfillment.work.relaySweep` handler, which composes it with the `orders`
+ * relay this context may not inject.
+ */
+export const FULFILLMENT_RELAY_RECONCILE_SERVICE_TOKEN = Symbol(
+  'IFulfillmentRelayReconcileService'
+);
+
+/**
+ * The status poll for a POLLING holder (Amazon Multi-Channel Fulfillment).
+ * Consumed by the WORKER's `fulfillment.work.statusPoll` handler, which
+ * resolves the holder's adapter and composes the dispatch relay.
+ */
+export const FULFILLMENT_STATUS_POLL_SERVICE_TOKEN = Symbol('IFulfillmentStatusPollService');
+
+/**
+ * The #2731 stranded-routing-decision reaper. Consumed by the WORKER's
+ * `fulfillment.routing.reapSweep` handler and by the read-only routing-decision
+ * endpoint in `apps/api`; neither reaches the decision repository port.
+ */
+export const ROUTING_DECISION_REAPER_SERVICE_TOKEN = Symbol('IRoutingDecisionReaperService');
+
+/** Operator order cancel (#3540). `FulfillmentOrderCancellationService` binds here. */
+export const FULFILLMENT_ORDER_CANCELLATION_SERVICE_TOKEN = Symbol(
+  'IFulfillmentOrderCancellationService'
+);
+
+/** Operator order edit (#3542). `FulfillmentOrderEditService` binds here. */
+export const FULFILLMENT_ORDER_EDIT_SERVICE_TOKEN = Symbol('IFulfillmentOrderEditService');

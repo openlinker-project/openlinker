@@ -63,7 +63,11 @@ describe('Order Holds Integration (#2338)', () => {
     findOpenByOrder(internalOrderId: string): Promise<OrderHold | null>;
     findOpenByOrders(internalOrderIds: string[]): Promise<OrderHold[]>;
     listByOrder(internalOrderId: string): Promise<OrderHold[]>;
-    listOpenPlacedBefore(before: Date, limit: number): Promise<OrderHold[]>;
+    listOpenPlacedBefore(
+      before: Date,
+      limit: number,
+      options?: { offset?: number; sourceConnectionId?: string }
+    ): Promise<OrderHold[]>;
   };
 
   const ORDER_A = 'ol_order_aaa';
@@ -294,6 +298,28 @@ describe('Order Holds Integration (#2338)', () => {
       );
 
       expect(stale.map((h) => h.id)).toEqual([old.id]);
+    });
+
+    it('should page with an offset and scope to one connection (#4413)', async () => {
+      const first = await place(ORDER_A, at('2026-08-01T10:00:00.000Z'));
+      const second = await place(ORDER_B, at('2026-08-02T10:00:00.000Z'));
+      const before = at('2026-08-10T00:00:00.000Z');
+
+      const page2 = await repository.listOpenPlacedBefore(before, 1, { offset: 1 });
+      expect(page2.map((h) => h.id)).toEqual([second.id]);
+
+      const ds = harness.getDataSource();
+      await ds.query(
+        `INSERT INTO order_records
+           ("internalOrderId", "sourceConnectionId", "orderSnapshot", "syncStatus", "recordStatus")
+         VALUES ($1, '11111111-1111-1111-1111-111111111111', '{}'::jsonb, '[]'::jsonb, 'ready'),
+                ($2, '22222222-2222-2222-2222-222222222222', '{}'::jsonb, '[]'::jsonb, 'ready')`,
+        [ORDER_A, ORDER_B]
+      );
+      const scoped = await repository.listOpenPlacedBefore(before, 10, {
+        sourceConnectionId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(scoped.map((h) => h.id)).toEqual([first.id]);
     });
   });
 });

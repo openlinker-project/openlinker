@@ -48,6 +48,8 @@ import { CoreCapabilityValues } from '@openlinker/core/integrations';
 import type { AdapterMetadata } from '@openlinker/core/integrations';
 
 import { allegroAdapterManifest } from '@openlinker/integrations-allegro';
+import { amazonAdapterManifest } from '@openlinker/integrations-amazon';
+import { dhlAdapterManifest } from '@openlinker/integrations-dhl-parcel';
 import { dpdAdapterManifest } from '@openlinker/integrations-dpd-polska';
 import { eparagonyAdapterManifest } from '@openlinker/integrations-eparagony';
 import { erliAdapterManifest } from '@openlinker/integrations-erli';
@@ -55,6 +57,7 @@ import { infaktAdapterManifest } from '@openlinker/integrations-infakt';
 import { inpostAdapterManifest } from '@openlinker/integrations-inpost';
 import { ksefAdapterManifest } from '@openlinker/integrations-ksef';
 import { prestashopAdapterManifest } from '@openlinker/integrations-prestashop';
+import { shoperAdapterManifest } from '@openlinker/integrations-shoper';
 import { subiektAdapterManifest } from '@openlinker/integrations-subiekt';
 import { woocommerceAdapterManifest } from '@openlinker/integrations-woocommerce';
 
@@ -63,6 +66,8 @@ const DEFERRED_CAPABILITY = 'MasterReservationWriter';
 /** Every in-tree adapter manifest, by the name an operator would recognise. */
 const MANIFESTS: ReadonlyArray<readonly [string, AdapterMetadata]> = [
   ['allegro', allegroAdapterManifest],
+  ['amazon', amazonAdapterManifest],
+  ['dhl-parcel', dhlAdapterManifest],
   ['dpd-polska', dpdAdapterManifest],
   ['eparagony', eparagonyAdapterManifest],
   ['erli', erliAdapterManifest],
@@ -70,7 +75,8 @@ const MANIFESTS: ReadonlyArray<readonly [string, AdapterMetadata]> = [
   ['inpost', inpostAdapterManifest],
   ['ksef', ksefAdapterManifest],
   ['prestashop', prestashopAdapterManifest],
-  ['subiekt', subiektAdapterManifest],
+  ['shoper', shoperAdapterManifest],
+  ['subiekt-gt', subiektAdapterManifest],
   ['woocommerce', woocommerceAdapterManifest],
 ];
 

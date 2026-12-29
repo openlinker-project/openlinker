@@ -45,6 +45,7 @@
  */
 import { DataSource } from 'typeorm';
 
+import { ensureMigrationPrerequisites } from '../../src/database/ensure-migration-prerequisites';
 import { getTestHarness, IntegrationTestHarness, teardownTestHarness } from './setup';
 
 // Every fulfillment table joins this one spec rather than getting a sibling:
@@ -55,6 +56,12 @@ import { getTestHarness, IntegrationTestHarness, teardownTestHarness } from './s
 // predicate differing between the migration and the entity would let that guard
 // hold in production and silently not in tests.
 const TABLES = [
+  // #3935: the promotions context's four tables (a unique index on (hash, date) and
+  // a unique grant key, both of which the writers depend on).
+  'promotions',
+  'promotion_state',
+  'promotion_grants',
+  'promotion_applications',
   'fulfillment_works',
   'fulfillment_work_lines',
   'fulfillment_holds',
@@ -83,6 +90,25 @@ const TABLES = [
   'automation_rules',
   'automation_runs',
   'automation_trigger_firings',
+  // #2727's line-grain shipment read model. Both tables carry a CASCADE FK that
+  // `synchronize` never builds (no `@ManyToOne`), and `shipment_lines` carries
+  // the capacity CHECK that is the DB twin of the pure
+  // `checkShipmentLineCapacity` — so this file is the only place either can be
+  // verified. They join it rather than getting a sibling spec, for the reason
+  // stated above: the expensive part is the migration chain, already run once.
+  'shipment_lines',
+  'shipment_line_events',
+  // #4241's saved views. Both carry ON DELETE CASCADE foreign keys to `users`
+  // that `synchronize` never builds (the entities declare no `@ManyToOne`, so the
+  // saved-views leaf never names the users context), plus the personal/shared
+  // PARTIAL unique indexes and the scope/owner CHECK - which is why they join
+  // this file: it is the only place the shipped schema is ever built.
+  'saved_views',
+  'saved_view_defaults',
+  // #4141: release-center state. Two PARTIAL unique indexes, two CHECKs and
+  // three migration-only FKs (CASCADE and SET NULL) that `synchronize` never builds.
+  'user_release_state',
+  'release_item_states',
 ] as const;
 
 const COLUMNS_SQL = `
@@ -145,27 +171,13 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
     });
     await migrated.initialize();
 
-    // ## A pre-existing chain defect, tracked as #2684 — NOT something #2392 owns
-    //
-    // The FIRST migration (`1766246163229-add-connections-and-mappings`) creates
-    // `identifier_mappings` with `DEFAULT uuid_generate_v4()` but never issues
-    // `CREATE EXTENSION "uuid-ossp"` — so the chain cannot run against a
-    // genuinely empty database. Nothing noticed because no automated path ever
-    // ran migrations from empty (the harness uses `synchronize`), and real
-    // deployments happen to have the extension already.
-    //
-    // Creating it here satisfies the precondition without pretending the gap is
-    // absent. Fixing migration 1766246163229 is out of scope for this issue — it
-    // would rewrite the oldest migration in the tree for a defect this slice did
-    // not introduce, and the interesting part needs its own decision: an APPLIED
-    // migration never re-runs, so an in-place edit reaches nobody who already
-    // deployed. (#2392's own migration does issue the CREATE EXTENSION, which is
-    // why it is not implicated.)
-    //
-    // **Removal condition**: delete this line when #2684 lands. It is a
-    // workaround with an owner, not a permanent fixture — left unmarked it would
-    // quietly become the reason nobody notices the chain cannot bootstrap.
-    await migrated.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"');
+    // The first migration (`1766246163229-add-connections-and-mappings`) uses
+    // `uuid_generate_v4()` without ever creating `uuid-ossp` itself (#2684) —
+    // this is the SAME bootstrap production runs on every `migration:run`
+    // (`BootstrappedDataSource.runMigrations` in `data-source.ts`), called here
+    // directly because this spec drives `runMigrations()` on a raw DataSource
+    // rather than through the CLI.
+    await ensureMigrationPrerequisites(migrated);
 
     await migrated.runMigrations();
   }, 180000);
@@ -267,6 +279,25 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
     for (const column of fromMigration as { is_nullable: string; data_type: string }[]) {
       expect(column).toMatchObject({ is_nullable: 'YES', data_type: 'text' });
     }
+  });
+
+  it('should build order_records.fulfillmentRoutingSkipReason identically from the migration (#3455)', async () => {
+    const sql = `
+      SELECT column_name, data_type, is_nullable
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'order_records'
+        AND column_name = 'fulfillmentRoutingSkipReason'`;
+
+    const fromMigration = (await migrated.query(sql)) as unknown[];
+    const synchronized = (await harness.getDataSource().query(sql)) as unknown[];
+
+    // Non-vacuity: two empty result sets would compare equal and assert nothing.
+    expect(fromMigration).toHaveLength(1);
+    expect(fromMigration).toEqual(synchronized);
+    // Nullable `text` with no backfill: an order ingested before the column
+    // existed has no recorded answer until its next ingestion re-decides it.
+    expect(fromMigration[0]).toMatchObject({ is_nullable: 'YES', data_type: 'text' });
   });
 
   it('should agree on every column, type, nullability and default', async () => {
@@ -406,6 +437,27 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       // a plausible edit — and one that would leave both schemas matching and
       // the constraint's own name gone.
       'CHK_fulfillment_works_closed_parcel_actor',
+      // #3360 (ADR-074). Named for the same reason: it is the THIRD `@Check`
+      // on this table, quantifying over `selfServeEligible`/`assignedToUserId`
+      // rather than the packing-actor pair above, and a silent drop here would
+      // leave both sides matching while re-admitting the "exclusive to nobody"
+      // state the migration comment says it exists to close.
+      'CHK_fulfillment_works_exclusive_needs_packer',
+      // #2727. Named here rather than left to the definition diff because this
+      // file's prose reasons about it: it deliberately OMITS the obvious
+      // `"shippedQuantity" <= "quantity"` clause (re-ingestion rewrites the
+      // order snapshot, and a dispatch retry reuses one shipment row, so both
+      // paths legitimately exceed the frozen quantity). A later reader
+      // "completing" it would break ordinary operation inside a best-effort
+      // catch, and a silent drop of the whole constraint would leave both
+      // schemas matching and both wrong.
+      'CHK_shipment_lines_capacity',
+      'CHK_shipment_line_events_quantity_positive',
+      // #4241. The one constraint that lets a shared view have no owner while a
+      // personal one always has: without it the cascade rule is meaningless.
+      'CHK_saved_views_scope_owner',
+      'CHK_release_item_states_scope_user',
+      'CHK_release_item_states_done_via',
     ]));
 
     // The capacity predicate spelled out clause by clause, so a weakening
@@ -421,6 +473,41 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
     ]) {
       expect(capacity).toContain(clause);
     }
+
+    // #2727's capacity predicate, clause by clause for the same reason — and
+    // additionally asserting the clause that must NOT be there. That omission is
+    // load-bearing: `"shippedQuantity" <= "quantity"` looks like a missing
+    // clause and is a trap, because re-ingestion rewrites `orderSnapshot`
+    // wholesale and `ShipmentDispatchService` reuses one shipment row across
+    // retries, so both paths legitimately produce a shipped total above the
+    // frozen quantity. Adding it would raise inside the reconcile's best-effort
+    // catch and silently stop the read model converging — a failure whose only
+    // signal is a warn line. A negative assertion is the only thing that can
+    // stop a later reader "completing" the constraint.
+    const lineCapacity = checksOf(fromMigration).find((entry) =>
+      entry.startsWith('CHK_shipment_lines_capacity')
+    );
+    expect(lineCapacity).toBeDefined();
+    // NOTE THE UNQUOTED `quantity`. `pg_get_constraintdef` renders an
+    // all-lowercase identifier without quotes and a camelCase one with them, so
+    // the expected substrings are asymmetric. This is not cosmetic: the negative
+    // assertion below was first written as `'"shippedQuantity" <= "quantity"'`,
+    // which Postgres can never emit — so it was a check that COULD NOT FAIL and
+    // would have passed happily with the forbidden clause present.
+    for (const clause of [
+      'quantity >= 0',
+      '"shippedQuantity" >= 0',
+      '"deliveredQuantity" >= 0',
+      '"cancelledQuantity" >= 0',
+      // The load-bearing clause: it is what makes the NET shipped quantity
+      // (`shipped - cancelled`) non-negative by construction, and that net is
+      // the number every derivation reads.
+      '"cancelledQuantity" <= "shippedQuantity"',
+      '"deliveredQuantity" <= "shippedQuantity"',
+    ]) {
+      expect(lineCapacity).toContain(clause);
+    }
+    expect(lineCapacity).not.toContain('"shippedQuantity" <= quantity');
 
     // Same treatment for the packing actor (#2413), for the same reason: a
     // predicate weakened on BOTH sides at once passes the parity diff. Both
@@ -459,6 +546,17 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       expect(closedParcelActor).toContain(clause);
     }
 
+    // The exclusivity predicate (ADR-074), clause by clause: both columns must
+    // appear under a `NOT (… AND …)`, or a weakening applied to both schemas
+    // at once still passes the definition-equality assertion above.
+    const exclusiveNeedsPacker = checksOf(fromMigration).find((entry) =>
+      entry.startsWith('CHK_fulfillment_works_exclusive_needs_packer')
+    );
+    expect(exclusiveNeedsPacker).toBeDefined();
+    for (const clause of ['"selfServeEligible" = false', '"assignedToUserId" IS NULL', 'NOT']) {
+      expect(exclusiveNeedsPacker).toContain(clause);
+    }
+
     const foreignKeys = fromMigration.filter((r) => r.contype === 'f');
     // Containment, not an exhaustive roster — the same trap the `TABLES`-derived
     // assertion above names. The four fulfilment FKs are the ones this file's
@@ -486,6 +584,20 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       FK_fulfillment_work_rejections_work: 'ON DELETE CASCADE',
       FK_fulfillment_work_verifications_work: 'ON DELETE CASCADE',
       FK_return_lines_return: 'ON DELETE CASCADE',
+      // #2727: a line is part of its shipment and an act part of its line, so
+      // deleting a shipment must take both.
+      FK_shipment_lines_shipment: 'ON DELETE CASCADE',
+      FK_shipment_line_events_line: 'ON DELETE CASCADE',
+      // #4241: a deleted user takes their personal views and defaults; a deleted
+      // view takes the defaults that point at it.
+      FK_saved_views_owner: 'ON DELETE CASCADE',
+      FK_saved_view_defaults_user: 'ON DELETE CASCADE',
+      FK_saved_view_defaults_view: 'ON DELETE CASCADE',
+      // #4141: a user's cursor and per-user rows go with the user; the acting
+      // admin on an installation row is only attribution, so it is nulled.
+      FK_user_release_state_user: 'ON DELETE CASCADE',
+      FK_release_item_states_user: 'ON DELETE CASCADE',
+      FK_release_item_states_acted_by: 'ON DELETE SET NULL',
       FK_inventory_locations_owner_connection: 'ON DELETE SET NULL',
       FK_reservations_inventory_item: 'ON DELETE RESTRICT',
     };
@@ -511,6 +623,17 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       'FK_fulfillment_progress_claims_work',
       'FK_fulfillment_work_lines_work',
       'FK_fulfillment_work_rejections_work',
+      // #2727: neither shipment-line entity declares a `@ManyToOne`, so
+      // `synchronize` builds neither FK — which is precisely why CASCADE for
+      // these two is unexercisable by any other int-spec.
+      'FK_shipment_lines_shipment',
+      'FK_shipment_line_events_line',
+      'FK_saved_views_owner',
+      'FK_saved_view_defaults_user',
+      'FK_saved_view_defaults_view',
+      'FK_user_release_state_user',
+      'FK_release_item_states_user',
+      'FK_release_item_states_acted_by',
     ]) {
       expect(syncForeignKeys.map((r) => r.conname)).not.toContain(name);
     }
@@ -637,6 +760,225 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       // majority as OMS routing is adopted, and a partial predicate would also
       // refuse to serve the `IS NULL` scan the fill-in-when-NULL repair needs.
       expect(fromMigration[0].indexdef).not.toContain('WHERE');
+    });
+  });
+
+  /**
+   * `fulfillment_works`' four print/completion columns (pack-bench completion). Already covered
+   * BLANKET by "should agree on every column, type, nullability and default"
+   * above — `fulfillment_works` was already in `TABLES` before this issue, so
+   * the generic comparison alone would already fail on a divergence. This is
+   * a NARROW, targeted assertion beside it: it names the migration that
+   * creates these columns
+   * (`1897000000000-add-fulfillment-work-print-and-completion.ts`) and pins the
+   * shape a divergence would otherwise report only as an opaque row-count
+   * mismatch in the blanket comparison.
+   */
+  describe('fulfillment_works print/completion columns (pack-bench completion)', () => {
+    const COLUMN_SQL = `
+      SELECT column_name, data_type, is_nullable, column_default
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'fulfillment_works'
+        AND column_name IN ('invoicePrintedAt', 'labelPrintedAt', 'completedAt', 'completedByUserId')
+      ORDER BY column_name
+    `;
+
+    it('should declare all four columns identically in the migration and the entity', async () => {
+      const [fromEntity, fromMigration] = (await Promise.all([
+        harness.getDataSource().query(COLUMN_SQL),
+        migrated.query(COLUMN_SQL),
+      ])) as Record<string, unknown>[][];
+
+      // Non-vacuity: four columns, or the two empty sets below would "match".
+      expect(fromMigration).toHaveLength(4);
+      expect(fromEntity).toEqual(fromMigration);
+
+      const byName = new Map(
+        (fromMigration as { column_name: string; data_type: string; is_nullable: string }[]).map(
+          (row) => [row.column_name, row]
+        )
+      );
+
+      // Every one nullable with NO default: an existing parcel predates every
+      // one of these facts, and a default would fabricate history for
+      // something nobody recorded.
+      for (const column of fromMigration as { is_nullable: string; column_default: unknown }[]) {
+        expect(column).toMatchObject({ is_nullable: 'YES', column_default: null });
+      }
+
+      expect(byName.get('invoicePrintedAt')).toMatchObject({ data_type: 'timestamp with time zone' });
+      expect(byName.get('labelPrintedAt')).toMatchObject({ data_type: 'timestamp with time zone' });
+      expect(byName.get('completedAt')).toMatchObject({ data_type: 'timestamp with time zone' });
+      expect(byName.get('completedByUserId')).toMatchObject({ data_type: 'uuid' });
+    });
+  });
+  describe('saved views (#4241)', () => {
+    const insertUser = async (username: string): Promise<string> => {
+      const rows = (await migrated.query(
+        `INSERT INTO "users"("username","email","password_hash","role")
+         VALUES ($1, $2, 'x', 'viewer') RETURNING "id"`,
+        [username, `${username}@example.com`]
+      )) as { id: string }[];
+      return rows[0].id;
+    };
+
+    it('should delete a user\'s personal views and defaults but keep shared views when the user is deleted', async () => {
+      const userId = await insertUser('sv-cascade');
+      const personal = (await migrated.query(
+        `INSERT INTO "saved_views"("scope","owner_user_id","created_by_user_id","page_key","name","definition")
+         VALUES ('personal', $1, $1, 'orders', 'mine', '{"v":1}') RETURNING "id"`,
+        [userId]
+      )) as { id: string }[];
+      const shared = (await migrated.query(
+        `INSERT INTO "saved_views"("scope","owner_user_id","created_by_user_id","page_key","name","definition")
+         VALUES ('shared', NULL, $1, 'orders', 'team', '{"v":1}') RETURNING "id"`,
+        [userId]
+      )) as { id: string }[];
+      await migrated.query(
+        `INSERT INTO "saved_view_defaults"("user_id","page_key","saved_view_id") VALUES ($1,'orders',$2)`,
+        [userId, shared[0].id]
+      );
+
+      await migrated.query(`DELETE FROM "users" WHERE "id" = $1`, [userId]);
+
+      const remaining = (await migrated.query(
+        `SELECT "id" FROM "saved_views" WHERE "id" = ANY($1)`,
+        [[personal[0].id, shared[0].id]]
+      )) as { id: string }[];
+      // Personal gone with its owner; the shared view is installation-owned and stays.
+      expect(remaining.map((r) => r.id)).toEqual([shared[0].id]);
+      const defaults = (await migrated.query(
+        `SELECT 1 FROM "saved_view_defaults" WHERE "user_id" = $1`,
+        [userId]
+      )) as unknown[];
+      expect(defaults).toHaveLength(0);
+    });
+
+    it('should refuse a shared view with an owner and a personal view without one', async () => {
+      const userId = await insertUser('sv-check');
+      await expect(
+        migrated.query(
+          `INSERT INTO "saved_views"("scope","owner_user_id","page_key","name","definition")
+           VALUES ('shared', $1, 'orders', 'bad-shared', '{}')`,
+          [userId]
+        )
+      ).rejects.toThrow(/CHK_saved_views_scope_owner/);
+      await expect(
+        migrated.query(
+          `INSERT INTO "saved_views"("scope","owner_user_id","page_key","name","definition")
+           VALUES ('personal', NULL, 'orders', 'bad-personal', '{}')`
+        )
+      ).rejects.toThrow(/CHK_saved_views_scope_owner/);
+    });
+
+    it('should copy order column presets into saved views once, narrowed to list columns, and skip orphans', async () => {
+      const userId = await insertUser('sv-presets');
+      await migrated.query(
+        `INSERT INTO "order_column_presets"("userId","name","columns") VALUES
+           ($1, 'Packing', '["money","orderNumber","customer"]'),
+           ($1, 'Export only', '["orderNumber","skus"]'),
+           (NULL, 'Team default', '["status","channel"]'),
+           ('99999999-9999-9999-9999-999999999999', 'Orphan', '["customer"]')`,
+        [userId]
+      );
+
+      // Taken from the DataSource's own glob-loaded list rather than imported by
+      // path: the test type-check runs under node16 resolution, which refuses an
+      // extensionless relative specifier (TS2835), and jest does not map `.js`.
+      const copyMigration = migrated.migrations.find(
+        (m) => m.constructor.name === 'CopyOrderColumnPresetsToSavedViews1940100000000'
+      );
+      if (!copyMigration) {
+        throw new Error('CopyOrderColumnPresetsToSavedViews1940100000000 was not loaded');
+      }
+      // The migration chain already ran over an empty presets table; running the
+      // copy now over populated rows is the trigger, and running it twice is the
+      // idempotency check.
+      await copyMigration.up(migrated.createQueryRunner());
+      await copyMigration.up(migrated.createQueryRunner());
+
+      const rows = (await migrated.query(
+        `SELECT "scope","name","is_workspace_default","owner_user_id","definition"
+           FROM "saved_views" WHERE "page_key" = 'orders'
+            AND "name" IN ('Packing','Export only','Team default','Orphan')
+          ORDER BY "name"`
+      )) as {
+        scope: string;
+        name: string;
+        is_workspace_default: boolean;
+        owner_user_id: string | null;
+        definition: { columns: string[]; query: string; v: number };
+      }[];
+
+      expect(rows.map((r) => r.name)).toEqual(['Packing', 'Team default']);
+      expect(rows[0]).toMatchObject({ scope: 'personal', owner_user_id: userId });
+      // Order preserved, export-only ids dropped.
+      expect(rows[0].definition.columns).toEqual(['money', 'customer']);
+      expect(rows[1]).toMatchObject({
+        scope: 'shared',
+        is_workspace_default: true,
+        owner_user_id: null,
+      });
+      expect(rows[1].definition.columns).toEqual(['status', 'channel']);
+    });
+  });
+
+  /**
+   * #4141: the release-center FKs and `operational_settings.release_center_enabled`,
+   * exercised on the migration-built schema (the only one that has the FKs).
+   */
+  describe('release center (#4141)', () => {
+    const USER_A = '0a000000-0000-4000-8000-00000000000a';
+    const USER_B = '0b000000-0000-4000-8000-00000000000b';
+
+    const addUser = (id: string, name: string): Promise<unknown> =>
+      migrated.query(
+        `INSERT INTO "users"("id","username","password_hash") VALUES ($1,$2,'x')`,
+        [id, name]
+      );
+
+    it('should declare the operational_settings column identically in the migration and the entity', async () => {
+      const sql = `
+        SELECT column_name, data_type, is_nullable, column_default
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'operational_settings'
+          AND column_name = 'release_center_enabled'`;
+      const [fromEntity, fromMigration] = (await Promise.all([
+        harness.getDataSource().query(sql),
+        migrated.query(sql),
+      ])) as Record<string, unknown>[][];
+      expect(fromMigration).toHaveLength(1);
+      expect(fromEntity).toEqual(fromMigration);
+      expect(fromMigration[0]).toMatchObject({ data_type: 'boolean', is_nullable: 'YES' });
+    });
+
+    it('should cascade a deleted user to their cursor and user rows and null the acting admin', async () => {
+      await addUser(USER_A, 'rc-parity-a');
+      await addUser(USER_B, 'rc-parity-b');
+      await migrated.query(`INSERT INTO "user_release_state"("userId") VALUES ($1)`, [USER_A]);
+      await migrated.query(
+        `INSERT INTO "release_item_states"("scope","userId","itemKey","status") VALUES ('user',$1,'k1','open')`,
+        [USER_A]
+      );
+      await migrated.query(
+        `INSERT INTO "release_item_states"("scope","itemKey","status","actedByUserId") VALUES ('installation','step-a','done',$1)`,
+        [USER_B]
+      );
+
+      await migrated.query(`DELETE FROM "users" WHERE "id" = $1`, [USER_A]);
+      const [{ gone }] = (await migrated.query(
+        `SELECT ((SELECT count(*) FROM "user_release_state" WHERE "userId" = $1) +
+                 (SELECT count(*) FROM "release_item_states" WHERE "userId" = $1))::int AS gone`,
+        [USER_A]
+      )) as { gone: number }[];
+      expect(gone).toBe(0);
+
+      await migrated.query(`DELETE FROM "users" WHERE "id" = $1`, [USER_B]);
+      const rows = (await migrated.query(
+        `SELECT "actedByUserId" FROM "release_item_states" WHERE "itemKey" = 'step-a'`
+      )) as { actedByUserId: string | null }[];
+      expect(rows).toEqual([{ actedByUserId: null }]);
     });
   });
 });

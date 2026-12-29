@@ -31,9 +31,11 @@ import { Injectable } from '@nestjs/common';
 
 import type { AutomationActionExecutorPort } from '../../domain/ports/automation-action-executor.port';
 import type { AutomationActionKind } from '../../domain/types/automation-action.types';
+import { DispatchShipmentExecutorService } from './executors/dispatch-shipment-executor.service';
+import { HoldExecutorService } from './executors/hold-executor.service';
+import { IssueSalesDocumentExecutorService } from './executors/issue-sales-document-executor.service';
 import { RelayStatusToSourceExecutorService } from './executors/relay-status-to-source-executor.service';
 import { SendEmailExecutorService } from './executors/send-email-executor.service';
-import { UnavailableActionExecutorService } from './executors/unavailable-action-executor.service';
 
 @Injectable()
 export class AutomationActionExecutorRegistry {
@@ -42,17 +44,18 @@ export class AutomationActionExecutorRegistry {
   constructor(
     relayStatus: RelayStatusToSourceExecutorService,
     sendEmail: SendEmailExecutorService,
-    unavailable: UnavailableActionExecutorService,
+    hold: HoldExecutorService,
+    issueDocument: IssueSalesDocumentExecutorService,
+    dispatchShipment: DispatchShipmentExecutorService,
   ) {
     this.byAction = {
-      // A1/A2/A5/A6 have no operation an automation can reach — the reasons are
-      // on `UnavailableActionExecutorService`, which reports each one by name.
-      'issue-sales-document': unavailable,
-      'dispatch-shipment': unavailable,
+      // #4472: every action has an executor.
+      'issue-sales-document': issueDocument,
+      'dispatch-shipment': dispatchShipment,
       'relay-status-to-source': relayStatus,
       'send-email': sendEmail,
-      'place-hold': unavailable,
-      'release-hold': unavailable,
+      'place-hold': hold,
+      'release-hold': hold,
     } satisfies Record<AutomationActionKind, AutomationActionExecutorPort>;
   }
 

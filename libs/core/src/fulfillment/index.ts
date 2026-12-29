@@ -66,6 +66,7 @@ export * from './domain/types/routing.types';
 export * from './domain/types/fulfillment-execution.types';
 
 export * from './domain/ports/fulfillment-router.port';
+export * from './domain/ports/fulfillment-router-resolver.port';
 export * from './domain/ports/fulfillment-executor.port';
 export * from './domain/ports/capabilities/fulfillment-status-source.capability';
 
@@ -91,11 +92,15 @@ export type {
   CreateFulfillmentWorkInput,
   CreateFulfillmentWorkLineInput,
   FulfillmentWorkTransaction,
+  ListStalledUnsubmittedWorksInput,
+  ListTimedOutDispatchesInput,
   PlaceFulfillmentHoldInput,
   RecordFulfillmentAcceptanceInput,
   RecordFulfillmentLineProgressInput,
   RecordFulfillmentRejectionInput,
   ReleaseFulfillmentHoldInput,
+  StalledUnsubmittedFulfillmentWork,
+  TimedOutFulfillmentDispatch,
   TransitionFulfillmentRequestStatusInput,
   TransitionFulfillmentWorkStatusInput,
 } from './domain/ports/fulfillment-work-repository.port';
@@ -110,6 +115,18 @@ export { FulfillmentWorkUnassignedError } from './domain/exceptions/fulfillment-
 
 export * from './domain/types/fulfillment-progress-event.types';
 export * from './domain/types/routing-decision.types';
+export * from './domain/types/fulfillment-dispatch-enqueue.types';
+// #3453 — the producer of `inventory.saleDecrement`, derived here and enqueued by
+// the two routing hosts.
+export * from './domain/types/fulfillment-sale-decrement-enqueue.types';
+
+// #2869 R7 / M3 — the live-decision refusal. Ships with NO caller: the manual
+// route producer is #2869's and does not exist yet. Exported anyway because it
+// is permanent and guards a physical, unrecoverable event (two parcels, two
+// carriers, no compensating write). See the file header for the full argument,
+// including the fact that the obligation on #2869's producer to call it is
+// enforced socially rather than by a guard.
+export * from './domain/types/manual-route-admissibility.types';
 
 // #2396's held-order reason. Narrower than the issue text on purpose — see the
 // file header for the #2352 `sourcing-ambiguous` double-count it avoids.
@@ -135,7 +152,31 @@ export type { IFulfillmentRelayGateService } from './application/interfaces/fulf
 // to ask what work covers an order. The repository port stays off the barrel;
 // `check-cross-context-imports.mjs` denies a cross-context `*RepositoryPort`.
 export * from './domain/types/fulfillment-work-link.types';
+export * from './domain/types/order-work-summary.types';
 export type { IFulfillmentWorkQueryService } from './application/interfaces/fulfillment-work-query.service.interface';
+
+export type {
+  IFulfillmentOrderCancellationService,
+  OrderCancellationWorkSummary,
+  OrderWorkCancellationResult,
+} from './application/interfaces/fulfillment-order-cancellation.service.interface';
+
+export type {
+  IFulfillmentOrderEditService,
+  LineComponentRef,
+  LineComponentsByLine,
+  HoldForSourceChangeInput,
+  HoldForSourceChangeResult,
+  ReleaseSourceChangeHoldsResult,
+  OrderWorkEditAssessment,
+  LowerLineQuantityInput,
+  LowerLineQuantityResult,
+  ClosedParcelReport,
+  LowerLineOutcome,
+  AddLineToWorkInput,
+  AddLineToWorkResult,
+  AddLineToWorkOutcome,
+} from './application/interfaces/fulfillment-order-edit.service.interface';
 
 export { RoutingDecision } from './domain/entities/routing-decision.entity';
 export { RoutingDecisionAlreadyLiveError } from './domain/exceptions/routing-decision-already-live.error';
@@ -156,6 +197,12 @@ export type {
   RouteOrderInput,
   RoutingCommitOutcome,
 } from './application/types/routing-commit.types';
+// #3485 — the ONE mapping from a routing outcome to the order's hold state,
+// shared by the ingestion intercept and the `fulfillment.work.route` handler.
+export {
+  deriveRoutingHoldOutcome,
+  type RoutingHoldOutcome,
+} from './application/types/routing-hold-outcome.types';
 export type { RoutingLockPort } from './domain/ports/routing-lock.port';
 export {
   FULFILLMENT_ROUTE_LOCK_TTL_MS,
@@ -175,6 +222,8 @@ export { MissingFulfillmentWorkActionFieldError } from './domain/exceptions/miss
 export { FulfillmentWorkVersionConflictError } from './domain/exceptions/fulfillment-work-version-conflict.error';
 export { FulfillmentWorkVersionMismatchError } from './domain/exceptions/fulfillment-work-version-mismatch.error';
 export { UnsupportedFulfillmentWorkActionError } from './domain/exceptions/unsupported-fulfillment-work-action.error';
+export { EmptyFulfillmentWorkAssignmentUpdateError } from './domain/exceptions/empty-fulfillment-work-assignment-update.error';
+export { ExclusiveAssignmentRequiresPackerError } from './domain/exceptions/exclusive-assignment-requires-packer.error';
 
 // Parcel verification at the pack bench (#2418). The SERVICE INTERFACE and its
 // vocabulary cross the barrel; `FulfillmentWorkRepositoryPort` still does not,
@@ -182,6 +231,42 @@ export { UnsupportedFulfillmentWorkActionError } from './domain/exceptions/unsup
 // published, and that absence is decision D18 rather than an omission.
 export * from './domain/types/fulfillment-verification.types';
 export type { IFulfillmentVerificationService } from './application/interfaces/fulfillment-verification.service.interface';
+export type { IFulfillmentStepTickService } from './application/services/fulfillment-step-tick.service.interface';
+
+// ADR-054's timeout-as-rejection sweep (#2712). The SERVICE INTERFACE, its I/O
+// and the pure rules cross the barrel; `FulfillmentWorkRepositoryPort` still
+// does not, per the deny pattern. `TimedOutFulfillmentDispatch` and
+// `ListTimedOutDispatchesInput` are the read's INPUT/projection shapes and ride
+// on the same rule as the other exported repository input shapes above.
+export * from './domain/types/fulfillment-dispatch-timeout.types';
+export type { IFulfillmentDispatchTimeoutService } from './application/interfaces/fulfillment-dispatch-timeout.service.interface';
+export * from './application/types/fulfillment-dispatch-timeout-sweep.types';
+
+// The stranded-routing-decision reaper (#2731). The SERVICE INTERFACE, its I/O
+// and the pure TTL rules cross the barrel; the decision repository port's
+// reads stay behind the service.
+export * from './domain/types/routing-decision-ttl.types';
+export type { IRoutingDecisionReaperService } from './application/interfaces/routing-decision-reaper.service.interface';
+export * from './application/types/routing-decision-reaper.types';
+
+// The dispatch-relay reconcile pass (#2728). The pure rules, the read seam and
+// its I/O shapes; the re-drive itself is `orders`' `relayDispatch` and is
+// deliberately not reachable from here.
+export * from './domain/types/fulfillment-relay-reconcile.types';
+export type { IFulfillmentRelayReconcileService } from './application/interfaces/fulfillment-relay-reconcile.service.interface';
+export * from './application/types/fulfillment-relay-reconcile-sweep.types';
+
+// The status poll of a POLLING holder: the pure snapshot-to-events rule and
+// the page seam the worker drives.
+export * from './domain/types/fulfillment-status-poll.types';
+export type { IFulfillmentStatusPollService } from './application/interfaces/fulfillment-status-poll.service.interface';
+export * from './application/types/fulfillment-status-poll.types';
+
+// The sale-decrement reconcile read (#3629). The enqueue is the worker's:
+// `fulfillment` may not import `@openlinker/core/sync`.
+export * from './domain/types/fulfillment-sale-decrement-reconcile.types';
+export type { IFulfillmentSaleDecrementReconcileService } from './application/interfaces/fulfillment-sale-decrement-reconcile.service.interface';
+export * from './application/types/fulfillment-sale-decrement-reconcile-sweep.types';
 
 export { FulfillmentModule } from './fulfillment.module';
 

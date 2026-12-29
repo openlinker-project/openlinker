@@ -18,7 +18,7 @@
  */
 import { formatShipBy, type ShipByLevel } from '../../../shared/format/format-ship-by';
 import type { BenchWork } from '../api/bench-work.types';
-import { benchWorkCopy } from './bench-work.copy';
+import { getMessages } from '../../../shared/i18n';
 
 /**
  * Which section a row belongs in.
@@ -42,7 +42,18 @@ export function sectionOf(work: BenchWork): BenchSection {
   return work.state === 'packable' ? 'to-pack' : 'do-not-pack';
 }
 
-/** Split the list into its two sections, preserving the server's order within each. */
+/**
+ * Split the list into its two sections, preserving the server's order within
+ * each.
+ *
+ * A row whose `completedAt` is set (pack-bench completion) leaves BOTH
+ * sections rather than joining `doNotPack` — it did not become something to
+ * hold back, it left the bench entirely, and "on hold" would be a false
+ * statement about a box that is already gone. The server deliberately keeps
+ * returning it (see `BenchWorkService`'s own docblock for why: the exclusion
+ * is drawn here, on the reading side, rather than by a query change), so this
+ * is the one place the drop happens.
+ */
 export function groupBenchWork(works: readonly BenchWork[]): {
   toPack: BenchWork[];
   doNotPack: BenchWork[];
@@ -50,10 +61,57 @@ export function groupBenchWork(works: readonly BenchWork[]): {
   const toPack: BenchWork[] = [];
   const doNotPack: BenchWork[] = [];
   for (const work of works) {
+    if (work.completedAt !== null) continue;
     if (sectionOf(work) === 'to-pack') toPack.push(work);
     else doNotPack.push(work);
   }
   return { toPack, doNotPack };
+}
+
+/**
+ * Whether the queue holds nothing a person could act on: the three tabs
+ * (assigned or yours, free, held) are all empty.
+ *
+ * This is the question the empty state needs, and it is NOT "the list is
+ * empty": a packer is sent rows assigned to somebody else, which no tab shows,
+ * so a raw length check read "work exists" over a queue that displayed nothing
+ * and the bench invited a scan instead of saying there was nothing to pack.
+ */
+export function hasNothingToPack(works: readonly BenchWork[], staff: boolean): boolean {
+  const { toPack, doNotPack } = groupBenchWork(works);
+  if (doNotPack.length > 0) return false;
+  return !toPack.some(
+    (work) =>
+      work.assignmentState === 'unassigned' ||
+      work.assignmentState === 'mine' ||
+      (staff && work.assignmentState === 'assigned-other')
+  );
+}
+
+/**
+ * Split the packable rows into the rail's three assignment sections (#3416,
+ * ADR-074).
+ *
+ * `assignedOther` is not in the mockup's static demo data (its scenario has
+ * none), but the field is real (#3341) and already renders its own badge and
+ * "locked for other" note on a row — omitting a section for it would silently
+ * drop those rows from the bench tab. Order matches the mockup: yours first,
+ * then the rest.
+ */
+export function groupBenchWorkByAssignment(works: readonly BenchWork[]): {
+  mine: BenchWork[];
+  assignedOther: BenchWork[];
+  unassigned: BenchWork[];
+} {
+  const mine: BenchWork[] = [];
+  const assignedOther: BenchWork[] = [];
+  const unassigned: BenchWork[] = [];
+  for (const work of works) {
+    if (work.assignmentState === 'mine') mine.push(work);
+    else if (work.assignmentState === 'assigned-other') assignedOther.push(work);
+    else unassigned.push(work);
+  }
+  return { mine, assignedOther, unassigned };
 }
 
 /** A deadline as the bench states it: a headline, and the precise remainder. */
@@ -79,15 +137,15 @@ export function describeBenchDeadline(
 ): BenchDeadlineView {
   const shipBy = formatShipBy(dispatchByAt, now);
   if (shipBy === null) {
-    return { headline: benchWorkCopy.row.deadlineUnknown, remaining: null, level: null };
+    return { headline: getMessages('bench').work.row.deadlineUnknown, remaining: null, level: null };
   }
 
   const headline =
     shipBy.level === 'overdue'
-      ? benchWorkCopy.row.deadlineOverdue
+      ? getMessages('bench').work.row.deadlineOverdue
       : shipBy.level === 'soon'
-        ? benchWorkCopy.row.deadlineSoon
-        : benchWorkCopy.row.deadlineLater;
+        ? getMessages('bench').work.row.deadlineSoon
+        : getMessages('bench').work.row.deadlineLater;
 
   return { headline, remaining: shipBy.remaining, level: shipBy.level };
 }
@@ -133,20 +191,57 @@ export function readReferenceDigits(value: string): string {
  *    bench: a single digit is not a reference, it is a typo in progress.
  * 3. **The buyer's name as an ordinary case-insensitive substring** — a surname
  *    is prose, and normalising it the same way would run words together.
+ * 4. **The internal OpenLinker id** (#4340), see {@link matchesInternalOrderId}.
  *
  * An empty or blank query matches everything, so clearing the field restores
  * the list rather than emptying it.
  */
 export function matchesBenchSearch(work: BenchWork, query: string): boolean {
+  return (
+    matchesBenchTextSearch(work.orderReference, work.buyerName, query) ||
+    matchesInternalOrderId(work.orderId, query)
+  );
+}
+
+/** The shortest id fragment that may match, the `/orders` search's own floor (#4229). */
+const MIN_ID_MATCH_LENGTH = 3;
+
+/**
+ * Does the query name this internal `ol_order_...` id (#4340)?
+ *
+ * The same rule the `/orders` search applies: punctuation and dashes dropped (a
+ * UUID pasted from a log still matches), the shared prefix stripped so `ol` or
+ * `order` alone matches nothing, and fewer than three characters refused.
+ */
+export function matchesInternalOrderId(orderId: string, query: string): boolean {
+  const needle = normaliseReference(query).replace(/^olorder/, '');
+  if (needle.length < MIN_ID_MATCH_LENGTH) return false;
+  return normaliseReference(orderId).replace(/^olorder/, '').includes(needle);
+}
+
+/**
+ * The row-shape-independent half of {@link matchesBenchSearch} (#3416).
+ *
+ * The rail's "waiting on carrier" and "packed today" sections are not
+ * `BenchWork` rows — `BenchUnlabelledParcel` and `BenchPackedTodayRow` carry
+ * their own `orderReference`/`buyerName` pair but nothing else this matcher
+ * needs, so the reference/buyer logic is pulled out here rather than widening
+ * `BenchWork` itself or duplicating the three-way match per shape.
+ */
+export function matchesBenchTextSearch(
+  orderReference: string,
+  buyerName: string | null,
+  query: string
+): boolean {
   const trimmed = query.trim();
   if (trimmed.length === 0) return true;
 
   const normalised = normaliseReference(trimmed);
-  const reference = normaliseReference(work.orderReference);
+  const reference = normaliseReference(orderReference);
   if (normalised.length > 0 && reference.includes(normalised)) return true;
 
   const queryDigits = readReferenceDigits(trimmed);
-  const referenceDigits = readReferenceDigits(work.orderReference);
+  const referenceDigits = readReferenceDigits(orderReference);
   if (
     queryDigits.length >= MIN_DIGIT_MATCH_LENGTH &&
     referenceDigits.length > 0 &&
@@ -155,8 +250,7 @@ export function matchesBenchSearch(work: BenchWork, query: string): boolean {
     return true;
   }
 
-  const name = work.buyerName;
-  return name !== null && name.toLowerCase().includes(trimmed.toLowerCase());
+  return buyerName !== null && buyerName.toLowerCase().includes(trimmed.toLowerCase());
 }
 
 /**

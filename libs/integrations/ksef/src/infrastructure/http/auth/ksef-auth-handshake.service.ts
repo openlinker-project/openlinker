@@ -12,7 +12,7 @@
  *      encryptedToken, publicKeyId? }
  *   3. POST /auth/ksef-token           → { referenceNumber, authenticationToken }
  *      (async; authenticationToken is the Bearer for the next two calls)
- *   4. poll GET /auth/{referenceNumber} (Bearer authenticationToken) until
+ *   4. poll GET /auth/rev2/{referenceNumber} (Bearer authenticationToken) until
  *      status.code === 200 (backoff+timeout)
  *   5. POST /auth/token/redeem (Bearer authenticationToken, NO body)
  *      → { accessToken: TokenInfo, refreshToken: TokenInfo }
@@ -162,8 +162,10 @@ export class KsefAuthHandshakeService {
 
     let attempt = 0;
     while (Date.now() < deadline && attempt < POLL_MAX_ATTEMPTS) {
+      // rev2: the unrevised `GET /auth/{referenceNumber}` is retired on 2027-06-15;
+      // `status` has the same shape in both revisions.
       const response = await this.httpClient.get<AuthOperationStatus>(
-        `/auth/${encodeURIComponent(referenceNumber)}`,
+        `/auth/rev2/${encodeURIComponent(referenceNumber)}`,
         auth,
       );
       const code = response.data.status?.code;

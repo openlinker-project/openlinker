@@ -29,7 +29,7 @@ request leaves.
    encryptedToken, publicKeyId? }`
 3. `POST /auth/ksef-token` → `{ referenceNumber, authenticationToken }` (async;
    `authenticationToken` is the Bearer for the next two calls)
-4. poll `GET /auth/{referenceNumber}` (Bearer authenticationToken) until
+4. poll `GET /auth/rev2/{referenceNumber}` (Bearer authenticationToken) until
    `status.code === 200` (`100` = in progress; exponential backoff to 5 s,
    300 s deadline)
 5. `POST /auth/token/redeem` (Bearer authenticationToken, NO body) →

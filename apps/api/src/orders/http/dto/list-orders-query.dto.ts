@@ -15,6 +15,9 @@ import {
   Max,
   IsDateString,
   IsBoolean,
+  IsIn,
+  IsArray,
+  ArrayMaxSize,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -26,6 +29,8 @@ import {
   OrderRecordSortDirectionValues,
   SlaStateValues,
   FulfillmentRollupStateValues,
+  PaymentStatusValues,
+  type PaymentStatus,
 } from '@openlinker/core/orders';
 import { HoldReasonValues, type HoldReason } from '@openlinker/core/order-lifecycle';
 import {
@@ -37,9 +42,28 @@ import {
   SlaState,
   FulfillmentRollupState,
 } from '@openlinker/core/orders';
-import { OrderLifecyclePhaseValues, type OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
+import {
+  OrderLifecyclePhaseValues,
+  type OrderLifecyclePhase,
+} from '@openlinker/core/order-lifecycle';
+import {
+  AuthorityAttentionReasonValues,
+  type AuthorityAttentionReason,
+} from '@openlinker/core/fulfillment-authority';
+import { PaginatedReadQueryDto } from '../../../common/dto/paginated-read-query.dto';
 
-export class ListOrdersQueryDto {
+/** Accepts `?x=a,b` and repeated `?x=a&x=b` alike. */
+function toStringList(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+  }
+  return value;
+}
+
+export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @ApiPropertyOptional({ description: 'Filter by source connection ID (UUID)' })
   @IsOptional()
   @IsUUID()
@@ -88,7 +112,7 @@ export class ListOrdersQueryDto {
   @ApiPropertyOptional({
     enum: OrderHealthValues,
     description:
-      'Filter by derived health bucket (#929) — partitions the set: source_deleted | awaiting_mapping | needs_attention | synced | awaiting_dispatch',
+      'Filter by derived health bucket (#929) — partitions the set: source_deleted | awaiting_mapping | needs_attention | synced | awaiting_dispatch. An order OpenLinker handles itself (#3482) is `synced` once it has shipped and `awaiting_dispatch` while still on the pack bench. An order with no other connection to copy it to (#3959) is also `synced` once it has shipped.',
   })
   @IsOptional()
   @IsEnum(OrderHealthValues)
@@ -177,12 +201,58 @@ export class ListOrdersQueryDto {
   @ApiPropertyOptional({
     type: Boolean,
     description:
+      'Destination-routing filter (#2703/#2704): true keeps only orders whose routing decision ' +
+      'narrowed the destination fan-out in an ATTENTION-WORTHY way, false keeps only the rest, ' +
+      'omitted does not filter. Attention-worthy EXCLUDES "routed-to-no-destination" (a working ' +
+      'router deciding an order goes nowhere is a decision, not a fault) and ' +
+      '"no-destination-configured" (#3959, a source with nothing to copy its orders to), so true ' +
+      'does not return those and false does. Same subset the destinationRoutingBlocked count ' +
+      'reports, so the two always agree. An INDEPENDENT axis that composes with `health`: such ' +
+      'an order is usually also needs_attention, so folding them would hide one behind the other.',
+  })
+  @IsOptional()
+  // Same string-literal mapping + pass-through-to-400 posture as
+  // `salesDocumentBlocked` above; see that comment for why a stray value must not
+  // collapse to `undefined`.
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  destinationRoutingBlocked?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Waiting-in-OpenLinker filter (#3482): true keeps only orders OpenLinker holds as waiting ' +
+      '(out of stock, no shipping address, routing error - #3485), false keeps only the rest, ' +
+      'omitted does not filter. Same subset the waitingInOpenLinker count reports. An INDEPENDENT ' +
+      'axis that composes with `health`, never a health bucket.',
+  })
+  @IsOptional()
+  // Same string-literal mapping + pass-through-to-400 posture as `salesDocumentBlocked`.
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  waitingInOpenLinker?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'On-pack-bench filter (#3482): true keeps only orders with a live pack-bench work whose box ' +
+      'is not shut yet (To pack or Packing), false keeps only the rest, omitted does not filter. ' +
+      'Same subset the onPackBench count reports. Not `packed` (#2997), which reads packedAt.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  onPackBench?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
       'Cancellation filter (#1984, exposed on this route by #2306): true keeps only cancelled ' +
       'orders, false excludes them, omitted does not filter. Maps directly to ' +
       '`cancelledAt IS [NOT] NULL` — the repository already honoured this field, it simply had ' +
       'no query surface. The dispatch-risk page passes false so the rows it lists match the ' +
       'bucket counts GET /orders/sla-summary returns under the same scope. NOT orthogonal to ' +
-      '`phase`: the lifecycle phase `cancelled` IS this filter\'s `true` set, so a ' +
+      "`phase`: the lifecycle phase `cancelled` IS this filter's `true` set, so a " +
       'contradictory pair (`cancelled=false&phase=cancelled`, or `cancelled=true` with any ' +
       'other phase) is rejected with a 400 rather than returning a structurally empty list.',
   })
@@ -199,7 +269,7 @@ export class ListOrdersQueryDto {
     description:
       'Derived lifecycle-phase filter (#2309, ADR-059): cancelled | vendor_authoritative | ' +
       'delivered | in_transit | fulfillment_failed | held | amending | blocked | ready. ' +
-      'Server-derived from the order\'s own facts and clock-free, so it always matches the ' +
+      "Server-derived from the order's own facts and clock-free, so it always matches the " +
       '`lifecyclePhase` the same order carries on its response. A SECOND ORTHOGONAL PARTITION ' +
       'beside `health`, not a sixth health bucket — it composes with `health` rather than ' +
       'competing with it (a held order is usually also synced). Three values ' +
@@ -246,10 +316,186 @@ export class ListOrdersQueryDto {
   @IsBoolean()
   attention?: boolean;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"With a gift" filter (#3940): true keeps only orders that carry a gift line (from the ' +
+      'channel, a cart rule, an OpenLinker gift rule or an operator), false only the rest, ' +
+      'omitted does not filter. ANDed with `health`, not a health bucket.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  withGift?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"With a bundle" filter (#3935): true keeps only orders that carry a bundle line, false only the ' +
+      'rest, omitted does not filter. ANDed with `health`, not a health bucket.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  withBundle?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Gift not added" filter (#3935): true keeps only orders where a promotion could not give its gift ' +
+      'and nobody has handled it, false only the rest, omitted does not filter. ANDed with `health`.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  giftNotAdded?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Shop rejected the gift" filter (#3935): true keeps only orders with a gift line whose destination ' +
+      'sync failed, false only the rest, omitted does not filter. ANDed with `health`.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  giftShopRejected?: boolean;
+
+  @ApiPropertyOptional({
+    enum: AuthorityAttentionReasonValues,
+    name: 'attentionReason',
+    description:
+      'Keep only orders carrying an attention entry with exactly this reason (#3961). ' +
+      '`source-change-unapplied` lists the orders the shop changed after packing started that wait for a decision.',
+  })
+  @IsOptional()
+  @IsIn(AuthorityAttentionReasonValues)
+  attentionReason?: AuthorityAttentionReason;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Orders where a shop still shows the order unpaid and OpenLinker gave up sending the payment ' +
+      '(#3963). Composes with `health` like `attention`. true keeps only those, false keeps the ' +
+      'rest, omitted does not filter.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  paymentNotSent?: boolean;
+
+  @ApiPropertyOptional({
+    enum: PaymentStatusValues,
+    isArray: true,
+    description:
+      'Payment-state filter (#4440), comma-separated or repeated: keeps only orders whose ' +
+      'effective payment state is one of these. `cod` also matches an order paid by cash on ' +
+      'delivery (`paymentMethod = cash_on_delivery`) even when the source reported another ' +
+      'status. An order whose source reported no payment state matches no value. Combine ' +
+      '`paid,cod` with `packed=false&cancelled=false` for "paid or cash on delivery, to fulfil". ' +
+      'NOT `paymentNotSent`, which is about OpenLinker declining to send a payment to a shop.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => toStringList(value))
+  @IsArray()
+  @ArrayMaxSize(PaymentStatusValues.length)
+  @IsIn(PaymentStatusValues, { each: true })
+  paymentStatus?: PaymentStatus[];
+
   @ApiPropertyOptional({ default: 0, minimum: 0, description: 'Number of items to skip' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   offset?: number = 0;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Is it packed" filter (#2997): true keeps only packed orders, false only ' +
+      'unpacked ones, omitted does not filter. Maps to `packedAt IS [NOT] NULL`. ' +
+      'ANDed with `health`, not a sixth health bucket.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  packed?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Has a buyer note" filter (#3538): true keeps only orders whose source reported a non-empty buyer note ' +
+      'and are ready to work on (record status ready), false only those without one (including those whose note state is unknown), omitted does not filter. ' +
+      'Maps to the indexed `hasBuyerNote` column, so it needs no snapshot expansion and is written even under ' +
+      '`OL_STORE_PII=false`. ANDed with every other axis.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hasBuyerNote?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Has an unread buyer message" filter (#3608): true keeps only orders with at least one unread buyer-message ' +
+      'thread, false only those with none, omitted does not filter. Reads a denormalised count, never a health bucket (D22).',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hasUnreadBuyerMessages?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Buyer data retention (#4289): true shows only orders hidden by the retention rule, false or omitted ' +
+      'excludes them (the default list and search). Hidden orders are never deleted and still open by id.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hidden?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Free-text search (#3527/#3528/#4229): order number, buyer name, buyer email, any line SKU, ' +
+      'a shipment tracking number, or an OpenLinker order id (`ol_order_*`, substring). Matched against a denormalized, diacritic-folded ' +
+      '`searchText` column via a GIN trigram index; a valid tracking number additionally ' +
+      'widens the match to the order(s) that shipment belongs to. A blank or ' +
+      'diacritic/punctuation-only query behaves as "don\'t filter".',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '"Has an open return" filter (#2998): true keeps only orders carrying at least one ' +
+      'OPEN return (the `/returns` `all_open` segment predicate, reused verbatim), false ' +
+      'keeps only the rest, omitted does not filter. ANDed with `health`, not a sixth ' +
+      'health bucket — an order is routinely `synced` AND carrying an open return.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  openReturn?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Tag filter (#3532, D34): restricts to orders carrying this one tag id. Mutually ' +
+      'exclusive with `untagged` by convention.',
+  })
+  @IsOptional()
+  @IsString()
+  tag?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: '"No tags" filter (#3532): restricts to orders carrying NO tag at all.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  untagged?: boolean;
 }

@@ -29,6 +29,11 @@
 import type { RefundReason } from '@openlinker/core/orders/types';
 import type { ReturnRecord } from '../entities/return-record.entity';
 import type { ReturnOrigin } from './return.types';
+import type {
+  ComplaintDeadlineEffect,
+  ComplaintRemedy,
+  ReturnKind,
+} from './return-complaint.types';
 
 /**
  * One line of an upserted return, keyed within the header by `lineIndex`.
@@ -50,6 +55,9 @@ export interface UpsertReturnLineInput {
   reason: RefundReason;
   quantityAdvised: number;
   note: string | null;
+  /** The source's own reason code and label, verbatim (#4624). */
+  sourceReasonCode: string | null;
+  sourceReasonLabel: string | null;
 }
 
 /**
@@ -85,7 +93,26 @@ export interface UpsertReturnRecordInput {
    * so a later write that omits it must not erase it.
    */
   openedAt: Date | null;
+  /**
+   * #4624: the channel reports the return cancelled. The first observation
+   * stamps `sourceCancelledSeenAt` (OpenLinker's clock); it is never cleared.
+   * Optional so every other writer of this input is unchanged.
+   */
+  cancelledAtSource?: boolean;
+  /**
+   * #4624: the channel reports the return declined. The first observation
+   * stamps `declineAcceptedAt` (OpenLinker's clock, the channel gave no instant);
+   * it is never cleared, and `declinedAt` stays the source-instant column.
+   */
+  declinedAtSource?: boolean;
   lines: UpsertReturnLineInput[];
+  /** #4624 E4: `complaint` for a defect claim. Insert-only. Absent reads as `return`. */
+  kind?: ReturnKind;
+  /** Source-reported decision deadline and what passing it does (latest-wins, never blanked). */
+  deadlineAt?: Date | null;
+  deadlineEffect?: ComplaintDeadlineEffect | null;
+  /** The remedy the buyer asks for (latest-wins, never blanked). */
+  customerWants?: ComplaintRemedy | null;
 }
 
 /**

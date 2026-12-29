@@ -18,7 +18,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactNode } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { taxRateConflictBadge } from '../lib/order-row';
 
 export function TaxRateConflictBadge(): ReactNode {

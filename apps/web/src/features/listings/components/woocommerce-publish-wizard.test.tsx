@@ -19,6 +19,15 @@ vi.mock('../../demo', () => ({
   captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
 }));
 
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 const wooConnection: Connection = {
   id: 'conn_woo_1',
   name: 'Main WooCommerce store',
@@ -130,6 +139,33 @@ describe('WoocommercePublishWizard', () => {
     const [, body] = shopPublish.mock.calls[0];
     expect(body.generateDescription).toBeUndefined();
     expect(body.descriptionTone).toBeUndefined();
+  });
+
+  it('hides the AI description toggle while the AI UI is withheld (#4549)', async () => {
+    vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+    const shopPublish = vi
+      .fn()
+      .mockResolvedValue({ jobId: 'job-1', listingCreationRecordId: 'rec-9' });
+    const apiClient = createMockApiClient({ listings: { shopPublish } });
+
+    renderWithProviders(
+      <WoocommercePublishWizard
+        connection={wooConnection}
+        defaultVariantId="ol_variant_1"
+        onCancel={vi.fn()}
+        onSubmitted={vi.fn()}
+      />,
+      { apiClient },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /^publish$/i }));
+    expect(screen.queryByRole('checkbox', { name: /with ai/i })).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(shopPublish).toHaveBeenCalledTimes(1);
+    });
+    const [, body] = shopPublish.mock.calls[0];
+    expect(body.generateDescription).toBeUndefined();
   });
 
   it('submits a bulk publish and reports the batchId', async () => {

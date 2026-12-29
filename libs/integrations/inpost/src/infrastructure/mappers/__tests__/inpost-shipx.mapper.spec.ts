@@ -19,6 +19,7 @@ import {
   mapShipXStatus,
   toGenerateLabelResult,
   toPickupPoint,
+  toTrackingSnapshot,
 } from '../inpost-shipx.mapper';
 
 const config: InpostConnectionConfig = {
@@ -71,6 +72,18 @@ const courierCmd: GenerateLabelCommand = {
 
 describe('inpost-shipx.mapper', () => {
   describe('buildCreateShipmentRequest', () => {
+    it('should swap the parties for a return label: the buyer sends to the merchant locker (#4624 E5)', () => {
+      const request = buildCreateShipmentRequest(
+        { ...paczkomatCmd, direction: 'return', paczkomatId: 'WAW01M', recipient: { firstName: 'Jan', lastName: 'Kowalski', email: 'buyer@example.com', phone: '111222333' } },
+        config,
+      );
+
+      expect(request.service).toBe('inpost_locker_standard');
+      expect(request.sender).toMatchObject({ first_name: 'Jan', email: 'buyer@example.com', phone: '111222333' });
+      expect(request.receiver).toEqual({ company_name: 'Shop', email: 'shop@example.com', phone: '321321321' });
+      expect(request.custom_attributes).toEqual({ sending_method: 'parcel_locker', target_point: 'WAW01M' });
+    });
+
     it('should build a locker request with object parcel and target_point when method is paczkomat', () => {
       const request = buildCreateShipmentRequest(paczkomatCmd, config);
 
@@ -265,6 +278,27 @@ describe('inpost-shipx.mapper', () => {
       expect(request.insurance).toEqual({ amount: 150, currency: 'PLN' });
     });
 
+    it('should insure for the order value when no insured value was entered', () => {
+      const request = buildCreateShipmentRequest(
+        { ...courierCmd, orderValue: { amount: '54.89', currency: 'PLN' } },
+        config,
+      );
+      expect(request.insurance).toEqual({ amount: 54.89, currency: 'PLN' });
+    });
+
+    it('should prefer the entered insured value over the order value', () => {
+      const request = buildCreateShipmentRequest(
+        { ...paczkomatCmd, insuredValue: { amount: '300.00', currency: 'PLN' }, orderValue: { amount: '54.89', currency: 'PLN' } },
+        config,
+      );
+      expect(request.insurance).toEqual({ amount: 300, currency: 'PLN' });
+    });
+
+    it('should drop an order value in a currency ShipX cannot insure instead of refusing the label', () => {
+      const request = buildCreateShipmentRequest({ ...courierCmd, orderValue: { amount: '20.00', currency: 'EUR' } }, config);
+      expect(request.insurance).toBeUndefined();
+    });
+
     it('should omit insurance from the ShipX request when the command carries none (#1542)', () => {
       expect(buildCreateShipmentRequest(courierCmd, config).insurance).toBeUndefined();
       expect(buildCreateShipmentRequest(paczkomatCmd, config).insurance).toBeUndefined();
@@ -333,6 +367,20 @@ describe('inpost-shipx.mapper', () => {
         trackingNumber: null,
         labelPdfRef: 'shipx:label:1234',
       });
+    });
+
+    it('should carry the service ShipX reports, and leave it out when it reports none (#4337)', () => {
+      expect(
+        toGenerateLabelResult({
+          id: 1,
+          status: 'created',
+          tracking_number: null,
+          service: 'inpost_locker_standard',
+        }).serviceCode,
+      ).toBe('inpost_locker_standard');
+      expect(
+        toGenerateLabelResult({ id: 1, status: 'created', tracking_number: null }),
+      ).not.toHaveProperty('serviceCode');
     });
   });
 
@@ -439,6 +487,20 @@ describe('inpost-shipx.mapper', () => {
     it('should reject a batch larger than 100 shipments with a preflight rejection', () => {
       const ids = Array.from({ length: 101 }, (_, i) => String(i));
       expect(() => buildProtocolQuery(ids)).toThrow(ShippingProviderRejectionException);
+    });
+  });
+
+  describe('toTrackingSnapshot exceptions (#4517)', () => {
+    it.each([
+      ['returned_to_sender', 'returned'],
+      ['undelivered', 'delivery-problem'],
+      ['delay_in_delivery', 'delivery-problem'],
+    ])('should report %s as %s', (raw, exception) => {
+      expect(toTrackingSnapshot(mapShipXStatus(raw) ?? 'in-transit', raw).exception).toBe(exception);
+    });
+
+    it('should report nothing unusual for an ordinary status', () => {
+      expect(toTrackingSnapshot('in-transit', 'out_for_delivery').exception).toBeUndefined();
     });
   });
 });

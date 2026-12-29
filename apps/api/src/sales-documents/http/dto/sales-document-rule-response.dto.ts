@@ -4,7 +4,11 @@
  * @module apps/api/src/sales-documents/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
-import type { SalesDocumentRule } from '@openlinker/core/sales-documents';
+import {
+  SalesDocumentRuleStatusValues,
+  type SalesDocumentRule,
+  type SalesDocumentRuleStatus,
+} from '@openlinker/core/sales-documents';
 import { SalesDocumentConditionDto } from './sales-document-condition.dto';
 
 export class SalesDocumentRuleResponseDto {
@@ -32,13 +36,27 @@ export class SalesDocumentRuleResponseDto {
   @ApiProperty({ nullable: true })
   provenance!: string | null;
 
+  @ApiProperty({ enum: SalesDocumentRuleStatusValues, description: 'A draft never routes (#4488)' })
+  status!: SalesDocumentRuleStatus;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Ids of the ACTIVE rules this one can match an order with (#4488). On a draft: ' +
+      'the rules it would collide with if enabled.',
+  })
+  overlapsWith!: string[];
+
   @ApiProperty()
   createdAt!: string;
 
   @ApiProperty()
   updatedAt!: string;
 
-  static fromDomain(rule: SalesDocumentRule): SalesDocumentRuleResponseDto {
+  static fromDomain(
+    rule: SalesDocumentRule,
+    overlapsWith: readonly string[] = [],
+  ): SalesDocumentRuleResponseDto {
     const dto = new SalesDocumentRuleResponseDto();
     dto.id = rule.id;
     dto.country = rule.country;
@@ -48,6 +66,8 @@ export class SalesDocumentRuleResponseDto {
     dto.effectiveFrom = rule.effectiveFrom.toISOString().slice(0, 10);
     dto.effectiveTo = rule.effectiveTo ? rule.effectiveTo.toISOString().slice(0, 10) : null;
     dto.provenance = rule.provenance;
+    dto.status = rule.status;
+    dto.overlapsWith = [...overlapsWith];
     dto.createdAt = rule.createdAt.toISOString();
     dto.updatedAt = rule.updatedAt.toISOString();
     return dto;

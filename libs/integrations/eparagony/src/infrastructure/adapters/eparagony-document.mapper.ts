@@ -24,7 +24,10 @@ import type {
   RegisterTransactionResult,
 } from '@openlinker/core/fiscalization';
 
-import { EPARAGONY_PROVIDER_TYPE } from '../../eparagony.constants';
+import {
+  EPARAGONY_PROVIDER_TYPE,
+  EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH,
+} from '../../eparagony.constants';
 import { EparagonyConfigException } from '../../domain/exceptions/eparagony-config.exception';
 import { toMinorUnits, toQuantityString } from '../../domain/policies/money.policy';
 import {
@@ -78,6 +81,8 @@ export function toCreateReceiptRequest(
   const productLines = command.lines.map((line) =>
     toProductLine(line, table, config, command.orderId),
   );
+
+  assertNoNameSharedAcrossRates(productLines, command.orderId);
 
   const grossSaleValue = toMinorUnits(command.totalGross);
   if (grossSaleValue === null || grossSaleValue < 0) {
@@ -137,7 +142,14 @@ export function toCreateReceiptRequest(
         payments: [
           {
             paymentForm: EPARAGONY_PAYMENT_FORM_WIRE[paymentForm] ?? paymentForm,
-            ...(config.paymentName === undefined ? {} : { paymentName: config.paymentName }),
+            // NULLISH, not `=== undefined` (#3268 review). `null` is an
+            // accepted persisted value for this key - the validator admits it
+            // and the connection form writes it when an operator CLEARS the
+            // field - and an `undefined`-only guard spread `paymentName: null`
+            // straight onto a fiscal receipt request for exactly that case.
+            ...(config.paymentName === undefined || config.paymentName === null
+              ? {}
+              : { paymentName: config.paymentName }),
             paidThisForm: grossSaleValue,
           },
         ],
@@ -152,8 +164,65 @@ export function toCreateReceiptRequest(
   if (/^[A-Z]{3}$/.test(command.currency)) {
     request.eReceipt.metadata.currency = command.currency;
   }
+  // #3187, ADR-073 decision 5 - sent VERBATIM, with no validation, normalisation
+  // or format check of any kind. `command.buyerTaxId` is already present only
+  // when core resolved a real value (never "asserted none" / "not asserted"),
+  // so the sole condition here is "is there something to send". A value the
+  // vendor's own pattern rejects surfaces as an ordinary `EparagonyApiError`
+  // through the existing `createDocument` catch - this adapter has no basis to
+  // refuse a shape first, and acquiring one would mean holding a member-state
+  // list nowhere in this tree.
+  // Trimmed before the length test, not normalised: a whitespace-only value is
+  // the ABSENCE of a number rather than a number to send, and core trims for
+  // the same reason one layer up. The value that survives is still sent
+  // verbatim - no validation, no reformatting.
+  const buyerTaxId = typeof command.buyerTaxId === 'string' ? command.buyerTaxId.trim() : '';
+  if (buyerTaxId.length > 0) {
+    request.eReceipt.metadata.consumerTIN = buyerTaxId;
+  }
 
   return request;
+}
+
+/**
+ * The key a fiscal printer identifies a product by: whitespace-collapsed,
+ * lower-cased and cut to the 40 characters the device keeps. Polish letters are
+ * deliberately NOT folded - the device treats them as distinct characters.
+ */
+export function toPrinterNameKey(name: string): string {
+  return name
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .slice(0, EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH);
+}
+
+/**
+ * Refuse a receipt where one printer name would be registered at two VAT rates.
+ * The device rejects that and then blocks the name, so it is cheaper to refuse
+ * before anything is sent. The REBATE balancing line is not a product line and
+ * is not checked.
+ */
+function assertNoNameSharedAcrossRates(
+  productLines: readonly EparagonyReceiptProductLine[],
+  orderId: string,
+): void {
+  const ratesByKey = new Map<string, { name: string; rates: Set<string> }>();
+  for (const line of productLines) {
+    const key = toPrinterNameKey(line.productOrServiceName);
+    const entry = ratesByKey.get(key) ?? { name: line.productOrServiceName, rates: new Set() };
+    entry.rates.add(line.taxRate);
+    ratesByKey.set(key, entry);
+  }
+  for (const { name, rates } of ratesByKey.values()) {
+    if (rates.size > 1) {
+      throw new EparagonyConfigException(
+        `eparagony.pl cannot register order ${orderId}: line name "${name}" is used at ` +
+          `${rates.size} different VAT rates (${[...rates].join(', ')})`,
+        'Two lines on this receipt share one name but carry different VAT rates. A fiscal printer refuses that and then blocks the name. Give each rate its own line name.',
+      );
+    }
+  }
 }
 
 function toProductLine(

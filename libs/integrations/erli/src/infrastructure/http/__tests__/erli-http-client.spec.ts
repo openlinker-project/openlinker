@@ -14,6 +14,7 @@
 import { ErliApiException } from '../../../domain/exceptions/erli-api.exception';
 import { ErliAuthenticationException } from '../../../domain/exceptions/erli-authentication.exception';
 import { ErliConfigException } from '../../../domain/exceptions/erli-config.exception';
+import { ErliMissingScopeException } from '../../../domain/exceptions/erli-missing-scope.exception';
 import { ErliNetworkException } from '../../../domain/exceptions/erli-network.exception';
 import { ErliRateLimitException } from '../../../domain/exceptions/erli-rate-limit.exception';
 import { ErliHttpClient } from '../erli-http-client';
@@ -23,6 +24,7 @@ interface FakeResponseInit {
   status: number;
   body?: string;
   retryAfter?: string;
+  wwwAuthenticate?: string;
 }
 
 function fakeResponse(init: FakeResponseInit): Response {
@@ -30,8 +32,12 @@ function fakeResponse(init: FakeResponseInit): Response {
     ok: init.ok,
     status: init.status,
     headers: {
-      get: (name: string): string | null =>
-        name.toLowerCase() === 'retry-after' ? init.retryAfter ?? null : null,
+      get: (name: string): string | null => {
+        const key = name.toLowerCase();
+        if (key === 'retry-after') return init.retryAfter ?? null;
+        if (key === 'www-authenticate') return init.wwwAuthenticate ?? null;
+        return null;
+      },
     },
     text: (): Promise<string> => Promise.resolve(init.body ?? ''),
   } as unknown as Response;
@@ -231,6 +237,45 @@ describe('ErliHttpClient', () => {
 
       await expect(client.get('/offers')).rejects.toBeInstanceOf(ErliAuthenticationException);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw ErliMissingScopeException naming the scope when a 403 carries SAI-12', async () => {
+      fetchMock.mockResolvedValue(
+        fakeResponse({
+          ok: false,
+          status: 403,
+          body: '{"errorCode":"SAI-12","message":"insufficient scope"}',
+          wwwAuthenticate: 'Bearer scope="product"',
+        })
+      );
+
+      const error: unknown = await client.get('/products/x').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ErliMissingScopeException);
+      // Not an auth failure: the classifier must not flip the connection to needs_reauth.
+      expect(error).not.toBeInstanceOf(ErliAuthenticationException);
+      expect((error as ErliMissingScopeException).scope).toBe('product');
+      expect((error as ErliMissingScopeException).statusCode).toBe(403);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw ErliMissingScopeException without a scope when SAI-12 comes with no header', async () => {
+      fetchMock.mockResolvedValue(
+        fakeResponse({ ok: false, status: 403, body: '{"errorCode":"SAI-12"}' })
+      );
+
+      const error: unknown = await client.get('/orders/1').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ErliMissingScopeException);
+      expect((error as ErliMissingScopeException).scope).toBeUndefined();
+    });
+
+    it('should keep a 403 with another error code on the auth path', async () => {
+      fetchMock.mockResolvedValue(
+        fakeResponse({ ok: false, status: 403, body: '{"errorCode":"SAI-3"}' })
+      );
+
+      await expect(client.get('/me')).rejects.toBeInstanceOf(ErliAuthenticationException);
     });
 
     it('should throw ErliApiException on a deterministic 400 without retry', async () => {

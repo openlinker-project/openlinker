@@ -1,0 +1,23 @@
+{
+ "id": "61b8dc48-66d2-4b46-8bd0-d42213e0c928",
+ "connectionId": "ae8e29cf-b8bd-42f2-b79c-835608ac946c",
+ "orderId": "ol_order_809df33dfb3c447a9eda1471b502fb93",
+ "providerType": "",
+ "documentType": "corrected",
+ "status": "failed",
+ "providerInvoiceId": null,
+ "providerInvoiceNumber": null,
+ "warehouseReleaseOutcome": null,
+ "warehouseReleaseNumber": null,
+ "regulatoryStatus": "not-applicable",
+ "clearanceReference": null,
+ "clearanceDetail": null,
+ "failureMode": "in-doubt",
+ "failureCode": "transport-timeout",
+ "failureReason": "The invoicing request timed out; the document may or may not have been created.",
+ "pdfUrl": null,
+ "issuedAt": null,
+ "createdAt": "2026-12-21T17:06:39.095Z",
+ "updatedAt": "2026-12-21T17:06:41.637Z",
+ "orderSummary": null
+}

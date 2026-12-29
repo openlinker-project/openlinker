@@ -31,11 +31,14 @@ function buildLine(overrides: Partial<Record<string, unknown>> = {}): ReturnLine
     name?: string | null;
     quantityRestocked?: number;
     quantityScrapped?: number;
+    resolvedOrderLineId?: string | null;
   };
   return new ReturnLine(
     o.id ?? 'rl-1',
     RETURN_ID,
     o.lineIndex ?? 0,
+    null,
+    o.resolvedOrderLineId ?? null,
     null,
     null,
     null,
@@ -119,9 +122,12 @@ function buildChange(id = 'change-corr-1', payload: Record<string, unknown> | nu
 
 describe('ReturnCorrectionProposalService', () => {
   let repository: jest.Mocked<
-    Pick<ReturnRepositoryPort, 'findById' | 'findOutstandingRestockEventsForReturn'>
+    Pick<
+      ReturnRepositoryPort,
+      'findById' | 'findOutstandingRestockEventsForReturn' | 'findComponentActsForReturn'
+    >
   >;
-  let invoices: jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder'>>;
+  let invoices: jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder' | 'getLatestInvoiceForOrder'>>;
   let orderChanges: jest.Mocked<IOrderChangeService>;
   let service: ReturnCorrectionProposalService;
 
@@ -131,11 +137,13 @@ describe('ReturnCorrectionProposalService', () => {
     repository = {
       findById: jest.fn(),
       findOutstandingRestockEventsForReturn: jest.fn().mockResolvedValue([]),
+      findComponentActsForReturn: jest.fn().mockResolvedValue([]),
     };
 
     invoices = {
       getLatestIssuedInvoiceForOrder: jest.fn().mockResolvedValue(buildInvoice()),
-    } as unknown as jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder'>>;
+      getLatestInvoiceForOrder: jest.fn().mockResolvedValue(null),
+    } as unknown as jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder' | 'getLatestInvoiceForOrder'>>;
 
     orderChanges = {
       openOrReuse: jest
@@ -146,13 +154,19 @@ describe('ReturnCorrectionProposalService', () => {
       abandon: jest.fn().mockResolvedValue(true),
       claimApplied: jest.fn(),
       findLatestByTarget: jest.fn().mockResolvedValue(null),
+      findOpenByOrder: jest.fn().mockResolvedValue([]),
+      findOrderIdsWithOpenAmendment: jest.fn().mockResolvedValue(new Set<string>()),
+      listOperatorChangesByOrder: jest.fn().mockResolvedValue([]),
+      findByOrderAndKinds: jest.fn(),
+      findById: jest.fn().mockResolvedValue(null),
     };
 
     // The REAL guard, not a stub — an orphan must be refused through the one seam.
     const returns = new ReturnsService(
       repository as unknown as ReturnRepositoryPort,
       { getInternalId: jest.fn(), getExternalIds: jest.fn() } as never,
-      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never
+      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never,
+      { acquire: jest.fn(() => Promise.resolve('token')), release: jest.fn(() => Promise.resolve(true)) } as never
     );
 
     service = new ReturnCorrectionProposalService(
@@ -218,6 +232,22 @@ describe('ReturnCorrectionProposalService', () => {
       expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
     });
 
+    it('should hold the proposal while an earlier correction is in doubt, so units are never credited twice (#4624)', async () => {
+      repository.findById.mockResolvedValue(buildReturn([buildLine()]));
+      invoices.getLatestInvoiceForOrder.mockResolvedValue({
+        id: 'corr-doubt',
+        status: 'failed',
+        failureMode: 'in-doubt',
+        documentType: 'corrected',
+      } as never);
+
+      const result = await service.buildProposal(input);
+
+      expect(result.outcome).toBe('awaiting-provider');
+      expect(invoices.getLatestIssuedInvoiceForOrder).not.toHaveBeenCalled();
+      expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
+    });
+
     it('should REFUSE a pre-#1297 document rather than diff against the order current state', async () => {
       repository.findById.mockResolvedValue(buildReturn([buildLine()]));
       invoices.getLatestIssuedInvoiceForOrder.mockResolvedValue(
@@ -272,7 +302,7 @@ describe('ReturnCorrectionProposalService', () => {
       );
     });
 
-    it('should propose an ambiguous line without selecting a candidate', async () => {
+    it('should propose an unresolved (ambiguous-invoice-line) line without selecting a candidate, and still count it as correctable (#3312)', async () => {
       repository.findById.mockResolvedValue(buildReturn([buildLine()]));
       invoices.getLatestIssuedInvoiceForOrder.mockResolvedValue(
         buildInvoice({
@@ -289,10 +319,37 @@ describe('ReturnCorrectionProposalService', () => {
 
       const result = await service.buildProposal(input);
 
+      // `status: 'ambiguous'` is retired — the same condition now reports
+      // `no-match` / `ambiguous-invoice-line`, and the outcome must still be
+      // `proposed` (a row still opens), not `nothing-correctable`.
       expect(result.outcome).toBe('proposed');
-      expect(result.proposal?.lines[0].status).toBe('ambiguous');
+      expect(result.proposal?.lines[0].status).toBe('no-match');
+      expect(result.proposal?.lines[0].noMatchReason).toBe('ambiguous-invoice-line');
       expect(result.proposal?.lines[0].candidates).toHaveLength(2);
       expect(result.proposal?.lines[0].selectedOriginalLineNumber).toBeNull();
+    });
+
+    it('should thread ReturnLine.resolvedOrderLineId into the matcher so an id match wins over an ambiguous by-name set', async () => {
+      repository.findById.mockResolvedValue(
+        buildReturn([buildLine({ resolvedOrderLineId: 'order-item-2' })])
+      );
+      invoices.getLatestIssuedInvoiceForOrder.mockResolvedValue(
+        buildInvoice({
+          snapshot: {
+            buyer: {},
+            currency: 'PLN',
+            lines: [
+              { name: 'Widget', quantity: 3, unitPriceGross: 100, taxRate: '23', orderLineId: 'order-item-1' },
+              { name: 'Widget', quantity: 3, unitPriceGross: 100, taxRate: '23', orderLineId: 'order-item-2' },
+            ],
+          },
+        }) as never
+      );
+
+      const result = await service.buildProposal(input);
+
+      expect(result.proposal?.lines[0].status).toBe('matched');
+      expect(result.proposal?.lines[0].selectedOriginalLineNumber).toBe(2);
     });
 
     it('should classify a line whose only disposition is unconfirmed, rather than dropping it', async () => {
@@ -427,6 +484,49 @@ describe('ReturnCorrectionProposalService', () => {
       expect(preview.outcome).toBe('nothing-correctable');
       expect(preview.proposal?.lines[0].noMatchReason).toBe('no-line-by-name');
       expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a bundle returned component by component (#3933)', () => {
+    const act = (over: Record<string, unknown> = {}): ReturnLineEvent => ({
+      returnLineId: 'rl-1',
+      componentGroup: 'g1',
+      componentVariantId: 'v-b',
+      componentShareGross: 40,
+      quantity: 1,
+      restockState: 'applied',
+      ...over,
+    }) as unknown as ReturnLineEvent;
+
+    it('should credit the component share as an amount and leave the quantity alone', async () => {
+      repository.findById.mockResolvedValue(buildReturn([buildLine({ quantityRestocked: 1 })]));
+      repository.findComponentActsForReturn.mockResolvedValue([act()]);
+
+      const result = await service.previewProposal(RETURN_ID);
+
+      expect(result.outcome).toBe('proposed');
+      const [line] = result.proposal?.lines ?? [];
+      expect(line.componentCredit).toEqual({
+        units: 1,
+        amountGross: 40,
+        variantIds: ['v-b'],
+        components: [{ variantId: 'v-b', bundleUnits: 1 }],
+      });
+      // The set is ONE invoice line: nothing is cut from its quantity.
+      expect(line.newQuantity).toBe(3);
+      expect(line.quantityDisposed).toBe(0);
+    });
+
+    it('should not credit a group whose component restock was refused', async () => {
+      repository.findById.mockResolvedValue(buildReturn([buildLine({ quantityRestocked: 1 })]));
+      repository.findComponentActsForReturn.mockResolvedValue([
+        act(),
+        act({ componentVariantId: 'v-c', restockState: 'blocked' }),
+      ]);
+
+      const result = await service.previewProposal(RETURN_ID);
+
+      expect(result.proposal?.lines[0].componentCredit ?? null).toBeNull();
     });
   });
 });

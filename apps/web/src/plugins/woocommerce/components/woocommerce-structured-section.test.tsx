@@ -145,4 +145,27 @@ describe('WoocommerceStructuredSection', () => {
 
     expect(screen.getByDisplayValue('1000')).toBeDisabled();
   });
+
+  it('should write the refunds opt-in and warn about paying twice once it is on', () => {
+    const syncStructuredToJson = vi.fn();
+    const TestComponent = (): ReactElement => {
+      const form = useForm<any>({ defaultValues: { siteUrl: '', wooRefundsEnabled: 'true' } });
+      return (
+        <WoocommerceStructuredSection
+          connection={{ id: '1' } as any}
+          form={form as any}
+          configIsParseable={true}
+          syncStructuredToJson={syncStructuredToJson}
+        />
+      );
+    };
+    renderWithProviders(<TestComponent />);
+
+    const box = screen.getByRole('checkbox', { name: /WooCommerce/ });
+    expect(box).toBeChecked();
+    expect(screen.getByText(/drugi raz|twice/)).toBeInTheDocument();
+
+    fireEvent.click(box);
+    expect(syncStructuredToJson).toHaveBeenCalledWith('wooRefundsEnabled', '');
+  });
 });

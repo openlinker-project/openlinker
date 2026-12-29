@@ -8,6 +8,8 @@
  *
  *  - `ConnectionNotFoundException`  → 404 Not Found
  *  - `ConnectionDisabledException`  → 409 Conflict
+ *  - `ConnectionInUseException`     → 409 Conflict, plus `reason` and
+ *    `referrers` so the client can name the connections to re-pair (#3657)
  *
  * Sibling of `CapabilityNotSupportedFilter`; both are registered globally in
  * `main.ts`. They catch disjoint exception types, so registration order is
@@ -20,31 +22,60 @@
  *
  * @module apps/api/src/common/filters
  * @see {@link ConnectionNotFoundException} / {@link ConnectionDisabledException}
+ * @see {@link ConnectionInUseException}
  */
 
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import { Catch, HttpStatus } from '@nestjs/common';
 import type { Response } from 'express';
+import { codedErrorBody } from '../errors/coded-http.exception';
 import {
   ConnectionDisabledException,
+  ConnectionInUseException,
   ConnectionNotFoundException,
 } from '@openlinker/core/identifier-mapping';
 
-@Catch(ConnectionNotFoundException, ConnectionDisabledException)
+type ConnectionException =
+  | ConnectionNotFoundException
+  | ConnectionDisabledException
+  | ConnectionInUseException;
+
+@Catch(ConnectionNotFoundException, ConnectionDisabledException, ConnectionInUseException)
 export class ConnectionExceptionFilter implements ExceptionFilter {
-  catch(
-    exception: ConnectionNotFoundException | ConnectionDisabledException,
-    host: ArgumentsHost,
-  ): void {
+  catch(exception: ConnectionException, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const statusCode =
-      exception instanceof ConnectionDisabledException
-        ? HttpStatus.CONFLICT
-        : HttpStatus.NOT_FOUND;
-    response.status(statusCode).json({
-      statusCode,
-      error: exception.name,
-      message: exception.message,
-    });
+    if (exception instanceof ConnectionInUseException) {
+      response.status(HttpStatus.CONFLICT).json(
+        codedErrorBody(
+          HttpStatus.CONFLICT,
+          'CONNECTION_IN_USE',
+          exception.message,
+          { connectionId: exception.connectionId, reason: exception.reason },
+          { error: exception.name, reason: exception.reason, referrers: exception.referrers }
+        )
+      );
+      return;
+    }
+    if (exception instanceof ConnectionDisabledException) {
+      response.status(HttpStatus.CONFLICT).json(
+        codedErrorBody(
+          HttpStatus.CONFLICT,
+          'CONNECTION_DISABLED',
+          exception.message,
+          { connectionId: exception.connectionId, status: exception.status },
+          { error: exception.name }
+        )
+      );
+      return;
+    }
+    response.status(HttpStatus.NOT_FOUND).json(
+      codedErrorBody(
+        HttpStatus.NOT_FOUND,
+        'CONNECTION_NOT_FOUND',
+        exception.message,
+        { connectionId: exception.connectionId },
+        { error: exception.name }
+      )
+    );
   }
 }

@@ -45,7 +45,7 @@ import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/co
 import type { OrderSourcePort, ReturnSourceReader } from '@openlinker/core/orders';
 import { ReturnSourceNotReadableError } from '../../domain/exceptions/return-source-not-readable.error';
 
-import { isReturnSourceReader } from '@openlinker/core/orders';
+import { isEmbeddedReturnsReader, isReturnSourceReader } from '@openlinker/core/orders';
 import {
   ISyncCursorsService,
   SYNC_CURSORS_SERVICE_TOKEN,
@@ -56,8 +56,10 @@ import {
 } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
 import type { ReturnFeedItem } from '../../domain/types/return-feed.types';
-import { RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
+import { RETURNS_SERVICE_TOKEN, RETURN_REFUND_SERVICE_TOKEN } from '../../returns.tokens';
 import { IReturnsService } from './returns.service.interface';
+import { IReturnRefundService } from './return-refund.service.interface';
+import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type {
   IReturnIngestionService,
   ReturnIngestionOptions,
@@ -82,7 +84,9 @@ export class ReturnIngestionService implements IReturnIngestionService {
     @Inject(SYNC_LOCK_TOKEN)
     private readonly lock: SyncLockPort,
     @Inject(RETURNS_SERVICE_TOKEN)
-    private readonly returnsService: IReturnsService
+    private readonly returnsService: IReturnsService,
+    @Inject(RETURN_REFUND_SERVICE_TOKEN)
+    private readonly returnRefunds: IReturnRefundService
   ) {}
 
   async ingestReturns(
@@ -188,6 +192,7 @@ export class ReturnIngestionService implements IReturnIngestionService {
       connectionId,
       observation
     );
+    await this.applySourceSettlement(record.id, observation);
 
     return { returnId: record.id, attributed };
   }
@@ -243,6 +248,34 @@ export class ReturnIngestionService implements IReturnIngestionService {
    * `Error`. Returns `null` on either a failed resolve or a failed narrow, so
    * every caller has one shape to handle.
    */
+  async discoverReturnsForOrder(connectionId: string, externalOrderId: string): Promise<number> {
+    const reader = await this.resolveReader(connectionId);
+    if (reader === null || !isEmbeddedReturnsReader(reader)) {
+      return 0;
+    }
+    const ids = await reader.listReturnIdsForOrder({ externalOrderId });
+    if (ids.length === 0) {
+      return 0;
+    }
+    await this.jobQueue.enqueueBulk(
+      ids.map((externalReturnId) => ({
+        type: 'marketplace.return.sync' as const,
+        connectionId,
+        payload: {
+          schemaVersion: 1 as const,
+          externalReturnId,
+          eventKey: externalReturnId,
+          occurredAt: new Date().toISOString(),
+        },
+        options: { dedupeKey: `marketplace:${connectionId}:return:${externalReturnId}` },
+      }))
+    );
+    this.logger.log(
+      `Order ${externalOrderId} reports ${ids.length} return(s); per-return sync enqueued (connection: ${connectionId})`
+    );
+    return ids.length;
+  }
+
   private async resolveReader(
     connectionId: string
   ): Promise<(OrderSourcePort & ReturnSourceReader) | null> {
@@ -269,7 +302,9 @@ export class ReturnIngestionService implements IReturnIngestionService {
     return adapter;
   }
 
-  private emptyResult(overrides: Pick<ReturnIngestionResult, 'skippedDueToLock'>): ReturnIngestionResult {
+  private emptyResult(
+    overrides: Pick<ReturnIngestionResult, 'skippedDueToLock'>
+  ): ReturnIngestionResult {
     return {
       fetched: 0,
       enqueued: 0,
@@ -278,5 +313,23 @@ export class ReturnIngestionService implements IReturnIngestionService {
       droppedWithoutId: 0,
       ...overrides,
     };
+  }
+
+  /**
+   * #3449: the channel settled the return's money on its own. Best effort: the
+   * return is already saved, and the next sync reads the settlement again.
+   */
+  private async applySourceSettlement(
+    returnId: string,
+    observation: IncomingReturn
+  ): Promise<void> {
+    if (!observation.settledAtSource) return;
+    try {
+      await this.returnRefunds.settleFromSource(returnId, observation.settledAtSource);
+    } catch (error) {
+      this.logger.warn(
+        `Return ${returnId}: channel settlement not applied: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 }

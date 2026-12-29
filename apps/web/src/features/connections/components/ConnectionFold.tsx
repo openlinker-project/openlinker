@@ -33,19 +33,13 @@
  * @module features/connections/components
  * @see {@link ConnectionCell} for the desktop cell this mirrors.
  */
+import { useMessages } from '../../../shared/i18n';
 import type { ReactElement, ReactNode } from 'react';
-import { shortenId } from '../../../shared/ui/entity-label';
-import type { ConnectionStatus } from '../api/connections.types';
+import { shortenId } from '@openlinker/ui';
 import type { ConnectionCellFacts } from './ConnectionCell';
+import { ConnectionChip, type ConnectionChipChannel } from './ConnectionChip';
 import { ConnectionEntityLabel } from './ConnectionEntityLabel';
 
-/** Same vocabulary as `ConnectionCell`'s line 2, minus the label text: at this
- *  size the dot carries the signal and its `title` carries the word. */
-const STATUS_NOTES: Record<Exclude<ConnectionStatus, 'active'>, string> = {
-  disabled: 'Disabled',
-  error: 'Error',
-  needs_reauth: 'Re-auth',
-};
 
 export interface ConnectionFoldProps {
   connectionId: string;
@@ -71,6 +65,8 @@ export interface ConnectionFoldProps {
    * connection IS the issuing provider and the column header said so).
    */
   adornment?: ReactNode;
+  /** Same contract as `ConnectionCell.channel` (#3670): one clickable chip, precedence over `adornment`. */
+  channel?: ConnectionChipChannel;
 }
 
 export function ConnectionFold({
@@ -78,7 +74,9 @@ export function ConnectionFold({
   connection,
   loading = false,
   adornment,
+  channel,
 }: ConnectionFoldProps): ReactElement | null {
+  const copy = useMessages('connections').connectionCell;
   if (!connectionId) return null;
 
   const status = connection?.status ?? null;
@@ -89,7 +87,7 @@ export function ConnectionFold({
   // stopped issuing — dropping that here would hide the answer on the surface
   // where the operator is asking the question. Costs no height: the dot is
   // inline (#2094 review).
-  const statusNote = status && status !== 'active' ? STATUS_NOTES[status] : null;
+  const statusNote = status && status !== 'active' ? copy.statusNotes[status] : null;
 
   return (
     <span className="conn-fold">
@@ -97,21 +95,32 @@ export function ConnectionFold({
           gave the desktop rendering its meaning. Without this a screen reader
           reads "…, Invoice (faktura), link inFakt" with nothing saying what
           `inFakt` is. */}
-      <span className="sr-only">Connection: </span>
-      {adornment ? <span className="conn-fold__adornment">{adornment}</span> : null}
-      {/* `ConnectionEntityLabel` rather than a hand-rolled name span: it owns the
-          link to `/connections/:id`, its self-page suppression, the "Unknown"
-          branch (with the full id still reachable via `title`) and the loading
-          placeholder. Reproducing those here is how the fold and the cell it
-          mirrors would drift. `name` is always passed — including `null` — so
-          the label never runs its own per-row query. */}
-      <ConnectionEntityLabel
-        connectionId={connectionId}
-        name={connection?.name ?? null}
-        loading={loading}
-        showId={false}
-        showCopy={false}
-      />
+      <span className="sr-only">{copy.foldPrefix} </span>
+      {channel ? (
+        <ConnectionChip
+          connectionId={connectionId}
+          name={connection?.name ?? null}
+          loading={loading}
+          channel={channel}
+        />
+      ) : (
+        <>
+          {adornment ? <span className="conn-fold__adornment">{adornment}</span> : null}
+          {/* `ConnectionEntityLabel` rather than a hand-rolled name span: it owns the
+              link to `/connections/:id`, its self-page suppression, the "Unknown"
+              branch (with the full id still reachable via `title`) and the loading
+              placeholder. Reproducing those here is how the fold and the cell it
+              mirrors would drift. `name` is always passed — including `null` — so
+              the label never runs its own per-row query. */}
+          <ConnectionEntityLabel
+            connectionId={connectionId}
+            name={connection?.name ?? null}
+            loading={loading}
+            showId={false}
+            showCopy={false}
+          />
+        </>
+      )}
       {/* The one case where the id-is-a-desktop-concern argument inverts: a
           connection that does not resolve is exactly when an operator needs its
           raw id for a support ticket, and `EntityLabel`'s Unknown branch puts

@@ -6,8 +6,15 @@
  * classifies its own outbound calls (through `HostServices.http`) as
  * `'interactive'`, so they are preferred over queued `'background'` worker
  * traffic on a shared connection's rate limiter. The signal is bridged from
- * the request's own `close` event, so a client disconnect cancels a queued
- * rate-limit wait rather than leaving it to time out.
+ * the RESPONSE's `close` event, and only when the response was not finished,
+ * so a client disconnect cancels a queued rate-limit wait rather than leaving
+ * it to time out.
+ *
+ * Not the request's `close`: Node emits that once the request body has been
+ * read, not when the client goes away. A multipart upload (multer, which runs
+ * after this interceptor) reads its body inside the handler chain, so the
+ * request `close` aborted every outbound call of an upload route before it
+ * started (#3608: a buyer reply with files never reached the channel).
  *
  * `next.handle()` returns a LAZY Observable — Nest's `RouterExecutionContext`
  * defers the actual route handler invocation until something subscribes.
@@ -25,17 +32,20 @@ import { Injectable } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { runWithPriority } from '@openlinker/shared/rate-limit';
 
-interface RequestWithCloseEvent {
+interface ResponseWithCloseEvent {
   on?: (event: 'close', listener: () => void) => void;
+  writableFinished?: boolean;
 }
 
 @Injectable()
 export class RequestPriorityInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest<RequestWithCloseEvent>();
+    const response = context.switchToHttp().getResponse<ResponseWithCloseEvent>();
     const controller = new AbortController();
-    if (typeof request?.on === 'function') {
-      request.on('close', () => controller.abort());
+    if (typeof response?.on === 'function') {
+      response.on('close', () => {
+        if (response.writableFinished !== true) controller.abort();
+      });
     }
     const priorityContext = { priority: 'interactive' as const, signal: controller.signal };
 

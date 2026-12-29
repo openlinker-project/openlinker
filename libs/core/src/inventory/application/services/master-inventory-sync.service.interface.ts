@@ -47,6 +47,35 @@ export interface MasterInventorySyncResult {
    * closes. Emits no `master.*.stale` event: re-locating is not a deletion.
    */
   pooledPositionsStaled?: number;
+  /**
+   * Rows this sync soft-staled because the SAME source stopped reporting the
+   * variant at a location while a located row of its own was still live — the
+   * MIRROR of `pooledPositionsStaled`, and ADR-058 decision (2) enforced in the
+   * other direction (#3206).
+   *
+   * **Optional** for the same reason its mirror is: the worker handler reads
+   * neither, and a required field would be churn for a repair slice.
+   *
+   * A non-zero value means an available-to-promise DOUBLE-COUNT was just
+   * removed: `getPromisableQuantities` sums across every location in `global`
+   * scope (#2321), so until this pass ran the variant was publishing its pooled
+   * and its abandoned located quantity added together. Emits no
+   * `master.*.stale` event: re-pooling is not a deletion.
+   */
+  locatedPositionsStaled?: number;
+  /**
+   * Set when the sync ended without reading stock from the master or writing
+   * any. The numeric fields are then zero.
+   *
+   * - `event-not-applicable`: the master's `InventoryEventTargetResolver` said
+   *   the event concerns nothing this connection tracks (another location, an
+   *   item that is gone). `internalProductId` is empty. Not a failure.
+   * - `product-not-synced`: the product is mapped but the catalogue sync has
+   *   not written its row yet, so there is nothing for stock to reference. The
+   *   caller decides whether to try again: a stock event does, a sweep child
+   *   does not, because the next sweep cycle reads the product anyway.
+   */
+  skipped?: 'event-not-applicable' | 'product-not-synced';
 }
 
 /** One product the batch could not sync, and why (#2648). */
@@ -67,14 +96,33 @@ export interface MasterInventoryBatchSyncFailure {
 export interface MasterInventoryBatchSyncResult {
   results: readonly MasterInventorySyncResult[];
   failures: readonly MasterInventoryBatchSyncFailure[];
+  /**
+   * Products of the page that have no catalogue row yet, so their stock was not
+   * read. Not failures: they need no re-enqueue, because the next sweep cycle
+   * reads them once the catalogue has written them.
+   */
+  skippedExternalIds: readonly string[];
   /** True when the master's bulk-read rung answered, so the page was warmed. */
   prefetched: boolean;
+}
+
+/**
+ * Optional context for a master inventory sync (#4062).
+ *
+ * `syncRunId` names the run that produced the stock changes - a sweep cycle id
+ * or a single-product job id - and is written onto every movement row the sync
+ * records, so the history can group one run exactly. Omitting it records the
+ * rows as before.
+ */
+export interface MasterInventorySyncOptions {
+  syncRunId?: string;
 }
 
 export interface IMasterInventorySyncService {
   syncFromMasterByExternalId(
     connectionId: string,
     externalId: string,
+    options?: MasterInventorySyncOptions,
   ): Promise<MasterInventorySyncResult>;
 
   /**
@@ -89,12 +137,17 @@ export interface IMasterInventorySyncService {
    * before the loop starts and every per-product read is served from that one
    * answer.
    *
+   * A mapped product without a catalogue row is not read from the master. It is
+   * reported in `skippedExternalIds`, where the single-product call answers
+   * `skipped: 'product-not-synced'`.
+   *
    * A master declaring nothing is not penalised - the loop runs exactly as the
    * per-product jobs did.
    */
   syncFromMasterByExternalIds(
     connectionId: string,
     externalIds: readonly string[],
+    options?: MasterInventorySyncOptions,
   ): Promise<MasterInventoryBatchSyncResult>;
 }
 

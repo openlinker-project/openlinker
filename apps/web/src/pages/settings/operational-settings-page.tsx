@@ -6,7 +6,7 @@
  * products that were deleted there.
  *
  * A plain form would not do. These values are not intuitive and getting one
- * wrong is not obviously wrong — raising the catalogue value from 500 to 2000
+ * wrong is not obviously wrong - raising the catalogue value from 500 to 2000
  * sounds like "sync faster", and on a host that kills processes at 300 s it
  * means every run is killed part-way. So the page says what a change DOES,
  * beside the control that makes it.
@@ -25,20 +25,22 @@
  * @module apps/web/src/pages/settings
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { FormField } from '../../shared/ui/form-field';
-import { Input } from '../../shared/ui/input';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Select } from '../../shared/ui/select';
+import { describeApiError } from '../../shared/api/describe-api-error';
+import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
+import { Alert, Button, ErrorState, LoadingState, PageLayout, Select, SettingsPageFrame } from '@openlinker/ui';
+import { RangeNumberInput } from '../../shared/ui/range-number-input';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useSession } from '../../shared/auth/use-session';
 import { PacingValueField } from '../../features/settings/components/pacing-value-field';
+import { InventoryMovementRetentionSection } from '../../features/settings/components/inventory-movement-retention-section';
+import { StockStalenessSection } from '../../features/settings/components/stock-staleness-section';
+import { SyncJobRetentionSection } from '../../features/settings/components/sync-job-retention-section';
 import { SyncPacingConfirmDialog } from '../../features/settings/components/sync-pacing-confirm-dialog';
-import { SyncPacingImpact } from '../../features/settings/components/sync-pacing-impact';
+import { SyncPacingRail } from '../../features/settings/components/sync-pacing-rail';
 import { useCatalogueSizeQuery } from '../../features/settings/hooks/use-catalogue-size-query';
 import { useOperationalSettingsQuery } from '../../features/settings/hooks/use-operational-settings-query';
+import { useInventoryMovementRetentionDraft } from '../../features/settings/hooks/use-inventory-movement-retention-draft';
+import { useSyncJobRetentionDraft } from '../../features/settings/hooks/use-sync-job-retention-draft';
 import { useUpdateOperationalSettingsMutation } from '../../features/settings/hooks/use-update-operational-settings-mutation';
 import {
   describeCadence,
@@ -72,8 +74,42 @@ import type {
  */
 const HOST_LIMIT_STORAGE_KEY = 'ol.syncPacing.hostProcessLimitSeconds';
 
-/** The numeric fields, in the order the page lays them out. */
-const NUMERIC_FIELDS: readonly OperationalSettingKey[] = [
+const HOST_LIMIT_MIN_SECONDS = 10;
+const HOST_LIMIT_MAX_SECONDS = 3600;
+
+/** The in-page jump targets, in the order the sections appear. */
+type SectionLinkKey =
+  | 'hosting'
+  | 'catalogue'
+  | 'stock'
+  | 'deletions'
+  | 'retention'
+  | 'inventoryHistory'
+  | 'stockStaleness';
+
+const SECTION_LINKS: readonly { id: string; key: SectionLinkKey }[] = [
+  { id: 'pacing-hosting', key: 'hosting' },
+  { id: 'pacing-catalogue', key: 'catalogue' },
+  { id: 'pacing-stock', key: 'stock' },
+  { id: 'pacing-deletions', key: 'deletions' },
+  { id: 'pacing-retention', key: 'retention' },
+  { id: 'pacing-inventory-history', key: 'inventoryHistory' },
+  { id: 'pacing-stock-staleness', key: 'stockStaleness' },
+];
+
+/**
+ * The sweep-pacing form's own numeric fields, in the order the page lays
+ * them out - a NARROWER type than `OperationalSettingKey` on purpose
+ * (#2946 widened that union with `syncJobRetentionDays` /
+ * `syncJobDeadRetentionDays`, which have no place in `SyncPacingValues`'s
+ * catalogue-size projection and are rendered by their own self-contained
+ * `SyncJobRetentionSection` instead): the intersection of both unions is
+ * exactly this form's 4 numeric fields, so `draft[key]` below stays sound
+ * without widening `SyncPacingValues` itself.
+ */
+type SyncPacingNumericField = Extract<OperationalSettingKey, keyof SyncPacingValues>;
+
+const NUMERIC_FIELDS: readonly SyncPacingNumericField[] = [
   'catalogueSweepBudget',
   'sweepPageSize',
   'inventorySweepBudget',
@@ -94,7 +130,9 @@ function readStoredHostLimit(): number {
   try {
     const raw = window.localStorage.getItem(HOST_LIMIT_STORAGE_KEY);
     const parsed = raw === null ? Number.NaN : Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_HOST_PROCESS_LIMIT_SECONDS;
+    return Number.isFinite(parsed) && parsed > 0
+      ? Math.min(Math.max(Math.round(parsed), HOST_LIMIT_MIN_SECONDS), HOST_LIMIT_MAX_SECONDS)
+      : DEFAULT_HOST_PROCESS_LIMIT_SECONDS;
   } catch {
     return DEFAULT_HOST_PROCESS_LIMIT_SECONDS;
   }
@@ -103,6 +141,10 @@ function readStoredHostLimit(): number {
 export function OperationalSettingsPage(): ReactElement {
   const { isReady, session } = useSession();
   const isAdmin = isReady && session.status === 'authenticated' && session.user?.role === 'admin';
+  const copy = useMessages('settings').operationalSettingsPage;
+  const tpl = useMessages('settings').template.syncPacing;
+  const plural = usePlural();
+  const format = useFormat();
 
   const query = useOperationalSettingsQuery();
   const catalogueSizeQuery = useCatalogueSizeQuery();
@@ -124,7 +166,18 @@ export function OperationalSettingsPage(): ReactElement {
   const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({});
 
   const view = query.data ?? null;
-  const savedStamp = view === null ? null : `${view.updatedAt ?? 'none'}:${view.deletionAuditCadence.value}`;
+  const retention = useSyncJobRetentionDraft(view);
+  const historyRetention = useInventoryMovementRetentionDraft(view);
+  // Built from the pacing fields themselves (value + source), not from the
+  // row's `updatedAt`: retention saves on its own from the same rail, and a
+  // retention save bumping `updatedAt` must not discard a pacing edit.
+  const savedStamp =
+    view === null
+      ? null
+      : [
+          ...NUMERIC_FIELDS.map((key) => `${String(view[key].value)}:${view[key].source}`),
+          `${view.deletionAuditCadence.value}:${view.deletionAuditCadence.source}`,
+        ].join('|');
 
   // Adopt the server's values once, and again whenever the saved row changes
   // underneath us. Deliberately keyed on the saved stamp rather than on `view`
@@ -220,18 +273,16 @@ export function OperationalSettingsPage(): ReactElement {
 
   if (isReady && !isAdmin) {
     return (
-      <PageLayout eyebrow="Settings" title="Sync pacing" description="Admin-only access.">
+      <PageLayout eyebrow={copy.eyebrow} title={copy.title} description={copy.adminOnly.description}>
         <ErrorState
-          title="Admin role required"
-          message="This page changes how hard OpenLinker works your shop — it requires an admin session."
+          title={copy.adminOnly.title}
+          message={copy.adminOnly.message}
         />
       </PageLayout>
     );
   }
 
-  const handleHostLimit = (raw: string): void => {
-    const parsed = Number(raw);
-    const next = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : hostLimit;
+  const handleHostLimit = (next: number): void => {
     setHostLimit(next);
     try {
       window.localStorage.setItem(HOST_LIMIT_STORAGE_KEY, String(next));
@@ -273,11 +324,11 @@ export function OperationalSettingsPage(): ReactElement {
       setConfirmOpen(false);
       showToast({
         tone: 'success',
-        title: 'Sync pacing saved',
+        title: copy.savedToast.title,
         description:
           payload.deletionAuditCadence === undefined
-            ? 'The next run uses the new values.'
-            : 'The next run uses the new values. How often deleted products are checked changes when the background worker next restarts.',
+            ? copy.savedToast.description
+            : copy.savedToast.descriptionWithCadence,
       });
     } catch {
       // Kept open so the per-field messages below the form are reachable
@@ -286,113 +337,170 @@ export function OperationalSettingsPage(): ReactElement {
     }
   };
 
+  const changeCount = diff.changes.length;
+  const totalChanges = changeCount + retention.changeCount;
+  const pacingSavable =
+    changeCount > 0 && unacknowledgedFields.length === 0 && !mutation.isPending;
+  // The bar's one button saves the pacing set first (through its confirm),
+  // then retention on the next press; it never skips the confirmation.
+  const mobileSavable = changeCount > 0 ? pacingSavable : !retention.saving;
+
+  const jumpTo = (sectionId: string): void => {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const saveStatus =
+    changeCount === 0
+      ? copy.saveStatus.noChanges
+      : unacknowledgedFields.length > 0
+        ? unacknowledgedFields.length === 1
+          ? copy.saveStatus.oneUnacknowledged
+          : copy.saveStatus.someUnacknowledged
+        : copy.saveStatus.ready;
+
   return (
-    <PageLayout
-      eyebrow="Settings"
-      title="Sync pacing"
-      description="How hard OpenLinker works your shop, and how long a full pass takes. Changing these trades shop load against how quickly OpenLinker notices a change."
-      summary={
-        <div className="toolbar__group">
-          <span className="toolbar-chip">Catalogue</span>
-          <span className="toolbar-chip">Stock</span>
-          <span className="toolbar-chip">Deleted products</span>
-          <span className="toolbar-chip">Hosting</span>
-        </div>
-      }
-    >
+    <SettingsPageFrame
+      wide
+      eyebrow={copy.eyebrow}
+      title={copy.title}
+      short={tpl.short}
+      description={copy.description}
+      sections={[
+        {
+          id: 'pacing',
+          label: tpl.short,
+          title: tpl.title,
+          hint: tpl.hint,
+          children: (
+            <>
+            <nav className="pacing-nav" aria-label={copy.sectionsNavLabel}>
+          {SECTION_LINKS.map((link) => (
+            <a
+              key={link.id}
+              className="toolbar-chip pacing-nav__link"
+              href={`#${link.id}`}
+              onClick={(event) => {
+                // An in-page jump that leaves the router's URL alone.
+                event.preventDefault();
+                jumpTo(link.id);
+              }}
+            >
+              {copy.sections[link.key]}
+            </a>
+          ))}
+        </nav>
       {query.isPending ? (
-        <LoadingState title="Loading sync pacing" message="Reading the values in force…" />
+        <LoadingState title={copy.loading.title} message={copy.loading.message} />
       ) : query.error ? (
         <ErrorState
-          title="Unable to load sync pacing"
-          message={query.error instanceof Error ? query.error.message : 'Unknown error'}
+          title={copy.error.title}
+          message={describeApiError(query.error, 'settings')}
           action={
             <Button tone="secondary" onClick={() => void query.refetch()}>
-              Retry
+              {copy.error.retry}
             </Button>
           }
         />
       ) : view !== null && draft !== null && projections !== null ? (
-        <div className="workspace-grid--primary">
+        <div className="pacing-layout" data-mobile-bar={String(totalChanges > 0)}>
           <div className="settings-column">
             {errors.formErrors.length > 0 ? (
-              <Alert tone="error" title="The change was not saved">
+              <Alert tone="error" title={copy.notSaved}>
                 {errors.formErrors.join(' ')}
               </Alert>
             ) : null}
 
             {/* Stated once, not per field. OpenLinker runs as two processes with
                 separate environments, and the sweeps run in the background
-                worker — so a value this page read from an environment variable,
+                worker - so a value this page read from an environment variable,
                 or fell back to a default for, describes the API process rather
                 than the one doing the work. Only a saved value is definite for
                 both (#2660 review). Rendered when ANY value is unsaved, which
                 on a fresh install is all of them, and is exactly when the
                 caveat is worth reading. */}
             {workerMayDiffer ? (
-              <Alert tone="info" title="Some of these are not saved here yet">
-                Values you have not saved come from this server&apos;s settings or from
-                OpenLinker&apos;s defaults. The part of OpenLinker that does the syncing runs
-                as a separate process and reads its own settings, so it may be using
-                something else. Saving a value here makes it definite for both.
+              <Alert tone="info" title={copy.workerMayDiffer.title}>
+                {copy.workerMayDiffer.body}
               </Alert>
             ) : null}
 
             {/* ── Hosting ──────────────────────────────────────────────── */}
-            <article className="panel">
-              <div className="panel__header">
+            <section
+              className="panel pacing-card"
+              id="pacing-hosting"
+              aria-labelledby="pacing-hosting-title"
+            >
+              <header className="pacing-card__header">
                 <div>
-                  <p className="eyebrow">Your server</p>
-                  <h3 className="section-title">Hosting limits</h3>
+                  <p className="eyebrow">{copy.hosting.eyebrow}</p>
+                  <h3 className="section-title" id="pacing-hosting-title">
+                    {copy.hosting.title}
+                  </h3>
                 </div>
-                <span className="panel__meta">Used by the calculator</span>
-              </div>
+                <span className="panel__meta">{copy.hosting.meta}</span>
+              </header>
 
-              <div className="field-stack">
-                <FormField
-                  name="host-process-limit"
-                  label="Process time limit (seconds)"
-                  description="How long your host lets a single process run before killing it. Shared hosting is often 300 seconds. Ask your provider, or leave it at 300. Kept in this browser — OpenLinker cannot read it from your host."
-                >
-                  <Input
-                    className="control--narrow"
-                    type="number"
-                    min={10}
-                    max={3600}
-                    step={10}
+              <div className="pacing-card__fields">
+                <div className="pacing-field">
+                  <div className="pacing-field__head">
+                    <label className="form-field__label" htmlFor="host-process-limit">
+                      {copy.hosting.processTimeLimit}
+                    </label>
+                    <span className="form-field__source pacing-field__source">
+                      {copy.hosting.keptInBrowser}
+                    </span>
+                  </div>
+                  <RangeNumberInput
+                    id="host-process-limit"
                     value={hostLimit}
-                    onChange={(event) => {
-                      handleHostLimit(event.target.value);
-                    }}
+                    min={HOST_LIMIT_MIN_SECONDS}
+                    max={HOST_LIMIT_MAX_SECONDS}
+                    step={10}
+                    unit={copy.hosting.secondsUnit}
+                    ariaLabel={copy.hosting.processTimeLimitAria}
+                    describedBy="host-process-limit-description"
+                    onChange={handleHostLimit}
                   />
-                </FormField>
+                  <p
+                    className="form-field__description pacing-field__description"
+                    id="host-process-limit-description"
+                  >
+                    {copy.hosting.processTimeLimitDescription}
+                  </p>
+                </div>
 
-                <div className="form-field">
-                  <span className="form-field__label form-field__label--split">
-                    Products OpenLinker holds
-                    <span className="form-field__source">read from your catalogue</span>
-                  </span>
-                  <p className="mono-text">
+                <div className="pacing-field">
+                  <div className="pacing-field__head">
+                    <span className="form-field__label">{copy.hosting.catalogueSize}</span>
+                    <span className="form-field__source pacing-field__source">
+                      {copy.hosting.fromCatalogue}
+                    </span>
+                  </div>
+                  <p className="pacing-stat">
                     {catalogueSizeQuery.isPending
                       ? '…'
                       : catalogueSize === null
-                        ? 'not known yet'
-                        : catalogueSize.toLocaleString()}
+                        ? copy.hosting.notKnownYet
+                        : format.number(catalogueSize)}
                   </p>
-                  <p className="form-field__description">
-                    Used only to work out how long a full pass takes. This is what OpenLinker has
-                    copied over so far, which during a first sync is fewer than your shop holds.
+                  <p className="form-field__description pacing-field__description">
+                    {copy.hosting.catalogueSizeDescription}
                   </p>
                 </div>
               </div>
-            </article>
+            </section>
 
             {/* ── Catalogue ────────────────────────────────────────────── */}
-            <article className="panel">
-              <div className="panel__header">
+            <section
+              className="panel pacing-card"
+              id="pacing-catalogue"
+              aria-labelledby="pacing-catalogue-title"
+            >
+              <header className="pacing-card__header">
                 <div>
-                  <p className="eyebrow">Catalogue</p>
-                  <h3 className="section-title">Product sweep</h3>
+                  <p className="eyebrow">{copy.catalogue.eyebrow}</p>
+                  <h3 className="section-title" id="pacing-catalogue-title">
+                    {copy.catalogue.title}
+                  </h3>
                 </div>
                 {/* Rendered from what the API reported, never a literal: both
                     sweep cadences are settable in the worker's environment, so a
@@ -400,16 +508,16 @@ export function OperationalSettingsPage(): ReactElement {
                     changed (#2660 review). */}
                 <span className="panel__meta">
                   {view.catalogueSweepCadence === undefined
-                    ? 'every 20 min (assumed)'
+                    ? copy.catalogue.assumedCadence
                     : describeCadence(view.catalogueSweepCadence.value).toLowerCase()}
                 </span>
-              </div>
+              </header>
 
-              <div className="field-stack">
+              <div className="pacing-card__fields">
                 <PacingValueField
-                  label="Products per run"
-                  ariaLabel="Products per catalogue run"
-                  description="How many products OpenLinker reads from the shop in one run. Raise it and a full pass finishes sooner, but each run leans harder on the shop."
+                  label={copy.productsPerRun}
+                  ariaLabel={copy.catalogue.budget.ariaLabel}
+                  description={copy.catalogue.budget.description}
                   value={draft.catalogueSweepBudget}
                   limits={limitsFor(view, 'catalogueSweepBudget')}
                   savedValue={view.catalogueSweepBudget.value}
@@ -426,9 +534,9 @@ export function OperationalSettingsPage(): ReactElement {
                 />
 
                 <PacingValueField
-                  label="Products per shop request"
-                  ariaLabel="Products per shop request"
-                  description="How many products OpenLinker asks the shop for in one request. Asking for fewer means more requests for the same work; asking for more makes a single failed request cost more."
+                  label={copy.catalogue.pageSize.label}
+                  ariaLabel={copy.catalogue.pageSize.ariaLabel}
+                  description={copy.catalogue.pageSize.description}
                   value={draft.sweepPageSize}
                   limits={limitsFor(view, 'sweepPageSize')}
                   step={10}
@@ -444,35 +552,45 @@ export function OperationalSettingsPage(): ReactElement {
                     setDraft({ ...draft, sweepPageSize: value });
                   }}
                 />
-
-                {/* The API's own sentence. A cap restated here would have to be
-                    kept in step with every adapter, and would be wrong first. */}
-                {view.adapterClampNote !== undefined &&
-                view.adapterClampNote.trim().length > 0 ? (
-                  <p className="form-field__description">{view.adapterClampNote}</p>
-                ) : null}
               </div>
-            </article>
+
+              {/* The API reports THAT an adapter caps the page size; the words
+                  are ours, so they follow the operator's language. The "100"
+                  in the copy restates the WooCommerce adapter's cap (also in
+                  the API's own note, operational-settings-response.dto.ts);
+                  a second capping adapter needs a code plus params from the
+                  API instead of this fixed sentence. */}
+              {view.adapterClampNote !== undefined &&
+              view.adapterClampNote.trim().length > 0 ? (
+                <p className="pacing-card__note">{copy.catalogue.pageSize.adapterClampNote}</p>
+              ) : null}
+            </section>
 
             {/* ── Stock ────────────────────────────────────────────────── */}
-            <article className="panel">
-              <div className="panel__header">
+            <section
+              className="panel pacing-card"
+              id="pacing-stock"
+              aria-labelledby="pacing-stock-title"
+            >
+              <header className="pacing-card__header">
                 <div>
-                  <p className="eyebrow">Stock</p>
-                  <h3 className="section-title">Stock sweep</h3>
+                  <p className="eyebrow">{copy.stock.eyebrow}</p>
+                  <h3 className="section-title" id="pacing-stock-title">
+                    {copy.stock.title}
+                  </h3>
                 </div>
                 <span className="panel__meta">
                   {view.inventorySweepCadence === undefined
-                    ? 'every 15 min (assumed)'
+                    ? copy.stock.assumedCadence
                     : describeCadence(view.inventorySweepCadence.value).toLowerCase()}
                 </span>
-              </div>
+              </header>
 
-              <div className="field-stack">
+              <div className="pacing-card__fields">
                 <PacingValueField
-                  label="Products per run"
-                  ariaLabel="Products per stock run"
-                  description="How many products have their stock re-read in one run. On a shop that does not push stock changes to OpenLinker, this is the only thing that notices a quantity change."
+                  label={copy.productsPerRun}
+                  ariaLabel={copy.stock.budget.ariaLabel}
+                  description={copy.stock.budget.description}
                   value={draft.inventorySweepBudget}
                   limits={limitsFor(view, 'inventorySweepBudget')}
                   savedValue={view.inventorySweepBudget.value}
@@ -488,39 +606,36 @@ export function OperationalSettingsPage(): ReactElement {
                   }}
                 />
               </div>
-            </article>
+            </section>
 
             {/* ── Deleted products ─────────────────────────────────────── */}
-            <article className="panel">
-              <div className="panel__header">
+            <section
+              className="panel pacing-card"
+              id="pacing-deletions"
+              aria-labelledby="pacing-deletions-title"
+            >
+              <header className="pacing-card__header">
                 <div>
-                  <p className="eyebrow">Deleted products</p>
-                  <h3 className="section-title">Deletion audit</h3>
+                  <p className="eyebrow">{copy.deletions.eyebrow}</p>
+                  <h3 className="section-title" id="pacing-deletions-title">
+                    {copy.deletions.title}
+                  </h3>
                 </div>
                 {view.deletionAuditAlwaysEnabled ? (
-                  <span className="panel__meta">no off switch here</span>
+                  <span className="panel__meta">{copy.deletions.noOffSwitch}</span>
                 ) : null}
+              </header>
+
+              <div className="pacing-card__copy">
+                <p>{copy.deletions.intro}</p>
+                <p>{copy.deletions.noSwitch}</p>
               </div>
 
-              <p className="panel-copy muted-text">
-                OpenLinker walks its own list of products and checks each one against the shop, so a
-                deletion is found even when nothing told us about it. Some shops do tell us — the
-                PrestaShop module reports a delete as it happens — and where they do, the audit is
-                the backstop rather than the only route. This page cannot tell which is true for a
-                given connection.
-              </p>
-              <p className="panel-copy muted-text">
-                This page has no switch to turn the audit off, because it is what stops a deleted
-                product's offers from selling. It can still be disabled on the worker with{' '}
-                <code>OL_MASTER_PRODUCT_RECONCILE_ENABLED=false</code>, and this page cannot see
-                that.
-              </p>
-
-              <div className="field-stack">
+              <div className="pacing-card__fields">
                 <PacingValueField
-                  label="Products checked per run"
-                  ariaLabel="Products checked per deletion-audit run"
-                  description="How many products are checked in one run."
+                  label={copy.deletions.budget.label}
+                  ariaLabel={copy.deletions.budget.ariaLabel}
+                  description={copy.deletions.budget.description}
                   value={draft.deletionAuditBudget}
                   limits={limitsFor(view, 'deletionAuditBudget')}
                   savedValue={view.deletionAuditBudget.value}
@@ -536,11 +651,13 @@ export function OperationalSettingsPage(): ReactElement {
                   }}
                 />
 
-                <div className="form-field">
-                  <label className="form-field__label form-field__label--split" htmlFor="audit-cadence">
-                    How often it runs
+                <div className="pacing-field">
+                  <div className="pacing-field__head">
+                    <label className="form-field__label" htmlFor="audit-cadence">
+                      {copy.deletions.cadenceLabel}
+                    </label>
                     <span
-                      className="form-field__source"
+                      className="form-field__source pacing-field__source"
                       data-source={
                         draft.deletionAuditCadence === view.deletionAuditCadence.value
                           ? view.deletionAuditCadence.source
@@ -548,16 +665,20 @@ export function OperationalSettingsPage(): ReactElement {
                       }
                     >
                       {draft.deletionAuditCadence === view.deletionAuditCadence.value
-                        ? `${describeCadence(view.deletionAuditCadence.value).toLowerCase()} (${
-                            view.deletionAuditCadence.source === 'setting'
-                              ? 'you set this'
-                              : view.deletionAuditCadence.source === 'env'
-                                ? 'from a server setting'
-                                : 'default'
-                          })`
-                        : `${describeCadence(draft.deletionAuditCadence).toLowerCase()} (not saved yet)`}
+                        ? interpolate(copy.deletions.cadenceWithSource, {
+                            cadence: describeCadence(view.deletionAuditCadence.value).toLowerCase(),
+                            source:
+                              view.deletionAuditCadence.source === 'setting'
+                                ? copy.deletions.sourceSetting
+                                : view.deletionAuditCadence.source === 'env'
+                                  ? copy.deletions.sourceEnv
+                                  : copy.deletions.sourceDefault,
+                          })
+                        : interpolate(copy.deletions.cadenceNotSaved, {
+                            cadence: describeCadence(draft.deletionAuditCadence).toLowerCase(),
+                          })}
                     </span>
-                  </label>
+                  </div>
                   <Select
                     id="audit-cadence"
                     value={draft.deletionAuditCadence}
@@ -573,18 +694,21 @@ export function OperationalSettingsPage(): ReactElement {
                       </option>
                     ))}
                   </Select>
-                  <p className="form-field__description" id="audit-cadence-description">
-                    Together with the number above, this decides how long a deleted product can keep
-                    selling. It cannot be turned off.
+                  <p
+                    className="form-field__description pacing-field__description"
+                    id="audit-cadence-description"
+                  >
+                    {copy.deletions.cadenceDescription}
                   </p>
                   {draft.deletionAuditCadence !== view.deletionAuditCadence.value ? (
                     <>
                       <span className="field-changed">
-                        changed from{' '}
-                        {describeCadence(view.deletionAuditCadence.value).toLowerCase()}
+                        {interpolate(copy.deletions.changedFrom, {
+                          cadence: describeCadence(view.deletionAuditCadence.value).toLowerCase(),
+                        })}
                       </span>
                       {cadenceTimingNote !== undefined ? (
-                        <Alert tone="info" title="When this starts">
+                        <Alert tone="info" title={copy.deletions.whenThisStarts}>
                           {cadenceTimingNote}
                         </Alert>
                       ) : null}
@@ -597,56 +721,114 @@ export function OperationalSettingsPage(): ReactElement {
                   ) : null}
                 </div>
               </div>
-            </article>
+            </section>
 
-            <div className="form-actions">
-              <Button
-                disabled={
-                  diff.changes.length === 0 ||
-                  unacknowledgedFields.length > 0 ||
-                  mutation.isPending
-                }
-                onClick={() => {
-                  setConfirmOpen(true);
-                }}
-              >
-                Save changes
-              </Button>
-              <Button
-                tone="secondary"
-                disabled={diff.changes.length === 0}
-                onClick={() => {
-                  setDraft(toValues(view));
-                }}
-              >
-                Undo my edits
-              </Button>
-              <span className="actions-hint">
-                {diff.changes.length === 0
-                  ? 'No changes yet.'
-                  : unacknowledgedFields.length > 0
-                    ? `${
-                        unacknowledgedFields.length === 1 ? 'One value is' : 'Some values are'
-                      } past what we suggest. Tick the box next to ${
-                        unacknowledgedFields.length === 1 ? 'it' : 'each of them'
-                      } to continue.`
-                    : `${String(diff.changes.length)} ${
-                        diff.changes.length === 1 ? 'setting' : 'settings'
-                      } changed. You will see what each one does before it saves.`}
-              </span>
-            </div>
+            {retention.draft !== null ? (
+              <SyncJobRetentionSection
+                view={view}
+                draft={retention.draft}
+                errors={retention.errors}
+                onChange={retention.setDraft}
+              />
+            ) : null}
+
+            <InventoryMovementRetentionSection view={view} retention={historyRetention} />
+
+            <StockStalenessSection view={view} />
+
           </div>
 
-          <aside className="impact-column">
-            <SyncPacingImpact
-              before={projections.before}
-              after={projections.after}
-              catalogueValue={draft.catalogueSweepBudget}
-              catalogueLimits={limitsFor(view, 'catalogueSweepBudget')}
-              hostLimitSeconds={hostLimit}
-              catalogueSizeKnown={catalogueSize !== null}
-            />
-          </aside>
+          <SyncPacingRail
+            saved={toValues(view)}
+            draft={draft}
+            before={projections.before}
+            after={projections.after}
+            catalogueSweepCadence={view.catalogueSweepCadence?.value}
+            inventorySweepCadence={view.inventorySweepCadence?.value}
+            hostLimitSeconds={hostLimit}
+            catalogueLimits={limitsFor(view, 'catalogueSweepBudget')}
+            catalogueSizeKnown={catalogueSize !== null}
+            retentionSaved={retention.saved}
+            retentionDraft={retention.draft}
+            onJump={jumpTo}
+            footer={
+              <>
+                <div className="pacing-save" data-dirty={String(changeCount > 0)}>
+                  <div className="pacing-save__text">
+                    <p className="pacing-save__count">
+                      {changeCount === 0 ? copy.title : plural(changeCount, copy.unsavedChanges)}
+                    </p>
+                    <p className="pacing-save__status" aria-live="polite">
+                      {saveStatus}
+                    </p>
+                  </div>
+                  <div className="pacing-save__actions">
+                    <Button
+                      tone="secondary"
+                      disabled={changeCount === 0}
+                      onClick={() => {
+                        setDraft(toValues(view));
+                      }}
+                    >
+                      {copy.footer.undo}
+                    </Button>
+                    <Button
+                      disabled={!pacingSavable}
+                      onClick={() => {
+                        setConfirmOpen(true);
+                      }}
+                    >
+                      {copy.footer.save}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Retention saves on its own, with no confirmation: it has
+                    no catalogue-size consequence to confirm. Offered only
+                    once there is something to save. */}
+                {retention.changeCount > 0 ? (
+                  <div className="pacing-save pacing-save--inline" data-dirty="true">
+                    <div className="pacing-save__text">
+                      <p className="pacing-save__count">{copy.footer.retentionChanged}</p>
+                      <p className="pacing-save__status">{copy.footer.savesOnItsOwn}</p>
+                    </div>
+                    <div className="pacing-save__actions">
+                      <Button tone="secondary" onClick={retention.reset}>
+                        {copy.footer.retentionUndo}
+                      </Button>
+                      <Button disabled={retention.saving} onClick={retention.save}>
+                        {copy.footer.retentionSave}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            }
+          />
+
+          {/* Below 1024px the rail is an ordinary section after the form, so
+              its footer can be a long way down: this bar keeps the save in
+              reach, and only exists while there is something to save. */}
+          {totalChanges > 0 ? (
+            <div className="pacing-mobilebar" role="region" aria-label={copy.mobileBar.ariaLabel}>
+              <p className="pacing-mobilebar__count">
+                {plural(totalChanges, copy.unsavedChanges)}
+              </p>
+              <Button
+                className="pacing-mobilebar__save"
+                disabled={!mobileSavable}
+                onClick={() => {
+                  if (changeCount > 0) {
+                    setConfirmOpen(true);
+                  } else {
+                    retention.save();
+                  }
+                }}
+              >
+                {copy.mobileBar.save}
+              </Button>
+            </div>
+          ) : null}
 
           <SyncPacingConfirmDialog
             open={confirmOpen}
@@ -661,6 +843,10 @@ export function OperationalSettingsPage(): ReactElement {
           />
         </div>
       ) : null}
-    </PageLayout>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

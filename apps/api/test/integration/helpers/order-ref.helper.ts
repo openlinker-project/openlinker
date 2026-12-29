@@ -39,6 +39,8 @@ export function describeUnsuccessfulSync(result: OrderSyncResult): string {
       return `skipped_held: order is on hold ${result.holdId} (${result.holdReason})`;
     case 'skipped_cancelled':
       return `skipped_cancelled: source cancellation recorded at ${result.cancelledAt.toISOString()}`;
+    case 'skipped_unmapped':
+      return `skipped_unmapped: destination knows none of the ${result.unmappedLineCount} line(s)`;
     case 'success':
       return 'success';
   }

@@ -2,7 +2,8 @@
  * Http Transport Factory Port
  *
  * The single seam every plugin HTTP client goes through for outbound
- * requests (#1810). `RateLimitedConnection` is a structural subset of
+ * requests (#1810). The API's product image proxy uses it too, see
+ * {@link HttpTransportFactoryPort.forConnection}. `RateLimitedConnection` is a structural subset of
  * `Connection` — this package has zero dependency on any CORE domain
  * type, so the caller passes a connection in by shape, not by import.
  *
@@ -18,6 +19,26 @@ export interface RateLimitedConnection {
   config?: {
     rateLimit?: ConnectionRateLimit;
   } & Record<string, unknown>;
+}
+
+/**
+ * Per-call options for {@link HttpTransportFactoryPort.forConnection}. A third,
+ * optional argument rather than a widened second one: `defaultRateLimit` is a
+ * `ConnectionRateLimit`, and folding an options bag into that slot would make
+ * every existing call site ambiguous to read.
+ */
+export interface ForConnectionOptions {
+  /**
+   * Draw from a bucket SHARED with other connections instead of the
+   * connection's own. Only for a remote whose quota is scoped wider than a
+   * credential (per shop, per account) - see ADR-038 § Amendment. Absent
+   * means the default: one bucket per connection id.
+   *
+   * Under a shared bucket `defaultRateLimit` is the remote's own ceiling and
+   * the connection's `config.rateLimit` may only tighten it for this
+   * connection (`tightenRateLimit`), never raise it.
+   */
+  bucketKey?: string;
 }
 
 export interface HttpTransportFactoryPort {
@@ -48,10 +69,22 @@ export interface HttpTransportFactoryPort {
    * quietly double a connection's real aggregate against one server-side
    * budget, and make `config.rateLimit` mean something different from what
    * the operator typed. See ADR-038 § "The cap is per connection".
+   *
+   * The one exception is `options.bucketKey`: a remote whose quota is scoped
+   * WIDER than a credential (Shoper's is per shop, shared by every token on
+   * it) lets the plugin name that wider scope, so two connections to one shop
+   * pace against one bucket. The returned `FetchLike` is then stable per
+   * `(connection.id, bucketKey)`, never handed back for a different bucket.
+   * See ADR-038 § Amendment.
+   *
+   * The product image proxy is the one caller with no connection. It passes
+   * `product-images:<host>` as the id, so its bucket is per host, and nothing
+   * evicts it. See ADR-038 § Amendment (#4612). A plugin must not copy this.
    */
   forConnection(
     connection: RateLimitedConnection,
-    defaultRateLimit?: ConnectionRateLimit
+    defaultRateLimit?: ConnectionRateLimit,
+    options?: ForConnectionOptions
   ): FetchLike;
 
   /**
@@ -60,6 +93,10 @@ export interface HttpTransportFactoryPort {
    * Call this when a connection is disabled or deleted — otherwise both
    * this factory's caches and the registry grow unbounded for the life of
    * the process across every connection id ever resolved.
+   *
+   * A SHARED bucket (`ForConnectionOptions.bucketKey`) is evicted only once
+   * no other connection in this process still uses it - evicting one of two
+   * connections to a shop must not reset the bucket the other is pacing on.
    */
   evict(connectionId: string): void;
 }

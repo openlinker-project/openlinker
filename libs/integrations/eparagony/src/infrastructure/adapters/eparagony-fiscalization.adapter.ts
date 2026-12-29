@@ -39,25 +39,38 @@ import type {
   FiscalLocateAnswer,
   FiscalLocateCriteria,
   FiscalRegistrationLocator,
+  ReceiptLineNameBudget,
   RegisterTransactionCommand,
   RegisterTransactionResult,
 } from '@openlinker/core/fiscalization';
 
-import { EPARAGONY_REGISTER_DEADLINE_MS } from '../../eparagony.constants';
+import {
+  EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH,
+  EPARAGONY_REGISTER_DEADLINE_MS,
+} from '../../eparagony.constants';
 import { EparagonyApiError } from '../../domain/exceptions/eparagony-api.error';
 import { EparagonyNetworkError } from '../../domain/exceptions/eparagony-network.error';
 import {
   deriveDocumentToken,
   deriveTransactionToken,
 } from '../../domain/policies/document-token.policy';
+import { readFiscalDeviceError } from '../../domain/policies/fiscal-device-error.policy';
 import {
-  EPARAGONY_ERROR_DOCUMENT_ALREADY_EXISTS,
-  EPARAGONY_ERROR_UNKNOWN_DOCUMENT,
   EPARAGONY_STATUS_CONFIRMED,
   EPARAGONY_STATUS_ERROR,
   type EparagonyDocumentStatusResponse,
 } from '../../domain/types/eparagony-api.types';
 import type { EparagonyConnectionConfig } from '../../domain/types/eparagony-config.types';
+import {
+  MAX_STATUS_POLL_TIMEOUT_MS,
+  STATUS_POLL_BACKOFF_MULTIPLIER,
+  STATUS_POLL_INITIAL_DELAY_MS,
+  STATUS_POLL_MAX_DELAY_MS,
+  readEparagonyDocumentStatus,
+  resolveStatusPollTimeoutMs,
+  sleep,
+} from '../http/eparagony-document-status.reader';
+import { createEparagonyDocument } from '../http/eparagony-document-create';
 import type { IEparagonyHttpClient } from '../http/eparagony-http-client.interface';
 import {
   readDocumentStatus,
@@ -65,29 +78,21 @@ import {
   toLocateResult,
   toRegisterTransactionResult,
 } from './eparagony-document.mapper';
-
-const DOCUMENTS_PATH = 'documents';
+import type { ZeroValueLineSupport } from '@openlinker/core/sales-documents';
 
 /**
- * Default ceiling on the status poll. Deliberately well under
- * {@link EPARAGONY_REGISTER_DEADLINE_MS} so the create (with its own retries)
- * fits inside the same budget.
+ * Default ceiling on the status poll. THIS LANE'S OWN BUDGET - a device needs
+ * seconds to answer, and the invoicing lane budgets differently, so the default
+ * stayed here while the floor, the ceiling and the backoff moved to the shared
+ * reader. Deliberately well under {@link EPARAGONY_REGISTER_DEADLINE_MS} so the
+ * create (with its own retries) fits inside the same budget.
  */
 const DEFAULT_STATUS_POLL_TIMEOUT_MS = 60_000;
 
-/** Floor on an operator-configured poll timeout - a device needs seconds, not milliseconds. */
-const MIN_STATUS_POLL_TIMEOUT_MS = 5_000;
-
-/** Ceiling on an operator-configured poll timeout, so the deadline invariant cannot be configured away. */
-const MAX_STATUS_POLL_TIMEOUT_MS = 90_000;
-
-/** First gap before re-reading the status. The vendor asks for exponential backoff. */
-const STATUS_POLL_INITIAL_DELAY_MS = 1_000;
-const STATUS_POLL_BACKOFF_MULTIPLIER = 1.6;
-const STATUS_POLL_MAX_DELAY_MS = 5_000;
-
 // Fail loud at module load if the poll ceiling is ever raised past the whole-call
-// deadline, which would let one registration outlive core's in-flight lease.
+// deadline, which would let one registration outlive core's in-flight lease. The
+// ceiling is shared with the invoicing lane; THIS assertion is not - each adapter
+// checks it against its own deadline.
 if (MAX_STATUS_POLL_TIMEOUT_MS >= EPARAGONY_REGISTER_DEADLINE_MS) {
   throw new Error(
     `eparagony.pl fiscal-safety invariant violated: MAX_STATUS_POLL_TIMEOUT_MS ` +
@@ -97,7 +102,7 @@ if (MAX_STATUS_POLL_TIMEOUT_MS >= EPARAGONY_REGISTER_DEADLINE_MS) {
 }
 
 export class EparagonyFiscalizationAdapter
-  implements FiscalizationPort, FiscalRegistrationLocator
+  implements FiscalizationPort, FiscalRegistrationLocator, ReceiptLineNameBudget, ZeroValueLineSupport
 {
   constructor(
     private readonly connectionId: string,
@@ -105,6 +110,18 @@ export class EparagonyFiscalizationAdapter
     private readonly logger: LoggerPort,
     private readonly config: EparagonyConnectionConfig,
   ) {}
+
+  getReceiptLineNameMaxLength(): number {
+    return EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH;
+  }
+
+  /**
+   * The provider does not accept a 0,00 line; a gift shown on its documents takes 0,01 from a paid line of the same rate instead.
+   * Read by the document mappers through `readZeroValueLineSupport` (#3930).
+   */
+  acceptsZeroValueLine(): boolean {
+    return false;
+  }
 
   async registerTransaction(
     cmd: RegisterTransactionCommand,
@@ -136,7 +153,7 @@ export class EparagonyFiscalizationAdapter
 
     const deadline = Date.now() + EPARAGONY_REGISTER_DEADLINE_MS;
 
-    await this.createDocument(body, documentToken, cmd.orderId);
+    await this.createDocument(body, cmd.orderId);
 
     const status = await this.pollToTerminalStatus(documentToken, deadline, cmd.orderId);
     return toRegisterTransactionResult(status, documentToken);
@@ -156,7 +173,9 @@ export class EparagonyFiscalizationAdapter
     }
 
     const documentToken = deriveDocumentToken(this.connectionId, key);
-    const status = await this.readStatus(documentToken, { treatUnknownDocumentAsMissing: true });
+    const status = await readEparagonyDocumentStatus(this.http, documentToken, {
+      treatUnknownDocumentAsMissing: true,
+    });
 
     if (status === null) {
       // The provider holds no document under our token.
@@ -205,47 +224,18 @@ export class EparagonyFiscalizationAdapter
 
   private async createDocument(
     body: ReturnType<typeof toCreateReceiptRequest>,
-    documentToken: string,
     orderId: string,
   ): Promise<void> {
-    try {
-      await this.http.post<unknown>(DOCUMENTS_PATH, body, {
-        // `documentToken`, NOT core's raw `idempotencyKey`: the vendor requires
-        // this header to match `/^[0-9A-Za-z_-]+$/` (verified live against the
-        // sandbox), and core's key is `fiscal:{connectionId}:{orderId}` - colons
-        // fail that pattern with a 400 on every single call. `documentToken` is
-        // already a deterministic derivation of the SAME (connectionId,
-        // idempotencyKey) pair, shaped as a UUID, which satisfies the vendor's
-        // character class while keeping the identical safety property this
-        // header exists for.
-        headers: { 'Idempotency-Key': documentToken },
-        // Safe to re-issue on a 5xx/network failure precisely BECAUSE of the
-        // header above: the vendor guarantees that repeating a key with the same
-        // body cannot mint a second document, and therefore cannot mint a second
-        // fiscal registration.
-        idempotent: true,
-      });
-      this.logger.log(
-        `eparagony.pl accepted the document for order ${orderId} as ${documentToken} ` +
-          `[connectionId=${this.connectionId}]`,
-      );
-    } catch (error) {
-      if (
-        error instanceof EparagonyApiError &&
-        error.errorCode === EPARAGONY_ERROR_DOCUMENT_ALREADY_EXISTS
-      ) {
-        // Our token is deterministic, so "already exists" means OUR earlier
-        // attempt landed. Reporting a rejection here would be the wrong-direction
-        // error the whole taxonomy exists to prevent: the status read below
-        // resolves what actually happened.
-        this.logger.warn(
-          `eparagony.pl already holds document ${documentToken} for order ${orderId}; ` +
-            `reading its status instead of re-creating [connectionId=${this.connectionId}]`,
-        );
-        return;
-      }
-      throw error;
-    }
+    // The shared create derives the per-request `Idempotency-Key` from the
+    // token plus the exact body, and settles "already exists" and a replayed
+    // request key against the token; see `eparagony-document-create.ts`.
+    await createEparagonyDocument({
+      http: this.http,
+      logger: this.logger,
+      connectionId: this.connectionId,
+      body,
+      orderId,
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -271,7 +261,7 @@ export class EparagonyFiscalizationAdapter
     let lastStatus: string | null = null;
 
     for (;;) {
-      const body = await this.readStatus(documentToken, {
+      const body = await readEparagonyDocumentStatus(this.http, documentToken, {
         treatUnknownDocumentAsMissing: false,
       });
       // `treatUnknownDocumentAsMissing: false` never returns null.
@@ -301,15 +291,17 @@ export class EparagonyFiscalizationAdapter
   /**
    * Terminal `ERROR`: the provider explicitly reports the fiscalization failed,
    * so no fiscal registration exists. `rejected` is safe here for a reason
-   * specific to this vendor - OL sends its own registration key as the vendor's
-   * `Idempotency-Key`, so re-crossing the boundary under the same key cannot
-   * produce a second registration of the sale, which is exactly what the neutral
-   * definition of `rejected` requires.
+   * specific to this vendor - every request for the sale carries the same
+   * deterministic `documentToken`, and the vendor never lets one token hold a
+   * second document, so re-crossing the boundary cannot produce a second
+   * registration of the sale, which is exactly what the neutral definition of
+   * `rejected` requires.
    *
-   * Note the operational consequence, recorded honestly: because the vendor
-   * replays the same key idempotently, a re-attempt after the operator fixes the
-   * device returns this same failed document. A genuine retry needs a fresh
-   * registration key, i.e. an operator action.
+   * The operational consequence: because the vendor keeps the failed document
+   * under the token, a re-attempt under the same registration key meets that
+   * same failed document. Core therefore treats a refusal as final under its
+   * key and asks again as a NEW attempt under a new key (#3960), which this
+   * adapter turns into a new token with no change of its own.
    */
   private toTerminalRejection(
     body: EparagonyDocumentStatusResponse,
@@ -318,10 +310,12 @@ export class EparagonyFiscalizationAdapter
   ): EparagonyApiError {
     const errorCode = typeof body.errorCode === 'number' ? body.errorCode : null;
     // The vendor's `errorDescription` quotes the printer and can echo a product
-    // name, so it is logged but never promoted into the operator-facing reason
-    // core persists on the record.
+    // name, so it is logged but never promoted into anything core persists. What
+    // the operator sees is derived from it by `readFiscalDeviceError`: digits
+    // and OpenLinker's own sentences only (#3843).
     const description =
       typeof body.errorDescription === 'string' ? body.errorDescription : 'no description';
+    const reading = readFiscalDeviceError(errorCode, body.errorDescription);
     this.logger.warn(
       `eparagony.pl reported a terminal error for document ${documentToken} (order ${orderId}, ` +
         `code ${errorCode ?? 'none'}): ${description} [connectionId=${this.connectionId}]`,
@@ -335,59 +329,19 @@ export class EparagonyFiscalizationAdapter
       { errorCode },
       {
         failureMode: 'rejected',
-        reason:
-          'The fiscal device reported an error and did not register the sale. Check the device, then register again under a new key.',
+        reason: reading.reason,
+        documentToken,
+        deviceErrorCode: reading.deviceErrorCode,
+        errorHint: reading.hint,
       },
     );
   }
 
-  /**
-   * Read one document status.
-   *
-   * `treatUnknownDocumentAsMissing` converts the vendor's "no such token"
-   * rejection into `null`, which the locator reports as `not-found` - no
-   * registration exists for these coordinates. The
-   * poll never asks for that, because a document that vanished mid-poll is not a
-   * clean absence and must stay in doubt.
-   */
-  private async readStatus(
-    documentToken: string,
-    options: { treatUnknownDocumentAsMissing: boolean },
-  ): Promise<EparagonyDocumentStatusResponse | null> {
-    try {
-      const { data } = await this.http.get<EparagonyDocumentStatusResponse>(
-        `${DOCUMENTS_PATH}/${encodeURIComponent(documentToken)}/status`,
-      );
-      // A body that is not an object at all is a contract break, not a status.
-      if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-        throw new EparagonyNetworkError(
-          `eparagony.pl returned a non-object status body for document ${documentToken}`,
-        );
-      }
-      return data;
-    } catch (error) {
-      if (
-        options.treatUnknownDocumentAsMissing &&
-        error instanceof EparagonyApiError &&
-        error.errorCode !== null &&
-        EPARAGONY_ERROR_UNKNOWN_DOCUMENT.includes(error.errorCode)
-      ) {
-        return null;
-      }
-      throw error;
-    }
-  }
-
   /** Clamp the operator's poll timeout into the range the deadline invariant allows. */
   private resolvePollTimeoutMs(): number {
-    const configured = this.config.statusPollTimeoutMs;
-    if (typeof configured !== 'number' || !Number.isFinite(configured)) {
-      return DEFAULT_STATUS_POLL_TIMEOUT_MS;
-    }
-    return Math.min(Math.max(configured, MIN_STATUS_POLL_TIMEOUT_MS), MAX_STATUS_POLL_TIMEOUT_MS);
+    return resolveStatusPollTimeoutMs(
+      this.config.statusPollTimeoutMs,
+      DEFAULT_STATUS_POLL_TIMEOUT_MS,
+    );
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

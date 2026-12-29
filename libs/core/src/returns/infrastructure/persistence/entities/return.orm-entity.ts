@@ -130,6 +130,25 @@ export class ReturnOrmEntity {
   closedAt!: Date | null;
 
   /**
+   * When the source ACCEPTED a decline OpenLinker sent, on OL's own clock (#4624).
+   *
+   * Set only where the source reported no decline instant of its own (Shopify),
+   * so `declinedAt` stays NULL by rule; this is OpenLinker witnessing its own
+   * request being accepted, never a stand-in for `declinedAt`. Sole writer
+   * `ReturnRepository.claimDeclineAccepted`.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  declineAcceptedAt!: Date | null;
+
+  /**
+   * When OpenLinker first saw the channel report this return cancelled (#4624,
+   * Shopify `CANCELED`). OpenLinker's own observation instant: no channel
+   * reports one. Written by `upsertFromSource` only, and never cleared.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  sourceCancelledSeenAt!: Date | null;
+
+  /**
    * When an OPERATOR matched this orphan to an order, and who (#2372).
    *
    * Both are NULL for a return attributed at ingestion and for one the #2332
@@ -170,6 +189,51 @@ export class ReturnOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   omsAttention!: AuthorityAttentionEntry[] | null;
+
+  /** `return` or `complaint` (#4624 E4). Insert-only, from the source. */
+  @Column({ type: 'varchar', length: 16, default: 'return' })
+  kind!: string;
+
+  /** Complaint decision deadline as the channel reports it, or the statutory one. */
+  @Column({ type: 'timestamptz', nullable: true })
+  deadlineAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  deadlineEffect!: string | null;
+
+  /** The remedy the buyer asks for, as the source reports it. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  customerWants!: string | null;
+
+  /** Whether the item must come back, as the OPERATOR answered (OL-owned). */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  itemReturn!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  itemReturnAt!: Date | null;
+
+  /** The operator's decision (OL-owned), sent to the channel when it takes one. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  complaintDecision!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  complaintDecisionAt!: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  complaintDecisionMessage!: string | null;
+
+  /** #4624 E5: the replacement order of an exchange. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  exchangeConnectionId!: string | null;
+
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  exchangeExternalOrderId!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  exchangeRequestedAt!: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  exchangeCreatedAt!: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;

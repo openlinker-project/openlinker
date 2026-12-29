@@ -1,0 +1,27 @@
+/* settings-facts-bar: moved verbatim from the app stylesheet, original order kept. */
+.settings-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.settings-facts__cell {
+  flex: 1 1 8.25rem;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+}
+.settings-facts dt { font-size: 0.75rem; color: var(--text-muted); }
+.settings-facts dd { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--text-primary); overflow-wrap: anywhere; }
+.settings-facts dd[data-mono] { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500; overflow-wrap: normal; white-space: nowrap; }
+.settings-facts__cell[data-wide] { flex: 2 1 13rem; }
+.settings-facts .settings-facts__note { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

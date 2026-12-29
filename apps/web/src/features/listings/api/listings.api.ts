@@ -6,7 +6,14 @@
  *
  * @module apps/web/src/features/listings/api
  */
-import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
+import type { DescriptionFormat } from '@openlinker/ui';
+import type { RowsPage } from '../../../shared/api/paginated-total.types';
+import { listingRowFilters } from './listings.query-keys';
+import type {
+  ProductSaleStatusResponse,
+  ReleaseSaleHoldsResponse,
+  SaleHoldAttentionCountResponse,
+} from './listings.types';
 import type {
   CatalogProduct,
   CatalogProductMatchResult,
@@ -18,6 +25,7 @@ import type {
   ListingsFilters,
   ListingsPagination,
   MarketplaceOfferResponse,
+  OfferMappingCount,
   OfferCreationStatusResponse,
   OfferPublicationStatusResponse,
   RefreshOfferPublicationStatusResponse,
@@ -42,6 +50,10 @@ import type {
   BulkShopPublishBatchResponse,
   PublishedVariantsRequest,
   PublishedVariantsResponse,
+  AttributeProjectionPreviewRequest,
+  BundleOfferPreviewRequest,
+  BundleOfferPreviewResponse,
+  AttributeProjectionPreviewResponse,
   UpdateOfferFieldsPayload,
   UpdateOfferFieldsResult,
 } from './listings.types';
@@ -52,6 +64,7 @@ import type {
   BulkListingRetryResponse,
 } from './bulk-listings.types';
 import { ApiError } from '../../../shared/api/api-error';
+import { getMessages, interpolate } from '../../../shared/i18n';
 
 export interface CreateOfferOptions {
   /**
@@ -66,6 +79,23 @@ export interface ListingsApi {
     filters?: ListingsFilters,
     pagination?: ListingsPagination,
   ) => Promise<PaginatedOfferMappings>;
+  /**
+   * The page WITHOUT its total or its lifecycle buckets (#2947). Pair with
+   * {@link ListingsApi.count} - the `ILIKE` search spanning product name,
+   * SKUs, barcodes and the external offer id means neither aggregate can stop
+   * early, so the rows must not wait for them.
+   */
+  listRows: (
+    filters?: ListingsFilters,
+    pagination?: ListingsPagination,
+  ) => Promise<RowsPage<OfferMapping>>;
+  /**
+   * The total WITHOUT its page (#2947), plus the tab-bar buckets when
+   * `filters.includeLifecycleCounts` is set - the total is DERIVED from those
+   * buckets server-side when they are asked for, so the second stage is one
+   * request rather than two.
+   */
+  count: (filters?: ListingsFilters, init?: RequestInit) => Promise<OfferMappingCount>;
   getById: (id: string) => Promise<OfferMapping>;
   /**
    * Fetches the live marketplace-side offer (#464). Returns 404 if the
@@ -96,6 +126,12 @@ export interface ListingsApi {
     productId: string,
     connectionId?: string,
   ) => Promise<OfferPublicationStatusResponse[]>;
+  /** #3962 - where the product is on sale, per channel, after a source deletion. */
+  getProductSaleStatus: (productId: string) => Promise<ProductSaleStatusResponse>;
+  /** #3962 - put held listings back on sale (409 while still deleted at the source). */
+  releaseSaleHolds: (productId: string, holdIds: string[]) => Promise<ReleaseSaleHoldsResponse>;
+  /** #3962 - products deleted at the source that a channel still sells. */
+  getSaleHoldAttentionCount: () => Promise<SaleHoldAttentionCountResponse>;
   /**
    * Force-refresh one offer's live publication status now (#1760); upserts the
    * snapshot and returns the observed status.
@@ -153,6 +189,8 @@ export interface ListingsApi {
   shopPublishBulk: (body: BulkShopPublishRequest) => Promise<BulkShopPublishResponse>;
   /** Read a bulk shop-publish batch + its per-record summary. Used for polling. */
   getBulkShopPublishBatch: (batchId: string) => Promise<BulkShopPublishBatchResponse>;
+  /** Re-enqueue every failed child of a shop-publish batch; same shape as `retryBulkFailed`. */
+  retryBulkShopPublishFailed: (batchId: string) => Promise<BulkListingRetryResponse>;
   /** Destination-aware duplicate guard (#1837) - which variants already have a
    *  listing (offer or shop-product) on the connection. */
   checkPublishedVariants: (
@@ -208,6 +246,23 @@ export interface ListingsApi {
     body: ResolveCategoriesBatchRequest,
   ) => Promise<ResolveCategoriesBatchResponse>;
   /**
+   * What the connection's attribute mappings and rules will fill, per variant
+   * (#3995). The same projection an offer publish runs, without publishing.
+   */
+  previewAttributeProjection: (
+    connectionId: string,
+    body: AttributeProjectionPreviewRequest,
+  ) => Promise<AttributeProjectionPreviewResponse>;
+  /**
+   * How each bundle variant would publish as a product-set offer (#3520):
+   * components, their modes and problems, the required category and the whole
+   * sets sellable. Read-only.
+   */
+  previewBundleOffers: (
+    connectionId: string,
+    body: BundleOfferPreviewRequest,
+  ) => Promise<BundleOfferPreviewResponse>;
+  /**
    * Streaming sibling of {@link ListingsApi.resolveCategoriesBatch} (#2211).
    * Same request body and same resolution, delivered one variant at a time so
    * the bulk wizard's Resolve step can show real progress instead of waiting on
@@ -245,15 +300,45 @@ interface ApiRequest {
   <T>(path: string, init?: RequestInit): Promise<T>;
 }
 
-function buildQuery(filters?: ListingsFilters, pagination?: ListingsPagination): string {
+/**
+ * Every key of `ListingsFilters`, exhaustively.
+ *
+ * `buildQuery` below enumerates its fields, and an enumeration is exactly what
+ * `listingCountFilters` narrows by OMISSION to avoid (#2957 review round 4,
+ * I1): a sixth membership filter would enter the count's cache key and never
+ * reach its URL, so one un-narrowed answer would be cached under many
+ * filter-specific keys and look filter-specific. This map makes that
+ * unrepresentable - adding a field to `ListingsFilters` fails to compile here
+ * until somebody decides how it is serialised.
+ */
+const LISTINGS_FILTER_KEYS: Record<keyof ListingsFilters, true> = {
+  connectionId: true,
+  internalId: true,
+  search: true,
+  lifecycle: true,
+  includeLifecycleCounts: true,
+  staleSignal: true,
+  shopBlocked: true,
+};
+
+function buildQuery(
+  filters?: ListingsFilters,
+  pagination?: ListingsPagination,
+  options?: { withTotal?: false },
+): string {
+  // Read so the exhaustiveness map above cannot be deleted as unused.
+  void LISTINGS_FILTER_KEYS;
   const params = new URLSearchParams();
   if (filters?.connectionId) params.set('connectionId', filters.connectionId);
   if (filters?.internalId) params.set('internalId', filters.internalId);
   if (filters?.search) params.set('search', filters.search);
   if (filters?.lifecycle) params.set('lifecycle', filters.lifecycle);
   if (filters?.includeLifecycleCounts) params.set('includeLifecycleCounts', 'true');
+  if (filters?.staleSignal) params.set('staleSignal', filters.staleSignal);
+  if (filters?.shopBlocked) params.set('shopBlocked', 'true');
   if (pagination?.limit !== undefined) params.set('limit', String(pagination.limit));
   if (pagination?.offset !== undefined) params.set('offset', String(pagination.offset));
+  if (options?.withTotal === false) params.set('withTotal', 'false');
   const qs = params.toString();
   return qs.length > 0 ? `?${qs}` : '';
 }
@@ -376,7 +461,9 @@ async function readWithIdleCeiling(
     timer = setTimeout(() => {
       reject(
         new ApiError(
-          `No response from the category lookup for ${Math.round(idleTimeoutMs / 1000)}s.`,
+          interpolate(getMessages('listings').categoryLookup.idleTimeout, {
+            seconds: Math.round(idleTimeoutMs / 1000),
+          }),
           408,
           { idleTimeoutMs },
         ),
@@ -435,6 +522,21 @@ export function createListingsApi(
     list(filters, pagination): Promise<PaginatedOfferMappings> {
       return request<PaginatedOfferMappings>(`/listings${buildQuery(filters, pagination)}`);
     },
+    listRows(filters, pagination): Promise<RowsPage<OfferMapping>> {
+      // `includeLifecycleCounts` is dropped, not merely ignored downstream
+      // (#2957 review, S3). The buckets moved to `count()` in #2943, and the
+      // rows route declines the flag under `?withTotal=false` - so asking for
+      // it here is a rows-only request asking for the exact aggregate this
+      // change moved off that path, baked into the cache key for nothing.
+      return request<RowsPage<OfferMapping>>(
+        `/listings${buildQuery(listingRowFilters(filters), pagination, { withTotal: false })}`,
+      );
+    },
+    count(filters, init): Promise<OfferMappingCount> {
+      // No pagination: the answer depends on the filters alone, which is what
+      // lets one cached count serve every page of a result set.
+      return request<OfferMappingCount>(`/listings/count${buildQuery(filters)}`, init);
+    },
     getById(id): Promise<OfferMapping> {
       return request<OfferMapping>(`/listings/${id}`);
     },
@@ -469,6 +571,24 @@ export function createListingsApi(
       return request<OfferCreationStatusResponse>(
         `/listings/connections/${connectionId}/offers/creation/${offerCreationRecordId}`,
       );
+    },
+    getProductSaleStatus(productId): Promise<ProductSaleStatusResponse> {
+      return request<ProductSaleStatusResponse>(
+        `/listings/products/${encodeURIComponent(productId)}/sale-status`,
+      );
+    },
+    releaseSaleHolds(productId, holdIds): Promise<ReleaseSaleHoldsResponse> {
+      return request<ReleaseSaleHoldsResponse>(
+        `/listings/products/${encodeURIComponent(productId)}/sale-holds/release`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ holdIds }),
+        },
+      );
+    },
+    getSaleHoldAttentionCount(): Promise<SaleHoldAttentionCountResponse> {
+      return request<SaleHoldAttentionCountResponse>('/listings/sale-holds/attention-count');
     },
     getProductOfferStatus(
       productId,
@@ -544,6 +664,12 @@ export function createListingsApi(
         `/listings/bulk-shop-publish/${encodeURIComponent(batchId)}`,
       );
     },
+    retryBulkShopPublishFailed(batchId): Promise<BulkListingRetryResponse> {
+      return request<BulkListingRetryResponse>(
+        `/listings/bulk-shop-publish/${encodeURIComponent(batchId)}/retry-failed`,
+        { method: 'POST' },
+      );
+    },
     checkPublishedVariants(body): Promise<PublishedVariantsResponse> {
       return request<PublishedVariantsResponse>('/listings/published-variants', {
         method: 'POST',
@@ -594,6 +720,26 @@ export function createListingsApi(
     resolveCategory(connectionId, body): Promise<ResolveCategoryResponse> {
       return request<ResolveCategoryResponse>(
         `/listings/connections/${connectionId}/categories/resolve`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+    },
+    previewBundleOffers(connectionId, body): Promise<BundleOfferPreviewResponse> {
+      return request<BundleOfferPreviewResponse>(
+        `/listings/connections/${connectionId}/bundle-offer-preview`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+    },
+    previewAttributeProjection(connectionId, body): Promise<AttributeProjectionPreviewResponse> {
+      return request<AttributeProjectionPreviewResponse>(
+        `/listings/connections/${connectionId}/attribute-projection/preview`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -96,4 +96,14 @@ export interface IReturnIngestionService {
     connectionId: string,
     externalReturnId: string
   ): Promise<ReturnSyncResult>;
+
+  /**
+   * After an order sync: enqueue the per-return sync for every return the
+   * source reports INSIDE that order (#4624, `EmbeddedReturnsReader`, Erli).
+   * Each key is deduped permanently, so a re-synced order enqueues only new
+   * returns; later status changes come from the ordinary status re-read.
+   * Answers how many were enqueued; a source without the capability answers 0.
+   * Never throws for a missing capability; a failed read or enqueue throws.
+   */
+  discoverReturnsForOrder(connectionId: string, externalOrderId: string): Promise<number>;
 }

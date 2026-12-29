@@ -38,7 +38,13 @@ export type { OmsPluginDeps } from './oms.plugin';
 export { OMS_ADAPTER_KEY, OMS_BRAND, OMS_PLATFORM_TYPE } from './oms.constants';
 
 export { createOlFulfillmentRouter, OlFulfillmentRouter } from './routing/ol-fulfillment-router';
+export { createOmsFulfillmentRouterResolver } from './routing/oms-fulfillment-router.resolver';
+export type { OmsFulfillmentRouterResolverDeps } from './routing/oms-fulfillment-router.resolver';
 export type { OlFulfillmentRouterDeps } from './routing/ol-fulfillment-router';
+export { isDraftRuleEvaluator } from './routing/draft-rule-evaluator.capability';
+export type { DraftRuleComparison, DraftRuleEvaluator } from './routing/draft-rule-evaluator.capability';
+export { diffRoutingEvaluations } from './routing/diff-routing-evaluations';
+export type { RoutingLineChange } from './routing/diff-routing-evaluations';
 export { evaluateRouting } from './routing/evaluate-routing';
 export type { RoutingPipelineResult } from './routing/evaluate-routing';
 export { coerceRoutingRule, coerceRoutingRules, isRoutingRule } from './routing/routing-rule.types';
@@ -59,4 +65,36 @@ export type {
 export { stockKey } from './routing/routing-facts.types';
 export type { RoutingCandidate, RoutingFacts } from './routing/routing-facts.types';
 export type { RoutingRuleSourcePort } from './routing/routing-rule-source.port';
+// #2953 — the operator-authoring half. The PORT and its shapes are published;
+// `OmsRoutingRuleRepository` and `OmsRoutingRuleOrmEntity` deliberately are not
+// (see `oms.module.ts` — a consumer codes against the port, and the ORM entity
+// is banned from plugin barrels).
+export type {
+  CreateRoutingRuleInput,
+  ListRoutingRulesOptions,
+  RoutingRuleAdminPort,
+  RoutingRuleRecord,
+  UpdateRoutingRuleInput,
+} from './routing/routing-rule-admin.port';
+export {
+  DuplicateLiveRoutingRuleError,
+  RoutingRuleNotFoundError,
+  RoutingRuleReorderMismatchError,
+} from './routing/routing-rule-admin.errors';
+export {
+  DEFAULT_PACK_POLICY,
+  describeInvalidPackPolicy,
+  PACK_POLICY_CONFIG_KEY,
+  PackAfterDoneValues,
+  PackDoneCheckValues,
+  PackShelfValues,
+  readPackPolicy,
+} from './packing/pack-policy.types';
+export type {
+  PackAfterDone,
+  PackDoneCheck,
+  PackPolicy,
+  PackPolicyIssue,
+  PackShelf,
+} from './packing/pack-policy.types';
 export * from './oms.tokens';

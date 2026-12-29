@@ -17,7 +17,9 @@ import {
   SYNC_LOCK_TOKEN,
   SyncLockPort,
 } from '@openlinker/core/sync';
-import { AVAILABILITY_SERVICE_TOKEN } from '../../inventory.tokens';
+import { AVAILABILITY_SERVICE_TOKEN, CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN } from '../../inventory.tokens';
+import { ChannelQuantityPushRepositoryPort } from '../../domain/ports/channel-quantity-push-repository.port';
+import type { AppendChannelQuantityPushInput } from '../../domain/types/channel-quantity-push.types';
 import { IAvailabilityService } from './availability.service.interface';
 import type {
   UpdateOfferQuantityCommand,
@@ -32,6 +34,7 @@ import {
 } from '../../domain/types/offer-quantity-write-order.types';
 import type { IInventorySyncService } from './inventory-sync.service.interface';
 import { Logger } from '@openlinker/shared/logging';
+import { getEnvBoolean } from '@openlinker/shared/config';
 
 @Injectable()
 export class InventorySyncService implements IInventorySyncService {
@@ -45,7 +48,9 @@ export class InventorySyncService implements IInventorySyncService {
     @Inject(SYNC_LOCK_TOKEN)
     private readonly syncLock: SyncLockPort,
     @Inject(SYNC_CURSORS_SERVICE_TOKEN)
-    private readonly syncCursors: ISyncCursorsService
+    private readonly syncCursors: ISyncCursorsService,
+    @Inject(CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN)
+    private readonly pushes: ChannelQuantityPushRepositoryPort
   ) {}
 
   async updateOfferQuantity(
@@ -63,6 +68,17 @@ export class InventorySyncService implements IInventorySyncService {
       return { succeeded: [], failed: [] };
     }
 
+    // #4517 - a deployment switch for a stack that must not touch live
+    // listings (a copy restored from a real database). Nothing is written and
+    // nothing is reported failed, so the job does not retry a write it was told
+    // not to make.
+    if (!getEnvBoolean('OL_OUTBOUND_STOCK_WRITES_ENABLED', true)) {
+      this.logger.warn(
+        `Skipped ${cmd.items.length} stock write(s) to connection ${connectionId}: OL_OUTBOUND_STOCK_WRITES_ENABLED=false`,
+      );
+      return { succeeded: [], failed: [] };
+    }
+
     // #1844 / #2323 — the destination's publish Controls (today: the
     // per-connection stock safety buffer) are applied by the availability seam,
     // which is now their sole owner. Resolved BEFORE the adapter is built so an
@@ -71,8 +87,28 @@ export class InventorySyncService implements IInventorySyncService {
     // Note the batch has no variant authority to ask about: neither
     // `UpdateOfferQuantityCommand` nor its payload carries a `productVariantId`,
     // so the quantity is the caller's and only the Controls come from the seam.
-    // Threading the variant id (and with it real available-to-promise) is
-    // #2324's declared work; this slice deliberately changes no number.
+    //
+    // That is correct rather than a gap, and the earlier note here saying it
+    // was "#2324's declared work" pointed at a CLOSED issue about a different
+    // subject (the locationId propagation skip, long since retired). The
+    // quantity arriving here is ALREADY available-to-promise, because both
+    // producers of `marketplace.offerQuantity.update` resolve it before
+    // enqueueing:
+    //
+    //   - `InventoryPropagateToMarketplacesHandler` asks
+    //     `IAvailabilityService.getPromisableQuantities` in the `global` scope
+    //     and fans that one number out to both the offer and the ShopProduct
+    //     branches (#2324's own rule: one read, one publish per variant);
+    //   - `StaleOfferPauseService` passes a literal 0 on its own authority
+    //     (#1689) - it is pausing an offer for a deleted variant, and has no
+    //     observation to quote.
+    //
+    // So threading a variant id here would add a field whose only consumer
+    // would repeat, per item, a read the caller already did once per batch -
+    // and on the stale-pause path there is no variant left to ask about. The
+    // one arm that genuinely publishes a raw master figure is the handler's
+    // legacy product-level tail, which has no variantId by definition; it is
+    // documented there, and the Controls below still apply to it.
     // The BATCH form, deliberately: the per-item form issues one connection
     // read per ITEM for a value that cannot vary within the batch, where the
     // pre-#2323 code did one read per batch. Same arithmetic, same numbers.
@@ -94,7 +130,7 @@ export class InventorySyncService implements IInventorySyncService {
           `offers=${cmd.items.length} — publish Controls could not be resolved; no marketplace ` +
           `call was made`
       );
-      return {
+      const suppressed: UpdateOfferQuantitiesBatchResult = {
         succeeded: [],
         failed: cmd.items.map((i) => ({
           offerId: i.offerId,
@@ -104,6 +140,13 @@ export class InventorySyncService implements IInventorySyncService {
             'suppressed rather than published without the configured stock safety buffer.',
         })),
       };
+      await this.recordPushes(
+        connectionId,
+        cmd.items.map((i) => ({ ...i, quantity: null })),
+        suppressed,
+        new Set()
+      );
+      return suppressed;
     }
 
     const marketplace = await this.integrationsService.getCapabilityAdapter<OfferManagerPort>(
@@ -141,9 +184,15 @@ export class InventorySyncService implements IInventorySyncService {
     // locks and compares each observed item first, then hands the survivors to
     // the single batch call, so guarding costs no extra marketplace call
     // (#2617 review). Items with no observation ride along unguarded.
+    // Offers the write-order guard skipped because a newer quantity is already
+    // live. They are reported as succeeded (the job's work is done) but nothing
+    // was sent, so the push record must not call them sent.
+    const superseded = new Set<string>();
+
     if (isOfferQuantityBatchUpdater(marketplace) && normalized.items.length > 1) {
-      const batched = await this.writeBatch(connectionId, marketplace, normalized);
+      const batched = await this.writeBatch(connectionId, marketplace, normalized, superseded);
       if (batched !== null) {
+        await this.recordPushes(connectionId, normalized.items, batched, superseded);
         return batched;
       }
       // Batch call failed - fall through to per-item so a partial batch can
@@ -154,17 +203,73 @@ export class InventorySyncService implements IInventorySyncService {
 
     for (const item of normalized.items) {
       try {
-        await this.writeOne(connectionId, marketplace, item, result);
+        await this.writeOne(connectionId, marketplace, item, result, superseded);
       } catch (error) {
         result.failed.push({
           offerId: item.offerId,
           errorCode: 'unknown',
           message: error instanceof Error ? error.message : String(error),
+          ...(error instanceof Error ? { cause: error } : {}),
         });
       }
     }
 
+    await this.recordPushes(connectionId, normalized.items, result, superseded);
     return result;
+  }
+
+  /**
+   * Records what this call sent each listing (#4062), so an operator can tell
+   * "we sent the wrong number" from "we sent nothing" from "the channel refused
+   * it". Best-effort: a failed insert is logged and never fails the write it
+   * describes, which has already happened.
+   *
+   * A `write_contended` failure is not recorded - nothing was attempted, and
+   * the job is retried, so recording it would add a row per retry for a write
+   * that has not happened yet.
+   */
+  private async recordPushes(
+    connectionId: string,
+    items: readonly (Omit<UpdateOfferQuantityCommand, 'quantity'> & { quantity: number | null })[],
+    result: UpdateOfferQuantitiesBatchResult,
+    superseded: ReadonlySet<string>
+  ): Promise<void> {
+    const pushedAt = new Date();
+    const succeeded = new Set(result.succeeded);
+    const failures = new Map(result.failed.map((f) => [f.offerId, f]));
+    const rows: AppendChannelQuantityPushInput[] = [];
+    for (const item of items) {
+      const failure = failures.get(item.offerId);
+      if (failure?.errorCode === 'write_contended') continue;
+      const outcome = superseded.has(item.offerId)
+        ? 'skipped'
+        : failure
+          ? 'failed'
+          : succeeded.has(item.offerId)
+            ? 'sent'
+            : null;
+      if (outcome === null) continue;
+      const observedAt = item.observedAt ? new Date(item.observedAt) : null;
+      rows.push({
+        connectionId,
+        externalOfferId: item.offerId,
+        productVariantId: item.productVariantId ?? null,
+        quantity: item.quantity,
+        outcome,
+        errorCode: failure ? failure.errorCode.slice(0, 48) : null,
+        message: failure?.message ?? null,
+        observedAt: observedAt && !Number.isNaN(observedAt.getTime()) ? observedAt : null,
+        pushedAt,
+      });
+    }
+    try {
+      await this.pushes.appendMany(rows);
+    } catch (error) {
+      this.logger.error(
+        `channel_quantity_push_record_failed connection=${connectionId} rows=${rows.length} ` +
+          `reason=${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 
   /**
@@ -188,7 +293,8 @@ export class InventorySyncService implements IInventorySyncService {
         cmd: UpdateOfferQuantitiesBatchCommand
       ): Promise<UpdateOfferQuantitiesBatchResult>;
     },
-    normalized: UpdateOfferQuantitiesBatchCommand
+    normalized: UpdateOfferQuantitiesBatchCommand,
+    superseded: Set<string>
   ): Promise<UpdateOfferQuantitiesBatchResult | null> {
     const result: UpdateOfferQuantitiesBatchResult = { succeeded: [], failed: [] };
     const writable: UpdateOfferQuantityCommand[] = [];
@@ -222,6 +328,7 @@ export class InventorySyncService implements IInventorySyncService {
             `offer_quantity_write_superseded connection=${connectionId} offer=${item.offerId} ` +
               `observed=${observedAt} lastWritten=${lastWritten ?? 'none'}`
           );
+          superseded.add(item.offerId);
           result.succeeded.push(item.offerId);
           continue;
         }
@@ -289,7 +396,8 @@ export class InventorySyncService implements IInventorySyncService {
     connectionId: string,
     marketplace: OfferManagerPort,
     item: UpdateOfferQuantityCommand,
-    result: UpdateOfferQuantitiesBatchResult
+    result: UpdateOfferQuantitiesBatchResult,
+    superseded: Set<string>
   ): Promise<void> {
     const observedAt = item.observedAt;
     if (typeof observedAt !== 'string') {
@@ -325,6 +433,7 @@ export class InventorySyncService implements IInventorySyncService {
         );
         // Nothing to do rather than a failure: the channel already carries a
         // newer quantity, so this job's work is done.
+        superseded.add(item.offerId);
         result.succeeded.push(item.offerId);
         return;
       }

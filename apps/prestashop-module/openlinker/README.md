@@ -35,6 +35,8 @@ After installation, the OpenLinker module is accessible in two ways:
 
 ## Installation
 
+The module needs PrestaShop 1.7.6 or later and PHP 7.2 or later. The [setup guide](../../../libs/integrations/prestashop/docs/setup-guide.md#prestashop-before-80) lists what works differently before PrestaShop 8.0.
+
 ### Development (Bind-Mount)
 
 1. **Add to docker-compose.yml**:
@@ -86,6 +88,10 @@ After installation, the OpenLinker module is accessible in two ways:
 - **Keep Delivered Events (days)**: retention horizon for delivered rows (default: 7, range 1-365). See Outbox Retention below.
 - **Delivery Run Budget (seconds)**: how long one delivery run may spend sending, before it stops and leaves the rest for the next run (default: 120, range 30-280). See Run Budget below.
 - **Recover Stuck Events After (minutes)**: how long an event may sit half-sent before another run takes it over (default: 5). The lowest value the form accepts is derived from the run budget above and rises with it. See Run Budget below.
+
+### Buyer replies (1.12.0)
+
+OpenLinker answers a buyer's customer thread through the module (`controller=buyermessage`), so the reply is written by a shop employee and the shop sends its own `reply_msg` email, as when you reply in the back office. The author is the employee set in the `OPENLINKER_REPLY_EMPLOYEE_ID` configuration value, or the first active SuperAdmin when it is not set. The webservice key also needs GET on `customer_threads` and `customer_messages` for OpenLinker to read the threads.
 
 ## Event Deduplication
 
@@ -159,10 +165,10 @@ shop answering "no such product" is what pauses the listings, so a rolled-back
 delete costs one redundant re-sync and nothing more.
 
 ### `order.created`
-Triggered when a new order is validated/created.
+Triggered when a new order is validated/created. PrestaShop 8.0 and later reports it from `actionValidateOrderAfter`. Earlier versions do not have that hook, so the module uses `actionValidateOrder` there. Each order gives one event on every version.
 
 ### `order.status_changed`
-Triggered when order status changes.
+Triggered when the order status changes, also through the webservice. A new order sends only `order.created`: a status change is not queued while an `order.created` event for the same order waits to be sent.
 
 ### `stock.changed`
 Triggered when product stock quantity changes.
@@ -386,7 +392,7 @@ classes: run `composer dump-autoload` and run it again. The module runtime does
 not use Composer at all - it loads its classes with explicit `require_once`
 calls - so this only ever affects the test run.
 
-The module **runtime** targets PHP `>=7.4` (PrestaShop 1.7 baseline). The **dev/test** toolchain (PHPUnit 10) requires PHP `>=8.1`. CI uses 8.1 to run tests; production deploys are unaffected. Contributors on PHP 7.4 can edit module classes but cannot run `composer install` for the dev dependencies — install PHP 8.1+ locally to run the unit suite.
+The module **runtime** targets PHP `>=7.2`, the newest PHP that PrestaShop 1.7.6 supports. CI checks the syntax of the module files on PHP 7.2. The **dev/test** toolchain (PHPUnit 10) requires PHP `>=8.1`. CI uses 8.1 to run tests; production deploys are unaffected. Contributors on PHP 7.x can edit module classes but cannot run `composer install` for the dev dependencies — install PHP 8.1+ locally to run the unit suite.
 
 ### Scope and non-goals
 

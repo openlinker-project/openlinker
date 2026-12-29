@@ -1,0 +1,122 @@
+/* structured-error-list: moved verbatim from the app stylesheet, original order kept. */
+.structured-error-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.375rem;
+}
+.structured-error-list__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.625rem;
+  align-items: start;
+  padding: 0.5rem 0.625rem 0.5rem 0.5rem;
+  border: 1px solid var(--border-default);
+  border-left: 2px solid var(--status-error);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.structured-error-list__dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-top: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--status-error);
+  flex-shrink: 0;
+}
+.structured-error-list__field {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  padding: 0.0625rem 0.25rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-inner);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  margin-left: -0.25rem; /* optical align with message text below */
+}
+.structured-error-list__field:hover,
+.structured-error-list__field:focus-visible {
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+.structured-error-list__field:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+.structured-error-list__field-trail {
+  display: inline-flex;
+  align-items: center;
+}
+.structured-error-list__field-sep {
+  margin: 0 0.25rem;
+  color: var(--text-disabled);
+  font-size: 0.6875rem;
+}
+.structured-error-list__field-leaf {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.structured-error-list__field--single {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.structured-error-list__copied {
+  margin-left: 0.375rem;
+  padding: 0 0.25rem;
+  color: var(--status-success-strong);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.structured-error-list__message {
+  color: var(--text-primary);
+}
+.structured-error-list__code {
+  align-self: start;
+  margin-top: 0.0625rem;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-family: inherit;
+  white-space: nowrap;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.structured-error-list__raw {
+  margin-top: 0.125rem;
+}
+.structured-error-list__raw > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-style: italic;
+  list-style: none;
+}
+.structured-error-list__raw > summary::-webkit-details-marker {
+  display: none;
+}
+@media (max-width: 767.98px) {
+.structured-error-list__item {
+    grid-template-columns: auto 1fr;
+  }
+}
+@media (max-width: 767.98px) {
+.structured-error-list__code {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

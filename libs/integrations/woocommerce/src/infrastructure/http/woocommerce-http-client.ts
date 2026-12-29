@@ -9,6 +9,14 @@
  * Retry loop: exponential backoff for 429 and 5xx responses. Non-retryable
  * status codes (401, 403, 404) throw typed domain exceptions immediately.
  *
+ * **Retry asymmetry (guards duplicate writes, #3469).** `429` always
+ * retries — WooCommerce did NOT process the request. An ambiguous `5xx` or a
+ * network/timeout error retries only when the call is idempotent: `GET` /
+ * `PUT` / `DELETE` always are; `POST` is only when the caller opts in via
+ * `WooCommerceRequestOptions.idempotent` (unused by any call site today —
+ * every `post` is a genuine create, e.g. order create, and a blind retry
+ * after a committed-but-lost response would book it twice).
+ *
  * SSRF redirect guard (#969): the config-time `IsSsrfSafeUrlConstraint` only
  * validates the configured `siteUrl`. `fetch` follows redirects by default, so
  * a validated https store URL could be 302'd to `http://10.0.0.5` at request
@@ -19,12 +27,22 @@
  * @module libs/integrations/woocommerce/src/infrastructure/http
  */
 import type { RetryConfig } from './woocommerce-http-client.types';
-import type { IWooCommerceHttpClient } from './woocommerce-http-client.interface';
-import type { FetchLike } from '@openlinker/shared/http';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
+import type { IWooCommerceHttpClient, WooCommerceRequestOptions } from './woocommerce-http-client.interface';
+import {
+  clearRequestNotSent,
+  isProvablyUnsentTransportError,
+  markRequestNotSent,
+  type FetchLike,
+} from '@openlinker/shared/http';
 import { WooCommerceUnauthorizedException } from '../../domain/exceptions/woocommerce-unauthorized.exception';
 import { WooCommerceNetworkException } from '../../domain/exceptions/woocommerce-network.exception';
 import { WooCommerceHttpResponseException } from './woocommerce-http-response.exception';
+import { WooCommerceAmbiguousWriteException } from '../../domain/exceptions/woocommerce-ambiguous-write.exception';
 import { isUrlSsrfSafe } from './woocommerce-url-safety';
+import { missingPermissionErrorText } from '@openlinker/core/integrations';
+import { WooCommerceMissingPermissionException } from '../../domain/exceptions/woocommerce-missing-permission.exception';
+import { findWooCommercePermissionForPath } from '../../domain/types/woocommerce-required-permissions.types';
 
 const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxRetries: 3,
@@ -80,17 +98,19 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
       : '';
     const separator = qs ? (path.includes('?') ? '&' : '?') : '';
     const url = `${this.siteUrl}${path}${separator}${qs}`;
-    return this.request<T>('GET', url);
+    // GET is idempotent by HTTP semantics — always safe to retry.
+    return this.request<T>('GET', url, undefined, 0, true);
   }
 
-  async post<T>(path: string, body: unknown): Promise<T> {
+  async post<T>(path: string, body: unknown, options?: WooCommerceRequestOptions): Promise<T> {
     const url = `${this.siteUrl}${path}`;
-    return this.request<T>('POST', url, body);
+    return this.request<T>('POST', url, body, 0, options?.idempotent === true);
   }
 
   async put<T>(path: string, body: unknown): Promise<T> {
     const url = `${this.siteUrl}${path}`;
-    return this.request<T>('PUT', url, body);
+    // PUT is idempotent by HTTP semantics — always safe to retry.
+    return this.request<T>('PUT', url, body, 0, true);
   }
 
   async delete<T>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
@@ -99,16 +119,28 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
       : '';
     const separator = qs ? (path.includes('?') ? '&' : '?') : '';
     const url = `${this.siteUrl}${path}${separator}${qs}`;
-    return this.request<T>('DELETE', url);
+    // DELETE is idempotent by HTTP semantics — always safe to retry.
+    return this.request<T>('DELETE', url, undefined, 0, true);
   }
 
+  /**
+   * @param idempotent - Whether an ambiguous 5xx or network/timeout error is
+   *   safe to auto-retry (#3469). `429` is always retried regardless — see
+   *   the class-level docblock.
+   */
   private async request<T>(
     method: string,
     url: string,
-    body?: unknown,
-    redirectCount = 0,
+    body: unknown,
+    redirectCount: number,
+    idempotent: boolean,
   ): Promise<T> {
     let delay = this.retryConfig.initialDelayMs;
+    // True only while every attempt so far failed before the request was
+    // written (DNS / refused). A response, a timeout or any other transport
+    // error may mean WooCommerce received it, so one such attempt makes the
+    // final failure ambiguous for good (#4041).
+    let everyAttemptUnsent = true;
 
     for (let attempt = 0; attempt <= this.retryConfig.maxRetries; attempt++) {
       const controller = new AbortController();
@@ -132,36 +164,72 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
           redirect: 'manual',
         });
 
+        everyAttemptUnsent = false;
+
         // 3xx with a Location — SSRF-guard the target before following it.
         if (response.status >= 300 && response.status < 400) {
-          return this.followRedirect<T>(response, method, url, body, redirectCount);
+          // Not awaited inside this try on purpose: a redirect failure must keep
+          // bypassing the retry catch below, as it did before. The first hop was
+          // answered, so a later hop never connecting does not prove the
+          // request was not processed.
+          return this.followRedirect<T>(
+            response,
+            method,
+            url,
+            body,
+            redirectCount,
+            idempotent,
+          ).catch((redirectError: unknown) => {
+            throw clearRequestNotSent(redirectError);
+          });
         }
 
         if (response.ok) {
           return (await response.json()) as T;
         }
 
-        // Never retry auth errors or not-found
+        // Read the machine-readable WC error code (e.g. product_invalid_sku)
+        // so adapters can map known codes to domain exceptions.
+        const envelope = await this.readErrorEnvelope(response);
+        const errorCode = envelope.code;
+
+        // Never retry auth errors or not-found. A refused permission is told
+        // apart from a bad key by the body code (#4459), so it never reaches the
+        // auth-failure classifier and never flags the connection needs_reauth.
         if (response.status === 401 || response.status === 403) {
+          if (isPermissionRefusal(response.status, envelope)) {
+            const permission = findWooCommercePermissionForPath(url);
+            throw new WooCommerceMissingPermissionException(
+              missingPermissionErrorText(
+                permission,
+                `WooCommerce refused ${method} (HTTP ${response.status} ${errorCode ?? ''})`.trim() +
+                  (envelope.message ? `: ${envelope.message}` : ''),
+              ),
+              permission.code,
+              method === 'GET' ? 'read' : 'write',
+              response.status,
+              errorCode,
+            );
+          }
           throw new WooCommerceUnauthorizedException(
             `WooCommerce authentication failed (HTTP ${response.status})`,
           );
         }
-
-        // Read the machine-readable WC error code (e.g. product_invalid_sku)
-        // so adapters can map known codes to domain exceptions.
-        const errorCode = await this.extractErrorCode(response);
 
         if (response.status === 404) {
           throw new WooCommerceHttpResponseException(
             response.status,
             `WooCommerce returned HTTP ${response.status}: ${url}`,
             errorCode,
+            envelope.message,
           );
         }
 
-        // Only retry 429 (rate limit) and 5xx (server errors)
-        const isRetryable = response.status === 429 || response.status >= 500;
+        // 429 (rate limit) always retries — WooCommerce did not process the
+        // request. An ambiguous 5xx (may have committed server-side) retries
+        // only when the call is idempotent (#3469).
+        const isRetryable =
+          response.status === 429 || (response.status >= 500 && idempotent);
         if (isRetryable && attempt < this.retryConfig.maxRetries) {
           await this.sleep(Math.min(delay, this.retryConfig.maxDelayMs));
           delay *= this.retryConfig.backoffMultiplier;
@@ -174,12 +242,28 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
         const message = isRetryable
           ? `WooCommerce returned HTTP ${response.status} after ${this.retryConfig.maxRetries} retries`
           : `WooCommerce returned HTTP ${response.status}: ${url}`;
-        throw new WooCommerceHttpResponseException(response.status, message, errorCode);
+
+        // An ambiguous (>=500, non-idempotent) failure is raised as
+        // WooCommerceAmbiguousWriteException, not the bare
+        // WooCommerceHttpResponseException (#3469 IMPORTANT-1 review):
+        // refusing to retry HERE only stops this client from re-sending the
+        // request — the failure still propagates out of whatever job called
+        // it, and SyncJobRunner retries a job-level failure by default
+        // unless a registered classifier says otherwise. A deterministic
+        // 4xx (never ambiguous — WooCommerce's own answer says nothing was
+        // created) keeps the plain WooCommerceHttpResponseException.
+        if (!idempotent && response.status >= 500) {
+          throw new WooCommerceAmbiguousWriteException(message, method, url, response.status);
+        }
+        throw new WooCommerceHttpResponseException(response.status, message, errorCode, envelope.message);
       } catch (err) {
         if (
           err instanceof WooCommerceUnauthorizedException ||
+          err instanceof WooCommerceMissingPermissionException ||
           err instanceof WooCommerceHttpResponseException ||
-          err instanceof WooCommerceNetworkException
+          err instanceof WooCommerceNetworkException ||
+          err instanceof WooCommerceAmbiguousWriteException ||
+          isRateLimitWaitError(err)
         ) {
           throw err;
         }
@@ -188,16 +272,36 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
           throw new WooCommerceNetworkException('WooCommerce request timed out', err as Error);
         }
 
-        if (attempt < this.retryConfig.maxRetries) {
+        everyAttemptUnsent = everyAttemptUnsent && isProvablyUnsentTransportError(err);
+
+        // A network error is ambiguous — the request may have reached
+        // WooCommerce and committed. Retry only when the call is idempotent
+        // (#3469); a non-idempotent POST/PATCH surfaces immediately instead
+        // of blindly re-sending a create that may have already succeeded.
+        if (idempotent && attempt < this.retryConfig.maxRetries) {
           await this.sleep(Math.min(delay, this.retryConfig.maxDelayMs));
           delay *= this.retryConfig.backoffMultiplier;
           continue;
         }
 
-        throw new WooCommerceNetworkException(
+        // Raised as WooCommerceAmbiguousWriteException for a non-idempotent
+        // call (#3469 IMPORTANT-1 review) — see the 5xx branch above for why.
+        if (!idempotent) {
+          const ambiguous = new WooCommerceAmbiguousWriteException(
+            `WooCommerce network error (not retried — non-idempotent call): ${(err as Error).message}`,
+            method,
+            url,
+            undefined,
+            err,
+          );
+          throw everyAttemptUnsent ? markRequestNotSent(ambiguous) : ambiguous;
+        }
+
+        const exhausted = new WooCommerceNetworkException(
           `WooCommerce network error after ${this.retryConfig.maxRetries} retries`,
           err as Error,
         );
+        throw everyAttemptUnsent ? markRequestNotSent(exhausted) : exhausted;
       } finally {
         clearTimeout(timeout);
       }
@@ -219,6 +323,7 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
     fromUrl: string,
     body: unknown,
     redirectCount: number,
+    idempotent: boolean,
   ): Promise<T> {
     const location = response.headers.get('location');
     if (!location) {
@@ -253,29 +358,28 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
       );
     }
 
-    return this.request<T>(method, target.toString(), body, redirectCount + 1);
+    return this.request<T>(method, target.toString(), body, redirectCount + 1, idempotent);
   }
 
   /**
-   * Reads the WC REST error envelope `{ code, message, data }` and returns the
-   * machine-readable `code`. Best-effort: a non-JSON or bodyless error response
-   * yields `undefined` rather than throwing.
+   * Reads the WC REST error envelope `{ code, message, data }`. Best-effort: a
+   * non-JSON or bodyless error response yields an empty envelope rather than
+   * throwing.
    */
-  private async extractErrorCode(response: Response): Promise<string | undefined> {
+  private async readErrorEnvelope(response: Response): Promise<WooCommerceErrorEnvelope> {
     try {
       const parsed: unknown = await response.json();
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        'code' in parsed &&
-        typeof (parsed as { code: unknown }).code === 'string'
-      ) {
-        return (parsed as { code: string }).code;
+      if (typeof parsed === 'object' && parsed !== null) {
+        const { code, message } = parsed as { code?: unknown; message?: unknown };
+        return {
+          code: typeof code === 'string' ? code : undefined,
+          message: typeof message === 'string' ? message : undefined,
+        };
       }
     } catch {
-      // Non-JSON / empty body — no code to extract.
+      // Non-JSON / empty body - no code to extract.
     }
-    return undefined;
+    return {};
   }
 
   private buildAuthHeader(): string {
@@ -285,4 +389,25 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+}
+
+interface WooCommerceErrorEnvelope {
+  code?: string;
+  message?: string;
+}
+
+/**
+ * True when a 401/403 means "the key works but may not do this" (#4459):
+ * - `woocommerce_rest_authentication_error` "...does not have read/write
+ *   permissions": the key's own permission level;
+ * - 403 `woocommerce_rest_cannot_*`: the WordPress user behind the key lacks
+ *   the capability. The same code with 401 means no user was authenticated,
+ *   i.e. an unknown key, so it stays an auth failure.
+ * Anything else (e.g. "Consumer secret is invalid", an empty body) is a bad key.
+ */
+function isPermissionRefusal(status: number, envelope: WooCommerceErrorEnvelope): boolean {
+  if (envelope.code === 'woocommerce_rest_authentication_error') {
+    return /does not have \w+ permissions/i.test(envelope.message ?? '');
+  }
+  return status === 403 && (envelope.code?.startsWith('woocommerce_rest_cannot_') ?? false);
 }

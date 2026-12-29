@@ -10,6 +10,7 @@
 import type { Product, ProductVariant } from '@openlinker/core/products';
 import type { Inventory } from '@openlinker/core/inventory';
 import type { Order, OrderCreate, OrderTotals } from '@openlinker/core/orders';
+import type { PrestashopGiftCartRule } from './prestashop-gift-split';
 import type { OptionValueResolver } from '../../domain/types/prestashop-product-option.types';
 
 /**
@@ -24,6 +25,10 @@ export interface PrestashopProduct {
   upc?: string;
   price?: string | number;
   weight?: string | number;
+  /** Product-level dimensions in the shop's `PS_DIMENSION_UNIT` (#3650). */
+  width?: string | number;
+  height?: string | number;
+  depth?: string | number;
   active?: string | number;
   /** Default leaf category id, used as the start of the F3 breadcrumb walk (#1096). */
   id_category_default?: string | number;
@@ -75,6 +80,13 @@ export interface PrestashopCombination {
       | {
           product_option_value?: Array<{ id: string | number }> | { id: string | number };
         };
+    // The pictures this combination is linked to (`display=full` carries them,
+    // so reading them costs no request). XML wraps entries in `{ image }`,
+    // JSON collapses to a flat array; an empty node is `''` or `{}`.
+    images?:
+      | Array<{ id: string | number }>
+      | { image?: { id: string | number } | Array<{ id: string | number }> }
+      | string;
   };
   [key: string]: unknown;
 }
@@ -140,6 +152,10 @@ export interface PrestashopOrder {
   total_paid_tax_incl?: string | number;
   total_paid_tax_excl?: string | number;
   total_shipping?: string | number;
+  /** Gross shipping as PrestaShop computed it; the counterpart of `unit_price_tax_incl`. */
+  total_shipping_tax_incl?: string | number;
+  /** VAT rate the carrier charged, in percent (e.g. `'23.000'`); read, never computed. */
+  carrier_tax_rate?: string | number;
   date_add?: string;
   date_upd?: string;
   associations?: {
@@ -159,6 +175,18 @@ export interface PrestashopOrderRow {
   product_attribute_id?: string | number;
   product_quantity?: string | number;
   product_price?: string | number;
+  /**
+   * Gross unit price as PrestaShop itself computed it at checkout. Present on
+   * `order_detail` since 1.5 and returned by the webservice without any extra
+   * parameter (`display=full` is the default this client sends). Verified live:
+   * `product_price = 1499.000000` against `unit_price_tax_incl = 1843.770000`
+   * on the same row, and `1843.77` is also that order's `total_paid_tax_incl`.
+   *
+   * Read so a PrestaShop order can be invoiced at all - see `unitPriceGross`
+   * on `OrderItem`. It is the UNIT price, which is what the document contract
+   * wants, so nothing here multiplies or divides.
+   */
+  unit_price_tax_incl?: string | number;
   product_reference?: string;
   [key: string]: unknown;
 }
@@ -296,12 +324,16 @@ export interface IPrestashopOrderMapper {
    *
    * @param prestashopOrder - PrestaShop order data
    * @param orderRows - PrestaShop order rows (line items)
+   * @param giftCartRules - Gift cart rules applied to the order; each one's free
+   *   unit is split out of its line (#3937)
    * @returns OpenLinker Order (without ID or currency - see
    *   {@link MappedPrestashopOrder})
    */
   mapOrder(
     prestashopOrder: PrestashopOrder,
-    orderRows: PrestashopOrderRow[]
+    orderRows: PrestashopOrderRow[],
+    giftCartRules?: readonly PrestashopGiftCartRule[],
+    minorUnitExponent?: number
   ): MappedPrestashopOrder;
 
   /**

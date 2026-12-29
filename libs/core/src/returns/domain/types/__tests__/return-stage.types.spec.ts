@@ -23,6 +23,7 @@ describe('deriveReturnStage (#2377)', () => {
     (_name, fixture) => {
       const stage = deriveReturnStage(fixture.counters, {
         declinedAt: fixture.declined ? new Date('2026-08-01T00:00:00.000Z') : null,
+        sourceCancelledAt: fixture.cancelledAtSource === true ? new Date('2026-08-02T00:00:00.000Z') : null,
       });
 
       expect(stage).toBe(fixture.expected);

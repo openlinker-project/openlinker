@@ -10,8 +10,10 @@ import type { IdentifierMapping } from '@openlinker/core/identifier-mapping';
 import type { OfferLifecycleCounts } from '../types/offer-lifecycle.types';
 import type {
   FindRecentlyListedVariantIdsOptions,
+  OfferAttentionCounts,
   OfferMappingCountFilters,
   OfferMappingFilters,
+  OfferMappingListItem,
   OfferMappingPagination,
   PaginatedIdentifierMappings,
   PaginatedOfferMappings,
@@ -50,18 +52,45 @@ export interface OfferMappingRepositoryPort {
    * that bucket's size, so paging stays correct inside a selected tab.
    */
   /**
-   * `skipTotal` (#2032 review thread 3): when the caller already knows the
-   * total from a `countByLifecycle` call under the same filters (the ONE
-   * caller that requests both), running `findMany`'s own `getCount()` too is
-   * a provably-redundant second full scan of the same join. Returns `total:
-   * -1` as a sentinel when set - the caller MUST supply the real value from
-   * elsewhere. Omitted or `false` preserves the original behaviour.
+   * Rows AND total in one call, for a caller that wants both at once.
    */
   findMany(
     filters: OfferMappingFilters,
-    pagination: OfferMappingPagination,
-    options?: { skipTotal?: boolean }
+    pagination: OfferMappingPagination
   ): Promise<PaginatedOfferMappings>;
+
+  /**
+   * The page WITHOUT its total (#2944).
+   *
+   * A paged read stops after its `LIMIT`; the `COUNT` beside it cannot stop at
+   * all, so under a predicate no plain index serves - here the `ILIKE` search
+   * across product name, SKUs, barcodes, attribute values and external offer
+   * id - the count scans the join however small the page is. This read pays
+   * only for the page.
+   *
+   * It applies the identical predicate to {@link countMany}: both are built by
+   * one private `buildListQuery`, so the total can never describe a different
+   * set than the page.
+   *
+   * **This replaces the `skipTotal` option (#2032 review thread 3), which
+   * returned `total: -1` as a sentinel.** A caller that forgot to substitute
+   * the real value got `-1` rendered as a row count, silently; a method that
+   * simply does not return a total cannot be misread that way.
+   */
+  findManyRows(
+    filters: OfferMappingFilters,
+    pagination: OfferMappingPagination
+  ): Promise<OfferMappingListItem[]>;
+
+  /**
+   * The total WITHOUT its page (#2944) - the second half of {@link findManyRows}.
+   *
+   * Takes no pagination, which is the point: the answer depends on the filters
+   * alone, so a caller may cache it per filter combination and paging through a
+   * result set never recomputes it. Unlike {@link countByLifecycle} this HONOURS
+   * `filters.lifecycle`, because it answers "how big is the page's own set".
+   */
+  countMany(filters: OfferMappingFilters): Promise<number>;
 
   /**
    * Find Offer mappings matching filters with offset pagination, WITHOUT the
@@ -96,15 +125,44 @@ export interface OfferMappingRepositoryPort {
   countByLifecycle(filters: OfferMappingCountFilters): Promise<OfferLifecycleCounts>;
 
   /**
+   * The listings page's "Needs a look" numbers (#4045): live offers selling a
+   * product deleted in the shop, and listings blocked by an account-scoped
+   * problem (with the distinct problems per connection).
+   *
+   * Counted under the same membership filters as the list, each with its own
+   * filter (`staleSignal` / `shopBlocked`) removed, so a number stays readable
+   * while its filter is applied. Built from the same predicates the two list
+   * filters apply, so a count always equals the rows its filter returns.
+   */
+  countAttention(filters: OfferMappingCountFilters): Promise<OfferAttentionCounts>;
+
+  /**
    * Count Offer mappings grouped by `internalId` for a connection.
    * Returns a `Map<internalId, count>`. Keys with zero mappings are omitted.
    * Intended for bulk "how many offers does each variant have" queries that
    * would otherwise fan out to one `findMany` per variant.
+   *
+   * Counts only offers that are, or could become, live: an `ended` offer is
+   * left out (#1934/F2), and so is an `inactive` offer whose creation the
+   * marketplace refused (E2E-25, see `findDeadFailedCreationOfferIds`). Both
+   * the bulk-submit duplicate guard and the FE "already on {destination}"
+   * chip read this count.
    */
   countByConnectionAndVariants(
     connectionId: string,
     internalIds: ReadonlyArray<string>
   ): Promise<Map<string, number>>;
+
+  /**
+   * External offer ids of a variant's Offer mappings on a connection whose
+   * creation the marketplace REFUSED and which are not live (E2E-25) - exactly
+   * the mappings `countByConnectionAndVariants` leaves out of its count.
+   *
+   * Such an offer can never sell, so once a replacement offer exists for the
+   * variant its mapping is only a target that stock and price writes would
+   * keep hitting. Order is unspecified; empty when there are none.
+   */
+  findDeadFailedCreationOfferIds(connectionId: string, internalId: string): Promise<string[]>;
 
   /**
    * Count DISTINCT listed variants per (product, connection) for the given

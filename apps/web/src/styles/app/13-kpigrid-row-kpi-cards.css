@@ -1,0 +1,220 @@
+/* ── KpiGrid (`shared/ui/kpi-card.tsx`, #3096) ────────────────────────────
+   A row of KPI cards that WRAPS by grid track, never by flex line: a wrapped
+   flex row resolves `.kpi-card`'s `height: 100%` against the row track and
+   lets cards overlap whatever follows (measured on the fulfilment board at
+   390 px). Same tracks as the mockups' `.metric-row` and `.bench-metric-row`. */
+
+/* The mockups' `.metric-card` scale: 16 px inset, 28 px value. The KPI card's
+   own 24 px / 32 px is the Insights page's, where the value is the headline. */
+
+/* ── Analytics KPI card extras (#1990) ───────────────────────────────
+ * The richer anatomy the #1990 design mockup calls for, layered on top of
+ * the base `.kpi-card` chrome above: a headline+metric+delta stack, one or
+ * more qualifier rows pinned to the card floor by a hairline, a dashed
+ * "planned" treatment for a card with no real figure at all, and a
+ * click-to-open (ⓘ) definitions popover on the label row.
+ */
+/* `.status-strip.status-strip--analytics` (not bare `.status-strip--analytics`): the
+ * Phase 6 insights-triage `.status-strip` breakpoints below share this rule's
+ * specificity (0,1,0) and sit later in the file, so without the compound
+ * selector their `repeat(4, …)` at ≥1024px silently won, packing 6 KPI cards
+ * as 4-then-2 instead of the mockup's 3-per-row. */
+.status-strip.status-strip--analytics {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .status-strip.status-strip--analytics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .status-strip.status-strip--analytics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.status-strip--analytics .kpi-card {
+  min-height: 9.5rem;
+}
+
+/* Period-over-period delta value — same success/error/neutral tone
+   vocabulary as `.sparkline--*` above, since `deltaTone()` reuses
+   `TrendTone` rather than a parallel one. */
+
+/* ── Rate provenance line under a converted qualifier (#2778/#2779) ── */
+/* `--text-secondary`, not `--text-muted`: this line's whole job is to be READ
+   and checked against the figure above it (#2788 review). Both tokens clear
+   WCAG AA on `--bg-surface` (muted measures 5.51:1 light / 4.91:1 dark), but
+   4.91:1 at 11px is close to the floor for evidence an operator is asked to
+   verify; `--text-secondary` measures 10.02:1 / 9.69:1 on the same surfaces. */
+
+.status-strip--analytics .kpi-card--planned {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--bg-shell);
+}
+
+.gap-mark {
+  color: var(--accent-primary-hover);
+  font-weight: 700;
+  cursor: help;
+  font-family: var(--font-mono);
+}
+
+/* ── GapMark clickable variant (#2480) — opens the coverage category's
+   own detail modal instead of only showing a tooltip. */
+.gap-mark--clickable {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gap-mark--clickable:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ── DataTable footnote (#1990 / #2098 follow-up) ──
+   A plain, low-emphasis line under a DataTable disclosing something the rows
+   above deliberately don't show — e.g. the by-channel table's count of
+   orders excluded because they have no reporting-currency FX stamp yet. No
+   box, no icon — reads as fine print, not a callout. */
+
+/* KeyValueList ------------------------------------------------------ */
+
+/* ── KeyValueList (#775) ────────────────────────────────────────────
+ * Detail-view rows on a 2-col grid (label on shell bg, value on
+ * surface). Mono+caps label so the rows scan as an audit log; the
+ * value column flexes to whatever the consumer hands us.
+ */
+
+/* `grid-template-columns: 1fr` above is `minmax(auto, 1fr)`, and that `auto`
+   minimum floors the track at the widest item's MIN-CONTENT. A value carrying
+   an inline-flex child that cannot wrap — `ConnectionEntityLabel` is the one
+   that surfaced it — therefore pushes the track past the list's own box, and
+   `.key-value-list`'s `overflow: hidden` then CLIPS it: no ellipsis, no
+   scrollbar, no way to read the rest.
+
+   Measured on `/returns` at 375 px before this rule (#2388): 3 of 8 lists had a
+   434 px track inside a 311 px box, cutting a 58-character connection name
+   mid-word AND hiding the id beside it. The page itself never scrolled — the
+   shell clips — so the loss was silent, which is worse than a scrollbar.
+
+   `min-width: 0` releases only the floor the `1fr` already intended, so the
+   child's own `text-overflow: ellipsis` (and its `title`) can finally do their
+   job. Nothing widens; the only change is that an over-wide value now shrinks
+   instead of being cut off. */
+
+/* The host half of the same rule. `min-width: 0` lets the TRACK shrink, but an
+   inline-level child in a block value box still sizes to its own max-content
+   and overflows — `.entity-label` is `inline-flex`, so it did exactly that
+   (402 px inside a 309 px value). This is the containment pattern the #2094
+   connection fold already documents: a definite width on the host plus
+   `> * { max-width: 100% }`, without which a child's own ellipsis can never
+   fire. `.entity-label__name` already carries `text-overflow: ellipsis` and the
+   full string stays reachable through its `title`. */
+
+/* RawPayloadPanel --------------------------------------------------- */
+
+.raw-payload__body {
+  margin: 0;
+  padding: 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 520px;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.raw-payload__body:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  /* Negative offset keeps the outline inside the panel so it doesn't
+     collide with the header border on short payloads. */
+  outline-offset: -2px;
+}
+
+.raw-payload__body[hidden] {
+  display: none;
+}
+
+/* Radix Dialog wrapper --------------------------------------------- */
+
+/* ── Radix Dialog wrapper (#775) ────────────────────────────────────
+ * Overlay scrim + centered surface card with title/description/footer
+ * slots. Shell-bg footer separates actions from body content.
+ */
+
+/* Elevated tier for a dialog opened ON TOP of another dialog (e.g. the bulk
+ * editor's Choose-category + discard-changes modals). The base overlay z-index
+ * (40) sits below any dialog content (50), so a nested dialog's scrim would not
+ * dim the modal beneath it - these push the nested overlay + content above. */
+
+/* Bottom sheet (#3507) — the same Radix Dialog (focus trap, Esc, scroll lock,
+ * `aria-modal`) docked to the bottom edge on a phone: the filter sheet, the
+ * mobile tag picker. Header / body / footer are flex children so only the body
+ * scrolls and the footer stays reachable above the home indicator. */
+.sheet__header .dialog__title { margin: 0; }
+.sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--space-4); }
+.sheet__footer > .button { flex: 1 1 0; min-height: 44px; }
+
+/* ── SidePanel (#4026) ─────────────────────────────────────────────
+ * A drawer docked to the right edge (floating by default: inset 8px with
+ * rounded corners over a blurred scrim). On a phone it becomes a vaul-style
+ * bottom sheet with a grab handle, and the app shell scales back behind it. */
+
+/* Wide screens (>= 1920px): the panel opens as a centred modal (#4026 follow-up).
+   Centred with auto margins rather than a translate, because Motion owns the
+   transform for the open/close scale. The height is definite, not `fit-content`:
+   a short or still-loading body must not shrink the modal to a squeezed card
+   (#4269); the body scrolls inside it. */
+/* A panel stacked on another adds no second scrim: the one below already
+   dims the page. The overlay stays, transparent, so a click beside the top
+   panel still closes it. */
+
+.side-panel__kicker .mono-text { font-size: 0.75rem; color: var(--text-secondary); }
+
+.side-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}
+
+.shell {
+  transform-origin: 50% 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 640px) {
+  .side-panel--sheet .side-panel__foot > .button { flex: 1 1 0; min-height: 44px; }
+
+  /* The shell recedes like an iOS sheet. The backdrop behind it is near-black
+     in both themes on purpose, so it reads as depth rather than as a surface. */
+  body.side-panel-sheet-open { background: oklch(10% 0.005 270); }
+  body.side-panel-sheet-open .shell {
+    transform: scale(0.97) translateY(calc(env(safe-area-inset-top, 0px) + 6px));
+    border-radius: var(--radius-surface);
+    overflow: hidden;
+    background: var(--bg-canvas);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell { transition: none; }
+  body.side-panel-sheet-open .shell { transform: none; }
+}
+
+/* ── Radix DropdownMenu wrapper (#775) ──────────────────────────────
+ * Grouped item list with optional shortcut hints (mono caps glyphs).
+ * Subtle highlight on hover/keyboard navigation; tone-aware danger item.
+ */
+

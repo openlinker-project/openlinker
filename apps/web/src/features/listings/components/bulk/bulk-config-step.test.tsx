@@ -9,7 +9,7 @@
  * genuinely unauthorized non-demo session, enabled for anyone holding
  * `listings:write` (admin + operator) regardless of demo mode.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -21,7 +21,16 @@ import { BulkConfigStep } from './bulk-config-step';
 import type { BulkWizardConfig } from './bulk-wizard.types';
 import type { Connection } from '../../../connections';
 import type { SessionUser } from '../../../../shared/auth/session.types';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -118,6 +127,21 @@ describe('BulkConfigStep', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Proceed/ })).toBeDisabled();
     });
+    expect(screen.getByTestId('bulk-config-blocked-reason')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Proceed/ })).toHaveAttribute(
+      'aria-describedby',
+      'bulk-config-blocked-reason',
+    );
+  }, 15000);
+
+  it('names the missing channel setting beside a disabled Proceed', async () => {
+    renderWithProviders(
+      <BulkConfigStep initial={{}} onProceed={vi.fn()} onCancel={() => undefined} />,
+      { apiClient: makeConnectionClient(), sessionAdapter: createAuthenticatedSessionAdapter() },
+    );
+    await screen.findByRole('option', { name: 'Courier 24h' }, { timeout: 5000 });
+    expect(screen.getByRole('button', { name: /Proceed/ })).toBeDisabled();
+    expect(screen.getByTestId('bulk-config-blocked-reason')).toHaveTextContent(/channel settings/i);
   }, 15000);
 
   it('proceeds with use-master pricing/stock by default', async () => {
@@ -311,6 +335,24 @@ describe('BulkConfigStep', () => {
   });
 
   describe('AI-generation toggle permission gating (listings:write, useWriteAccess + ReadOnlyLock, #1668)', () => {
+    it('hides the toggle for an admin while the AI UI is withheld (#4549)', async () => {
+      vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+      renderWithProviders(
+        <BulkConfigStep
+          initial={{ generateDescription: true }}
+          onProceed={vi.fn()}
+          onCancel={() => undefined}
+        />,
+        { apiClient: makeConnectionClient(), sessionAdapter: createAuthenticatedSessionAdapter() },
+      );
+
+      await screen.findByText('Configure batch');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        screen.queryByRole('checkbox', { name: /Generate AI descriptions by default/ }),
+      ).not.toBeInTheDocument();
+    }, 15000);
+
     it('hides the toggle entirely for a genuinely unauthorized non-demo session (viewer)', async () => {
       renderWithProviders(
         <BulkConfigStep
@@ -370,7 +412,7 @@ describe('BulkConfigStep', () => {
       const user = userEvent.setup();
       await user.hover(toggle.closest('.read-only-lock') as HTMLElement);
       const tooltip = await screen.findByRole('tooltip');
-      expect(tooltip).toHaveTextContent(DEMO_READ_ONLY_ACTION_MESSAGE);
+      expect(tooltip).toHaveTextContent(demoReadOnlyActionMessage());
     }, 15000);
 
     it('keeps the toggle enabled for an operator session even when the deployment is in demo mode', async () => {

@@ -6,25 +6,35 @@
  *
  * @module libs/core/src/orders/application/services/__tests__
  */
+import type {
+  IInventorySaleDecrementService,
+  IMasterAbsorbedReservationService,
+  PostSaleInventoryRefreshService,
+} from '@openlinker/core/inventory';
 import { OrderSyncService } from '../order-sync.service';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { OrderProcessorManagerPort } from '../../../domain/ports/order-processor-manager.port';
 import type { OrderSyncRequest } from '../../interfaces/order-sync.service.interface';
-import type { Order } from '../../../domain/types/order.types';
+import type { Order, OrderItem } from '../../../domain/types/order.types';
 import type { OrderRef } from '../../../domain/types/order-processor.types';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
 import { NoOrderDestinationsAvailableException } from '../../../domain/exceptions/no-order-destinations-available.exception';
 import { OrderCreateContendedException } from '../../../domain/exceptions/order-create-contended.exception';
-import type { SyncLockPort, SyncJobQueuePort } from '@openlinker/core/sync';
-import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import type { SyncLockPort } from '@openlinker/core/sync';
+import { UNMATCHED_PRODUCT_ID_PREFIX, type ExternalIdMapping, type IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import type { IOrderRecordService } from '../../interfaces/order-record.service.interface';
 import type { IOrderHoldService } from '../../interfaces/order-hold.service.interface';
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
 import type { OrderHold } from '../../../domain/entities/order-hold.entity';
+import type { IRetryClassifierRegistry } from '@openlinker/core/sync';
+import { RetryClassifierRegistryService } from '@openlinker/core/sync';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
+import { ORDER_CREATE_LOCK_TTL_MS } from '../order-create-lock';
 import {
   DuplicateIdentifierMappingError,
   MappingAlreadyExistsError,
 } from '@openlinker/core/identifier-mapping';
+import { computeDeliveryFingerprint } from '../../../domain/types/order-delivery-update.types';
 
 describe('OrderSyncService', () => {
   let service: OrderSyncService;
@@ -34,16 +44,49 @@ describe('OrderSyncService', () => {
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let orderRecordService: jest.Mocked<IOrderRecordService>;
   let orderHoldService: jest.Mocked<IOrderHoldService>;
-  let jobQueue: jest.Mocked<SyncJobQueuePort>;
+  let postSaleInventoryRefresh: jest.Mocked<PostSaleInventoryRefreshService>;
+  let masterAbsorbedReservations: jest.Mocked<IMasterAbsorbedReservationService>;
+  let saleDecrements: { decrementForWork: jest.Mock };
+  let retryClassifierRegistry: jest.Mocked<IRetryClassifierRegistry>;
 
   const makeAdapter = (orderRef: OrderRef = { orderId: 'dest_order' }) =>
     ({
       createOrder: jest.fn().mockResolvedValue(orderRef),
     }) as unknown as jest.Mocked<OrderProcessorManagerPort>;
 
+  /** A destination declaring that an order create lowers its own stock. */
+  const makeStockLoweringAdapter = (orderRef: OrderRef = { orderId: 'dest_order' }) =>
+    ({
+      createOrder: jest.fn().mockResolvedValue(orderRef),
+      lowersStockOnOrderCreate: () => Promise.resolve(true),
+    }) as unknown as jest.Mocked<OrderProcessorManagerPort>;
+
+  /**
+   * #4455 - the catalogue-coverage gate reads product mappings before any
+   * create. Unless a test says otherwise, every registered destination knows
+   * every product, so the gate dispatches exactly as before it existed. An
+   * order-mapping list a test passes is returned for every OTHER entity type.
+   */
+  let catalogueConnectionIds: string[] = [];
+  const COVERAGE_TYPES = new Set(['Product', 'ProductVariant', 'ShopProduct', 'ShopProductVariant']);
+  const withCatalogue =
+    (otherMappings: ExternalIdMapping[] = []) =>
+    (entityType: string): Promise<ExternalIdMapping[]> =>
+      Promise.resolve(
+        COVERAGE_TYPES.has(entityType)
+          ? catalogueConnectionIds.map((connectionId) => ({
+              entityType,
+              externalId: `ext-${connectionId}`,
+              connectionId,
+              platformType: 'test',
+            }))
+          : otherMappings
+      );
+
   const registerDestinations = (
     destinations: Array<{ connectionId: string; adapter: OrderProcessorManagerPort }>
   ): void => {
+    catalogueConnectionIds = destinations.map(({ connectionId }) => connectionId);
     integrationsService.listCapabilityAdapters.mockResolvedValue(
       destinations.map(({ connectionId, adapter }) => ({
         connectionId,
@@ -52,6 +95,31 @@ describe('OrderSyncService', () => {
         metadata: {} as never,
       }))
     );
+  };
+
+  /**
+   * #3959 - `active` is what the destination listing returns; the counting
+   * read (`includeAllStatuses`) additionally sees `inactiveIds`, i.e.
+   * destinations that exist but are disabled or broken.
+   */
+  const registerTopology = (
+    active: Array<{ connectionId: string; adapter: OrderProcessorManagerPort }>,
+    inactiveIds: string[]
+  ): void => {
+    catalogueConnectionIds = active.map(({ connectionId }) => connectionId);
+    const entry = (connectionId: string, adapter?: OrderProcessorManagerPort) => ({
+      connectionId,
+      connection: { id: connectionId } as never,
+      adapter: adapter as never,
+      metadata: {} as never,
+    });
+    integrationsService.listCapabilityAdapters.mockImplementation(((filters: {
+      includeAllStatuses?: boolean;
+    }) =>
+      Promise.resolve([
+        ...active.map(({ connectionId, adapter }) => entry(connectionId, adapter)),
+        ...(filters.includeAllStatuses ? inactiveIds.map((id) => entry(id)) : []),
+      ])) as never);
   };
 
   const createOrder = (): Order => ({
@@ -96,12 +164,14 @@ describe('OrderSyncService', () => {
       upsertPaymentMappings: jest.fn().mockResolvedValue([]),
       resolveStatusMapping: jest.fn().mockResolvedValue(null),
       resolveCarrierMapping: jest.fn().mockResolvedValue(null),
+      resolvePaymentMapping: jest.fn().mockResolvedValue(null),
       getOrderStateMappings: jest.fn().mockResolvedValue([]),
       upsertOrderStateMappings: jest.fn().mockResolvedValue([]),
       resolveOrderStateMapping: jest.fn().mockResolvedValue(null),
       getCategoryMappings: jest.fn(),
       upsertCategoryMapping: jest.fn(),
       deleteCategoryMapping: jest.fn(),
+      reassignCategoryMappings: jest.fn(),
       resolveDestinationCategory: jest.fn(),
       getAttributeMappings: jest.fn(),
       getAttributeMappingsByProvenance: jest.fn(),
@@ -121,13 +191,21 @@ describe('OrderSyncService', () => {
     identifierMapping = {
       getOrCreateInternalId: jest.fn(),
       getInternalId: jest.fn(),
-      getExternalIds: jest.fn().mockResolvedValue([]),
+      getExternalIds: jest.fn().mockImplementation(withCatalogue()),
       createMapping: jest.fn(),
       batchGetOrCreateInternalIds: jest.fn(),
     } as unknown as jest.Mocked<IIdentifierMappingService>;
 
     orderRecordService = {
       getOrderRecord: jest.fn().mockResolvedValue(null),
+      // #2703 — `syncOrder` persists the destination-routing block on every
+      // path. The `as unknown as` cast below means a missing method is NOT a
+      // compile error, so omitting this made the call throw `TypeError` into
+      // the service's best-effort catch and inflated the `warn` count that the
+      // #2397 tests assert on: three failures that named the warn count and
+      // said nothing about the real cause.
+      markDestinationRoutingBlock: jest.fn().mockResolvedValue(undefined),
+      updateSyncStatus: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
     orderHoldService = {
@@ -136,10 +214,38 @@ describe('OrderSyncService', () => {
       release: jest.fn(),
       listHolds: jest.fn(),
     } as unknown as jest.Mocked<IOrderHoldService>;
-    jobQueue = {
-      enqueue: jest.fn().mockResolvedValue('job-id'),
-      enqueueBulk: jest.fn().mockResolvedValue([]),
-    } as jest.Mocked<SyncJobQueuePort>;
+
+    postSaleInventoryRefresh = {
+      enqueue: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<PostSaleInventoryRefreshService>;
+
+    masterAbsorbedReservations = {
+      consumeAbsorbedHolds: jest.fn().mockResolvedValue({
+        closed: 0,
+        alreadyTerminal: 0,
+        failed: 0,
+        keptUnattributed: 0,
+        keptOtherOwner: 0,
+        keptUnknownPosition: 0,
+        keptDiagnostic: 0,
+        keptSharedLine: 0,
+        propagationsEnqueued: 0,
+      }),
+    };
+
+    saleDecrements = {
+      decrementForWork: jest.fn().mockResolvedValue({
+        lines: [{ orderLineId: 'item-1~c:v-mug', status: 'applied', reason: null, ownerConnectionId: 'dest-a', attempted: true }],
+        retryableLineIds: [],
+        holdCloseFailedLineIds: [],
+        attention: { kind: 'none' },
+      }),
+    };
+
+    retryClassifierRegistry = {
+      isNonRetryable: jest.fn().mockReturnValue(false),
+      resolveRetryDeferral: jest.fn().mockReturnValue(null),
+    };
 
     service = new OrderSyncService(
       integrationsService,
@@ -148,7 +254,10 @@ describe('OrderSyncService', () => {
       identifierMapping,
       orderRecordService,
       orderHoldService,
-      jobQueue
+      postSaleInventoryRefresh,
+      masterAbsorbedReservations,
+      retryClassifierRegistry,
+      saleDecrements as unknown as IInventorySaleDecrementService
     );
   });
 
@@ -157,6 +266,262 @@ describe('OrderSyncService', () => {
   });
 
   describe('syncOrder', () => {
+    // #3365. This projection is the THIRD allowlist an `OrderItem` field has to
+    // be named in, after the snapshot writer and the snapshot reader, and it is
+    // the one that feeds the destination adapter. A field missing here is
+    // invisible to every destination while being visibly present on the order -
+    // which is exactly how it was found: a PrestaShop order carried
+    // `unitPriceGross` in its persisted snapshot and the Subiekt adapter still
+    // refused it for not reporting one.
+    it('carries the source-reported gross figures onto the destination command', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.items[0].unitPriceGross = 36.89;
+      order.totals.taxTreatment = 'exclusive';
+      order.totals.shippingGross = 6.15;
+
+      await service.syncOrder({
+        order,
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect(command.items[0].unitPriceGross).toBe(36.89);
+      expect(command.totals.shippingGross).toBe(6.15);
+      // `price` and `shipping` are untouched - the gross figures are carried
+      // beside them, never in place of them.
+      expect(command.items[0].price).toBe(29.99);
+      expect(command.totals.shipping).toBe(5.0);
+    });
+
+    it('should carry the resolved line tax rate onto the destination command when the order has one', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.items[0].taxRate = '23';
+
+      await service.syncOrder({
+        order,
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect(command.items[0].taxRate).toBe('23');
+    });
+
+    it('should leave taxRate absent on the destination command when the order line has none', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect('taxRate' in command.items[0]).toBe(false);
+    });
+
+    it('carries gift and packQuantity onto the destination command, absent when unset (#3929)', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      const order = createOrder();
+      order.items[0].gift = { source: 'ol-rule' };
+      order.items[0].packQuantity = 2;
+
+      await service.syncOrder({ order, sourceConnectionId: 'source-1', sourceEventId: 'e-1' });
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect(command.items[0].gift).toEqual({ source: 'ol-rule' });
+      expect(command.items[0].packQuantity).toBe(2);
+
+      const plainAdapter = makeAdapter({ orderId: 'dest_order_790', orderNumber: 'DEST-002' });
+      registerDestinations([{ connectionId: 'dest-b', adapter: plainAdapter }]);
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'e-2',
+      });
+      const [plain] = plainAdapter.createOrder.mock.calls[0];
+      expect('gift' in plain.items[0]).toBe(false);
+      expect('packQuantity' in plain.items[0]).toBe(false);
+    });
+
+    it('leaves the gross keys absent when the source reported none', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect('unitPriceGross' in command.items[0]).toBe(false);
+      expect('shippingGross' in command.totals).toBe(false);
+    });
+
+    // #3710. `name` was on `OrderItem` and populated by every source, yet this
+    // allowlist dropped it - so WooCommerce created every line unnamed and
+    // Shoper named lines after the SKU or the raw internal line id.
+    it('carries the source-reported line name onto the destination command', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.items[0].name = 'Blue T-shirt';
+
+      await service.syncOrder({
+        order,
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect(command.items[0].name).toBe('Blue T-shirt');
+    });
+
+    it('leaves the name key absent when the source reported none', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect('name' in command.items[0]).toBe(false);
+    });
+
+    // The projection is an allowlist, so the next `OrderItem` field is silently
+    // dropped unless someone remembers to name it here. `Record<keyof
+    // OrderItem, ...>` makes a new field a COMPILE error until it is classified
+    // as projected or withheld-with-a-reason, and the runtime assertion keeps
+    // the table honest against what the service actually emits.
+    describe('destination line allowlist', () => {
+      type Disposition = { projected: true } | { withheld: string };
+      const DESTINATION_ITEM_FIELDS: Record<keyof OrderItem, Disposition> = {
+        id: { projected: true },
+        productId: { projected: true },
+        variantId: { projected: true },
+        quantity: { projected: true },
+        price: { projected: true },
+        sku: { projected: true },
+        name: { projected: true },
+        unitPriceGross: { projected: true },
+        taxRate: { projected: true },
+        taxRateCountry: { projected: true },
+        gift: { projected: true },
+        packQuantity: { projected: true },
+        imageUrl: {
+          withheld:
+            'reserved for future enrichment - no adapter sets it on ingestion and no destination reads it',
+        },
+        taxSource: {
+          withheld:
+            'provenance for the operator-facing caption (ADR-063); a destination needs the rate, not who stated it',
+        },
+        taxRateReadAt: {
+          withheld: 'provenance only - shown to the operator, never enforced, never sent',
+        },
+        taxRateChannel: {
+          withheld:
+            'the channel rate recorded only on a shop/channel conflict; the shop rate won and is the one sent',
+        },
+      };
+
+      it('should project exactly the fields classified as projected, and nothing else', async () => {
+        const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+        registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+        const fullItem: Required<OrderItem> = {
+          id: 'item-1',
+          productId: 'ol_product_789',
+          variantId: 'ol_variant_1',
+          quantity: 2,
+          price: 29.99,
+          sku: 'SKU-001',
+          name: 'Blue T-shirt',
+          unitPriceGross: 36.89,
+          imageUrl: 'https://example.test/a.png',
+          taxRate: '23',
+          taxRateCountry: 'PL',
+          taxSource: 'shop',
+          taxRateReadAt: '2026-10-01T00:00:00.000Z',
+          taxRateChannel: '8',
+          gift: { source: 'channel' },
+          packQuantity: 3,
+        };
+        const order = createOrder();
+        order.items = [fullItem];
+
+        await service.syncOrder({
+          order,
+          sourceConnectionId: 'source-1',
+          sourceEventId: 'event-456',
+        });
+
+        const [command] = adapter.createOrder.mock.calls[0];
+        const projected = Object.entries(DESTINATION_ITEM_FIELDS)
+          .filter(([, d]) => 'projected' in d)
+          .map(([key]) => key)
+          .sort();
+        expect(Object.keys(command.items[0]).sort()).toEqual(projected);
+        for (const d of Object.values(DESTINATION_ITEM_FIELDS)) {
+          if ('withheld' in d) expect(d.withheld.length).toBeGreaterThan(0);
+        }
+      });
+    });
+
+    it('should forward the physical components of a bundle through the same item allowlist, keeping the share core assigned', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      const order = createOrder();
+      const component = {
+        ...order.items[0],
+        id: 'item-1~c:v-mug',
+        parentLineId: 'item-1',
+        giftSlot: true,
+        shareGross: 12.5,
+        imageUrl: 'https://example.test/not-for-destinations.png',
+      };
+
+      await service.syncOrder({
+        order,
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+        physicalItems: [component],
+      });
+
+      const [command] = adapter.createOrder.mock.calls[0];
+      expect(command.physicalItems).toHaveLength(1);
+      expect(command.physicalItems?.[0]).toEqual(
+        expect.objectContaining({ parentLineId: 'item-1', giftSlot: true, shareGross: 12.5 })
+      );
+      expect(command.physicalItems?.[0]).not.toHaveProperty('imageUrl');
+    });
+
+    it('should send no physical items when nothing expanded', async () => {
+      const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        sourceEventId: 'event-456',
+      });
+
+      expect(adapter.createOrder.mock.calls[0][0]).not.toHaveProperty('physicalItems');
+    });
+
     it('should sync to a single destination and return a success result', async () => {
       const adapter = makeAdapter({ orderId: 'dest_order_789', orderNumber: 'DEST-001' });
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
@@ -180,6 +545,8 @@ describe('OrderSyncService', () => {
           destinationConnectionId: 'dest-a',
           status: 'success',
           orderRef: { orderId: 'dest_order_789', orderNumber: 'DEST-001' },
+          created: true,
+          deliveryFingerprint: expect.any(String),
         },
       ]);
     });
@@ -211,6 +578,8 @@ describe('OrderSyncService', () => {
           destinationConnectionId: 'dest-a',
           status: 'success',
           orderRef: { orderId: 'PS-EXISTING-1' },
+          created: false,
+          deliveryFingerprint: expect.any(String),
         },
       ]);
     });
@@ -287,12 +656,179 @@ describe('OrderSyncService', () => {
         destinationConnectionId: 'dest-ok',
         status: 'success',
         orderRef: { orderId: 'ok-1' },
+        created: true,
+        deliveryFingerprint: expect.any(String),
       });
       expect(badResult).toEqual({
         destinationConnectionId: 'dest-bad',
         status: 'failed',
         error: { message: 'destination down' },
       });
+    });
+
+    it('should rethrow when a destination failure is classified deferrable, after siblings finish (#3984)', async () => {
+      const ok = makeAdapter({ orderId: 'ok-1' });
+      const throttled = new Error('Too many attempts');
+      const failing = {
+        createOrder: jest.fn().mockRejectedValue(throttled),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      registerDestinations([
+        { connectionId: 'dest-ok', adapter: ok },
+        { connectionId: 'dest-bad', adapter: failing },
+      ]);
+      retryClassifierRegistry.resolveRetryDeferral.mockImplementation((cause) =>
+        cause === throttled ? { delaySeconds: 60, reason: 'throttled' } : null
+      );
+
+      await expect(
+        service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          deferralBudget: { spentMs: 0, maxMs: 86_400_000 },
+        })
+      ).rejects.toBe(throttled);
+      expect(ok.createOrder).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the destination create never left the rate-limit queue (#4608)', () => {
+      const notSent = new RateLimitAbortedError();
+      const deferralBudget = { spentMs: 0, maxMs: 86_400_000 };
+
+      function useRealRegistry(): RetryClassifierRegistryService {
+        const registry = new RetryClassifierRegistryService();
+        retryClassifierRegistry.isNonRetryable.mockImplementation((cause) =>
+          registry.isNonRetryable(cause)
+        );
+        retryClassifierRegistry.resolveRetryDeferral.mockImplementation((cause) =>
+          registry.resolveRetryDeferral(cause)
+        );
+        const adapter = {
+          createOrder: jest.fn().mockRejectedValue(notSent),
+        } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+        registerDestinations([{ connectionId: 'dest-bad', adapter }]);
+        return registry;
+      }
+
+      it('should rethrow so the job is deferred', async () => {
+        useRealRegistry();
+
+        await expect(
+          service.syncOrder({
+            order: createOrder(),
+            sourceConnectionId: 'source-1',
+            deferralBudget,
+          })
+        ).rejects.toBe(notSent);
+      });
+
+      it('should settle as failed when a classifier calls the failure non-retryable', async () => {
+        useRealRegistry().register('terminal', { isNonRetryable: () => true });
+
+        const results = await service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          deferralBudget,
+        });
+
+        expect(results[0].status).toBe('failed');
+      });
+    });
+
+    it('should settle a deferrable failure as failed when the caller passes no budget (#3984)', async () => {
+      const throttled = new Error('Too many attempts');
+      const failing = {
+        createOrder: jest.fn().mockRejectedValue(throttled),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      registerDestinations([{ connectionId: 'dest-bad', adapter: failing }]);
+      retryClassifierRegistry.resolveRetryDeferral.mockReturnValue({
+        delaySeconds: 60,
+        reason: 'throttled',
+      });
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0].status).toBe('failed');
+    });
+
+    it('should settle as failed instead of rethrowing once the deferral budget is spent (#3984)', async () => {
+      const throttled = new Error('Too many attempts');
+      const failing = {
+        createOrder: jest.fn().mockRejectedValue(throttled),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      registerDestinations([{ connectionId: 'dest-bad', adapter: failing }]);
+      retryClassifierRegistry.resolveRetryDeferral.mockReturnValue({
+        delaySeconds: 60,
+        reason: 'throttled',
+      });
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        // 86_400_000 - 59_000 + 60_000 overruns by one second.
+        deferralBudget: { spentMs: 86_341_000, maxMs: 86_400_000 },
+      });
+
+      expect(results[0]).toMatchObject({ destinationConnectionId: 'dest-bad', status: 'failed' });
+    });
+
+    it('should persist the permanent failure before rethrowing for a transient sibling (#3984)', async () => {
+      const throttled = new Error('Too many attempts');
+      const permanent = new Error('validation failed');
+      const transientAdapter = {
+        createOrder: jest.fn().mockRejectedValue(throttled),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      const permanentAdapter = {
+        createOrder: jest.fn().mockRejectedValue(permanent),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      registerDestinations([
+        { connectionId: 'dest-transient', adapter: transientAdapter },
+        { connectionId: 'dest-permanent', adapter: permanentAdapter },
+      ]);
+      retryClassifierRegistry.resolveRetryDeferral.mockImplementation((cause) =>
+        cause === throttled ? { delaySeconds: 60, reason: 'throttled' } : null
+      );
+
+      await expect(
+        service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          deferralBudget: { spentMs: 0, maxMs: 86_400_000 },
+        })
+      ).rejects.toBe(throttled);
+
+      expect(orderRecordService.updateSyncStatus).toHaveBeenCalledTimes(1);
+      expect(orderRecordService.updateSyncStatus).toHaveBeenCalledWith(
+        'ol_order_123',
+        'dest-permanent',
+        {
+          destinationConnectionId: 'dest-permanent',
+          status: 'failed',
+          error: 'validation failed',
+        }
+      );
+    });
+
+    it('should keep a non-retryable failure as failed even if also deferrable (#3984)', async () => {
+      const boom = new Error('validation');
+      const failing = {
+        createOrder: jest.fn().mockRejectedValue(boom),
+      } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+      registerDestinations([{ connectionId: 'dest-bad', adapter: failing }]);
+      retryClassifierRegistry.isNonRetryable.mockReturnValue(true);
+      retryClassifierRegistry.resolveRetryDeferral.mockReturnValue({
+        delaySeconds: 60,
+        reason: 'x',
+      });
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0].status).toBe('failed');
     });
 
     it('should exclude the source connection from destinations', async () => {
@@ -314,8 +850,23 @@ describe('OrderSyncService', () => {
       expect(results[0].destinationConnectionId).toBe('dest-other');
     });
 
-    it('should throw when no destinations are available', async () => {
+    it('should return no results, without throwing, when no other destination exists (#3959)', async () => {
       registerDestinations([]);
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results).toEqual([]);
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenLastCalledWith(
+        createOrder().id,
+        { reason: 'no-destination-configured', detail: null }
+      );
+    });
+
+    it('should throw when destinations exist but none is active (#3959)', async () => {
+      registerTopology([], ['dest-disabled']);
 
       await expect(
         service.syncOrder({
@@ -323,10 +874,36 @@ describe('OrderSyncService', () => {
           sourceConnectionId: 'source-1',
         })
       ).rejects.toThrow(NoOrderDestinationsAvailableException);
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenLastCalledWith(
+        createOrder().id,
+        { reason: 'no-active-destination', detail: null }
+      );
+    });
+
+    it('should count other destinations lazily, across every status', async () => {
+      registerDestinations([]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(integrationsService.listCapabilityAdapters).toHaveBeenCalledWith({
+        capability: 'OrderProcessorManager',
+        includeAllStatuses: true,
+        lazy: true,
+      });
+    });
+
+    it('should not run the counting read when a destination resolved', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(integrationsService.listCapabilityAdapters).not.toHaveBeenCalledWith(
+        expect.objectContaining({ includeAllStatuses: true })
+      );
     });
 
     it('should attach internalOrderId and sourceConnectionId to the thrown exception', async () => {
-      registerDestinations([]);
+      registerTopology([], ['dest-disabled']);
       const order = createOrder();
 
       let caught: unknown;
@@ -342,15 +919,21 @@ describe('OrderSyncService', () => {
       expect(exception.sourceConnectionId).toBe('source-1');
     });
 
-    it('should throw when the only available destination is the source connection', async () => {
-      registerDestinations([{ connectionId: 'source-1', adapter: makeAdapter() }]);
+    it('should treat a source that is its own only destination as nothing to mirror (#3959)', async () => {
+      const sourceAdapter = makeAdapter();
+      registerDestinations([{ connectionId: 'source-1', adapter: sourceAdapter }]);
 
-      await expect(
-        service.syncOrder({
-          order: createOrder(),
-          sourceConnectionId: 'source-1',
-        })
-      ).rejects.toThrow(NoOrderDestinationsAvailableException);
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results).toEqual([]);
+      expect(sourceAdapter.createOrder).not.toHaveBeenCalled();
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenLastCalledWith(
+        createOrder().id,
+        { reason: 'no-destination-configured', detail: null }
+      );
     });
 
     it('should use resolved status from mapping config when a mapping exists', async () => {
@@ -400,6 +983,33 @@ describe('OrderSyncService', () => {
       );
     });
 
+    it('should thread each line tax rate into OrderCreate when the snapshot carries mixed rates', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.items = [
+        { ...order.items[0], id: 'item-1', taxRate: '23', taxRateCountry: 'PL' },
+        { ...order.items[0], id: 'item-2', taxRate: '8' },
+      ];
+
+      await service.syncOrder({ order, sourceConnectionId: 'source-1' });
+
+      const sent = adapter.createOrder.mock.calls[0][0];
+      expect(sent.items.map((i) => i.taxRate)).toEqual(['23', '8']);
+      expect(sent.items[0].taxRateCountry).toBe('PL');
+    });
+
+    it('should leave taxRate absent on OrderCreate items when the snapshot line has none', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      const sent = adapter.createOrder.mock.calls[0][0];
+      expect('taxRate' in sent.items[0]).toBe(false);
+    });
+
     it('should pass the source payment status through to the destination (#2600)', async () => {
       // A destination cannot tell a cash-on-delivery order from a prepaid one
       // without this, and there is nothing else on the contract that says so.
@@ -414,6 +1024,55 @@ describe('OrderSyncService', () => {
       expect(adapter.createOrder).toHaveBeenCalledWith(
         expect.objectContaining({ paymentStatus: 'cod' })
       );
+    });
+
+    it('should pass the neutral payment method through to the destination (#3294)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.paymentMethod = 'cash_on_delivery';
+
+      await service.syncOrder({ order, sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentMethod: 'cash_on_delivery' })
+      );
+    });
+
+    it('should leave the neutral payment method absent when the source reported none (#3294)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder.mock.calls[0][0].paymentMethod).toBeUndefined();
+    });
+
+    it('should pass the source payment method through as the payment-mapping key (#3474)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const order = createOrder();
+      order.sourcePaymentMethod = 'CASH_ON_DELIVERY';
+
+      await service.syncOrder({ order, sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourcePaymentMethod: 'CASH_ON_DELIVERY',
+          source: expect.objectContaining({ connectionId: 'source-1' }),
+        })
+      );
+    });
+
+    it('should leave the source payment method absent when the source reported none (#3474)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder.mock.calls[0][0].sourcePaymentMethod).toBeUndefined();
     });
 
     it('should leave the payment status absent when the source reported none (#2600)', async () => {
@@ -448,7 +1107,15 @@ describe('OrderSyncService', () => {
 
       await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
 
-      expect(syncLock.acquire).toHaveBeenCalledWith('order:create:dest-a:ol_order_123', 120000);
+      // Reads the constant rather than restating it. The literal was 120000 and
+      // had to move to 180000 when Subiekt's client timeout became 150s - a TTL
+      // below the slowest destination's worst case inverts the lock's own
+      // stated precondition, and a test pinned to the number would have made
+      // that a two-file edit with no reason recorded in either.
+      expect(syncLock.acquire).toHaveBeenCalledWith(
+        'order:create:dest-a:ol_order_123',
+        ORDER_CREATE_LOCK_TTL_MS
+      );
       expect(adapter.createOrder).toHaveBeenCalledTimes(1);
       expect(syncLock.release).toHaveBeenCalledWith(
         'order:create:dest-a:ol_order_123',
@@ -480,6 +1147,8 @@ describe('OrderSyncService', () => {
           destinationConnectionId: 'dest-a',
           status: 'success',
           orderRef: { orderId: 'PS-EXISTING-42' },
+          created: false,
+          deliveryFingerprint: expect.any(String),
         },
       ]);
     });
@@ -488,7 +1157,7 @@ describe('OrderSyncService', () => {
       const adapter = makeAdapter();
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
       syncLock.acquire.mockResolvedValue(null);
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -507,7 +1176,13 @@ describe('OrderSyncService', () => {
       });
 
       expect(results).toEqual([
-        { destinationConnectionId: 'dest-a', status: 'success', orderRef: { orderId: 'dest-1' } },
+        {
+          destinationConnectionId: 'dest-a',
+          status: 'success',
+          orderRef: { orderId: 'dest-1' },
+          created: true,
+          deliveryFingerprint: expect.any(String),
+        },
       ]);
     });
 
@@ -522,7 +1197,7 @@ describe('OrderSyncService', () => {
       syncLock.acquire.mockImplementation((key: string) =>
         Promise.resolve(key.includes('dest-contended') ? null : 'lock-token')
       );
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -544,7 +1219,7 @@ describe('OrderSyncService', () => {
       syncLock.acquire.mockImplementation((key: string) =>
         Promise.resolve(key.includes('dest-contended') ? null : 'lock-token')
       );
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -554,7 +1229,7 @@ describe('OrderSyncService', () => {
     it('should create then persist the mapping with the external id when the lock is acquired and no prior mapping exists', async () => {
       const adapter = makeAdapter({ orderId: 'PS-999', orderNumber: 'DEST-1' });
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       const results = await service.syncOrder({
         order: createOrder(),
@@ -625,7 +1300,7 @@ describe('OrderSyncService', () => {
       async (_label, error) => {
         const adapter = makeAdapter({ orderId: 'PS-555' });
         registerDestinations([{ connectionId: 'dest-a', adapter }]);
-        identifierMapping.getExternalIds.mockResolvedValue([]);
+        identifierMapping.getExternalIds.mockImplementation(withCatalogue());
         identifierMapping.createMapping.mockRejectedValue(error);
 
         const results = await service.syncOrder({
@@ -793,15 +1468,182 @@ describe('OrderSyncService', () => {
       expect(adapter.createOrder).not.toHaveBeenCalled();
     });
 
-    // The guard sits AFTER the no-destinations throw, so a cancelled order with
-    // no destinations still reports the configuration problem.
-    it('should still throw NoOrderDestinationsAvailableException with zero destinations', async () => {
-      registerDestinations([]);
+    // The guard sits AFTER the no-destinations throw, so a cancelled order whose
+    // destinations are all inactive still reports the configuration problem.
+    it('should still throw NoOrderDestinationsAvailableException when no destination is active', async () => {
+      registerTopology([], ['dest-disabled']);
       orderRecordService.getOrderRecord.mockResolvedValue(cancelledRecord);
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
       ).rejects.toThrow(NoOrderDestinationsAvailableException);
+    });
+  });
+  // #4455 — a destination that knows none of the order's lines is skipped.
+  describe('destination catalogue coverage (#4455)', () => {
+    /** Mappings exist only for the given (entityType, internalId) -> connection ids. */
+    const mappingsOnly =
+      (table: Record<string, string[]>, orderMappings: ExternalIdMapping[] = []) =>
+      (entityType: string, internalId: string): Promise<ExternalIdMapping[]> =>
+        Promise.resolve(
+          entityType === 'Order'
+            ? orderMappings
+            : (table[`${entityType}:${internalId}`] ?? []).map((connectionId) => ({
+                entityType,
+                externalId: `ext-${connectionId}`,
+                connectionId,
+                platformType: 'test',
+              }))
+        );
+
+    const twoLineOrder = (): Order => ({
+      ...createOrder(),
+      items: [
+        { id: 'item-1', productId: 'ol_product_a', variantId: 'ol_variant_a', quantity: 1, price: 10, sku: 'A' },
+        { id: 'item-2', productId: 'ol_product_b', variantId: 'ol_variant_b', quantity: 1, price: 20, sku: 'B' },
+      ],
+    });
+
+    it('should not call createOrder and should report skipped_unmapped when the destination knows no line', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results).toEqual([
+        { destinationConnectionId: 'dest-a', status: 'skipped_unmapped', unmappedLineCount: 2 },
+      ]);
+      expect(adapter.createOrder).not.toHaveBeenCalled();
+      expect(syncLock.acquire).not.toHaveBeenCalled();
+      expect(postSaleInventoryRefresh.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('should still dispatch, and fail explicitly, when only some lines are known (never a partial order)', async () => {
+      const adapter = makeAdapter();
+      adapter.createOrder.mockRejectedValue(new Error('Product not found: ol_product_b'));
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({ 'Product:ol_product_a': ['dest-a'] })
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+      expect(results).toEqual([
+        {
+          destinationConnectionId: 'dest-a',
+          status: 'failed',
+          error: { message: 'Product not found: ol_product_b' },
+        },
+      ]);
+    });
+
+    it('should mirror to the destination that knows the lines and skip the one that does not', async () => {
+      const known = makeAdapter({ orderId: 'PS-1' });
+      const foreign = makeAdapter();
+      registerDestinations([
+        { connectionId: 'dest-known', adapter: known },
+        { connectionId: 'dest-foreign', adapter: foreign },
+      ]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({
+          'Product:ol_product_a': ['dest-known'],
+          'Product:ol_product_b': ['dest-known'],
+        })
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(known.createOrder).toHaveBeenCalledTimes(1);
+      expect(foreign.createOrder).not.toHaveBeenCalled();
+      expect(results).toEqual([
+        expect.objectContaining({ destinationConnectionId: 'dest-known', status: 'success' }),
+        { destinationConnectionId: 'dest-foreign', status: 'skipped_unmapped', unmappedLineCount: 2 },
+      ]);
+    });
+
+    it.each([
+      ['ProductVariant', 'ol_variant_a'],
+      ['ShopProduct', 'ol_variant_a'],
+      ['ShopProduct', 'ol_product_a'],
+      ['ShopProductVariant', 'ol_variant_a'],
+    ])('should count a %s mapping of %s as known, so a published product still fails loudly', async (entityType, internalId) => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({ [`${entityType}:${internalId}`]: ['dest-a'] })
+      );
+
+      await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not skip a destination that already holds the order (synced row), so updates still reach it', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: false,
+        cancelledAt: null,
+        syncStatus: [{ destinationConnectionId: 'dest-a', status: 'synced', externalOrderId: '7' }],
+      } as unknown as OrderRecord);
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results[0]).toMatchObject({ destinationConnectionId: 'dest-a', status: 'success' });
+    });
+
+    it('should not skip a destination that already has an order mapping', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({}, [
+          { entityType: 'Order', externalId: 'PS-9', connectionId: 'dest-a', platformType: 'prestashop' },
+        ])
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results[0]).toMatchObject({
+        destinationConnectionId: 'dest-a',
+        status: 'success',
+        orderRef: { orderId: 'PS-9' },
+      });
+    });
+
+    it('should dispatch to every destination when coverage cannot be read (never turns a read error into a skip)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation((entityType: string) =>
+        entityType === 'Order' ? Promise.resolve([]) : Promise.reject(new Error('mapping db down'))
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+      expect(results[0]).toMatchObject({ status: 'success' });
+    });
+
+    it('should skip a catalogue-less line without reading mappings for its synthetic product id', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+      const order: Order = {
+        ...createOrder(),
+        items: [{ id: 'item-1', productId: `${UNMATCHED_PRODUCT_ID_PREFIX}abc`, quantity: 1, price: 5, sku: 'X' }],
+      };
+
+      const results = await service.syncOrder({ order, sourceConnectionId: 'source-1' });
+
+      expect(results).toEqual([
+        { destinationConnectionId: 'dest-a', status: 'skipped_unmapped', unmappedLineCount: 1 },
+      ]);
+      expect(identifierMapping.getExternalIds).not.toHaveBeenCalledWith(
+        'Product',
+        `${UNMATCHED_PRODUCT_ID_PREFIX}abc`
+      );
     });
   });
   // ── Characterisation of the UNFILTERED fan-out (#2397) ────────────────────
@@ -862,6 +1704,14 @@ describe('OrderSyncService', () => {
         expect(adapter.createOrder).toHaveBeenCalledTimes(1);
         expect(adapter.createOrder.mock.calls[0][0]).toStrictEqual({
           orderNumber: 'ORDER-001',
+          // #3365: the one identifier that is always present. `orderNumber` is
+          // optional and Erli's order source never sets it, which left the
+          // Subiekt adapter sending an EMPTY idempotency key - the bridge then
+          // ran the create unlocked and undeduped, so a timeout retry wrote a
+          // second sales order for one sale. Added to this characterisation
+          // expectation deliberately, which is what the whole-object assertion
+          // is for.
+          internalOrderId: 'ol_order_123',
           status: 'processing',
           customerId: 'ol_customer_456',
           items: [
@@ -915,6 +1765,102 @@ describe('OrderSyncService', () => {
 
       expect(results.map((r) => r.destinationConnectionId)).toEqual(['dest-a', 'dest-b']);
       expect(self.createOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── The destination-routing block write (#2703 / #2704) ───────────────────
+  // Level-triggered: every run states the answer, INCLUDING `null`, and `null` is
+  // the only thing that clears a stale reason. Clearing is the half of #2100's
+  // discipline that regresses silently, so each outcome is asserted explicitly.
+  describe('destination-routing block persistence', () => {
+    const lastBlock = (): unknown[] | undefined =>
+      orderRecordService.markDestinationRoutingBlock.mock.calls.at(-1);
+
+    it('should persist the partial-eligibility reason when the router narrowed the fan-out', async () => {
+      jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        destinationConnectionIds: ['dest-a', 'dest-offline'],
+      });
+
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenCalledTimes(1);
+      expect(lastBlock()).toEqual([
+        createOrder().id,
+        expect.objectContaining({
+          reason: 'routed-destinations-partially-unavailable',
+          detail: expect.stringContaining('dest-offline'),
+        }),
+      ]);
+    });
+
+    it('should persist routed-to-no-destination, and not throw, when the router named nobody', async () => {
+      jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        destinationConnectionIds: [],
+      });
+
+      expect(lastBlock()).toEqual([
+        createOrder().id,
+        expect.objectContaining({ reason: 'routed-to-no-destination' }),
+      ]);
+    });
+
+    it('should persist the reason BEFORE throwing when no named destination is eligible', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await expect(
+        service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          destinationConnectionIds: ['dest-offline'],
+        })
+      ).rejects.toBeInstanceOf(NoOrderDestinationsAvailableException);
+
+      expect(lastBlock()).toEqual([
+        createOrder().id,
+        expect.objectContaining({ reason: 'routed-destinations-unavailable' }),
+      ]);
+    });
+
+    it('should write an explicit null when nothing narrowed the fan-out', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenCalledTimes(1);
+      expect(lastBlock()).toEqual([createOrder().id, null]);
+    });
+
+    it('should write null when the router named exactly the eligible destinations', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        destinationConnectionIds: ['dest-a'],
+      });
+
+      expect(lastBlock()).toEqual([createOrder().id, null]);
+    });
+
+    it('should not fail the sync when the block write itself fails', async () => {
+      orderRecordService.markDestinationRoutingBlock.mockRejectedValue(new Error('db down'));
+      jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter() }]);
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results).toHaveLength(1);
     });
   });
 
@@ -996,8 +1942,8 @@ describe('OrderSyncService', () => {
       expect(exception.message).toContain('dest-offline');
     });
 
-    it('should keep the unfiltered throw unchanged when nothing is configured at all', async () => {
-      registerDestinations([]);
+    it('should keep the unfiltered throw when destinations exist but none is active', async () => {
+      registerTopology([], ['dest-disabled']);
 
       let caught: unknown;
       try {
@@ -1125,171 +2071,599 @@ describe('OrderSyncService', () => {
   });
 
   describe('post-sale master inventory refresh (#2623)', () => {
-    // resolveDestinations and the InventoryMaster lookup share one mocked
-    // method (`listCapabilityAdapters`) — this discriminates by `capability`
-    // so both callers get the right answer in the same test.
-    const registerDestinationsAndInventoryMaster = (
-      destinationConnectionId: string,
-      inventoryMasterConnectionId: string | null
-    ): void => {
-      integrationsService.listCapabilityAdapters.mockImplementation((filters) => {
-        if (filters.capability === 'InventoryMaster') {
-          return Promise.resolve(
-            inventoryMasterConnectionId
-              ? [
-                  {
-                    connectionId: inventoryMasterConnectionId,
-                    connection: {} as never,
-                    adapter: {} as never,
-                    metadata: {} as never,
-                  },
-                ]
-              : []
-          );
-        }
-        return Promise.resolve([
-          {
-            connectionId: destinationConnectionId,
-            connection: {} as never,
-            adapter: makeAdapter(),
-            metadata: {} as never,
-          },
-        ]);
-      });
+    // The resolution + enqueue itself now lives in
+    // `PostSaleInventoryRefreshService` (shared with the post-document caller,
+    // so both build the same dedupe key). What this service still owns is WHEN
+    // to ask for it, and that asking can never fail an order sync — so that is
+    // what is asserted here; the key format and the master/mapping filtering
+    // are covered by that service's own spec.
+    const registerDestination = (destinationConnectionId: string): void => {
+      integrationsService.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: destinationConnectionId,
+          connection: {} as never,
+          adapter: makeAdapter(),
+          metadata: {} as never,
+        },
+      ]);
     };
 
-    it('should enqueue a master inventory refresh for a product mapped at an InventoryMaster connection', async () => {
-      registerDestinationsAndInventoryMaster('dest-a', 'master-conn');
-      identifierMapping.getExternalIds.mockImplementation((entityType) =>
-        Promise.resolve(
-          entityType === 'Product'
-            ? [
-                {
-                  externalId: 'PS-PRODUCT-789',
-                  connectionId: 'master-conn',
-                  platformType: 'prestashop',
-                  entityType: 'Product',
-                },
-              ]
-            : []
-        )
-      );
+    it('should ask for a refresh of every product on the order, scoped to that order', async () => {
+      registerDestination('dest-a');
 
       await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
 
-      expect(jobQueue.enqueue).toHaveBeenCalledWith({
-        type: 'master.inventory.syncByExternalId',
-        connectionId: 'master-conn',
-        payload: { schemaVersion: 1, externalId: 'PS-PRODUCT-789', objectType: 'Inventory' },
-        options: { dedupeKey: 'order:ol_order_123:inventory:sync:master-conn:PS-PRODUCT-789' },
+      expect(postSaleInventoryRefresh.enqueue).toHaveBeenCalledWith({
+        productIds: ['ol_product_789'],
+        // Pinned deliberately: this scope produced the pre-extraction key
+        // `order:{id}:inventory:sync:{conn}:{externalId}` and must keep doing
+        // so, or an order mid-flight across a deploy re-enqueues under a new
+        // key.
+        keyScope: 'order:ol_order_123',
       });
     });
 
-    it('should enqueue nothing when no InventoryMaster-capable connection exists', async () => {
-      registerDestinationsAndInventoryMaster('dest-a', null);
+    it('should leave an unmatched catalogue-less line out of the refresh (#4283)', async () => {
+      registerDestination('dest-a');
+      const order = createOrder();
+      order.items = [
+        ...order.items,
+        { id: 'item-2', productId: 'unmatched:source-1:offer-b', quantity: 1, price: 10 },
+      ];
 
-      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+      await service.syncOrder({ order, sourceConnectionId: 'source-1' });
 
-      expect(jobQueue.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('should enqueue nothing for a product with no external-id mapping at any InventoryMaster connection', async () => {
-      registerDestinationsAndInventoryMaster('dest-a', 'master-conn');
-      identifierMapping.getExternalIds.mockResolvedValue([]);
-
-      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
-
-      expect(jobQueue.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('should not fail order sync when the inventory refresh enqueue itself fails', async () => {
-      registerDestinationsAndInventoryMaster('dest-a', 'master-conn');
-      identifierMapping.getExternalIds.mockImplementation((entityType) =>
-        Promise.resolve(
-          entityType === 'Product'
-            ? [
-                {
-                  externalId: 'PS-PRODUCT-789',
-                  connectionId: 'master-conn',
-                  platformType: 'prestashop',
-                  entityType: 'Product',
-                },
-              ]
-            : []
-        )
+      expect(postSaleInventoryRefresh.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ productIds: ['ol_product_789'] })
       );
-      jobQueue.enqueue.mockRejectedValue(new Error('queue unavailable'));
+    });
 
-      const results = await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+    it('should not fail order sync when the refresh itself throws', async () => {
+      registerDestination('dest-a');
+      postSaleInventoryRefresh.enqueue.mockRejectedValue(new Error('queue unavailable'));
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
 
       expect(results[0]).toMatchObject({ status: 'success' });
     });
 
-    it('should not fail order sync when resolving InventoryMaster connections itself throws', async () => {
-      registerDestinationsAndInventoryMaster('dest-a', 'master-conn');
-      integrationsService.listCapabilityAdapters.mockImplementation((filters) => {
-        if (filters.capability === 'InventoryMaster') {
-          return Promise.reject(new Error('registry unavailable'));
-        }
-        return Promise.resolve([
-          {
-            connectionId: 'dest-a',
-            connection: {} as never,
-            adapter: makeAdapter(),
-            metadata: {} as never,
-          },
-        ]);
+    it('should ask for nothing when every destination create fails', async () => {
+      integrationsService.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: 'dest-a',
+          connection: {} as never,
+          adapter: {
+            createOrder: jest.fn().mockRejectedValue(new Error('destination down')),
+          } as never,
+          metadata: {} as never,
+        },
+      ]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      // Nothing decremented the master, so a refresh would spend outbound
+      // quota against it for no observable change.
+      expect(postSaleInventoryRefresh.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('holds absorbed by a destination that is also the master', () => {
+    // A destination that masters the reserved stock lowers it when the order
+    // is created there, so its `published` hold must stop counting or the sale
+    // is subtracted twice. Which holds qualify is the inventory context's call;
+    // this service owns WHEN to ask, for WHICH connection, and whether that
+    // ask republishes.
+    it('should ask the destination to consume its holds without republishing when the order was just created', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(masterAbsorbedReservations.consumeAbsorbedHolds).toHaveBeenCalledWith({
+        orderRecordId: 'ol_order_123',
+        masterConnectionId: 'dest-a',
+        productIds: ['ol_product_789'],
+        // The post-sale re-read enqueued next republishes with the master's
+        // lowered number; republishing here too could publish the pre-sale one.
+        propagate: false,
       });
-
-      const results = await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
-
-      expect(results[0]).toMatchObject({ status: 'success' });
-      expect(jobQueue.enqueue).not.toHaveBeenCalled();
     });
 
-    it('should enqueue nothing when every destination create fails', async () => {
-      integrationsService.listCapabilityAdapters.mockImplementation((filters) => {
-        if (filters.capability === 'InventoryMaster') {
-          return Promise.resolve([
-            {
-              connectionId: 'master-conn',
-              connection: {} as never,
-              adapter: {} as never,
-              metadata: {} as never,
-            },
-          ]);
-        }
-        const failingAdapter: jest.Mocked<OrderProcessorManagerPort> = {
-          createOrder: jest.fn().mockRejectedValue(new Error('destination unreachable')),
-        };
-        return Promise.resolve([
-          {
-            connectionId: 'dest-a',
-            connection: {} as never,
-            adapter: failingAdapter,
-            metadata: {} as never,
-          },
-        ]);
+    it('should consume before the post-sale refresh is enqueued', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const calls: string[] = [];
+      masterAbsorbedReservations.consumeAbsorbedHolds.mockImplementation(() => {
+        calls.push('consume');
+        return Promise.resolve({
+          closed: 1,
+          alreadyTerminal: 0,
+          failed: 0,
+          keptUnattributed: 0,
+          keptOtherOwner: 0,
+          keptUnknownPosition: 0,
+          keptDiagnostic: 0,
+          keptSharedLine: 0,
+          propagationsEnqueued: 0,
+        });
       });
-      identifierMapping.getExternalIds.mockImplementation((entityType) =>
-        Promise.resolve(
-          entityType === 'Product'
-            ? [
-                {
-                  externalId: 'PS-PRODUCT-789',
-                  connectionId: 'master-conn',
-                  platformType: 'prestashop',
-                  entityType: 'Product',
-                },
-              ]
-            : []
-        )
+      postSaleInventoryRefresh.enqueue.mockImplementation(() => {
+        calls.push('refresh');
+        return Promise.resolve();
+      });
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      // The refresh's `setInventory` propagation must never read an ATP where
+      // the absorbed hold still subtracts.
+      expect(calls).toEqual(['consume', 'refresh']);
+    });
+
+    it('should republish when the order already existed at the destination', async () => {
+      const adapter = makeStockLoweringAdapter({ orderId: 'should-not-be-used' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockResolvedValue([
+        {
+          externalId: 'SHOP-42',
+          connectionId: 'dest-a',
+          platformType: 'shoper',
+          entityType: 'Order',
+        },
+      ]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).not.toHaveBeenCalled();
+      // The earlier run's re-read already ran and its key is spent, so nothing
+      // else would publish the corrected number.
+      expect(masterAbsorbedReservations.consumeAbsorbedHolds).toHaveBeenCalledWith(
+        expect.objectContaining({ masterConnectionId: 'dest-a', propagate: true })
       );
+    });
 
-      const results = await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+    it('should ask only for destinations whose create succeeded', async () => {
+      registerDestinations([
+        { connectionId: 'dest-ok', adapter: makeStockLoweringAdapter() },
+        {
+          connectionId: 'dest-down',
+          adapter: {
+            createOrder: jest.fn().mockRejectedValue(new Error('destination down')),
+          } as unknown as OrderProcessorManagerPort,
+        },
+      ]);
 
-      expect(results[0]).toMatchObject({ status: 'failed' });
-      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(masterAbsorbedReservations.consumeAbsorbedHolds).toHaveBeenCalledTimes(1);
+      expect(masterAbsorbedReservations.consumeAbsorbedHolds).toHaveBeenCalledWith(
+        expect.objectContaining({ masterConnectionId: 'dest-ok' })
+      );
+    });
+
+    it('should not fail order sync when consuming the holds throws', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      masterAbsorbedReservations.consumeAbsorbedHolds.mockRejectedValue(new Error('db blip'));
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({ status: 'success' });
+      // The hold stays, but the master still gets re-read.
+      expect(postSaleInventoryRefresh.enqueue).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['declares nothing', makeAdapter],
+      [
+        'declares it does not lower stock',
+        () =>
+          ({
+            createOrder: jest.fn().mockResolvedValue({ orderId: 'dest_order' }),
+            lowersStockOnOrderCreate: () => Promise.resolve(false),
+          }) as unknown as OrderProcessorManagerPort,
+      ],
+      [
+        'fails to answer',
+        () =>
+          ({
+            createOrder: jest.fn().mockResolvedValue({ orderId: 'dest_order' }),
+            lowersStockOnOrderCreate: () => Promise.reject(new Error('shop settings unreadable')),
+          }) as unknown as OrderProcessorManagerPort,
+      ],
+    ])(
+      'should keep the holds when the destination %s',
+      async (_label: string, build: () => OrderProcessorManagerPort) => {
+        // A shop that did not lower its stock never removed the units, so
+        // consuming its holds would over-promise until the next master sync.
+        registerDestinations([{ connectionId: 'dest-a', adapter: build() }]);
+
+        const results = await service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+        });
+
+        expect(results[0]).toMatchObject({ status: 'success' });
+        expect(masterAbsorbedReservations.consumeAbsorbedHolds).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('bundle components lowered without the OMS (own-SKU bundle)', () => {
+    const bundleRequest = () => {
+      const order = createOrder();
+      return {
+        order,
+        sourceConnectionId: 'source-1',
+        physicalItems: [
+          {
+            ...order.items[0],
+            id: 'item-1~c:v-mug',
+            productId: 'ol_product_mug',
+            variantId: 'ol_variant_mug',
+            parentLineId: 'item-1',
+          },
+        ],
+      };
+    };
+
+    it('should lower the components in the source storefront and in a stock-lowering destination, before the holds are consumed', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const calls: string[] = [];
+      saleDecrements.decrementForWork.mockImplementation((input: { workId: string }) => {
+        calls.push(input.workId);
+        return Promise.resolve({ lines: [], retryableLineIds: [], holdCloseFailedLineIds: [], attention: { kind: 'none' } });
+      });
+      masterAbsorbedReservations.consumeAbsorbedHolds.mockImplementation(() => {
+        calls.push('consume');
+        return Promise.resolve({
+          closed: 0, alreadyTerminal: 0, failed: 0, keptUnattributed: 0, keptOtherOwner: 0,
+          keptUnknownPosition: 0, keptDiagnostic: 0, keptSharedLine: 0, propagationsEnqueued: 0,
+        });
+      });
+
+      await service.syncOrder(bundleRequest());
+
+      expect(calls).toEqual(['storefront:source-1', 'mirror:dest-a', 'consume']);
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workId: 'mirror:dest-a',
+          bundleLineOwners: ['dest-a'],
+          onlyOwnerConnectionId: 'dest-a',
+          lines: [
+            expect.objectContaining({
+              orderLineId: 'item-1~c:v-mug',
+              productId: 'ol_product_mug',
+              productVariantId: 'ol_variant_mug',
+              bundleProductId: 'ol_product_789',
+            }),
+          ],
+        })
+      );
+    });
+
+    it('should leave a destination that does not lower stock alone', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeAdapter({ orderId: 'x' }) }]);
+
+      await service.syncOrder(bundleRequest());
+
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledTimes(1);
+      expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+        expect.objectContaining({ workId: 'storefront:source-1' })
+      );
+    });
+
+    it('should lower nothing for an order without bundle components', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing for an order first seen already cancelled', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const request = bundleRequest();
+
+      await service.syncOrder({ ...request, order: { ...request.order, status: 'cancelled' } });
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the order record is cancelled (a re-ingestion after the reversal)', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: true,
+        cancelledAt: new Date('2026-08-01T10:00:00.000Z'),
+      } as unknown as OrderRecord);
+
+      await service.syncOrder(bundleRequest());
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the cancellation cannot be read, and leave it to the next run', async () => {
+      orderRecordService.getOrderRecord.mockRejectedValueOnce(new Error('db down'));
+
+      await service.syncOrder(bundleRequest()).catch(() => undefined);
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the sync when lowering the components throws', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      saleDecrements.decrementForWork.mockRejectedValue(new Error('db blip'));
+
+      const results = await service.syncOrder(bundleRequest());
+
+      expect(results[0]).toMatchObject({ status: 'success' });
+    });
+  });
+
+  describe('contact refresh on an order the destination already holds', () => {
+    // A source may reveal a contact field only after the first create (a
+    // marketplace showing the phone once the order is paid). The mapping makes
+    // every later run skip the create, so this is the only way the destination
+    // ever hears about it.
+    type RefreshingAdapter = jest.Mocked<OrderProcessorManagerPort> & {
+      refreshOrderContact: jest.Mock;
+    };
+    const makeRefreshingAdapter = (
+      refresh: jest.Mock = jest.fn().mockResolvedValue(undefined)
+    ): RefreshingAdapter =>
+      ({
+        createOrder: jest.fn().mockResolvedValue({ orderId: 'should-not-be-used' }),
+        refreshOrderContact: refresh,
+      }) as unknown as RefreshingAdapter;
+
+    const mapExisting = (): void => {
+      identifierMapping.getExternalIds.mockResolvedValue([
+        {
+          externalId: 'SHOP-42',
+          connectionId: 'dest-a',
+          platformType: 'shoper',
+          entityType: 'Order',
+        },
+      ]);
+    };
+
+    it('should ask the destination to refresh contact details with the mapped id when the create is skipped', async () => {
+      const adapter = makeRefreshingAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).not.toHaveBeenCalled();
+      expect(adapter.refreshOrderContact).toHaveBeenCalledTimes(1);
+      expect(adapter.refreshOrderContact).toHaveBeenCalledWith({
+        externalOrderId: 'SHOP-42',
+        order: expect.objectContaining({ internalOrderId: 'ol_order_123' }),
+      });
+    });
+
+    it('should not ask for a refresh when the order was just created', async () => {
+      const adapter = makeRefreshingAdapter();
+      (adapter.createOrder as jest.Mock).mockResolvedValue({ orderId: 'SHOP-NEW' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+      // The create itself carried the latest data.
+      expect(adapter.refreshOrderContact).not.toHaveBeenCalled();
+    });
+
+    it('should skip quietly when the destination does not implement the refresh', async () => {
+      const adapter = makeAdapter({ orderId: 'should-not-be-used' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({ status: 'success', orderRef: { orderId: 'SHOP-42' } });
+    });
+
+    it('should not fail order sync when the refresh throws', async () => {
+      const adapter = makeRefreshingAdapter(jest.fn().mockRejectedValue(new Error('shop down')));
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+
+      const results = await service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+      });
+
+      // The order is already at the destination; the next re-ingestion asks again.
+      expect(adapter.refreshOrderContact).toHaveBeenCalledTimes(1);
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({ status: 'success', orderRef: { orderId: 'SHOP-42' } });
+    });
+  });
+
+  describe('delivery point change on an order the destination already holds (#4195)', () => {
+    type DeliveryAdapter = jest.Mocked<OrderProcessorManagerPort> & {
+      updateOrderDelivery: jest.Mock;
+    };
+    const makeDeliveryAdapter = (
+      update: jest.Mock = jest.fn().mockResolvedValue({ outcome: 'updated' })
+    ): DeliveryAdapter =>
+      ({
+        createOrder: jest.fn().mockResolvedValue({ orderId: 'should-not-be-used' }),
+        updateOrderDelivery: update,
+      }) as unknown as DeliveryAdapter;
+
+    const mapExisting = (): void => {
+      identifierMapping.getExternalIds.mockResolvedValue([
+        { externalId: 'SHOP-42', connectionId: 'dest-a', platformType: 'shopify', entityType: 'Order' },
+      ]);
+    };
+    const orderWithLocker = (id: string) =>
+      ({ ...createOrder(), pickupPoint: { id } }) as ReturnType<typeof createOrder>;
+    const storedFor = (order: ReturnType<typeof createOrder>, extra: object = {}) =>
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: false,
+        syncStatus: [
+          {
+            destinationConnectionId: 'dest-a',
+            status: 'synced',
+            deliveryFingerprint: computeDeliveryFingerprint({
+              shipping: order.shipping,
+              pickupPoint: order.pickupPoint,
+            }),
+            ...extra,
+          },
+        ],
+      } as never);
+
+    it('should relay a changed pickup point once and report the new fingerprint', async () => {
+      const adapter = makeDeliveryAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      storedFor(orderWithLocker('WAW14A'));
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(adapter.updateOrderDelivery).toHaveBeenCalledTimes(1);
+      expect(adapter.updateOrderDelivery).toHaveBeenCalledWith({
+        externalOrderId: 'SHOP-42',
+        order: expect.objectContaining({ pickupPoint: { id: 'KRK01M' } }),
+      });
+      expect(results[0]).toMatchObject({
+        status: 'success',
+        deliveryFingerprint: computeDeliveryFingerprint({ pickupPoint: { id: 'KRK01M' }, shipping: createOrder().shipping }),
+        deliveryUpdate: { outcome: 'updated' },
+      });
+    });
+
+    it('should carry a caveat the destination reports on an update into the report', async () => {
+      const adapter = makeDeliveryAdapter(
+        jest.fn().mockResolvedValue({ outcome: 'updated', detail: 'lost the VAT line' })
+      );
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      storedFor(orderWithLocker('WAW14A'));
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({
+        deliveryUpdate: { outcome: 'updated', detail: 'lost the VAT line' },
+      });
+    });
+
+    it('should not relay the same delivery point twice', async () => {
+      const adapter = makeDeliveryAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      storedFor(orderWithLocker('KRK01M'));
+
+      await service.syncOrder({ order: orderWithLocker('KRK01M'), sourceConnectionId: 'source-1' });
+
+      expect(adapter.updateOrderDelivery).not.toHaveBeenCalled();
+    });
+
+    it('should record a baseline and relay nothing when no fingerprint was ever stored', async () => {
+      const adapter = makeDeliveryAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: false,
+        syncStatus: [{ destinationConnectionId: 'dest-a', status: 'synced' }],
+      } as never);
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(adapter.updateOrderDelivery).not.toHaveBeenCalled();
+      expect(results[0]).toMatchObject({ deliveryFingerprint: expect.any(String) });
+    });
+
+    it('should store the fingerprint of a freshly created order without relaying', async () => {
+      const adapter = makeDeliveryAdapter();
+      (adapter.createOrder as jest.Mock).mockResolvedValue({ orderId: 'SHOP-NEW' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(adapter.updateOrderDelivery).not.toHaveBeenCalled();
+      expect(results[0]).toMatchObject({ created: true, deliveryFingerprint: expect.any(String) });
+    });
+
+    it('should report a destination without the capability as unsupported and not fail it', async () => {
+      const adapter = makeAdapter({ orderId: 'should-not-be-used' });
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      storedFor(orderWithLocker('WAW14A'));
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({
+        status: 'success',
+        deliveryUpdate: { outcome: 'unsupported' },
+      });
+    });
+
+    it('should record a refusal with its reason and the new fingerprint so it is not retried', async () => {
+      const adapter = makeDeliveryAdapter(
+        jest.fn().mockResolvedValue({ outcome: 'refused', reason: 'fulfilled', detail: 'already fulfilled' })
+      );
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      storedFor(orderWithLocker('WAW14A'));
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({
+        status: 'success',
+        deliveryUpdate: { outcome: 'refused', reason: 'fulfilled', detail: 'already fulfilled' },
+      });
+      expect((results[0] as { deliveryFingerprint: string }).deliveryFingerprint).toBe(
+        computeDeliveryFingerprint({ pickupPoint: { id: 'KRK01M' }, shipping: createOrder().shipping })
+      );
+    });
+
+    it('should keep the old fingerprint when the update throws so the next run retries', async () => {
+      const adapter = makeDeliveryAdapter(jest.fn().mockRejectedValue(new Error('shop down')));
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      mapExisting();
+      const previous = orderWithLocker('WAW14A');
+      storedFor(previous);
+
+      const results = await service.syncOrder({
+        order: orderWithLocker('KRK01M'),
+        sourceConnectionId: 'source-1',
+      });
+
+      expect(results[0]).toMatchObject({
+        status: 'success',
+        deliveryUpdate: { outcome: 'failed', detail: 'shop down' },
+        deliveryFingerprint: computeDeliveryFingerprint({
+          shipping: previous.shipping,
+          pickupPoint: previous.pickupPoint,
+        }),
+      });
     });
   });
 });

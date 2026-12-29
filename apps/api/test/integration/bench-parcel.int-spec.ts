@@ -32,7 +32,7 @@ import { OMS_PLATFORM_TYPE } from '@openlinker/oms';
 
 import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
 import type { IntegrationTestHarness } from './setup';
-import { loginAsPacker } from './helpers/test-auth.helper';
+import { loginAsAdmin, loginAsPacker } from './helpers/test-auth.helper';
 import { createTestConnection } from './helpers/test-connection.helper';
 
 /** See `bench-work.int-spec.ts` — the repository port is off the barrel. */
@@ -45,6 +45,10 @@ interface ParcelBody {
   version: number;
   parcelIndex: number;
   parcelTotal: number;
+  totalAmount: number | null;
+  currency: string | null;
+  carrierName: string | null;
+  dispatchByAt: string | null;
   refusal: string | null;
   closedAt: string | null;
   packedByUserId: string | null;
@@ -73,7 +77,10 @@ describe('Bench parcel (#2418)', () => {
    * registry resolves the default — because a bench that compared that column
    * would find nothing on any real install.
    */
-  async function seedParcel(totalQuantity = 2): Promise<FulfillmentWork> {
+  async function seedParcel(
+    totalQuantity = 2,
+    config: Record<string, unknown> = {}
+  ): Promise<FulfillmentWork> {
     const dataSource = harness.getDataSource();
     const oms = await createTestConnection(dataSource, {
       platformType: OMS_PLATFORM_TYPE,
@@ -82,7 +89,7 @@ describe('Bench parcel (#2418)', () => {
       adapterKey: null as unknown as undefined,
       credentialsRef: '',
       enabledCapabilities: ['FulfillmentExecutor'],
-      config: {},
+      config,
     });
 
     const works = harness.getApp().get<WorkFactoryView>(FULFILLMENT_WORK_REPOSITORY_TOKEN);
@@ -123,7 +130,58 @@ describe('Bench parcel (#2418)', () => {
     expect(body.lines[0].verifiedQuantity).toBe(0);
   });
 
-  it('carries no buyer address, email, phone or total — the reason /orders is closed', async () => {
+  it('carries the packing policy after an admin saves it, and only the allowed keys (#4394)', async () => {
+    const http = harness.getHttp();
+    const dataSource = harness.getDataSource();
+    const work = await seedParcel(2);
+    const adminToken = await loginAsAdmin(http, dataSource);
+
+    await http
+      .patch(`/v1/connections/${work.assignedConnectionId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        config: {
+          autoDispatch: { enabled: true, parcelTemplate: 'small', defaultWeightGrams: 400 },
+          packPolicy: { doneCheck: 'none', afterDone: 'nextFree', shelf: 'report' },
+        },
+      })
+      .expect(200);
+
+    const packerToken = await loginAsPacker(http, dataSource);
+    const res = await http
+      .get(`/v1/bench/work/${work.id}/parcel`)
+      .set('Authorization', `Bearer ${packerToken}`)
+      .expect(200);
+
+    expect(res.body.packingPolicy).toEqual({
+      doneCheck: 'none',
+      afterDone: 'nextFree',
+      shelf: 'report',
+      labelAtAcceptance: true,
+    });
+    // The size and weight the admin saved stay on the connection.
+    expect(JSON.stringify(res.body)).not.toContain('defaultWeightGrams');
+  });
+
+  it('answers the defaults when the connection carries no packPolicy (#4394)', async () => {
+    const http = harness.getHttp();
+    const work = await seedParcel(2);
+    const token = await loginAsPacker(http, harness.getDataSource());
+
+    const res = await http
+      .get(`/v1/bench/work/${work.id}/parcel`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(res.body.packingPolicy).toEqual({
+      doneCheck: 'printed',
+      afterDone: 'stay',
+      shelf: 'hold',
+      labelAtAcceptance: false,
+    });
+  });
+
+  it('carries no buyer address, email or phone — the reason /orders is closed (#2413, narrowed by #3409)', async () => {
     const http = harness.getHttp();
     const work = await seedParcel();
     const token = await loginAsPacker(http, harness.getDataSource());
@@ -135,6 +193,11 @@ describe('Bench parcel (#2418)', () => {
 
     // Asserted over the SERIALISED body rather than field by field: a nested
     // field added anywhere under this projection would escape a per-key check.
+    //
+    // `totalAmount` is DELIBERATELY no longer in this list — #3409 (epic
+    // #3401) reverses that one exclusion by explicit product decision. The
+    // address/email/phone exclusion is unchanged; see the positive assertion
+    // below for the reversed field.
     const serialised = JSON.stringify(res.body);
     for (const forbidden of [
       'shippingAddress',
@@ -143,11 +206,31 @@ describe('Bench parcel (#2418)', () => {
       'postcode',
       'customerEmail',
       'phone',
-      'totalAmount',
       'orderSnapshot',
     ]) {
       expect(serialised).not.toContain(forbidden);
     }
+  });
+
+  it('carries the order total, currency, carrier and dispatch deadline (#3409)', async () => {
+    const http = harness.getHttp();
+    const work = await seedParcel();
+    const token = await loginAsPacker(http, harness.getDataSource());
+
+    const res = await http
+      .get(`/v1/bench/work/${work.id}/parcel`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const body = res.body as ParcelBody;
+    // The seed order carries no total/currency/carrier/deadline, so the
+    // reversed fields must be present on the wire (not omitted) and null —
+    // proving the projection carries them at all, rather than merely not
+    // crashing.
+    expect(body).toHaveProperty('totalAmount', null);
+    expect(body).toHaveProperty('currency', null);
+    expect(body).toHaveProperty('carrierName', null);
+    expect(body).toHaveProperty('dispatchByAt', null);
   });
 
   it('shuts the box on the LAST verification, with nothing pressed (D18)', async () => {

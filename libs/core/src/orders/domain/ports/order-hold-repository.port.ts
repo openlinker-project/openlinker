@@ -117,13 +117,20 @@ export interface OrderHoldRepositoryPort {
    * N days"), and the reason `placedAt` exists while `phaseEnteredAt`
    * deliberately does not (adjudicated: a phase fed by `now` is uninvalidatable).
    *
-   * **Bounded by `limit`, with no cursor, and that costs something a caller must
-   * know.** With more than `limit` holds past the threshold, every call returns
-   * the same head page and the tail is never reached. That is safe only if the
-   * caller's action REMOVES the row from this predicate — releasing the hold, or
-   * stamping something that excludes it. A caller that merely *notifies* starves
-   * and needs a cursor added here first.
+   * **Bounded by `limit`, and a notify-only caller must page.** With more than
+   * `limit` holds past the threshold, a call without `offset` returns the same
+   * head page and the tail is never reached. A caller whose action REMOVES the
+   * row from this predicate (releasing the hold) may ignore `offset`; one that
+   * merely *notifies* (#4413, the T3 sweep) scans with a rolling `offset`.
+   * Ordered `placedAt, id`, so the window is stable between calls.
+   *
+   * `sourceConnectionId` narrows to the orders of one connection (a join to
+   * `order_records`), so N connections do not each read the same rows.
    */
-  listOpenPlacedBefore(before: Date, limit: number): Promise<OrderHold[]>;
+  listOpenPlacedBefore(
+    before: Date,
+    limit: number,
+    options?: { readonly offset?: number; readonly sourceConnectionId?: string }
+  ): Promise<OrderHold[]>;
 
 }

@@ -20,6 +20,8 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsEmail,
   IsIn,
   IsNotEmpty,
   IsObject,
@@ -111,6 +113,52 @@ export class AllegroSafetyInformationDto {
   attachments?: AllegroSafetyAttachmentDto[];
 }
 
+/** Street address half of {@link AllegroSenderContactDto}. */
+export class AllegroSenderAddressDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  street!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  buildingNumber!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  city!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  postCode!: string;
+  @IsString()
+  @Matches(/^[A-Z]{2}$/, { message: 'countryCode must be a two-letter ISO code' })
+  countryCode!: string;
+}
+
+/** Who an Allegro Delivery shipment ships from; Allegro requires it on every create. */
+export class AllegroSenderContactDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  company?: string;
+  @IsEmail()
+  @MaxLength(200)
+  email!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  phone!: string;
+  @ValidateNested()
+  @Type(() => AllegroSenderAddressDto)
+  @IsObject()
+  address!: AllegroSenderAddressDto;
+}
+
 export class AllegroSellerDefaultsDto {
   @ValidateNested()
   @Type(() => AllegroSellerLocationDto)
@@ -139,6 +187,13 @@ export class AllegroSellerDefaultsDto {
 export class AllegroConnectionConfigDto {
   @IsIn(AllegroEnvironmentValues as readonly string[])
   environment!: (typeof AllegroEnvironmentValues)[number];
+
+  // #4624 E2: opt in to refunding the buyer from OpenLinker through Allegro.
+  // Off by default: an operator who refunds in the Allegro panel and confirms
+  // in OpenLinker would otherwise refund twice.
+  @IsOptional()
+  @IsBoolean()
+  refundsEnabled?: boolean;
   @IsUrl({ require_tld: false })
   @IsOptional()
   @IsString()
@@ -158,4 +213,11 @@ export class AllegroConnectionConfigDto {
   @IsString()
   @IsNotEmpty()
   sellerId?: string;
+
+  // Sender for Allegro Delivery shipments. Optional so connections that never
+  // generate labels keep validating; a label without it is refused pre-call.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AllegroSenderContactDto)
+  senderAddress?: AllegroSenderContactDto;
 }

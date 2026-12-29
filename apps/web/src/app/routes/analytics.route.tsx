@@ -1,27 +1,15 @@
-import { Navigate, type RouteObject } from 'react-router-dom';
+import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 /**
- * Post-login landing page. Analytics owns `/` since #2740.
+ * The sales analytics report. It owned `/` from #2740 until the Start page
+ * took the index (#4553); `/analytics` renders it again instead of redirecting.
  */
-export const analyticsIndexRoute: RouteObject = {
-  index: true,
-  handle: { crumb: { group: 'Operations', title: 'Analytics' } } satisfies RouteCrumbHandle,
+export const analyticsRoute: RouteObject = {
+  path: 'analytics',
+  handle: { crumb: { group: 'analytics', page: 'analytics' } } satisfies RouteCrumbHandle,
   lazy: async () => {
     const { AnalyticsPage } = await import('../../pages/analytics/analytics-page');
     return { Component: AnalyticsPage };
   },
-};
-
-/**
- * Legacy `/analytics` URL kept reachable for existing bookmarks and links, as
- * a `<Navigate replace>` shim rather than a second route rendering the same
- * page (the `prompt-templates-legacy-redirects` precedent). Rendering the page
- * twice under two paths would leave the sidebar with no active item on
- * `/analytics` — the "Analytics" nav entry matches `/` with `end: true` — and
- * would duplicate the crumb source for one page.
- */
-export const analyticsLegacyRedirectRoute: RouteObject = {
-  path: 'analytics',
-  element: <Navigate to="/" replace />,
 };

@@ -13,7 +13,6 @@
  * `admin,operator,viewer`). Behaviourally identical for every role today.
  */
 import {
-  BadRequestException,
   Controller,
   Get,
   Post,
@@ -32,6 +31,7 @@ import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagg
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { RotateWebhookSecretResponseDto } from './dto/rotate-webhook-secret-response.dto';
 import { InstallWebhooksResponseDto } from './dto/install-webhooks-response.dto';
 import { SetWebhookSecretDto } from './dto/set-webhook-secret.dto';
@@ -51,25 +51,34 @@ import {
   RATE_LIMIT_STATUS_SERVICE_TOKEN,
 } from '../application/interfaces/rate-limit-status.service.interface';
 import { CreateConnectionDto } from './dto/create-connection.dto';
+import { OrderSyncStartDto, toOrderSyncStart } from './dto/order-sync-start.dto';
+import {
+  OrderImportDto,
+  OrderImportResponseDto,
+  OrderSyncRestartResponseDto,
+} from './dto/order-import.dto';
+import type { OrderSyncStart } from '@openlinker/core/sync';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
 import { UpdateConnectionCredentialsDto } from './dto/update-connection-credentials.dto';
 import { ConnectionFiltersDto } from './dto/connection-filters.dto';
 import { ConnectionResponseDto } from './dto/connection-response.dto';
 import { ConnectionDiagnosticsResponseDto } from './dto/connection-diagnostics-response.dto';
+import { ConnectionJobHistoryQueryDto } from './dto/connection-job-history-query.dto';
+import { ConnectionJobHistoryResponseDto } from './dto/connection-job-history-response.dto';
 import { ConnectionTestResultDto } from './dto/connection-test-result.dto';
 import { ConnectionService } from '../application/services/connection.service';
+import type { ConnectionUpdateInput } from '../application/interfaces/connection.service.types';
 import type {
   Connection,
-  ConnectionUpdate,
   ConnectionFilters,
   ConnectionRateLimit,
 } from '@openlinker/core/identifier-mapping';
-import { SyncJobRepositoryPort } from '@openlinker/core/sync';
-import { SYNC_JOB_REPOSITORY_TOKEN } from '@openlinker/core/sync';
 import {
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
   resolveVariantGroupingModel,
+  resolveRequiresCredentials,
+  resolveArchivable,
 } from '@openlinker/core/integrations';
 import type { VariantGroupingModel } from '@openlinker/core/integrations';
 import {
@@ -77,6 +86,10 @@ import {
   type IDemoModeService,
 } from '../../auth/demo-mode.service.interface';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import {
+  IConnectionDiagnosticsService,
+  CONNECTION_DIAGNOSTICS_SERVICE_TOKEN,
+} from '../application/interfaces/connection-diagnostics.service.interface';
 
 @ApiBearerAuth()
 @ApiTags('connections')
@@ -86,8 +99,6 @@ export class ConnectionController {
 
   constructor(
     private readonly connectionService: ConnectionService,
-    @Inject(SYNC_JOB_REPOSITORY_TOKEN)
-    private readonly syncJobRepository: SyncJobRepositoryPort,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrationsService: IIntegrationsService,
     @Inject(WEBHOOK_SECRET_SERVICE_TOKEN)
@@ -97,16 +108,24 @@ export class ConnectionController {
     @Inject(RATE_LIMIT_STATUS_SERVICE_TOKEN)
     private readonly rateLimitStatusService: IRateLimitStatusService,
     @Inject(DEMO_MODE_SERVICE_TOKEN)
-    private readonly demoModeService: IDemoModeService
+    private readonly demoModeService: IDemoModeService,
+    @Inject(CONNECTION_DIAGNOSTICS_SERVICE_TOKEN)
+    private readonly connectionDiagnosticsService: IConnectionDiagnosticsService
   ) {}
 
   private async toResponse(
     connection: Connection,
-    user?: AuthenticatedUser
+    user?: AuthenticatedUser,
+    warnings?: string[]
   ): Promise<ConnectionResponseDto> {
     let supported: string[] = [];
     let variantGrouping: VariantGroupingModel = resolveVariantGroupingModel(undefined);
     let defaultRateLimit: ConnectionRateLimit | null = null;
+    // Unknown adapter: assume credentials are needed, the safe default of
+    // resolveRequiresCredentials itself.
+    let requiresCredentials = true;
+    let archivable = true;
+    let publicConfigKeys: readonly string[] = [];
     try {
       const metadata = await this.integrationsService.resolveAdapterMetadata({
         platformType: connection.platformType,
@@ -115,6 +134,9 @@ export class ConnectionController {
       supported = metadata.supportedCapabilities;
       variantGrouping = resolveVariantGroupingModel(metadata);
       defaultRateLimit = metadata.defaultRateLimit ?? null;
+      requiresCredentials = resolveRequiresCredentials(metadata);
+      archivable = resolveArchivable(metadata);
+      publicConfigKeys = metadata.publicConfigKeys ?? [];
     } catch (error) {
       // Unknown adapter (e.g., legacy row with unmapped platformType). Leave
       // supportedCapabilities empty (and variantGrouping/defaultRateLimit at
@@ -132,7 +154,11 @@ export class ConnectionController {
       variantGrouping,
       defaultRateLimit,
       user?.role,
-      this.demoModeService.isDemoModeEnabled()
+      this.demoModeService.isDemoModeEnabled(),
+      requiresCredentials,
+      archivable,
+      warnings,
+      publicConfigKeys
     );
   }
 
@@ -151,8 +177,14 @@ export class ConnectionController {
     @Body() dto: CreateConnectionDto,
     @CurrentUser() user: AuthenticatedUser
   ): Promise<ConnectionResponseDto> {
-    const connection = await this.connectionService.create(dto);
-    return this.toResponse(connection, user);
+    const { orderSyncStart, ...rest } = dto;
+    const start = toOrderSyncStart(orderSyncStart);
+    const connection = await this.connectionService.create({
+      ...rest,
+      ...(start ? { orderSyncStart: start } : {}),
+    });
+    const warnings = await this.connectionService.findSharedRateLimitBucketWarnings(connection);
+    return this.toResponse(connection, user, warnings);
   }
 
   @Roles('admin', 'operator', 'viewer')
@@ -207,17 +239,26 @@ export class ConnectionController {
     @Body() dto: UpdateConnectionDto,
     @CurrentUser() user: AuthenticatedUser
   ): Promise<ConnectionResponseDto> {
-    const patch: ConnectionUpdate = {
+    const orderSyncStart = toOrderSyncStart(dto.orderSyncStart);
+    const patch: ConnectionUpdateInput = {
+      ...(orderSyncStart ? { orderSyncStart } : {}),
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.status !== undefined && { status: dto.status }),
       ...(dto.config !== undefined && { config: dto.config }),
+      ...(dto.configPatch !== undefined && { configPatch: dto.configPatch }),
       ...(dto.adapterKey !== undefined && { adapterKey: dto.adapterKey }),
       ...(dto.enabledCapabilities !== undefined && {
         enabledCapabilities: dto.enabledCapabilities,
       }),
     };
-    const connection = await this.connectionService.update(id, patch);
-    return this.toResponse(connection, user);
+    const { connection, removedQueuedJobs } = await this.connectionService.updateWithEffects(
+      id,
+      patch
+    );
+    const warnings = await this.connectionService.findSharedRateLimitBucketWarnings(connection);
+    const response = await this.toResponse(connection, user, warnings);
+    response.removedQueuedJobs = removedQueuedJobs;
+    return response;
   }
 
   @Roles('admin', 'operator', 'viewer')
@@ -231,9 +272,37 @@ export class ConnectionController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Connection not found' })
   async getDiagnostics(@Param('id') id: string): Promise<ConnectionDiagnosticsResponseDto> {
-    const connection = await this.connectionService.get(id);
-    const recentJobs = await this.syncJobRepository.findRecentByConnectionId(id, 10);
-    return ConnectionDiagnosticsResponseDto.fromDomain(connection, recentJobs);
+    // Thin by design: the three-source fan-out and its per-source degradation
+    // policy live in ConnectionDiagnosticsService (#3179), alongside the other
+    // composed connection reads.
+    const reads = await this.connectionDiagnosticsService.getDiagnostics(id);
+    return ConnectionDiagnosticsResponseDto.fromDomain(
+      reads.connection,
+      reads.recentJobs,
+      reads.recentFiscalRegistrations,
+      reads.recentInvoices,
+      reads.unreadableSources,
+      reads.latestSuccessByJobType
+    );
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get(':id/diagnostics/job-history')
+  @ApiOperation({ summary: "One page of the connection's job history over the last 7 days" })
+  @ApiResponse({ status: 200, type: ConnectionJobHistoryResponseDto })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  async getJobHistory(
+    @Param('id') id: string,
+    @Query() query: ConnectionJobHistoryQueryDto
+  ): Promise<ConnectionJobHistoryResponseDto> {
+    const history = await this.connectionDiagnosticsService.getJobHistory(id, {
+      result: query.result ?? 'all',
+      jobType: query.jobType,
+      limit: query.limit ?? 10,
+      offset: query.offset ?? 0,
+    });
+    return ConnectionJobHistoryResponseDto.fromDomain(history);
   }
 
   @Roles('admin')
@@ -255,8 +324,14 @@ export class ConnectionController {
   @Roles('admin')
   @Put(':id/credentials')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Rotate the credentials stored for this connection' })
-  @ApiResponse({ status: 204, description: 'Credentials rotated' })
+  @ApiOperation({
+    summary: 'Rotate the credentials stored for this connection',
+    description:
+      'Merges the payload onto the stored credentials. A connection flagged `needs_reauth` ' +
+      'is set back to `active`; a `disabled` connection stays disabled. The new credentials ' +
+      'are not tested here: a wrong one fails the next sync job, which flags the connection again.',
+  })
+  @ApiResponse({ status: 204, description: 'Credentials rotated; `needs_reauth` cleared' })
   @ApiResponse({
     status: 400,
     description:
@@ -329,7 +404,12 @@ export class ConnectionController {
       // secret for platforms that mint one themselves (inFakt) - every other
       // connection's secret is server-rotated only. Map to 400, not 500.
       if (error instanceof CallerSuppliedWebhookSecretNotSupportedException) {
-        throw new BadRequestException(error.message);
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'WEBHOOK_SECRET_NOT_CALLER_SUPPLIED',
+          error.message,
+          { platformType: error.platformType }
+        );
       }
       throw error;
     }
@@ -406,6 +486,64 @@ export class ConnectionController {
     return InstallWebhooksResponseDto.fromDomain(result);
   }
 
+  /**
+   * Restart the order sync from a new start (#4228): only new orders, orders
+   * since a date, or the whole history. Replaces the old cursor; see
+   * `ConnectionService.restartOrderSync`.
+   */
+  @Roles('admin')
+  @Post(':id/order-sync/restart')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restart the order sync from a new start (#4228)' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'applied: true when the next poll starts from the new start; applied: false with reason ' +
+      '"already-following-feed" when "now" was asked of a feed that already imports new orders',
+    type: OrderSyncRestartResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Mode not supported by the adapter, or invalid date' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'ORDER_SYNC_BUSY: an order poll is running; retry shortly',
+  })
+  async restartOrderSync(
+    @Param('id') id: string,
+    @Body() dto: OrderSyncStartDto
+  ): Promise<OrderSyncRestartResponseDto> {
+    return this.connectionService.restartOrderSync(id, toOrderSyncStart(dto) as OrderSyncStart);
+  }
+
+  /**
+   * Import the orders of a chosen range (#4228): enqueues the first page of an
+   * import chain the worker walks. See `ConnectionService.startOrderImport`.
+   */
+  @Roles('admin')
+  @Post(':id/order-import')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Import orders for a chosen date range (#4228)' })
+  @ApiResponse({ status: 202, description: 'The import was queued', type: OrderImportResponseDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid range, the connection does not import orders, or the adapter cannot import by date or order',
+  })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({ status: 409, description: 'The connection is not active' })
+  async startOrderImport(
+    @Param('id') id: string,
+    @Body() dto: OrderImportDto
+  ): Promise<OrderImportResponseDto> {
+    return this.connectionService.startOrderImport(id, {
+      ...(dto.from !== undefined ? { from: dto.from } : {}),
+      ...(dto.to !== undefined ? { to: dto.to } : {}),
+      direction: dto.direction,
+    });
+  }
+
   @Roles('admin')
   @Patch(':id/disable')
   @ApiOperation({ summary: 'Disable a connection' })
@@ -421,6 +559,56 @@ export class ConnectionController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<ConnectionResponseDto> {
     const connection = await this.connectionService.disable(id);
+    return this.toResponse(connection, user);
+  }
+
+  @Roles('admin')
+  @Patch(':id/archive')
+  @ApiOperation({
+    summary: 'Archive (soft delete) a disabled connection',
+    description:
+      'Hides the connection from every list and picker and removes its stored credential. Mappings and history are kept, and history still shows the connection name. Only a disabled connection can be archived. Idempotent on an archived connection (#3657).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Connection archived',
+    type: ConnectionResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Connection is not disabled, its adapter cannot be archived, or another connection still uses it as its catalog (reason "master-catalog-referenced", with the referrers listed)',
+  })
+  async archive(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ConnectionResponseDto> {
+    const connection = await this.connectionService.archive(id);
+    return this.toResponse(connection, user);
+  }
+
+  @Roles('admin')
+  @Patch(':id/restore')
+  @ApiOperation({
+    summary: 'Restore an archived connection',
+    description:
+      'Returns an archived connection to disabled. Its credential is not restored: re-enter it with PUT /connections/:id/credentials (or the platform re-auth flow) before enabling (#3657).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Connection restored to disabled',
+    type: ConnectionResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({ status: 409, description: 'Connection is not archived' })
+  async restore(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ConnectionResponseDto> {
+    const connection = await this.connectionService.restore(id);
     return this.toResponse(connection, user);
   }
 }

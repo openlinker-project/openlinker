@@ -90,6 +90,14 @@ export class AutomationRunOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   blockedByRuleIds!: string[] | null;
 
+  /**
+   * `{ ruleId: ruleName }` for the colliding rules, frozen at write time (#4418)
+   * so a deleted rule is still named. `null` on every other run and on blocked
+   * runs written before the column existed.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  blockedByRuleNames!: Record<string, string> | null;
+
   @Column({ type: 'timestamptz' })
   firedAt!: Date;
 

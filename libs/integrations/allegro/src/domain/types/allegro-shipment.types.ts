@@ -102,6 +102,51 @@ export interface AllegroCancelShipmentCommandRequest {
   input: { shipmentId: string };
 }
 
+/**
+ * Courier pickup wire types (#831). Field names verified against Allegro's
+ * OpenAPI (`PickupProposalsRequestDto`, `PickupProposalsResponseDto`,
+ * `PickupCreateCommandDto`, `PickupTimeDto`, `CreatePickupCommandStatusDto`);
+ * not yet probed on the sandbox.
+ */
+export interface AllegroPickupTime {
+  /** `yyyy-MM-dd` */
+  date: string;
+  minTime?: string;
+  maxTime?: string;
+}
+
+/** Body of `POST /shipment-management/pickup-proposals` (1..100 shipment ids). */
+export interface AllegroPickupProposalsRequest {
+  shipmentIds: readonly string[];
+  readyDate?: string;
+  address: AllegroShipmentParty;
+}
+
+/** One element of the `pickup-proposals` response array. */
+export interface AllegroPickupProposalsResponseItem {
+  proposals?: readonly { shipmentId?: string; pickupTimes?: readonly AllegroPickupTime[] }[];
+}
+
+export interface AllegroCreatePickupCommandRequest {
+  commandId: string;
+  input: {
+    shipmentIds: readonly string[];
+    pickupTime: AllegroPickupTime;
+    address: AllegroShipmentParty;
+  };
+}
+
+/** Response of `GET /shipment-management/pickups/create-commands/{commandId}`. */
+export interface AllegroPickupCommandResult {
+  commandId: string;
+  status: AllegroShipmentCommandStatus;
+  errors?: readonly AllegroShipmentCommandError[];
+  /** Present on SUCCESS: Allegro's internal pickup id. */
+  pickupId?: string;
+  /** Present on SUCCESS: the courier company's own pickup number. */
+  carrierPickupId?: string;
+}
+
 export interface AllegroShipmentTransportingInfo {
   carrierId?: string;
   carrierWaybill?: string;

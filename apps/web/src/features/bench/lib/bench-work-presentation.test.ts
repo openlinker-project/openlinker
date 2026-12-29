@@ -9,10 +9,13 @@ import {
   expediteActionFor,
   groupBenchWork,
   matchesBenchSearch,
+  matchesInternalOrderId,
   normaliseReference,
   sectionOf,
 } from './bench-work-presentation';
-import { benchWorkCopy } from './bench-work.copy';
+import { getMessages } from '../../../shared/i18n';
+
+const benchWorkCopy = getMessages('bench').work;
 
 function work(over: Partial<BenchWork> = {}): BenchWork {
   return {
@@ -25,12 +28,18 @@ function work(over: Partial<BenchWork> = {}): BenchWork {
     parcelIndex: 1,
     parcelTotal: 1,
     lineCount: 2,
+    items: [],
     unitsToVerify: 3,
     state: 'packable',
     holdReason: null,
     holdPlacedAt: null,
     expeditedAt: null,
     supportedActions: ['expedite'],
+    assignmentState: 'unassigned',
+    claimable: true,
+    completedAt: null,
+    hasBuyerNote: false,
+    buyerNoteAcknowledgedAt: null,
     ...over,
   };
 }
@@ -61,6 +70,23 @@ describe('sectionOf / groupBenchWork (#2416, story B4)', () => {
     const { toPack, doNotPack } = groupBenchWork(rows);
     expect(toPack.map((row) => row.workId)).toEqual(['a', 'c']);
     expect(doNotPack.map((row) => row.workId)).toEqual(['b']);
+  });
+
+  // Pack-bench completion. `BenchWorkService` deliberately keeps returning a
+  // completed row rather than filtering it out server-side, so the reading
+  // side has to drop it — and it must leave BOTH sections, never `doNotPack`,
+  // because a completed box did not become something to hold back, it left
+  // the bench entirely.
+  it('should drop a COMPLETED row from both sections, whatever its state', () => {
+    const rows = [
+      work({ workId: 'a' }),
+      work({ workId: 'b', completedAt: '2026-09-04T14:32:00Z' }),
+      work({ workId: 'c', state: 'held', completedAt: '2026-09-04T14:32:00Z' }),
+      work({ workId: 'd', state: 'held' }),
+    ];
+    const { toPack, doNotPack } = groupBenchWork(rows);
+    expect(toPack.map((row) => row.workId)).toEqual(['a']);
+    expect(doNotPack.map((row) => row.workId)).toEqual(['d']);
   });
 });
 
@@ -122,6 +148,31 @@ describe('matchesBenchSearch (#2416, D11)', () => {
 
   it('should not crash on a parcel with no buyer name', () => {
     expect(matchesBenchSearch(work({ buyerName: null }), 'nowak')).toBe(false);
+  });
+
+  it('should match a UUID source number typed with or without its dashes (#4340)', () => {
+    const row = work({ orderReference: 'b5acb490-eda4-11f1-9034-e125ebe17712' });
+    expect(matchesBenchSearch(row, 'b5acb490-eda4')).toBe(true);
+    expect(matchesBenchSearch(row, 'b5acb490eda4')).toBe(true);
+  });
+
+  it('should match the internal OpenLinker id, whole or in part (#4340)', () => {
+    const row = work({ orderId: 'ol_order_fce2df4d853f4499b955a6bb1a212bd1' });
+    expect(matchesBenchSearch(row, 'ol_order_fce2df4d')).toBe(true);
+    expect(matchesBenchSearch(row, 'fce2df4d')).toBe(true);
+    expect(matchesBenchSearch(row, 'fce2df4d-853f-4499')).toBe(true);
+  });
+});
+
+describe('matchesInternalOrderId (#4340)', () => {
+  it('should refuse a query that only names the shared prefix or is too short', () => {
+    expect(matchesInternalOrderId('ol_order_abc123', 'ol_order_')).toBe(false);
+    expect(matchesInternalOrderId('ol_order_abc123', 'ol')).toBe(false);
+    expect(matchesInternalOrderId('ol_order_abc123', 'ab')).toBe(false);
+  });
+
+  it('should match three characters or more of the id itself', () => {
+    expect(matchesInternalOrderId('ol_order_abc123', 'c12')).toBe(true);
   });
 });
 

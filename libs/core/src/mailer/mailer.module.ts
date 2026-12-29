@@ -9,10 +9,9 @@
  * store (`CoreIntegrationsModule`), not on this module's own table.
  *
  * The concrete `MailerPort` adapter (console/SMTP transport + nodemailer)
- * lives in `apps/api/src/auth/adapters/` — this module only owns settings
- * persistence + resolution, mirroring how `AiModule` owns AI provider
- * settings while the Vercel completion adapters live in
- * `libs/integrations/ai/`.
+ * is bound by `MailerTransportModule` (#3552), which both `apps/api` and
+ * `apps/worker` import - this module only owns settings persistence +
+ * resolution.
  *
  * @module libs/core/src/mailer
  */
@@ -20,7 +19,15 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule as CoreIntegrationsModule } from '@openlinker/core/integrations';
-import { MAILER_SETTINGS_REPOSITORY_TOKEN, MAILER_SETTINGS_SERVICE_TOKEN } from './mailer.tokens';
+import {
+  MAILBOX_REPOSITORY_TOKEN,
+  MAILBOX_SERVICE_TOKEN,
+  MAILER_SETTINGS_REPOSITORY_TOKEN,
+  MAILER_SETTINGS_SERVICE_TOKEN,
+} from './mailer.tokens';
+import { MailboxService } from './application/services/mailbox.service';
+import { MailboxOrmEntity } from './infrastructure/persistence/entities/mailbox.orm-entity';
+import { MailboxRepository } from './infrastructure/persistence/repositories/mailbox.repository';
 import { MailerSettingsService } from './application/services/mailer-settings.service';
 import { MailerSettingsOrmEntity } from './infrastructure/persistence/entities/mailer-settings.orm-entity';
 import { MailerSettingsRepository } from './infrastructure/persistence/repositories/mailer-settings.repository';
@@ -31,14 +38,23 @@ import { MailerSettingsRepository } from './infrastructure/persistence/repositor
     // For CREDENTIALS_SERVICE_TOKEN, consumed by MailerSettingsService to
     // store/resolve the SMTP password.
     CoreIntegrationsModule,
-    TypeOrmModule.forFeature([MailerSettingsOrmEntity]),
+    TypeOrmModule.forFeature([MailerSettingsOrmEntity, MailboxOrmEntity]),
   ],
   providers: [
     MailerSettingsRepository,
     { provide: MAILER_SETTINGS_REPOSITORY_TOKEN, useExisting: MailerSettingsRepository },
     MailerSettingsService,
     { provide: MAILER_SETTINGS_SERVICE_TOKEN, useExisting: MailerSettingsService },
+    MailboxRepository,
+    { provide: MAILBOX_REPOSITORY_TOKEN, useExisting: MailboxRepository },
+    MailboxService,
+    { provide: MAILBOX_SERVICE_TOKEN, useExisting: MailboxService },
   ],
-  exports: [MAILER_SETTINGS_REPOSITORY_TOKEN, MAILER_SETTINGS_SERVICE_TOKEN],
+  exports: [
+    MAILER_SETTINGS_REPOSITORY_TOKEN,
+    MAILER_SETTINGS_SERVICE_TOKEN,
+    MAILBOX_REPOSITORY_TOKEN,
+    MAILBOX_SERVICE_TOKEN,
+  ],
 })
 export class MailerModule {}

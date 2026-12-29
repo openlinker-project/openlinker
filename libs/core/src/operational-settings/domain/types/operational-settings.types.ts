@@ -32,6 +32,10 @@ export const OPERATIONAL_SETTING_KEYS = [
   'inventorySweepBudget',
   'sweepPageSize',
   'deletionAuditBudget',
+  'syncJobRetentionDays',
+  'syncJobDeadRetentionDays',
+  'inventoryMovementRetentionDays',
+  'stockStaleSyncThresholdHours',
 ] as const;
 
 export type OperationalSettingKey = (typeof OPERATIONAL_SETTING_KEYS)[number];
@@ -155,7 +159,123 @@ export const OPERATIONAL_SETTING_BOUNDS: Readonly<
     default: 100,
     envVar: 'OL_MASTER_PRODUCT_RECONCILE_PAGE_LIMIT',
   },
+  // #2946: `sync_jobs` retention. D16 gives ONE bound (30-365 days) rather
+  // than a soft-advisory/hard-refusal pair, so `recommendedMax` and
+  // `absoluteMax` are set to the SAME value - there is no "our judgement,
+  // exceedable on request" reading for this knob, only a hard floor and
+  // ceiling. `min: 30` is the floor from the same decision, not the generic
+  // `1` every other knob here uses.
+  syncJobRetentionDays: {
+    min: 30,
+    recommendedMax: 365,
+    recommendedReason:
+      'How long a completed sync job is kept for troubleshooting and for its idempotency-key protection against a replayed retry. Bounded 30-365 days (D16).',
+    absoluteMax: 365,
+    absoluteReason: 'The same 30-365 day bound this knob has no value above.',
+    default: 30,
+    envVar: 'OL_SYNC_JOB_RETENTION_DAYS',
+  },
+  syncJobDeadRetentionDays: {
+    min: 30,
+    recommendedMax: 365,
+    recommendedReason:
+      'How long a permanently-failed sync job is kept as evidence that work was lost. Kept longer than a succeeded job by default because a dead row is the only record an operator has of it. Bounded 30-365 days (D16).',
+    absoluteMax: 365,
+    absoluteReason: 'The same 30-365 day bound this knob has no value above.',
+    default: 90,
+    envVar: 'OL_SYNC_JOB_DEAD_RETENTION_DAYS',
+  },
+  // #3565: the stock movement ledger. Unlike the sync_jobs knobs this one keeps a
+  // genuine advisory band: 730 days is where the table starts costing real
+  // storage for a busy catalogue, 1825 (five years) is the most any bookkeeping
+  // reason justifies keeping it.
+  inventoryMovementRetentionDays: {
+    min: 30,
+    recommendedMax: 730,
+    recommendedReason:
+      'How long a stock movement is kept for the history view. A busy catalogue writes one row per stock change, so beyond about two years the table is mostly storage cost.',
+    absoluteMax: 1825,
+    absoluteReason:
+      'Five years is the longest any stock history is worth keeping here; a longer window is almost always a mistyped number.',
+    default: 365,
+    envVar: 'OL_INVENTORY_MOVEMENT_RETENTION_DAYS',
+  },
+  // #3621: how old a stock observation may get before the stock view calls it
+  // "Stale". The master's quantity is a mirror rewritten by every sync, so the
+  // age of the newest observation is the only honest statement of how far the
+  // number may have drifted. Advisory above 48 h: a view that tolerates two
+  // days of silence stops flagging a dead sync.
+  stockStaleSyncThresholdHours: {
+    min: 1,
+    recommendedMax: 48,
+    recommendedReason:
+      'How long a stock figure may go without a fresh read from the master before the stock view flags it as stale. Beyond two days the flag stops catching a sync that has quietly died.',
+    absoluteMax: 168,
+    absoluteReason:
+      'One week - past that the flag would never fire on a sync that stopped last weekend.',
+    default: 6,
+    envVar: 'OL_STOCK_STALE_SYNC_THRESHOLD_HOURS',
+  },
 };
+
+/**
+ * Buyer data retention vocabulary (#4289).
+ *
+ * Periods are whole DAYS and `0` is the explicit "never" sentinel, because
+ * `resolveOperationalSetting` never returns `null` and a missing value must stay
+ * distinguishable from "do not do this". The pure rules live here, beside the
+ * types they are the rules for, so the settings service, the per-connection
+ * validator in `ConnectionService` and the retention service read ONE bound.
+ */
+export const BUYER_DATA_ERASE_MODES = ['personal-data', 'whole-order'] as const;
+export type BuyerDataEraseMode = (typeof BUYER_DATA_ERASE_MODES)[number];
+
+export const BUYER_DATA_PERIOD_MIN_DAYS = 30;
+export const BUYER_DATA_PERIOD_MAX_DAYS = 3650;
+
+export const BUYER_DATA_RETENTION_DEFAULTS = {
+  enabled: false,
+  hideAfterDays: 0,
+  eraseAfterDays: 0,
+  mode: 'personal-data',
+} as const satisfies {
+  enabled: boolean;
+  hideAfterDays: number;
+  eraseAfterDays: number;
+  mode: BuyerDataEraseMode;
+};
+
+export function isBuyerDataEraseMode(value: unknown): value is BuyerDataEraseMode {
+  return typeof value === 'string' && (BUYER_DATA_ERASE_MODES as readonly string[]).includes(value);
+}
+
+/** `0` (never) or a whole number of days within the allowed range. */
+export function isValidBuyerDataPeriod(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    (value === 0 || (value >= BUYER_DATA_PERIOD_MIN_DAYS && value <= BUYER_DATA_PERIOD_MAX_DAYS))
+  );
+}
+
+/**
+ * Whether two periods may coexist: when both are active, personal data may not
+ * be erased BEFORE the order is hidden. `0` on either side means that rule is
+ * off, so there is nothing to order.
+ */
+export function isBuyerDataPeriodOrderValid(
+  hideAfterDays: number,
+  eraseAfterDays: number
+): boolean {
+  return hideAfterDays === 0 || eraseAfterDays === 0 || eraseAfterDays >= hideAfterDays;
+}
+
+export interface BuyerDataRetentionRule {
+  readonly enabled: boolean;
+  readonly hideAfterDays: number;
+  readonly eraseAfterDays: number;
+  readonly mode: BuyerDataEraseMode;
+}
 
 /** Hourly - the cadence `CORE_CAPABILITY_TASKS` ships for `master.product.reconcile`. */
 export const DELETION_AUDIT_CADENCE_DEFAULT = '0 * * * *';
@@ -230,7 +350,32 @@ export interface OperationalSettingsView {
   readonly inventorySweepBudget: ResolvedOperationalNumber;
   readonly sweepPageSize: ResolvedOperationalNumber;
   readonly deletionAuditBudget: ResolvedOperationalNumber;
+  /** Days a `succeeded` sync_jobs row is kept before the retention prune deletes it (#2946, D16). */
+  readonly syncJobRetentionDays: ResolvedOperationalNumber;
+  /** Days a `dead` sync_jobs row is kept — longer by default, since it is the evidence work was lost (#2946, D16). */
+  readonly syncJobDeadRetentionDays: ResolvedOperationalNumber;
+  /** Days an `inventory_movements` ledger row is kept before the retention prune deletes it (#3565). */
+  readonly inventoryMovementRetentionDays: ResolvedOperationalNumber;
+  /** Hours a stock observation may age before the stock view flags it stale (#3621). */
+  readonly stockStaleSyncThresholdHours: ResolvedOperationalNumber;
   readonly deletionAuditCadence: ResolvedOperationalSetting<string>;
+  /**
+   * Buyer data retention defaults (#4289). Master switch: nothing is hidden or
+   * erased until an operator turns it on. Row-or-default only - there is no env
+   * rung - so `source` is `setting` or `default` and the value is the same in
+   * every process (`workerMayDiffer` is always `false`).
+   */
+  readonly buyerDataRetentionEnabled: ResolvedOperationalSetting<boolean>;
+  /** Days after the order date an order is hidden from lists. `0` = never. */
+  readonly buyerDataHideAfterDays: ResolvedOperationalSetting<number>;
+  /** Days after the order date the buyer's personal data is erased. `0` = never. */
+  readonly buyerDataEraseAfterDays: ResolvedOperationalSetting<number>;
+  readonly buyerDataEraseMode: ResolvedOperationalSetting<BuyerDataEraseMode>;
+  /**
+   * Release center on/off (#4143). A separate boolean kind, not a numeric key:
+   * it has no bounds, so it takes none of the numeric machinery.
+   */
+  readonly releaseCenterEnabled: ResolvedOperationalSetting<boolean>;
   /**
    * How often each sweep runs (#2660 review).
    *
@@ -277,7 +422,17 @@ export interface OperationalSettingsInput {
   readonly inventorySweepBudget?: number | null;
   readonly sweepPageSize?: number | null;
   readonly deletionAuditBudget?: number | null;
+  readonly syncJobRetentionDays?: number | null;
+  readonly syncJobDeadRetentionDays?: number | null;
+  readonly inventoryMovementRetentionDays?: number | null;
+  readonly stockStaleSyncThresholdHours?: number | null;
   readonly deletionAuditCadence?: string | null;
+  readonly buyerDataRetentionEnabled?: boolean | null;
+  readonly buyerDataHideAfterDays?: number | null;
+  readonly buyerDataEraseAfterDays?: number | null;
+  readonly buyerDataEraseMode?: BuyerDataEraseMode | null;
+  /** `null` clears the stored value back to the env or default rung. */
+  readonly releaseCenterEnabled?: boolean | null;
   /**
    * Permission to exceed a RECOMMENDED ceiling on this request.
    *
@@ -303,22 +458,82 @@ export interface OperationalSettingsInput {
  * no explanation is the kind of message an operator works around rather than
  * understands.
  */
+/**
+ * Which rule a refused write broke (#3866): a code a client phrases in the
+ * operator's language, instead of the English sentence the error carries.
+ */
+export const OperationalSettingRuleValues = [
+  /** Not a number at all. */
+  'not-a-number',
+  /** Not an integer, or below `min`. */
+  'min',
+  /** Above `absoluteMax`. */
+  'absolute',
+  /** Above `recommendedMax` without `acknowledgeAboveRecommended`. */
+  'recommended',
+  /** The deletion-audit cadence is not a 5- or 6-field cron expression. */
+  'cadence-format',
+  /** The deletion-audit cadence does not parse. */
+  'cadence-invalid',
+  /** The deletion-audit cadence fires less than once every 7 days. */
+  'cadence-too-rare',
+  /** A buyer data period is not `0` or a whole number of days in the allowed range (#4289). */
+  'buyer-data-period',
+  /** The erase period is shorter than the hide period (#4289). */
+  'buyer-data-order',
+  /** The buyer data mode is not a known mode (#4289). */
+  'buyer-data-mode',
+] as const;
+
+export type OperationalSettingRule = (typeof OperationalSettingRuleValues)[number];
+
+/** A broken bound: the rule and the limit it names. */
+export interface OperationalSettingBoundBreach {
+  readonly rule: 'min' | 'absolute' | 'recommended';
+  readonly limit: number;
+  /** The English sentence, for the error message and logs. */
+  readonly message: string;
+}
+
+/** Which bound `value` breaks, or `null` when it is acceptable. */
+export function findOperationalSettingBoundBreach(
+  key: OperationalSettingKey,
+  value: number,
+  acknowledgeAboveRecommended = false
+): OperationalSettingBoundBreach | null {
+  const bound = OPERATIONAL_SETTING_BOUNDS[key];
+  if (!Number.isInteger(value) || value < bound.min) {
+    return {
+      rule: 'min',
+      limit: bound.min,
+      message: `${key} must be an integer of at least ${String(bound.min)}`,
+    };
+  }
+  if (value > bound.absoluteMax) {
+    return {
+      rule: 'absolute',
+      limit: bound.absoluteMax,
+      message: `${key} must not exceed ${String(bound.absoluteMax)}. ${bound.absoluteReason}`,
+    };
+  }
+  if (value > bound.recommendedMax && !acknowledgeAboveRecommended) {
+    return {
+      rule: 'recommended',
+      limit: bound.recommendedMax,
+      message: `${key} above the recommended maximum of ${String(bound.recommendedMax)} requires acknowledgeAboveRecommended: true. ${bound.recommendedReason}`,
+    };
+  }
+  return null;
+}
+
 export function checkOperationalSettingBound(
   key: OperationalSettingKey,
   value: number,
   acknowledgeAboveRecommended = false
 ): string | null {
-  const bound = OPERATIONAL_SETTING_BOUNDS[key];
-  if (!Number.isInteger(value) || value < bound.min) {
-    return `${key} must be an integer of at least ${String(bound.min)}`;
-  }
-  if (value > bound.absoluteMax) {
-    return `${key} must not exceed ${String(bound.absoluteMax)}. ${bound.absoluteReason}`;
-  }
-  if (value > bound.recommendedMax && !acknowledgeAboveRecommended) {
-    return `${key} above the recommended maximum of ${String(bound.recommendedMax)} requires acknowledgeAboveRecommended: true. ${bound.recommendedReason}`;
-  }
-  return null;
+  return (
+    findOperationalSettingBoundBreach(key, value, acknowledgeAboveRecommended)?.message ?? null
+  );
 }
 
 /**
@@ -414,4 +629,43 @@ export function resolveOperationalSetting(
  */
 export function exceedsAdapterPageSize(requested: number, adapterMax: number): boolean {
   return requested > adapterMax;
+}
+
+export const RELEASE_CENTER_ENABLED_ENV_VAR = 'OL_RELEASE_CENTER_ENABLED';
+
+/** On by default: an install that sets nothing keeps the release center. */
+export const RELEASE_CENTER_ENABLED_DEFAULT = true;
+
+/**
+ * Reads the env rung. Only the literal `true` / `false` (case-insensitive,
+ * trimmed) count; anything else falls through to the default, because a typo
+ * must not silently switch the feature off.
+ */
+export function readReleaseCenterEnabledEnv(raw: string | undefined): boolean | null {
+  if (raw === undefined) {
+    return null;
+  }
+  const normalised = raw.trim().toLowerCase();
+  if (normalised === 'true') {
+    return true;
+  }
+  if (normalised === 'false') {
+    return false;
+  }
+  return null;
+}
+
+/** `setting -> OL_RELEASE_CENTER_ENABLED -> default on`, reported with its rung. */
+export function resolveReleaseCenterEnabled(
+  stored: boolean | null,
+  env: string | undefined
+): ResolvedOperationalSetting<boolean> {
+  if (stored !== null) {
+    return { value: stored, source: 'setting', workerMayDiffer: false };
+  }
+  const fromEnv = readReleaseCenterEnabledEnv(env);
+  if (fromEnv !== null) {
+    return { value: fromEnv, source: 'env', workerMayDiffer: true };
+  }
+  return { value: RELEASE_CENTER_ENABLED_DEFAULT, source: 'default', workerMayDiffer: true };
 }

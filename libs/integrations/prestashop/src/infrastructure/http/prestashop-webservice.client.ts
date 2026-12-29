@@ -5,12 +5,22 @@
  * (Node 18+) for framework-agnostic HTTP requests. Handles authentication,
  * request building, response parsing, retries, and error handling.
  *
+ * **Retry asymmetry (guards duplicate rows, #3469).** `429` always retries —
+ * PrestaShop did not process the request. An ambiguous `5xx` or a network
+ * error retries only when the call is idempotent: `GET`/`PUT`/`DELETE`
+ * always are; `POST` (`createResource`) is non-idempotent by default and
+ * needs an explicit `PrestashopWriteOptions.idempotent: true` opt-in — no
+ * current caller sets it, since every `createResource` call site (customers,
+ * addresses, carts, `order_histories`, …) is a genuine create. `uploadImage`
+ * is unaffected — it has never used this retry loop (#1164).
+ *
  * @module libs/integrations/prestashop/src/infrastructure/http
  * @implements {IPrestashopWebserviceClient}
  */
 import type {
   IPrestashopWebserviceClient,
   PrestashopQueryFilters,
+  PrestashopResourceReadOptions,
   PrestashopWriteOptions,
   RetryConfig,
   PrestashopWebserviceClientOptions,
@@ -23,13 +33,27 @@ import {
   PrestashopAuthenticationException,
   PrestashopResourceNotFoundException,
   PrestashopApiException,
+  PrestashopAmbiguousWriteException,
+  PrestashopPermissionDeniedException,
 } from '@openlinker/integrations-prestashop';
+import type {
+  PrestashopResourcePermissions,
+  PrestashopWebserviceMethod,
+} from '../../domain/types/prestashop-webservice-permissions.types';
+import { PrestashopWebserviceMethodValues } from '../../domain/types/prestashop-webservice-permissions.types';
 import { PrestashopQueryBuilder } from './prestashop-query.builder';
 import { PrestashopResponseParser } from './prestashop-response.parser';
 import { parseRetryAfterSeconds } from './prestashop-retry-after.types';
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
-import { XMLBuilder } from 'fast-xml-parser';
-import type { FetchLike } from '@openlinker/shared/http';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
+import { XMLBuilder, XMLParser } from 'fast-xml-parser';
+import {
+  clearRequestNotSent,
+  isProvablyUnsentTransportError,
+  isRequestNotSentError,
+  markRequestNotSent,
+  type FetchLike,
+} from '@openlinker/shared/http';
 
 /**
  * Resources whose PrestaShop singular element name is not the plural minus a
@@ -50,6 +74,15 @@ const IRREGULAR_RESOURCE_SINGULARS: Readonly<Record<string, string>> = {
  */
 function singularizeResource(resource: string): string {
   return IRREGULAR_RESOURCE_SINGULARS[resource] ?? resource.slice(0, -1);
+}
+
+/**
+ * The numeric code PrestaShop puts in an error body, in either output format
+ * (`{"errors":[{"code":26,...}]}` or `<code><![CDATA[26]]></code>`).
+ */
+function readPrestashopErrorCode(body: string): number | undefined {
+  const match = /"code"\s*:\s*"?(\d+)/.exec(body) ?? /<code>\s*(?:<!\[CDATA\[)?\s*(\d+)/.exec(body);
+  return match === null ? undefined : Number(match[1]);
 }
 
 /**
@@ -131,15 +164,30 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     });
   }
 
-  async getResource<T = unknown>(resource: string, id: string | number): Promise<T> {
+  async getResource<T = unknown>(
+    resource: string,
+    id: string | number,
+    options?: PrestashopResourceReadOptions
+  ): Promise<T> {
     const path = PrestashopQueryBuilder.buildResourcePath(resource, id);
-    const url = `${this.baseUrl}${path}`;
+    const priceParams =
+      options?.priceFields && options.priceFields.length > 0
+        ? PrestashopQueryBuilder.buildPriceFieldParams(options.priceFields)
+        : [];
+    const url =
+      priceParams.length > 0
+        ? `${this.baseUrl}${path}?${priceParams.join('&')}`
+        : `${this.baseUrl}${path}`;
 
     this.logger.debug(`Fetching resource: ${resource}/${id}`);
 
-    const response = await this.requestWithRetry(url, {
-      method: 'GET',
-    });
+    const response = await this.requestWithRetry(
+      url,
+      {
+        method: 'GET',
+      },
+      true // GET is idempotent by HTTP semantics
+    );
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- prestashop webservice response is dynamically shaped; narrowed by the surrounding mapper / parser
     const configResponseFormat = this.config.responseFormat;
@@ -177,6 +225,43 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
   }
 
   /**
+   * What the key may use, from the webservice root `GET /api` (#4459): every
+   * resource the key is granted, with its method flags. Read as XML because
+   * PrestaShop 9.0.2 answers this route with a 500 in JSON.
+   */
+  async listPermittedResources(): Promise<PrestashopResourcePermissions> {
+    const response = await this.requestWithRetry(
+      `${this.baseUrl}/api/?output_format=XML`,
+      { method: 'GET', headers: { 'Output-Format': 'XML' } },
+      true
+    );
+    const parsed: unknown = new XMLParser({
+      ignoreAttributes: false,
+      attributeNamePrefix: '@_',
+      parseAttributeValue: false,
+    }).parse(response.body);
+    const api = (parsed as { prestashop?: { api?: Record<string, unknown> } }).prestashop?.api;
+    // An empty `<api>` parses to '' and is a key granted nothing; no `<api>` at
+    // all means the address did not answer as a PrestaShop webservice.
+    if (api === undefined || api === null) {
+      throw new PrestashopApiException(
+        `Unexpected response from the webservice root: ${this.baseUrl}/api/`
+      );
+    }
+    const permissions: PrestashopResourcePermissions = {};
+    if (typeof api !== 'object') return permissions;
+    for (const [resource, entry] of Object.entries(api)) {
+      if (resource.startsWith('@_') || entry === null || typeof entry !== 'object') continue;
+      const flags: Partial<Record<PrestashopWebserviceMethod, boolean>> = {};
+      for (const method of PrestashopWebserviceMethodValues) {
+        flags[method] = (entry as Record<string, unknown>)[`@_${method}`] === 'true';
+      }
+      permissions[resource] = flags;
+    }
+    return permissions;
+  }
+
+  /**
    * The page size collection reads use when the caller passes no explicit limit.
    */
   getPageSize(): number {
@@ -206,9 +291,13 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       `Listing resources: ${resource} (limit: ${limit ?? pageSize}, offset: ${offset ?? 0})`
     );
 
-    const response = await this.requestWithRetry(url, {
-      method: 'GET',
-    });
+    const response = await this.requestWithRetry(
+      url,
+      {
+        method: 'GET',
+      },
+      true // GET is idempotent by HTTP semantics
+    );
 
     const configResponseFormat = this.config.responseFormat;
     const responseFormat: 'auto' | 'json' | 'xml' = configResponseFormat ?? 'auto';
@@ -244,7 +333,7 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     const path = PrestashopQueryBuilder.buildResourcePath(resource, id);
     const url = `${this.baseUrl}${path}`;
     this.logger.debug(`Deleting resource: ${resource}/${id}`);
-    await this.requestWithRetry(url, { method: 'DELETE' });
+    await this.requestWithRetry(url, { method: 'DELETE' }, true); // DELETE is idempotent by HTTP semantics
   }
 
   async uploadImage(
@@ -287,7 +376,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
           response.status,
           body,
           url,
-          parseRetryAfterSeconds(response.headers.get('retry-after'))
+          parseRetryAfterSeconds(response.headers.get('retry-after')),
+          'POST'
         );
       }
 
@@ -379,13 +469,23 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     const body = this.convertToXml(wrappedData);
     const contentType = 'application/xml';
 
-    const response = await this.requestWithRetry(url, {
-      method: isUpdate ? 'PUT' : 'POST',
-      body,
-      headers: {
-        'Content-Type': contentType,
+    const response = await this.requestWithRetry(
+      url,
+      {
+        method: isUpdate ? 'PUT' : 'POST',
+        body,
+        headers: {
+          'Content-Type': contentType,
+        },
       },
-    });
+      // PUT (update) is idempotent by HTTP semantics — always safe to retry.
+      // POST (create) defaults to non-idempotent (#3469): every current
+      // caller (customers, addresses, carts, order_histories, …) is a
+      // genuine create, and a blind retry after a committed-but-lost
+      // response risks a duplicate row. `options?.idempotent` lets a future
+      // caller opt a specific create in.
+      isUpdate || options?.idempotent === true
+    );
 
     const parsed = PrestashopResponseParser.parse(
       response.body,
@@ -490,19 +590,38 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
    * @param options - Fetch options
    * @returns Response with body and content type
    */
+  /**
+   * @param idempotent - Whether an ambiguous 5xx or network error is safe to
+   *   auto-retry (#3469). `GET`/`PUT`/`DELETE` callers always pass `true`
+   *   (idempotent by HTTP semantics); a `POST` write passes `options?.idempotent
+   *   === true` — `false` by default, since every current `createResource`
+   *   call site is a genuine create and a blind retry after a
+   *   committed-but-lost response risks a duplicate row. `429` is retried
+   *   regardless — PrestaShop did not process the request.
+   */
   private async requestWithRetry(
     url: string,
-    options: RequestInit
+    options: RequestInit,
+    idempotent: boolean
   ): Promise<{ body: string; contentType?: string }> {
     let lastError: Error | null = null;
     let delay = this.retryConfig.initialDelayMs;
+    // True only while every attempt so far failed before the request was
+    // written (DNS / refused). Any response, timeout or other transport error
+    // may mean PrestaShop received it, which makes the final failure ambiguous
+    // for good (#4041).
+    let everyAttemptUnsent = true;
 
     for (let attempt = 0; attempt <= this.retryConfig.maxRetries; attempt++) {
       try {
         return await this.request(url, options);
       } catch (error: unknown) {
+        if (isRateLimitWaitError(error)) {
+          throw error;
+        }
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- prestashop webservice response is dynamically shaped; narrowed by the surrounding mapper / parser
         lastError = error instanceof Error ? error : new Error(String(error));
+        everyAttemptUnsent = everyAttemptUnsent && isRequestNotSentError(error);
 
         // Don't retry on client errors (4xx) except 429 (rate limit)
         if (error instanceof PrestashopAuthenticationException) {
@@ -521,6 +640,39 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
           ) {
             throw error; // Don't retry client errors (except 429)
           }
+          // Ambiguous — a 5xx or a network error (statusCode undefined) may
+          // have already committed server-side. Non-idempotent calls (an
+          // unmarked POST) must not retry (#3469).
+          //
+          // Raised as PrestashopAmbiguousWriteException, not the bare error
+          // (#3469 IMPORTANT-1 review): refusing to retry HERE only stops
+          // this client from re-sending the request — the failure still
+          // propagates out of whatever job called it, and SyncJobRunner
+          // retries a job-level failure by default unless a registered
+          // classifier says otherwise. A plain PrestashopApiException reads
+          // as an ordinary retryable transport failure to
+          // PrestashopRetryClassifierAdapter, so the runner would re-run the
+          // whole job and re-send the same non-idempotent POST — the
+          // duplicate row this exists to stop, one layer up.
+          if (!idempotent && (statusCode === undefined || statusCode >= 500)) {
+            const ambiguous = new PrestashopAmbiguousWriteException(
+              error.message,
+              options.method ?? 'POST',
+              url,
+              statusCode,
+              error.responseBody
+            );
+            throw everyAttemptUnsent ? markRequestNotSent(ambiguous) : ambiguous;
+          }
+        } else if (!idempotent) {
+          // A non-PrestashopApiException failure on a non-idempotent call —
+          // still ambiguous, still not retried.
+          const ambiguous = new PrestashopAmbiguousWriteException(
+            lastError.message,
+            options.method ?? 'POST',
+            url
+          );
+          throw everyAttemptUnsent ? markRequestNotSent(ambiguous) : ambiguous;
         }
 
         // Honour the shop's own Retry-After for the in-client retry too, not
@@ -550,7 +702,15 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     }
 
     // All retries exhausted
-    throw lastError || new Error('Request failed after retries');
+    // An earlier attempt that may have been received poisons the last one's
+    // mark: "never left" must hold for every attempt, not just the final one.
+    if (lastError === null) {
+      throw new Error('Request failed after retries');
+    }
+    // Keep the mark only when every attempt was provably unsent; a mixed run
+    // may have reached the shop on an earlier attempt.
+    const finalError = everyAttemptUnsent ? lastError : clearRequestNotSent(lastError);
+    throw finalError;
   }
 
   /**
@@ -573,7 +733,10 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     // - GET requests: prefer JSON (faster parsing)
     // - POST requests: use XML (required by PrestaShop for creating resources)
     const isPostRequest = options.method === 'POST';
-    headers.set('Output-Format', isPostRequest ? 'XML' : 'JSON');
+    // A caller that set the format itself keeps it (the `GET /api` root needs XML).
+    if (!headers.has('Output-Format')) {
+      headers.set('Output-Format', isPostRequest ? 'XML' : 'JSON');
+    }
 
     // Log full request details
     this.logger.debug(`=== HTTP Request ===`);
@@ -627,7 +790,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
           response.status,
           body,
           url,
-          parseRetryAfterSeconds(response.headers.get('retry-after'))
+          parseRetryAfterSeconds(response.headers.get('retry-after')),
+          options.method
         );
       }
 
@@ -648,7 +812,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       if (
         error instanceof PrestashopApiException ||
         error instanceof PrestashopAuthenticationException ||
-        error instanceof PrestashopResourceNotFoundException
+        error instanceof PrestashopResourceNotFoundException ||
+        isRateLimitWaitError(error)
       ) {
         throw error;
       }
@@ -659,7 +824,7 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
         undefined,
         undefined
       );
-      throw networkError;
+      throw isProvablyUnsentTransportError(error) ? markRequestNotSent(networkError) : networkError;
     } finally {
       clearTimeout(timeoutId);
     }
@@ -672,8 +837,26 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     statusCode: number,
     body: string,
     url: string,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    method?: string
   ): never {
+    const errorCode = readPrestashopErrorCode(body);
+    // 26: the key may not use this resource; 25: nor this method on it. The key
+    // itself is fine, so this must not read as "invalid API key" (#4459).
+    if (
+      (statusCode === 401 || statusCode === 403 || statusCode === 405) &&
+      (errorCode === 26 || errorCode === 25)
+    ) {
+      const resource = /\/api\/([^/?]+)/.exec(url)?.[1] ?? '';
+      throw new PrestashopPermissionDeniedException(
+        `PrestaShop webservice key may not use resource "${resource}" (error ${errorCode}): ${url}`,
+        resource,
+        method ?? 'GET',
+        statusCode,
+        body
+      );
+    }
+
     if (statusCode === 401) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- prestashop webservice response is dynamically shaped; narrowed by the surrounding mapper / parser
       const authError = new PrestashopAuthenticationException(
@@ -790,6 +973,12 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
       // Try direct access (fallback)
       if (obj[resource] && Array.isArray(obj[resource])) {
         return obj[resource] as T[];
+      }
+      // A resource whose URL name is singular answers under the plural key:
+      // `order_slip` lists as `{ order_slips: [...] }` (#4624 E7).
+      const pluralKey = `${resource}s`;
+      if (Array.isArray(obj[pluralKey])) {
+        return obj[pluralKey] as T[];
       }
     }
 

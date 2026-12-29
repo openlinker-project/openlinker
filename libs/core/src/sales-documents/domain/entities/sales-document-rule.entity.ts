@@ -15,6 +15,7 @@
  * @module libs/core/src/sales-documents/domain/entities
  */
 import type { SalesDocumentCondition } from '../types/sales-document-condition.types';
+import type { SalesDocumentRuleStatus } from '../types/sales-document-rule-write.types';
 
 export class SalesDocumentRule {
   constructor(
@@ -29,5 +30,7 @@ export class SalesDocumentRule {
     public readonly provenance: string | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    /** #4488: a `draft` never routes and never collides. */
+    public readonly status: SalesDocumentRuleStatus = 'active',
   ) {}
 }

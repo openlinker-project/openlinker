@@ -47,6 +47,12 @@ export interface AutomationRuleRepositoryPort {
   findByTrigger(trigger: AutomationTrigger): Promise<AutomationRule[]>;
 
   /**
+   * Every rule, ordered by trigger then creation (#4419). Rule counts are small
+   * (tens), so the read is unpaged - the index page needs all of them at once.
+   */
+  findAll(): Promise<AutomationRule[]>;
+
+  /**
    * Which of these rule ids still exist (#2387).
    *
    * ONE batched read for a whole page of runs — never `findById` per row. A run
@@ -55,6 +61,9 @@ export interface AutomationRuleRepositoryPort {
    * listing must not pay N queries for it.
    */
   findExistingIds(ids: readonly string[]): Promise<Set<string>>;
+
+  /** Current names of these rules keyed by id (#4418); a deleted rule is absent. One batched read. */
+  findNamesByIds(ids: readonly string[]): Promise<Map<string, string>>;
 
   /**
    * Active rules on this trigger whose effective window contains `on`.
