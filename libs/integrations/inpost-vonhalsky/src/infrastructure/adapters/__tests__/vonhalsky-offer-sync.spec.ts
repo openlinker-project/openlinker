@@ -1,0 +1,384 @@
+/**
+ * InPost Von Halsky batch stock, price and status - unit tests
+ *
+ * Runs through the plugin against a fake InPost that behaves as Stage did, so
+ * the wiring, the login and the real HTTP client are part of every case.
+ *
+ * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters/__tests__
+ */
+import {
+  isOfferCurrencyDeclarer,
+  isOfferFieldUpdater,
+  isOfferQuantityBatchUpdater,
+  isOfferStatusReader,
+  isOfferStockRestorer,
+  isPendingQuantityAckReconciler,
+  OfferNotFoundOnMarketplaceException,
+  type OfferManagerPort,
+} from '@openlinker/core/listings';
+import type { HostServices } from '@openlinker/plugin-sdk';
+
+import { FakeInPostOffers } from '../../../__tests__/fake-inpost-offers';
+import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
+import {
+  answer,
+  caught,
+  connectionFixture,
+  credentialsResolver,
+} from '../../../__tests__/vonhalsky-test.helper';
+import { VONHALSKY_READ_LAG_MS, VONHALSKY_UNANSWERED_WRITE_WAIT_MS } from '../../../domain/policies/vonhalsky-stock-readback.policy';
+import { createVonHalskyPlugin } from '../../../vonhalsky-plugin';
+import type { VonHalskyOfferManagerAdapter } from '../vonhalsky-offer-manager.adapter';
+import { VonHalskyRetryClassifierAdapter } from '../vonhalsky-retry-classifier.adapter';
+
+const LAST_PAGE = '/offers?limit=30&offset=0&sort=createdAt';
+
+describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
+  let inpost: FakeInPostOffers;
+  let writes: InMemoryStockWriteRepository;
+  let adapter: VonHalskyOfferManagerAdapter;
+
+  function newAdapter(): Promise<VonHalskyOfferManagerAdapter> {
+    return createVonHalskyPlugin({ stockWrites: () => writes }).createCapabilityAdapter(
+      connectionFixture(),
+      'OfferManager',
+      {
+        credentialsResolver: credentialsResolver(),
+        http: { forConnection: () => inpost.fetch },
+      } as unknown as HostServices,
+    );
+  }
+
+  beforeEach(async () => {
+    inpost = new FakeInPostOffers();
+    writes = new InMemoryStockWriteRepository();
+    adapter = await newAdapter();
+  });
+
+  const write = (...items: Array<[string, number]>): ReturnType<typeof adapter.updateOfferQuantitiesBatch> =>
+    adapter.updateOfferQuantitiesBatch({ items: items.map(([offerId, quantity]) => ({ offerId, quantity })) });
+
+  it('should declare every part of OfferManager that it delivers', () => {
+    const port: OfferManagerPort = adapter;
+    expect(
+      [
+        isOfferQuantityBatchUpdater,
+        isPendingQuantityAckReconciler,
+        isOfferFieldUpdater,
+        isOfferCurrencyDeclarer,
+        isOfferStatusReader,
+        isOfferStockRestorer,
+      ].map((guard) => guard(port)),
+    ).toEqual([true, true, true, true, true, true]);
+  });
+
+  describe('batch stock', () => {
+    it('should send many offers in one call, each with its own unit', async () => {
+      inpost.add('a').add('b', { stock: { quantity: 1, unit: 'SET' } });
+      expect(await write(['a', 7], ['b', 0])).toEqual({ succeeded: ['a', 'b'], failed: [] });
+      expect(inpost.callsTo('PATCH')).toEqual([
+        {
+          method: 'PATCH',
+          path: '/offers/stocks',
+          body: [
+            { offerId: 'a', stock: { quantity: 7, unit: 'PAIR' } },
+            { offerId: 'b', stock: { quantity: 0, unit: 'SET' } },
+          ],
+        },
+      ]);
+    });
+
+    it('should confirm a write only after the offer shows the new quantity', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      expect(writes.row('a')).toMatchObject({ status: 'pending', commandId: 'command-a', quantityBefore: 5 });
+
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 2, stillPending: 0 });
+      expect(writes.row('a')).toMatchObject({ status: 'confirmed', quantityRead: 7 });
+      expect(inpost.callsTo('GET').filter(({ path }) => path.includes('commands'))).toEqual([]);
+    });
+
+    it('should fail a write that InPost lost, although its command succeeded', async () => {
+      inpost.add('a', { stock: { quantity: 9, unit: 'UNIT' } }).add('b');
+      inpost.ignored.add('a');
+      await write(['a', 2], ['b', 8]);
+
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 1, stillPending: 1 });
+      writes.age(VONHALSKY_READ_LAG_MS);
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 1, stillPending: 0 });
+      expect(writes.row('a')).toMatchObject({ status: 'failed', quantityRead: 9 });
+    });
+
+    it('should fail a lower quantity when InPost says that it refused the write', async () => {
+      inpost.add('a').add('b');
+      inpost.ignored.add('a');
+      inpost.commandStatus = 'FAILURE';
+      await write(['a', 7], ['b', 8]);
+      writes.age(VONHALSKY_READ_LAG_MS);
+      await adapter.reconcilePendingQuantityAcks(50);
+      expect(writes.row('a')).toMatchObject({
+        status: 'failed',
+        reason: 'InPost refused the quantity 7: Not allowed',
+      });
+    });
+
+    it('should decide by the quantity when the command cannot be read', async () => {
+      inpost.add('a').add('b');
+      inpost.ignored.add('a');
+      inpost.brokenCommands = true;
+      await write(['a', 7], ['b', 8]);
+      writes.age(VONHALSKY_READ_LAG_MS);
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 2, stillPending: 0 });
+      expect(writes.row('a')).toMatchObject({ status: 'lower', quantityRead: 5 });
+    });
+
+    it('should report an offer that does not exist, and write the others', async () => {
+      inpost.add('a').add('b');
+      const { succeeded, failed } = await write(['a', 7], ['ghost', 3], ['b', 8]);
+      expect(succeeded).toEqual(['a', 'b']);
+      expect(failed).toMatchObject([{ offerId: 'ghost', errorCode: 'offer_not_found' }]);
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(failed[0].cause)).toBe(true);
+    });
+
+    it('should fail a write whose offer is gone at the read-back', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      inpost.offers.delete('a');
+      writes.age(VONHALSKY_READ_LAG_MS);
+      await adapter.reconcilePendingQuantityAcks(50);
+      expect(writes.row('a')).toMatchObject({ status: 'failed', reason: 'InPost has no offer with this id' });
+      expect(writes.row('b')).toMatchObject({ status: 'confirmed' });
+    });
+
+    it('should not call a sale after the write a failure', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      inpost.sell('a', 2);
+      writes.age(VONHALSKY_READ_LAG_MS);
+      await adapter.reconcilePendingQuantityAcks(50);
+      expect(writes.row('a')).toMatchObject({ status: 'lower', quantityRead: 5 });
+    });
+
+    it('should send the offers one by one when an invalid item refuses the batch', async () => {
+      inpost.add('a').add('bad').add('b');
+      inpost.invalid.add('bad');
+      const { succeeded, failed } = await write(['a', 7], ['bad', 8], ['b', 9]);
+
+      expect(succeeded).toEqual(['a', 'b']);
+      expect(failed).toMatchObject([{ offerId: 'bad', errorCode: 'refused_by_inpost' }]);
+      expect(inpost.offer('a').stock.quantity).toBe(7);
+      expect(inpost.offer('b').stock.quantity).toBe(9);
+      expect(writes.row('a')).toMatchObject({ status: 'confirmed' });
+      expect(writes.row('bad')).toMatchObject({ status: 'failed' });
+    });
+
+    it('should not write to a closed or rejected offer', async () => {
+      inpost.add('closed', { status: 'CLOSED' }).add('rejected', { status: 'REJECTED' });
+      const { succeeded, failed } = await write(['closed', 7], ['rejected', 8]);
+      expect(succeeded).toEqual([]);
+      expect(failed.map(({ errorCode }) => errorCode)).toEqual(['offer_closed', 'offer_rejected']);
+      expect(inpost.callsTo('PATCH')).toEqual([]);
+      expect(writes.row('closed')).toBeUndefined();
+    });
+
+    it('should keep a write with a lost answer pending and settle it later', async () => {
+      inpost.add('a').add('b');
+      inpost.nextWrite = new Error('socket hang up');
+      const { succeeded, failed } = await write(['a', 7], ['b', 8]);
+      expect(succeeded).toEqual([]);
+      expect(failed).toHaveLength(2);
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(failed[0].cause)).toBe(false);
+      expect(writes.row('a')).toMatchObject({ status: 'pending', sentAt: null });
+
+      writes.age(VONHALSKY_UNANSWERED_WRITE_WAIT_MS);
+      await adapter.reconcilePendingQuantityAcks(50);
+      expect(writes.row('a')).toMatchObject({ status: 'lower', quantityRead: 5 });
+    });
+
+    it('should let a single write replace the quantity that a batch expects', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      await adapter.updateOfferQuantity({ offerId: 'a', quantity: 2 });
+      expect(writes.row('a')).toMatchObject({ status: 'confirmed', quantity: 2, version: 2 });
+
+      writes.age(VONHALSKY_READ_LAG_MS);
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 1, stillPending: 0 });
+      expect(writes.row('a')).toMatchObject({ status: 'confirmed', quantity: 2 });
+    });
+
+    it('should not settle a write that a newer one replaced during the read', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      const settle = writes.settle.bind(writes);
+      jest.spyOn(writes, 'settle').mockImplementationOnce(async (outcomes) => {
+        await writes.expect('connection-1', [{ offerId: 'a', quantity: 1, quantityBefore: 7 }]);
+        return settle(outcomes);
+      });
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 1, stillPending: 1 });
+      expect(writes.row('a')).toMatchObject({ status: 'pending', quantity: 1 });
+    });
+
+    it('should split more than 100 offers into several calls', async () => {
+      const ids = Array.from({ length: 101 }, (_, index) => `offer-${index}`);
+      ids.forEach((id) => inpost.add(id));
+      const { succeeded } = await write(...ids.map((id): [string, number] => [id, 1]));
+      expect(succeeded).toHaveLength(101);
+      expect(inpost.callsTo('PATCH').map(({ body }) => (body as unknown[]).length)).toEqual([100, 1]);
+      // Four list pages, not 101 single reads.
+      expect(inpost.callsTo('GET')).toHaveLength(4);
+    });
+
+    it('should read the offers one by one when the list is longer than the batch', async () => {
+      Array.from({ length: 200 }, (_, index) => inpost.add(`offer-${index}`));
+      await write(['offer-150', 1], ['offer-151', 2]);
+      expect(inpost.callsTo('GET').map(({ path }) => path)).toEqual([
+        LAST_PAGE,
+        '/offers/offer-150',
+        '/offers/offer-151',
+      ]);
+    });
+
+    it('should make no call when nothing waits for a read-back', async () => {
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 0, stillPending: 0 });
+      expect(inpost.calls).toEqual([]);
+    });
+  });
+
+  describe('stock restore', () => {
+    it('should write the given quantity', async () => {
+      inpost.add('a', { status: 'SOLDOUT', stock: { quantity: 0, unit: 'UNIT' } }).add('b');
+      await adapter.restoreStockOnCancellation([
+        { externalOfferId: 'a', quantity: 2 },
+        { externalOfferId: 'b', quantity: 6 },
+      ]);
+      expect(inpost.offer('a').stock).toEqual({ quantity: 2, unit: 'UNIT' });
+    });
+
+    it('should restore the others and then report the offer that failed', async () => {
+      inpost.add('a').add('b');
+      const error = await caught(
+        adapter.restoreStockOnCancellation([
+          { externalOfferId: 'ghost', quantity: 2 },
+          { externalOfferId: 'a', quantity: 6 },
+        ]),
+      );
+      expect(error).toMatchObject({ refusal: 'offer_not_found' });
+      expect(inpost.offer('a').stock.quantity).toBe(6);
+    });
+  });
+
+  describe('price', () => {
+    const price = { amount: '12.50', currency: 'PLN' };
+
+    it('should declare PLN, so that core does not block a price change', () => {
+      expect(adapter.getDestinationCurrency()).toBe('PLN');
+    });
+
+    it('should send only the price, with the tax rate that the offer has', async () => {
+      inpost.add('a', { price: { grossPrice: { amount: 10, currency: 'PLN' }, taxRateInfo: '8%' } });
+      await adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } });
+      expect(inpost.callsTo('PATCH')).toEqual([
+        {
+          method: 'PATCH',
+          path: '/offers/a',
+          body: { price: { grossPrice: { amount: 12.5, currency: 'PLN' }, taxRateInfo: '8%' } },
+        },
+      ]);
+      expect(inpost.offer('a').stock).toEqual({ quantity: 5, unit: 'PAIR' });
+    });
+
+    it('should send container deposits back unchanged', async () => {
+      const deposits = [{ quantity: 1, depositType: 'PLASTIC_BOTTLE' }];
+      inpost.add('a', { price: { grossPrice: { amount: 10, currency: 'PLN' }, taxRateInfo: '23%', deposits } });
+      await adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } });
+      expect(inpost.offer('a').price).toMatchObject({ deposits });
+    });
+
+    it('should not write a price without the tax rate', async () => {
+      inpost.add('a', { price: { grossPrice: { amount: 10, currency: 'PLN' } } });
+      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } }));
+      expect(error).toMatchObject({ name: 'VonHalskyUnreadableAnswerException' });
+      expect(inpost.callsTo('PATCH')).toEqual([]);
+    });
+
+    it.each([
+      ['a title', { title: 'New' }, 'title'],
+      ['a description', { description: { sections: [] } }, 'description'],
+      ['a tax rate', { taxRate: '8' }, 'taxRate'],
+      ['a title with a price', { title: 'New', price }, 'title'],
+    ])('should refuse %s with a clear message and write nothing', async (_case, fields, named) => {
+      inpost.add('a');
+      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields }));
+      expect(error).toMatchObject({ refusal: 'field_not_supported' });
+      expect((error as Error).message).toContain(`Not supported: ${named}`);
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(true);
+      expect(inpost.calls).toEqual([]);
+    });
+
+    it.each([
+      { amount: '0', currency: 'PLN' },
+      { amount: '', currency: 'PLN' },
+      { amount: 'abc', currency: 'PLN' },
+      { amount: '1000000', currency: 'PLN' },
+      { amount: '10', currency: 'EUR' },
+    ])('should refuse the price $amount $currency before any call', async (wrong) => {
+      const error = await caught(
+        adapter.updateOfferFields({ externalOfferId: 'a', fields: { price: wrong } }),
+      );
+      expect(error).toMatchObject({ refusal: 'price_not_valid' });
+      expect(inpost.calls).toEqual([]);
+    });
+
+    it.each(['CLOSED', 'REJECTED'])('should not write a price to a %s offer', async (status) => {
+      inpost.add('a', { status });
+      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } }));
+      expect(error).toMatchObject({ name: 'VonHalskyOfferWriteRefusedException' });
+      expect(inpost.callsTo('PATCH')).toEqual([]);
+    });
+  });
+
+  describe('status', () => {
+    it('should return the live price and quantity with the status', async () => {
+      inpost.add('a', { status: 'SOLDOUT', stock: { quantity: 0, unit: 'UNIT' } });
+      expect(await adapter.getOfferStatus('a')).toEqual({
+        publicationStatus: 'inactive',
+        validationErrors: [],
+        commercial: { price: { amount: '10.00', currency: 'PLN' }, availableQuantity: 0 },
+      });
+    });
+
+    it('should report an unknown price and quantity as null, never as zero', async () => {
+      inpost.add('a', { stock: {} as { quantity: number }, price: {} });
+      expect((await adapter.getOfferStatus('a')).commercial).toEqual({ price: null, availableQuantity: null });
+    });
+
+    it('should tell core that an offer does not exist', async () => {
+      expect(await caught(adapter.getOfferStatus('ghost'))).toBeInstanceOf(OfferNotFoundOnMarketplaceException);
+    });
+
+    it('should serve a status sync from the list', async () => {
+      ['a', 'b', 'c', 'd'].forEach((id) => inpost.add(id));
+      for (const id of ['a', 'b', 'c', 'd']) await adapter.getOfferStatus(id);
+      expect(inpost.callsTo('GET').map(({ path }) => path)).toEqual(['/offers/a', LAST_PAGE]);
+    });
+
+    it('should read each offer by itself when the list is long', async () => {
+      Array.from({ length: 301 }, (_, index) => inpost.add(`offer-${index}`));
+      for (const id of ['offer-1', 'offer-2', 'offer-3']) await adapter.getOfferStatus(id);
+      expect(inpost.callsTo('GET').map(({ path }) => path)).toEqual([
+        '/offers/offer-1',
+        LAST_PAGE,
+        '/offers/offer-2',
+        '/offers/offer-3',
+      ]);
+    });
+  });
+
+  it('should leave a throttled single write to a job retry and trace it', async () => {
+    inpost.add('a');
+    inpost.nextWrite = answer(429, undefined, { 'Retry-After': '7' });
+    const error = await caught(adapter.updateOfferQuantity({ offerId: 'a', quantity: 3 }));
+    expect(new VonHalskyRetryClassifierAdapter().getRetryDeferral(error)).toMatchObject({ delaySeconds: 7 });
+    expect(writes.row('a')).toMatchObject({ status: 'failed' });
+  });
+});

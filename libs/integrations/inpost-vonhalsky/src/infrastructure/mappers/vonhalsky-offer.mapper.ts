@@ -12,6 +12,7 @@ import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonh
 import {
   VonHalskyLinkableOfferStatusValues,
   type VonHalskyOffer,
+  type VonHalskyOfferPrice,
 } from '../../domain/types/vonhalsky-offer.types';
 
 const LINKABLE_STATUSES: ReadonlySet<string> = new Set(VonHalskyLinkableOfferStatusValues);
@@ -24,8 +25,28 @@ function readText(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
+function readList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function readQuantity(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function readPrice(value: unknown): VonHalskyOfferPrice | null {
+  const { amount, currency } = readObject(value);
+  const code = readText(currency);
+  return typeof amount === 'number' && Number.isFinite(amount) && code !== null
+    ? { grossAmount: amount, currency: code }
+    : null;
+}
+
 export function readVonHalskyOffer(answer: unknown): VonHalskyOffer {
-  const offer = readObject(readObject(answer).offer);
+  const { offer: rawOffer, metadata: rawMetadata } = readObject(answer);
+  const offer = readObject(rawOffer);
+  const metadata = readObject(rawMetadata);
+  const stock = readObject(offer.stock);
+  const price = readObject(offer.price);
   const id = readText(offer.id);
   const status = readText(offer.status);
   if (id === null || status === null) {
@@ -36,7 +57,21 @@ export function readVonHalskyOffer(answer: unknown): VonHalskyOffer {
     status,
     externalId: readText(offer.externalId),
     ean: readText(readObject(offer.product).ean),
-    stockUnit: readText(readObject(offer.stock).unit),
+    stockUnit: readText(stock.unit),
+    stockQuantity: readQuantity(stock.quantity),
+    price: readPrice(price.grossPrice),
+    taxRateInfo: readText(price.taxRateInfo),
+    deposits: Array.isArray(price.deposits) ? (price.deposits as unknown[]) : null,
+    validationErrors: readList(metadata.validationErrors).flatMap((entry) => {
+      const { validationCode, validationMessage } = readObject(entry);
+      const code = readText(validationCode);
+      const message = readText(validationMessage);
+      return code === null && message === null ? [] : [{ code: code ?? '', message }];
+    }),
+    rejectionReasons: readList(metadata.rejectionReasons).flatMap((entry) => {
+      const reason = readText(readObject(entry).reasonMessage);
+      return reason === null ? [] : [reason];
+    }),
   };
 }
 

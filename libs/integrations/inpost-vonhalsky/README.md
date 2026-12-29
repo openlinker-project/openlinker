@@ -6,14 +6,14 @@ Mobile app. This is not the InPost shipping adapter: that one is
 
 ## Status
 
-The package logs in, tests the connection, links the seller's offers to products and writes their stock. It
-does not read orders or create offers yet.
+The package logs in, tests the connection, links the seller's offers to products, writes their stock and
+price, and reads their live status. It does not read orders or create offers yet.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager` (with `OfferLister`) |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer` |
 
 ## Setup
 
@@ -77,9 +77,77 @@ turns it off.
 
 ## Stock
 
-A stock write reads the offer, then sends `PATCH /offers/{offerId}` with the full quantity and the unit that
-the offer already has. InPost refuses a quantity without a unit. The 200 answer is the confirmation. A read
-in the next second can still show the old value.
+Every stock write reads the offer first and sends the full quantity with the unit that the offer already
+has. InPost refuses a quantity without a unit. A `CLOSED` or `REJECTED` offer gets no write, and the write is
+reported as failed.
+
+| | One offer | Two or more offers |
+|---|---|---|
+| Call | `PATCH /offers/{offerId}` | `PATCH /offers/stocks`, at most 100 offers per call |
+| Proof | The answer shows the changed offer | A later read of the offer |
+
+One invalid item makes InPost refuse the whole batch. OpenLinker then sends the offers of that batch one by
+one, so only the invalid one fails.
+
+### Why a batch write is read back
+
+InPost answers a batch write with one command id per offer. **A command that ends as `SUCCESS` proves
+nothing.** It ends the same way for an offer that does not exist. A batch stock change also sends no offer
+event and does not move `updatedAt`. Only a read of the offer proves the write.
+
+The table `inpost_vonhalsky_stock_writes` holds the newest expected quantity of each offer. A newer write
+replaces it. The `inpost-vonhalsky-stock-readback` task runs every 2 minutes, reads the offers whose write is
+still open, and compares:
+
+| InPost shows | Result | Meaning |
+|---|---|---|
+| The same quantity | `confirmed` | The write is proven. |
+| More units | `failed` | A sale cannot raise the stock, so the write did not land. |
+| No such offer | `failed` | |
+| Fewer units | `lower` | InPost lowers the stock by itself at a sale. OpenLinker cannot tell a sale from a lost write here, so it reports neither a success nor a failure. The offer cannot sell too many units. |
+
+`failed` and `lower` are written to the worker log with the offer id, the numbers and the reason. The reason
+says when the quantity is the same as before the write, because that is the sign of a lost write.
+
+A difference counts only 60 seconds after InPost accepted the write, or 10 minutes after a write that InPost
+never answered. OpenLinker does not repeat a write by itself: a repeat after a sale would offer units that
+are already sold.
+
+### Refunds
+
+InPost does not give the units back to the offer after a refund. When the order is cancelled in OpenLinker,
+OpenLinker writes the current quantity to the offer.
+
+## Price
+
+A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
+rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN.
+
+A change of the title, the description or the tax rate is refused with a message, and nothing is written.
+
+## Offer status
+
+The `inpost-vonhalsky-offer-status-sync` task runs every hour. It also stores the price and the quantity that
+InPost shows.
+
+| InPost | OpenLinker |
+|---|---|
+| `PENDING`, no errors | Activating |
+| `PENDING` with validation errors | Inactive, with the errors |
+| `PUBLISHED` | Active |
+| `SOLDOUT` | Inactive, without errors |
+| `CLOSED` | Ended |
+| `REJECTED` | Inactive, with the rejection reasons |
+
+## Scheduler switches
+
+Set a variable to `false` in the worker's environment to turn a task off.
+
+| Task | Variable |
+|---|---|
+| Offer link | `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED` |
+| Stock read-back | `OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED` |
+| Offer status | `OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` |
 
 ## Tokens
 

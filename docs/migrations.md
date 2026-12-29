@@ -19,7 +19,7 @@ This document describes the database migration workflow for OpenLinker, includin
 
 - **Migrations Location**:
   - Core: `apps/api/src/migrations/`
-  - Plugin-owned (#599): `libs/integrations/<platform>/src/migrations/` — each plugin ships its own DDL alongside its ORM entities. Aggregated by `apps/api/src/plugin-migrations.ts` (the TypeORM CLI seam) + mirrored at `scripts/plugin-migration-dirs.json` (the lint manifest). Today the only plugin shipping migrations is Allegro (`allegro_quantity_commands`).
+  - Plugin-owned (#599): `libs/integrations/<platform>/src/migrations/` — each plugin ships its own DDL alongside its ORM entities. Aggregated by `apps/api/src/plugin-migrations.ts` (the TypeORM CLI seam) + mirrored at `scripts/plugin-migration-dirs.json` (the lint manifest). The packages that ship migrations are Allegro (`allegro_quantity_commands`), InPost Von Halsky (`inpost_vonhalsky_stock_writes`) and `libs/oms`.
 - **DataSource File**: `apps/api/src/database/data-source.ts` — unions core + plugin migration globs at boot.
 - **Database Ownership**: `apps/api` owns the *core* schema; **plugins own theirs** (#599). ORM entities can live in `libs/core/` (canonical entities — products, orders, …) or in `libs/integrations/<platform>/` (plugin-private — e.g. `AllegroQuantityCommandOrmEntity`). A plugin's migrations live alongside its entities in the plugin package, NOT in `apps/api/src/migrations/`.
 - **Migration Execution**: 

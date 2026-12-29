@@ -3,10 +3,12 @@
  *
  * Framework-neutral `AdapterPlugin` for InPost Von Halsky (InPost Buy), the
  * marketplace inside the InPost Mobile app. It registers the connection
- * tester, both shape validators, both error classifiers and the scheduler task.
+ * tester, both shape validators, both error classifiers and the scheduler tasks.
  *
  * A capability name enters the manifest together with the adapter that
- * delivers it.
+ * delivers it. The parts of `OfferManager` (batch stock, price, status, stock
+ * restore, currency) are not in the manifest: core finds them with a type guard
+ * on the adapter.
  *
  * No `defaultRateLimit`: InPost publishes no numbers, and a guessed limit would
  * slow every call for nothing. The transport honours `Retry-After`, and an
@@ -14,10 +16,14 @@
  *
  * @module libs/integrations/inpost-vonhalsky/src
  */
+import { join } from 'node:path';
+
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { AdapterMetadata } from '@openlinker/core/integrations';
 import { dispatchCapability, type AdapterPlugin, type HostServices } from '@openlinker/plugin-sdk';
 
+import { VonHalskyConfigException } from './domain/exceptions/vonhalsky-config.exception';
+import type { VonHalskyStockWriteRepositoryPort } from './domain/ports/vonhalsky-stock-write-repository.port';
 import { VonHalskyAuthFailureClassifierAdapter } from './infrastructure/adapters/vonhalsky-auth-failure-classifier.adapter';
 import { VonHalskyConnectionConfigShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-config-shape-validator.adapter';
 import { VonHalskyConnectionCredentialsShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-credentials-shape-validator.adapter';
@@ -39,13 +45,24 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   isDefault: true,
 };
 
-export function createVonHalskyPlugin(): AdapterPlugin {
+export interface VonHalskyPluginDeps {
+  /**
+   * A getter, because the descriptor exists before the host builds its
+   * providers. The host fills it before it registers the plugin.
+   */
+  readonly stockWrites?: () => VonHalskyStockWriteRepositoryPort | undefined;
+}
+
+export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPlugin {
   // One store for the plugin's life: an adapter is built again for every job,
   // and without it every job would log in.
   const tokenStore = createVonHalskyTokenStore();
 
   return {
     manifest: vonHalskyAdapterManifest,
+
+    // Informational. The host runs them from `apps/api/src/plugin-migrations.ts`.
+    migrations: [join(__dirname, 'migrations', '**', '*{.ts,.js}')],
 
     register(host: HostServices): void {
       host.connectionTesterRegistry.register(
@@ -84,13 +101,24 @@ export function createVonHalskyPlugin(): AdapterPlugin {
         capability,
         {
           OfferManager: async () => {
+            const stockWrites = deps.stockWrites?.();
+            if (stockWrites === undefined) {
+              throw new VonHalskyConfigException(
+                'The InPost Von Halsky plugin was built without its stock write table',
+              );
+            }
             const { client, config } = await buildVonHalskyClient(
               connection,
               host.credentialsResolver,
               host.http.forConnection(connection),
               tokenStore,
             );
-            return new VonHalskyOfferManagerAdapter(connection.id, config.organizationId, client);
+            return new VonHalskyOfferManagerAdapter(
+              connection.id,
+              config.organizationId,
+              client,
+              stockWrites,
+            );
           },
         },
         VONHALSKY_BRAND,

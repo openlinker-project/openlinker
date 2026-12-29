@@ -27,7 +27,7 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest.defaultRateLimit).toBeUndefined();
   });
 
-  it('should register the tester, both validators, both classifiers and its scheduler task', () => {
+  it('should register the tester, both validators, both classifiers and its scheduler tasks', () => {
     const registries = {
       connectionTesterRegistry: { register: jest.fn() },
       connectionConfigShapeValidatorRegistry: { register: jest.fn() },
@@ -41,10 +41,21 @@ describe('createVonHalskyPlugin', () => {
       schedulerTaskRegistry,
       ...registries,
     } as unknown as HostServices);
-    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(1);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(3);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }
+  });
+
+  it('should not build an offer manager without the table that traces stock writes', async () => {
+    const error = await caught(
+      createVonHalskyPlugin().createCapabilityAdapter(
+        connectionFixture(),
+        'OfferManager',
+        {} as HostServices,
+      ),
+    );
+    expect(error).toMatchObject({ name: 'VonHalskyConfigException' });
   });
 
   it('should reject a capability it does not deliver', async () => {
