@@ -1071,6 +1071,7 @@
       "paymentMethods": "Payment kinds",
       "paymentWriteback": "Payments",
       "platform": "Platform settings",
+      "productAttributes": "Product attributes",
       "rateLimit": "Request limit",
       "salesDocuments": "Sales documents",
       "shipping": "Who ships",
@@ -2289,6 +2290,12 @@
     "unexpected-status": "The platform answered in an unexpected way.",
     "unreachable": "The platform could not be reached. Check the address and that it is online.",
     "unsupported": "This kind of connection cannot be tested yet."
+  },
+  "unmappedAttributesSection": {
+    "description": "Attributes of a product, such as material or colour, reach this shop through your mappings and rules.",
+    "heading": "Attributes without a mapping",
+    "help": "The attribute keeps the name and value it has in the product catalogue. A mapping or a rule for the same attribute still wins. It applies to products you publish from now on; publish older products again to add their attributes.",
+    "toggle": "Send attributes without a mapping too"
   },
   "wizardCreated": {
     "active": "Active",

@@ -40,6 +40,7 @@ import {
 import { RateLimitSection } from './rate-limit-section';
 import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
+import { UnmappedAttributesSection } from './unmapped-attributes-section';
 import { PaymentWritebackSection } from './payment-writeback-section';
 import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
 import { ShippingNoticeTimingSection } from './shipping-notice-timing-section';
@@ -47,6 +48,7 @@ import { CarrierNoticeSection } from './carrier-notice-section';
 import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
 import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
+import { readSendUnmappedAttributes } from '../lib/unmapped-attributes';
 import { PaymentMethodsLinkSection } from './payment-methods-link-section';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
 import { SalesDocumentStatusSection } from './sales-document-status-section';
@@ -602,6 +604,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       stockLocationOverride: readStockLocationOverride(connection.config),
       // "This system packs and ships orders itself" (#2118) — platform-neutral.
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
+      // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
+      sendUnmappedAttributes: readSendUnmappedAttributes(connection.config),
       // "When the buyer pays later" (#3963) — platform-neutral.
       paymentWriteback: readPaymentWritebackForm(connection.config),
       // When a sales channel gets the tracking number (#4465).
@@ -844,6 +848,17 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
     const merged = mergeStructuredIntoConfig(parsed, {
       fulfilmentOwnedByDestination: form.getValues('fulfilmentOwnedByDestination'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
+  // #4711 - re-serialize `config.sendUnmappedAttributes` into configText. Same shape
+  // as `syncFulfilmentOwnershipToJson`: the section sets the value FIRST.
+  function syncUnmappedAttributesToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      sendUnmappedAttributes: form.getValues('sendUnmappedAttributes'),
     });
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
@@ -1223,6 +1238,21 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       />
     ),
   });
+
+  // #4711 - only a shop products are published to reads the setting.
+  if (connection.enabledCapabilities.includes('ProductPublisher')) {
+    sections.push({
+      id: 'product-attributes',
+      label: copy.sections.productAttributes,
+      children: (
+        <UnmappedAttributesSection
+          form={form}
+          configIsParseable={configIsParseable}
+          syncUnmappedAttributesToJson={syncUnmappedAttributesToJson}
+        />
+      ),
+    });
+  }
 
   // #2118 - only a connection that can be an order destination can own
   // fulfilment, so the checkbox is withheld elsewhere rather than persisting a

@@ -9,7 +9,8 @@
  *    surfaced in `unresolvedRequired`.
  *  - **borrows / open** (no parameters reader): name-keyed pass-through — emit
  *    `{ id: destinationParameterName, values, section: 'offer' }` per mapped,
- *    present attribute for the adapter to interpret.
+ *    present attribute for the adapter to interpret. With `passThroughUnmapped`
+ *    an attribute no mapping and no rule uses is sent too, under its own name.
  *
  * Mappings are source-scoped; a per-category mapping overrides the
  * connection-wide default for the same source attribute key.
@@ -203,6 +204,9 @@ export class AttributeProjectionService implements IAttributeProjectionService {
           rule: contribution.rule,
         });
       }
+      if (input.passThroughUnmapped) {
+        this.addUnmapped(byName, attributes, input.passThroughUnmapped.exceptNames, usedSourceKeys);
+      }
       for (const resolved of byName.values()) parameters.push(resolved);
       origins.push(...originByName.values());
     }
@@ -225,6 +229,29 @@ export class AttributeProjectionService implements IAttributeProjectionService {
     }
 
     return { parameters, unmappedSourceKeys, unresolvedRequired, restrictionIssues, origins };
+  }
+
+  /**
+   * Add the attributes nothing has used yet under their own names. A name that is
+   * already filled stays as it is, and its attribute stays reported as unmapped.
+   */
+  private addUnmapped(
+    byName: Map<string, ResolvedParameter>,
+    attributes: Record<string, string>,
+    exceptNames: readonly string[],
+    usedSourceKeys: Set<string>
+  ): void {
+    const except = new Set(exceptNames.map((name) => this.normalize(name)));
+    for (const [key, value] of Object.entries(attributes)) {
+      const name = this.normalize(key);
+      if (name === '' || value.trim() === '' || usedSourceKeys.has(key)) continue;
+      if (except.has(name)) {
+        usedSourceKeys.add(key);
+      } else if (!byName.has(name)) {
+        usedSourceKeys.add(key);
+        byName.set(name, { id: key.trim(), values: [value], section: 'offer' });
+      }
+    }
   }
 
   /**

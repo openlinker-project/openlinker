@@ -58,8 +58,9 @@ function borrowingDestination(owner: string): IIntegrationsService {
 }
 
 /** A shop: supports ProductPublisher, does NOT support OfferManager. */
-function shopDestination(): IIntegrationsService {
+function shopDestination(config: Record<string, unknown> = {}): IIntegrationsService {
   return {
+    getAdapter: jest.fn().mockResolvedValue({ connection: { config } }),
     getCapabilityAdapter: jest.fn().mockImplementation((_id: string, capability: string) => {
       if (capability !== 'ProductPublisher') {
         return Promise.reject(new Error('CapabilityNotSupportedException'));
@@ -331,6 +332,35 @@ describe('mapping-assistant MCP tools', () => {
 
       expect(service.project).toHaveBeenCalledWith(
         expect.objectContaining({ destinationCapability: 'ProductPublisher' })
+      );
+      expect(service.project).toHaveBeenCalledWith(
+        expect.not.objectContaining({ passThroughUnmapped: expect.anything() as unknown })
+      );
+    });
+
+    it('should project the attributes a shop receives without a mapping (#4711)', async () => {
+      const service = {
+        project: jest
+          .fn()
+          .mockResolvedValue({ parameters: [], unmappedSourceKeys: [], unresolvedRequired: [] }),
+      } as unknown as IAttributeProjectionService;
+      const tool = createProjectAttributesTool(
+        service,
+        shopDestination({ sendUnmappedAttributes: true })
+      );
+
+      await tool.handler(
+        {
+          destinationConnectionId: 'shop-conn',
+          sourceConnectionId: 'src-conn',
+          destinationCategoryId: '77',
+          attributes: { Fabric: 'Cotton' },
+        },
+        CTX
+      );
+
+      expect(service.project).toHaveBeenCalledWith(
+        expect.objectContaining({ passThroughUnmapped: { exceptNames: [] } })
       );
     });
 

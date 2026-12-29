@@ -427,6 +427,64 @@ describe('ProductPublishBuilderService', () => {
     });
   });
 
+  describe('source attributes (#4711)', () => {
+    const projected = (): { attributes: Record<string, string>; passThroughUnmapped?: unknown } =>
+      (projection.project.mock.calls as [{ attributes: Record<string, string> }][])[0][0];
+
+    beforeEach(() => {
+      productMaster.getProduct.mockResolvedValue({
+        name: 'Widget',
+        description: null,
+        images: null,
+        price: 12.5,
+        currency: 'PLN',
+        features: [
+          { name: 'Material', value: 'Cotton' },
+          { name: 'brand', value: 'Generic' },
+        ],
+      });
+    });
+
+    it('should project the product features with the attributes of the variant, which wins', async () => {
+      await service.buildPublishProductCommand(baseInput);
+
+      expect(projected().attributes).toEqual({ Material: 'Cotton', Brand: 'Acme' });
+      expect(projected()).not.toHaveProperty('passThroughUnmapped');
+    });
+
+    it('should project the features of a product whose variant has no attributes', async () => {
+      products.getVariant.mockResolvedValue({ id: VARIANT, productId: 'prod-1', attributes: null });
+
+      await service.buildPublishProductCommand(baseInput);
+
+      expect(projected().attributes).toEqual({ Material: 'Cotton', brand: 'Generic' });
+    });
+
+    it('should pass unmapped attributes through when the connection says so', async () => {
+      connectionPort.get.mockResolvedValue({
+        config: { masterCatalogConnectionId: MASTER, sendUnmappedAttributes: true },
+      });
+
+      await service.buildPublishProductCommand(baseInput);
+
+      expect(projected().passThroughUnmapped).toEqual({ exceptNames: [] });
+    });
+
+    it('should not pass the axes of a variant group through a second time', async () => {
+      connectionPort.get.mockResolvedValue({
+        config: { masterCatalogConnectionId: MASTER, sendUnmappedAttributes: true },
+      });
+      products.getVariantsByProductId.mockResolvedValue([
+        { id: VARIANT, productId: 'prod-1', attributes: { Colour: 'Red', Size: 'M' } },
+        { id: 'ol_variant_bbbb', productId: 'prod-1', attributes: { Colour: 'Blue', Size: 'M' } },
+      ]);
+
+      await service.buildPublishProductCommand(baseInput);
+
+      expect(projected().passThroughUnmapped).toEqual({ exceptNames: ['Colour', 'Size'] });
+    });
+  });
+
   describe('variantGroup (#1836)', () => {
     it('should leave variantGroup absent for a single-variant / simple product', async () => {
       const command = await service.buildPublishProductCommand(baseInput);

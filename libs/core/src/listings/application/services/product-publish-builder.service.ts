@@ -6,8 +6,9 @@
  * parent master product via `ProductMasterPort` (name/description/images/price/
  * categories), **provisions** the destination category on the shop
  * (open-provenance, via `CategoryProvisioner` when the destination supports it),
- * projects the variant's attributes into neutral `OfferParameter[]` via
- * `IAttributeProjectionService`, and validates required fields — throwing
+ * projects the product's features and the variant's attributes into neutral
+ * `OfferParameter[]` via `IAttributeProjectionService`, and validates required
+ * fields, throwing
  * `ProductPublishBuilderValidationException` so `ProductPublishExecutionService`
  * maps it to `business_failure` (ADR-007).
  *
@@ -36,6 +37,7 @@ import {
   ConnectionPort,
   applyPricingRule,
   readPricingRule,
+  readSendUnmappedAttributes,
 } from '@openlinker/core/identifier-mapping';
 import {
   AVAILABILITY_SERVICE_TOKEN,
@@ -66,11 +68,14 @@ import { ATTRIBUTE_PROJECTION_SERVICE_TOKEN } from '../../listings.tokens';
 import { IAttributeProjectionService } from '../interfaces/attribute-projection.service.interface';
 import type { IProductPublishBuilderService } from '../interfaces/product-publish-builder.service.interface';
 import type { BuildPublishProductCommandInput } from '../types/product-publish-builder.types';
-import type { AttributeProjectionMetadata } from '../types/attribute-projection.types';
+import type {
+  AttributeProjectionInput,
+  AttributeProjectionMetadata,
+} from '../types/attribute-projection.types';
 import type { RequiredToSellIssue } from '../../domain/types/required-to-sell.types';
 import { buildProjectionMetadata } from './build-projection-metadata';
 import { checkRequiredToSell } from './check-required-to-sell';
-import { flattenAttributes } from './variant-attributes.util';
+import { flattenAttributes, mergeSourceAttributes } from './variant-attributes.util';
 import { resolveCatalogueTaxRate } from './resolve-catalogue-tax-rate';
 
 @Injectable()
@@ -123,6 +128,25 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       throw new ProductPublishBuilderValidationException(issues);
     }
 
+    // #1836 — a multi-variant product (>1 sibling) publishes as one grouped
+    // shop record (WooCommerce variable product + variations). Mirrors the
+    // marketplace #1065 populate decision (sibling count only; the read
+    // happens once per publish regardless of fan-out width).
+    const siblings = await this.productsService.getVariantsByProductId(variant.productId);
+    // A variation shows its own default images; the parent keeps the whole
+    // gallery in `content`. An operator image override wins for both, as before.
+    const variationImages =
+      input.content?.imageUrls != null
+        ? null
+        : resolveVariantDefaultImages(variant, siblings, product.images);
+    // A sibling deleted at the master (#1689 `isStale`) is not published, so it
+    // neither makes a group of one nor adds its values to the parent's options.
+    const variantGroup = this.resolveVariantGroup(
+      variant,
+      siblings.filter((sibling) => sibling.isStale !== true),
+      variationImages
+    );
+
     // Per-item overrides (#1831) WIN over server-derived defaults. A supplied
     // (defined) array — even empty — is an explicit operator choice: it skips
     // server-side provisioning / projection. Omitted (undefined) ⇒ derive as today.
@@ -137,8 +161,13 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
             input,
             masterConnectionId,
             destinationCategoryIds[0] ?? null,
-            variant.attributes ?? {},
-            buildProjectionMetadata(product, variant, variant.gtin ?? variant.ean ?? null)
+            mergeSourceAttributes(product.features, variant.attributes),
+            buildProjectionMetadata(product, variant, variant.gtin ?? variant.ean ?? null),
+            // The axes of a group already reach the shop as the choices of its parent, so
+            // sending them again would describe one name twice.
+            readSendUnmappedAttributes(connection.config)
+              ? { exceptNames: Object.keys(variantGroup?.groupAttributeValues ?? {}) }
+              : undefined
           );
 
     // ADR-046: the destination declares what it accepts in a description.
@@ -159,25 +188,6 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     // to the product's. Empty/absent ⇒ omitted (never sent as blank/zero).
     const barcode = variant.gtin ?? variant.ean ?? undefined;
     const weight = variant.weight ?? product.weight;
-
-    // #1836 — a multi-variant product (>1 sibling) publishes as one grouped
-    // shop record (WooCommerce variable product + variations). Mirrors the
-    // marketplace #1065 populate decision (sibling count only; the read
-    // happens once per publish regardless of fan-out width).
-    const siblings = await this.productsService.getVariantsByProductId(variant.productId);
-    // A variation shows its own default images; the parent keeps the whole
-    // gallery in `content`. An operator image override wins for both, as before.
-    const variationImages =
-      input.content?.imageUrls != null
-        ? null
-        : resolveVariantDefaultImages(variant, siblings, product.images);
-    // A sibling deleted at the master (#1689 `isStale`) is not published, so it
-    // neither makes a group of one nor adds its values to the parent's options.
-    const variantGroup = this.resolveVariantGroup(
-      variant,
-      siblings.filter((sibling) => sibling.isStale !== true),
-      variationImages
-    );
 
     // #1844 / #2323 — hold back the destination's per-connection stock safety
     // buffer so a fast-moving item keeps a cushion and can't oversell between
@@ -350,7 +360,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   }
 
   /**
-   * Project the variant's attributes into neutral `OfferParameter[]` and gate
+   * Project the source attributes into neutral `OfferParameter[]` and gate
    * on unresolved required destination parameters (all sections — shops have no
    * offer/product split). `destinationCategoryId` null (uncategorised) ⇒ skip
    * projection (no category schema to project against).
@@ -360,7 +370,8 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     sourceConnectionId: string,
     destinationCategoryId: string | null,
     attributes: Record<string, string>,
-    metadata: AttributeProjectionMetadata
+    metadata: AttributeProjectionMetadata,
+    passThroughUnmapped: AttributeProjectionInput['passThroughUnmapped']
   ): Promise<OfferParameter[]> {
     if (!destinationCategoryId) {
       return [];
@@ -376,6 +387,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       // the marketplace `OfferManager` (which they don't support — resolving it
       // would throw `CapabilityNotSupportedException`).
       destinationCapability: 'ProductPublisher',
+      ...(passThroughUnmapped ? { passThroughUnmapped } : {}),
     });
 
     if (projection.unresolvedRequired.length > 0) {

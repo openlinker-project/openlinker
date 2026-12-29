@@ -1714,6 +1714,29 @@ describe('ConnectionService', () => {
         expect(connectionPort.create).not.toHaveBeenCalled();
       });
 
+      it('should refuse a sendUnmappedAttributes that is not a boolean and accept one that is (#4711)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        for (const sendUnmappedAttributes of [true, false, null]) {
+          await expect(
+            service.create({ ...payload, config: { ...payload.config, sendUnmappedAttributes } })
+          ).resolves.toEqual(mockConnection);
+        }
+        connectionPort.create.mockClear();
+
+        const error = await service
+          .create({
+            ...payload,
+            config: { ...payload.config, sendUnmappedAttributes: 'true' as unknown as boolean },
+          })
+          .catch((caught: unknown) => caught);
+
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'CONNECTION_CONFIG_INVALID',
+          params: { field: 'config.sendUnmappedAttributes', rule: 'boolean' },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
       it('should reject a non-string value on create', async () => {
         await expect(
           service.create({

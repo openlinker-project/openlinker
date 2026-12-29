@@ -429,6 +429,8 @@ export const editConnectionSchema = z
     stockLocationOverride: stockLocationOverrideFormSchema,
     // Per-connection "this system packs and ships orders itself" flag (#2118) — platform-neutral.
     fulfilmentOwnedByDestination: z.boolean().nullable().optional(),
+    // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
+    sendUnmappedAttributes: z.boolean().nullable().optional(),
     // "When the buyer pays later" (#3963) — platform-neutral.
     paymentWriteback: z
       .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
@@ -616,6 +618,12 @@ export type StructuredConfigPatch = {
    * keeps the shallow-spread merge honest (see `rateLimit`).
    */
   fulfilmentOwnedByDestination?: boolean | null;
+  /**
+   * Whether a shop gets product attributes without a mapping - flat
+   * `config.sendUnmappedAttributes` (#4711). Written as an explicit boolean, never
+   * deleted, for the same reason as `fulfilmentOwnedByDestination`.
+   */
+  sendUnmappedAttributes?: boolean | null;
   /**
    * "When the buyer pays later" (#3963) — flat `config.paymentWriteback`.
    * Platform-neutral. `paidStateId: ''` is written as `null` (the shop's own
@@ -1039,6 +1047,9 @@ export function mergeStructuredIntoConfig(
   // `true` is a statement, everything else is written as an explicit `false`.
   if (structured.fulfilmentOwnedByDestination !== undefined) {
     next.fulfilmentOwnedByDestination = structured.fulfilmentOwnedByDestination === true;
+  }
+  if (structured.sendUnmappedAttributes !== undefined) {
+    next.sendUnmappedAttributes = structured.sendUnmappedAttributes === true;
   }
   // "When the buyer pays later" (#3963). Written whole, never deleted, so the
   // shallow-spread merge stays honest (see `rateLimit`).

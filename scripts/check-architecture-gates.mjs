@@ -201,6 +201,11 @@ const KNOWN_CONFIG_KNOBS = new Map([
     'libs/core/src/orders/domain/types/payment-method-map.types.ts',
     { helper: 'readPaymentMethodMap', key: 'config.paymentMethodMap' },
   ],
+  [
+    // #4711: whether a shop receives a source attribute no mapping and no rule uses.
+    'libs/core/src/identifier-mapping/domain/types/unmapped-attributes.types.ts',
+    { helper: 'readSendUnmappedAttributes', key: 'config.sendUnmappedAttributes' },
+  ],
 ]);
 
 /**
@@ -493,7 +498,15 @@ const NON_KNOBS = new Map([
 // own gateway modules, so an install-wide setting could not hold it, and it is
 // a lookup the operator authors rather than a rule. Registered rather than
 // excused; raised by one so the next knob asks again.
-const KNOB_THRESHOLD = 20;
+//
+// #4711 raised it to 21 for `config.sendUnmappedAttributes` - whether a shop
+// receives a source attribute that no mapping and no rule uses, under its own
+// name. Per connection by nature: it changes what ONE shop's product pages show,
+// and an install-wide switch would change every shop at once. It is the default
+// of the attribute-mapping layer, not a rule of its own, so the rules table cannot
+// hold it (a rule names one destination attribute). Registered rather than
+// excused; raised by one so the next knob asks again.
+const KNOB_THRESHOLD = 21;
 
 /** Ladder rungs (ADR-048): sub-capabilities that declare master freshness. */
 const KNOWN_RUNGS = new Set(['modified-product-lister.capability.ts']);

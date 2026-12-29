@@ -1105,6 +1105,7 @@
       "paymentMethods": "Rodzaje płatności",
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
+      "productAttributes": "Atrybuty produktów",
       "rateLimit": "Limit zapytań",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
@@ -2347,6 +2348,12 @@
     "unexpected-status": "Platforma odpowiedziała w nieoczekiwany sposób.",
     "unreachable": "Nie udało się połączyć z platformą. Sprawdź adres i czy platforma działa.",
     "unsupported": "Tego rodzaju połączenia nie da się jeszcze przetestować."
+  },
+  "unmappedAttributesSection": {
+    "description": "Atrybuty produktu, na przykład materiał lub kolor, trafiają do tego sklepu przez Twoje mapowania i reguły.",
+    "heading": "Atrybuty bez mapowania",
+    "help": "Atrybut zachowuje nazwę i wartość z katalogu produktów. Mapowanie lub reguła dla tego samego atrybutu nadal ma pierwszeństwo. Dotyczy produktów publikowanych od teraz. Aby dodać atrybuty starszych produktów, opublikuj je ponownie.",
+    "toggle": "Wysyłaj też atrybuty bez mapowania"
   },
   "wizardCreated": {
     "active": "Aktywne",

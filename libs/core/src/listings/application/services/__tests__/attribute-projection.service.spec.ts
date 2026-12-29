@@ -651,4 +651,71 @@ describe('AttributeProjectionService', () => {
       expect(result.origins).toEqual([]);
     });
   });
+
+  describe('passThroughUnmapped (#4711)', () => {
+    const passThrough = (
+      attributes: Record<string, string>,
+      exceptNames: string[] = []
+    ): Parameters<AttributeProjectionService['project']>[0] => ({
+      ...input(attributes),
+      passThroughUnmapped: { exceptNames },
+    });
+
+    it('should leave an unmapped attribute out when it is not asked for', async () => {
+      service = build(passthroughAdapter(), [mapping('Colour', 'Color')]);
+
+      const result = await service.project(input({ Colour: 'Red', Fabric: 'Cotton' }));
+
+      expect(result.parameters).toEqual([{ id: 'Color', values: ['Red'], section: 'offer' }]);
+      expect(result.unmappedSourceKeys).toEqual(['Fabric']);
+    });
+
+    it('should send an unmapped attribute under its own name', async () => {
+      service = build(passthroughAdapter(), [mapping('Colour', 'Color')]);
+
+      const result = await service.project(passThrough({ Colour: 'Red', Fabric: 'Cotton', Note: ' ' }));
+
+      expect(result.parameters).toEqual([
+        { id: 'Color', values: ['Red'], section: 'offer' },
+        { id: 'Fabric', values: ['Cotton'], section: 'offer' },
+      ]);
+      expect(result.origins.map((origin) => origin.parameterName)).toEqual(['Color']);
+    });
+
+    it('should let a mapping and a rule win for the same attribute', async () => {
+      service = build(
+        passthroughAdapter(),
+        [mapping('Colour', 'Colour', { values: [{ sourceValue: 'red', destinationValue: 'Crimson' }] })],
+        [rule('Fabric', { kind: 'fixed', value: 'Organic cotton' })]
+      );
+
+      const result = await service.project(passThrough({ Colour: 'Red', fabric: 'Cotton' }));
+
+      expect(result.parameters).toEqual([
+        { id: 'Colour', values: ['Crimson'], section: 'offer' },
+        { id: 'Fabric', values: ['Organic cotton'], section: 'offer' },
+      ]);
+      expect(result.unmappedSourceKeys).toEqual(['fabric']);
+    });
+
+    it('should neither send nor report a name the destination receives another way', async () => {
+      service = build(passthroughAdapter(), []);
+
+      const result = await service.project(
+        passThrough({ Colour: 'Red', Fabric: 'Cotton' }, ['colour'])
+      );
+
+      expect(result.parameters).toEqual([{ id: 'Fabric', values: ['Cotton'], section: 'offer' }]);
+      expect(result.unmappedSourceKeys).toEqual([]);
+    });
+
+    it('should not send an undeclared name to a destination with a category schema', async () => {
+      service = build(ownsAdapter([param({ id: 'p-color', name: 'Color' })]), []);
+
+      const result = await service.project(passThrough({ Fabric: 'Cotton' }));
+
+      expect(result.parameters).toEqual([]);
+      expect(result.unmappedSourceKeys).toEqual(['Fabric']);
+    });
+  });
 });
