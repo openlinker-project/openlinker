@@ -24,6 +24,7 @@ import {
   type EditOfferFieldsValues,
 } from './edit-offer-fields.schema';
 import { OfferDescriptionEditor } from './offer-description-editor';
+import { isAiUiEnabled } from '../../../shared/config/ai-ui';
 import { SuggestionDialog } from '../../content';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
@@ -80,9 +81,12 @@ export function EditOfferDrawer({ isOpen, onClose, mapping }: EditOfferDrawerPro
   // The BE falls back to the master template when no channel-specific row
   // is published, so suggestion always works for any registered platform.
   const suggestChannel = mapping.platformType;
-  const canSuggest = linkedProductId !== null;
+  // The whole suggest block, hint included, is withheld until the AI
+  // assistant launches (#4549).
+  const aiUiEnabled = isAiUiEnabled();
+  const canSuggest = aiUiEnabled && linkedProductId !== null;
   const disabledHint =
-    linkedProductId === null
+    aiUiEnabled && linkedProductId === null
       ? copy.suggestionNeedsVariant
       : null;
 
