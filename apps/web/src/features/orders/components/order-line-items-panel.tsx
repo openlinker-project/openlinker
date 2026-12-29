@@ -620,6 +620,8 @@ function buildCostColumns(
         const fromComponents = bundleLineIds.has(item.id);
         return (
           <span className="order-line-money">
+            {/* Phone only: the column header is not on screen there (#4286). */}
+            <span className="order-line-money__label">{copy.columns.costAndMargin}</span>
             <MarginCell line={line} currency={costs.currency} fromComponents={fromComponents} />
             <span className="order-line-money__sub">
               <CostCell line={line} fromComponents={fromComponents} prefix={copy.cost.costPrefix} />

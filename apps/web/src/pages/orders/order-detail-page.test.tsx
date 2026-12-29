@@ -597,6 +597,38 @@ describe('OrderDetailPage', () => {
       expect(await screen.findByRole('dialog', { name: 'Generate label' })).toBeInTheDocument();
     });
 
+    it('should not offer the header Generate label button to a read-only session (#4286)', async () => {
+      const api = createMockApiClient({
+        orders: { getById: vi.fn().mockResolvedValue(orderWithPaczkomatRoute) },
+        connections: { list: vi.fn().mockResolvedValue([shippingConnection]) },
+        shipments: {
+          list: vi.fn().mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 }),
+        },
+      });
+
+      renderWithProviders(
+        <Routes>
+          <Route path="/orders/:internalOrderId" element={<OrderDetailPage />} />
+        </Routes>,
+        {
+          apiClient: api,
+          route: '/orders/ol_order_abc123',
+          sessionAdapter: createAuthenticatedSessionAdapter({
+            id: 'user_2',
+            username: 'viewer',
+            email: 'viewer@example.com',
+            role: 'viewer',
+            permissions: ['orders:read'],
+            analyticsConsent: true,
+          }),
+        },
+      );
+
+      await screen.findByTestId('label-card-panel');
+      await screen.findByText('Ready to ship');
+      expect(screen.queryByRole('button', { name: 'Generate label' })).toBeNull();
+    });
+
     it('should strip retryShipmentId from the URL after consuming it while preserving from (#1905)', async () => {
       // A one-shot navigation token, not durable URL state: leaving it on the
       // address bar means a bookmark / refresh / back-navigation re-lands on a

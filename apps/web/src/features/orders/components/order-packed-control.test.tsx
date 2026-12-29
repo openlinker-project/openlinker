@@ -90,6 +90,17 @@ describe('OrderPackedControl (#2288)', () => {
     expect(orders.markPacked).not.toHaveBeenCalled();
   });
 
+  it('should offer nothing to pack on a cancelled order (#4286)', () => {
+    renderControl({ cancelled: true });
+    expect(screen.queryByRole('heading', { name: 'Packing' })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('should still show and undo the packed mark on an order cancelled after packing (#4286)', async () => {
+    renderControl({ cancelled: true, packedAt: PACKED_AT });
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeEnabled();
+  });
+
   it('hides the affordance from a viewer but still states the fact', async () => {
     renderControl({ packedAt: PACKED_AT, packedByUserId: 'user_7' }, { user: VIEWER });
 
