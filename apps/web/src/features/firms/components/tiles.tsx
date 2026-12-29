@@ -86,7 +86,7 @@ export interface TilesProps {
 export function Tiles({ step }: TilesProps): ReactElement {
   const page = useFirmsPage();
   const inBackground = useInBackground();
-  const { copy, count, platformName } = useFirmCopy();
+  const { copy, count, format, platformName } = useFirmCopy();
   const { firm, platforms, actions, accounts } = page;
   const mine = accountsOf(accounts, firm.id);
   const waiting = waitingItems(firm);
@@ -127,7 +127,7 @@ export function Tiles({ step }: TilesProps): ReactElement {
   };
   const does = (p: TilePlatform): string => {
     const all = JOBS.filter((j) => p.tile.jobs[j] !== undefined).map((j) => copy.tiles.short[j]);
-    const text = all.join(', ');
+    const text = format.list(all);
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
 

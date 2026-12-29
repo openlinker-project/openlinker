@@ -67,8 +67,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
-import { FirmTagsProvider } from '../features/firms/components/firm-tags-provider';
-import { useFirmName } from '../features/firms/hooks/use-firm-name';
+import { FirmTagsProvider, useFirmName } from '../features/firms';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
 interface SidebarNavProps {

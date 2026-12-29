@@ -89,7 +89,7 @@ export function useFirmCopy(): FirmCopy {
           : copy.counts.accounts
       );
     const names = (accounts: readonly Account[], limit = 5): string =>
-      accounts.length > limit ? count(accounts.length) : accounts.map((a) => a.name).join(', ');
+      accounts.length > limit ? count(accounts.length) : format.list(accounts.map((a) => a.name));
     const issues = (account: Account): string =>
       account.issues === 'auto-on-paid'
         ? copy.map.whenPaid
@@ -191,16 +191,16 @@ export function useFirmCopy(): FirmCopy {
           ? copy.faults.sinceLabels
           : copy.faults.sinceAccount;
       const hit = firms.filter((f) => account.trouble?.firmIds.includes(f.id));
-      const affects =
+      const withAffected = (text: string): string =>
         hit.length < 2
-          ? ''
+          ? text
           : hit.length > 3
-            ? ` ${interpolate(copy.faults.affectsN, { n: hit.length })}`
-            : ` ${interpolate(copy.faults.affects, { list: hit.map(firmName).join(', ') })}`;
+            ? interpolate(copy.faults.withAffectsN, { text, n: hit.length })
+            : interpolate(copy.faults.withAffects, { text, list: format.list(hit.map(firmName)) });
       const text =
         account.since === null
           ? copy.faults.never
-          : `${interpolate(stops, { since: when(account.since) })}${affects}`;
+          : withAffected(interpolate(stops, { since: when(account.since) }));
       return {
         title,
         text,

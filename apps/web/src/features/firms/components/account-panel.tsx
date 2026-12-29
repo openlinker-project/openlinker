@@ -94,6 +94,7 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
   return (
     <>
       <SidePanel
+        className="c-panel"
         open={account !== undefined && !asking}
         onOpenChange={(open) => {
           if (!open) close();
@@ -166,14 +167,12 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
         title={interpolate(shared ? copy.panel.detachTitle : copy.panel.turnOffTitle, { name })}
         description={
           shared
-            ? [
-                interpolate(copy.panel.detachText, { firm: firmName(firm) }),
-                left,
-                copy.panel.detachOthers,
-              ]
-                .filter(Boolean)
-                .join(' ')
-            : [copy.panel.turnOffText, left].filter(Boolean).join(' ')
+            ? left
+              ? interpolate(copy.panel.detachTextLeft, { firm: firmName(firm), left })
+              : interpolate(copy.panel.detachText, { firm: firmName(firm) })
+            : left
+              ? interpolate(copy.panel.turnOffTextLeft, { left })
+              : copy.panel.turnOffText
         }
         confirmLabel={shared ? copy.panel.detachShort : copy.panel.turnOff}
         cancelLabel={copy.faults.cancel}

@@ -8,10 +8,10 @@ import {
   createMockApiClient,
   renderWithProviders,
   sampleConnection,
-} from '../../../test/test-utils';
-import type { FirmPatch, FirmsOverview, SetupPlan } from '../api/firms.types';
-import { connection, firm, smallShop } from '../testing/overview';
-import { FirmsPage } from './firms-page';
+} from '../../test/test-utils';
+import type { FirmPatch, FirmsOverview, SetupPlan } from '../../features/firms/api/firms.types';
+import { connection, firm, smallShop } from '../../features/firms/testing/overview';
+import { ConnectionsPage } from './connections-page';
 
 const plan = (over: Partial<SetupPlan> = {}): SetupPlan => ({
   guide: true,
@@ -80,7 +80,7 @@ function serve(
     open: (route = '/connections') => {
       renderWithProviders(
         <>
-          <FirmsPage />
+          <ConnectionsPage />
           <Address />
         </>,
         {
@@ -256,5 +256,28 @@ describe('Setting up a firm', () => {
     await click('Finish');
     expect(await screen.findByText('Everything works')).toBeInTheDocument();
     await waitFor(() => expect(overview.firms[0].setupPlan?.guide).toBe(false));
+  });
+
+  it('should take a tick back and say so when it cannot be saved', async () => {
+    const { open, update } = serve({
+      firms: [{ ...firm('f1', 'Acme'), setupPlan: plan({ step: 'sales' }) }],
+      connections: [],
+      oms: null,
+    });
+    let refuse = (): void => undefined;
+    update.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        refuse = (): void => reject(new Error('down'));
+      })
+    );
+    open();
+    await within(await screen.findByRole('region', { name: 'Guide' })).findByText(
+      'Where do you sell?'
+    );
+    await userEvent.click(tile(/^Allegro/));
+    expect(tile(/^Allegro/)).toBeChecked();
+    refuse();
+    expect(await screen.findByText('Not saved')).toBeInTheDocument();
+    await waitFor(() => expect(tile(/^Allegro/)).not.toBeChecked());
   });
 });

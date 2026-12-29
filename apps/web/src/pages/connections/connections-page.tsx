@@ -1,5 +1,5 @@
 /**
- * Firms Page
+ * Connections Page
  *
  * `/connections`: every firm with the way its orders go. An open firm unfolds
  * in place; nothing here opens another page.
@@ -8,24 +8,27 @@
  * is being added), `view`, `add` (the platforms are unfolded; a job limits them)
  * and `connect` (the item of the setup plan whose wizard is open).
  * `platformType`, `status` and `search` come from links on other pages and limit
- * the list to the matching accounts.
+ * the list to the matching accounts; `q` is what is typed into the search over the
+ * firms. The parts come from their own files, not from the barrel of the feature:
+ * the shell reads that one, and the map must stay out of the first download.
  *
- * @module features/firms/components
+ * @module pages/connections
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, Input, LoadingState, PageLayout } from '@openlinker/ui';
-import { describeApiError } from '../../../shared/api/describe-api-error';
-import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { interpolate, useMessages } from '../../../shared/i18n';
-import { usePlatforms } from '../../../shared/plugins';
-import { OmsAttentionBadges, useOmsAttentionQuery } from '../../fulfillment-authority';
-import { readSetupReturn } from '../../connections';
-import { useDemoMode } from '../../system';
-import type { FirmsOverview } from '../api/firms.types';
-import { useFirmCopy, type FirmCopy } from '../hooks/use-firm-copy';
-import { useFirmActions, useFirmsOverview } from '../hooks/use-firms-overview';
-import { useConnectionCheck } from '../hooks/use-connection-check';
+import { describeApiError } from '../../shared/api/describe-api-error';
+import { useWriteAccess } from '../../shared/auth/use-permission';
+import { interpolate, useMessages } from '../../shared/i18n';
+import { usePlatforms } from '../../shared/plugins';
+import { OmsAttentionBadges, useOmsAttentionQuery } from '../../features/fulfillment-authority';
+import { readSetupReturn } from '../../features/connections';
+import { useDemoMode } from '../../features/system';
+import type { FirmsOverview } from '../../features/firms/api/firms.types';
+import { useFirmCopy } from '../../features/firms/hooks/use-firm-copy';
+import { useFirmRows } from '../../features/firms/hooks/use-firm-rows';
+import { useFirmActions, useFirmsOverview } from '../../features/firms/hooks/use-firms-overview';
+import { useConnectionCheck } from '../../features/firms/hooks/use-connection-check';
 import {
   EMPTY_PLAN,
   JOB_OF,
@@ -34,28 +37,27 @@ import {
   accountsOf,
   activityOf,
   fold,
-  isSharedWith,
-  missingPlaces,
   tilePlatforms,
   toAccount,
   toFirmView,
   troublesOf,
-  undecidedAccounts,
-  waitingItems,
-  type Account,
   type FirmView,
-} from '../lib/firm-view';
-import '../firms.css';
-import { ArchivedConnections, ArchivedLink } from './archived-connections';
-import { cx, reducedMotion, show } from './bits';
-import { FirmBody } from './firm-body';
+} from '../../features/firms/lib/firm-view';
+import {
+  ArchivedConnections,
+  ArchivedLink,
+} from '../../features/firms/components/archived-connections';
+import { reducedMotion, show } from '../../features/firms/components/bits';
+import { Faults } from '../../features/firms/components/faults';
+import { FirmBody } from '../../features/firms/components/firm-body';
+import { FirmRow } from '../../features/firms/components/firm-row';
 import {
   FirmsPageContext,
   type FirmChange,
   type FirmsPageValue,
   type FirmsView,
-} from './firms-page-context';
-import { useRepair } from './use-repair';
+} from '../../features/firms/components/firms-page-context';
+import { useRepair } from '../../features/firms/components/use-repair';
 
 const SEARCH_FROM = 4;
 /** A firm being added. It does not exist until it gets a name. */
@@ -69,12 +71,12 @@ const DRAFT: FirmView = {
 };
 const FILTERS = ['platformType', 'status', 'search'] as const;
 
-export function FirmsPage(): ReactElement {
+export function ConnectionsPage(): ReactElement {
   const overview = useFirmsOverview();
   const { page } = useMessages('firms');
   const list = useMessages('connections').connectionsListPage;
   const { common } = useMessages('ui');
-  if (overview.data) return <Firms overview={overview.data} />;
+  if (overview.data) return <Connections overview={overview.data} />;
   return (
     <PageLayout title={page.title}>
       {overview.error ? (
@@ -90,49 +92,13 @@ export function FirmsPage(): ReactElement {
   );
 }
 
-/** What the firm needs, in a few words. Nothing when it simply works. */
-function needs(
-  { copy, plural, platformName }: FirmCopy,
-  firm: FirmView,
-  accounts: readonly Account[]
-): { text: string; bad: boolean } {
-  const own = troublesOf(accountsOf(accounts, firm.id));
-  const trouble = own.find(({ account }) => !isSharedWith(account, firm.id)) ?? own[0];
-  if (trouble) {
-    const { account, kind } = trouble;
-    const words = isSharedWith(account, firm.id)
-      ? copy.page.needsRepair
-      : kind === 'login'
-        ? copy.page.needsLogin
-        : copy.page.needsData;
-    const said = interpolate(words, {
-      name: account.name,
-      platform: platformName(account.platformType),
-    });
-    const more = own.length > 1 ? ` ${interpolate(copy.page.andMore, { n: own.length - 1 })}` : '';
-    return { text: said + more, bad: true };
-  }
-  if (firm.draft) return { text: '', bad: false };
-  const missing = missingPlaces(firm, accounts);
-  if (missing.length > 0) {
-    const left = missing.map((place) => copy.places[place].left).join(', ');
-    return { text: interpolate(copy.page.missing, { list: left }), bad: false };
-  }
-  const waiting = waitingItems(firm).length;
-  if (waiting > 0) return { text: interpolate(copy.page.toConnect, { n: waiting }), bad: false };
-  const open = undecidedAccounts(firm, accounts).length;
-  return { text: open > 0 ? plural(open, copy.page.toChoose) : '', bad: false };
-}
-
-function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
-  const texts = useFirmCopy();
-  const { copy, plural, when, firmName, platformName, fault } = texts;
+function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
+  const { copy, format, plural, when, platformName } = useFirmCopy();
   const listCopy = useMessages('connections').connectionsListPage;
   const location = useLocation();
   const write = useWriteAccess('connections:write', useDemoMode());
   const actions = useFirmActions();
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string>();
   const [detailsOf, setDetailsOf] = useState<string>();
   const attention = useOmsAttentionQuery();
@@ -222,54 +188,38 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
       ?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }, [openId]);
 
-  /* ---------------------------------------- the order of the firms */
-  // Decided when a firm comes or goes, never while somebody works in the list.
-  const order = useRef<string[]>([]);
-  if (order.current.length !== firms.length || firms.some((f) => !order.current.includes(f.id))) {
-    const rank = (f: FirmView): number => {
-      const need = needs(texts, f, accounts);
-      return f.draft ? -2 : f.plan.guide ? -1 : need.bad ? 0 : need.text ? 1 : 2;
-    };
-    const today = (f: FirmView): number => activityOf(accountsOf(accounts, f.id)).today;
-    order.current = [...firms]
-      .sort((a, b) => rank(a) - rank(b) || today(b) - today(a))
-      .map((f) => f.id);
-  }
-  const wanted = fold(query.trim());
-  const rows = order.current
-    .map((id) => firms.find((f) => f.id === id))
-    .filter((f): f is FirmView => f !== undefined)
-    .map((f) => {
-      const list = accountsOf(accounts, f.id);
-      return {
-        firm: f,
-        need: needs(texts, f, accounts),
-        activity: activityOf(list),
-        hits: wanted ? list.filter((a) => fold(a.name).includes(wanted)) : [],
-      };
-    })
-    .filter(
-      (row) =>
-        !wanted ||
-        row.firm.id === openId ||
-        row.hits.length > 0 ||
-        fold(firmName(row.firm)).includes(wanted)
-    );
+  /* ---------------------------------------- the search over the firms */
+  const canSearch = firms.length >= SEARCH_FROM;
+  const asksFor = params.get('q') ?? '';
+  // The router commits an address in a transition, too late for a field that is being typed in.
+  const [typed, setTyped] = useState(asksFor);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement !== field.current) setTyped(asksFor);
+  }, [asksFor]);
+  const query = canSearch ? typed : '';
+  const find = (text: string): void => {
+    setTyped(text);
+    go({ q: text || null });
+  };
+  const rows = useFirmRows(firms, accounts, query, openId);
 
   const elsewhere = troublesOf(accounts).filter(
     ({ account }) => account.firmId === null || account.firmId !== openId
   );
   const sum = activityOf(accounts);
-  const description = [
-    `${plural(firms.length, copy.page.firms)}.`,
+  const orders =
     sum.today > 0 && sum.lastAt
       ? plural(sum.today, copy.page.today, { at: when(sum.lastAt) })
       : sum.lastAt
         ? interpolate(copy.page.lastOrder, { at: when(sum.lastAt) })
         : accounts.length > 0
           ? copy.page.waiting
-          : copy.page.start,
-  ].join(' ');
+          : copy.page.start;
+  const description = interpolate(copy.page.summary, {
+    firms: plural(firms.length, copy.page.firms),
+    orders,
+  });
 
   const changeFirm = ({ plan, skipped }: FirmChange): void => {
     if (!firm || firm.draft) return;
@@ -336,7 +286,7 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
     status in listCopy.statusOptions &&
       listCopy.statusOptions[status as keyof typeof listCopy.statusOptions],
     search,
-  ].filter(Boolean);
+  ].filter((name): name is string => Boolean(name));
 
   return (
     <div className="c-page">
@@ -358,34 +308,11 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
         }
       >
         {elsewhere.length > 0 && !archived && !params.has('add') && !params.has('connect') && (
-          <section className="c-bad" aria-labelledby="firms-faults">
-            <h3 id="firms-faults">{copy.faults.title}</h3>
-            {elsewhere.map((trouble) => {
-              const said = fault(trouble, firms, false);
-              const busy = repair.repairing === trouble.account.id;
-              return (
-                <div key={trouble.account.id} className="c-bad__row">
-                  <p>
-                    <b>{said.title}</b>
-                    <span>
-                      {repair.failed?.accountId === trouble.account.id
-                        ? repair.failed.reason
-                        : said.text}
-                    </span>
-                  </p>
-                  {write.canWrite && (
-                    <Button tone="secondary" disabled={busy} onClick={() => repair.start(trouble)}>
-                      {busy ? copy.faults.waiting : said.fix}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </section>
+          <Faults troubles={elsewhere} firms={firms} repair={repair} canWrite={write.canWrite} />
         )}
         {filtered && (
           <p className="c-lead">
-            {filterNames.join(', ')}{' '}
+            {format.list(filterNames)}{' '}
             <button type="button" className="c-link" onClick={clearFilters}>
               {copy.page.clear}
             </button>
@@ -398,59 +325,28 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
             {matches?.size === 0 && (
               <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
             )}
-            {firms.length >= SEARCH_FROM && (
+            {canSearch && (
               <Input
+                ref={field}
                 className="f-find"
                 type="search"
                 aria-label={copy.page.search}
                 placeholder={copy.page.search}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => find(event.target.value)}
               />
             )}
             <div className="f-list">
-              {rows.map(({ firm: f, need, activity, hits }) => {
-                const open = f.id === openId;
+              {rows.map((row) => {
+                const open = row.firm.id === openId;
                 return (
-                  <section key={f.id} className={cx('f-item', open && 'is-open')} data-f={f.id}>
-                    <button
-                      type="button"
-                      className="c-firm"
-                      aria-expanded={open}
-                      onClick={() => openFirm(open ? '' : f.id)}
-                    >
-                      <span className="c-chev" aria-hidden="true" />
-                      <b>
-                        {!f.draft
-                          ? firmName(f)
-                          : firms.length > 1
-                            ? copy.page.newFirm
-                            : copy.page.yourFirm}
-                        {!f.draft && !open && (
-                          <i style={{ background: f.color }} aria-hidden="true" />
-                        )}
-                        {hits.length > 0 && !open && (
-                          <small>
-                            {hits
-                              .slice(0, 3)
-                              .map((a) => a.name)
-                              .join(', ')}
-                            {hits.length > 3 &&
-                              ` ${interpolate(copy.page.andMore, { n: hits.length - 3 })}`}
-                          </small>
-                        )}
-                      </b>
-                      <span className={cx('c-firm__s', need.bad && 'is-bad')}>
-                        {open ? '' : need.text}
-                      </span>
-                      <span className="c-firm__n">
-                        {activity.today > 0 && interpolate(copy.page.nToday, { n: activity.today })}
-                      </span>
-                      <span className="c-firm__at">
-                        {activity.lastAt &&
-                          interpolate(copy.page.lastAt, { at: when(activity.lastAt) })}
-                      </span>
-                    </button>
+                  <FirmRow
+                    key={row.firm.id}
+                    row={row}
+                    open={open}
+                    only={firms.length === 1}
+                    onToggle={() => openFirm(open ? '' : row.firm.id)}
+                  >
                     {open && value && (
                       <FirmsPageContext.Provider value={value}>
                         <FirmBody
@@ -462,7 +358,7 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
                         />
                       </FirmsPageContext.Provider>
                     )}
-                  </section>
+                  </FirmRow>
                 );
               })}
             </div>
@@ -475,10 +371,10 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
                 </span>
               </button>
             )}
-            {rows.length === 0 && wanted && (
+            {rows.length === 0 && query.trim() && (
               <p className="c-lead">
                 {interpolate(copy.page.noMatch, { q: query })}{' '}
-                <button type="button" className="c-link" onClick={() => setQuery('')}>
+                <button type="button" className="c-link" onClick={() => find('')}>
                   {copy.page.clear}
                 </button>
               </p>

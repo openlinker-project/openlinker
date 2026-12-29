@@ -1,17 +1,19 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../../shared/api/api-error';
+import { ApiError } from '../../shared/api/api-error';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
   renderWithProviders,
   sampleConnection,
-} from '../../../test/test-utils';
-import type { FirmsOverview } from '../api/firms.types';
-import type { FirmsApi } from '../api/firms.api';
-import { connection, firm, smallShop, wayTo } from '../testing/overview';
-import { FirmsPage } from './firms-page';
+} from '../../test/test-utils';
+import type { FirmsOverview } from '../../features/firms/api/firms.types';
+import type { FirmsApi } from '../../features/firms/api/firms.api';
+import { connection, firm, smallShop, wayTo } from '../../features/firms/testing/overview';
+import { ConnectionsPage } from './connections-page';
 
 function open(
   overview: FirmsOverview,
@@ -22,11 +24,18 @@ function open(
   }: { route?: string; firms?: Partial<FirmsApi>; admin?: boolean } = {}
 ): { getOverview: ReturnType<typeof vi.fn> } {
   const getOverview = vi.fn().mockResolvedValue(overview);
-  renderWithProviders(<FirmsPage />, {
-    route,
-    apiClient: createMockApiClient({ firms: { getOverview, ...firms } as never }),
-    ...(admin ? { sessionAdapter: createAuthenticatedSessionAdapter() } : {}),
-  });
+  const Address = (): ReactElement => <output data-testid="address">{useLocation().search}</output>;
+  renderWithProviders(
+    <>
+      <ConnectionsPage />
+      <Address />
+    </>,
+    {
+      route,
+      apiClient: createMockApiClient({ firms: { getOverview, ...firms } as never }),
+      ...(admin ? { sessionAdapter: createAuthenticatedSessionAdapter() } : {}),
+    }
+  );
   return { getOverview };
 }
 const card = (name: string): HTMLElement =>
@@ -35,7 +44,7 @@ const card = (name: string): HTMLElement =>
     pressed: false,
   });
 
-describe('FirmsPage', () => {
+describe('ConnectionsPage', () => {
   afterEach(cleanup);
 
   it('should open an updated install straight on its firm, with every account and one read', async () => {
@@ -87,7 +96,7 @@ describe('FirmsPage', () => {
     const list = vi
       .fn()
       .mockResolvedValue([{ ...sampleConnection, name: 'Old shop', status: 'archived' }]);
-    renderWithProviders(<FirmsPage />, {
+    renderWithProviders(<ConnectionsPage />, {
       route: '/connections?status=archived',
       apiClient: createMockApiClient({
         firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
@@ -165,6 +174,16 @@ describe('FirmsPage', () => {
       await screen.findByRole('searchbox', { name: 'Search company or account' }),
       'zolw'
     );
+    expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('q=zolw');
+  });
+
+  it('should keep the search of the address after a reload', async () => {
+    const overview = smallShop();
+    overview.firms.push(firm('f2', 'Second'), firm('f3', 'Third'), firm('f4', 'Fourth'));
+    open(overview, { route: '/connections?q=third' });
+    expect(await screen.findByRole('searchbox')).toHaveValue('third');
     expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
   });
@@ -265,7 +284,7 @@ describe('choosing who serves an account', () => {
 
   it('should say how many accounts lose their carrier before turning it off', async () => {
     const disable = vi.fn().mockResolvedValue(sampleConnection);
-    renderWithProviders(<FirmsPage />, {
+    renderWithProviders(<ConnectionsPage />, {
       route: '/connections',
       apiClient: createMockApiClient({
         firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
@@ -296,7 +315,7 @@ describe('choosing who serves an account', () => {
       .fn()
       .mockResolvedValueOnce({ success: false, outcome: 'unauthorized' })
       .mockResolvedValue({ success: true, outcome: 'ok' });
-    renderWithProviders(<FirmsPage />, {
+    renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
         firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
@@ -339,7 +358,7 @@ describe('choosing who serves an account', () => {
       platformType: 'inpost',
       status: 'disabled' as const,
     };
-    renderWithProviders(<FirmsPage />, {
+    renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
         firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,

@@ -231,6 +231,7 @@ function CredentialsRepair({
 
   return (
     <SidePanel
+      className="c-panel"
       open={trouble !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -348,6 +349,7 @@ function FirmPicker({ account, firms, onAssign, onClose }: FirmPickerProps): Rea
 
   return (
     <SidePanel
+      className="c-panel"
       open={account !== null}
       onOpenChange={(open) => {
         if (!open) onClose();

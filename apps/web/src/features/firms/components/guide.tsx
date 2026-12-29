@@ -125,7 +125,7 @@ function asks(page: FirmsPageValue): boolean {
 function Say(): ReactElement {
   const page = useFirmsPage();
   const texts = useFirmCopy();
-  const { copy, names, when, fault, count } = texts;
+  const { copy, format, names, when, fault, count } = texts;
   const { list, firm, check, connecting } = page;
   const { plan } = firm;
   const phone = useMediaQuery(PHONE);
@@ -317,7 +317,7 @@ function Say(): ReactElement {
       names:
         waiting.length > 3
           ? count(waiting.length)
-          : waiting.map((item) => itemName(firm, item, page.platforms)).join(', '),
+          : format.list(waiting.map((item) => itemName(firm, item, page.platforms))),
     });
     text = copy.guide.toConnectHint;
     act = (
@@ -365,7 +365,7 @@ function Say(): ReactElement {
       }
     };
     head = words[0];
-    text = `${interpolate(copy.guide.for, { names: names(accounts, 3) })} ${words[1]}`;
+    text = interpolate(copy.guide.askHint, { names: names(accounts, 3), hint: words[1] });
     act = (
       <div className="g-opts">
         {answers(cell).map((o) => (
@@ -386,12 +386,16 @@ function Say(): ReactElement {
     head = passed ? copy.guide.allRespond : copy.guide.allConnected;
     text = passed
       ? copy.guide.allRespondHint
-      : [
-          silent.length > 0 && interpolate(copy.guide.silent, { names: names(silent) }),
-          untested.length > 0 && interpolate(copy.guide.untested, { names: names(untested) }),
-        ]
-          .filter(Boolean)
-          .join('. ') || copy.guide.allConnectedHint;
+      : silent.length > 0 && untested.length > 0
+        ? interpolate(copy.guide.silentAndUntested, {
+            silent: names(silent),
+            untested: names(untested),
+          })
+        : silent.length > 0
+          ? interpolate(copy.guide.silent, { names: names(silent) })
+          : untested.length > 0
+            ? interpolate(copy.guide.untested, { names: names(untested) })
+            : copy.guide.allConnectedHint;
     const first = channels.find((a) => a.places.includes('sales')) ?? channels[0];
     act = (
       <>
@@ -438,7 +442,7 @@ function Say(): ReactElement {
       page.view === 'list'
         ? last
         : spare.length > 0
-          ? interpolate(copy.guide.spare, { names: spare.map((a) => a.name).join(', ') })
+          ? interpolate(copy.guide.spare, { names: format.list(spare.map((a) => a.name)) })
           : copy.guide.clickMap;
   }
   // The tiles are taller than a phone, so what comes next stays under the thumb.

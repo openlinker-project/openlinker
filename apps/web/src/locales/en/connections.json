@@ -276,7 +276,8 @@
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
-    "title": "{name} - {platform}"
+    "title": "{name} - {platform}",
+    "titleWithFirm": "{title}, {firm}"
   },
   "connectionConfigPanel": {
     "empty": "No configuration values set.",

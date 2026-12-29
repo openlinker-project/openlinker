@@ -274,7 +274,7 @@ export function ConnectionChip({
         className={classes}
         style={firm?.style}
         data-channel={channel.platformType ?? undefined}
-        title={firm && title ? `${title}, ${firm.name}` : title}
+        title={firm && title ? interpolate(copy.titleWithFirm, { title, firm: firm.name }) : title}
       >
         {body}
       </span>
