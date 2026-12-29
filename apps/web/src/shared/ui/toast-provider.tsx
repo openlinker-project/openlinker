@@ -101,7 +101,7 @@ export function ToastProvider({ children }: PropsWithChildren): ReactElement {
   return (
     <ToastContext.Provider value={value}>
       {/* swipeDirection assumes LTR. Revisit when/if OpenLinker ships an RTL locale. */}
-      <RadixToast.Provider swipeDirection="right">
+      <RadixToast.Provider swipeDirection="right" label={copy.announcement}>
         {children}
         {toasts.map((toast) => (
           <RadixToast.Root
@@ -167,7 +167,8 @@ export function ToastProvider({ children }: PropsWithChildren): ReactElement {
             </div>
           </RadixToast.Root>
         ))}
-        <RadixToast.Viewport className="toast-region" />
+        {/* Radix fills in `{hotkey}` itself. */}
+        <RadixToast.Viewport className="toast-region" label={copy.region} />
       </RadixToast.Provider>
     </ToastContext.Provider>
   );

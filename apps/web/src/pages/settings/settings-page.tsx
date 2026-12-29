@@ -18,6 +18,7 @@ import { LoginPageSettingsTile } from '../../features/login-page-settings';
 import { SettingsFactsBar, SettingsIndexList, SettingsPageFrame } from '@openlinker/ui';
 import type { SettingsPageSection } from '@openlinker/ui';
 import { APP_VERSION } from '../../shared/config/app-version';
+import { BUILD_ID } from '../../shared/config/build-id';
 import { interpolate, useMessages } from '../../shared/i18n';
 
 /**
@@ -75,7 +76,7 @@ export function SettingsPage(): ReactElement {
                 </span>
               ),
             },
-            ...(APP_VERSION ? [{ id: 'version', label: copy.environment.version, value: `v${APP_VERSION}` }] : []),
+            ...(APP_VERSION ? [{ id: 'version', label: copy.environment.version, value: `v${APP_VERSION}`, note: BUILD_ID ? interpolate(copy.environment.build, { id: BUILD_ID }) : undefined }] : []),
             user
               ? {
                   id: 'account',

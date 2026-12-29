@@ -1,7 +1,12 @@
 /**
  * Master Inventory Sync Handler (Generic)
  *
- * Thin delegate for jobs of type 'master.inventory.syncByExternalId'.
+ * Thin delegate for jobs of type 'master.inventory.syncByExternalId' (a stock
+ * event or a post-sale refresh) and 'master.inventory.syncFromSweep' (a sweep
+ * child). The two differ only when the product has no catalogue row yet: a
+ * sweep child ends ok, because the next sweep cycle reads the product again,
+ * and the other type retries, because nothing else brings that change soon.
+ *
  * Legacy job types (e.g., 'prestashop.inventory.syncByExternalId') should be aliased
  * to this handler during migration.
  *
@@ -56,6 +61,17 @@ export class MasterInventorySyncHandler implements SyncJobHandler {
         // One product, one run: the job itself names the run its movements share.
         { syncRunId: job.id }
       );
+
+      if (
+        result.skipped === 'product-not-synced' &&
+        job.jobType !== 'master.inventory.syncFromSweep'
+      ) {
+        // The token ties a dead-lettered row back to the #4610 skip, so it is
+        // not read as a sync bug; the wrapper below already adds the externalId.
+        throw new Error(
+          'product-not-synced: the catalogue sync has not written this product yet (#4610)'
+        );
+      }
 
       // The staleness prune was withheld because a second InventoryMaster
       // connection claims the same internal product id (#1904). Not a business

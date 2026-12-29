@@ -157,7 +157,7 @@ export function checkNamespace({ label, files, limits = {} }) {
 
     for (const [key, text] of own) {
       if (text.includes(EM_DASH)) errors.push(`${label} [${language}] ${key} uses an em dash; use a plain hyphen.`);
-      const budget = limits[unitOf(key)] ?? limits[key];
+      const budget = limits[unitOf(key, en)] ?? limits[key];
       if (Number.isInteger(budget) && text.length > budget) {
         errors.push(`${label} [${language}] ${key} "${text}" is ${text.length} chars, budget ${budget}. Shorten it or raise the budget.`);
       }
@@ -181,26 +181,31 @@ export function checkNamespace({ label, files, limits = {} }) {
   return { errors, warnings };
 }
 
-/** The unit a key counts as: a plural's parent path, or the key itself. */
-function unitOf(key) {
+/**
+ * The unit a key counts as: a plural's parent path, or the key itself. Only a
+ * group with an English `other` is a plural; an option merely named `one` is not.
+ */
+function unitOf(key, en) {
   const dot = key.lastIndexOf('.');
-  return dot > 0 && PLURAL_KEYS.has(key.slice(dot + 1)) ? key.slice(0, dot) : key;
+  const parent = key.slice(0, dot);
+  return dot > 0 && PLURAL_KEYS.has(key.slice(dot + 1)) && en.has(`${parent}.other`) ? parent : key;
 }
 
 /** The name a component reads a key by: the last segment, or a plural's parent. */
-function readName(key) {
-  const unit = unitOf(key);
+function readName(key, en) {
+  const unit = unitOf(key, en);
   return unit.slice(unit.lastIndexOf('.') + 1);
 }
 
 export function findUnusedKeys({ label, files }, usedWords) {
   const reported = new Set();
   const warnings = [];
-  for (const key of leaves(files[BASE]).keys()) {
-    const unit = unitOf(key);
-    if (reported.has(unit) || usedWords.has(readName(key))) continue;
+  const en = leaves(files[BASE]);
+  for (const key of en.keys()) {
+    const unit = unitOf(key, en);
+    if (reported.has(unit) || usedWords.has(readName(key, en))) continue;
     reported.add(unit);
-    warnings.push(`${label} ${unit} looks unused: "${readName(key)}" appears in no source file.`);
+    warnings.push(`${label} ${unit} looks unused: "${readName(key, en)}" appears in no source file.`);
   }
   return warnings;
 }
@@ -229,7 +234,7 @@ export function coverageOf(files, language) {
   const own = files[language] === undefined ? new Map() : leaves(files[language]);
   const units = new Map();
   for (const key of en.keys()) {
-    const unit = unitOf(key);
+    const unit = unitOf(key, en);
     units.set(unit, unit === key ? key : `${unit}.other`);
   }
   let translated = 0;
@@ -533,6 +538,10 @@ function selfCheck() {
   cases += 1;
   const sorted = JSON.stringify(sortTree({ b: { d: '1', c: '2' }, a: '3' }));
   if (sorted !== '{"a":"3","b":{"c":"2","d":"1"}}') failures.push(`sortTree: got ${sorted}`);
+
+  cases += 1;
+  const optionNamedOne = coverageOf({ en: { scope: { new: 'New', one: 'One' } }, pl: { scope: { new: 'Nowe', one: 'Jedno' } } }, 'pl');
+  if (optionNamedOne.total !== 2 || optionNamedOne.translated !== 2) failures.push(`an option named "one" is not a plural: got ${JSON.stringify(optionNamedOne)}`);
 
   const coverageFiles = {
     en: { days: { one: '{n} day', other: '{n} days' }, empty: 'None', header: { count: { one: '{n} order', other: '{n} orders' }, sub: 'S' }, title: 'Orders' },
