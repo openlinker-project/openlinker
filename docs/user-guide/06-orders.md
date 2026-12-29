@@ -153,6 +153,8 @@ A badge with an arrow opens a small panel. It says what happened, what to do nex
 
 **Problem** because of the delivery date appears only for orders whose sales channel gives one (Allegro). The day counts to its end.
 
+An order on hold, not paid or refunded reads **Problem** when OpenLinker does not know whether the carrier created its label. Check with the carrier first: the label may exist and cost money. The parcel still must not leave.
+
 The same six words are in **Filters**, under **Status**, each with its number of orders. On the **Shipments** list the **Action** column says what a parcel waits for: *Finish*, *Send*, *Fix*, *Check* or *Do not send*. A parcel marked *Do not send* cannot be marked as handed over or given to the courier until the reason is gone.
 
 ![Shipments list](./images/06-shipments-list.png)

@@ -112,7 +112,10 @@ export function readParcelDisplayStatus(
   }
 
   const doNotSend = resolveDoNotSend(parcel, stop);
-  if (doNotSend !== null) return stopped(doNotSend, parcel.status === 'generated');
+  const halt = doNotSend && stopped(doNotSend, parcel.status === 'generated');
+  // A label that may exist and be billed is checked before the hold is lifted.
+  const inDoubt = parcel.status === 'failed' && parcel.labelInDoubt;
+  if (halt && !(inDoubt && halt.kind === 'hold')) return halt;
 
   switch (parcel.status) {
     case 'draft':

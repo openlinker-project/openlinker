@@ -324,6 +324,80 @@ export const DISPLAY_STATUS_FIXTURES: readonly DisplayStatusFixture[] = [
     expected: ['hold', 'held'],
   },
   {
+    name: 'held, but the label may exist',
+    order: { held: true },
+    parcels: [
+      {
+        status: 'failed',
+        providerCode: 'api.http-503',
+        errorMessage: 'Service unavailable',
+        expected: ['bad', 'label-in-doubt'],
+        doNotSend: 'held',
+      },
+    ],
+    expected: ['bad', 'label-in-doubt'],
+  },
+  {
+    name: 'not paid, and the carrier was too busy to answer',
+    order: { paymentStatus: 'awaiting', placedDaysAgo: 3 },
+    parcels: [
+      {
+        status: 'failed',
+        providerCode: 'api.http-429',
+        errorMessage: 'Too many requests',
+        expected: ['bad', 'label-in-doubt'],
+        doNotSend: 'unpaid',
+      },
+    ],
+    expected: ['bad', 'label-in-doubt'],
+  },
+  {
+    name: 'refunded, and the connection was lost',
+    order: { paymentStatus: 'refunded' },
+    parcels: [
+      {
+        status: 'failed',
+        errorMessage: 'socket hang up',
+        expected: ['bad', 'label-in-doubt'],
+        doNotSend: 'refunded',
+      },
+    ],
+    expected: ['bad', 'label-in-doubt'],
+  },
+  {
+    name: 'cancelled, and the label may exist',
+    order: { cancelled: true },
+    parcels: [
+      {
+        status: 'failed',
+        errorMessage: 'socket hang up',
+        expected: ['off', 'cancelled'],
+        doNotSend: 'cancelled',
+      },
+    ],
+    expected: ['off', 'cancelled'],
+  },
+  {
+    name: 'held, and a replaced label that may exist',
+    order: { held: true },
+    parcels: [
+      {
+        status: 'failed',
+        errorMessage: 'socket hang up',
+        superseded: true,
+        expected: ['off', 'superseded'],
+        doNotSend: 'superseded',
+      },
+      {
+        status: 'generated',
+        replaces: 0,
+        expected: ['hold', 'held-with-label'],
+        doNotSend: 'held',
+      },
+    ],
+    expected: ['hold', 'held-with-label'],
+  },
+  {
     name: 'refunded wins over held and unpaid',
     order: { held: true, paymentStatus: 'refunded' },
     expected: ['hold', 'refunded'],

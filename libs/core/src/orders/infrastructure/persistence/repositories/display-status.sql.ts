@@ -58,6 +58,10 @@ const DELIVER_BY_SQL = `CASE
   WHEN rec."orderSnapshot"#>>'{deliveryTime,to}' ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$'
     THEN (rec."orderSnapshot"#>>'{deliveryTime,to}')::timestamptz END`;
 
+/** `ParcelFacts.labelInDoubt`: no code, or one `deriveRetryabilityClass` calls transient. */
+const labelInDoubtSql = (s: string): string =>
+  `(${s}."providerCode" IS NULL OR ${s}."providerCode" ~ '^api\\.http-(429|[5-9][0-9]{2})$')`;
+
 /** `readParcelDisplayStatus(...).kind` of shipment `s`, given the order's stop and deadline. */
 const parcelKindSql = (s: string, orderStop: string, deliverBy: string): string => {
   const moving = `${s}."status" IN ('dispatched', 'in-transit')`;
@@ -73,6 +77,7 @@ const parcelKindSql = (s: string, orderStop: string, deliverBy: string): string 
     WHEN ${s}."providerCode" = 'tracking.delivery-problem' THEN 'bad'
     WHEN ${moving} AND ${deliverBy} < :displayStatusNow THEN 'bad'
     WHEN ${notLeft} AND (${outboundStop('cancelled')} OR ${s}."supersededAt" IS NOT NULL) THEN 'off'
+    WHEN ${s}."status" = 'failed' AND ${labelInDoubtSql(s)} THEN 'bad'
     WHEN ${notLeft} AND ${s}."direction" = 'outbound' AND ${orderStop} IS NOT NULL THEN 'hold'
     WHEN ${s}."status" IN ('draft', 'generated') THEN 'todo'
     WHEN ${moving} THEN 'sent'
