@@ -214,6 +214,7 @@ describe('OrderRecordRepository', () => {
       (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue({
         select: jest.fn().mockReturnThis(),
         addSelect,
+        where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         setParameters: jest.fn().mockReturnThis(),
         groupBy: jest.fn().mockReturnThis(),
@@ -267,6 +268,7 @@ describe('OrderRecordRepository', () => {
       (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue({
         select: jest.fn().mockReturnThis(),
         addSelect,
+        where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         setParameters: jest.fn().mockReturnThis(),
         groupBy: jest.fn().mockReturnThis(),

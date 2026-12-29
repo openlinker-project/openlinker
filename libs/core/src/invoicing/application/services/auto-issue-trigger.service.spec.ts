@@ -249,6 +249,14 @@ describe('AutoIssueTriggerService', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  /** The order-hold service (#3597) stays absent, as in a process without orders. */
+  const registerOnlyFiscalService = (fiscal: unknown): void => {
+    moduleRef.get.mockImplementation((token: symbol) => {
+      if (token.description === 'IOrderHoldService') throw new Error('not registered in this process');
+      return fiscal;
+    });
+  };
+
   describe('order held for a fraud review (#3597)', () => {
     const holds = { getOpenHold: jest.fn() };
 
@@ -609,7 +617,7 @@ describe('AutoIssueTriggerService', () => {
       connectionPort.list.mockResolvedValue([makeFiscalConnection('manual')]);
       const order = makeOrder({ paymentStatus: 'paid' });
       const getByOrderId = jest.fn().mockResolvedValue([{ blocksFurtherRegistration: false }]);
-      moduleRef.get.mockReturnValue({ getByOrderId });
+      registerOnlyFiscalService({ getByOrderId });
 
       await explicit(order);
       expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
@@ -1675,7 +1683,7 @@ describe('AutoIssueTriggerService', () => {
           ),
         ]),
       };
-      moduleRef.get.mockReturnValueOnce(fiscalRegistrations);
+      registerOnlyFiscalService(fiscalRegistrations);
 
       const outcome = await service.onOrderTransition(
         makeOrder({ paymentStatus: 'paid' }),
