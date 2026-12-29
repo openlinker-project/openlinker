@@ -1715,6 +1715,24 @@ describe('InvoicingController', () => {
         controller.downloadUpo('rec-inv-1', mockResponse()),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+
+    it('should 409 when a cleared invoice has no confirmation file yet (#4702)', async () => {
+      invoiceService.getInvoiceById.mockResolvedValue(clearedRecord());
+      const adapter: InvoicingPort = {
+        issueInvoice: jest.fn(),
+        getInvoice: jest.fn(),
+        upsertCustomer: jest.fn(),
+        getSupportedDocumentTypes: jest.fn().mockReturnValue([]),
+        getRegulatoryDocument: jest
+          .fn()
+          .mockRejectedValue(new RegulatoryDocumentNotReadyError('confirmation')),
+      } as InvoicingPort;
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      await expect(
+        controller.downloadUpo('rec-inv-1', mockResponse()),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
   });
 
   describe('getInvoice', () => {
