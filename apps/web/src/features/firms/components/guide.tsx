@@ -44,7 +44,7 @@ import {
   type Place,
 } from '../lib/firm-view';
 import { cx, reducedMotion, Tick } from './bits';
-import { choiceGroups, Choose } from './choose';
+import { AnswerField, choiceGroups } from './choose';
 import { Connect } from './connect';
 import { useFirmsPage, type FirmsPageValue } from './firms-page-context';
 import { Queue } from './queue';
@@ -533,7 +533,7 @@ interface ChosenProps {
 
 function Chosen({ account, helper, onReplay }: ChosenProps): ReactElement {
   const page = useFirmsPage();
-  const { copy, names, answerLine, answer, still } = useFirmCopy();
+  const { copy, names } = useFirmCopy();
   const { list } = page;
   const close = (
     <>
@@ -580,26 +580,12 @@ function Chosen({ account, helper, onReplay }: ChosenProps): ReactElement {
         </span>
       </div>
       <ol className="g-way">
-        {CELLS.map((cell) => {
-          const { by, none } = answer(list, account, cell);
-          const label = by.length > 0 || none ? answerLine(list, account, cell) : copy.choose.pick;
-          const fixed = still(account, cell);
-          return (
-            <li key={cell} data-step={cell}>
-              <small>{copy.places[cell].title}</small>
-              {fixed !== null || !page.canWrite ? (
-                <span>{fixed ?? answerLine(list, account, cell)}</span>
-              ) : (
-                <Choose accounts={[account]} cell={cell}>
-                  <button type="button" className="g-swap">
-                    {label}
-                    <i className="c-chev" aria-hidden="true" />
-                  </button>
-                </Choose>
-              )}
-            </li>
-          );
-        })}
+        {CELLS.map((cell) => (
+          <li key={cell} data-step={cell}>
+            <small>{copy.places[cell].title}</small>
+            <AnswerField account={account} cell={cell} />
+          </li>
+        ))}
       </ol>
       <div className="g-act">
         {account.live === 'ok' && (

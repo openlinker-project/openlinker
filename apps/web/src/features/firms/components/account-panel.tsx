@@ -2,12 +2,12 @@
  * Account Panel
  *
  * The card a click on an account slides out: the way to its own page, the
- * account in facts, and turning it off or on. Each stop says first what will
+ * account in facts, who serves it, and turning it off or on. Each stop says first what will
  * stop working.
  *
  * @module features/firms/components
  */
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ConfirmDialog } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -28,12 +28,13 @@ import {
   type Account,
 } from '../lib/firm-view';
 import { cx, PlatformMark } from './bits';
+import { AnswerField } from './choose';
 import { useFirmsPage } from './firms-page-context';
 
 export function AccountPanel({ account }: { account: Account | undefined }): ReactElement {
   const page = useFirmsPage();
   const texts = useFirmCopy();
-  const { copy, plural, platformName, when, names, answerLine, fault, firmName } = texts;
+  const { copy, plural, platformName, when, names, fault, firmName } = texts;
   const { showToast } = useToast();
   const attention = useOmsAttentionQuery();
   const [asking, setAsking] = useState(false);
@@ -81,7 +82,7 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
     }
   };
 
-  const facts: [string, string][] = [];
+  const facts: [string, ReactNode][] = [];
   if (account) {
     facts.push([copy.panel.platform, platformName(account.platformType)]);
     if (account.way) {
@@ -95,7 +96,10 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
         : copy.panel.noOrders;
       facts.push([copy.panel.orders, orders]);
       for (const cell of CELLS)
-        facts.push([copy.places[cell].title, answerLine(list, account, cell)]);
+        facts.push([
+          copy.places[cell].title,
+          <AnswerField key={cell} account={account} cell={cell} />,
+        ]);
     }
     if (!account.way || from.length > 0) {
       facts.push([copy.panel.worksFor, from.length > 0 ? names(from) : copy.panel.nobody]);

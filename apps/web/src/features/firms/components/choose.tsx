@@ -173,7 +173,12 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
             ))}
           </Select>
         )}
-        <div className="r-pop__g">
+        {/* Opened from the account's card, the card's scroll lock would swallow the scrolling here. */}
+        <div
+          className="r-pop__g"
+          onWheel={(event) => event.stopPropagation()}
+          onTouchMove={(event) => event.stopPropagation()}
+        >
           {groups.map(({ choice, title, options }) => {
             const chosen = saving?.choice === choice ? saving.id : answerTo(first, choice) ?? '';
             return (
@@ -216,10 +221,44 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
             {copy.choose.exceptions}
           </Link>
         )}
-        <button type="button" className="c-link" onClick={() => page.add(cell)}>
+        <button
+          type="button"
+          className="c-link"
+          onClick={() => {
+            page.showDetails(undefined);
+            page.add(cell);
+          }}
+        >
           {copy.places[cell].pick}
         </button>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Who serves the account in one place: a field to change it, or plain words when it cannot be. */
+export function AnswerField({ account, cell }: { account: Account; cell: Cell }): ReactElement {
+  const page = useFirmsPage();
+  const texts = useFirmCopy();
+  const { copy, answer, answerLine, still } = texts;
+  const line = answerLine(page.list, account, cell);
+  const fixed = still(account, cell);
+  if (fixed !== null || !page.canWrite) return <span>{fixed ?? line}</span>;
+  const { by, none } = answer(page.list, account, cell);
+  const chosen = by.length > 0 || none !== undefined;
+  return (
+    <Choose accounts={[account]} cell={cell}>
+      <button
+        type="button"
+        className="g-swap"
+        aria-label={interpolate(copy.choose.change, {
+          ask: askOf(texts, cell),
+          answer: chosen ? line : copy.choose.notChosen,
+        })}
+      >
+        {chosen ? line : copy.choose.pick}
+        <i className="c-chev" aria-hidden="true" />
+      </button>
+    </Choose>
   );
 }
