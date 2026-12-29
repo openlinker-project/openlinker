@@ -293,7 +293,8 @@ describe('Display status in SQL (#4664, integration)', () => {
 
   it('should mark a parcel sent though its channel cannot be reached, and tell the buyer only then', async () => {
     const ds = harness.getDataSource();
-    await seed({ name: 'label printed', parcels: [{ status: 'generated' }] } as DisplayStatusFixture, 0);
+    const label = { status: 'generated', expected: ['todo', 'label-ready'] } as const;
+    await seed({ name: 'label printed', parcels: [label], expected: ['todo', 'label-ready'] }, 0);
     await ds.query(`UPDATE shipments SET "trackingNumber" = '6200' WHERE id = $1`, [shipmentId(0, 0)]);
     // The order's source names a connection that does not exist, so it cannot be told.
     await ds.query(
