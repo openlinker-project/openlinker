@@ -26,7 +26,6 @@ import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, 
 import {
   ORDER_EXPORT_BACKGROUND_THRESHOLD,
   ORDER_EXPORT_COLUMN_IDS,
-  ORDER_EXPORT_COLUMN_LABELS,
   ORDER_EXPORT_DEFAULT_COLUMNS,
   ORDER_EXPORT_PII_COLUMNS,
   type CreateOrderExportRequest,
@@ -53,7 +52,7 @@ import {
   narrowToExportColumns,
   orderExportFileName,
 } from '../lib/order-export-columns';
-import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { interpolate, renderRich, useActiveLocale, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type ExportScope = 'view' | 'selected' | 'range';
@@ -114,6 +113,7 @@ export function OrderExportDialog({
 }: OrderExportDialogProps): ReactElement {
   const uid = useId();
   const copy = useMessages('orders').orderExport;
+  const locale = useActiveLocale();
   const fmt = useFormat();
   const plural = usePlural();
   const formatExportCount = (value: number): string => fmt.number(value);
@@ -469,7 +469,7 @@ export function OrderExportDialog({
                             disabled={locked}
                             onChange={(e) => { toggleColumn(id, e.target.checked); }}
                           />
-                          {ORDER_EXPORT_COLUMN_LABELS[id]}
+                          {copy.columns[id]}
                         </label>
                       );
                     })}
@@ -480,6 +480,8 @@ export function OrderExportDialog({
                 );
               })}
             </div>
+            {/* Core writes English headers whatever the interface language is. */}
+            {locale === 'en' ? null : <p className="export-columns__hint">{copy.columnsHeadersHint}</p>}
             {columns.length === 0 ? <p className="form-field__error export-columns__empty">{copy.noColumns}</p> : null}
           </div>
 

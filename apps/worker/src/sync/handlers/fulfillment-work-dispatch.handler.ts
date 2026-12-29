@@ -49,6 +49,7 @@ import {
   FULFILLMENT_DISPATCH_TIMEOUT_SERVICE_TOKEN,
   FULFILLMENT_HANDSHAKE_SERVICE_TOKEN,
   FulfillmentWorkUnassignedError,
+  buildAutoDispatchDedupeKey,
   buildFulfillmentDeliveryAddress,
   buildRoutingShipTo,
   type FulfillmentDeliveryAddress,
@@ -68,7 +69,10 @@ import {
   orderFromReadySnapshot,
   type IOrderRecordService,
 } from '@openlinker/core/orders';
-import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
+import {
+  isPresentButInvalidAutoDispatchTrigger,
+  readAutoDispatchConfig,
+} from '@openlinker/core/identifier-mapping';
 import type {
   FulfillmentWorkDispatchPayloadV1,
   SyncJob,
@@ -184,6 +188,21 @@ export class FulfillmentWorkDispatchHandler implements SyncJobHandler {
       if (!autoDispatch.enabled) {
         return;
       }
+      if (isPresentButInvalidAutoDispatchTrigger(connection.config)) {
+        this.logger.warn(
+          `autoDispatch.trigger on connection ${job.connectionId} is not a recognised value; ` +
+            `reading it as '${autoDispatch.trigger}'`
+        );
+      }
+      // #2729 (D1): the label is bought at acceptance only for `on-accept`. An
+      // `on-parcel-closed` connection buys it when the box closes instead
+      // (`FulfillmentParcelClosureNotifierService`, or `OrderIngestionService`
+      // for a box an imported change closed), so enqueueing here as well would
+      // be a second producer for the same work. Every producer uses the same
+      // idempotency key, which is the second line of defence.
+      if (autoDispatch.trigger !== 'on-accept') {
+        return;
+      }
 
       await this.jobEnqueue.enqueueJob({
         jobType: 'fulfillment.work.autoDispatch',
@@ -199,7 +218,7 @@ export class FulfillmentWorkDispatchHandler implements SyncJobHandler {
         // work (guarded by the `accepted`-only branch above), and a stable
         // key makes a duplicate enqueue attempt (a retried handshake outcome
         // read, a redelivered event) a safe no-op rather than a second label.
-        idempotencyKey: `fulfillment:autoDispatch:${payload.workId}`,
+        idempotencyKey: buildAutoDispatchDedupeKey(payload.workId),
       });
     } catch (error) {
       this.logger.warn(

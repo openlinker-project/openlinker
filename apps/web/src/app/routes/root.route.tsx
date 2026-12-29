@@ -15,6 +15,7 @@ import { plugins } from '../../plugins';
 import { isAiUiEnabled } from '../../shared/config/ai-ui';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { AuthenticatedAppLayout } from '../layouts/authenticated-app-layout';
+import { PageLoadError } from '../new-version';
 import { adaptersRoute } from './adapters.route';
 import { analyticsRoute } from './analytics.route';
 import { startIndexRoute } from './start.route';
@@ -160,5 +161,6 @@ const pluginChildren: RouteObject[] = plugins.flatMap((plugin) => plugin.build?.
 export const rootRoute: RouteObject = {
   path: '/',
   element: <AuthenticatedAppLayout />,
-  children: [...coreChildren, ...pluginChildren],
+  // Pathless, so a page that fails is replaced inside the shell instead of taking it down (#4466).
+  children: [{ errorElement: <PageLoadError />, children: [...coreChildren, ...pluginChildren] }],
 };

@@ -23,8 +23,10 @@
  *   3. `ORDER_EXPORT_PII_COLUMNS` — value + ORDER equality. The dialog's
  *      personal-data warning keys on it; a column added only in core would be
  *      blanked by the job without the dialog ever warning about it.
- *   4. `ORDER_EXPORT_COLUMN_LABELS` — key -> label equality, order-INDEPENDENT
- *      (an object literal's key order is presentational).
+ *   4. `ORDER_EXPORT_COLUMN_LABELS` in core equals `orderExport.columns` in the
+ *      English locale file, key -> label, order-INDEPENDENT. The dialog reads
+ *      its labels from there (#4307), so in English a box still carries the
+ *      header the file will have.
  *
  * WHAT THIS DOES NOT CATCH:
  *
@@ -52,6 +54,7 @@ const repoRoot = join(__dirname, '..');
 
 const CORE_FILE = join('libs', 'core', 'src', 'orders', 'domain', 'order-export-columns.ts');
 const FRONTEND_FILE = join('apps', 'web', 'src', 'features', 'orders', 'api', 'orders.types.ts');
+const LOCALE_FILE = join('apps', 'web', 'src', 'locales', 'en', 'orders.json');
 
 const ARRAY_DECLARATIONS = [
   'ORDER_EXPORT_COLUMN_IDS',
@@ -228,6 +231,7 @@ async function main() {
   for (const [label, relPath] of [
     ['core', CORE_FILE],
     ['mirror', FRONTEND_FILE],
+    ['locale', LOCALE_FILE],
   ]) {
     try {
       contents[label] = await readFile(join(repoRoot, relPath), 'utf8');
@@ -251,10 +255,12 @@ async function main() {
       problems.push(...diffOrdered(name, core, mirror));
     }
     const coreLabels = parseLabels(contents.core, LABELS_DECLARATION);
-    const mirrorLabels = parseLabels(contents.mirror, LABELS_DECLARATION);
+    const mirrorLabels = JSON.parse(contents.locale).orderExport?.columns ?? null;
     if (coreLabels === null || mirrorLabels === null) {
       problems.push(
-        `${LABELS_DECLARATION} is not declared in ${coreLabels === null ? CORE_FILE : FRONTEND_FILE}`,
+        coreLabels === null
+          ? `${LABELS_DECLARATION} is not declared in ${CORE_FILE}`
+          : `orderExport.columns is missing from ${LOCALE_FILE}`,
       );
     } else if (Object.keys(coreLabels).length === 0 || Object.keys(mirrorLabels).length === 0) {
       problems.push(`${LABELS_DECLARATION} parsed to zero entries — a gate that matches nothing`);
@@ -268,6 +274,7 @@ async function main() {
     for (const p of problems) console.error(`  - ${p}`);
     console.error(`\n  core:   ${CORE_FILE}`);
     console.error(`  mirror: ${FRONTEND_FILE}`);
+    console.error(`  labels: ${LOCALE_FILE}`);
     process.exit(1);
   }
 

@@ -7,6 +7,8 @@
  * @module apps/api/src/products/application/services
  */
 import type { IProductsService, Product, ProductVariant } from '@openlinker/core/products';
+import { HttpTransportFactory } from '@openlinker/shared/http';
+import { createRateLimiterRegistry } from '@openlinker/shared/rate-limit';
 import { ProductImageProxyService } from './product-image-proxy.service';
 
 const variant = (images: string[] | null): ProductVariant =>
@@ -20,7 +22,10 @@ describe('ProductImageProxyService.getVariantImage', () => {
 
   beforeEach(() => {
     products = { getVariant: jest.fn(), getProduct: jest.fn() };
-    service = new ProductImageProxyService(products as unknown as IProductsService);
+    service = new ProductImageProxyService(
+      products as unknown as IProductsService,
+      new HttpTransportFactory({ registry: createRateLimiterRegistry() })
+    );
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(new Uint8Array([1, 2, 3]), {
         status: 200,
@@ -80,5 +85,48 @@ describe('ProductImageProxyService.getVariantImage', () => {
       reason: 'unusable-url',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('should answer upstream-unavailable when the shop answers 503 without Retry-After', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    fetchMock.mockResolvedValue(new Response('down', { status: 503 }));
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'upstream-unavailable',
+    });
+  });
+
+  it('should answer not-ready when the shop answers 503 with Retry-After', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    fetchMock.mockResolvedValue(
+      new Response('busy', { status: 503, headers: { 'retry-after': '1' } })
+    );
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'not-ready',
+    });
+  });
+
+  it('should cancel the body of a redirect hop and of an error answer', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    const cancelled: string[] = [];
+    const body = (name: string): ReadableStream<Uint8Array> =>
+      new ReadableStream({ cancel: () => void cancelled.push(name) });
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(body('redirect'), {
+          status: 302,
+          headers: { location: 'https://cdn.shop.test/own0.jpg' },
+        })
+      )
+      .mockResolvedValueOnce(new Response(body('error'), { status: 500 }));
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'upstream-unavailable',
+    });
+    expect(cancelled).toEqual(['redirect', 'error']);
   });
 });

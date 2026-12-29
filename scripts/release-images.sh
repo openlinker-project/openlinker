@@ -43,7 +43,8 @@ check() {
     --label "org.opencontainers.image.revision=$(git rev-parse HEAD)"
     --label org.opencontainers.image.licenses=Apache-2.0)
   docker buildx build "${common[@]}" --target app --build-arg "OL_PRODUCT_VERSION=$VERSION" -t "$LOCAL/app:$VERSION" .
-  docker buildx build "${common[@]}" -f apps/web/Dockerfile --build-arg VITE_APP_ENV=production -t "$LOCAL/web:$VERSION" .
+  docker buildx build "${common[@]}" -f apps/web/Dockerfile --build-arg VITE_APP_ENV=production \
+    --build-arg "VITE_BUILD_ID=$(git rev-parse HEAD)" -t "$LOCAL/web:$VERSION" .
 
   check_web_address
   scan

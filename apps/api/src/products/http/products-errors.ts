@@ -29,6 +29,16 @@ export function productImageNotFound(productId: string, index: string): HttpExce
   );
 }
 
+/** The shop was not asked yet, or is throttling. The client may ask again. */
+export function productImageNotReady(index: string): HttpException {
+  return codedHttpError(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    'PRODUCT_IMAGE_NOT_READY',
+    `Image ${index} is not fetched from the shop yet`,
+    { index }
+  );
+}
+
 export function productVariantImageNotFound(variantId: string, index: string): HttpException {
   return codedHttpError(
     HttpStatus.NOT_FOUND,
