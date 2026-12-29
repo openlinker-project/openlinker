@@ -72,7 +72,9 @@ cannot get certificates.
 docker compose --profile proxy up -d --build
 ```
 
-The first build takes several minutes. Then check:
+The first build is the slow part: it compiles the whole application on this
+server and needs several GB of free memory. Running it afterwards needs far less.
+Then check:
 
 ```bash
 docker compose --profile proxy ps -a

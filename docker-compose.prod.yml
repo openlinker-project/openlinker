@@ -117,6 +117,9 @@ services:
     build:
       context: .
       target: production
+    # The API has no SIGTERM handler, and as PID 1 it would ignore the signal
+    # until Docker kills it.
+    init: true
     env_file: .env
     environment:
       <<: *app-env
@@ -158,6 +161,8 @@ services:
     build:
       context: .
       target: worker
+    # On stop the worker finishes the jobs in hand; the default 10 s is too short.
+    stop_grace_period: 60s
     env_file: .env
     environment:
       <<: *app-env
