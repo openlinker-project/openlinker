@@ -21,7 +21,7 @@ import { FIRM_COLORS } from '../../../domain/types/firm.types';
 @Index('UQ_firms_name_key', ['nameKey'], { unique: true })
 @Index('UQ_firms_default', ['isDefault'], { unique: true, where: '"isDefault" = true' })
 export class FirmOrmEntity {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_firms' })
   id!: string;
 
   @Column({ type: 'text', nullable: true })

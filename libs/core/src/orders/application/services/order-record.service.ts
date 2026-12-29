@@ -984,8 +984,11 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.getFailedSyncValueSummary(filters);
   }
 
-  getActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>> {
-    return this.repository.findActivityByConnection(timeZone);
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>> {
+    return this.repository.findActivityByConnection(connectionIds, timeZone);
   }
 
   async getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>> {

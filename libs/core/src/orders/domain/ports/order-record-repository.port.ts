@@ -168,7 +168,10 @@ export interface OrderRecordRepositoryPort {
   findEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
 
   /** Orders placed today and the time of the last one. An account without orders is absent. */
-  findActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>>;
+  findActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>>;
 
   /**
    * The native payment identifiers a connection's orders carried since `since`

@@ -87,10 +87,11 @@ export class ConnectionFirmService implements IConnectionFirmService {
       refuse(byId.get(rule.processorConnectionId), usedBy(rule.processorConnectionId, firmId));
     }
     if (moved.enabledCapabilities.includes('ShippingProviderManager')) {
-      for (const source of all) {
-        if (!source.firmId || source.firmId === firmId || usedBy(moved.id, source.firmId)) continue;
-        const rules = await this.routing.getRules(source.id);
-        if (rules.some((rule) => rule.processorConnectionId === moved.id)) refuse(source);
+      const elsewhere = all.filter(
+        (source) => source.firmId && source.firmId !== firmId && !usedBy(moved.id, source.firmId)
+      );
+      for (const rule of await this.routing.getRulesOf(elsewhere.map(({ id }) => id))) {
+        if (rule.processorConnectionId === moved.id) refuse(byId.get(rule.sourceConnectionId));
       }
     }
 

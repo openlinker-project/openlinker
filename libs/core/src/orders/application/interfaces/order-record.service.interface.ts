@@ -186,7 +186,10 @@ export interface IOrderRecordService {
   getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
 
   /** Orders placed today and the time of the last one, per account. One read for all of them. */
-  getActivityByConnection(timeZone: string): Promise<Map<string, OrderActivity>>;
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>>;
 
   /**
    * Native payment identifiers a connection's orders carried since `since`

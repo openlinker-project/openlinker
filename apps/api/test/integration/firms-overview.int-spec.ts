@@ -164,6 +164,45 @@ describe('Firms overview', () => {
     expect(find(overview, quiet)).toMatchObject({ ordersToday: 0, lastOrderAt: null });
   });
 
+  it('should count an order without a placement time by when it was read', async () => {
+    const woo = await accounts.add('channel', 'Woo');
+    const db = harness.getDataSource();
+    await createTestOrderRecord(db, { internalOrderId: 'ol_order_1', sourceConnectionId: woo.id });
+    await db.query(`UPDATE "order_records" SET "placedAt" = NULL`);
+    const [{ createdAt }] = await db.query<{ createdAt: Date }[]>(`SELECT "createdAt" FROM "order_records"`);
+    expect(find(await read(), woo)).toMatchObject({ ordersToday: 1, lastOrderAt: createdAt.toISOString() });
+  });
+
+  it('should read the orders through their two indexes, not through the whole table', async () => {
+    await accounts.add('channel', 'Allegro');
+    const db = harness.getDataSource();
+    // 20 other accounts with an order an hour, every second one without a placement time.
+    await db.query(`
+      INSERT INTO "order_records" ("internalOrderId", "sourceConnectionId", "orderSnapshot", "placedAt", "createdAt")
+      SELECT 'ol_order_plan_' || n, md5('account ' || n % 20)::uuid, '{}',
+        CASE WHEN n / 20 % 2 = 0 THEN now() - n * interval '1 hour' END, now() - n * interval '1 hour'
+      FROM generate_series(1, 4000) AS n`);
+    await db.query('ANALYZE "order_records"');
+
+    const query = jest.spyOn(PostgresQueryRunner.prototype, 'query');
+    await read();
+    const [sql, params] =
+      query.mock.calls.find(([text]) => text.includes('AS connection(id)')) ?? [];
+    query.mockRestore();
+    if (sql === undefined) throw new Error('The orders were not read');
+
+    const [{ 'QUERY PLAN': plan }] = await db.query<{ 'QUERY PLAN': unknown }[]>(
+      `EXPLAIN (FORMAT JSON) ${sql}`,
+      params
+    );
+    const text = JSON.stringify(plan);
+    expect(text).not.toContain('Seq Scan');
+    expect([...new Set([...text.matchAll(/"Index Name":"([^"]+)"/g)].map(([, name]) => name))].sort()).toEqual([
+      'IDX_order_records_connection_createdAt_unplaced',
+      'IDX_order_records_connection_placedAt',
+    ]);
+  });
+
   it('should say what stopped and for whom', async () => {
     const [firmA, firmB] = [await accounts.firm('Firm A'), await accounts.firm('Firm B')];
     const allegro = await accounts.add('channel', 'Allegro', { firmId: firmA, status: 'needs_reauth' });

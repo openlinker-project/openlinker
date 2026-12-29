@@ -304,6 +304,19 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
     expect(fromMigration[0]).toMatchObject({ is_nullable: 'YES', data_type: 'text' });
   });
 
+  it('should build the two order activity indexes identically from the migration (#4667)', async () => {
+    const sql = `
+      SELECT indexname, indexdef FROM pg_indexes
+      WHERE indexname IN (
+        'IDX_order_records_connection_placedAt',
+        'IDX_order_records_connection_createdAt_unplaced'
+      )
+      ORDER BY indexname`;
+    const fromMigration = (await migrated.query(sql)) as unknown[];
+    expect(fromMigration).toHaveLength(2);
+    expect(fromMigration).toEqual(await harness.getDataSource().query(sql));
+  });
+
   it('should agree on every column, type, nullability and default', async () => {
     const [synchronized, fromMigration] = await bothSides(COLUMNS_SQL);
     expect(fromMigration).toEqual(synchronized);

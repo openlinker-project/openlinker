@@ -11,9 +11,9 @@ import { Entity, Index, PrimaryColumn } from 'typeorm';
 @Entity('connection_firm_shares')
 @Index('IDX_connection_firm_shares_firm', ['firmId'])
 export class ConnectionFirmShareOrmEntity {
-  @PrimaryColumn({ type: 'uuid' })
+  @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_connection_firm_shares' })
   connectionId!: string;
 
-  @PrimaryColumn({ type: 'uuid' })
+  @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_connection_firm_shares' })
   firmId!: string;
 }

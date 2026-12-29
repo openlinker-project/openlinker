@@ -118,7 +118,13 @@ export class FirmsOverviewService implements IFirmsOverviewService {
     const [scopes, adapters, activity, shipping, issuing] = await Promise.all([
       this.firmScope.forConnections(accountIds),
       this.readAdapters(connections),
-      this.orUnknown('orders', this.orders.getActivityByConnection(DEFAULT_BATCH_TIME_ZONE)),
+      this.orUnknown(
+        'orders',
+        this.orders.getActivityByConnection(
+          connections.map(({ id }) => id),
+          DEFAULT_BATCH_TIME_ZONE
+        )
+      ),
       this.orUnknown('shipping', this.readShipping(accountIds)),
       this.orUnknown('documents', this.readIssuing()),
     ]);

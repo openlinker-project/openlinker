@@ -48,7 +48,7 @@ import {
 import type { OrderSyncStatus } from '../../domain/types/order-sync.types';
 import type { OrderCreate, OrderRef } from '../../domain/types/order-processor.types';
 import { OrderStatusValues, type OrderItem } from '../../domain/types/order.types';
-import { IIntegrationsService } from '@openlinker/core/integrations';
+import { AdapterNotFoundException, IIntegrationsService } from '@openlinker/core/integrations';
 import { INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { IMappingConfigService, MAPPING_CONFIG_SERVICE_TOKEN } from '@openlinker/core/mappings';
 import {
@@ -1473,14 +1473,23 @@ export class OrderSyncService implements IOrderSyncService {
       ({ connectionId, connection }) =>
         connectionId !== sourceConnectionId && scope.allows(connection)
     );
-    // Reading `adapter` is what builds it (a lazy entry holds a Promise).
-    const build = (entries: typeof eligible): Promise<Destination[]> =>
-      Promise.all(
-        entries.map(async (entry) => ({
-          connectionId: entry.connectionId,
-          adapter: await Promise.resolve(entry.adapter),
-        }))
+    // Reading `adapter` is what builds it (a lazy entry holds a Promise). A shop
+    // whose adapter this build does not have is skipped, as the eager listing does.
+    const build = async (entries: typeof eligible): Promise<Destination[]> => {
+      const built = await Promise.all(
+        entries.map(async (entry): Promise<Destination[]> => {
+          const { connectionId } = entry;
+          try {
+            return [{ connectionId, adapter: await Promise.resolve(entry.adapter) }];
+          } catch (error) {
+            if (!(error instanceof AdapterNotFoundException)) throw error;
+            this.logger.warn(`Skipping connection ${connectionId}: ${error.message}`);
+            return [];
+          }
+        })
       );
+      return built.flat();
+    };
 
     // #2397 ruling 4 — DEGRADE TO UNFILTERED, NEVER TO FILTERED-EMPTY.
     //
@@ -1504,7 +1513,7 @@ export class OrderSyncService implements IOrderSyncService {
     }
 
     const requested = new Set(destinationConnectionIds);
-    const filtered = eligible.filter(({ connectionId }) => requested.has(connectionId));
+    const filtered = await build(eligible.filter(({ connectionId }) => requested.has(connectionId)));
     const resolvedIds = new Set(filtered.map(({ connectionId }) => connectionId));
 
     // Source-echo ids are excluded from the unresolved set, and that exclusion
@@ -1542,7 +1551,7 @@ export class OrderSyncService implements IOrderSyncService {
     // apart, and now by the caller rather than by this return: both yield `[]`
     // here, and `syncOrder` distinguishes them by whether `destinations` is
     // empty, which is the fact that actually separates the two.
-    return { destinations: await build(filtered), unresolvedRequestedIds: unresolved };
+    return { destinations: filtered, unresolvedRequestedIds: unresolved };
   }
 
   /**
