@@ -2267,6 +2267,7 @@
     },
     "columnsCount": "{n} of {total}",
     "columnsHead": "Columns",
+    "columnsHeadersHint": "Column headers in the file are in English.",
     "counting": "Counting…",
     "description": "Download orders as a spreadsheet file. Nothing in OpenLinker or on your channels changes.",
     "download": "Download file",
@@ -3013,6 +3014,7 @@
   "refundStateBadge": {
     "full": "Refunded",
     "partial": "Partially refunded",
+    "partialCompact": "Partially refunded",
     "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {

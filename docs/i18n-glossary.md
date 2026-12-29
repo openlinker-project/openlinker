@@ -56,7 +56,7 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Shelf | Półka | where a packer takes an item from or puts it back |
 | Return | Zwrot | goods coming back |
 | Refund | Zwrot pieniędzy | money going back; never just "zwrot" |
-| Refunded / partially refunded | Zwrócono pieniądze / częściowo zwrócono pieniądze | the state of an order or its badge; never "zwrócone", which reads as goods sent back. "Zwrócono" alone only under a payment heading |
+| Refunded / partially refunded | Zwrócono pieniądze / częściowo zwrócono pieniądze | the state of an order or its badge; never "zwrócone", which reads as goods sent back. "Zwrócono" alone only under a payment heading; "Zwrot części kwoty" for a partial refund in a tight badge |
 | Disposition (of returned units) | Rozdysponowanie | deciding what happens to received units; a finished return is "rozdysponowany", never "rozliczony", which reads as payment |
 | Restock | Przyjęcie na stan | |
 | Stock | Stan magazynowy | |

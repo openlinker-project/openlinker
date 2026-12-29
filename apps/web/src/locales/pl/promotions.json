@@ -274,9 +274,6 @@
     "resume": "Włącz"
   },
   "rail": {
-    "history": {
-      "tab": "Historia"
-    },
     "historyTab": "Historia",
     "order": {
       "change": "Zmień na liście",

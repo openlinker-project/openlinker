@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderExportDialog } from './order-export-dialog';
 import enOrders from '../../../locales/en/orders.json';
+import { LocaleProvider } from '../../../shared/i18n';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import {
   ORDER_EXPORT_COLUMN_IDS,
@@ -53,6 +54,7 @@ interface RenderOptions {
   filteredCount?: number | null;
   selectedOrders?: OrderRecord[];
   initialScope?: 'view' | 'selected';
+  locale?: 'en' | 'pl';
   requestExport?: (body: CreateOrderExportRequest) => Promise<OrderExportRun>;
   getExportRun?: (runId: string) => Promise<OrderExportRun>;
   onContinueInBackground?: (runId: string) => void;
@@ -68,16 +70,18 @@ function renderDialog(options: RenderOptions = {}) {
   };
   const api = createMockApiClient({ orders });
   renderWithProviders(
-    <OrderExportDialog
-      open
-      onOpenChange={vi.fn()}
-      filters={{ sourceConnectionId: 'conn-1' }}
-      filteredCount={'filteredCount' in options ? (options.filteredCount ?? null) : 100}
-      selectedOrders={options.selectedOrders ?? []}
-      initialScope={options.initialScope}
-      scopeDescription="Created 1–25 Sep 2026 · Source Allegro"
-      onContinueInBackground={options.onContinueInBackground}
-    />,
+    <LocaleProvider locale={options.locale ?? 'en'}>
+      <OrderExportDialog
+        open
+        onOpenChange={vi.fn()}
+        filters={{ sourceConnectionId: 'conn-1' }}
+        filteredCount={'filteredCount' in options ? (options.filteredCount ?? null) : 100}
+        selectedOrders={options.selectedOrders ?? []}
+        initialScope={options.initialScope}
+        scopeDescription="Created 1–25 Sep 2026 · Source Allegro"
+        onContinueInBackground={options.onContinueInBackground}
+      />
+    </LocaleProvider>,
     { apiClient: api },
   );
   return orders;
@@ -104,6 +108,16 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     expect(screen.getByText(`7 of ${ORDER_EXPORT_COLUMN_IDS.length}`)).toBeInTheDocument();
     expect(summary()).toBe('100 rows · 7 columns · CSV');
     expect(screen.getByRole('button', { name: 'Export 100 orders' })).toBeInTheDocument();
+  });
+
+  it('says the file headers are in English only when the interface is not', async () => {
+    renderDialog();
+    await screen.findByRole('heading', { name: 'Export orders' });
+    expect(screen.queryByText(enOrders.orderExport.columnsHeadersHint)).not.toBeInTheDocument();
+    cleanup();
+
+    renderDialog({ locale: 'pl' });
+    expect(await screen.findByText('Nagłówki kolumn w pliku są po angielsku.')).toBeInTheDocument();
   });
 
   it('always offers "Selected orders", disabled with a hint while nothing is ticked', async () => {

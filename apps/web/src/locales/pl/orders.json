@@ -2381,6 +2381,7 @@
     },
     "columnsCount": "{n} z {total}",
     "columnsHead": "Kolumny",
+    "columnsHeadersHint": "Nagłówki kolumn w pliku są po angielsku.",
     "counting": "Liczenie…",
     "description": "Pobierz zamówienia jako plik arkusza kalkulacyjnego. Nic w OpenLinker ani w Twoich kanałach się nie zmienia.",
     "download": "Pobierz plik",
@@ -3175,6 +3176,7 @@
   "refundStateBadge": {
     "full": "Zwrócono pieniądze",
     "partial": "Częściowo zwrócono pieniądze",
+    "partialCompact": "Zwrot części kwoty",
     "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {
