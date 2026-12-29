@@ -10,6 +10,7 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BareIconButton, Button, ConfirmDialog, SyncIcon } from '@openlinker/ui';
+import { compareVersions, isValidVersion } from '../../features/release-center/lib/compare-versions';
 import { APP_VERSION } from '../../shared/config/app-version';
 import { BUILD_ID } from '../../shared/config/build-id';
 import { interpolate, useMessages } from '../../shared/i18n';
@@ -25,6 +26,18 @@ interface NewVersionBarProps {
 export function NewVersionBar(props: NewVersionBarProps): ReactElement | null {
   // Dev and tests have no published build to compare with.
   return BUILD_ID ? <Bar {...props} /> : null;
+}
+
+/**
+ * A rebuild can carry the same number and a rollback a lower one, and "new
+ * version: v1.0.0" under v1.1.0 reads as a mistake.
+ */
+function isHigherVersion(version: string): boolean {
+  return (
+    isValidVersion(version) &&
+    isValidVersion(APP_VERSION) &&
+    compareVersions(version, APP_VERSION) > 0
+  );
 }
 
 function Bar({ held = false }: NewVersionBarProps): ReactElement {
@@ -57,8 +70,7 @@ function Bar({ held = false }: NewVersionBarProps): ReactElement {
     setReloading(true);
     void reloadIntoNewBuild();
   };
-  // A rebuild can carry the same number, and "new version: v1" under v1 reads as a mistake.
-  const version = build?.version && build.version !== APP_VERSION ? `v${build.version}` : null;
+  const version = build && isHigherVersion(build.version) ? `v${build.version}` : null;
 
   return (
     <>

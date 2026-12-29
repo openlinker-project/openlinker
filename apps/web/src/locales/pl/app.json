@@ -39,7 +39,7 @@
     "detail": "Odśwież, żeby ją włączyć. Może być potrzebne pełne odświeżenie.",
     "failedPage": {
       "body": "Odśwież, żeby spróbować jeszcze raz. Jeśli to nie pomoże, zrób pełne odświeżenie, żeby przeglądarka pobrała nową wersję.",
-      "build": "build {id}",
+      "build": "kompilacja {id}",
       "goToStart": "Przejdź na stronę startową",
       "missingBody": "Sprawdź adres albo przejdź na stronę startową.",
       "missingTitle": "Nie ma takiej strony",

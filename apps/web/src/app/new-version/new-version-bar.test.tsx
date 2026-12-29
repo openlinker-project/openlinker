@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '../../shared/i18n';
+import { stubUnavailableLocalStorage } from '../../test/test-utils';
 
 vi.mock('../../shared/config/build-id', () => ({ BUILD_ID: 'aaa111' }));
 vi.mock('../../shared/config/app-version', () => ({ APP_VERSION: '1.0.0' }));
@@ -13,6 +14,7 @@ type Router = ReturnType<typeof createMemoryRouter>;
 
 /** Fresh modules each time: the published build is remembered at module level. */
 async function mount(held = false): Promise<Router> {
+  vi.resetModules();
   const { NewVersionBar } = await import('./new-version-bar');
   const Layout = (): ReactElement => (
     <div>
@@ -48,7 +50,6 @@ const bar = (): HTMLElement | null => screen.queryByTestId('new-version-bar');
 
 describe('NewVersionBar', () => {
   beforeEach(() => {
-    vi.resetModules();
     vi.useFakeTimers();
     window.localStorage.clear();
   });
@@ -71,6 +72,13 @@ describe('NewVersionBar', () => {
     expect(bar()).not.toHaveTextContent('v1.0.0');
   });
 
+  it('should leave the number out when the server went back to a lower one', async () => {
+    serve(JSON.stringify({ buildId: 'bbb222', version: '0.9.0' }));
+    await mount();
+    expect(bar()).toHaveTextContent('A new version of OpenLinker is available');
+    expect(bar()).not.toHaveTextContent('v0.9.0');
+  });
+
   it.each([
     ['the running build', JSON.stringify({ buildId: 'aaa111', version: '1.0.0' })],
     ['index.html, as nginx answers for a missing file', '<!doctype html><html></html>'],
@@ -89,6 +97,30 @@ describe('NewVersionBar', () => {
     serve(NEWER);
     await settle(5 * 60_000 + 500);
     expect(bar()).not.toBeNull();
+  });
+
+  it('should ask at most once per 30 seconds when the operator keeps coming back', async () => {
+    const fetchMock = serve(JSON.stringify({ buildId: 'aaa111', version: '1.0.0' }));
+    await mount();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.focus(window);
+    await settle(29_000);
+    fireEvent.focus(window);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await settle(1_000);
+    fireEvent.focus(window);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('should not ask from a hidden tab until the operator returns', async () => {
+    const fetchMock = serve(JSON.stringify({ buildId: 'aaa111', version: '1.0.0' }));
+    await mount();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await settle(11 * 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    visibility.mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('should wait for ten quiet seconds while the operator is working', async () => {
@@ -128,6 +160,30 @@ describe('NewVersionBar', () => {
     serve(JSON.stringify({ buildId: 'ccc333', version: '1.2.0' }));
     await settle(5 * 60_000 + 500);
     expect(bar()).toHaveTextContent('v1.2.0');
+  });
+
+  it('should stay closed for this build after the page is loaded again', async () => {
+    serve(NEWER);
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
+    cleanup();
+    await mount();
+    await settle(60_000);
+    expect(bar()).toBeNull();
+  });
+
+  it('should still show and close when the browser blocks storage', async () => {
+    const restore = stubUnavailableLocalStorage();
+    try {
+      serve(NEWER);
+      await mount();
+      expect(bar()).not.toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
+      await settle(60_000);
+      expect(bar()).toBeNull();
+    } finally {
+      restore();
+    }
   });
 
   it('should not appear while it is held', async () => {

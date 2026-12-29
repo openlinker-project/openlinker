@@ -6,6 +6,9 @@
  * `200` and `index.html`, so the status proves nothing: only JSON carrying a
  * well-formed build id counts, and anything else leaves the last answer alone.
  *
+ * A module store, not a query: `main.tsx` asks for a check from its
+ * `vite:preloadError` handler, outside React and its query client.
+ *
  * @module app/new-version
  */
 import { BUILD_ID } from '../../shared/config/build-id';
@@ -16,10 +19,13 @@ export interface PublishedBuild {
 }
 
 export const CHECK_INTERVAL_MS = 5 * 60_000;
+/** Switching windows back and forth must not ask the server each time. */
+export const MIN_RECHECK_MS = 30_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 let newer: PublishedBuild | null = null;
 let inFlight: Promise<void> | null = null;
+let lastCheckAt = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
 
 export function parsePublishedBuild(body: string): PublishedBuild | null {
@@ -54,6 +60,7 @@ export function checkPublishedBuild(): Promise<void> {
 }
 
 async function readPublishedBuild(): Promise<void> {
+  lastCheckAt = Date.now();
   try {
     const response = await fetch('/version.json', {
       cache: 'no-store',
@@ -73,13 +80,18 @@ async function readPublishedBuild(): Promise<void> {
   }
 }
 
-/** Checks now, every five minutes, and whenever the operator returns to the tab. */
+/**
+ * Checks now, every five minutes, and whenever the operator returns to the tab.
+ * A hidden tab does not ask: coming back to it does.
+ */
 export function watchPublishedBuild(): () => void {
   const check = (): void => {
-    if (document.visibilityState === 'visible') void checkPublishedBuild();
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - lastCheckAt < MIN_RECHECK_MS) return;
+    void checkPublishedBuild();
   };
   check();
-  const timer = window.setInterval(() => void checkPublishedBuild(), CHECK_INTERVAL_MS);
+  const timer = window.setInterval(check, CHECK_INTERVAL_MS);
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', check);
   return () => {

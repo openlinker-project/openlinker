@@ -250,10 +250,12 @@ Every page lets its content rise in: each block of the page (the outermost `.pag
 
 ### A new release while a tab is open (#4466)
 
-`apps/web/src/app/new-version/` owns this. Every build has an id (`BUILD_ID`, from `VITE_BUILD_ID`, the git commit, or the build time) and publishes it as `/version.json`. An open tab compares the two every five minutes and on return, and shows a bar at the next quiet moment.
+`apps/web/src/app/new-version/` owns this. Every build has an id (`BUILD_ID`, from `VITE_BUILD_ID`, the git commit, or the build time) and publishes it as `/version.json`. An open tab compares the two every five minutes while it is visible and on return (at most once per 30 seconds), and shows a bar at the next quiet moment.
+
+The answer lives in a module store (`published-build.ts`, read with `useSyncExternalStore`), not in TanStack Query: `main.tsx` asks for a check from its `vite:preloadError` handler, outside React and its query client.
 
 - **Only navigation may reload by itself.** `reload-on-stale-build.ts` reloads once when the chunk of the page being opened is gone. A chunk imported by a page already on screen never reloads: the operator may be in the middle of a parcel or a form.
-- **A form that would lose work registers a `beforeunload` listener.** That is the whole contract: the bar asks those listeners whether anything is unsaved, so a form needs no other wiring.
+- **A form that would lose work registers a `beforeunload` listener.** That is the whole contract: the bar asks those listeners whether anything is unsaved, so a form needs no other wiring. While the bar is shown the listeners run on every click and input, so a listener must only answer that question: no flushing, no requests. Check this before adding an SDK that listens to `beforeunload`.
 - **A page that fails is replaced inside the shell** by `PageLoadError`, the `errorElement` of the pathless route in `root.route.tsx`. Keep new routes under it.
 - **Anything sticky or viewport-high inside `.shell-content` must read `--shell-topbar-height`.** It includes the bar while the bar is shown.
 
