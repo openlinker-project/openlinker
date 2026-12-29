@@ -2,7 +2,8 @@
  * Connection environment reader (#2227, moved here for #3670)
  *
  * Several platforms (Allegro, Erli, inFakt, InPost, DPD, e-paragony) persist a
- * neutral `config.environment` of `sandbox | production`. It lives with the
+ * neutral `config.environment` of `sandbox | production`. InPost Von Halsky
+ * calls its test environment `stage`, which reads as `sandbox`. It lives with the
  * connections feature because both the bulk wizard's destination bar and the
  * connection chip need it, and a sandbox connection must stay distinguishable
  * from its production twin wherever either is named.
@@ -22,5 +23,6 @@ export function readConnectionEnvironment(
   config: Record<string, unknown> | undefined,
 ): ConnectionEnvironment | null {
   const value = config?.environment;
+  if (value === 'stage') return 'sandbox';
   return value === 'sandbox' || value === 'production' ? value : null;
 }

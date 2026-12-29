@@ -28,6 +28,7 @@ import {
   WarningPopoverTooltip,
 } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import type { PlatformContribution } from '../../../shared/plugins';
 import type {
   ConnectionPermissionReport,
   ConnectionTestResult,
@@ -44,12 +45,15 @@ export interface ConnectionTestResultLineProps {
   state: ConnectionTestLineState;
   /** The platform's display name, for the hints ("Shoper does not show..."). */
   platformName: string;
+  /** The platform's own sentence for a failure (`PlatformContribution.describeTestFailure`). */
+  describeFailure?: PlatformContribution['describeTestFailure'];
   onRecheck: () => void;
 }
 
 export function ConnectionTestResultLine({
   state,
   platformName,
+  describeFailure,
   onRecheck,
 }: ConnectionTestResultLineProps): ReactElement {
   const copy = useMessages('connections').connectionTestResult;
@@ -84,6 +88,7 @@ export function ConnectionTestResultLine({
       <MissingLine
         report={report}
         platformName={platformName}
+        advice={describeFailure?.(result) ?? null}
         time={time}
         onRecheck={onRecheck}
       />
@@ -96,7 +101,7 @@ export function ConnectionTestResultLine({
         <span className="conn-test-line__mark" aria-hidden="true"><ErrorIcon size={15} /></span>
         <span className="conn-test-line__body">
           <strong className="conn-test-line__lead">{interpolate(copy.lead, { title: copy.failedTitle })}</strong>{' '}
-          {describeConnectionTestFailure(result)}
+          {describeFailure?.(result) ?? describeConnectionTestFailure(result)}
         </span>
       </p>
     );
@@ -124,11 +129,13 @@ export function ConnectionTestResultLine({
 function MissingLine({
   report,
   platformName,
+  advice,
   time,
   onRecheck,
 }: {
   report: ConnectionPermissionReport;
   platformName: string;
+  advice: string | null;
   time: string;
   onRecheck: () => void;
 }): ReactElement {
@@ -168,6 +175,7 @@ function MissingLine({
       <span className="conn-test-line__body">
         <strong className="conn-test-line__lead">{interpolate(copy.lead, { title })}</strong>
         {capabilities ? <span> {interpolate(copy.missingConsequence, { capabilities })}</span> : null}
+        {advice !== null ? <span> {advice}</span> : null}
         <OptionalMark report={report} />
         <UncheckedMark report={report} platformName={platformName} />
         <span className="conn-test-line__time">{time}</span>

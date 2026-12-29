@@ -270,6 +270,7 @@ export function OrderShipmentPanel({
     ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
     : undefined;
   const shippingPlatform = usePlatform(shippingConnection?.platformType ?? undefined);
+  const shippingPlatformName = shippingPlatform?.shortLabel ?? shippingPlatform?.displayName;
   // Before a label exists the card still names who will ship it: the connection routing resolved to.
   const routedConnection =
     activeShipment === null && order.deliveryResolution?.processorConnectionId != null
@@ -279,6 +280,7 @@ export function OrderShipmentPanel({
   const platforms = usePlatforms();
   const sourceConnection = (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId);
   const sourcePlatform = usePlatform(sourceConnection?.platformType ?? undefined);
+  const sourcePlatformName = sourcePlatform?.shortLabel ?? sourcePlatform?.displayName;
   // A broker reaches many point networks (DPD Pickup, ORLEN, InPost), so its
   // point is never called a Paczkomat.
   const labelIsBroker = usePlatform(labelConnection?.platformType ?? undefined)?.isShippingBroker === true;
@@ -385,8 +387,8 @@ export function OrderShipmentPanel({
           // #4526 - a label waits for payment (#928); the card says so instead of "generate it here".
           calloutBody={
             paymentBlocksDispatch && activeShipment === null
-              ? (sourcePlatform?.displayName ?? channelName)
-                ? interpolate(copy.paymentBlocksLabel, { channel: sourcePlatform?.displayName ?? channelName ?? '' })
+              ? (sourcePlatformName ?? channelName)
+                ? interpolate(copy.paymentBlocksLabel, { channel: sourcePlatformName ?? channelName ?? '' })
                 : copy.paymentBlocksLabelNoChannel
               : undefined
           }
@@ -438,13 +440,13 @@ export function OrderShipmentPanel({
             (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
               : shippingPlatform?.pickupPointResolvesAsync === true
-                ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
+                ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatformName ?? '' })
                 : // The point the order itself names is the buyer's own choice; the card's default words say so.
                   (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id) === parsedSnapshot.pickupPoint?.id
                   ? null
                   : copy.fields.operatorSelected
           }
-          channelName={sourcePlatform?.displayName ?? sourceConnection?.name ?? null}
+          channelName={sourcePlatformName ?? sourceConnection?.name ?? null}
           extraFacts={
             paymentStatus === 'cod'
               ? [
@@ -472,7 +474,7 @@ export function OrderShipmentPanel({
             labelState.stage !== 'unmapped' ? (
               <ProviderDetails
                 summary={interpolate(shipmentMessages.labelCard.details.summary, {
-                  provider: shippingPlatform.displayName,
+                  provider: shippingPlatformName ?? '',
                 })}
                 sourceTag={shipmentMessages.labelCard.details.from}
                 // A failed label is the one state where the carrier's own fields

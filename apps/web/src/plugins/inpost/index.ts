@@ -29,13 +29,19 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
     routes: [inpostSetupRoute],
   },
   platform: {
-    displayName: 'InPost',
+    // Says what the connection does: `inpost-vonhalsky` is another InPost product.
+    get displayName(): string {
+      return getInpostMessages().plugin.name;
+    },
+    shortLabel: 'InPost',
     // InPost reports `taken_by_courier`, so a shop on the handover moment needs no click (#4465).
     reportsCarrierPickup: true,
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {
-      title: 'InPost',
+      get title(): string {
+        return getInpostMessages().plugin.name;
+      },
       get description(): string {
         return getInpostMessages().plugin.setupCard.description;
       },

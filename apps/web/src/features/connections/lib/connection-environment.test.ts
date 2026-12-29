@@ -12,6 +12,10 @@ describe('readConnectionEnvironment', () => {
     expect(readConnectionEnvironment({ environment: 'production' })).toBe('production');
   });
 
+  it('should read the stage environment of InPost Von Halsky as a sandbox', () => {
+    expect(readConnectionEnvironment({ environment: 'stage' })).toBe('sandbox');
+  });
+
   it('should return null when the environment is absent, unknown or not a string', () => {
     expect(readConnectionEnvironment({})).toBeNull();
     expect(readConnectionEnvironment(undefined)).toBeNull();

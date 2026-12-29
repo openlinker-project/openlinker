@@ -1,0 +1,40 @@
+/**
+ * Describe a failed InPost Von Halsky connection test
+ *
+ * One sentence per cause, each saying what to fix in the InPost Merchant
+ * Portal or in the connection.
+ *
+ * A refused organization is `misconfigured` with status 403. `misconfigured`
+ * without a status means that the tester called nobody, because a stored
+ * setting or key is missing.
+ *
+ * @module plugins/inpost-vonhalsky
+ */
+import { interpolate } from '../../shared/i18n';
+import type { ConnectionTestFailure } from '../../shared/plugins';
+import { getVonHalskyMessages } from './messages';
+
+export function describeVonHalskyTestFailure(result: ConnectionTestFailure): string | null {
+  const copy = getVonHalskyMessages().testFailure;
+  switch (result.outcome) {
+    case 'unauthorized':
+      return copy.keys;
+    case 'misconfigured':
+      return result.status === 403 ? copy.organization : copy.settings;
+    case 'missing-permissions': {
+      const scopes = (result.permissions?.missing ?? []).map((finding) => finding.code).join(', ');
+      return scopes === '' ? copy.allScopes : interpolate(copy.scopes, { scopes });
+    }
+    case 'unreachable':
+    case 'timeout':
+      return copy.noAnswer;
+    case 'unexpected-status':
+      return result.status === undefined
+        ? copy.unknown
+        : interpolate(copy.status, { status: String(result.status) });
+    case 'failed':
+      return copy.unknown;
+    default:
+      return null;
+  }
+}

@@ -903,6 +903,16 @@ export interface OrderReferenceCopy {
   hint: string;
 }
 
+/**
+ * What a platform may read to word a failed connection test. The tester's
+ * English `message` is left out, so no plugin can show it as its own copy.
+ */
+export interface ConnectionTestFailure {
+  readonly outcome?: string;
+  readonly status?: number;
+  readonly permissions?: { readonly missing: ReadonlyArray<{ readonly code: string }> };
+}
+
 export interface PlatformContribution {
   /** Human-readable display name (dropdown labels, etc.). */
   displayName: string;
@@ -911,7 +921,8 @@ export interface PlatformContribution {
    * face (#3670). Set it only when part of `displayName` is incidental detail
    * (`Subiekt GT (Sfera GT bridge)` → `Subiekt GT`); omitted, surfaces use
    * `displayName`. Declared here because only the plugin knows which part of
-   * its own name is detail - see `resolvePlatformShortLabel`.
+   * its own name is detail - see `resolvePlatformShortLabel`. Sentences that
+   * name the platform use it too ("InPost - shipping labels" → "InPost").
    */
   shortLabel?: string;
   /**
@@ -1025,6 +1036,12 @@ export interface PlatformContribution {
    * with a read-only tooltip.
    */
   ConnectionActions?: ComponentType<{ connection: Connection; readOnly?: boolean }>;
+  /**
+   * The sentence for a failed connection test in this platform's own words,
+   * naming what to fix and where. `null` means the host's sentence for the
+   * outcome, followed by the tester's English detail.
+   */
+  describeTestFailure?: (failure: ConnectionTestFailure) => string | null;
   /** Listing-detail: gate the "Edit offer" button on `ListingDetailPage`. */
   supportsListingEdit?: boolean;
   /**

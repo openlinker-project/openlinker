@@ -17,19 +17,11 @@ reads orders. It does not create offers yet.
 
 ## Setup
 
-The [setup guide](./docs/setup-guide.md) covers the offer link, the stock reserve and orders. This section covers
-the connection.
+The [setup guide](./docs/setup-guide.md) is for the seller: the application in the Merchant Portal, the form
+in OpenLinker, the offer link, the stock reserve, orders and the shipping rule. This section is the reference.
 
-1. Open the InPost Merchant Portal and go to *Integrations -> API*.
-2. Copy the *Organization ID*.
-3. Create an application with the login method *Client credentials*.
-4. Select all five scopes: `api:categories:read`, `api:offers:read`, `api:offers:write`,
-   `api:orders:read` and `api:orders:write`.
-5. Copy the client ID and the client secret. InPost shows the secret once. If you lose it, create a new
-   application.
-
-There is no form for this platform in the OpenLinker UI yet. Create the connection with
-`POST /v1/connections`.
+The form in the OpenLinker UI is `/connections/new/inpost-vonhalsky`. It creates the connection with
+`POST /v1/connections`:
 
 **Credentials**:
 

@@ -1,0 +1,12 @@
+{
+  "credentials.cancel": 10,
+  "credentials.replace": 24,
+  "credentials.save": 24,
+  "credentials.saving": 18,
+  "plugin.name": 44,
+  "plugin.setupCard.badge": 24,
+  "setupForm.submit": 28,
+  "setupForm.submitting": 18,
+  "setupForm.test.again": 24,
+  "setupForm.test.testing": 18
+}

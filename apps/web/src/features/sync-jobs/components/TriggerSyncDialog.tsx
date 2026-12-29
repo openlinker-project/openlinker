@@ -221,7 +221,7 @@ export function TriggerSyncDialog({
   const enqueueSyncJob = useEnqueueSyncJobMutation();
   const fetchSourceOrder = useFetchSourceOrderMutation();
   const platform = usePlatform(connection.platformType);
-  const platformName = platform?.displayName ?? connection.name;
+  const platformName = platform?.shortLabel ?? platform?.displayName ?? connection.name;
   const apiClient = useApiClient();
   const navigate = useNavigate();
   const { showToast } = useToast();

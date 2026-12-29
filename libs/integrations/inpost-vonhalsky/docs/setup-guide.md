@@ -5,9 +5,50 @@ handle its orders.
 
 Von Halsky is a sales channel only. Products and stock come from your shop or your ERP.
 
+OpenLinker has two InPost connections. They do different work, and most sellers need both:
+
+| Name in OpenLinker | What it does |
+|---|---|
+| *InPost Buy - sales in the InPost app* | This guide. It keeps the stock of your InPost offers up to date and imports their orders. |
+| *InPost - shipping labels* | Buys InPost labels through ShipX. |
+
+## Before you start
+
+InPost recommends one integration for each brand. If another system already updates the stock of your
+InPost offers, turn off its stock updates before you create the connection. Two systems that write the
+stock of one offer overwrite each other.
+
 ## 1. Create the connection
 
-Follow [Setup](../README.md#setup) in the README, then run *Test connection*.
+**In the InPost Merchant Portal:**
+
+1. Open *Integrations -> API*.
+2. Copy the *Organization ID* from this page. It is not the first ID in the address of the portal.
+3. Select *Create app*.
+4. Select the login method *Client credentials*. The portal recommends the other method, but OpenLinker does
+   not use it.
+5. Select all five scopes: `api:categories:read`, `api:offers:read`, `api:offers:write`, `api:orders:read`
+   and `api:orders:write`.
+6. Copy the client ID and the client secret. InPost shows the secret once. If you lose it, create a new
+   application.
+
+**In OpenLinker:**
+
+1. Open *Connections*, add a connection and select *InPost Buy - sales in the InPost app*.
+2. Enter a name, the client ID, the client secret and the *Organization ID*.
+3. Select the environment that the keys belong to. Keys from one environment do not work in the other.
+4. Select *Connect and test*.
+
+If the test fails, OpenLinker says what to correct:
+
+| The message is about | What to do |
+|---|---|
+| The client ID or the client secret | Check both keys and the environment. If you lost the secret, create a new application. |
+| The organization | Copy the *Organization ID* again. The keys are correct. |
+| The permissions | Select all five scopes. If you cannot change them, create a new application and replace the keys in the connection settings. |
+
+The test cannot check the scopes `api:offers:write` and `api:orders:write`. InPost shows a missing one only
+when OpenLinker writes.
 
 The connection needs the `OfferManager` capability for offers and stock, and `OrderSource` for orders. A new
 connection has both on. A connection that you created before a capability existed does not get it by
@@ -18,8 +59,8 @@ itself. Turn it on in the connection's capabilities.
 OpenLinker matches offers by EAN inside one product catalog.
 
 - With one catalog connection, OpenLinker selects it by itself.
-- With two or more catalog connections, set `masterCatalogConnectionId` in the connection config. Without
-  it, OpenLinker does not match by EAN.
+- With two or more catalog connections, select the catalog in the connection settings. Without it,
+  OpenLinker does not match by EAN.
 
 ## 3. Link the offers before you turn on orders
 
@@ -49,20 +90,22 @@ Merchant Portal.
 
 ## 5. Choose where orders start
 
-When you create the connection, choose which orders OpenLinker imports: only new ones, the ones from a date,
-or all of them. OpenLinker reads orders by their last change. An older order that changed after your date also
-comes in.
+The form asks which orders OpenLinker imports: only new ones, the ones from a date, or all of them. OpenLinker
+reads orders by their last change. An older order that changed after your date also comes in.
 
-## 6. Send the parcel with the buyer's InPost email
+## 6. Send orders with InPost labels
 
-InPost gives each order its own coded email address, a long random text. InPost finds the parcel of an order
-by this address.
+InPost links a parcel to its order by itself. OpenLinker cannot send a tracking number to InPost Buy. The
+link works only when both are true:
 
-- Do not change the email on the label.
-- Create the label in InPost ShipX.
-- Mail to this address reaches the buyer.
-- With `OL_STORE_PII=false`, OpenLinker does not store the email, so it cannot create a label automatically.
-  Create the label by hand, with the email that InPost has for this order.
+- the label is an InPost label, bought through the *InPost - shipping labels* connection;
+- the label carries the email of that order. InPost makes a new address for each order, a long random text.
+  Do not change it on the label form.
+
+A parcel with another carrier does not show on the InPost order.
+
+Mail to this address reaches the buyer. With `OL_STORE_PII=false`, OpenLinker does not store the email, so it
+cannot create a label automatically. Create the label by hand, with the email that InPost has for this order.
 
 ## 7. Close an order that you cannot send
 
