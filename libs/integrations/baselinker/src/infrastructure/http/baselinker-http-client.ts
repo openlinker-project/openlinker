@@ -24,6 +24,7 @@ import { BaselinkerApiError } from '../../domain/exceptions/baselinker-api.error
 import { BaselinkerNetworkError } from '../../domain/exceptions/baselinker-network.error';
 import type { BaselinkerMethod, BaselinkerMethods } from '../../domain/types/baselinker-api.types';
 
+/** Counts the wait for a rate-limit slot too: `fetchImpl` takes the slot before it sends. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /** 100 rows with long HTML descriptions stay far below this. */
@@ -95,7 +96,7 @@ export class BaselinkerHttpClient {
       const cause = error instanceof Error ? error : new Error(String(error));
       throw controller.signal.aborted
         ? new BaselinkerNetworkError(
-            `Base did not answer ${method} within ${REQUEST_TIMEOUT_MS} ms`,
+            `No answer from Base to ${method} within ${REQUEST_TIMEOUT_MS} ms, the wait for a request slot included`,
             true,
             cause,
           )
