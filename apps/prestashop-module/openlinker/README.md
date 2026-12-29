@@ -168,7 +168,7 @@ delete costs one redundant re-sync and nothing more.
 Triggered when a new order is validated/created. PrestaShop 8.0 and later reports it from `actionValidateOrderAfter`. Earlier versions do not have that hook, so the module uses `actionValidateOrder` there. Each order gives one event on every version.
 
 ### `order.status_changed`
-Triggered when order status changes.
+Triggered when the order status changes, also through the webservice. A new order sends only `order.created`: a status change is not queued while an `order.created` event for the same order waits to be sent.
 
 ### `stock.changed`
 Triggered when product stock quantity changes.

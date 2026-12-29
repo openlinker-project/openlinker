@@ -169,10 +169,12 @@ Triggered when a new order is created.
 }
 ```
 
-**Result**: Triggers `prestashop.order.syncByExternalId` job to fetch full order data.
+**Result**: Triggers `marketplace.order.sync` job to fetch full order data.
 
 #### `order.status_changed`
-Triggered when order status changes.
+Triggered when the shop adds a row to the order's status history. This includes a status set through the webservice, by OpenLinker or by another tool.
+
+A new order sends only `order.created`. The module does not queue `order.status_changed` while an `order.created` event for the same order waits to be sent, because the sync job reads the current status in any case. When a cart splits into several orders, each of them sends its own `order.created`.
 
 **Payload**:
 ```json
@@ -186,12 +188,12 @@ Triggered when order status changes.
     "externalId": "67890"
   },
   "payload": {
-    "status": "shipped"
+    "newStatusId": 4
   }
 }
 ```
 
-**Result**: Triggers `prestashop.order.syncByExternalId` job to sync order status.
+**Result**: Triggers `marketplace.order.sync` job to read the current order.
 
 ## Webhook Signature Generation
 

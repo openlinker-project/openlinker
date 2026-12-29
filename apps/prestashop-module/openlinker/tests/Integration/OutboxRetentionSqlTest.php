@@ -164,6 +164,24 @@ final class OutboxRetentionSqlTest extends TestCase
         $this->assertFalse($report['rows_capped']);
     }
 
+    public function testStatisticsReportTheLatestError(): void
+    {
+        $id = $this->insertRow('failed', 1);
+        self::$pdo->exec('UPDATE `' . self::TABLE . '` SET `last_error` = "endpoint gone" WHERE `id` = ' . $id);
+
+        $this->assertSame('endpoint gone', $this->repository->getStatistics()['last_error']);
+    }
+
+    public function testATerminalRowIsFound(): void
+    {
+        $probe = new ReflectionMethod(OutboxRepository::class, 'hasTerminalRows');
+        $probe->setAccessible(true);
+
+        $this->assertFalse($probe->invoke($this->repository));
+        $this->insertRow('delivered', 1);
+        $this->assertTrue($probe->invoke($this->repository));
+    }
+
     // Helpers
 
     private function insertRow(string $status, int $ageDays): int
