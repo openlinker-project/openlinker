@@ -36,4 +36,9 @@ export interface AdapterSummary {
    * range on demand (#4228). Absent means no.
    */
   orderWindowImport?: boolean;
+  /**
+   * Whether a shop can follow the main product catalogue by itself (#4710). Absent
+   * means no.
+   */
+  acceptsCatalogueStream?: boolean;
 }

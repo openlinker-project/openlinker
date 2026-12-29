@@ -61,6 +61,7 @@ export {
   type MappablePaymentMethod,
 } from './lib/payment-method-map';
 export { useConnectionsQuery } from './hooks/use-connections-query';
+export { useCatalogueStreamAttentionQuery } from './hooks/use-catalogue-stream-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
 // #4228 - the order-history choice, shared with the Allegro wizard (its flow leaves for OAuth).

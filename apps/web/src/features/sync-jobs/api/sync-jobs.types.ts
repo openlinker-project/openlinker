@@ -124,6 +124,7 @@ export const JOB_TYPE_VALUES = [
   'master.variants.autoMatch',
   'shop.product.publish', // Cross-platform shop listing publish (ADR-024).
   'shop.product.statusSync', // Internal job — steady-state shop product-status reconcile (#1845).
+  'shop.catalogue.stream', // Internal job - sends catalogue changes to a shop that follows it (#4710).
   'shipping.pickupPoint.refreshFrequent', // Internal job — pickup-point directory refresh.
   'invoicing.issue', // Internal job — issues one invoice (#1120).
   'invoicing.marketplaceUpload', // Internal job — attaches an issued invoice to its marketplace order (#3549).
