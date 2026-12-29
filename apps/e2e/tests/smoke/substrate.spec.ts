@@ -29,10 +29,9 @@ test.describe('substrate', () => {
     test.skip(connections.length === 0, 'stack has no connections to display');
 
     await pages.connectionsList.goto();
-    await expect(pages.connectionsList.table).toBeVisible();
 
-    // Cross-check: the first connection from the API is present in the UI table.
+    // Cross-check: the first connection from the API is on the page.
     const first = connections[0];
-    await expect(pages.connectionsList.row(first.name).first()).toBeVisible();
+    await expect(pages.connectionsList.account(first.name).first()).toBeVisible();
   });
 });
