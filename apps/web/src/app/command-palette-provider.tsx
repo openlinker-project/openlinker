@@ -42,8 +42,9 @@ import {
   navLeafAccess,
   navRoleOf,
   sessionNeedsOmsRouting,
+  type BaseNavLeafRef,
 } from './nav-registry';
-import { useMessages } from '../shared/i18n';
+import { useMessages, type Messages, type ResolvedCopy } from '../shared/i18n';
 
 // ── Recents ──────────────────────────────────────────────────────────
 
@@ -86,6 +87,18 @@ function clearRecents(): void {
 function pushRecent(entry: RecentEntry, current: RecentEntry[]): RecentEntry[] {
   const deduped = current.filter((r) => r.id !== entry.id);
   return [entry, ...deduped].slice(0, MAX_RECENTS);
+}
+
+/** A page's name and the sidebar group it sits under, in the current language. */
+function navLeafText(
+  { item, group }: Pick<BaseNavLeafRef, 'item' | 'group'>,
+  copy: ResolvedCopy<Messages['app']>
+): { label: string; description: string } {
+  return {
+    label: copy.pages[item.page],
+    // The top block has no heading, so it shows the address instead.
+    description: group.headless ? item.to : copy.sections[group.section],
+  };
 }
 
 // ── Result-source attribution ────────────────────────────────────────
@@ -209,10 +222,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
         omsRouting,
       });
       if (access !== 'open') continue;
-      const label = copy.pages[item.page];
-      // The group the entry sits under in the sidebar; the top block has no
-      // heading there, so it shows the address instead.
-      const description = group.headless ? item.to : copy.sections[group.section];
+      const { label, description } = navLeafText({ item, group }, copy);
       if (
         searchTerm.length === 0 ||
         label.toLowerCase().includes(searchTerm) ||
@@ -342,13 +352,19 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const recentItems = useMemo<PaletteItem[]>(() => {
     if (searchTerm.length > 0) return [];
-    return recents.map((r) => ({
-      id: 'recent:' + r.id,
-      label: r.label,
-      description: r.description,
-      onSelect: () => handleSelect(r, true),
-    }));
-  }, [recents, searchTerm, handleSelect]);
+    const navLeaves = new Map(baseNavLeaves().map((leaf) => ['nav:' + leaf.item.to, leaf]));
+    return recents.map((r) => {
+      // A page's name was stored in the language of the day it was picked.
+      const leaf = navLeaves.get(r.id);
+      const text = leaf ? navLeafText(leaf, copy) : r;
+      return {
+        id: 'recent:' + r.id,
+        label: text.label,
+        description: text.description,
+        onSelect: () => handleSelect(r, true),
+      };
+    });
+  }, [recents, searchTerm, handleSelect, copy]);
 
   // ── Groups assembly ───────────────────────────────────────────────
 

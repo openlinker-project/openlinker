@@ -43,6 +43,18 @@
  * the check a formality - a 302 to `169.254.169.254` would have sailed
  * through it.
  *
+ * ## The load on the shop is bounded
+ *
+ * A product list asks for a page of pictures at once, and a shop that counts
+ * requests per IP blocks the whole host, synchronisation included. So every
+ * request, redirect hops too, goes through the shared outbound transport on a
+ * bucket of its own per host (`OL_PRODUCT_IMAGE_FETCH_PER_MINUTE`). The bucket
+ * is not the connection's: opening a list must not delay orders and stock, and
+ * a stored picture url does not name a connection. A fetched picture is then
+ * served from memory (`ProductImageCache`), and concurrent requests for one
+ * picture share one fetch. A request that got no slot in time, or met a shop
+ * that is throttling, answers `not-ready`, which a client may retry.
+ *
  * Everything else here is a bound rather than a policy: a timeout, a byte
  * cap, http/https only, and a refusal to pass through anything the upstream
  * did not label as an image.
@@ -51,12 +63,41 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
+import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
+import { getEnvNumber } from '@openlinker/shared/config';
+import { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
+import {
+  RateLimitAbortedError,
+  RateLimitTimeoutError,
+  runWithPriority,
+} from '@openlinker/shared/rate-limit';
+import { ProductImageCache } from './product-image-cache';
 import { isProductImageUrlAllowed } from './product-image-url-safety';
 import { resolveVariantImageList } from './variant-image-list';
 
-/** Long enough for a shop under load, short enough not to hold a worker. */
-const FETCH_TIMEOUT_MS = 8_000;
+/** How long one request may wait for its turn in OpenLinker's own queue. */
+const QUEUE_WAIT_MS = 8_000;
+
+/**
+ * The limit for one picture: every wait for a turn, every redirect hop and the
+ * body together. It must stay below the web client's own 30 s request timeout,
+ * or the client gives up before the answer arrives.
+ */
+const PICTURE_TIMEOUT_MS = 16_000;
+
+const DEFAULT_FETCH_PER_MINUTE = 60;
+
+/**
+ * Requests to one host waiting for response headers at the same time. The
+ * transport frees the slot when the headers arrive, so this does not bound
+ * body downloads; those are bounded by `PICTURE_TIMEOUT_MS` and
+ * `MAX_IMAGE_BYTES`.
+ */
+const MAX_CONCURRENT_PER_HOST = 2;
+
+const DEFAULT_CACHE_MB = 64;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 /**
  * A product photo above this is a mis-stored asset, not a thumbnail. The cap
@@ -99,6 +140,12 @@ export type ProductImageFailure =
   | 'unusable-url'
   /** The shop did not answer, answered an error, or answered too slowly. */
   | 'upstream-unavailable'
+  /**
+   * Not fetched yet: the request got no slot in time, or the shop is
+   * throttling (429, or 503 with `Retry-After`). The only failure worth
+   * asking about again.
+   */
+  | 'not-ready'
   /** It answered, but with something that is not an image, or is too large. */
   | 'not-an-image';
 
@@ -117,13 +164,33 @@ function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
+/**
+ * Releases the socket of a response whose body will not be read. Left alone,
+ * undici holds the connection until the response is garbage-collected.
+ */
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
+}
+
 @Injectable()
 export class ProductImageProxyService {
   private readonly logger = new Logger(ProductImageProxyService.name);
+  private readonly requestsPerMinute = Math.max(
+    1,
+    getEnvNumber('OL_PRODUCT_IMAGE_FETCH_PER_MINUTE', DEFAULT_FETCH_PER_MINUTE)
+  );
+  private readonly cache = new ProductImageCache(
+    Math.max(0, getEnvNumber('OL_PRODUCT_IMAGE_CACHE_MB', DEFAULT_CACHE_MB)) * 1024 * 1024,
+    CACHE_TTL_MS
+  );
+  /** Fetches under way, by url. */
+  private readonly pending = new Map<string, Promise<ProductImageResult>>();
 
   constructor(
     @Inject(PRODUCTS_SERVICE_TOKEN)
-    private readonly products: IProductsService
+    private readonly products: IProductsService,
+    @Inject(HTTP_TRANSPORT_FACTORY_TOKEN)
+    private readonly http: HttpTransportFactoryPort
   ) {}
 
   async getImage(productId: string, index: number): Promise<ProductImageResult> {
@@ -177,7 +244,37 @@ export class ProductImageProxyService {
       return { kind: 'failure', reason: 'unusable-url' };
     }
 
-    return this.fetchImage(target, productId, index);
+    const cached = this.cache.get(target.href);
+    if (cached) return { kind: 'image', image: cached };
+
+    const underWay = this.pending.get(target.href);
+    if (underWay) return underWay;
+
+    const fetching = this.fetchImage(target, productId, index)
+      .then((result) => {
+        if (result.kind === 'image') this.cache.set(target.href, result.image);
+        return result;
+      })
+      .finally(() => this.pending.delete(target.href));
+    this.pending.set(target.href, fetching);
+    return fetching;
+  }
+
+  /**
+   * One paced request. `deadline` is the whole picture's limit, shared by its
+   * redirect hops. The priority context is set here instead of inherited: one
+   * fetch can serve several callers, so one client that disconnects must not
+   * cancel it.
+   */
+  private request(url: URL, deadline: AbortSignal): Promise<Response> {
+    const send = this.http.forConnection(
+      { id: `product-images:${url.host}` },
+      { requestsPerMinute: this.requestsPerMinute, maxConcurrent: MAX_CONCURRENT_PER_HOST }
+    );
+    return runWithPriority(
+      { priority: 'interactive', signal: AbortSignal.timeout(QUEUE_WAIT_MS) },
+      () => send(url, { signal: deadline, redirect: 'manual' })
+    );
   }
 
   private async fetchImage(
@@ -185,20 +282,17 @@ export class ProductImageProxyService {
     productId: string,
     index: number
   ): Promise<ProductImageResult> {
-    const abort = new AbortController();
-    const timer = setTimeout(() => {
-      abort.abort();
-    }, FETCH_TIMEOUT_MS);
-
+    const deadline = AbortSignal.timeout(PICTURE_TIMEOUT_MS);
     try {
       let current = target;
-      let response = await fetch(current, { signal: abort.signal, redirect: 'manual' });
+      let response = await this.request(current, deadline);
 
       // Every hop re-checked, never `redirect: 'follow'`: that checks the url
       // the catalogue holds and then goes wherever the shop sends it, so a
       // 302 to the metadata service would bypass the gate above entirely.
       for (let hop = 0; hop < MAX_REDIRECTS && isRedirect(response.status); hop += 1) {
         const location = response.headers.get('location');
+        await discardBody(response);
         if (location === null || location === '') break;
 
         let next: URL;
@@ -223,13 +317,14 @@ export class ProductImageProxyService {
         }
 
         current = next;
-        response = await fetch(current, { signal: abort.signal, redirect: 'manual' });
+        response = await this.request(current, deadline);
       }
 
       // Still redirecting past the cap: a loop, or a chain longer than any
       // real image needs. Reported as the shop being unreachable, which is
       // what it amounts to from here.
       if (isRedirect(response.status)) {
+        await discardBody(response);
         this.logger.warn(
           `product_image_upstream_status productId=${productId} index=${String(index)} ` +
             `reason=too-many-redirects`
@@ -238,10 +333,18 @@ export class ProductImageProxyService {
       }
 
       if (!response.ok) {
+        await discardBody(response);
         this.logger.warn(
           `product_image_upstream_status productId=${productId} index=${String(index)} status=${String(response.status)}`
         );
-        return { kind: 'failure', reason: 'upstream-unavailable' };
+        // A 503 with no `Retry-After` is usually a shop that is down, not one
+        // that is pacing us; retrying it for minutes only delays the failure.
+        // The transport pauses this host after such a 503 (#4608), so the
+        // pictures behind it wait without sending more requests.
+        const throttled =
+          response.status === 429 ||
+          (response.status === 503 && response.headers.get('retry-after') !== null);
+        return { kind: 'failure', reason: throttled ? 'not-ready' : 'upstream-unavailable' };
       }
 
       const contentType = response.headers.get('content-type') ?? '';
@@ -254,6 +357,7 @@ export class ProductImageProxyService {
         // A shop that 200s an HTML error page is the common shape here. Passing
         // it through would put the shop's markup on our origin. `image/svg+xml`
         // is refused here too - see the allow-list's own comment.
+        await discardBody(response);
         this.logger.warn(
           `product_image_not_an_image productId=${productId} contentType=${contentType}`
         );
@@ -262,6 +366,7 @@ export class ProductImageProxyService {
 
       const declared = Number(response.headers.get('content-length') ?? Number.NaN);
       if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+        await discardBody(response);
         return { kind: 'failure', reason: 'not-an-image' };
       }
 
@@ -277,14 +382,16 @@ export class ProductImageProxyService {
 
       return { kind: 'image', image: { bytes, contentType: contentType.split(';')[0].trim() } };
     } catch (error) {
+      if (error instanceof RateLimitAbortedError || error instanceof RateLimitTimeoutError) {
+        this.logger.debug(`product_image_not_sent productId=${productId} index=${String(index)}`);
+        return { kind: 'failure', reason: 'not-ready' };
+      }
       // A timeout, DNS failure or refused connection. The shop being down must
       // not 500 the page that asked for a thumbnail.
       this.logger.warn(
         `product_image_upstream_unavailable productId=${productId} index=${String(index)} error=${(error as Error).message}`
       );
       return { kind: 'failure', reason: 'upstream-unavailable' };
-    } finally {
-      clearTimeout(timer);
     }
   }
 }

@@ -54,7 +54,7 @@
 @import './styles/app/44-orders-export-dialog-ported.css' layer(app);
 @import './styles/app/45-orders-list-columns-panel.css' layer(app);
 @import './styles/app/46-buyer-note-buyer-s.css' layer(app);
-@import './styles/app/47-language-switch.css' layer(app);
+@import './styles/app/47-order-edit-source-change.css' layer(app);
 @import './styles/app/48-diagnostics-sync-jobs-labelled.css' layer(app);
 @import './styles/app/49-catalog-bundles-products.css' layer(app);
 @import './styles/app/50-bundles-page-header-actions.css' layer(app);
@@ -88,3 +88,4 @@
 @import './styles/app/71-buyer-email-editor.css' layer(app);
 @import './styles/app/72-automation-composer.css' layer(app);
 @import './styles/app/73-payment-kinds.css' layer(app);
+@import './styles/app/74-new-version.css' layer(app);
