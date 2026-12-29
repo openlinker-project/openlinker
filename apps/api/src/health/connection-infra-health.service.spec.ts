@@ -13,7 +13,14 @@
  * @module apps/api/src/health
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { ConnectionTestResult, IIntegrationsService } from '@openlinker/core/integrations';
+import { HttpTransportFactory } from '@openlinker/shared/http';
+import type { FetchLike } from '@openlinker/shared/http';
+import {
+  createRateLimiterRegistry,
+  getCurrentPriority,
+  runWithPriority,
+} from '@openlinker/shared/rate-limit';
 import { ConnectionInfraHealthService } from './connection-infra-health.service';
 import type { IConnectionService } from '../integrations/application/interfaces/connection.service.interface';
 
@@ -212,5 +219,192 @@ describe('ConnectionInfraHealthService', () => {
         message: expect.stringContaining('timed out'),
       },
     ]);
+  });
+
+  describe('when the connection is paced (#4611)', () => {
+    // One request per 6 s, longer than the 5 s limit of a check.
+    const connection = buildConnection({ config: { rateLimit: { requestsPerMinute: 10 } } });
+    let shop: jest.Mock;
+    let send: FetchLike;
+
+    /** Reports a failure instead of throwing, as every connection tester does. */
+    const testWith =
+      (requests: number, clientTimeoutMs?: number) => async (): Promise<ConnectionTestResult> => {
+        try {
+          for (let i = 0; i < requests; i += 1) {
+            const client = new AbortController();
+            if (clientTimeoutMs) setTimeout(() => client.abort(), clientTimeoutMs);
+            await send('https://shop.example/probe', { signal: client.signal });
+          }
+          return { success: true, latencyMs: 1, message: 'OK' };
+        } catch (error) {
+          return { success: false, latencyMs: 1, message: (error as Error).message };
+        }
+      };
+
+    const answerAfter = (ms: number) => (_url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        setTimeout(() => resolve(new Response('ok')), ms);
+        init?.signal?.addEventListener('abort', () => reject(new Error('client timeout')));
+      });
+
+    const checkAfter = async (ms: number): Promise<unknown> => {
+      const check = service.checkInfraConnections();
+      await jest.advanceTimersByTimeAsync(ms);
+      return (await check)[0];
+    };
+
+    beforeEach(() => {
+      mockCapabilityAdapters(integrationsService, { ProductMaster: [connection] });
+      shop = jest.fn().mockImplementation(answerAfter(100));
+      send = new HttpTransportFactory({
+        registry: createRateLimiterRegistry(),
+        fetchImpl: shop as unknown as FetchLike,
+      }).forConnection(connection);
+    });
+
+    it('should warn that the shop was not checked and never send the probe when it stays queued', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1));
+      for (let i = 0; i < 3; i += 1) void send('https://shop.example/sync').catch(() => undefined);
+
+      const entry = checkAfter(5_000);
+
+      expect(await entry).toMatchObject({ status: 'warning', reason: 'held-in-own-queue' });
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(shop.mock.calls.filter(([url]) => url === 'https://shop.example/probe')).toEqual([]);
+    });
+
+    it('should never send the probe when the caller already went away before it started', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1));
+      const caller = new AbortController();
+      caller.abort();
+
+      const entry = await runWithPriority({ priority: 'interactive', signal: caller.signal }, () =>
+        checkAfter(0)
+      );
+
+      expect(entry).toMatchObject({ status: 'warning', reason: 'held-in-own-queue' });
+      expect(shop).not.toHaveBeenCalled();
+    });
+
+    it('should run the test at the priority of the caller', async () => {
+      let seen: string | undefined;
+      connectionService.testConnection.mockImplementation(() => {
+        seen = getCurrentPriority();
+        return Promise.resolve({ success: true, latencyMs: 1, message: 'OK' });
+      });
+
+      await runWithPriority({ priority: 'background' }, () => checkAfter(0));
+
+      expect(seen).toBe('background');
+    });
+
+    it('should warn when the shop answered but the next request of the test stays queued', async () => {
+      connectionService.testConnection.mockImplementation(testWith(2));
+
+      expect(await checkAfter(5_100)).toMatchObject({
+        status: 'warning',
+        reason: 'held-in-own-queue',
+      });
+      expect(shop).toHaveBeenCalledTimes(1);
+    });
+
+    it('should give a request that left the queue late its full time when the shop is slow', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1));
+      shop.mockImplementation(answerAfter(3_000));
+      void send('https://shop.example/sync');
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      expect(await checkAfter(7_000)).toMatchObject({ status: 'ok' });
+    });
+
+    it('should report an error when the shop leaves a late request without an answer', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1));
+      shop.mockImplementation(answerAfter(60_000));
+      void send('https://shop.example/sync');
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      expect(await checkAfter(9_000)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining('timed out') as string,
+      });
+    });
+
+    it('should report an error when the shop is silent while another request stays queued', async () => {
+      shop.mockImplementation(answerAfter(60_000));
+      connectionService.testConnection.mockImplementation(async () => {
+        await Promise.allSettled([send('https://shop.example/a'), send('https://shop.example/b')]);
+        return { success: false, latencyMs: 1, message: 'failed' };
+      });
+
+      expect(await checkAfter(5_000)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining('timed out') as string,
+      });
+    });
+
+    describe('and the test sends in parallel and reports the first failure', () => {
+      const testInParallel = async (): Promise<ConnectionTestResult> => {
+        try {
+          await Promise.all([send('https://shop.example/a'), send('https://shop.example/b')]);
+          return { success: true, latencyMs: 1, message: 'OK' };
+        } catch (error) {
+          return { success: false, latencyMs: 1, message: (error as Error).message };
+        }
+      };
+
+      beforeEach(async () => {
+        connectionService.testConnection.mockImplementation(testInParallel);
+        // Takes the first slot, so request `a` leaves the queue 4 s into the check.
+        void send('https://shop.example/sync');
+        await jest.advanceTimersByTimeAsync(2_000);
+      });
+
+      it('should report an error when the request that was sent stays without an answer', async () => {
+        shop.mockImplementation(answerAfter(60_000));
+
+        expect(await checkAfter(9_000)).toMatchObject({
+          status: 'error',
+          message: expect.stringContaining('timed out') as string,
+        });
+      });
+
+      it('should warn when the request that was sent is answered in its time', async () => {
+        shop.mockImplementation(answerAfter(3_000));
+
+        expect(await checkAfter(7_000)).toMatchObject({
+          status: 'warning',
+          reason: 'held-in-own-queue',
+        });
+      });
+
+      it('should report the refusal when the shop refuses one request while another is queued', async () => {
+        shop.mockRejectedValue(new Error('Unauthorized (401)'));
+
+        expect(await checkAfter(4_000)).toMatchObject({
+          status: 'error',
+          message: 'Unauthorized (401)',
+        });
+      });
+    });
+
+    it('should warn when the client gave up after waiting longer in the queue than at the shop', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1, 4_500));
+      shop.mockImplementation(answerAfter(3_000));
+      void send('https://shop.example/sync');
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      expect(await checkAfter(4_500)).toMatchObject({
+        status: 'warning',
+        reason: 'held-in-own-queue',
+      });
+    });
+
+    it('should report an error when the client gave up on a shop that had its time', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1, 4_500));
+      shop.mockImplementation(answerAfter(60_000));
+
+      expect(await checkAfter(4_500)).toMatchObject({ status: 'error', message: 'client timeout' });
+    });
   });
 });

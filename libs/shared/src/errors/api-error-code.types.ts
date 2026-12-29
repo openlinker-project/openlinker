@@ -506,6 +506,8 @@ export const ApiErrorCodeValues = [
   'PRODUCT_VARIANT_NOT_FOUND',
   /** The product has no image at this index, or the shop did not serve it. params: `productId`, `index`. */
   'PRODUCT_IMAGE_NOT_FOUND',
+  /** The image is not fetched from the shop yet, or the shop is throttling; the client may ask again. params: `index`. */
+  'PRODUCT_IMAGE_NOT_READY',
   /** The variant has no image at this index, or the shop did not serve it. params: `variantId`, `index`. */
   'PRODUCT_VARIANT_IMAGE_NOT_FOUND',
   /** The submitted variant cost (amount or currency) is invalid. No params. */

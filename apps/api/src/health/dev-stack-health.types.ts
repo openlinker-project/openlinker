@@ -55,7 +55,16 @@ export interface ConnectionHealthEntry {
   platformType: string;
   status: ServiceStatus;
   message?: string;
+  /** Set when the frontend has its own copy for the cause. Gated like `message`. */
+  reason?: ConnectionHealthReason;
 }
+
+/**
+ * - `held-in-own-queue`: the probe ran out of time in OpenLinker's own request
+ *   queue, so it says nothing about the connected system (#4611).
+ */
+export const ConnectionHealthReasonValues = ['held-in-own-queue'] as const;
+export type ConnectionHealthReason = (typeof ConnectionHealthReasonValues)[number];
 
 export interface DevStackHealthResponse {
   status: 'ok' | 'degraded' | 'error';

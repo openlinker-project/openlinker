@@ -495,6 +495,22 @@ honours `Retry-After` (Allegro raises `AllegroRateLimitException` and
 waits inside its client; PrestaShop additionally answers
 `getRetryDeferral` so the runner requeues without spending an attempt).
 
+A rate-limit wait error is **not** ambiguous either. When your request
+timeout ends while the request is still queued in OpenLinker's own
+limiter, the transport throws `RateLimitAbortedError` or
+`RateLimitTimeoutError`, and nothing was sent. Rethrow it unwrapped,
+before any other branch of your `catch`:
+
+```ts
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
+
+if (isRateLimitWaitError(error)) {
+  throw error;
+}
+```
+
+The runner then requeues the job without spending an attempt.
+
 Plugins may not import each other (ADR-003), so the same shape exists
 once per plugin. Copy whichever is closest to yours:
 
