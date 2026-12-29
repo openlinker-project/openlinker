@@ -38,6 +38,7 @@ export type ScanSweepKind =
   | 'offer-status'
   | 'offer-mapping'
   | 'shop-product-status'
+  | 'catalogue-stream'
   | 'shipment-status'
   | 'fulfillment-status'
   | 'source-fulfillment-status'

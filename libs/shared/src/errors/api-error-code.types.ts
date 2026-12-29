@@ -45,6 +45,8 @@ export const ApiErrorCodeValues = [
   /** Stock master and stock write-back cannot both be on. params: `capabilities`. */
   'CONNECTION_CAPABILITIES_CONFLICT',
   'CONNECTION_MASTER_PUBLISHER_CONFLICT',
+  'CATALOGUE_STREAM_SHOP_UNSUPPORTED',
+  'CATALOGUE_STREAM_NEEDS_MASTER',
   /** The adapter does not offer these capabilities. params: `adapterKey`, `capabilities`. */
   'CONNECTION_CAPABILITIES_UNSUPPORTED',
   /** Fulfilment routing needs an active inventory location first. */

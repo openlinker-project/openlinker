@@ -123,6 +123,7 @@ export class BulkShopPublishRetryService implements IBulkShopPublishRetryService
         internalVariantId: snapshot.internalVariantId,
         status: snapshot.status,
         stock: snapshot.stock,
+        ...(snapshot.keepShopState === true && { keepShopState: true }),
         bulkBatchId: batchId,
         listingCreationRecordId: record.id,
         ...(snapshot.price !== undefined && { price: snapshot.price }),

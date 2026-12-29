@@ -124,6 +124,12 @@ const ROWS: readonly CatalogueRow[] = [
     rewind: 'restart-check',
   },
   {
+    match: /^shop\.catalogueStream\.after$/,
+    family: 'event-bookmark',
+    writerJobType: 'shop.catalogue.stream',
+    rewind: null,
+  },
+  {
     match: /^returns\.orphanReattribution\.scanOffset$/,
     family: 'rolling-offset',
     writerJobType: 'returns.orphan.reconcile',

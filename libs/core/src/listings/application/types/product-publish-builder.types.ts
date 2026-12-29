@@ -23,8 +23,16 @@ export interface BuildPublishProductCommandInput {
   internalVariantId: string;
   /** Target shop connection id. */
   connectionId: string;
-  /** Stock quantity to expose on the shop. */
-  stock: number;
+  /**
+   * Stock quantity to expose on the shop. Absent only together with `keepShopState`:
+   * the builder then asks the master for the quantity a new shop product opens with.
+   */
+  stock?: number;
+  /**
+   * `true` makes `stock` and `status` opening values, written only on a shop record
+   * this publish creates (#4710). See `PublishProductCommand.keepShopState`.
+   */
+  keepShopState?: boolean;
   /** Target publication state (`draft` | `published`). */
   status: PublishProductStatus;
   /**

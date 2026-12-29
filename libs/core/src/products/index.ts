@@ -164,6 +164,11 @@ export type {
 } from './domain/ports/capabilities/bundle-reader.capability';
 export { isBundleReader } from './domain/ports/capabilities/bundle-reader.capability';
 export { isBulkProductReader } from './domain/ports/capabilities/bulk-product-reader.capability';
+export type {
+  OpeningStockReader,
+  ReadOpeningStockInput,
+} from './domain/ports/capabilities/opening-stock-reader.capability';
+export { isOpeningStockReader } from './domain/ports/capabilities/opening-stock-reader.capability';
 
 // Neutral per-line tax rate (#2054, ADR-063). The vocabulary a ProductMaster
 // answers a tax question in, plus the shape OpenLinker stores that answer as.

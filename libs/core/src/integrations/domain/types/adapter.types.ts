@@ -238,6 +238,17 @@ export interface AdapterMetadata {
   restocksOnSourceReturn?: boolean;
 
   /**
+   * #4710: this SHOP may receive the products of its master catalogue without an
+   * operator's click (the connection setting `catalogueStream`). Declaring it promises that
+   * the publisher honours `PublishProductCommand.keepShopState`, so an update never
+   * overwrites the stock or the visibility the shop has, and that master data alone
+   * gives one shop product per master product, with its variants, SKU and EAN.
+   * Declared statically because the setting is validated on save, before any adapter
+   * exists. Absent means `false`: products reach the shop from the wizard only.
+   */
+  acceptsCatalogueStream?: boolean;
+
+  /**
    * Where an operator may start this adapter's ORDER feed when creating a
    * connection (#4228): `now` (only orders from here on), `from` (from a date,
    * needs the adapter's `OrderFeedDateBootstrap`) or `all` (the whole history).

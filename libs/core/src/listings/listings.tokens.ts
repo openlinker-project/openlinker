@@ -98,6 +98,9 @@ export const PRICE_CHANGE_AUTO_APPLIED_LOG_REPOSITORY_TOKEN = Symbol('PriceChang
 // Price-change apply orchestration (#3144, extracted per #3161 review)
 export const PRICE_CHANGE_APPLY_SERVICE_TOKEN = Symbol('IPriceChangeApplyService');
 export const PRICE_CHANGES_SERVICE_TOKEN = Symbol('IPriceChangesService');
+// Master catalogue to a shop without an operator's click (#4710)
+export const CATALOGUE_STREAM_REPOSITORY_TOKEN = Symbol('CatalogueStreamRepositoryPort');
+export const CATALOGUE_STREAM_SERVICE_TOKEN = Symbol('ICatalogueStreamService');
 // Destination currency resolution (#3203)
 export const DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN = Symbol(
   'IDestinationCurrencyResolutionService'

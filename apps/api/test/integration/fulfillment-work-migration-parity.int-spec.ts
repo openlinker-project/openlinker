@@ -56,6 +56,8 @@ import { getTestHarness, IntegrationTestHarness, teardownTestHarness } from './s
 // predicate differing between the migration and the entity would let that guard
 // hold in production and silently not in tests.
 const TABLES = [
+  // #4710: raw SQL reads and writes this table by its composite primary key.
+  'catalogue_stream_items',
   // #3935: the promotions context's four tables (a unique index on (hash, date) and
   // a unique grant key, both of which the writers depend on).
   'promotions',

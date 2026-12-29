@@ -95,6 +95,7 @@ export class ShopProductPublishHandler implements SyncJobHandler {
         internalVariantId: payload.internalVariantId,
         connectionId: job.connectionId,
         stock: payload.stock,
+        keepShopState: payload.keepShopState,
         status: payload.status,
         price: payload.price,
         content,
@@ -208,10 +209,11 @@ export class ShopProductPublishHandler implements SyncJobHandler {
         `Missing or invalid internalVariantId in payload: ${JSON.stringify(job.payload)}`,
       );
     }
+    // Only a publish that leaves the shop's own stock alone may omit the quantity.
+    const stockOmitted = payload.stock === undefined && payload.keepShopState === true;
     if (
-      typeof payload.stock !== 'number' ||
-      !Number.isInteger(payload.stock) ||
-      payload.stock < 0
+      !stockOmitted &&
+      (typeof payload.stock !== 'number' || !Number.isInteger(payload.stock) || payload.stock < 0)
     ) {
       throw this.invalid(
         job,
@@ -229,6 +231,7 @@ export class ShopProductPublishHandler implements SyncJobHandler {
       internalVariantId: payload.internalVariantId,
       status: payload.status,
       stock: payload.stock,
+      ...(payload.keepShopState === true && { keepShopState: true }),
       price: payload.price,
       destinationCategoryIds: payload.destinationCategoryIds,
       content: payload.content,

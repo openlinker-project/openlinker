@@ -73,6 +73,9 @@ import {
   isPresentButInvalidCatalogueMode,
   SEND_UNMAPPED_ATTRIBUTES_CONFIG_KEY,
   isPresentButInvalidSendUnmappedAttributes,
+  CatalogueStreamStatusValues,
+  describeInvalidCatalogueStream,
+  readCatalogueStream,
   readCatalogueMode,
   describeInvalidPaymentWritebackConfig,
   PaymentWritebackModeValues,
@@ -750,6 +753,46 @@ export class ConnectionService implements IConnectionService {
     if (!isPresentButInvalidSendUnmappedAttributes(config)) return;
     const field = `config.${SEND_UNMAPPED_ATTRIBUTES_CONFIG_KEY}`;
     throw connectionConfigInvalid(field, 'boolean', `${field} must be true or false`);
+  }
+
+  /**
+   * Refuse a `config.catalogueStream` that would quietly do nothing (#4710): an
+   * unreadable value reads as off, and a stream needs a shop that may be written to
+   * without a click and a master catalogue to read.
+   */
+  private validateCatalogueStreamConfig(
+    config: Record<string, unknown>,
+    metadata: AdapterMetadata
+  ): void {
+    const invalid = describeInvalidCatalogueStream(config);
+    if (invalid !== null) {
+      const field = `config.${invalid.path}`;
+      throw invalid.rule === 'one-of'
+        ? connectionConfigInvalid(
+            field,
+            'one-of',
+            `${field} must be one of: ${allowedValues(CatalogueStreamStatusValues)}`,
+            { allowed: allowedValues(CatalogueStreamStatusValues) }
+          )
+        : connectionConfigInvalid(field, invalid.rule, `${field} must be a valid ${invalid.rule}`);
+    }
+    if (!readCatalogueStream(config).enabled) return;
+    if (metadata.acceptsCatalogueStream !== true) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'CATALOGUE_STREAM_SHOP_UNSUPPORTED',
+        `Adapter ${metadata.adapterKey} cannot receive the catalogue automatically`,
+        { adapterKey: metadata.adapterKey }
+      );
+    }
+    const master = config['masterCatalogConnectionId'];
+    if (typeof master !== 'string' || master.length === 0) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'CATALOGUE_STREAM_NEEDS_MASTER',
+        'config.masterCatalogConnectionId must name the catalogue before config.catalogueStream is turned on'
+      );
+    }
   }
 
   /**
@@ -1788,6 +1831,7 @@ export class ConnectionService implements IConnectionService {
         this.validatePaymentWritebackConfig(config);
         this.validateCatalogueModeConfig(config);
         this.validateSendUnmappedAttributesConfig(config);
+        this.validateCatalogueStreamConfig(config, metadata);
         this.validateAutoDispatchConfig(config);
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
@@ -2210,6 +2254,7 @@ export class ConnectionService implements IConnectionService {
         this.validatePaymentWritebackConfig(patch.config);
         this.validateCatalogueModeConfig(patch.config);
         this.validateSendUnmappedAttributesConfig(patch.config);
+        this.validateCatalogueStreamConfig(patch.config, metadata);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);

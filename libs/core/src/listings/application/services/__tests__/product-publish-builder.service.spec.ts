@@ -103,6 +103,81 @@ describe('ProductPublishBuilderService', () => {
     );
   });
 
+  describe('price of a variant (#4710)', () => {
+    it("should use the variant's own price before the product's", async () => {
+      products.getVariant.mockResolvedValue({ id: VARIANT, productId: 'prod-1', attributes: null, ean: null, gtin: null, sku: null, price: 79.9 });
+
+      const command = await service.buildPublishProductCommand(baseInput);
+
+      expect(command.price).toEqual({ amount: 79.9, currency: 'PLN' });
+    });
+
+    it('should apply the pricing rule of the master the product comes from', async () => {
+      connectionPort.get.mockResolvedValue({
+        config: {
+          masterCatalogConnectionId: MASTER,
+          pricingRule: {
+            default: { type: 'passthrough' },
+            sourceOverrides: { [MASTER]: { type: 'markup', percent: 100 } },
+          },
+        },
+      });
+
+      expect((await service.buildPublishProductCommand(baseInput)).price.amount).toBe(25);
+    });
+  });
+
+  describe('opening stock (#4710)', () => {
+    const opening = { ...baseInput, stock: undefined, keepShopState: true };
+    const positions = (quantity: number | null, observedAt: Date | null): void => {
+      availabilityService.getPromisableQuantities.mockResolvedValue([{ productVariantId: VARIANT, quantity, observedAt }]);
+    };
+
+    it('should open with the quantity OpenLinker can promise when it keeps positions', async () => {
+      positions(4, new Date());
+
+      const command = await service.buildPublishProductCommand(opening);
+
+      expect(command).toMatchObject({ stock: 4, keepShopState: true });
+    });
+
+    it('should ask a master that keeps no positions here', async () => {
+      positions(0, null);
+      const readOpeningStock = jest.fn().mockResolvedValue(12);
+      Object.assign(productMaster, { readOpeningStock });
+
+      const command = await service.buildPublishProductCommand(opening);
+
+      expect(command.stock).toBe(12);
+      expect(readOpeningStock).toHaveBeenCalledWith({ productId: 'prod-1', variantId: VARIANT });
+    });
+
+    it('should open with 0 when nobody knows the quantity', async () => {
+      positions(0, null);
+      expect((await service.buildPublishProductCommand(opening)).stock).toBe(0);
+
+      Object.assign(productMaster, { readOpeningStock: jest.fn().mockResolvedValue(null) });
+      expect((await service.buildPublishProductCommand(opening)).stock).toBe(0);
+    });
+
+    it('should fail and be retried, not open with 0, when the quantity cannot be read', async () => {
+      positions(null, null);
+      await expect(service.buildPublishProductCommand(opening)).rejects.toThrow(/availability/i);
+
+      positions(0, null);
+      Object.assign(productMaster, { readOpeningStock: jest.fn().mockRejectedValue(new Error('Base is down')) });
+      await expect(service.buildPublishProductCommand(opening)).rejects.toThrow('Base is down');
+    });
+
+    it("should use the operator's quantity and ask nobody when one is given", async () => {
+      const command = await service.buildPublishProductCommand(baseInput);
+
+      expect(command.stock).toBe(3);
+      expect(command).not.toHaveProperty('keepShopState');
+      expect(availabilityService.getPromisableQuantities).not.toHaveBeenCalled();
+    });
+  });
+
   it('should build a command with provisioned category + projected parameters', async () => {
     const command = await service.buildPublishProductCommand(baseInput);
 

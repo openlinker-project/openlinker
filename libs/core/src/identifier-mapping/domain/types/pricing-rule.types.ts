@@ -132,11 +132,9 @@ export function readPricingRuleConfig(
  * Read the per-connection DEFAULT pricing rule from a connection config.
  *
  * Returns `null` when no default rule is configured — the caller then treats
- * it as pure passthrough (identical to the pre-#1843 behaviour). Unchanged
- * behaviour for every existing call site (`OfferBuilderService`,
- * `ProductPublishBuilderService`): both predate the per-source dimension and
- * have no source-connection context to resolve against, so they keep
- * resolving the connection's default rule exactly as before #3142.
+ * it as pure passthrough (identical to the pre-#1843 behaviour). Its caller,
+ * `OfferBuilderService`, predates the per-source dimension and keeps resolving the
+ * connection's default rule exactly as before #3142.
  */
 export function readPricingRule(config: ConnectionConfig | null | undefined): PricingRule | null {
   return readPricingRuleConfig(config).default;
@@ -146,7 +144,7 @@ export function readPricingRule(config: ConnectionConfig | null | undefined): Pr
  * Read the EFFECTIVE pricing rule for a specific feeding source connection
  * (#3142): the source's override when one is configured, otherwise the
  * connection's default rule. Used by the price-change detection service
- * (#3143), which always knows which source connection produced the change.
+ * (#3143) and `ProductPublishBuilderService`, which both know the source connection.
  */
 export function readPricingRuleForSource(
   config: ConnectionConfig | null | undefined,

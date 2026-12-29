@@ -26,8 +26,16 @@ export interface EnqueueProductPublishInput {
   internalVariantId: string;
   /** Target publication state (draft vs published). */
   status: PublishProductStatus;
-  /** Stock quantity to publish. */
-  stock: number;
+  /**
+   * Stock quantity to expose on the shop. Absent only together with `keepShopState`:
+   * the builder then asks the master for the quantity a new shop product opens with.
+   */
+  stock?: number;
+  /**
+   * `true` makes `stock` and `status` opening values, written only on a shop record
+   * this publish creates (#4710). See `PublishProductCommand.keepShopState`.
+   */
+  keepShopState?: boolean;
   /** Optional explicit price; when omitted the builder falls back to the master product. */
   price?: { amount: number; currency: string };
   /** Optional owned-record content overrides (title, description, images, SEO). */

@@ -41,6 +41,7 @@ export const SCHEDULED_JOB_TYPES_BY_CAPABILITY: Readonly<Record<string, readonly
   ],
   ProductPublisher: [
     'shop.product.statusSync',
+    'shop.catalogue.stream',
     'marketplace.offer.pauseStaleSweep',
     'destination.taxonomy.sync',
   ],

@@ -177,10 +177,19 @@ export interface PublishProductCommand {
    * Currency should match the shop/connection locale.
    */
   price: { amount: number; currency: string };
-  /** Stock quantity, as a product/variant field on the shop. */
+  /** Stock quantity, as a product/variant field on the shop. See `keepShopState`. */
   stock: number;
-  /** Target publication state (visibility is decoupled from record creation). */
+  /** Target publication state (visibility is decoupled from record creation). See `keepShopState`. */
   status: PublishProductStatus;
+  /**
+   * `true` makes `stock` and `status` OPENING values (#4710): the adapter writes them
+   * only on a record this call creates, and leaves both alone on a record that already
+   * exists. For a grouped publish that is decided per record, so a new variation gets
+   * its stock while its existing parent keeps its visibility. The catalogue stream sets
+   * it, because the shop owns both values after the first publish. Absent means both
+   * are written, as an operator's own publish does.
+   */
+  keepShopState?: boolean;
   /** Owned-record content fields (title, description, images, SEO). */
   content?: PublishProductContent;
   /**

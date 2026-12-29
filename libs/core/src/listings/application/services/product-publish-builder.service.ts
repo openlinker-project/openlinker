@@ -35,8 +35,9 @@ import { Logger } from '@openlinker/shared/logging';
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionPort,
+  type PricingRule,
   applyPricingRule,
-  readPricingRule,
+  readPricingRuleForSource,
   readSendUnmappedAttributes,
 } from '@openlinker/core/identifier-mapping';
 import {
@@ -58,6 +59,7 @@ import type { Category, ProductMasterPort, ProductVariant } from '@openlinker/co
 import {
   IProductsService,
   PRODUCTS_SERVICE_TOKEN,
+  isOpeningStockReader,
   resolveVariantDefaultImages,
 } from '@openlinker/core/products';
 
@@ -123,7 +125,13 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     );
     const product = await productMaster.getProduct(variant.productId);
 
-    const price = this.resolvePrice(input, product, connection.config, issues);
+    const price = this.resolvePrice(
+      input,
+      variant,
+      product,
+      readPricingRuleForSource(connection.config, masterConnectionId),
+      issues
+    );
     if (issues.length > 0) {
       throw new ProductPublishBuilderValidationException(issues);
     }
@@ -193,9 +201,10 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     // => the caller's quantity passes through unchanged.
     //
     // `input.stock` is the caller's quantity, NOT master availability — see the
-    // matching note in `OfferBuilderService`.
+    // matching note in `OfferBuilderService`. Only a publish that keeps the shop's own
+    // stock omits it (#4710), and then the master states the opening quantity.
     const stockControl = await this.availabilityService.applyPublishControls({
-      quantity: input.stock,
+      quantity: input.stock ?? (await this.resolveOpeningStock(input, variant, productMaster)),
       scope: { kind: 'channel', connectionId: input.connectionId },
     });
     if (stockControl.quantity === null) {
@@ -214,6 +223,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       // policy for the scope and warns on either knob being present-but-invalid.
       stock: stockControl.quantity,
       status: input.status,
+      ...(input.keepShopState === true ? { keepShopState: true } : {}),
       // Thread the variant SKU so shop products publish with a reference the
       // shop can key on (reconciliation, inventory-by-SKU). Omitted when the
       // variant has no SKU, matching the spread-omit convention below.
@@ -262,6 +272,41 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     );
 
     return command;
+  }
+
+  /**
+   * The quantity a new shop product opens with (#4710). OpenLinker's own positions
+   * answer first, net of what it already promised. A master that keeps no positions
+   * here (it is not an `InventoryMaster`) is asked directly. Neither knowing means 0:
+   * the product exists and cannot be bought until somebody states a stock.
+   */
+  private async resolveOpeningStock(
+    input: BuildPublishProductCommandInput,
+    variant: ProductVariant,
+    productMaster: ProductMasterPort
+  ): Promise<number> {
+    const [promisable] = await this.availabilityService.getPromisableQuantities({
+      variantIds: [variant.id],
+      scope: { kind: 'global' },
+    });
+    if (!promisable || promisable.quantity === null) {
+      throw new AvailabilityUnknownError(input.connectionId, input.internalVariantId);
+    }
+    if (promisable.observedAt !== null) {
+      return promisable.quantity;
+    }
+    const stated = isOpeningStockReader(productMaster)
+      ? await productMaster.readOpeningStock({
+          productId: variant.productId,
+          variantId: variant.id,
+        })
+      : null;
+    if (stated === null) {
+      this.logger.log(
+        `No stock known for variant=${variant.id}; it opens with 0 on connection=${input.connectionId}`
+      );
+    }
+    return stated ?? 0;
   }
 
   /**
@@ -459,7 +504,8 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   /**
    * Resolve `command.price`. An explicit `input.price` always wins (per-item
    * operator/UI-resolved price) and is used verbatim — no rule applies to it.
-   * Otherwise falls back to the master catalog price, run through the
+   * Otherwise falls back to the master catalog price - the variant's own, else the
+   * product's - run through the
    * connection's pricing-resolution rule (#1843, `pricing-rule.types.ts`) —
    * markup/margin formula + rounding. A connection with no configured rule is
    * untouched (`applyPricingRule` returns the master price unchanged),
@@ -467,14 +513,15 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
    */
   private resolvePrice(
     input: BuildPublishProductCommandInput,
+    variant: Pick<ProductVariant, 'price'>,
     product: { price: number | null; currency: string | null },
-    connectionConfig: Parameters<typeof readPricingRule>[0],
+    pricingRule: PricingRule | null,
     issues: ProductPublishBuilderValidationIssue[]
   ): { amount: number; currency: string } | null {
     if (input.price) {
       return input.price;
     }
-    const amount = product.price;
+    const amount = variant.price ?? product.price;
     const currency = product.currency;
     if (typeof amount !== 'number') {
       issues.push({
@@ -502,7 +549,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       });
       return null;
     }
-    const resolvedAmount = applyPricingRule(amount, readPricingRule(connectionConfig));
+    const resolvedAmount = applyPricingRule(amount, pricingRule);
     if (resolvedAmount <= 0) {
       issues.push({
         field: 'price.amount',

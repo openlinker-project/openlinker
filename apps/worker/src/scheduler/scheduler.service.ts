@@ -401,6 +401,19 @@ export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     extraPayload: { limit: STALE_OFFER_PAUSE_DEFAULT_LIMIT },
   },
   {
+    // #4710: products of the master catalogue to a shop that follows it. One pass per
+    // shop connection; a connection with the setting off ends at the first check.
+    taskId: 'shop-catalogue-stream',
+    jobType: 'shop.catalogue.stream',
+    capability: 'ProductPublisher',
+    enabledEnvVar: 'OL_CATALOGUE_STREAM_ENABLED',
+    cronEnvVar: 'OL_CATALOGUE_STREAM_CRON',
+    defaultCron: '*/10 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `shop:${connectionId}:catalogue:stream:${timestamp}`,
+    extraPayload: { schemaVersion: 1 },
+  },
+  {
     taskId: 'order-fx-stamp-sweep',
     jobType: 'marketplace.order.fxStampSweep',
     // Scoped to `OrderSource` because `order_records.sourceConnectionId` is the

@@ -206,6 +206,11 @@ const KNOWN_CONFIG_KNOBS = new Map([
     'libs/core/src/identifier-mapping/domain/types/unmapped-attributes.types.ts',
     { helper: 'readSendUnmappedAttributes', key: 'config.sendUnmappedAttributes' },
   ],
+  [
+    // #4710: whether products of the master catalogue reach a shop without a click.
+    'libs/core/src/identifier-mapping/domain/types/catalogue-stream.types.ts',
+    { helper: 'readCatalogueStream', key: 'config.catalogueStream' },
+  ],
 ]);
 
 /**
@@ -506,7 +511,13 @@ const NON_KNOBS = new Map([
 // of the attribute-mapping layer, not a rule of its own, so the rules table cannot
 // hold it (a rule names one destination attribute). Registered rather than
 // excused; raised by one so the next knob asks again.
-const KNOB_THRESHOLD = 21;
+//
+// #4710 raised it to 22 for `config.catalogueStream` - whether products of the master
+// catalogue reach a shop without an operator's click, and as drafts or published. Per
+// connection by nature: a seller may keep one shop in step with the catalogue and
+// publish to another by hand, and an install-wide switch would start publishing to
+// every shop at once.
+const KNOB_THRESHOLD = 22;
 
 /** Ladder rungs (ADR-048): sub-capabilities that declare master freshness. */
 const KNOWN_RUNGS = new Set(['modified-product-lister.capability.ts']);
@@ -531,6 +542,8 @@ const NON_RUNGS = new Set([
   // Reads a bundle's composition; says nothing about master freshness (#3932).
   'bundle-reader.capability.ts',
   'product-creator.capability.ts',
+  // States a quantity for a new shop product; says nothing about freshness (#4710).
+  'opening-stock-reader.capability.ts',
 ]);
 
 /** ADR-048: "a third rung appearing is the signal to revisit the ladder." */

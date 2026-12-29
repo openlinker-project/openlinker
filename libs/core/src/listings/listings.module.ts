@@ -58,6 +58,9 @@ import { ShopProductStatusSnapshotRepository } from './infrastructure/persistenc
 import { ListingSaleHoldOrmEntity } from './infrastructure/persistence/entities/listing-sale-hold.orm-entity';
 import { ListingSaleHoldRepository } from './infrastructure/persistence/repositories/listing-sale-hold.repository';
 import { ListingSaleStatusService } from './application/services/listing-sale-status.service';
+import { CatalogueStreamItemOrmEntity } from './infrastructure/persistence/entities/catalogue-stream-item.orm-entity';
+import { CatalogueStreamRepository } from './infrastructure/persistence/repositories/catalogue-stream.repository';
+import { CatalogueStreamService } from './application/services/catalogue-stream.service';
 import { SellerPoliciesCacheOrmEntity } from './infrastructure/persistence/entities/seller-policies-cache.orm-entity';
 import { SellerPoliciesCacheRepository } from './infrastructure/persistence/repositories/seller-policies-cache.repository';
 import { SellerPoliciesService } from './application/services/seller-policies.service';
@@ -141,6 +144,8 @@ import {
   STALE_OFFER_PAUSE_SERVICE_TOKEN,
   LISTING_SALE_HOLD_REPOSITORY_TOKEN,
   LISTING_SALE_STATUS_SERVICE_TOKEN,
+  CATALOGUE_STREAM_REPOSITORY_TOKEN,
+  CATALOGUE_STREAM_SERVICE_TOKEN,
   COVERAGE_GAP_READ_SERVICE_TOKEN,
   STOCK_AT_RISK_READ_SERVICE_TOKEN,
   DESTINATION_TAXONOMY_SERVICE_TOKEN,
@@ -215,6 +220,7 @@ export {
       OfferCommercialSnapshotOrmEntity,
       ShopProductStatusSnapshotOrmEntity,
       ListingSaleHoldOrmEntity,
+      CatalogueStreamItemOrmEntity,
       DestinationCategoryOrmEntity,
       PriceChangeEpisodeOrmEntity,
       PriceChangeAutoAppliedLogOrmEntity,
@@ -261,6 +267,8 @@ export {
     ShopProductStatusSnapshotRepository,
     ListingSaleHoldRepository,
     ListingSaleStatusService,
+    CatalogueStreamRepository,
+    CatalogueStreamService,
     OfferCreationEnqueueService,
     BulkListingSubmitService,
     BulkListingRetryService,
@@ -430,6 +438,14 @@ export {
       useExisting: ListingSaleStatusService,
     },
     {
+      provide: CATALOGUE_STREAM_REPOSITORY_TOKEN,
+      useExisting: CatalogueStreamRepository,
+    },
+    {
+      provide: CATALOGUE_STREAM_SERVICE_TOKEN,
+      useExisting: CatalogueStreamService,
+    },
+    {
       provide: OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
       useExisting: OfferCreationEnqueueService,
     },
@@ -574,6 +590,7 @@ export {
     LISTING_SALE_STATUS_SERVICE_TOKEN,
   LISTING_SALE_HOLD_REPOSITORY_TOKEN,
   LISTING_SALE_STATUS_SERVICE_TOKEN,
+    CATALOGUE_STREAM_SERVICE_TOKEN,
     COVERAGE_GAP_READ_SERVICE_TOKEN,
     STOCK_AT_RISK_READ_SERVICE_TOKEN,
     DESTINATION_TAXONOMY_SERVICE_TOKEN,

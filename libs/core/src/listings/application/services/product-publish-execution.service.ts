@@ -147,6 +147,7 @@ export class ProductPublishExecutionService implements IProductPublishExecutionS
         internalVariantId: input.internalVariantId,
         connectionId: input.connectionId,
         stock: input.stock,
+        keepShopState: input.keepShopState,
         status: input.status,
         price: input.price,
         content: input.content,

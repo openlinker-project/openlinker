@@ -154,6 +154,8 @@ const harness = createIntegrationTestHarness({
     // publish attempts. No ORM/migration FK, so nothing cascades from
     // connections; truncate explicitly so each shop-publish case starts clean.
     'listing_creation_records',
+    // catalogue_stream_items (#4710): no FK either, so CASCADE never reaches it.
+    'catalogue_stream_items',
     // price_change_episodes (#3143, ADR-072) — the detected-price-change
     // aggregate. No ORM/migration FK (an episode is evidence of a past
     // detection and must survive a re-mapped variant or a deleted
