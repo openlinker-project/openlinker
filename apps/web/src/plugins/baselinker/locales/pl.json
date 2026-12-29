@@ -1,0 +1,116 @@
+{
+  "credentialsPanel": {
+    "cancel": "Anuluj",
+    "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
+    "envBacked": "Ustawiony na serwerze (nie można edytować tutaj)",
+    "hint": "W Base: Konto i inne, Moje konto, API. Użyj tokenu tego samego konta.",
+    "label": "Token API",
+    "newLabel": "Nowy token API",
+    "replace": "Wymień token",
+    "save": "Zapisz token",
+    "saving": "Zapisywanie...",
+    "toast": {
+      "description": "OpenLinker używa nowego tokenu od najbliższej synchronizacji.",
+      "title": "Token API zapisany"
+    }
+  },
+  "plugin": {
+    "reauthAction": "Wpisz nowy token",
+    "setupCard": {
+      "badge": "Tylko produkty",
+      "description": "Odczytuj produkty z katalogu Base (BaseLinker): nazwy, opisy, ceny, warianty i zdjęcia."
+    }
+  },
+  "schema": {
+    "catalogueRequired": "Wybierz katalog",
+    "languageFormat": "Wpisz dwuliterowy kod języka, na przykład pl",
+    "nameRequired": "Podaj nazwę połączenia",
+    "priceGroupRequired": "Wybierz grupę cenową",
+    "tokenRequired": "Podaj token API"
+  },
+  "setupForm": {
+    "back": "Wstecz",
+    "beforeYouStart": {
+      "body": "Potrzebujesz <strong>tokenu API</strong> swojego konta Base. W panelu Base otwórz <strong>Konto i inne</strong>, <strong>Moje konto</strong>, <strong>API</strong> i skopiuj token albo utwórz nowy.",
+      "title": "Zanim zaczniesz"
+    },
+    "connections": "Połączenia",
+    "create": "Utwórz połączenie",
+    "createError": "Nie udało się utworzyć połączenia",
+    "createdDescription": "Utworzono połączenie Base „{name}”.",
+    "createdTitle": "Połączenie utworzone",
+    "creating": "Tworzenie...",
+    "fields": {
+      "inventoryId": {
+        "description": "OpenLinker odczytuje wszystkie produkty z tego katalogu. Dla innego katalogu dodaj osobne połączenie.",
+        "label": "Katalog"
+      },
+      "language": {
+        "description": "Język, w którym odczytujemy nazwy, opisy i cechy produktów.",
+        "label": "Język"
+      },
+      "name": {
+        "label": "Nazwa połączenia",
+        "placeholder": "Base - główny katalog"
+      },
+      "priceGroupId": {
+        "description": "Z tej grupy odczytujemy cenę brutto każdego produktu.",
+        "label": "Grupa cenowa"
+      },
+      "token": {
+        "description": "Przechowywany bezpiecznie na serwerze - nie wyświetlamy go po zapisaniu.",
+        "label": "Token API"
+      }
+    },
+    "firstSync": {
+      "body": "Pierwszy odczyt katalogu trwa w tle. Produkty pojawiają się w sekcji <link>Produkty</link> w miarę odczytu.",
+      "title": "Produkty są w drodze"
+    },
+    "next": "Dalej",
+    "noCatalogue": {
+      "body": "Utwórz katalog w Base albo użyj tokenu konta, które ma katalog, i spróbuj ponownie.",
+      "title": "To konto Base nie ma katalogu"
+    },
+    "readError": "Nie udało się odczytać danych z Base",
+    "reading": "Odczytywanie z Base...",
+    "scope": {
+      "body": "Produkty z wariantami, opisami, cenami, stawkami VAT, kategoriami, cechami i zdjęciami. OpenLinker nie odczytuje z Base stanów magazynowych ani zamówień i niczego tam nie zmienia.",
+      "title": "Co odczytujemy"
+    },
+    "steps": {
+      "account": "Konto",
+      "catalogue": "Katalog i ceny",
+      "review": "Sprawdź i połącz"
+    },
+    "test": {
+      "error": "Nie udało się przetestować połączenia",
+      "failed": "Test połączenia nie powiódł się",
+      "latency": "({ms} ms)",
+      "passed": "Test połączenia udany",
+      "test": "Testuj połączenie",
+      "testing": "Testowanie..."
+    }
+  },
+  "setupPage": {
+    "backToOmsSetup": "Wróć do konfiguracji OMS",
+    "chip": "Tylko produkty",
+    "description": "Podaj token API, a potem wybierz katalog i grupę cenową, z których OpenLinker odczytuje produkty.",
+    "eyebrow": "Integracje",
+    "guidedSetup": "Kreator konfiguracji",
+    "title": "Połącz z Base"
+  },
+  "setupRoute": {
+    "crumb": "Połącz Base"
+  },
+  "structuredSection": {
+    "catalogueById": "Katalog {id}",
+    "catalogueDescription": "Aby odczytywać inny katalog, dodaj osobne połączenie. Produkty z katalogu, którego to połączenie przestanie czytać, zostałyby uznane za usunięte.",
+    "catalogueMissing": "Base nie pokazuje tego katalogu na koncie zapisanego tokenu. Sprawdź, czy token należy do właściwego konta.",
+    "defaultLanguage": "Domyślny język katalogu",
+    "loadFailed": "Nie udało się odczytać list z Base. Możesz samodzielnie wpisać identyfikator grupy cenowej i kod języka.",
+    "loading": "Odczytywanie z Base...",
+    "notSet": "Nie ustawiono",
+    "title": "Katalog Base",
+    "unlisted": "{value} (nie ma w tym katalogu)"
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "credentialsPanel": {
+    "cancel": "Cancel",
+    "description": "Stored securely on the server and never shown after saving.",
+    "envBacked": "Set on the server (not editable here)",
+    "hint": "In Base: Account & other, My account, API. Use a token of the same account.",
+    "label": "API token",
+    "newLabel": "New API token",
+    "replace": "Replace token",
+    "save": "Save token",
+    "saving": "Saving...",
+    "toast": {
+      "description": "OpenLinker uses the new token from the next sync.",
+      "title": "API token saved"
+    }
+  },
+  "plugin": {
+    "reauthAction": "Enter a new token",
+    "setupCard": {
+      "badge": "Products only",
+      "description": "Read products from a Base (BaseLinker) catalogue: names, descriptions, prices, variants and photos."
+    }
+  },
+  "schema": {
+    "catalogueRequired": "Choose a catalogue",
+    "languageFormat": "Enter a two-letter language code, for example en",
+    "nameRequired": "Connection name is required",
+    "priceGroupRequired": "Choose a price group",
+    "tokenRequired": "API token is required"
+  },
+  "setupForm": {
+    "back": "Back",
+    "beforeYouStart": {
+      "body": "You need an <strong>API token</strong> of your Base account. In Base open <strong>Account & other</strong>, <strong>My account</strong>, <strong>API</strong> and copy or create one.",
+      "title": "Before you start"
+    },
+    "connections": "Connections",
+    "create": "Create connection",
+    "createError": "Unable to create connection",
+    "createdDescription": "Base connection \"{name}\" was created.",
+    "createdTitle": "Connection created",
+    "creating": "Creating...",
+    "fields": {
+      "inventoryId": {
+        "description": "OpenLinker reads every product of this catalogue. For another catalogue, add another connection.",
+        "label": "Catalogue"
+      },
+      "language": {
+        "description": "The language product names, descriptions and features are read in.",
+        "label": "Language"
+      },
+      "name": {
+        "label": "Connection name",
+        "placeholder": "Base - main catalogue"
+      },
+      "priceGroupId": {
+        "description": "The gross price of each product is read from this group.",
+        "label": "Price group"
+      },
+      "token": {
+        "description": "Stored securely on the server - never shown again after save.",
+        "label": "API token"
+      }
+    },
+    "firstSync": {
+      "body": "The first read of the catalogue runs in the background. Products appear in <link>Products</link> as they are read.",
+      "title": "Products are on their way"
+    },
+    "next": "Next",
+    "noCatalogue": {
+      "body": "Create a catalogue in Base, or use a token of the account that has one, then try again.",
+      "title": "This Base account has no catalogue"
+    },
+    "readError": "Base could not be read",
+    "reading": "Reading from Base...",
+    "scope": {
+      "body": "Products with their variants, descriptions, prices, VAT rates, categories, features and photos. OpenLinker does not read stock or orders from Base and changes nothing there.",
+      "title": "What is read"
+    },
+    "steps": {
+      "account": "Account",
+      "catalogue": "Catalogue and prices",
+      "review": "Review & connect"
+    },
+    "test": {
+      "error": "Unable to test the connection",
+      "failed": "Connection test failed",
+      "latency": "({ms} ms)",
+      "passed": "Connection test passed",
+      "test": "Test connection",
+      "testing": "Testing..."
+    }
+  },
+  "setupPage": {
+    "backToOmsSetup": "Back to OMS setup",
+    "chip": "Products only",
+    "description": "Give an API token, then choose the catalogue and the price group OpenLinker reads products from.",
+    "eyebrow": "Integrations",
+    "guidedSetup": "Guided setup",
+    "title": "Connect Base"
+  },
+  "setupRoute": {
+    "crumb": "Connect Base"
+  },
+  "structuredSection": {
+    "catalogueById": "Catalogue {id}",
+    "catalogueDescription": "To read another catalogue, add another connection. Products of a catalogue this connection stops reading would count as deleted.",
+    "catalogueMissing": "Base does not list this catalogue on the account of the saved token. Check that the token belongs to the right account.",
+    "defaultLanguage": "The catalogue's default language",
+    "loadFailed": "The lists could not be read from Base. You can still enter the price group id and the language code yourself.",
+    "loading": "Reading from Base...",
+    "notSet": "Not set",
+    "title": "Base catalogue",
+    "unlisted": "{value} (not in this catalogue)"
+  }
+}

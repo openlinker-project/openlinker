@@ -34,6 +34,8 @@
     "AUTOMATION_TRIGGER_ACTION_ILLEGAL": "Tej akcji nie można użyć z tym wyzwalaczem.",
     "AUTOMATION_TRIGGER_CONFIG_INVALID": "Ustawienia wyzwalacza są nieprawidłowe.",
     "AVAILABILITY_UNKNOWN": "Nie udało się odczytać dostępnego stanu magazynowego, więc niczego nie opublikowano.",
+    "BASE_CATALOGUES_UNAVAILABLE": "Nie udało się odczytać katalogów z Base. Spróbuj ponownie za chwilę.",
+    "BASE_TOKEN_REJECTED": "Base nie przyjął tego tokenu API. Skopiuj go ponownie z panelu Base i spróbuj jeszcze raz.",
     "BENCH_INVOICE_NOT_ISSUED": "Faktura dla tego zamówienia nie została jeszcze wystawiona.",
     "BENCH_INVOICE_NOT_PRINTABLE": "Ta faktura nie ma wersji do druku. Wyślij paczkę bez niej.",
     "BENCH_LABEL_NOT_READY": "Etykieta nadawcza dla tej paczki nie jest jeszcze gotowa.",

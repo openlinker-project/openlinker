@@ -1,0 +1,15 @@
+{
+  "credentialsPanel.cancel": 10,
+  "credentialsPanel.replace": 20,
+  "credentialsPanel.save": 20,
+  "plugin.setupCard.badge": 24,
+  "setupForm.create": 28,
+  "setupForm.creating": 18,
+  "setupForm.next": 10,
+  "setupForm.reading": 26,
+  "setupForm.steps.account": 24,
+  "setupForm.steps.catalogue": 28,
+  "setupForm.steps.review": 28,
+  "setupForm.test.test": 28,
+  "setupPage.chip": 25
+}

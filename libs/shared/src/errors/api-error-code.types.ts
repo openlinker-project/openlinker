@@ -672,6 +672,10 @@ export const ApiErrorCodeValues = [
   'WEBHOOK_SECRET_NOT_CALLER_SUPPLIED',
   /** No Allegro quantity command with this id on the connection. params: `commandId`, `connectionId`. */
   'ALLEGRO_COMMAND_NOT_FOUND',
+  /** Base does not accept the API token. */
+  'BASE_TOKEN_REJECTED',
+  /** The catalogues of a Base account could not be read; retry shortly. */
+  'BASE_CATALOGUES_UNAVAILABLE',
 
   // ── Webhooks (#3865) ──
   /** The request reached the webhook route without its raw body. */
