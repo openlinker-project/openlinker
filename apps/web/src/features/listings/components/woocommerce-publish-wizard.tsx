@@ -42,6 +42,7 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { captureDemoEvent } from '../../demo';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { isAiUiEnabled } from '../../../shared/config/ai-ui';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
@@ -367,7 +368,7 @@ export function WoocommercePublishWizard({
           items,
           status: values.status,
           ...(content ? { content } : {}),
-          ...(values.generateDescription
+          ...(values.generateDescription && isAiUiEnabled()
             ? { generateDescription: true, descriptionTone: values.descriptionTone }
             : {}),
         };
@@ -389,7 +390,7 @@ export function WoocommercePublishWizard({
           stock: stockValue,
           ...(price ? { price } : {}),
           ...(content ? { content } : {}),
-          ...(values.generateDescription
+          ...(values.generateDescription && isAiUiEnabled()
             ? { generateDescription: true, descriptionTone: values.descriptionTone }
             : {}),
         };
@@ -727,43 +728,46 @@ export function WoocommercePublishWizard({
         ) : null}
       </div>
 
-      <div className="form-field">
-        <span className="form-field__label">
-          {copy.description.label}{' '}
-          {mode === 'bulk' ? <span className="shop-publish-hint">{copy.appliesToAll}</span> : null}
-        </span>
-        <label className="shop-publish-ai-toggle">
-          <input
-            type="checkbox"
-            checked={generateDescription}
-            onChange={(e) =>
-              form.setValue('generateDescription', e.target.checked, { shouldDirty: true })
-            }
-          />
-          <span>{mode === 'bulk' ? copy.description.generateBulk : copy.description.generateSingle}</span>
-        </label>
-        <p className="form-field__description">
-          {mode === 'bulk'
-            ? copy.description.helpBulk
-            : copy.description.helpSingle}
-        </p>
-        {generateDescription ? (
-          <FormField label={copy.description.tone} name="descriptionTone">
-            <select
-              className="input"
-              value={form.watch('descriptionTone')}
-              onChange={(e) =>
-                form.setValue('descriptionTone', e.target.value as 'concise' | 'detailed', {
-                  shouldDirty: true,
-                })
-              }
-            >
-              <option value="concise">{copy.description.toneConcise}</option>
-              <option value="detailed">{copy.description.toneDetailed}</option>
-            </select>
-          </FormField>
-        ) : null}
-      </div>
+      {/* AI-only section, withheld until the assistant launches (#4549). */}
+      {isAiUiEnabled() ? (
+          <div className="form-field">
+            <span className="form-field__label">
+              {copy.description.label}{' '}
+              {mode === 'bulk' ? <span className="shop-publish-hint">{copy.appliesToAll}</span> : null}
+            </span>
+            <label className="shop-publish-ai-toggle">
+              <input
+                type="checkbox"
+                checked={generateDescription}
+                onChange={(e) =>
+                  form.setValue('generateDescription', e.target.checked, { shouldDirty: true })
+                }
+              />
+              <span>{mode === 'bulk' ? copy.description.generateBulk : copy.description.generateSingle}</span>
+            </label>
+            <p className="form-field__description">
+              {mode === 'bulk'
+                ? copy.description.helpBulk
+                : copy.description.helpSingle}
+            </p>
+            {generateDescription ? (
+              <FormField label={copy.description.tone} name="descriptionTone">
+                <select
+                  className="input"
+                  value={form.watch('descriptionTone')}
+                  onChange={(e) =>
+                    form.setValue('descriptionTone', e.target.value as 'concise' | 'detailed', {
+                      shouldDirty: true,
+                    })
+                  }
+                >
+                  <option value="concise">{copy.description.toneConcise}</option>
+                  <option value="detailed">{copy.description.toneDetailed}</option>
+                </select>
+              </FormField>
+            ) : null}
+          </div>
+      ) : null}
 
       {/*
         Per-row AI description override lives in the publish edit modal (#1830),
