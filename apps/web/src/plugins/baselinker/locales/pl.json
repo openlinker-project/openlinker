@@ -26,7 +26,8 @@
     "languageFormat": "Wpisz dwuliterowy kod języka, na przykład pl",
     "nameRequired": "Podaj nazwę połączenia",
     "priceGroupRequired": "Wybierz grupę cenową",
-    "tokenRequired": "Podaj token API"
+    "tokenRequired": "Podaj token API",
+    "variantAxesUnique": "Każda cecha musi mieć inną nazwę"
   },
   "setupForm": {
     "back": "Wstecz",
@@ -60,6 +61,15 @@
       "token": {
         "description": "Przechowywany bezpiecznie na serwerze - nie wyświetlamy go po zapisaniu.",
         "label": "Token API"
+      },
+      "variantAxes": {
+        "description": "Używane, gdy warianty nie mają w Base własnych parametrów. Wpisz po przecinku, co wymienia nazwa wariantu, w tej samej kolejności. Przy „Kolor, Rozmiar” wariant „Koszulka Fjord, czarna, M” dostaje kolor czarna i rozmiar M. Zostaw puste, aby reszta nazwy była jednym wyborem.",
+        "label": "Cechy w nazwie wariantu",
+        "placeholder": "Kolor, Rozmiar"
+      },
+      "variantSeparator": {
+        "description": "Znaki między częściami nazwy wariantu, razem ze spacjami.",
+        "label": "Separator w nazwie wariantu"
       }
     },
     "firstSync": {

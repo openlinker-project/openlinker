@@ -9,7 +9,8 @@
  *     no prices would otherwise send a whole catalogue to the shops for nothing.
  *   - A VARIANT asked for by its own id answers with its own photos and features
  *     when it has them, and with the main product's when it has none. Only what
- *     differs from the main product is the variant's own.
+ *     differs from the main product is the variant's own. What tells the variants
+ *     apart is decided for the whole product, see `baselinker-variant-axes.policy`.
  *   - A variant's own WEIGHT and SIZE read `0` even when the main product states
  *     them, so those fall back to the main product.
  *
@@ -22,7 +23,12 @@ import {
   nonBlank,
   parsePositiveBaselinkerNumber,
 } from '../../domain/policies/baselinker-wire.policy';
+import {
+  resolveBaselinkerVariantAttributes,
+  type BaselinkerNamedRow,
+} from '../../domain/policies/baselinker-variant-axes.policy';
 import type { BaselinkerMap, BaselinkerNumber, BaselinkerProduct } from '../../domain/types/baselinker-api.types';
+import type { BaselinkerResolvedConfig } from '../../domain/types/baselinker-config.types';
 
 /** Marks the one variant of a product that has none in Base (the PrestaShop / WooCommerce convention). */
 const SYNTHETIC_VARIANT_PREFIX = 'product:';
@@ -148,21 +154,36 @@ export function mapBaselinkerSimpleVariant(
   return toVariant(raw, productId, ctx, { attributes: null, images: null });
 }
 
-/**
- * One Base variant, read by its own id. `attributes` are the features the variant
- * states itself; a variant with none of its own gets `null`, and its name is not
- * taken apart here.
- */
+/** The attributes that tell the variants of one product apart, by variant id. */
+export function mapBaselinkerVariantAttributes(
+  parent: BaselinkerProduct,
+  rows: ReadonlyMap<string, BaselinkerProduct>,
+  language: string | null,
+  config: Pick<BaselinkerResolvedConfig, 'variantSeparator' | 'variantAxes'>,
+): Map<string, Record<string, string> | null> {
+  const named = (raw: BaselinkerProduct): BaselinkerNamedRow => ({
+    name: baselinkerProductName(raw, language),
+    features: readFeatures(raw, language),
+  });
+  return resolveBaselinkerVariantAttributes(
+    named(parent),
+    new Map([...rows].map(([id, raw]) => [id, named(raw)])),
+    {
+      separator: config.variantSeparator,
+      axes: config.variantAxes,
+      fallbackAxis: language === 'pl' ? 'Wariant' : 'Variant',
+    },
+  );
+}
+
+/** One Base variant, read by its own id. */
 export function mapBaselinkerVariant(
   raw: BaselinkerProduct,
   parent: BaselinkerProduct,
   productId: string,
   ctx: BaselinkerMapContext,
+  attributes: Record<string, string> | null,
 ): Omit<ProductVariant, 'id'> {
-  const parentFeatures = readFeatures(parent, ctx.language);
-  const own = [...readFeatures(raw, ctx.language)].filter(
-    ([name, value]) => parentFeatures.get(name) !== value,
-  );
   const images = readImages(raw);
   const parentImages = readImages(parent);
   const inherited =
@@ -173,7 +194,7 @@ export function mapBaselinkerVariant(
     productId,
     ctx,
     {
-      attributes: own.length > 0 ? Object.fromEntries(own) : null,
+      attributes,
       images: images.length > 0 && !inherited ? images : null,
     },
     parent,

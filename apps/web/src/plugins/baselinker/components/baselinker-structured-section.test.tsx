@@ -87,6 +87,33 @@ describe('BaselinkerStructuredSection', () => {
     expect(sync).toHaveBeenCalledWith('baselinkerLanguage', 'en');
   });
 
+  it('should edit the choices in variant names, and the separator only when there are any', async () => {
+    const { sync } = renderSection();
+
+    fireEvent.change(await screen.findByLabelText('Choices in the variant name'), {
+      target: { value: 'Colour' },
+    });
+
+    expect(sync).toHaveBeenCalledWith('baselinkerVariantAxes', 'Colour');
+    expect(screen.queryByLabelText('Separator in the variant name')).toBeNull();
+  });
+
+  it('should show the stored separator beside the stored choices', async () => {
+    const { sync } = renderSection({
+      config: {
+        inventoryId: 307,
+        priceGroupId: 106,
+        variantAxes: ['Colour', 'Size'],
+        variantSeparator: ' - ',
+      },
+    });
+
+    const separator = await screen.findByLabelText('Separator in the variant name');
+    expect(separator).toHaveValue(' - ');
+    fireEvent.change(separator, { target: { value: '/' } });
+    expect(sync).toHaveBeenCalledWith('baselinkerVariantSeparator', '/');
+  });
+
   it('should keep a price group Base no longer lists and name it as such', async () => {
     renderSection({ config: { inventoryId: 307, priceGroupId: 999, language: 'pl' } });
 

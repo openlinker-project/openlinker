@@ -1,8 +1,8 @@
 /**
  * Base Connection-Config Contribution
  *
- * The non-render half of the Base settings on the edit page: the price group and
- * the language. The catalogue id is not editable here, because changing it on a
+ * The non-render half of the Base settings on the edit page: the price group, the
+ * language and how variant names are read. The catalogue id is not editable here, because changing it on a
  * connection with products reports every one of them as deleted.
  *
  * An emptied language is written as `null`, not as a deleted key: the host submit
@@ -14,9 +14,12 @@ import { z } from 'zod';
 import type { ConnectionConfigContribution } from '../../shared/plugins';
 import { readOptionalConfigString } from '../../shared/plugins';
 import {
+  BASELINKER_DEFAULT_VARIANT_SEPARATOR,
   BASELINKER_ID_PATTERN,
   BASELINKER_LANGUAGE_PATTERN,
   baselinkerSchemaMessage,
+  readVariantAxes,
+  variantAxesSchema,
 } from './baselinker-setup.schema';
 
 declare module '../../shared/plugins/plugin.types' {
@@ -25,6 +28,10 @@ declare module '../../shared/plugins/plugin.types' {
     baselinkerPriceGroupId?: string;
     /** `config.language`, `''` for the catalogue's default language. */
     baselinkerLanguage?: string;
+    /** `config.variantAxes`, the list as `Colour, Size`. */
+    baselinkerVariantAxes?: string;
+    /** `config.variantSeparator`, spaces included. */
+    baselinkerVariantSeparator?: string;
   }
 }
 
@@ -49,6 +56,8 @@ const baselinkerSchemaShape: ConnectionConfigContribution['schemaShape'] = {
       baselinkerSchemaMessage('languageFormat')
     )
     .optional(),
+  baselinkerVariantAxes: variantAxesSchema.optional(),
+  baselinkerVariantSeparator: z.string().optional(),
 };
 
 function applyBaselinkerConfig(
@@ -67,6 +76,15 @@ function applyBaselinkerConfig(
     const code = language.trim().toLowerCase();
     next.language = BASELINKER_LANGUAGE_PATTERN.test(code) ? code : null;
   }
+  const variantAxes = readOptionalConfigString(patch, 'baselinkerVariantAxes');
+  if (variantAxes !== undefined) {
+    const names = readVariantAxes(variantAxes);
+    next.variantAxes = names.length > 0 ? names : null;
+  }
+  const variantSeparator = readOptionalConfigString(patch, 'baselinkerVariantSeparator');
+  if (variantSeparator !== undefined) {
+    next.variantSeparator = variantSeparator === '' ? null : variantSeparator;
+  }
   return next;
 }
 
@@ -75,6 +93,11 @@ export const baselinkerConnectionConfig: ConnectionConfigContribution = {
   readConfigToForm: (config) => ({
     baselinkerPriceGroupId: readBaselinkerId(config.priceGroupId),
     baselinkerLanguage: typeof config.language === 'string' ? config.language : '',
+    baselinkerVariantAxes: Array.isArray(config.variantAxes) ? config.variantAxes.join(', ') : '',
+    baselinkerVariantSeparator:
+      typeof config.variantSeparator === 'string'
+        ? config.variantSeparator
+        : BASELINKER_DEFAULT_VARIANT_SEPARATOR,
   }),
   applyToConfig: applyBaselinkerConfig,
 };

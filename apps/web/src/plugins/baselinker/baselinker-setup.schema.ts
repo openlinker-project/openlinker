@@ -1,8 +1,8 @@
 /**
  * Base setup schema
  *
- * Zod schema and form-to-API mapping of the guided Base wizard, plus the rule
- * for a Base id the edit form shares. Ids travel through the form as strings
+ * Zod schema and form-to-API mapping of the guided Base wizard, plus the rules
+ * for a Base id and the variant axes the edit form shares. Ids travel through the form as strings
  * (`<select>` values) and are saved as the numbers Base uses.
  *
  * @module plugins/baselinker
@@ -16,6 +16,8 @@ export const BASELINKER_ADAPTER_KEY = 'baselinker.api.v1';
 
 export const BASELINKER_ID_PATTERN = /^[1-9]\d*$/;
 export const BASELINKER_LANGUAGE_PATTERN = /^[a-z]{2}$/i;
+/** What the adapter splits variant names by when the connection does not say. */
+export const BASELINKER_DEFAULT_VARIANT_SEPARATOR = ',';
 
 type SchemaKey = keyof ReturnType<typeof getBaselinkerMessages>['schema'];
 
@@ -23,6 +25,19 @@ type SchemaKey = keyof ReturnType<typeof getBaselinkerMessages>['schema'];
 export function baselinkerSchemaMessage(key: SchemaKey): { error: () => string } {
   return { error: () => getBaselinkerMessages().schema[key] };
 }
+
+/** `Colour, Size` as the list that is saved. */
+export function readVariantAxes(text: string): string[] {
+  return text
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+}
+
+export const variantAxesSchema = z.string().refine((text) => {
+  const names = readVariantAxes(text).map((name) => name.toLowerCase());
+  return new Set(names).size === names.length;
+}, baselinkerSchemaMessage('variantAxesUnique'));
 
 export const baselinkerSetupSchema = z.object({
   name: z.string().trim().min(1, baselinkerSchemaMessage('nameRequired')),
@@ -34,6 +49,8 @@ export const baselinkerSetupSchema = z.object({
     .string()
     .regex(BASELINKER_ID_PATTERN, baselinkerSchemaMessage('priceGroupRequired')),
   language: z.string(),
+  variantAxes: variantAxesSchema,
+  variantSeparator: z.string(),
 });
 
 export type BaselinkerSetupFormValues = z.input<typeof baselinkerSetupSchema>;
@@ -45,11 +62,14 @@ export const BASELINKER_SETUP_DEFAULT_VALUES: BaselinkerSetupFormValues = {
   inventoryId: '',
   priceGroupId: '',
   language: '',
+  variantAxes: '',
+  variantSeparator: BASELINKER_DEFAULT_VARIANT_SEPARATOR,
 };
 
 export function toCreateConnectionInput(
   values: BaselinkerSetupFormSubmission
 ): CreateConnectionInput {
+  const variantAxes = readVariantAxes(values.variantAxes);
   return {
     name: values.name,
     platformType: BASELINKER_PLATFORM_TYPE,
@@ -59,6 +79,12 @@ export function toCreateConnectionInput(
       inventoryId: Number(values.inventoryId),
       priceGroupId: Number(values.priceGroupId),
       ...(values.language ? { language: values.language } : {}),
+      ...(variantAxes.length > 0
+        ? {
+            variantAxes,
+            variantSeparator: values.variantSeparator || BASELINKER_DEFAULT_VARIANT_SEPARATOR,
+          }
+        : {}),
     },
     enabledCapabilities: ['ProductMaster'],
   };
