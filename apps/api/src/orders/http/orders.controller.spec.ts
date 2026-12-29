@@ -2015,6 +2015,7 @@ describe('OrdersController', () => {
       releasedAt: null,
       releasedByUserId: null,
       releaseNote: null,
+      blocklistHits: [],
       createdAt: heldAt,
       updatedAt: heldAt,
     } as unknown as OrderHold;
