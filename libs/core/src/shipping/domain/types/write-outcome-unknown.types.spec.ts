@@ -6,7 +6,9 @@ describe('isWriteOutcomeUnknown', () => {
   it('should recognise an error that says so, however deep in the cause chain', () => {
     expect(isWriteOutcomeUnknown(unknownWrite)).toBe(true);
     expect(
-      isWriteOutcomeUnknown(new Error('outer', { cause: new Error('mid', { cause: unknownWrite }) }))
+      isWriteOutcomeUnknown(
+        new Error('outer', { cause: new Error('mid', { cause: unknownWrite }) })
+      )
     ).toBe(true);
   });
 

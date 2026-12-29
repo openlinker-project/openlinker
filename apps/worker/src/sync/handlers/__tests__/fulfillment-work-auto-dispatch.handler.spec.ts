@@ -17,6 +17,7 @@ import { SyncJobExecutionError } from '@openlinker/core/sync';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 import {
   AUTO_DISPATCH_OUTCOME_REASONS,
+  LabelPurchaseUnsettledException,
   OrderNotDispatchableHeldException,
   OrderNotDispatchablePaymentStatusException,
   ShippingProviderRejectionException,
@@ -315,6 +316,7 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
         },
       },
       parcel: { weightGrams: 400 },
+      unattended: true,
     });
   });
 
@@ -432,14 +434,63 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
     });
   });
 
-  it('should end a purchase with an unknown outcome as its own reason, not as a refusal', async () => {
-    shipmentDispatch.dispatch.mockRejectedValue(
-      Object.assign(new Error('socket hang up'), { writeOutcomeUnknown: true })
-    );
-
-    expect(await handler.execute(job(validPayload))).toEqual({
+  describe('a purchase with an unknown outcome', () => {
+    const terminal = {
       outcome: 'business_failure',
       outcomeReason: 'auto_dispatch_outcome_unknown',
+    };
+    const ambiguous = (): Error =>
+      Object.assign(new Error('socket hang up'), { writeOutcomeUnknown: true });
+    const routeTo = (carrier: Record<string, unknown>): void => {
+      routing.resolve.mockResolvedValue({
+        processorKind: 'ol_managed_carrier',
+        processorConnectionId: 'carrier-1',
+        source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(carrier);
+    };
+
+    it('should end as its own reason when the carrier has no reference lookup', async () => {
+      routeTo({});
+      shipmentDispatch.dispatch.mockRejectedValue(ambiguous());
+
+      expect(await handler.execute(job(validPayload))).toEqual(terminal);
+    });
+
+    it('should retry when the carrier can be asked for the label', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(ambiguous());
+
+      const error: unknown = await handler.execute(job(validPayload)).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(SyncJobExecutionError);
+      // With the ambiguous write as its cause the carrier's classifier would kill the job.
+      expect((error as SyncJobExecutionError).cause).toBeUndefined();
+    });
+
+    it('should end when the carrier was asked and did not confirm a label', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(
+        new LabelPurchaseUnsettledException('ol_order_1', 's1', false)
+      );
+
+      expect(await handler.execute(job(validPayload))).toEqual(terminal);
+    });
+
+    it('should ask again when the lookup failed, and stop on the last attempt', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(
+        new LabelPurchaseUnsettledException('ol_order_1', 's1', true, new Error('503'))
+      );
+
+      await expect(handler.execute(job(validPayload))).rejects.toBeInstanceOf(
+        SyncJobExecutionError
+      );
+      expect(await handler.execute({ ...job(validPayload), attempts: 9 } as SyncJob)).toEqual(
+        terminal
+      );
     });
   });
 

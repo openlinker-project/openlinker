@@ -15,6 +15,13 @@ export interface WriteOutcomeUnknown {
   readonly writeOutcomeUnknown: true;
 }
 
+/**
+ * `Shipment.providerCode` of a purchase whose outcome is unknown. Persisted, so a
+ * later attempt can tell "the label may exist" from a refusal. It has no code
+ * family on purpose: `deriveRetryabilityClass` reads it as `unknown`.
+ */
+export const WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE = 'outcome-unknown';
+
 const MAX_CAUSE_DEPTH = 5;
 
 /** Does the error, or anything in its `cause` chain, say the write may have been applied? */
