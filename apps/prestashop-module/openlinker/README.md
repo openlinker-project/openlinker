@@ -35,6 +35,8 @@ After installation, the OpenLinker module is accessible in two ways:
 
 ## Installation
 
+The module needs PrestaShop 1.7.6 or later and PHP 7.2 or later. The [setup guide](../../../libs/integrations/prestashop/docs/setup-guide.md#prestashop-before-80) lists what works differently before PrestaShop 8.0.
+
 ### Development (Bind-Mount)
 
 1. **Add to docker-compose.yml**:
@@ -163,7 +165,7 @@ shop answering "no such product" is what pauses the listings, so a rolled-back
 delete costs one redundant re-sync and nothing more.
 
 ### `order.created`
-Triggered when a new order is validated/created.
+Triggered when a new order is validated/created. PrestaShop 8.0 and later reports it from `actionValidateOrderAfter`. Earlier versions do not have that hook, so the module uses `actionValidateOrder` there. Each order gives one event on every version.
 
 ### `order.status_changed`
 Triggered when order status changes.
@@ -390,7 +392,7 @@ classes: run `composer dump-autoload` and run it again. The module runtime does
 not use Composer at all - it loads its classes with explicit `require_once`
 calls - so this only ever affects the test run.
 
-The module **runtime** targets PHP `>=7.4` (PrestaShop 1.7 baseline). The **dev/test** toolchain (PHPUnit 10) requires PHP `>=8.1`. CI uses 8.1 to run tests; production deploys are unaffected. Contributors on PHP 7.4 can edit module classes but cannot run `composer install` for the dev dependencies — install PHP 8.1+ locally to run the unit suite.
+The module **runtime** targets PHP `>=7.2`, the newest PHP that PrestaShop 1.7.6 supports. CI checks the syntax of the module files on PHP 7.2. The **dev/test** toolchain (PHPUnit 10) requires PHP `>=8.1`. CI uses 8.1 to run tests; production deploys are unaffected. Contributors on PHP 7.x can edit module classes but cannot run `composer install` for the dev dependencies — install PHP 8.1+ locally to run the unit suite.
 
 ### Scope and non-goals
 
