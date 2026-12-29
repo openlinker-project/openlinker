@@ -79,8 +79,9 @@ class OpenLinker extends CarrierModule
     const FAST_PATH_BATCH_LIMIT = 5;
 
     // First PrestaShop version that fires actionValidateOrderAfter. Every
-    // earlier version fires only actionValidateOrder.
-    const VALIDATE_ORDER_AFTER_SINCE = '8.0.0';
+    // earlier version fires only actionValidateOrder. '8.0' rather than '8.0.0'
+    // so an 8.0.0 pre-release (8.0.0-beta.1) also counts as 8.0.
+    const VALIDATE_ORDER_AFTER_SINCE = '8.0';
 
     // Dynamic shipping carrier — display name shown in PS admin carrier list.
     const DYNAMIC_CARRIER_NAME = 'OpenLinker Dynamic';

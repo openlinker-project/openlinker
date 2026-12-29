@@ -117,7 +117,7 @@ class ModuleHookRegistrationTest extends TestCase
         self::assertNotFalse($guard);
         self::assertNotFalse($report);
         self::assertLessThan($report, $guard, 'the version guard must run before the event is reported');
-        self::assertStringContainsString("const VALIDATE_ORDER_AFTER_SINCE = '8.0.0';", self::$source);
+        self::assertStringContainsString("const VALIDATE_ORDER_AFTER_SINCE = '8.0';", self::$source);
     }
 
     public function testModuleInstallsFromPrestaShop176(): void
