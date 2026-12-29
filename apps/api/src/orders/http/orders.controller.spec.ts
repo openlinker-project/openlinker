@@ -164,6 +164,7 @@ describe('OrdersController', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findInternalIdsByOrderNumber: jest.fn(),
+      findActivityByConnection: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
       findSalesDocumentOrderCheckPage: jest.fn(),
@@ -239,6 +240,10 @@ describe('OrdersController', () => {
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
       findHeldByReasonCode: jest.fn(),
+      findAwaitingShop: jest.fn(),
+      listConnectionsAwaitingShop: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       claimPaymentWriteback: jest.fn().mockResolvedValue(true),
       recordPaymentWriteback: jest.fn().mockResolvedValue(undefined),
       markPaymentWritebackHandled: jest.fn().mockResolvedValue(0),
@@ -284,6 +289,7 @@ describe('OrdersController', () => {
 
     const mockFulfillmentRouting: jest.Mocked<IFulfillmentRoutingService> = {
       getRules: jest.fn(),
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
@@ -1035,7 +1041,11 @@ describe('OrdersController', () => {
       const result = await controller.listOrders({ limit: 20, offset: 0 });
 
       expect(fulfillmentRouting.resolveBatch).toHaveBeenCalledWith([
-        { sourceConnectionId: 'conn-source-001', sourceDeliveryMethodId: 'courier-standard' },
+        {
+          sourceConnectionId: 'conn-source-001',
+          sourceDeliveryMethodId: 'courier-standard',
+          deliveryKind: 'courier',
+        },
       ]);
       expect(result.items[0].deliveryResolution).toEqual({
         source: 'rule',
@@ -1858,6 +1868,7 @@ describe('OrdersController', () => {
       expect(fulfillmentRouting.resolve).toHaveBeenCalledWith({
         sourceConnectionId: 'conn-source-001',
         sourceDeliveryMethodId: 'courier-standard',
+        deliveryKind: 'courier',
       });
       expect(result.deliveryResolution).toEqual({
         source: 'default',

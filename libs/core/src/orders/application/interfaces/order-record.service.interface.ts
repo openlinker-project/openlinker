@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/application/interfaces
  */
 import type { DisplayStatusKind } from '../../domain/types/display-status.types';
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -187,6 +188,12 @@ export interface IOrderRecordService {
    * figure, so no administrative-bucket exclusion applies.
    */
   getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
+
+  /** Orders placed today and the time of the last one, per account. One read for all of them. */
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>>;
 
   /**
    * Native payment identifiers a connection's orders carried since `since`
@@ -429,6 +436,16 @@ export interface IOrderRecordService {
     internalOrderId: string,
     block: DestinationRoutingBlock | null
   ): Promise<void>;
+
+  /**
+   * Record that the account's own choice of shop decided where this order goes
+   * (ADR-093), and drop the entries of other shops that never got it. An entry
+   * of a shop that has the order stays.
+   */
+  markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void>;
+
+  /** Whether {@link markSentToChosenShop} ever ran for the order. */
+  wasSentToChosenShop(internalOrderId: string): Promise<boolean>;
 
   /**
    * #3485 — one keyset page of order ids held with one of `reasons`, for

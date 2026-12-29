@@ -129,6 +129,8 @@ describe('FulfillmentStatusSyncService', () => {
 
     orderRecords = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       updateSyncStatus: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       getOrderRecord: jest.fn(),
@@ -152,6 +154,7 @@ describe('FulfillmentStatusSyncService', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),
@@ -187,6 +190,7 @@ describe('FulfillmentStatusSyncService', () => {
       }),
       // The other IFulfillmentRoutingService methods aren't called by the
       // sync service; stub them so the Mocked<…> shape is satisfied.
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       listRules: jest.fn(),

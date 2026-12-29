@@ -295,6 +295,7 @@ function buildQuery(
   options?: { withTotal?: false },
 ): string {
   const params = new URLSearchParams();
+  if (filters?.firmId) params.set('firmId', filters.firmId);
   if (filters?.sourceConnectionId) params.set('sourceConnectionId', filters.sourceConnectionId);
   if (filters?.syncStatus) params.set('syncStatus', filters.syncStatus);
   if (filters?.customerId) params.set('customerId', filters.customerId);
@@ -403,6 +404,7 @@ function buildQuery(
 
 function buildSummaryQuery(filters?: OrderHealthSummaryFilters): string {
   const params = new URLSearchParams();
+  if (filters?.firmId) params.set('firmId', filters.firmId);
   if (filters?.sourceConnectionId) params.set('sourceConnectionId', filters.sourceConnectionId);
   if (filters?.customerId) params.set('customerId', filters.customerId);
   if (filters?.createdFrom) params.set('createdFrom', filters.createdFrom);

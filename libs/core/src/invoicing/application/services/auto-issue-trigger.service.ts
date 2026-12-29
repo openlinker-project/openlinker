@@ -123,6 +123,13 @@
  * @module libs/core/src/invoicing/application/services
  * @implements {IAutoIssueTriggerService}
  */
+import {
+  FIRM_SCOPE_SERVICE_TOKEN,
+  IFirmScopeService,
+  type FirmScope,
+} from '@openlinker/core/firms';
+import { withAccountIssuers } from '../../domain/account-issuers';
+import { keepDocumentWithinFirm } from '../../domain/keep-document-within-firm';
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
@@ -404,6 +411,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // `docs/architecture-overview.md`'s dependency map: `FiscalizationModule`
     // imports `InvoicingModule`, never the reverse).
     private readonly moduleRef: ModuleRef,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   /**
@@ -543,13 +552,17 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // connections. #2156: a candidate needs EITHER capability, not just
     // Invoicing — a connection with only `Fiscalization` enabled must be
     // discoverable too, or a fiscal-receipt candidate could never exist.
-    const connections = (
+    const issuers = (
       await this.connectionPort.list({ status: 'active' })
     ).filter(
       (connection) =>
         connection.enabledCapabilities.includes(INVOICING_CAPABILITY) ||
         connection.enabledCapabilities.includes(FISCALIZATION_CAPABILITY),
     );
+
+    // ADR-093: only an issuer of the order's own firm.
+    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const connections = issuers.filter((connection) => scope.allows(connection));
 
     if (connections.length === 0) {
       // Usually NOT a block: no connection can issue a sales document at all,
@@ -564,7 +577,13 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // rule count rather than by order volume). Accepted because the rules are the only place
       // that can say this order should still get a document, and skipping the
       // read would bring back the silent decline ADR-041 §54 forbids.
-      return this.reportWhenNothingCanIssue(order, sourceConnectionId, sourceEventId);
+      return this.reportWhenNothingCanIssue(
+        order,
+        sourceConnectionId,
+        sourceEventId,
+        scope,
+        issuers,
+      );
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc
@@ -594,7 +613,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
 
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
-    const decision = await this.resolveSalesDocumentDecision(order, sourceConnectionId, candidates);
+    const routed = await this.resolveSalesDocumentDecision(order, sourceConnectionId, scope, candidates);
+    const decision = routed && this.withinFirm(routed, scope, issuers);
     if (decision === null) {
       // Connections that CAN issue exist - the zero-connections arm above
       // already returned - but not one of them declares
@@ -673,10 +693,11 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private async resolveSalesDocumentDecision(
     order: Order,
     sourceConnectionId: string,
+    scope: FirmScope,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
     const ruleDecision = await this.salesDocumentRules.resolveRouting(
-      toSalesDocumentOrderFacts(order, sourceConnectionId),
+      withAccountIssuers(toSalesDocumentOrderFacts(order, sourceConnectionId), scope),
     );
 
     // The precedence itself lives in `sales-documents` (#2516) because the
@@ -851,9 +872,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private async reportWhenNothingCanIssue(
     order: Order,
     sourceConnectionId: string,
-    sourceEventId?: string,
+    sourceEventId: string | undefined,
+    scope: FirmScope,
+    issuers: readonly Connection[],
   ): Promise<SalesDocumentBlockOutcome> {
-    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
+    const orderFacts = withAccountIssuers(
+      toSalesDocumentOrderFacts(order, sourceConnectionId),
+      scope,
+    );
 
     let ruleDecision: SalesDocumentDecision;
     try {
@@ -872,7 +898,22 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     if (ruleDecision.kind !== 'route') {
       return { kind: 'none' };
     }
-    return this.reportRoutedConnectionUnavailable(ruleDecision, order, sourceEventId);
+    const decision = this.withinFirm(ruleDecision, scope, issuers);
+    return decision.kind === 'unresolved'
+      ? this.reportUnresolved(decision.reason, [], order, sourceEventId)
+      : this.reportRoutedConnectionUnavailable(ruleDecision, order, sourceEventId);
+  }
+
+  private withinFirm(
+    decision: SalesDocumentDecision,
+    scope: FirmScope,
+    issuers: readonly Connection[],
+  ): SalesDocumentDecision {
+    const issuer =
+      decision.kind === 'route'
+        ? issuers.find((connection) => connection.id === decision.connectionId)
+        : undefined;
+    return keepDocumentWithinFirm(decision, scope, issuer);
   }
 
   /**

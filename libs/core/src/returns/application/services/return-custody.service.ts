@@ -42,6 +42,7 @@
  * @module libs/core/src/returns/application/services
  * @implements {IReturnCustodyService}
  */
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
@@ -147,6 +148,8 @@ export class ReturnCustodyService implements IReturnCustodyService {
     private readonly inventory: IInventoryQueryService,
     @Inject(INVENTORY_SERVICE_TOKEN)
     private readonly inventoryService: IInventoryService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
     // #3554: fires T6 `return.received`. Required by the container (no
     // `@Optional()`); optional in the type only so a hand-built spec needs none.
     @Inject(AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN)
@@ -693,11 +696,15 @@ export class ReturnCustodyService implements IReturnCustodyService {
       metadata: { restocksOnSourceReturn?: boolean };
     }>;
 
+    const { record } = await this.requireLineWithRecord(lineId);
     try {
-      candidates = await this.integrations.listCapabilityAdapters<InventoryMasterPort>({
-        capability: 'InventoryMaster',
-        lazy: true,
-      });
+      candidates = await this.keepWithinFirm(
+        record.sourceConnectionId,
+        await this.integrations.listCapabilityAdapters<InventoryMasterPort>({
+          capability: 'InventoryMaster',
+          lazy: true,
+        })
+      );
     } catch (error) {
       this.logger.error(
         `Could not resolve an InventoryMaster connection for the restock-target read: ${
@@ -1656,9 +1663,22 @@ export class ReturnCustodyService implements IReturnCustodyService {
       adapter: InventoryMasterPort;
     }>;
     try {
-      entries = await this.integrations.listCapabilityAdapters<InventoryMasterPort>({
-        capability: 'InventoryMaster',
-      });
+      const { record } = await this.requireLineWithRecord(line.id);
+      const reachable = await this.keepWithinFirm(
+        record.sourceConnectionId,
+        await this.integrations.listCapabilityAdapters<InventoryMasterPort>({
+          capability: 'InventoryMaster',
+          lazy: true,
+        })
+      );
+      // Reading `adapter` builds it, so a broken shop of another firm is never touched.
+      entries = await Promise.all(
+        reachable.map(async ({ connectionId, connection, adapter }) => ({
+          connectionId,
+          connection,
+          adapter: await Promise.resolve(adapter),
+        }))
+      );
     } catch (error) {
       this.logger.error(
         `Could not resolve an InventoryMaster connection for a return restock: ${
@@ -1764,6 +1784,15 @@ export class ReturnCustodyService implements IReturnCustodyService {
       throw new ReturnLineNotFoundError(lineId);
     }
     return found.line;
+  }
+
+  /** Stock of a return goes back to a shop of the firm that sold it (ADR-093). */
+  private async keepWithinFirm<T extends { connection: Connection }>(
+    sourceConnectionId: string,
+    entries: readonly T[]
+  ): Promise<T[]> {
+    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    return entries.filter(({ connection }) => scope.allows(connection));
   }
 
   private async requireLineWithRecord(

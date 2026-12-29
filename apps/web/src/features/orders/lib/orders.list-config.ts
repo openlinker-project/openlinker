@@ -173,6 +173,7 @@ const ORDER_VIEW_FILTERS: ListRegistry<OrderRecord>['filters'] = [
   { key: 'health', parse: (raw) => (OrderHealthValues as readonly string[]).includes(raw) },
   { key: 'orderStatus', parse: (raw) => (DISPLAY_STATUS_KIND_VALUES as readonly string[]).includes(raw) },
   { key: 'phase', parse: (raw) => isOrderLifecyclePhase(raw) },
+  { key: 'firmId' },
   { key: 'sourceConnectionId' },
   { key: 'createdFrom', parse: (raw) => DAY.test(raw) },
   { key: 'createdTo', parse: (raw) => DAY.test(raw) },

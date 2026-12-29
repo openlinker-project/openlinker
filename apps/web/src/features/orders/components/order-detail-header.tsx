@@ -16,6 +16,7 @@ import type { ReactElement, ReactNode } from 'react';
 import {
   ClassifyPaymentPopover,
   ConnectionEntityLabel,
+  useFirmTag,
   usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -30,6 +31,7 @@ import { paymentMethodChipLabel } from '../lib/payment-method';
 import { OrderRefundStateBadge } from './order-refund-state-badge';
 import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.schema';
 import { DisplayStatusBadge } from '../../shipments';
+import { OrderConnectionChip } from './order-connection-chip';
 import { OrderEditedBadge } from './order-edited-badge';
 
 interface OrderDetailHeaderProps {
@@ -80,6 +82,7 @@ export function OrderDetailHeader({
   const copy = useMessages('orders').orderDetailHeader;
   const paymentLabels: Record<PaymentStatus, string> = copy.payment;
   const format = useFormat();
+  const firm = useFirmTag(order.sourceConnectionId);
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
   const paymentKindsCopy = useMessages('connections').paymentKinds;
   const paymentWrite = useWriteAccess('connections:write', useDemoMode());
@@ -141,7 +144,9 @@ export function OrderDetailHeader({
           }, { number: formatOrderNumber(rawNumber) })}
         </h1>
         <span className="order-header__channel">
-          {channelName ? (
+          {firm ? (
+            <OrderConnectionChip connectionId={order.sourceConnectionId} />
+          ) : channelName ? (
             <>
               <span className="order-header__avatar" aria-hidden="true">
                 {channelName.trim().charAt(0).toUpperCase()}

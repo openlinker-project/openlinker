@@ -73,6 +73,11 @@
     "setupCard": {
       "description": "Połącz konto sprzedawcy Allegro. Autoryzacja odbywa się przez OAuth 2.0 - bez ręcznego wklejania tokenu."
     },
-    "shippingNoticeEffect": "Status „Wysłane” i numer przesyłki"
+    "shippingNoticeEffect": "Status „Wysłane” i numer przesyłki",
+    "tile": {
+      "labels": "Etykiety z usługi „Wysyłam z Allegro”, tylko do zamówień z Allegro.",
+      "offers": "Wystawiasz oferty, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy zamówienia i zwroty."
+    }
   }
 }

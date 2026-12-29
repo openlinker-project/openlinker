@@ -27,6 +27,7 @@ const VIP: OrderTag = {
 };
 
 const ctx: OrderFilterChipContext = {
+  firmName: (id: string) => (id === 'firm_a' ? 'Sklep Ani' : undefined),
   connectionName: (id) => (id === 'conn-1' ? 'Allegro – Sklep główny' : undefined),
   tagById: (id) => (id === VIP.id ? VIP : undefined),
   formatDay: (ymd) => ymd,
@@ -71,6 +72,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'routing',
         'search',
         'slaState',
+        'firmId',
         'sourceConnectionId',
         'tag',
         'taxRate',
@@ -97,6 +99,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       health: 'health=synced',
       orderStatus: 'orderStatus=bad',
       phase: 'phase=ready',
+      firmId: 'firmId=firm_a',
       sourceConnectionId: 'sourceConnectionId=conn-1',
       createdFrom: 'createdFrom=2026-09-01',
       createdTo: 'createdTo=2026-09-25',
@@ -269,5 +272,13 @@ describe('isToFulfilPresetActive', () => {
     expect(isToFulfilPresetActive(parse('paymentStatus=paid&packed=false&cancelled=false'))).toBe(false);
     expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false'))).toBe(false);
     expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=true&cancelled=false'))).toBe(false);
+  });
+});
+
+describe('the firm filter (#4667)', () => {
+  it('should travel from the address to the request and show the name of the firm', () => {
+    const state = parseOrderListFilterState(new URLSearchParams('firmId=firm_a'));
+    expect(toOrderQueryFilters(state, { dueBefore: undefined, search: '' }).firmId).toBe('firm_a');
+    expect(buildOrderFilterChips(state, ctx).map((chip) => chip.valueText)).toEqual(['Sklep Ani']);
   });
 });

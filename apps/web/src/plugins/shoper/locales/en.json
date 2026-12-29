@@ -5,6 +5,10 @@
     "setupCard": {
       "badge": "API token",
       "description": "Connect your Shoper shop with its API token."
+    },
+    "tile": {
+      "orders": "We fetch orders from the shop once you turn it on.",
+      "products": "We fetch products and stock. We will enter Allegro and Erli orders in the shop once you turn it on."
     }
   },
   "shoperConnectionActions": {

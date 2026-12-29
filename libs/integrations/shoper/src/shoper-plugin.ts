@@ -103,6 +103,7 @@ export const shoperAdapterManifest: AdapterMetadata = {
   defaultEnabledCapabilities: ['ProductMaster', 'InventoryMaster'],
   // Order sync start (#4265): the adapter can seed at the head, at a date, and import a range.
   orderSyncStartModes: ['now', 'from', 'all'],
+  carrierChoice: true,
   orderWindowImport: true,
   defaultRateLimit: SHOPER_DEFAULT_RATE_LIMIT,
   // Shoper's limit is per shop, so connections to one shop share one bucket.
