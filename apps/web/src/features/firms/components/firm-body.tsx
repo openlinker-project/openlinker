@@ -30,13 +30,14 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
   const [replay, setReplay] = useState(0);
   return (
     <div className="f-body">
-      <div className="c-row f-tools">
-        {page.canWrite && !page.firm.draft && (
-          <>
-            <FirmColor key={`${page.firm.id}-color`} />
-            <RenameFirm key={page.firm.id} />
-          </>
-        )}
+      {page.canWrite && !page.firm.draft && (
+        <div className="c-row f-tools">
+          <FirmColor key={`${page.firm.id}-color`} />
+          <RenameFirm key={page.firm.id} />
+        </div>
+      )}
+      <Guide onReplay={() => setReplay((n) => n + 1)} />
+      <div className="c-row f-view">
         <SegmentedControl
           aria-label={copy.page.view}
           value={page.view}
@@ -52,7 +53,6 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
           </Button>
         )}
       </div>
-      <Guide onReplay={() => setReplay((n) => n + 1)} />
       <Lock>
         {page.view === 'map' ? (
           <WayMap

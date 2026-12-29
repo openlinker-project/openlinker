@@ -28,7 +28,7 @@ import {
   type Route,
   type Trouble,
 } from '../lib/firm-view';
-import { cx, OpenLinkerSign, PlatformMark } from './bits';
+import { cx, PlatformMark } from './bits';
 import { askOf, Choose } from './choose';
 import { useFirmsPage } from './firms-page-context';
 
@@ -77,6 +77,7 @@ function From({
       : interpolate(login ? copy.list.login : copy.list.key, { platform });
     return (
       <div className="r-from">
+        <PlatformMark platformType={a.platformType} big />
         <button
           type="button"
           className="r-name"
@@ -84,7 +85,6 @@ function From({
           onClick={() => page.showDetails(a.id)}
         >
           <b>{a.name}</b>
-          <PlatformMark platformType={a.platformType} />
         </button>
         {trouble ? (
           <small className="is-bad">{broken}</small>
@@ -115,8 +115,8 @@ function From({
           data-a={a.id}
           onClick={() => page.showDetails(a.id)}
         >
-          <b>{a.name}</b>
           <PlatformMark platformType={a.platformType} />
+          <b>{a.name}</b>
           {attention(a.id)}
           <small>
             {a.lastOrderAt === null
@@ -171,8 +171,8 @@ function AnswerCell({ route, cell, asks, repairs }: AnswerCellProps): ReactEleme
       ) : (
         by.map((a) => (
           <span key={a.id} className={cx(isBroken(a) && 'is-bad')}>
-            {a.name}
             <PlatformMark platformType={a.platformType} />
+            {a.name}
           </span>
         ))
       )}
@@ -271,8 +271,8 @@ function AskRow({ none, lead }: { none: boolean; lead: Place | undefined }): Rea
           <span className="r-cell__b is-still">
             {here.map((a) => (
               <span key={a.id}>
-                {a.name}
                 <PlatformMark platformType={a.platformType} />
+                {a.name}
               </span>
             ))}
             <small>{copy.list.waitsFirst}</small>
@@ -300,7 +300,6 @@ function AskRow({ none, lead }: { none: boolean; lead: Place | undefined }): Rea
   return (
     <div className={cx('r-row r-row--ask', !none && 'is-more')}>
       {box('sales', 'r-from')}
-      <i className="r-in" />
       {none && CELLS.map((cell) => <Fragment key={cell}>{box(cell, 'r-cell')}</Fragment>)}
     </div>
   );
@@ -352,14 +351,8 @@ export function WayList(): ReactElement {
     <>
       {(matches === null || !none) && (
         <section className="r-way" aria-label={copy.list.label}>
-          <div className="r-bar" aria-hidden="true">
-            <span>
-              <OpenLinkerSign />
-            </span>
-          </div>
           <div className="r-row r-head">
             <span>{copy.places.sales.title}</span>
-            <i />
             {CELLS.map((cell) => (
               <span key={cell}>{copy.places[cell].title}</span>
             ))}
@@ -374,7 +367,6 @@ export function WayList(): ReactElement {
               )}
             >
               <From route={route} attention={badges} />
-              <i className="r-in" />
               {CELLS.map((cell) => (
                 <AnswerCell
                   key={cell}
@@ -409,6 +401,7 @@ export function WayList(): ReactElement {
               disabled={!page.canWrite}
               onClick={() => page.connect(items[0])}
             >
+              <PlatformMark platformType={platformType} />
               <b>
                 {items.length > 1
                   ? interpolate(copy.map.pileTitle, {
@@ -417,7 +410,6 @@ export function WayList(): ReactElement {
                     })
                   : itemName(firm, items[0], page.platforms)}
               </b>
-              <PlatformMark platformType={platformType} />
             </button>
           ))}
         </p>
@@ -433,8 +425,8 @@ export function WayList(): ReactElement {
               data-a={a.id}
               onClick={() => page.showDetails(a.id)}
             >
-              <b className={cx(isBroken(a) && 'is-bad')}>{a.name}</b>
               <PlatformMark platformType={a.platformType} />
+              <b className={cx(isBroken(a) && 'is-bad')}>{a.name}</b>
               {a.live === 'off' && <small>{copy.choose.off}</small>}
               {badges(a.id)}
             </button>

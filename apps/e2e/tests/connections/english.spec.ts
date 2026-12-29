@@ -89,7 +89,7 @@ const STATES: Readonly<Record<string, State>> = {
     install: 'sklep',
     act: async (page) => {
       await map(page).getByRole('button').filter({ hasText: 'moj_sklep' }).click();
-      await expect(page.getByRole('button', { name: 'Show again', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Details', exact: true })).toBeVisible();
     },
   },
   'the panel of an account': {

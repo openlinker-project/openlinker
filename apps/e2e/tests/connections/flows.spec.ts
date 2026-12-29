@@ -77,7 +77,7 @@ for (const view of VIEWS) {
       }
       await firms.button('Sprawdź połączenia').click();
       await firms.button('Pokaż drogę zamówienia').click();
-      await expect(page.getByRole('button', { name: 'Pokaż jeszcze raz' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Szczegóły', exact: true })).toBeVisible();
       firms.expectNeverLeft();
     });
 

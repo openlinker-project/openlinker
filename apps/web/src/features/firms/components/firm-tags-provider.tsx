@@ -19,8 +19,7 @@ import { useFirmsQuery } from '../hooks/use-firms-query';
 
 export function FirmTagsProvider({ children }: { children: ReactNode }): ReactElement {
   const { myFirm } = useMessages('firms').page;
-  const known = useFirmsQuery().data;
-  const firms = known !== undefined && known.length > 1 ? known : undefined;
+  const firms = useFirmsQuery().data;
   const connections = useConnectionsQuery(undefined, { enabled: firms !== undefined }).data;
   const tags = useMemo(() => {
     const byFirm = new Map(

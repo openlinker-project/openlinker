@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAuthenticatedSessionAdapter,
@@ -41,16 +41,11 @@ function open(firms: ReturnType<typeof firm>[]): {
 describe('FirmTagsProvider', () => {
   afterEach(cleanup);
 
-  it('should leave the chip as it was when there is one firm', async () => {
-    const { listFirms, onNavigate } = open([firm('f1', 'Shop Ltd')]);
-    await waitFor(() => expect(listFirms).toHaveBeenCalled());
-    const link = await screen.findByRole('link', { name: 'Erli Demo, Erli' });
-    expect(link).not.toHaveClass('connection-chip--firm');
-    expect(link.querySelector('.connection-chip__tab')).toBeNull();
-    // On a phone the first tap follows the link.
-    fireEvent.pointerDown(link, { pointerType: 'touch' });
-    fireEvent.click(link);
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+  it('should name the firm on the chip also when there is only one', async () => {
+    open([firm('f1', 'Shop Ltd')]);
+    const link = await screen.findByRole('link', { name: 'Shop Ltd, Erli Demo, Erli' });
+    expect(link).toHaveClass('connection-chip--firm');
+    expect(link.querySelector('.connection-chip__tab')).toHaveTextContent('Shop Ltd');
   });
 
   it('should name the firm on the chip when there are more', async () => {
