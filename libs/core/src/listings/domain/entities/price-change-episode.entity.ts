@@ -28,6 +28,14 @@ import type {
   PriceChangeResolution,
 } from '../types/price-change-episode.types';
 
+/**
+ * How long a claim reads as "being published". Longer than the publish job's
+ * whole retry ladder (about two days), so a claim older than this belongs to a
+ * job that died, and the row must become decidable again instead of reading
+ * "publishing" for ever (#3152).
+ */
+export const PRICE_PUBLISH_CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000;
+
 export class PriceChangeEpisode {
   constructor(
     public readonly id: string,
@@ -78,6 +86,15 @@ export class PriceChangeEpisode {
 
   isBlocked(): boolean {
     return this.blockReason !== null;
+  }
+
+  /** An accepted price is on its way to the destination, so the decision is already made. */
+  isPublishing(now: Date = new Date()): boolean {
+    return (
+      this.isOpen() &&
+      this.claimedAt !== null &&
+      now.getTime() - this.claimedAt.getTime() < PRICE_PUBLISH_CLAIM_WINDOW_MS
+    );
   }
 
   /**

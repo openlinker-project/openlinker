@@ -57,12 +57,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, QueryFailedError, Repository, type SelectQueryBuilder } from 'typeorm';
 import { PriceChangeEpisodeOrmEntity } from '../entities/price-change-episode.orm-entity';
-import { PriceChangeEpisode } from '../../../domain/entities/price-change-episode.entity';
+import {
+  PRICE_PUBLISH_CLAIM_WINDOW_MS,
+  PriceChangeEpisode,
+} from '../../../domain/entities/price-change-episode.entity';
 import { PriceChangeEpisodePersistenceError } from '../../../domain/exceptions/price-change-episode-persistence.error';
 import { PriceChangeEpisodeSupersededError } from '../../../domain/exceptions/price-change-episode-superseded.error';
 import type { PriceChangeEpisodeRepositoryPort } from '../../../domain/ports/price-change-episode-repository.port';
 import { isPriceChangeCause } from '../../../domain/types/price-change-episode.types';
 import type {
+  PriceChangeBlockReason,
   PriceChangeEpisodeClaimOutcome,
   PriceChangeEpisodeFilters,
   PriceChangeResolution,
@@ -396,7 +400,7 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
       // the latest committed state, not this statement's own snapshot).
       const rows = await this.raw<{ id: string }>(
         `UPDATE "price_change_episodes"
-            SET "resolution" = NULL, "resolvedByUserId" = NULL, "resolvedAt" = NULL, "updatedAt" = now()
+            SET "resolution" = NULL, "resolvedByUserId" = NULL, "resolvedAt" = NULL, "claimedAt" = NULL, "updatedAt" = now()
           WHERE "id" = $1
             AND "resolution" = 'ignored'
             AND "resolvedAt" IS NOT NULL
@@ -508,6 +512,14 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
     }
   }
 
+  async updateBlockReason(id: string, blockReason: PriceChangeBlockReason | null): Promise<void> {
+    try {
+      await this.episodes.update({ id, resolvedAt: IsNull() }, { blockReason });
+    } catch (error) {
+      throw new PriceChangeEpisodePersistenceError('updateBlockReason', error);
+    }
+  }
+
   async countOpenBySource(
     destinationConnectionId: string
   ): Promise<ReadonlyMap<string, number>> {
@@ -536,6 +548,10 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
         .select('e.destinationConnectionId', 'destinationConnectionId')
         .addSelect('COUNT(*)', 'count')
         .where('e.resolvedAt IS NULL')
+        // A price on its way out is no longer a decision anybody waits for.
+        .andWhere('(e.claimedAt IS NULL OR e.claimedAt < :claimCutoff)', {
+          claimCutoff: new Date(Date.now() - PRICE_PUBLISH_CLAIM_WINDOW_MS),
+        })
         .groupBy('e.destinationConnectionId')
         .getRawMany<{ destinationConnectionId: string; count: string }>();
 

@@ -342,6 +342,12 @@ describe('Price Change Episode Repository Integration', () => {
     expect(byDestination.get(DEST_CONNECTION_ID)).toBe(2);
     expect(byDestination.get(otherDestId)).toBe(1);
     expect(byDestination.has(UNKNOWN_CONNECTION_ID)).toBe(false);
+
+    // A price already on its way out is no longer waiting for a decision (#3152).
+    const waiting = await repository.findOpenAll();
+    const claimed = waiting.find((e) => e.destinationConnectionId === otherDestId);
+    await repository.claimForResolution(claimed!.id, new Date());
+    expect((await repository.countOpenByDestination()).has(otherDestId)).toBe(false);
   });
 
   it('listOpenDestinationConnectionIds() reports distinct destination ids for a source, deduplicated across variants (#3163 review)', async () => {

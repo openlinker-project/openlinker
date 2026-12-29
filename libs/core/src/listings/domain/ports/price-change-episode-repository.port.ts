@@ -7,6 +7,7 @@
  */
 import type { PriceChangeEpisode } from '../entities/price-change-episode.entity';
 import type {
+  PriceChangeBlockReason,
   PriceChangeEpisodeClaimOutcome,
   PriceChangeEpisodeFilters,
   PriceChangeResolution,
@@ -160,6 +161,9 @@ export interface PriceChangeEpisodeRepositoryPort {
    * protect once it resolves.
    */
   releaseClaim(id: string): Promise<void>;
+
+  /** Stores a re-decided block reason on a still-open episode. A resolved row is left alone. */
+  updateBlockReason(id: string, blockReason: PriceChangeBlockReason | null): Promise<void>;
 
   /**
    * Open-episode count per source connection, for a single destination — one

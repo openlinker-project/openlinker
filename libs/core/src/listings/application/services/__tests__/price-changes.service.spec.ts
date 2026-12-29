@@ -112,6 +112,7 @@ describe('PriceChangesService', () => {
     acknowledgeRefresh: jest.Mock;
     claimForResolution: jest.Mock;
     releaseClaim: jest.Mock;
+    updateBlockReason: jest.Mock;
   };
   let autoAppliedLog: { findRecent: jest.Mock };
   let bulkBatches: {
@@ -138,6 +139,7 @@ describe('PriceChangesService', () => {
       reopenIgnored: jest.fn().mockResolvedValue(true),
       acknowledgeRefresh: jest.fn().mockResolvedValue(buildEpisode({ refreshedAt: null })),
       claimForResolution: jest.fn().mockResolvedValue('claimed'),
+      updateBlockReason: jest.fn().mockResolvedValue(undefined),
       releaseClaim: jest.fn().mockResolvedValue(undefined),
     };
     autoAppliedLog = { findRecent: jest.fn().mockResolvedValue([]) };
@@ -321,6 +323,29 @@ describe('PriceChangesService', () => {
     });
   });
 
+  describe('currency block re-decided (#3152)', () => {
+    it('should publish and clear the stored block when the currency has been set since', async () => {
+      episodes.findById.mockResolvedValue(
+        buildEpisode({ blockReason: 'destination-currency-unknown' })
+      );
+      connections.list.mockResolvedValue([buildConnection({ currency: 'PLN' })]);
+      await service.accept('ep-1', { expectedVersion: VALID_VERSION, resolvedByUserId: 'user-1' });
+      expect(episodes.updateBlockReason).toHaveBeenCalledWith('ep-1', null);
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalled();
+    });
+
+    it('should still refuse when the currency set since does not match the shop', async () => {
+      episodes.findById.mockResolvedValue(
+        buildEpisode({ blockReason: 'destination-currency-unknown' })
+      );
+      connections.list.mockResolvedValue([buildConnection({ currency: 'EUR' })]);
+      await expect(
+        service.accept('ep-1', { expectedVersion: VALID_VERSION, resolvedByUserId: 'user-1' })
+      ).rejects.toMatchObject({ blockReason: 'currency-mismatch' });
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+  });
+
   describe('edit', () => {
     it('enqueues the manual override amount', async () => {
       await service.edit('ep-1', { manualPriceOverride: 420, resolvedByUserId: 'user-1' });
@@ -376,6 +401,31 @@ describe('PriceChangesService', () => {
     it('resolves the episode as ignored', async () => {
       await service.ignore('ep-1', 'user-1');
       expect(episodes.resolve).toHaveBeenCalledWith('ep-1', 'ignored', 'user-1', null, expect.any(Date));
+    });
+
+    it('should refuse to ignore when the accepted price is already being published', async () => {
+      episodes.findById.mockResolvedValue(buildEpisode({ claimedAt: new Date() }));
+      await expect(service.ignore('ep-1', 'user-1')).rejects.toBeInstanceOf(
+        PriceChangeEpisodeInFlightException
+      );
+      expect(episodes.resolve).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to ignore when an accept wins the race after the read', async () => {
+      episodes.claimForResolution.mockResolvedValue('in-flight');
+      await expect(service.ignore('ep-1', 'user-1')).rejects.toBeInstanceOf(
+        PriceChangeEpisodeInFlightException
+      );
+      expect(episodes.resolve).not.toHaveBeenCalled();
+    });
+
+    it('should let the operator ignore a row whose publish job died days ago', async () => {
+      episodes.findById.mockResolvedValue(
+        buildEpisode({ claimedAt: new Date(Date.now() - 72 * 60 * 60 * 1000) })
+      );
+      await service.ignore('ep-1', 'user-1');
+      expect(episodes.claimForResolution).not.toHaveBeenCalled();
+      expect(episodes.resolve).toHaveBeenCalled();
     });
 
     it('re-opens an ignored episode', async () => {
