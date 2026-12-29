@@ -205,6 +205,7 @@ export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDis
     const resolution = await this.routing.resolve({
       sourceConnectionId: record.sourceConnectionId,
       sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+      deliveryKind: record.deliveryKind,
     });
     return resolution.processorKind !== FULFILLMENT_PROCESSOR_KIND.OmpFulfilled;
   }
