@@ -99,6 +99,16 @@ function langField(value: string, languageId = '1'): PrestashopLangField {
   return { language: [{ '@_id': languageId, '#text': value }] };
 }
 
+/** JSON answers with a list of ids, XML with `{ image: one | many }`. */
+function countAssociatedImages(images: unknown): number {
+  const entries =
+    typeof images === 'object' && images !== null && !Array.isArray(images)
+      ? (images as { image?: unknown }).image
+      : images;
+  if (Array.isArray(entries)) return entries.length;
+  return entries == null || entries === '' ? 0 : 1;
+}
+
 export class PrestashopProductPublisherAdapter
   implements ShopProductManagerPort, CategoryProvisioner, ShopProductVisibilityWriter
 {
@@ -169,6 +179,7 @@ export class PrestashopProductPublisherAdapter
     );
 
     let response: PrestashopProductResponse;
+    let existed = isUpsert;
     try {
       if (isUpsert) {
         response = await this.client.updateResource<PrestashopProductResponse>(
@@ -185,6 +196,7 @@ export class PrestashopProductPublisherAdapter
         // publish → create. A lookup error propagates (mapped below) rather than
         // falling through to create, so a flaky GET can never spawn a duplicate.
         const orphanId = await this.findExistingByReference(cmd.internalVariantId);
+        existed = orphanId != null;
         response =
           orphanId != null
             ? await this.client.updateResource<PrestashopProductResponse>('products', orphanId, {
@@ -203,7 +215,13 @@ export class PrestashopProductPublisherAdapter
     // Upload images best-effort: per-image failures are warned, not fatal.
     // Mirrors the updateStock posture — an unset image heals on the next sync.
     const warnings: string[] = [];
-    if (cmd.content?.imageUrls != null && cmd.content.imageUrls.length > 0) {
+    // PrestaShop adds an uploaded photo to the ones it has, so a product that exists gets
+    // photos only while it has none (#4710). Otherwise every update doubled the gallery.
+    if (
+      cmd.content?.imageUrls != null &&
+      cmd.content.imageUrls.length > 0 &&
+      !(existed && (await this.hasImages(productId)))
+    ) {
       await this.uploadImages(productId, cmd.content.imageUrls, warnings);
     }
 
@@ -692,6 +710,25 @@ export class PrestashopProductPublisherAdapter
     }
 
     return associations;
+  }
+
+  /**
+   * Whether the shop product has a photo. A failed read answers yes: a gallery that is
+   * not refreshed is visible and fixable, a doubled one has to be cleaned up by hand.
+   */
+  private async hasImages(productId: string): Promise<boolean> {
+    try {
+      const product = await this.client.getResource<{
+        associations?: { images?: unknown };
+      }>('products', productId);
+      return countAssociatedImages(product.associations?.images) > 0;
+    } catch (err) {
+      this.logger.warn(
+        `Could not read the photos of product ${productId} on connection ${this.connection.id}; ` +
+          `none were sent: ${(err as Error).message}`
+      );
+      return true;
+    }
   }
 
   /**

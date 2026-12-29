@@ -168,8 +168,14 @@ export function buildVariantCoreFields(
  * Product-level fields of a `productSet` input. `productSet` behaves as PATCH
  * (SPIKE-2879 E-P5), so a field the command does not carry is simply omitted
  * and Shopify keeps its value.
+ *
+ * @param keptStatus the status the product already has in Shopify, written back as it is
+ *   when the caller leaves visibility to the shop (`keepShopState`, #4710).
  */
-export function buildProductFields(cmd: PublishProductCommand): Record<string, unknown> {
+export function buildProductFields(
+  cmd: PublishProductCommand,
+  keptStatus?: string,
+): Record<string, unknown> {
   const content = cmd.content;
   const title = content?.title?.trim();
   const seoTitle = content?.seo?.title?.trim();
@@ -180,7 +186,7 @@ export function buildProductFields(cmd: PublishProductCommand): Record<string, u
     ...(seoDescription !== undefined && seoDescription.length > 0 ? { description: seoDescription } : {}),
   };
   return {
-    status: cmd.status === 'published' ? 'ACTIVE' : 'DRAFT',
+    status: keptStatus ?? (cmd.status === 'published' ? 'ACTIVE' : 'DRAFT'),
     ...(title !== undefined && title.length > 0 ? { title } : {}),
     ...(content?.description !== undefined && content.description !== null
       ? { descriptionHtml: content.description }

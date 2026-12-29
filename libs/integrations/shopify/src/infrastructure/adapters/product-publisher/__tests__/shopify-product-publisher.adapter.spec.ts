@@ -287,6 +287,39 @@ describe('ShopifyProductPublisherAdapter', () => {
     });
   });
 
+  describe('publishProduct with keepShopState (#4710)', () => {
+    it('should write back the status the product has and set no stock on an update', async () => {
+      const h = build();
+      const target = { ...product(), status: 'ACTIVE' };
+      h.query.mockResolvedValue({ product: target, node: target });
+      h.mutate.mockResolvedValue({ product: target });
+
+      const result = await h.adapter.publishProduct(
+        cmd({ externalProductId: '5', status: 'draft', keepShopState: true }),
+      );
+
+      const fields = h.mutate.mock.calls.map((call: unknown[]) => String(call[2]));
+      const [, variables] = h.mutate.mock.calls[0] as [string, { input: Record<string, unknown> }];
+      expect(variables.input.status).toBe('ACTIVE');
+      expect(JSON.stringify(variables.input)).not.toContain('inventoryQuantities');
+      expect(fields).not.toContain('inventorySetQuantities');
+      expect(result.status).toBe('published');
+    });
+
+    it('should not put a hidden product back on the online store', async () => {
+      const h = build();
+      const target = product();
+      h.query.mockResolvedValue({ product: target, node: target });
+      h.mutate.mockResolvedValue({ product: target });
+
+      await h.adapter.publishProduct(cmd({ externalProductId: '5', status: 'published', keepShopState: true }));
+
+      const [, variables] = h.mutate.mock.calls[0] as [string, { input: Record<string, unknown> }];
+      expect(variables.input.status).toBe('DRAFT');
+      expect(h.mutate.mock.calls.map((call: unknown[]) => String(call[2]))).not.toContain('publishablePublish');
+    });
+  });
+
   describe('updateShopProductPrice', () => {
     it('should write the net price from the variant rate on a tax-exclusive shop', async () => {
       const h = build();

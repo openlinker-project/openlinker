@@ -3,7 +3,7 @@
  *
  * Framework-neutral `AdapterPlugin` that reads a product catalogue from Base.
  * `ProductMaster` is the only capability: Base is read only, and no stock and no
- * orders are read. The host's own `master.product.*` tasks drive the sync, so the
+ * orders are synced. The host's own `master.product.*` tasks drive the sync, so the
  * plugin registers no scheduler task.
  *
  * @module libs/integrations/baselinker/src

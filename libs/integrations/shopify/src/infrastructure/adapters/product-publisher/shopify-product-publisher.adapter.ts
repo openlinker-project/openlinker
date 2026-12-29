@@ -222,6 +222,14 @@ function hasValue(id: string | null | undefined): id is string {
   return id !== null && id !== undefined && id.trim().length > 0;
 }
 
+/** The product's own status when an update must not change it (#4710), else `undefined`. */
+function keptStatus(
+  cmd: PublishProductCommand,
+  target: PublishedProductNode | null,
+): string | undefined {
+  return cmd.keepShopState === true ? target?.status : undefined;
+}
+
 function statusOf(shopifyStatus: string): PublishProductStatus {
   return shopifyStatus === 'ACTIVE' ? 'published' : 'draft';
 }
@@ -486,7 +494,7 @@ export class ShopifyProductPublisherAdapter
     const files = this.planFiles(cmd, target, warnings);
 
     const input = {
-      ...buildProductFields(cmd),
+      ...buildProductFields(cmd, keptStatus(cmd, target)),
       ...(createHandle === null
         ? {}
         : {
@@ -516,10 +524,10 @@ export class ShopifyProductPublisherAdapter
 
     // The product exists from here on: nothing below may throw.
     const variant = product.variants.nodes[0];
-    if (existing !== undefined && variant !== undefined) {
+    if (existing !== undefined && variant !== undefined && cmd.keepShopState !== true) {
       await this.setStock(variant, locationGid, cmd.stock, warnings);
     }
-    await this.finishProduct(product, cmd, warnings);
+    await this.finishProduct(product, cmd, warnings, target !== null);
     if (variant === undefined) {
       warnings.push('Shopify did not report the variant id, so orders for this product cannot be matched yet.');
     }
@@ -583,7 +591,7 @@ export class ShopifyProductPublisherAdapter
     // The parent's shared fields, without `variants`, so every sibling survives,
     // and without `handle`: the group handle is what a later race is settled by.
     const files = this.planFiles(cmd, target, warnings);
-    const sharedFields = buildProductFields(cmd);
+    const sharedFields = buildProductFields(cmd, keptStatus(cmd, target));
     delete sharedFields.handle;
     const parent = await this.productSet(sharedFields, target.id, locationGid, files, warnings);
 
@@ -595,7 +603,9 @@ export class ShopifyProductPublisherAdapter
         'productVariantsBulkUpdate',
       );
       variantGid = existing.id;
-      await this.setStock(existing, locationGid, cmd.stock, warnings);
+      if (cmd.keepShopState !== true) {
+        await this.setStock(existing, locationGid, cmd.stock, warnings);
+      }
     } else {
       const created = await this.mutateOrReject<VariantsBulkPayload>(
         VARIANTS_BULK_CREATE_MUTATION,
@@ -622,7 +632,7 @@ export class ShopifyProductPublisherAdapter
       variantGid = createdId;
     }
 
-    await this.finishProduct(parent, cmd, warnings);
+    await this.finishProduct(parent, cmd, warnings, true);
     return {
       externalProductId: fromShopifyGid(variantGid),
       externalParentProductId: fromShopifyGid(parent.id),
@@ -1013,8 +1023,9 @@ export class ShopifyProductPublisherAdapter
     product: PublishedProductNode,
     cmd: PublishProductCommand,
     warnings: string[],
+    existed = false,
   ): Promise<void> {
-    if (cmd.status === 'published') {
+    if (cmd.status === 'published' && !(existed && cmd.keepShopState === true)) {
       await this.publishToOnlineStore(product.id, warnings);
     }
     await this.placeInCollections(product, cmd.destinationCategoryIds, warnings);

@@ -3,6 +3,7 @@ import {
   MasterProductNotFoundError,
   isBulkProductReader,
   isModifiedProductLister,
+  isOpeningStockReader,
   isProductTaxRateReader,
 } from '@openlinker/core/products';
 
@@ -248,5 +249,38 @@ describe('BaselinkerProductMasterAdapter', () => {
     expect(isBulkProductReader(adapter)).toBe(true);
     expect(isProductTaxRateReader(adapter)).toBe(true);
     expect(isModifiedProductLister(adapter)).toBe(false);
+  });
+
+  describe('readOpeningStock', () => {
+    const over = (catalogue: Record<string, unknown>): Promise<BaselinkerProductMasterAdapter> =>
+      adapterOver(fakeBase({ ...ANSWERS, getInventoryProductsData: productsData(catalogue as never) }));
+    const read = async (catalogue: Record<string, unknown>, variantId: string, productId = 'ol_10'): Promise<number | null> =>
+      (await over({ ...CATALOGUE, ...catalogue })).readOpeningStock({ productId, variantId });
+
+    it('should be declared by a guard, not by the manifest', async () => {
+      expect(isOpeningStockReader(await adapterOver(fakeBase(ANSWERS)))).toBe(true);
+    });
+
+    it('should add up the warehouses of a variant and take off what is reserved', async () => {
+      const stock = { bl_1: 7, bl_2: '5' };
+      expect(await read({ '11': { ...SHIRT_BLACK, stock, reservations: { bl_1: 2 } } }, 'ol_11')).toBe(10);
+    });
+
+    it('should read the row of the product itself when it has no variants', async () => {
+      expect(await read({ '1': { ...MUG, stock: { bl_1: 3 } } }, 'ol_product:1', 'ol_1')).toBe(3);
+    });
+
+    it('should never be negative', async () => {
+      expect(await read({ '11': { ...SHIRT_BLACK, stock: { bl_1: 1 }, reservations: { bl_1: 4 } } }, 'ol_11')).toBe(0);
+    });
+
+    it('should tell no stock stated from a stock of 0', async () => {
+      expect(await read({ '11': { ...SHIRT_BLACK, stock: [] } }, 'ol_11')).toBeNull();
+      expect(await read({ '11': { ...SHIRT_BLACK, stock: { bl_1: 0 } } }, 'ol_11')).toBe(0);
+    });
+
+    it('should answer null for a variant Base does not list on the product', async () => {
+      expect(await read({}, 'ol_999')).toBeNull();
+    });
   });
 });

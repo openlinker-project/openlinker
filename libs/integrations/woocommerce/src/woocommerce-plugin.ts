@@ -56,6 +56,7 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
   adapterKey: 'woocommerce.restapi.v3',
   // The shop can restock a return handled in its own admin (#4624).
   restocksOnSourceReturn: true,
+  acceptsCatalogueStream: true,
   // Read by any role: the returns UI words its refund button by it (#4624 E2).
   publicConfigKeys: ['refundsEnabled'],
   platformType: 'woocommerce',
