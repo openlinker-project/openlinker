@@ -22,7 +22,7 @@ export default {
       },
     ],
     // ESM-only htmlparser2 chain pulled in transitively by sanitize-html
-    // >=2.17.6 via @openlinker/shared/html — see jest.esm-deps.cjs.
+    // >=2.17.6 via @openlinker/shared/html - see jest.esm-deps.cjs.
     '^.+\\.js$': esmDepsJsTransform,
   },
 
