@@ -182,9 +182,11 @@ describe('ShipmentsPage', () => {
 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
-    // `findByText` (not `getByText`) — the Method column appears only after the
-    // parallel connections query resolves and the capability gate re-renders.
-    expect(await screen.findByText('Method')).toBeInTheDocument();
+    // The Method column appears after the connections query resolves. The table
+    // can re-render right then, so look the element up again on every try.
+    await waitFor(() => {
+      expect(screen.getByText('Method')).toBeInTheDocument();
+    });
   });
 
   // ── #839 — processor column + filter, branch-1 ('omp') label ───────────

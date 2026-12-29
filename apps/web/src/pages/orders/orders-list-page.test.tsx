@@ -2607,12 +2607,10 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
     // Start on page 2 so the offset drop is observable.
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi, route: '/orders?offset=20' });
 
-    // #3507 — the hold reason lives in the Filters panel's Exceptions group.
+    // #3599 - the hold reason has its own section in the Filters panel.
     await user.click(await screen.findByTestId('orders-filter-toggle'));
-    await user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Hold reason' }),
-      'address-invalid'
-    );
+    const holdReasons = await screen.findByRole('radiogroup', { name: 'Hold reason' });
+    await user.click(within(holdReasons).getByRole('radio', { name: /^Address invalid/ }));
 
     await vi.waitFor(() => {
       const [filters, pagination] = list.mock.calls[list.mock.calls.length - 1];
@@ -2621,7 +2619,7 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
     });
 
     // And back to unfiltered.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Hold reason' }), '');
+    await user.click(within(holdReasons).getByRole('radio', { name: /^Any hold reason/ }));
 
     await vi.waitFor(() => {
       expect(list.mock.calls[list.mock.calls.length - 1][0].holdReason).toBeUndefined();
