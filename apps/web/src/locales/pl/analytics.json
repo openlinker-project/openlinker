@@ -965,6 +965,7 @@
       },
       "connectedSystems": "Połączone systemy",
       "coreServices": "Usługi podstawowe",
+      "heldInOwnQueue": "Nie sprawdzono - limit zapytań tego połączenia nie zostawił miejsca na test na czas.",
       "legend": {
         "failing": {
           "few": "{n} z błędem",

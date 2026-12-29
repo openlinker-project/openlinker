@@ -284,3 +284,37 @@ and other integrations, which OpenLinker cannot see. The per-connection default,
 per-HOST buckets, and Allegro's single-bucket-across-two-hosts shape above are unchanged: a shared key
 names the remote's quota scope, not a hostname, and is only for a remote that documents (or is measured
 to have) a quota wider than one credential.
+
+## Amendment (2026-12-23): a pause of our own when the remote names none (#4608)
+
+**Context.** The transport slowed a bucket down only when a `429`/`503` carried a `Retry-After`. Shoper
+answers its rate limit with `429` and an HTML page without that header, and so do common WAF and CDN
+limits. The bucket then kept its configured pace against a host that already refused it. One reporter's
+IP was blocked by a Shoper store for several hours.
+
+**Decision.**
+
+1. On a `429`/`503` without a usable `Retry-After`, the transport pauses the bucket itself through
+   `noteRetryAfter`: 30 s, doubling per consecutive throttle, at most 15 min. A header is not usable when
+   it is missing or unparseable, or when it names no wait: zero, a date that has passed, or a value that
+   is not finite. The limiter ignores a delay of zero, so such a header would pause nothing. The first
+   answer with another status resets the streak. A usable header always wins. Each pause is logged as
+   `outbound_throttled_without_retry_after bucket=... status=... streak=... pauseMs=...`.
+2. Only a request sent after the last counted throttle counts. A burst of parallel requests that all
+   draw a `429` is one throttle, not five, and a late success of an earlier request does not reset the
+   streak (`ThrottleStreak`).
+3. The pause is shared through Redis by every process on the bucket. The streak is per process, so two
+   processes escalate separately. The longer pause wins.
+4. The pause is longer than the request timeout of most plugin clients (15-30 s), so a queued request
+   often ends with `RateLimitAbortedError`. That request was never sent. A plugin client must rethrow it
+   unwrapped (`isRateLimitWaitError`), never as a network failure or an ambiguous write, because an
+   ambiguous write is terminal for its job. `RetryClassifierRegistryService` answers a 30 s deferral for
+   such an error, also when it is wrapped in a `cause` chain and no plugin classifier answers. The worker
+   then requeues the job without a retry attempt, inside the bounded deferral budget (#2613). Order sync
+   asks the same registry, so an order create that never left the queue is deferred and not marked
+   `failed`. A non-retryable answer from a classifier wins.
+5. The 30 s deferral does not follow the pause behind it, which grows to 15 min. During a long pause a
+   deferred job is claimed again every 30 s, holds a lane slot while it waits out its client timeout,
+   and is deferred again: about 30 cycles per job across one 15 min pause. That churn is a known
+   tradeoff. It sends nothing to the remote and stays well inside the 24 h deferral budget. Letting the
+   limiter report the remaining pause, so the deferral can match it, is the way to remove it.

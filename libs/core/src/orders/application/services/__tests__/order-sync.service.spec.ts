@@ -27,6 +27,8 @@ import type { IOrderHoldService } from '../../interfaces/order-hold.service.inte
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
 import type { OrderHold } from '../../../domain/entities/order-hold.entity';
 import type { IRetryClassifierRegistry } from '@openlinker/core/sync';
+import { RetryClassifierRegistryService } from '@openlinker/core/sync';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { ORDER_CREATE_LOCK_TTL_MS } from '../order-create-lock';
 import {
   DuplicateIdentifierMappingError,
@@ -686,6 +688,50 @@ describe('OrderSyncService', () => {
         })
       ).rejects.toBe(throttled);
       expect(ok.createOrder).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the destination create never left the rate-limit queue (#4608)', () => {
+      const notSent = new RateLimitAbortedError();
+      const deferralBudget = { spentMs: 0, maxMs: 86_400_000 };
+
+      function useRealRegistry(): RetryClassifierRegistryService {
+        const registry = new RetryClassifierRegistryService();
+        retryClassifierRegistry.isNonRetryable.mockImplementation((cause) =>
+          registry.isNonRetryable(cause)
+        );
+        retryClassifierRegistry.resolveRetryDeferral.mockImplementation((cause) =>
+          registry.resolveRetryDeferral(cause)
+        );
+        const adapter = {
+          createOrder: jest.fn().mockRejectedValue(notSent),
+        } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+        registerDestinations([{ connectionId: 'dest-bad', adapter }]);
+        return registry;
+      }
+
+      it('should rethrow so the job is deferred', async () => {
+        useRealRegistry();
+
+        await expect(
+          service.syncOrder({
+            order: createOrder(),
+            sourceConnectionId: 'source-1',
+            deferralBudget,
+          })
+        ).rejects.toBe(notSent);
+      });
+
+      it('should settle as failed when a classifier calls the failure non-retryable', async () => {
+        useRealRegistry().register('terminal', { isNonRetryable: () => true });
+
+        const results = await service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          deferralBudget,
+        });
+
+        expect(results[0].status).toBe('failed');
+      });
     });
 
     it('should settle a deferrable failure as failed when the caller passes no budget (#3984)', async () => {
