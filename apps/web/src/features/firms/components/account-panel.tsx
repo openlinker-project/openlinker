@@ -1,28 +1,33 @@
 /**
  * Account Panel
  *
- * One account in facts, and turning it off or on. Each stop says first what
- * will stop working.
+ * The card a click on an account slides out: the way to its own page, the
+ * account in facts, and turning it off or on. Each stop says first what will
+ * stop working.
  *
  * @module features/firms/components
  */
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ConfirmDialog, SidePanel } from '@openlinker/ui';
+import { Button, ConfirmDialog } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
+import { PeekPanel } from '../../../shared/ui/peek-panel';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { OmsAttentionBadges, useOmsAttentionQuery } from '../../fulfillment-authority';
 import { ArchiveConnectionButton, canArchive, useConnectionQuery } from '../../connections';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import {
   CELLS,
+  channelsOf,
   helpersOf,
   isSharedWith,
+  mapKeyOf,
   servedBy,
   troublesOf,
   type Account,
 } from '../lib/firm-view';
+import { cx, PlatformMark } from './bits';
 import { useFirmsPage } from './firms-page-context';
 
 export function AccountPanel({ account }: { account: Account | undefined }): ReactElement {
@@ -37,6 +42,13 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
   const name = account?.name ?? '';
   const shared = account !== undefined && isSharedWith(account, firm.id);
   const trouble = account && troublesOf([account])[0];
+  const repairable = page.canWrite && trouble?.kind !== 'no-firm' ? trouble : undefined;
+  // Who sells first, then who serves them; a search narrows the walk as it does the page.
+  const channels = channelsOf(list);
+  const walk = [...channels, ...list.filter((a) => !channels.includes(a))].filter(
+    (a) => a.id === account?.id || page.matches === null || page.matches.has(a.id)
+  );
+  const position = walk.findIndex((a) => a.id === account?.id);
   const from = account ? servedBy(list, account.id) : [];
   const parcels = account
     ? from.filter((a) => helpersOf(a).includes(`shipping:${account.id}`)).length
@@ -93,35 +105,70 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
 
   return (
     <>
-      <SidePanel
+      <PeekPanel
         className="c-panel"
         open={account !== undefined && !asking}
         onOpenChange={(open) => {
           if (!open) close();
         }}
-        title={name}
+        position={position + 1}
+        count={walk.length}
+        onNavigate={(step) => {
+          const next = walk[position + step];
+          if (!next) return;
+          // The map under the card keeps up, so closing it leaves the account it showed.
+          if (page.selected !== undefined) page.select(mapKeyOf(next));
+          page.showDetails(next.id);
+        }}
+        bodyKey={account?.id}
         description={account ? platformName(account.platformType) : ''}
-        width={440}
-        footer={
-          account && (
-            <div className="c-row">
-              {page.canWrite && trouble && trouble.kind !== 'no-firm' && (
+        title={
+          account ? (
+            <span className="peek-panel__ref">
+              <PlatformMark platformType={account.platformType} big />
+              <Link className="peek-panel__title-link" to={`/connections/${account.id}`}>
+                {name}
+                <span className="peek-panel__title-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </Link>
+            </span>
+          ) : (
+            ''
+          )
+        }
+      >
+        {account && (
+          <>
+            <div className="peek-panel__actions">
+              {repairable && (
                 <Button
                   tone="primary"
+                  className="button--sm"
                   disabled={page.repairing !== null}
                   onClick={() => {
                     close();
-                    page.repair(trouble);
+                    page.repair(repairable);
                   }}
                 >
-                  {fault(trouble, page.firms, true).fix}
+                  {fault(repairable, page.firms, true).fix}
                 </Button>
               )}
+              <Link
+                className={cx(
+                  'button button--sm',
+                  repairable ? 'button--secondary' : 'button--primary'
+                )}
+                to={`/connections/${account.id}`}
+              >
+                {copy.panel.fullPage}
+              </Link>
               {page.canWrite &&
                 (account.live === 'off' ? (
                   <>
                     <Button
                       tone="secondary"
+                      className="button--sm"
                       disabled={saving}
                       onClick={() =>
                         void run(() => page.actions.turnOn(account.id), copy.panel.turnedOn)
@@ -132,19 +179,11 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
                     <ArchiveTurnedOff accountId={account.id} />
                   </>
                 ) : (
-                  <Button tone="secondary" onClick={() => setAsking(true)}>
+                  <Button tone="secondary" className="button--sm" onClick={() => setAsking(true)}>
                     {shared ? copy.panel.detach : copy.panel.turnOff}
                   </Button>
                 ))}
-              <Link className="c-link" to={`/connections/${account.id}`}>
-                {copy.panel.fullPage}
-              </Link>
             </div>
-          )
-        }
-      >
-        {account && (
-          <div className="c-form">
             {account.live === 'off' && <p className="c-lead">{copy.map.off}</p>}
             {trouble && <p className="c-warn">{fault(trouble, page.firms, true).text}</p>}
             {badges.length > 0 && <OmsAttentionBadges entries={badges} />}
@@ -156,9 +195,9 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
                 </div>
               ))}
             </dl>
-          </div>
+          </>
         )}
-      </SidePanel>
+      </PeekPanel>
       <ConfirmDialog
         open={account !== undefined && asking}
         onOpenChange={(open) => {

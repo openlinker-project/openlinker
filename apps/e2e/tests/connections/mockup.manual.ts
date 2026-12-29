@@ -53,7 +53,7 @@ interface State {
   readonly act?: Act;
   readonly query?: string;
 }
-/** The seven states of the mockup, then the steps inside them. */
+/** The seven states of the mockup, then the steps inside them. The card of an account is left out: it is the app's own peek now. */
 const STATES: Readonly<Record<string, State>> = {
   start: { install: 'start' },
   sklep: { install: 'sklep' },
@@ -67,8 +67,7 @@ const STATES: Readonly<Record<string, State>> = {
   'start: wysylka': { install: 'start', act: guide('Allegro', 'PrestaShop', 'InPost') },
   'start: faktury': { install: 'start', act: guide('Allegro', 'PrestaShop', 'InPost', 'inFakt') },
   'sklep: lista': { install: 'sklep', act: list },
-  'sklep: droga': { install: 'sklep', act: async (page) => { await page.locator('.m-node', { hasText: 'moj_sklep' }).click(); await page.locator('.g-way').waitFor(); } },
-  'sklep: panel': { install: 'sklep', act: async (page) => { await list(page); await page.locator('.r-name', { hasText: 'moj_sklep' }).click(); await page.getByRole('dialog').waitFor(); } },
+  'sklep: droga': { install: 'sklep', act: async (page) => { await page.locator('.m-node', { hasText: 'moj_sklep' }).click(); await page.keyboard.press('Escape'); await page.locator('.g-way').waitFor(); } },
   'firma: lista': { install: 'firmy', act: async (page) => { await firm('Kowalski')(page); await list(page); } },
   'firma: stos': { install: 'firmy', act: async (page) => { await firm('Moto')(page); await page.locator('.m-pile').first().click(); } },
   'firmy: popraw': { install: 'firmy', act: async (page) => { await page.locator('.c-bad__row', { hasText: 'DPD' }).getByRole('button').click(); await page.getByRole('dialog').waitFor(); } },
@@ -168,7 +167,7 @@ for (const [name, state] of Object.entries(STATES)) {
 
       expect({ missing: onlyIn(drawn.texts, built.texts), added: onlyIn(built.texts, drawn.texts) }).toEqual({ missing: [], added: [] });
       // The list and the bar of one account were redrawn after the owner's review: same words, own look.
-      if (/lista|panel|droga/.test(name)) return;
+      if (/lista|droga/.test(name)) return;
       // The same words once on both sides: they must also look and stand the same.
       const once = (texts: Text[]): Map<string, Text> =>
         new Map(texts.filter(([words]) => texts.filter((t) => t[0] === words).length === 1).map((t) => [t[0], t]));

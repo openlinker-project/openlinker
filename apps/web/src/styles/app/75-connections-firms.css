@@ -103,6 +103,9 @@
   &.r-pop .c-link { align-self: start; border: 0; background: none; padding: 4px 0; font: inherit; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
   /* side panel */
+  &.c-panel .peek-panel__title-link { font-family: var(--font-sans); font-size: 1.125rem; }
+  &.c-panel .peek-panel__ref { flex-wrap: nowrap; gap: 12px; }
+  &.c-panel .c-mark--big { flex: none; }
   .c-facts { margin: 0; display: grid; }
   .c-facts div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
   .c-facts div:first-child { border-top: 0; }

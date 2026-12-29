@@ -222,6 +222,8 @@ for (const view of VIEWS) {
       await page.getByRole('main').getByRole('button', { name: /Kowalski/, expanded: false }).first().click();
       await firms.pile('Erli').click();
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
+      await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
+      await page.keyboard.press('Escape');
       const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
       await firms.answer('Paczka').getByRole('button').click();
       await lockers.getByText('InPost Sezon').click();

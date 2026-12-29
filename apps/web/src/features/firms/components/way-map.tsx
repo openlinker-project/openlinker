@@ -199,6 +199,12 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
     return { ok: copy.map.responds, silent: copy.map.silent, untested: copy.map.untested }[answer];
   };
 
+  /** Lights the account's way and slides its card out. */
+  const open = (a: Account, key: string): void => {
+    page.select(key);
+    page.showDetails(a.id);
+  };
+
   const card = (a: Account, key: string, side: Side, note: string): ReactElement => {
     const broken = isBroken(a);
     const soft = a.live === 'off' || (side === 'out' && !used.has(key));
@@ -228,7 +234,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
         data-p={a.platformType}
         {...{ [`data-${side}`]: key }}
         aria-pressed={selected === key}
-        onClick={() => page.select(selected === key ? undefined : key)}
+        onClick={() => open(a, key)}
         onPointerEnter={(e) => {
           if (e.pointerType !== 'touch') setHot(key);
         }}
@@ -278,7 +284,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
           name: a.name,
           note: note(a),
           on: a === on,
-          go: () => page.select(keyOf(a)),
+          go: () => open(a, keyOf(a)),
         }))}
         className={cx(
           isDim(key) && 'is-dim',

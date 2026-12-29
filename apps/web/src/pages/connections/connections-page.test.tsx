@@ -226,6 +226,8 @@ describe('the map', () => {
     await userEvent.click(card('market'));
     expect(screen.getByText('The way of a new order')).toBeInTheDocument();
     expect(document.querySelectorAll('.m-frame')).toHaveLength(3);
+    await userEvent.keyboard('{Escape}');
+    await screen.findByRole('region', { name: 'Connections map' });
     await userEvent.click(card('parcels'));
     expect(screen.getByText('Works for: market.')).toBeInTheDocument();
   });
@@ -282,6 +284,29 @@ describe('choosing who serves an account', () => {
     expect(screen.getByRole('radio', { name: 'papers' })).toBeChecked();
   });
 
+  it('should slide out a card with the way to the connection page on one click', async () => {
+    renderWithProviders(<ConnectionsPage />, {
+      route: '/connections',
+      apiClient: createMockApiClient({
+        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await screen.findByText('Everything works');
+    await userEvent.click(card('parcels'));
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).getByRole('link', { name: 'Open the connection page' })).toHaveAttribute(
+      'href',
+      '/connections/parcels'
+    );
+    await userEvent.click(within(panel).getByRole('button', { name: /Previous/ }));
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('link', {
+        name: 'Open the connection page',
+      })
+    ).not.toHaveAttribute('href', '/connections/parcels');
+  });
+
   it('should say how many accounts lose their carrier before turning it off', async () => {
     const disable = vi.fn().mockResolvedValue(sampleConnection);
     renderWithProviders(<ConnectionsPage />, {
@@ -294,8 +319,7 @@ describe('choosing who serves an account', () => {
     });
     await screen.findByText('Everything works');
     await userEvent.click(card('parcels'));
-    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
     expect(screen.getByText(/1 account will have no carrier\./)).toBeInTheDocument();
     expect(disable).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
@@ -374,7 +398,6 @@ describe('choosing who serves an account', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: /parcels Turned off/i }));
     expect(screen.getByText(/^Turned off\. Works for/)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
     const panel = await screen.findByRole('dialog');
     await userEvent.click(await within(panel).findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('Archive this connection?')).toBeInTheDocument();

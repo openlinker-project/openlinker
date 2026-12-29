@@ -120,6 +120,11 @@ export const inPlace = (list: readonly Account[], place: Place): Account[] =>
 export const channelsOf = (list: readonly Account[]): Account[] =>
   list.filter((a) => a.way !== null);
 /** What a step of the guide already has; a shop that brings orders is a place of sale too. */
+/** What the map calls an account: by itself when it sells, by its first place when it serves. */
+export const mapKeyOf = (account: Account): string => {
+  const place = account.places.includes('sales') ? undefined : account.places[0];
+  return place ? `${place}:${account.id}` : account.id;
+};
 export const connectedIn = (list: readonly Account[], place: Place): Account[] =>
   place === 'sales' ? channelsOf(list) : inPlace(list, place);
 
