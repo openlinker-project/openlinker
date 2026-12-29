@@ -102,9 +102,11 @@ describe('MasterInventorySyncHandler', () => {
     });
 
     it('should retry a stock event, because nothing else brings that change soon', async () => {
-      await expect(
-        handler.execute(createJob('master.inventory.syncByExternalId'))
-      ).rejects.toBeInstanceOf(SyncJobExecutionError);
+      const run = handler.execute(createJob('master.inventory.syncByExternalId'));
+
+      await expect(run).rejects.toBeInstanceOf(SyncJobExecutionError);
+      // The dead row must name the product and the #4610 skip, not read as a sync bug.
+      await expect(run).rejects.toThrow(/externalId: ext-9.*product-not-synced/);
     });
 
     it('should end a sweep child ok, because the next sweep cycle reads the product again', async () => {

@@ -201,6 +201,27 @@ describe('MasterInventorySyncService', () => {
       expect(inventoryService.pruneStaleVariants).not.toHaveBeenCalled();
     });
 
+    it('should check the resolved product, not the event id, before skipping the read (#4610)', async () => {
+      Object.assign(inventoryAdapter, {
+        resolveEventProductExternalId: jest.fn().mockResolvedValue('resolved-product'),
+      });
+      identifierMapping.getOrCreateInternalId.mockImplementation((_type, id) =>
+        Promise.resolve(id === 'resolved-product' ? 'ol_product_resolved' : 'ol_product_event')
+      );
+      productsService.getExistingProductIds.mockResolvedValue(new Set());
+
+      const result = await service.syncFromMasterByExternalId(connectionId, 'inventory-item:5:9');
+
+      expect(productsService.getExistingProductIds).toHaveBeenCalledWith(['ol_product_resolved']);
+      expect(result).toMatchObject({
+        internalProductId: 'ol_product_resolved',
+        skipped: 'product-not-synced',
+        itemsWritten: 0,
+      });
+      expect(inventoryAdapter.listInventory).not.toHaveBeenCalled();
+      expect(inventoryService.setInventory).not.toHaveBeenCalled();
+    });
+
     it('should attribute every written position to the sync run when one is given (#4062)', async () => {
       inventoryAdapter.listInventory.mockResolvedValue([
         {

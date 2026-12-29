@@ -66,7 +66,11 @@ export class MasterInventorySyncHandler implements SyncJobHandler {
         result.skipped === 'product-not-synced' &&
         job.jobType !== 'master.inventory.syncFromSweep'
       ) {
-        throw new Error('the catalogue sync has not written this product yet');
+        // The token ties a dead-lettered row back to the #4610 skip, so it is
+        // not read as a sync bug; the wrapper below already adds the externalId.
+        throw new Error(
+          'product-not-synced: the catalogue sync has not written this product yet (#4610)'
+        );
       }
 
       // The staleness prune was withheld because a second InventoryMaster
