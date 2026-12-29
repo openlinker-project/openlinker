@@ -42,26 +42,30 @@ shipped decisions were **sized against P-A's volume** and are now serving a pers
 **live technical debt against a stated persona** rather than a hypothetical, and it should be tracked
 as such rather than rediscovered when something is slow.
 
-**Audited under #2886, and the answers live in the documents that made the claims** — not here, and
-not in a new document. Summarised, so this section is not read as an open question after it was
-closed:
+**Audited under #2886. The answers live in the documents that made the claims**, not here and not in
+a new document. Summary, with the state of `main` on 2026-12-29:
 
-- **ADR-039** — decision unchanged, **argument replaced**. The live aggregate is cheap because every
-  analytics read is a bounded date-range aggregate over indexed columns, not because the corpus is
-  small; the corpus is no longer small. See ADR-039 § Amendment (#2886), which also names the one
-  analytics read that is genuinely unbounded (`findEarliestOrderDateByConnection`) and marks it
-  *needs measurement* rather than broken.
-- **`sync_jobs` retention** — premise no longer holds. Owned by **#2946**.
-- **`automation_runs` 90-day sweep** — owned by **#2948** (it was owned by nobody).
-- **`webhook_deliveries` compaction** — a fourth instance this section did not name; ADR-005
-  deferred it in 2025 to a follow-up never filed. Owned by **#2949**.
-- **Lane caps, sweep budgets and page sizes** — the third bullet above overstates the debt. ADR-050
-  decision 6 already declares its caps illustrative-until-measured with #1134 owning the
-  measurement, and ADR-069 has since made the sweep budgets and page size operator-settable at
-  runtime. This is a known, owned and partly mitigated gap, not an unrecorded one.
-- **ADR-036 / ADR-065** — checked, unaffected. ADR-036's tables grow by catalogue, not by orders;
-  ADR-065's read is one order or one page. Both carry amendments saying so, because a reader who
-  sees ADR-039's premise fall should not transfer the finding by association.
+- **ADR-039** - decision unchanged, **argument replaced**. The live aggregates are cheap because they
+  read a bounded date range over indexed columns, not because the corpus is small; it no longer is.
+  ADR-039 § Amendment (#2886) also names one read that is not bounded
+  (`findEarliestOrderDateByConnection`). It *needs measurement*; it is not known to be slow. #2886 owns
+  that measurement.
+- **`sync_jobs` retention** - was missing, **shipped since** (#2946, in #3631): finished jobs are deleted
+  after 30 days and dead ones after 90, both operator-settable. The second bullet above is history.
+- **`automation_runs` 90-day sweep** - **still missing**. Owned by **#2948**.
+- **`webhook_deliveries` compaction** - **still missing**, and not named above. ADR-005 (2026-05-13)
+  deferred it to a follow-up that was never filed. A proposed design exists only on the unmerged
+  `perf-programme-2840` branch, and the issue filed for it (#2949) is closed. See ADR-005
+  § Amendment (#2886) for what a horizon has to respect.
+- **Lane caps, sweep budgets and page sizes** - the third bullet above overstates the debt. ADR-050
+  decision 6 already calls its caps illustrative until measured, and ADR-069 has made the sweep budgets
+  and page size operator-settable at runtime. The exception is `bulk`, whose cap comes from a measured
+  run (#2594). ADR-066 has withdrawn the store-impact half of that run, so only its throughput figure
+  stands, which makes `bulk` the first cap to re-check at this volume. The harness issue #1134 is
+  closed, but its results are on `perf-programme-2840`, not on `main`.
+- **ADR-036 / ADR-065** - checked, decisions unaffected by order volume. ADR-036's joins do not read
+  order rows; ADR-065's read covers one order or one page. Both carry amendments saying so, so that
+  ADR-039's finding is not transferred to them by association.
 
 P-A is not abandoned: the desktop worklist (#2410) and the order-grain packed toggle (§ 1.4) remain,
 and nothing here removes or degrades them.

@@ -83,39 +83,52 @@ current evidence a live query won't perform acceptably.
   revisit a materialized/incrementally-refreshed projection then, with real numbers — not
   speculatively now.
 
-## Amendment (#2886) — the persona changed by 10×; the decision holds, the argument does not
+## Amendment (#2886) - the persona changed by 10×; the decision holds, the argument does not
 
 `docs/specs/product-spec-oms-wave3b-scan-pick-pack.md` § 1.1 widened the operator persona
 **programme-wide** to P-D, ~1000 orders/day. The Context above rests on a sentence that is now
 false: *"This persona's volume (10–100 orders/day) means the total corpus is small for years"*. It
-is not. At 1000 orders/day `order_records` gains ~365 000 rows a year and `order_line_items`
-roughly two to three times that. The corpus stops being small inside the first year, and the
-Alternatives section's *"disproportionate to 10–100 orders/day"* names a number wrong by an order
-of magnitude.
+is not. At 1000 orders/day `order_records` gains ~365 000 rows a year, and `order_line_items` two to
+three times that if an order has two to three lines (an assumption, not a measurement). The corpus
+stops being small inside the first year, and the Alternatives section's *"disproportionate to 10–100
+orders/day"* names a number wrong by an order of magnitude. The persona table this ADR took its volume
+from, `product-spec-1976-analytics.md` § 2, now points here.
+
+Size does matter once a read is not bounded, and that part has been measured. On a seeded
+`order_records` of one million rows, about 2.7 years at 1000 orders/day, #2843 found an unindexable
+`COUNT(*)` taking 142 ms of a 149 ms `/orders` request (`docs/engineering-standards.md` § When A
+Paginated Total Is Expensive). That is the orders list, not an analytics read.
 
 **Decision 3 (no materialized view) still stands, on a different argument.** The property that
-makes the live aggregate cheap was never corpus size — it is that every analytics read is a
-**bounded date-range aggregate over indexed, typed columns**. `/analytics/sales` scans one range,
-not one history: at 1000/day a 30-day window is ~30 000 order rows and ~70 000 line rows, which is
-a small aggregate for Postgres whatever sits behind it, and `order_records.placedAt`,
+makes the live aggregate cheap was never corpus size - it is that the sales, channel and top-product
+aggregates this ADR exists for are **bounded date-range aggregates over indexed, typed columns**.
+They scan one range, not one history: at 1000/day a 30-day window is ~30 000 order rows and, on the
+same assumption, 60 000-90 000 line rows, whatever sits behind it, and `order_records.placedAt`,
 `order_line_items (sourceConnectionId, placedAt)` and `(productId, placedAt)` are the indexes that
 keep it bounded. `PERCENTILE_CONT` sorts the window, not the table. A materialized view would
 still buy a refresh-staleness story the trust pillars (spec § 1a, L1–L3) exist to eliminate, and
 that trade is unchanged by volume.
 
-So the restatement is: **the read is bounded, therefore the view is unnecessary** — not *the table
+So the restatement is: **the read is bounded, therefore the view is unnecessary** - not *the table
 is small, therefore nothing matters*. The two arguments recommend the same thing today and diverge
 the moment a query is added that is not date-bounded.
 
-**Which is exactly the one read that no longer fits.** `findEarliestOrderDateByConnection` (#2083,
-the per-channel `coverageComplete` signal consumed by `/analytics/sales` and `/analytics/trust`) is
-`MIN(COALESCE("placedAt", "createdAt"))` grouped by connection **over the connection's entire
-history**, with no date bound and — because of the `COALESCE` — no index that can answer it as a
-min-scan. That is the same shape #2615 found and split on `sync_jobs`, one table over. It is not
-known to be slow, and this amendment does not claim it is: **it needs measurement at P-D volume
-before anything is done about it**, and the honest position today is that nobody has that number.
-If it does degrade, the remedy is a bounded or cached coverage floor, not a materialized view of
-the aggregates.
+**One read behind these pages is not date-bounded.** `findEarliestOrderDateByConnection` (#2083; the
+service method is `getEarliestOrderDateByConnection`) supplies the per-channel `coverageComplete`
+signal on `/analytics/sales` and the coverage date on `/analytics/trust`. It is
+`MIN(COALESCE("placedAt", "createdAt"))` grouped by connection **over each connection's entire
+history**, and because of the `COALESCE` no existing index can answer it as a min-scan. That is the same
+shape #2615 found and split on `sync_jobs`. It is not known to be slow, and this amendment does not
+claim it is: #2843 did not time it, and nobody has that number. **It needs measurement at ~1000
+orders/day volume before anything is done about it, and #2886 stays open as the owner of that
+measurement.** If it does degrade, the remedy is a bounded or cached coverage floor, not a materialized
+view of the aggregates.
+
+**Plans that still quote the old volume** are point-in-time records and stay as written:
+`implementation-plan-top-products-analytics.md`, `implementation-plan-order-cancellation-record-state.md`,
+`implementation-plan-sales-channel-aggregates.md`, `implementation-plan-order-analytics-read-model.md`,
+`implementation-plan-analytics-trust-earliest-order-date.md` and
+`implementation-plan-tax-coverage-bounded-fetch.md`. Do not reuse their "10–100 orders/day" argument.
 
 **Unchanged:** the Migration path above already says to revisit with real numbers rather than
 speculatively. That instruction is now live rather than hypothetical.

@@ -43,7 +43,7 @@ Two rules follow, and they are the load-bearing half:
 **Migration path:**
 - Additive. Existing invoice and fiscal reads keep their callers; the projection is a new read consumed by the three redesigned surfaces.
 
-## Amendment (#2886) — the inherited volume argument, re-checked
+## Amendment (#2886) - the inherited volume argument, re-checked
 
 The Alternatives section rejects a materialized read model *"at this volume"*, citing
 [ADR-036](./036-cross-context-read-model-joins.md) and
@@ -51,15 +51,18 @@ The Alternatives section rejects a materialized read model *"at this volume"*, c
 the programme-wide persona change to ~1000 orders/day
 (`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1), and the borrowed argument survives the change
 **for a reason this ADR should state rather than inherit**: the projection is read either for ONE
-order (the detail panel) or **batched across the ids of ONE page** of the orders list — the
-`getEarliestOrderDateByConnection` batching precedent (#2083) named in the Consequences. Neither
-read scales with the size of the table, so a table growing tenfold does not move either cost.
+order (the detail panel) or **batched across the ids of ONE page** of the orders list, and both
+record tables are indexed on `orderId`. The number of rows a request reads therefore follows the page,
+not the table.
+
+The Consequences cite `getEarliestOrderDateByConnection` (#2083) as the precedent for that batching.
+Only its shape is borrowed: many ids, one query. The rows it scans are not bounded, which is why
+ADR-039's amendment names the same read as the one that needs measuring.
 
 That is a stronger property than the one it borrowed. ADR-039's premise was corpus size, which the
 persona change genuinely invalidated; this one is per-request row count, which the persona change
 does not touch at all. **Decision unchanged, and its justification no longer depends on a number
 that moved.**
-
 
 ## References
 

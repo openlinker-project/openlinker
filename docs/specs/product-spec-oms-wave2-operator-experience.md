@@ -68,7 +68,9 @@ holder, three operator problems appear at once, and none of them has a home:
 
 **P-A, the solo/small-team operator** — the actual majority the R1 roadmap inverted around:
 single location, self-shipping or marketplace-fulfilled, 1–3 marketplaces, 1 shop, Polish market,
-no WMS, no 3PL. They are the *only* persona this spec designs for. Two consequences:
+no WMS, no 3PL. They are the *only* persona this spec designs for. (Superseded programme-wide by
+`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1, which adds P-D, ~1000 orders/day. P-A stays
+supported, but do not size new work against P-A's volume alone.) Two consequences:
 
 - Every surface must be **legible without the design document**. The words "authority", "posture"
   and "FulfillmentWork" are forbidden in the UI (design P9, and §2.1 below) because P-A has never

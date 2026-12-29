@@ -42,30 +42,42 @@ The `uq_webhook_deliveries_event_key` unique constraint on `(provider, connectio
 - Two-gate dedup (Postgres outer + Redis inner) means careful failure-handling on both sides; the "what if Postgres succeeds but Redis fails" branch needed explicit logic.
 - The `webhook_deliveries` table grows linearly with webhook volume; needs a periodic compaction policy (deferred — see #711 follow-up notes).
 
-## Amendment (#2886) — the deferred compaction policy is now a real gap, and a delicate one
+## Amendment (#2886) - the deferred compaction policy is still a gap, and what a horizon must respect
 
 The Cons above defer a `webhook_deliveries` compaction policy to a "#711 follow-up" that was never
 filed. #2886 re-checked it after the programme-wide persona change to ~1000 orders/day
-(`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1). Three things are now true.
+(`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1). State of `main` on 2026-12-29:
 
-**The table has no retention, and neither does anything else.** `DemoAccountCleanupService` is
-still the only Postgres row-deletion retention anywhere in the tree. `webhook_deliveries` gains one
-row per verified inbound delivery, so its growth tracks *event* volume rather than order volume —
-at P-D that is plausibly several rows per order per connection, but **nobody has measured the
-per-order event fan-out on a real install and this amendment will not invent one.**
+**The table still has no retention.** Other append-only tables have since got one (`sync_jobs` in
+#2946, `inventory_movements` in #3565), but nothing deletes `webhook_deliveries` by age. It gains one
+row per verified inbound delivery, so it grows with *event* volume rather than order volume. Nobody
+has measured the per-order event fan-out on a real install, and this amendment does not invent one.
 
-**Compaction here is not ordinary retention, and that is why it deserves a design rather than a
-sweep.** The row IS the replay guard: `uq_webhook_deliveries_event_key` is what makes a redelivered
-event a no-op, and #2280 additionally made the row and its `sync_jobs` row commit together. Deleting
-a delivery row **reopens the replay window for that event id**, permanently and silently, for any
-source that redelivers outside the pruned horizon. Any policy therefore has to argue a horizon from
-the sources' own redelivery behaviour, not from table size — the opposite of the argument a growth
-problem invites.
+**A routed event has two durable guards, not one.** Since #2280 the gate transaction inserts the
+`sync_jobs` row first (`ON CONFLICT ("idempotencyKey") DO NOTHING`) and the delivery row second. So:
 
-**Status: needs measurement, then its own design — tracked as #2949.** The gap is filed so it is found deliberately;
-this ADR's decision — Postgres as the authoritative dedup gate — is unchanged and unchallenged by
-it.
+- Delivery row gone, job row still there: a redelivery finds the old job and nothing runs twice. Only
+  the delivery history is wrong, because a new row points at a job that already finished.
+- Job row gone, delivery row still there: a redelivery is acknowledged as a duplicate, **but the job
+  is inserted and runs again**. The #2946 sweep makes this reachable: `succeeded` jobs are deleted
+  after 30 days by default (operator-settable, 30-365).
+- An event that produced no job (a ping or a dead-lettered delivery) has the delivery row as its only
+  guard.
 
+The replay window for a routed event is therefore set today by `sync_jobs` retention, not by this
+table. A re-run job is meant to pull current state from the platform, because a webhook is a trigger and not
+the source of truth, and the timestamp check still rejects a captured request that is replayed as is. What
+is left is a source that signs and sends an old event again.
+
+**What a compaction policy has to argue.** A horizon must come from how late the sources redeliver,
+not from table size, and it must be chosen together with the `sync_jobs` window. "No safe horizon
+exists, keep the table" is an acceptable answer.
+
+**Status: not on `main`.** A proposed design exists only on the unmerged `perf-programme-2840` branch
+(#2919, epic #2840): `docs/operations/data-retention.md` and an ADR numbered 072 there. That number now
+belongs to a different ADR on `main`, so the design needs a new one when it lands. #2949, filed for this
+gap, is closed although no compaction shipped. This ADR's decision - Postgres as the authoritative dedup
+gate - is unchanged.
 
 ## References
 
