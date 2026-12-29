@@ -34,7 +34,11 @@ import type { IRetryClassifierRegistry } from './retry-classifier-registry.servi
  */
 const MAX_DEFERRAL_DELAY_SECONDS = 3600;
 
-/** Wait after a request ended in OpenLinker's own rate-limit queue (#4608). */
+/**
+ * Wait after a request ended in OpenLinker's own rate-limit queue (#4608).
+ * Fixed, not the remaining pause: the extra claim churn during a long pause is
+ * a known tradeoff (ADR-038, amendment #4608, point 5).
+ */
 const RATE_LIMIT_WAIT_DEFERRAL_SECONDS = 30;
 
 @Injectable()
