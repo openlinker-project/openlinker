@@ -8,6 +8,7 @@
  * @module libs/integrations/inpost/src/infrastructure/http
  */
 import { Logger } from '@openlinker/shared/logging';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { InpostUnauthorizedException } from '../../../domain/exceptions/inpost-unauthorized.exception';
 import { InpostForbiddenException } from '../../../domain/exceptions/inpost-forbidden.exception';
@@ -383,6 +384,16 @@ describe('InpostHttpClient', () => {
   });
 
   describe('non-idempotent POST retry gating (#3469 — guards double-label)', () => {
+    it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+      const notSent = new RateLimitAbortedError();
+      fetchMock.mockRejectedValue(notSent);
+
+      await expect(
+        client.request({ method: 'POST', path: '/v1/organizations/org-1/shipments', body: {} })
+      ).rejects.toBe(notSent);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('should NOT retry an ambiguous 5xx on a POST with no idempotent flag (exactly one request)', async () => {
       fetchMock.mockResolvedValue(fakeResponse({ ok: false, status: 500, body: '{}' }));
 

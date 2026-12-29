@@ -33,20 +33,20 @@ describe('OMS routing UI flag', () => {
 
 describe('OMS routing UI routes', () => {
   it('should not register the OMS routing pages when the flag is off', () => {
-    const registered = paths(buildCoreChildren(false));
+    const registered = paths(buildCoreChildren(false, false));
     for (const path of OMS_ROUTING_PATHS) {
       expect(registered).not.toContain(path);
     }
   });
 
   it('should register the OMS routing pages when the flag is on', () => {
-    const registered = paths(buildCoreChildren(true));
+    const registered = paths(buildCoreChildren(true, false));
     for (const path of OMS_ROUTING_PATHS) {
       expect(registered).toContain(path);
     }
   });
 
   it('should withhold the OMS routing pages in the default build', () => {
-    expect(paths(coreChildren)).toEqual(paths(buildCoreChildren(false)));
+    expect(paths(coreChildren)).toEqual(paths(buildCoreChildren(false, false)));
   });
 });

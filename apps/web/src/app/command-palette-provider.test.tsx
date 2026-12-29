@@ -128,6 +128,23 @@ describe('CommandPaletteProvider', () => {
       expect(screen.getByText('Fixture Connection')).toBeInTheDocument();
     });
 
+    it('should name a recent page in the current language, and keep the stored label of anything else (#4307)', () => {
+      localStorage.setItem(
+        RECENTS_KEY,
+        JSON.stringify([
+          { id: 'nav:/returns', label: 'Zwroty', description: 'Sprzedaż', to: '/returns' },
+          { id: 'order:o_fixture', label: 'Zamówienie 1001', to: '/orders/o_fixture' },
+        ])
+      );
+
+      renderPalette();
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+
+      expect(screen.getAllByText('Returns').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Zwroty')).not.toBeInTheDocument();
+      expect(screen.getByText('Zamówienie 1001')).toBeInTheDocument();
+    });
+
     it('should persist a selected item to localStorage', async () => {
       const user = userEvent.setup();
       renderPalette();

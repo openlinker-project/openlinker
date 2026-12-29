@@ -310,6 +310,7 @@
     "PRICING_SYNC_STALE": "These settings changed since you opened the page. Reload and try again.",
     "PRICING_SYNC_UPDATE_IN_PROGRESS": "Another change to these settings is being saved. Try again in a moment.",
     "PRODUCT_IMAGE_NOT_FOUND": "This product image is not available.",
+    "PRODUCT_IMAGE_NOT_READY": "This picture is not fetched from the shop yet. Try again in a moment.",
     "PRODUCT_NOT_FOUND": "This product no longer exists.",
     "PRODUCT_VARIANT_COST_INVALID": "The cost amount or currency is not valid.",
     "PRODUCT_VARIANT_IMAGE_NOT_FOUND": "This variant image is not available.",

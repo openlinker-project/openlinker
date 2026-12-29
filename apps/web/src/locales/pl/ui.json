@@ -238,8 +238,6 @@
     "change": "Zmień"
   },
   "languageSwitch": {
-    "beta": "Beta",
-    "betaHint": "Część zawartości może być jeszcze nieprzetłumaczona.",
     "current": "Język: {name}",
     "label": "Język"
   },
@@ -370,9 +368,11 @@
     "system": "Auto"
   },
   "toast": {
+    "announcement": "Powiadomienie",
     "dismiss": "Zamknij",
     "dismissNamed": "Zamknij: {title}",
-    "notification": "powiadomienie"
+    "notification": "powiadomienie",
+    "region": "Powiadomienia ({hotkey})"
   },
   "wizard": {
     "summary": "Podsumowanie konfiguracji"
