@@ -69,8 +69,8 @@ export class BenchLabelController {
       '(use `label/replace`), no-weight, no-address, no-dimensions, no-template, ' +
       'order-unreadable, ' +
       'holder-unresolved, no-label-processor, no-delivery-method, work-not-eligible, ' +
-      'shipment-claimed-by-sibling-work, carrier-refused, outcome-unknown (the ' +
-      'label may exist), generate-in-progress. Not a close ' +
+      'shipment-claimed-by-sibling-work, carrier-refused, carrier-unavailable ' +
+      '(try again), outcome-unknown (the label may exist), generate-in-progress. Not a close ' +
       'verb: the box is shut by the last verification, never by this route.',
   })
   @ApiResponse({ status: 201, type: BenchGenerateLabelResponseDto })

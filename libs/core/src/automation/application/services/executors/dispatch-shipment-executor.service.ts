@@ -129,7 +129,7 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
         return failed(
           step,
           'shipment-no-template',
-          'The carrier needs a parcel size (for example a locker size) and the shipping rule gives none, so no label was bought. Set the size on the shipping rule.',
+          'The carrier needs a parcel size (for example a locker size) and the shipping rule gives none, so no label was bought. Set the size on the shipping rule.'
         );
       }
       if (missing === 'dimensions') {

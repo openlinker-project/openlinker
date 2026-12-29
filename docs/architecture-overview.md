@@ -799,7 +799,12 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   worker would refuse. What the carrier itself refuses is visible to the preview only where its
   adapter declares it (`ParcelRequirementsReader`: a box, a size template). A purchase that failed
   after it was sent is `outcome-unknown`, not a refusal: the adapter error carries
-  `writeOutcomeUnknown` (`isWriteOutcomeUnknown`), because the label may exist. The data enters as arguments because a `shipping -> products` edge would close
+  `writeOutcomeUnknown` (`isWriteOutcomeUnknown`), because the label may exist. `dispatch()` records
+  that on the shipment (`providerCode = 'outcome-unknown'`), and the job dispatches `unattended`: a
+  later attempt only ADOPTS the label through the carrier's reference lookup (#1917) and never buys.
+  It retries only while the carrier can be asked and has not answered; a carrier with no lookup, an
+  empty answer or a changed route ends as `auto_dispatch_outcome_unknown` for a person to decide. An
+  operator who asks again still gets the best-effort lookup and then a new label. The data enters as arguments because a `shipping -> products` edge would close
   `products -> listings -> shipping`. The handler uses the individual steps rather than the
   composition, to keep its historical evaluation ORDER: a step that throws a retryable error must
   not be reached before a refusal that precedes it. (2) **`autoDispatch.trigger`** (`on-accept`
@@ -822,6 +827,8 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   merges both, classifies through `classifyAutoDispatchJob` (one table, `AUTO_DISPATCH_OUTCOME_REASONS`,
   shared with the handler's strings) and puts a `dead` job under "needs your input", because its
   retries are spent. `lastError` is never returned: a carrier's message can carry recipient detail.
+  The job key is permanent, so nothing rewrites a refusal once it is solved: the read drops one whose
+  work has a label by now or whose order was cancelled.
   (4) **The preview is a read** (`POST .../auto-dispatch/preview`, a POST only because the draft
   settings travel in a body). It is coerced by the same rules as a saved config
   (`readAutoDispatchParcelDefaults`), takes the connection's most recent works from the worklist
@@ -848,7 +855,12 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   and a label an operator adds by hand after a refusal, so that notice can take one sweep tick.
   (3) **A waiting work does not count against the sweep budget**: a refused label can wait for days,
   and an oldest-first page full of them would starve every other work, so the run reads the next page
-  without them. An unreadable holder leaves the slot open, because telling a channel cannot be undone.
+  without them. A run that reaches its cap of waiting works with others still unread logs
+  `fulfillment_relay_reconcile_awaiting_label_cap`, and a waiting work is never logged as stuck.
+  An unreadable holder leaves the slot open, because telling a channel cannot be undone.
+  **Changing the trigger from `on-parcel-closed` to `on-accept` while a box is open buys it no label**:
+  accept skipped the purchase and the close no longer makes one. The channel is then told at the close
+  without a tracking number, so buy that label by hand before the box closes.
 
 ### 29. Paginated reads: the total is a second stage
 

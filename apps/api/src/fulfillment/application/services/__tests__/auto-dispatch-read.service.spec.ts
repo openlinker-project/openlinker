@@ -7,12 +7,16 @@
  *
  * @module apps/api/src/fulfillment/application/services/__tests__
  */
-import type { FulfillmentWorkView, IFulfillmentWorklistService } from '@openlinker/core/fulfillment';
+import type {
+  FulfillmentWorkView,
+  IFulfillmentWorklistService,
+} from '@openlinker/core/fulfillment';
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { IOrderRecordService } from '@openlinker/core/orders';
+import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { ISyncJobsService, SyncJob } from '@openlinker/core/sync';
 
-import type { IAutoDispatchPlanContextLoader } from '../auto-dispatch-plan-context.loader';
+import type { IAutoDispatchPlanContextLoader } from '../../interfaces/auto-dispatch-plan-context.loader.interface';
 import { AutoDispatchReadService } from '../auto-dispatch-read.service';
 
 const CONNECTION_ID = '11111111-1111-1111-1111-111111111111';
@@ -65,6 +69,7 @@ describe('AutoDispatchReadService (#2729)', () => {
   let worklist: jest.Mocked<IFulfillmentWorklistService>;
   let planContext: jest.Mocked<IAutoDispatchPlanContextLoader>;
   let orderRecords: jest.Mocked<IOrderRecordService>;
+  let shipments: jest.Mocked<IShipmentQueryService>;
   let service: AutoDispatchReadService;
 
   beforeEach(() => {
@@ -93,14 +98,20 @@ describe('AutoDispatchReadService (#2729)', () => {
       }),
     } as unknown as jest.Mocked<IAutoDispatchPlanContextLoader>;
     orderRecords = {
-      findByIds: jest.fn().mockResolvedValue([{ internalOrderId: 'ol_order_1', orderNumber: 'A-1' }]),
+      findByIds: jest
+        .fn()
+        .mockResolvedValue([{ internalOrderId: 'ol_order_1', orderNumber: 'A-1' }]),
     } as unknown as jest.Mocked<IOrderRecordService>;
+    shipments = {
+      findByFulfillmentWorkIds: jest.fn().mockResolvedValue(new Map()),
+    } as unknown as jest.Mocked<IShipmentQueryService>;
     service = new AutoDispatchReadService(
       connections,
       syncJobs,
       worklist,
       planContext,
-      orderRecords
+      orderRecords,
+      shipments
     );
   });
 
@@ -249,12 +260,77 @@ describe('AutoDispatchReadService (#2729)', () => {
       ]);
     });
 
+    describe('a refusal somebody already dealt with', () => {
+      const refusedWorks = (...workIds: string[]): void => {
+        syncJobs.findJobs.mockImplementation((filters) =>
+          filters.outcome === 'business_failure'
+            ? page(
+                workIds.map((workId) =>
+                  job({
+                    id: workId,
+                    payload: { schemaVersion: 1, workId, orderId: `ol_order_${workId}` },
+                    outcome: 'business_failure',
+                    outcomeReason: 'auto_dispatch_no_weight',
+                  })
+                )
+              )
+            : page([])
+        );
+      };
+      const listed = async (limit = 50): Promise<(string | null)[]> =>
+        (await service.listRefusals(CONNECTION_ID, limit)).needsInput.map((r) => r.workId);
+
+      it('should drop the works that have a label now, in one read, before the limit', async () => {
+        refusedWorks('w1', 'w2', 'w3');
+        shipments.findByFulfillmentWorkIds.mockResolvedValue(
+          new Map([
+            ['w1', [{ providerShipmentId: 'p1' }]],
+            // A row that never reached the carrier is not a label.
+            ['w2', [{ providerShipmentId: null }]],
+          ]) as never
+        );
+
+        expect(await listed(1)).toEqual(['w2']);
+        expect(shipments.findByFulfillmentWorkIds).toHaveBeenCalledTimes(1);
+        expect(shipments.findByFulfillmentWorkIds).toHaveBeenCalledWith(
+          ['w1', 'w2', 'w3'],
+          'outbound'
+        );
+      });
+
+      it('should drop the works of a cancelled order', async () => {
+        refusedWorks('w1', 'w2');
+        orderRecords.findByIds.mockResolvedValue([
+          { internalOrderId: 'ol_order_w1', isCancelled: true },
+        ] as never);
+
+        expect(await listed()).toEqual(['w2']);
+      });
+
+      it('should keep every refusal when the labels cannot be read', async () => {
+        refusedWorks('w1');
+        shipments.findByFulfillmentWorkIds.mockRejectedValue(new Error('db down'));
+
+        expect(await listed()).toEqual(['w1']);
+      });
+    });
+
     it('should cap each bucket at the requested limit, newest first', async () => {
       syncJobs.findJobs.mockImplementation((filters) =>
         filters.outcome === 'business_failure'
           ? page([
-              job({ id: 'old', outcome: 'business_failure', outcomeReason: 'auto_dispatch_no_address', updatedAt: new Date('2026-10-01T00:00:00Z') }),
-              job({ id: 'new', outcome: 'business_failure', outcomeReason: 'auto_dispatch_no_address', updatedAt: new Date('2026-10-02T00:00:00Z') }),
+              job({
+                id: 'old',
+                outcome: 'business_failure',
+                outcomeReason: 'auto_dispatch_no_address',
+                updatedAt: new Date('2026-10-01T00:00:00Z'),
+              }),
+              job({
+                id: 'new',
+                outcome: 'business_failure',
+                outcomeReason: 'auto_dispatch_no_address',
+                updatedAt: new Date('2026-10-02T00:00:00Z'),
+              }),
             ])
           : page([])
       );
@@ -377,15 +453,13 @@ describe('AutoDispatchReadService (#2729)', () => {
         limit: 10,
         offset: 0,
       } as never);
-      planContext.load
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
-          record: {},
-          order,
-          parcelProfile: null,
-          variantWeightGrams: new Map([['v1', 700]]),
-          requirementsFor: () => null,
-        } as never);
+      planContext.load.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        record: {},
+        order,
+        parcelProfile: null,
+        variantWeightGrams: new Map([['v1', 700]]),
+        requirementsFor: () => null,
+      } as never);
 
       const view = await service.preview(CONNECTION_ID, {}, 10);
 
@@ -399,13 +473,15 @@ describe('AutoDispatchReadService (#2729)', () => {
         limit: 10,
         offset: 0,
       } as never);
-      planContext.load.mockRejectedValueOnce(new Error('routing read failed')).mockResolvedValueOnce({
-        record: {},
-        order,
-        parcelProfile: null,
-        variantWeightGrams: new Map([['v1', 700]]),
-        requirementsFor: () => null,
-      } as never);
+      planContext.load
+        .mockRejectedValueOnce(new Error('routing read failed'))
+        .mockResolvedValueOnce({
+          record: {},
+          order,
+          parcelProfile: null,
+          variantWeightGrams: new Map([['v1', 700]]),
+          requirementsFor: () => null,
+        } as never);
 
       const view = await service.preview(CONNECTION_ID, {}, 10);
 

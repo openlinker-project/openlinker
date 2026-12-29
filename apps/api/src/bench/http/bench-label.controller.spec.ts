@@ -161,7 +161,10 @@ describe('BenchLabelController — POST work/:workId/label (#2729, D46)', () => 
   });
 
   it('should name admin, operator and packer on the route', () => {
-    const roles = new Reflector().get<string[]>(ROLES_KEY, BenchLabelController.prototype.generateLabel);
+    const roles = new Reflector().get<string[]>(
+      ROLES_KEY,
+      BenchLabelController.prototype.generateLabel
+    );
     expect([...roles].sort()).toEqual(['admin', 'operator', 'packer']);
   });
 
@@ -185,7 +188,9 @@ describe('BenchLabelController — POST work/:workId/label (#2729, D46)', () => 
     await expect(controller.generateLabel('work-1', user)).rejects.toMatchObject({
       response: { code: 'BENCH_LABEL_GENERATE_REFUSED', reason: 'auto-dispatch-on' },
     });
-    await expect(controller.generateLabel('work-1', user)).rejects.toBeInstanceOf(ConflictException);
+    await expect(controller.generateLabel('work-1', user)).rejects.toBeInstanceOf(
+      ConflictException
+    );
   });
 
   it.each([new FulfillmentWorkNotFoundError('w'), new BenchParcelNotAtThisBenchError('w')])(

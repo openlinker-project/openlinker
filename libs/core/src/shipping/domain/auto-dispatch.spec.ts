@@ -533,7 +533,11 @@ describe('the shared auto-dispatch decision (#2729)', () => {
       'should classify the terminal outcomeReason %s as %s, needing input',
       (outcomeReason, code) => {
         expect(
-          classifyAutoDispatchJob({ status: 'succeeded', outcome: 'business_failure', outcomeReason })
+          classifyAutoDispatchJob({
+            status: 'succeeded',
+            outcome: 'business_failure',
+            outcomeReason,
+          })
         ).toEqual({ code, bucket: 'needs-input' });
       }
     );
@@ -546,10 +550,12 @@ describe('the shared auto-dispatch decision (#2729)', () => {
           outcomeReason: 'auto_dispatch_from_the_future',
         })
       ).toEqual({ code: 'unknown', bucket: 'needs-input' });
-      expect(classifyAutoDispatchJob({ status: 'succeeded', outcome: 'business_failure' })).toEqual({
-        code: 'unknown',
-        bucket: 'needs-input',
-      });
+      expect(classifyAutoDispatchJob({ status: 'succeeded', outcome: 'business_failure' })).toEqual(
+        {
+          code: 'unknown',
+          bucket: 'needs-input',
+        }
+      );
     });
 
     it('should not treat a successful job as a refusal (already-has-label is a success)', () => {

@@ -344,13 +344,6 @@ export class BenchUnlabelledParcelListResponseDto {
 }
 
 /**
- * Replace-label response (#3654). `cancelled-not-replaced` is a 2xx on purpose:
- * money and the carrier state DID change (the old label is void), so the bench
- * must read it as a result, not an error. With `voidState: 'in-doubt'` it may
- * have changed - which is still a result the bench must render, never an error
- * the client could read as "nothing happened".
- */
-/**
  * What `POST /bench/work/:workId/label` answers on success (#2729, D46).
  *
  * Only the shipment id: the bench reads the label itself through
@@ -362,6 +355,13 @@ export class BenchGenerateLabelResponseDto {
   shipmentId!: string;
 }
 
+/**
+ * Replace-label response (#3654). `cancelled-not-replaced` is a 2xx on purpose:
+ * money and the carrier state DID change (the old label is void), so the bench
+ * must read it as a result, not an error. With `voidState: 'in-doubt'` it may
+ * have changed - which is still a result the bench must render, never an error
+ * the client could read as "nothing happened".
+ */
 export class BenchReplaceLabelResponseDto {
   @ApiProperty({ enum: ['replaced', 'cancelled-not-replaced'] })
   outcome!: 'replaced' | 'cancelled-not-replaced';

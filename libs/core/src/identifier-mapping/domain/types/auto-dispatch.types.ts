@@ -145,8 +145,9 @@ export function readAutoDispatchParcelDefaults(
 }
 
 function readParcelDefaults(candidate: Record<string, unknown>): AutoDispatchParcelDefaults {
-  const result: { -readonly [K in keyof AutoDispatchParcelDefaults]: AutoDispatchParcelDefaults[K] } =
-    {};
+  const result: {
+    -readonly [K in keyof AutoDispatchParcelDefaults]: AutoDispatchParcelDefaults[K];
+  } = {};
   if (typeof candidate.parcelTemplate === 'string' && candidate.parcelTemplate.trim().length > 0) {
     result.parcelTemplate = candidate.parcelTemplate;
   }
