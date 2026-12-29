@@ -33,6 +33,7 @@ import { devUiRoute } from './dev-ui.route';
 import { insightsRoute } from './insights.route';
 import { inventoryLocationsRoute } from './inventory-locations.route';
 import { inventoryMovementsRoute } from './inventory-movements.route';
+import { buyerBlocklistRoute } from './buyer-blocklist.route';
 import { orderTagsSettingsRoute } from './order-tags-settings.route';
 import { buyerDataRoute } from './buyer-data.route';
 import { buyerEmailsLegacyRedirects } from './buyer-emails.route';
@@ -109,6 +110,7 @@ export function buildCoreChildren(
     connectionsRoute,
     ...(omsRoutingUiEnabled ? [inventoryLocationsRoute] : []),
     orderTagsSettingsRoute,
+    buyerBlocklistRoute,
     ...buyerEmailsLegacyRedirects,
     buyerDataRoute,
     adaptersRoute,

@@ -78,6 +78,7 @@ import {
   type CurrencySettingsApi,
 } from '../../features/currency-settings/api/currency-settings.api';
 import { createCursorsApi, type CursorsApi } from '../../features/cursors/api/cursors.api';
+import { createBuyerBlocklistApi, type BuyerBlocklistApi } from '../../features/customers/api/buyer-blocklist.api';
 import { createCustomersApi, type CustomersApi } from '../../features/customers/api/customers.api';
 import {
   createFiscalizationApi,
@@ -284,6 +285,7 @@ export interface CoreApiClient {
   currencySettings: CurrencySettingsApi;
   cursors: CursorsApi;
   customers: CustomersApi;
+  buyerBlocklist: BuyerBlocklistApi;
   fiscalization: FiscalizationApi;
   health: HealthApi;
   inventory: InventoryApi;
@@ -558,6 +560,7 @@ export function createApiClient({
     currencySettings: createCurrencySettingsApi(request),
     cursors: createCursorsApi(request),
     customers: createCustomersApi(request),
+    buyerBlocklist: createBuyerBlocklistApi(request),
     fiscalization: createFiscalizationApi(request),
     health: createHealthApi(request),
     inventory: createInventoryApi(request),

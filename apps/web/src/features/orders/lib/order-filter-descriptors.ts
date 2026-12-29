@@ -76,6 +76,7 @@ export type OrderFilterGroup =
   | 'phase'
   | 'source'
   | 'shipment'
+  | 'holds'
   | 'exceptions'
   | 'gifts'
   | 'tags';
@@ -309,7 +310,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
   },
   holdReason: {
     param: 'hold',
-    group: 'exceptions',
+    group: 'holds',
     analyticsName: 'hold_reason',
     isActive: (s) => s.holdReason !== undefined,
     chip: (s, ctx) =>

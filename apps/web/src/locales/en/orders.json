@@ -912,6 +912,7 @@
       "submitting": "Putting on hold...",
       "title": "Put this order on hold"
     },
+    "placedByBlocklist": "buyer blocklist",
     "reasons": {
       "address-invalid": {
         "hint": "The delivery address failed validation, so this order cannot be shipped.",
@@ -1194,6 +1195,7 @@
     "groups": {
       "exceptions": "Exceptions",
       "gifts": "Gifts",
+      "holds": "On hold",
       "phase": "Stage",
       "shipment": "Shipment",
       "source": "Source & dates",

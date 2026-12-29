@@ -54,6 +54,12 @@ import { OrderTagChip } from './order-tag-chip';
 const TAG_FIND_THRESHOLD = 8;
 
 
+/** Fraud review first: it is the one hold somebody else is waiting on an answer for. */
+const HOLD_REASON_OPTIONS = [
+  'fraud-review',
+  ...HoldReasonValues.filter((reason) => reason !== 'fraud-review'),
+] as const;
+
 /**
  * Phase → `OrderLifecyclePhaseSummary` field (#2310). The summary is camelCase
  * per bucket while the phase union is snake_case; an exhaustive `Record` makes
@@ -363,24 +369,34 @@ export function OrderListFilterBar({
       </FilterChecks>
     </>
   );
+  const holdsBody = (
+    <FilterChecks role="radiogroup" aria-label={COPY.fields.hold}>
+      <FilterCheck
+        type="radio"
+        name={`${panelId}-hold`}
+        label={COPY.anyHold}
+        checked={state.holdReason === undefined}
+        onChange={() => {
+          filtersApi.setFilter('holdReason', '');
+        }}
+      />
+      {HOLD_REASON_OPTIONS.map((reason) => (
+        <FilterCheck
+          key={reason}
+          type="radio"
+          name={`${panelId}-hold`}
+          label={holdReasonLabel(reason)}
+          count={summary?.byHoldReason ? (summary.byHoldReason[reason] ?? 0) : undefined}
+          checked={state.holdReason === reason}
+          onChange={() => {
+            filtersApi.setFilter('holdReason', reason);
+          }}
+        />
+      ))}
+    </FilterChecks>
+  );
   const exceptionsBody = (
     <>
-      <FilterField label={COPY.fields.hold}>
-        <Select
-          aria-label={COPY.fields.hold}
-          value={state.holdReason ?? ''}
-          onChange={(e) => {
-            filtersApi.setFilter('holdReason', e.target.value);
-          }}
-        >
-          <option value="">{COPY.anyHold}</option>
-          {HoldReasonValues.map((value) => (
-            <option key={value} value={value}>
-              {holdReasonLabel(value)}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
       <FilterChecks>
         <FilterCheck
           label={COPY.checks.salesDocsBlocked}
@@ -598,10 +614,11 @@ export function OrderListFilterBar({
   // as JSX, so a group key between them would count as visible text.
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
     { group: ORDER_FILTER_DESCRIPTORS.phase.group, title: COPY.groups.phase, body: stageBody },
+    { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.holds, body: holdsBody },
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
     { group: ORDER_FILTER_DESCRIPTORS.fulfillmentState.group, title: COPY.groups.shipment, body: shipmentBody },
     { group: ORDER_FILTER_DESCRIPTORS.withGift.group, title: COPY.groups.gifts, body: giftsBody },
-    { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.exceptions, body: exceptionsBody },
+    { group: ORDER_FILTER_DESCRIPTORS.salesDocumentBlocked.group, title: COPY.groups.exceptions, body: exceptionsBody },
     { group: ORDER_FILTER_DESCRIPTORS.tag.group, title: COPY.groups.tags, body: tagsBody },
   ];
 
@@ -706,7 +723,7 @@ export function OrderListFilterBar({
                 title={title}
                 summary={s.text}
                 active={s.active}
-                defaultOpen={index === 0 || s.active}
+                defaultOpen={index === 0 || group === 'holds' || s.active}
               >
                 {body}
               </FilterSection>

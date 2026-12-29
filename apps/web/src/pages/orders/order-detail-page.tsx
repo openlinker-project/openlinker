@@ -101,6 +101,7 @@ import { canOfferGenerateLabel } from '../../features/orders/lib/order-peek-next
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
+import { BuyerBlocklistCard } from '../../features/orders/components/buyer-blocklist-card';
 import { DestinationRoutingCallout } from '../../features/orders/components/destination-routing-callout';
 import { MultipackHoldBanner } from '../../features/bundles';
 import { orderStatusLabel } from '../../features/orders/lib/order-status-label';
@@ -1148,6 +1149,9 @@ export function OrderDetailPage(): ReactElement {
           </NoteChip>
         </div>
       ) : null}
+
+      {/* Keyed per order: its release state must not follow to a cached next order. */}
+      <BuyerBlocklistCard key={`blocklist:${order.internalOrderId}`} activeHold={order.activeHold} />
 
       <DestinationRoutingCallout
         reason={order.destinationRoutingBlockReason}

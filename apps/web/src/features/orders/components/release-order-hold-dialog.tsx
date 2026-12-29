@@ -21,7 +21,7 @@ import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, D
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { OrderHold, ProvisioningResume } from '../api/orders.types';
 import { describeHoldWriteError } from '../lib/order-hold-errors';
-import { describeProvisioningResume, holdReasonLabel } from '../lib/order-hold.types';
+import { describeProvisioningResume, holdPlacerLabel, holdReasonLabel } from '../lib/order-hold.types';
 import { useReleaseOrderHoldMutation } from '../hooks/use-release-order-hold-mutation';
 import { HOLD_NOTE_MAX_LENGTH } from './place-order-hold-dialog.schema';
 import type { ReleaseOrderHoldFormValues } from './order-form.types';
@@ -43,7 +43,7 @@ type ReleaseDialogCopy = ResolvedCopy<Messages['orders']>['holds']['releaseDialo
 
 /** When the hold was placed and, when recorded, by whom. */
 function renderPlacedAt(hold: OrderHold, copy: ReleaseDialogCopy): ReactNode {
-  const actor = hold.placedByService ?? hold.placedByUserId;
+  const actor = holdPlacerLabel(hold);
   const time = (): ReactNode => <TimeDisplay iso={hold.placedAt} format="relative" />;
   if (!actor) return time();
   return renderRich(
