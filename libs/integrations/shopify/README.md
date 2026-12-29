@@ -276,6 +276,9 @@ published product back as a new master product (#3985). Use a separate connectio
 - **Images**: only public URLs; a host Shopify cannot reach (docker name, private address) is a warning. Images go
   only to a product with none, so a re-publish does not duplicate them.
 - **Visibility**: `published` sets `ACTIVE` and publishes to the Online Store channel; `draft` sets `DRAFT`.
+- **Stock and visibility of an existing product (#4710)**: a publish with `keepShopState` (automatic publishing of
+  the main catalogue) sets both only on the product or variant it creates. An update keeps the product's status and
+  sales channels and does not touch its inventory.
 - **Categories**: collections. The picker lists the manual collections (flat); provisioning makes one collection per
   category path, handle from the whole path, and adds the product to it.
 - **Parameters**: product metafields - linked to the store's metafield definition when the id is `namespace.key`,

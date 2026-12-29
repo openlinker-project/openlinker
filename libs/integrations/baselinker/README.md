@@ -1,7 +1,7 @@
 # @openlinker/integrations-baselinker
 
 OpenLinker adapter for the product catalogue of [Base](https://base.com) (formerly BaseLinker). It reads
-products. It reads no stock and no orders, and it writes nothing to Base.
+products. It reads no orders, it does not follow stock, and it writes nothing to Base.
 
 The code name is `baselinker` because `base` is too generic to search for. Operators always see **Base**.
 
@@ -10,7 +10,7 @@ The code name is `baselinker` because `base` is too generic to search for. Opera
 | Adapter key | `baselinker.api.v1` |
 | Platform type | `baselinker` |
 | Capability | `ProductMaster` |
-| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader` |
+| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader`, `OpeningStockReader` |
 | Auth | API token in the `X-BLToken` header |
 
 To connect an account, see the [setup guide](./docs/setup-guide.md).
@@ -79,9 +79,15 @@ The adapter decides them for the whole product, in this order:
 
 The adapter does not guess: one name that does not fit moves the whole product to the third way.
 
+### Opening stock
+
+A product that OpenLinker publishes to a shop by itself (#4710) opens there with the stock Base has at that moment:
+the sum of all warehouses minus the reservations, never below 0. It is read from the same product call and stored
+nowhere. Later stock changes in Base do not reach OpenLinker, and a sale in the shop does not reach Base.
+
 ### Not read
 
-- Stock and warehouse locations. The adapter offers no `InventoryMaster`.
+- Changes of stock, and warehouse locations. The adapter offers no `InventoryMaster`.
 - Orders, customers and documents.
 - The texts and photos Base keeps per sales channel (`include_channels_media`).
 

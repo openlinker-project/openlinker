@@ -44,6 +44,10 @@ compares it with those two configuration keys. A pack line or a legacy `depends_
 as does any read failure, and an adapter that created no order (core also asks after a skipped create) answers
 `false` too - the order's holds then stay until dispatch, an under-sell and never an oversell.
 
+An update of a published product uploads photos only when the product has none in the shop, because the webservice
+adds a photo on every upload and cannot say where one came from (#4710). To replace photos, delete them in the shop
+and publish the product again.
+
 Plus the registered side services:
 
 - Connection tester — [`prestashop-connection-tester.adapter.ts`](./src/infrastructure/adapters/prestashop-connection-tester.adapter.ts)
