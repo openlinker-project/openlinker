@@ -62,6 +62,7 @@ const SEARCH_FROM = 4;
 const DRAFT: FirmView = {
   id: 'new',
   name: null,
+  color: '',
   draft: true,
   skipped: [],
   plan: { ...EMPTY_PLAN, guide: true },

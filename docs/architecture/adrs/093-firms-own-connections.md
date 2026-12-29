@@ -14,6 +14,8 @@ The connections page (#4667) shows, per sales account, one shop, one carrier and
 
 **Ownership.** A new context `firms` owns the concept `Firm` ("firma" / "company" on screen).
 
+**Colour.** Every firm has a colour (`firms.color`): the first free one of twelve, then any the operator picks. It marks the firm's connections on the orders pages. The orders list and its counts can be narrowed to one firm (`?firmId=`); the repository reads `connections` by table name for that, as ADR-036 allows.
+
 1. A connection belongs to at most one firm. A connection with `ShippingProviderManager` can also be **shared** with other firms.
 2. Orders, products, labels and documents never pass between connections of different firms, except through a shared carrier. A cross-firm link is refused when it is written.
 3. With two or more firms, a connection without a firm exchanges nothing. Nothing is guessed: the state is visible and has a repair action ("nie wiadomo, czyje to konto").

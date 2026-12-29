@@ -13,6 +13,8 @@ export class Firm {
     public readonly id: string,
     /** `null` = never named by an operator. Shown as "Moja firma" / "My company". */
     public readonly name: string | null,
+    /** `#rrggbb`: what the firm's connections are marked with. */
+    public readonly color: string,
     /** Holds the connections that existed before firms did. */
     public readonly isDefault: boolean,
     public readonly skippedSteps: readonly SetupStep[],

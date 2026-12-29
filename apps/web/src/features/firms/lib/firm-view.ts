@@ -55,6 +55,7 @@ export interface FirmView {
   id: string;
   /** `null` only for the firm that was never named by anybody. */
   name: string | null;
+  color: string;
   /** Being added: it does not exist until it gets a name. */
   draft: boolean;
   skipped: readonly Place[];
@@ -68,6 +69,7 @@ export function toFirmView(firm: Firm): FirmView {
   return {
     id: firm.id,
     name: firm.name,
+    color: firm.color,
     draft: false,
     skipped: firm.skippedSteps,
     plan: firm.setupPlan ?? EMPTY_PLAN,

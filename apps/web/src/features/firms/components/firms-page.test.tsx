@@ -168,6 +168,24 @@ describe('FirmsPage', () => {
     await userEvent.type(field, 'Shop Ltd{Enter}');
     await waitFor(() => expect(update).toHaveBeenCalledWith('f1', { name: 'Shop Ltd' }));
   });
+
+  it('should save a ready-made colour or a typed one, and warn about a twin', async () => {
+    const overview = smallShop();
+    overview.firms.push({ ...firm('f2', 'Second'), color: '#3f8f5b' });
+    const update = vi.fn().mockResolvedValue(overview.firms[0]);
+    open(overview, { firms: { update } });
+    await userEvent.click(await screen.findByRole('button', { name: /^My shop/, expanded: false }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Colour' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Green' }));
+    expect(screen.getByText('Second has almost the same colour.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    const code = screen.getByRole('textbox', { name: 'Colour code' });
+    await userEvent.clear(code);
+    await userEvent.type(code, '#FFE900');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('f1', { color: '#ffe900' }));
+  });
 });
 
 describe('the map', () => {

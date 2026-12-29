@@ -284,6 +284,9 @@ const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."place
 
 @Injectable()
 export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
+  /** Orders of every account of a firm, archived ones too. A read by table name (ADR-036). */
+  private static readonly OF_FIRM_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."firmId" = :firmId)`;
+
   /**
    * The "currency mismatch" predicate (#2464/#2713/#2468 review) — a row
    * that either never got an FX stamp (`reportingCurrency IS NULL`) or was
@@ -894,6 +897,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {
         sourceConnectionId: filters.sourceConnectionId,
       });
+    }
+    if (filters.firmId) {
+      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
     }
 
     if (filters.customerId) {
@@ -3478,6 +3484,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     filters: OrderHealthSummaryFilters
   ): void {
     qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
+    if (filters.firmId) {
+      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    }
     if (filters.sourceConnectionId) {
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {
         sourceConnectionId: filters.sourceConnectionId,

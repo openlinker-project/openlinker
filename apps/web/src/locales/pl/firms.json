@@ -37,6 +37,36 @@
     "productsNote": "produkty i stany",
     "receipts": "Paragony"
   },
+  "color": {
+    "alike": "Prawie taki sam kolor ma {name}.",
+    "alikeMore": "Prawie taki sam kolor ma {name} i jeszcze {n}.",
+    "area": "Nasycenie i jasność",
+    "areaValue": "Nasycenie {saturation}%, jasność {brightness}%",
+    "code": "Kod koloru",
+    "hue": "Odcień",
+    "inOrders": "W zamówieniach",
+    "kind": "Skąd kolor",
+    "names": {
+      "blue": "Niebieski",
+      "brick": "Ceglasty",
+      "brown": "Brązowy",
+      "graphite": "Grafitowy",
+      "green": "Zielony",
+      "heather": "Wrzosowy",
+      "honey": "Miodowy",
+      "olive": "Oliwkowy",
+      "raspberry": "Malinowy",
+      "sea": "Morski",
+      "sky": "Błękitny",
+      "violet": "Fioletowy"
+    },
+    "open": "Kolor",
+    "own": "Własny",
+    "ready": "Gotowe",
+    "saved": "Nowy kolor: {name}.",
+    "title": "Kolor firmy {name}",
+    "wrongCode": "Wpisz kod, na przykład #3A6FD0"
+  },
   "counts": {
     "accounts": {
       "few": "{n} konta",

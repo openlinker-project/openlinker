@@ -1221,6 +1221,8 @@ export interface OrderAttentionSummary {
 }
 
 export interface OrderFilters {
+  /** Orders of every account of this firm. */
+  firmId?: string;
   sourceConnectionId?: string;
   syncStatus?: OrderSyncStatusValue;
   customerId?: string;
@@ -1394,6 +1396,8 @@ export interface OrderPipelineSummary {
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
  */
 export interface OrderHealthSummaryFilters {
+  /** Orders of every account of this firm. */
+  firmId?: string;
   sourceConnectionId?: string;
   customerId?: string;
   createdFrom?: string;

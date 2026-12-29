@@ -37,6 +37,36 @@
     "productsNote": "products and stock",
     "receipts": "Receipts"
   },
+  "color": {
+    "alike": "{name} has almost the same colour.",
+    "alikeMore": "{name} and {n} more have almost the same colour.",
+    "area": "Saturation and brightness",
+    "areaValue": "Saturation {saturation}%, brightness {brightness}%",
+    "code": "Colour code",
+    "hue": "Hue",
+    "inOrders": "In orders",
+    "kind": "Where the colour comes from",
+    "names": {
+      "blue": "Blue",
+      "brick": "Brick",
+      "brown": "Brown",
+      "graphite": "Graphite",
+      "green": "Green",
+      "heather": "Heather",
+      "honey": "Honey",
+      "olive": "Olive",
+      "raspberry": "Raspberry",
+      "sea": "Sea",
+      "sky": "Sky",
+      "violet": "Violet"
+    },
+    "open": "Colour",
+    "own": "Custom",
+    "ready": "Ready-made",
+    "saved": "New colour: {name}.",
+    "title": "Colour of {name}",
+    "wrongCode": "Type a code, for example #3A6FD0"
+  },
   "counts": {
     "accounts": {
       "one": "{n} account",
