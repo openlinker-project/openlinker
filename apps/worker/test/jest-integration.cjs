@@ -189,6 +189,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/inpost/src/$1',
     ),
+    '^@openlinker/integrations-inpost-vonhalsky$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/inpost-vonhalsky/src/index.ts',
+    ),
+    '^@openlinker/integrations-inpost-vonhalsky/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/inpost-vonhalsky/src/$1',
+    ),
     '^@openlinker/integrations-dhl-parcel$': path.resolve(
       __dirname,
       '../../../libs/integrations/dhl-parcel/src/index.ts',

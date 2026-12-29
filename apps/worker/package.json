@@ -34,6 +34,7 @@
     "@openlinker/integrations-fx": "workspace:*",
     "@openlinker/integrations-infakt": "workspace:*",
     "@openlinker/integrations-inpost": "workspace:*",
+    "@openlinker/integrations-inpost-vonhalsky": "workspace:*",
     "@openlinker/integrations-ksef": "workspace:*",
     "@openlinker/integrations-prestashop": "workspace:*",
     "@openlinker/integrations-amazon": "workspace:*",

@@ -45,6 +45,7 @@ import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
 import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
 import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
 import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
+import { VonHalskyIntegrationModule } from '@openlinker/integrations-inpost-vonhalsky';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -92,6 +93,9 @@ export const workerPlugins: PluginEntry[] = [
   // single-use refresh token (refreshed under a lock), tester and classifiers.
   // The shipping capability joins with its adapter.
   FurgonetkaIntegrationModule,
+  // #4689: InPost Von Halsky marketplace, registered worker-side so its retry
+  // and auth-failure classifiers run here. NOT the ShipX plugin above.
+  VonHalskyIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB), registered into the
   // core currency registry at boot. Load-bearing here: order ingestion and the
   // FX retry / reconcile-sweep handlers are worker-side. NOT a plugin - no

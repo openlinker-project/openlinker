@@ -44,6 +44,7 @@ import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
 import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
 import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
 import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
+import { VonHalskyIntegrationModule } from '@openlinker/integrations-inpost-vonhalsky';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -91,6 +92,10 @@ export const apiPlugins: PluginEntry[] = [
   // single-use refresh token (refreshed under a lock), tester and classifiers.
   // The shipping capability joins with its adapter.
   FurgonetkaIntegrationModule,
+  // #4689: InPost Von Halsky marketplace - connection, login, tester and
+  // classifiers. No capability yet. NOT the ShipX plugin above, which ships
+  // parcels and is a different InPost product.
+  VonHalskyIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB). NOT a plugin - it
   // registers no adapter manifest and exposes no capability; it appears here
   // purely as a module-composition seam, exactly as AiIntegrationModule does.
