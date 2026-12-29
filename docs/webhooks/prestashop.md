@@ -6,7 +6,7 @@ This guide explains how to configure and use PrestaShop webhooks with OpenLinker
 
 ## Prerequisites
 
-1. **PrestaShop Installation**: PrestaShop 1.7+ with webhook module installed
+1. **PrestaShop Installation**: PrestaShop 1.7.6 or later with the OpenLinker module installed
 2. **OpenLinker Connection**: Active PrestaShop connection configured in OpenLinker
 3. **Webhook Secret**: Shared secret configured in both PrestaShop and OpenLinker
 
