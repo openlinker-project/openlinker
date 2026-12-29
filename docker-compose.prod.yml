@@ -1,0 +1,224 @@
+# Production install on a single host (#4085). Standalone: do NOT combine it
+# with docker-compose.yml / docker-compose.demo.yml.
+#
+#   cp .env.prod.example .env      # then fill it in
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Guide (first boot, HTTPS, upgrade, backup and restore):
+# docs/production-deployment-guide.md
+#
+# - No demo shops, and no secret has a default: a missing one stops the start
+#   and the error names the variable.
+# - Postgres and Redis publish no port. `web` and `api` listen on loopback only;
+#   the optional `proxy` profile (Caddy) is the one service open to the internet.
+# - `.env` is also passed to `api` and `worker` whole (`env_file`), so every
+#   optional setting documented in apps/{api,worker}/.env.example works from it.
+#   The values under `environment:` win over it.
+name: ${COMPOSE_PROJECT_NAME:-openlinker-prod}
+
+x-service: &service
+  restart: unless-stopped
+  # Docker's default json-file log has no size limit and would fill the disk.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+
+x-database-env: &database-env
+  NODE_ENV: production
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USERNAME: postgres
+  DB_PASSWORD: '${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.prod.example)}'
+  # Overridden only to point the app at a restored database, see the guide.
+  DB_DATABASE: '${DB_DATABASE:-openlinker}'
+  OPENLINKER_CREDENTIALS_ENCRYPTION_KEY: '${OPENLINKER_CREDENTIALS_ENCRYPTION_KEY:?set OPENLINKER_CREDENTIALS_ENCRYPTION_KEY in .env (see .env.prod.example)}'
+
+x-app-env: &app-env
+  <<: *database-env
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  OL_PII_HASH_SALT: '${OL_PII_HASH_SALT:?set OL_PII_HASH_SALT in .env (see .env.prod.example)}'
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.prod.example)}'
+      POSTGRES_DB: openlinker
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first-boot init Postgres answers on its socket only,
+      # so a socket check would let `migrate` start too early.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    <<: *service
+    image: redis:8.4-alpine
+    # `noeviction` on purpose: this Redis holds queues, so a refused write is
+    # better than a silently evicted stream. See docs/operations/redis-stream-retention.md.
+    command: ['redis-server', '--maxmemory', '${REDIS_MAXMEMORY:-2gb}', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # The same nightly backup as docker-compose.yml (#3618), same scripts.
+  # Runbook: docs/operations/backup-and-restore.md
+  backup:
+    <<: *service
+    image: postgres:17-alpine
+    entrypoint: ['/bin/bash', '/scripts/backup-scheduler.sh']
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: '${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.prod.example)}'
+      PGDATABASE: '${DB_DATABASE:-openlinker}'
+      OL_BACKUP_TIME: '${OL_BACKUP_TIME:-03:00}'
+      OL_BACKUP_DIR: /backups
+      OL_BACKUP_DAILY_RETENTION: '${OL_BACKUP_DAILY_RETENTION:-7}'
+      OL_BACKUP_WEEKLY_RETENTION: '${OL_BACKUP_WEEKLY_RETENTION:-4}'
+      OL_BACKUP_WEEKLY_DAY: '${OL_BACKUP_WEEKLY_DAY:-7}'
+    volumes:
+      - postgres-backups:/backups
+      - ./scripts/backup:/scripts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-shot: brings the schema up to date, then exits. `api` and `worker` wait
+  # for it to succeed, so new code never runs on an old schema.
+  migrate:
+    <<: *service
+    restart: 'no'
+    build:
+      context: .
+      target: migrate
+    environment:
+      <<: *database-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *service
+    build:
+      context: .
+      target: production
+    env_file: .env
+    environment:
+      <<: *app-env
+      PORT: 3000
+      HOST: 0.0.0.0
+      JWT_SECRET: '${JWT_SECRET:?set JWT_SECRET in .env (see .env.prod.example)}'
+      OL_BOOTSTRAP_ADMIN_PASSWORD: '${OL_BOOTSTRAP_ADMIN_PASSWORD:?set OL_BOOTSTRAP_ADMIN_PASSWORD in .env (see .env.prod.example)}'
+      OL_DEMO_MODE: '${OL_DEMO_MODE:-false}'
+      OL_REGISTRATION_ENABLED: '${OL_REGISTRATION_ENABLED:-false}'
+      WEB_URL: '${WEB_URL:?set WEB_URL in .env (see .env.prod.example)}'
+      # The browser origin the API accepts. Always the panel's own address.
+      OL_CORS_ORIGIN: '${WEB_URL}'
+      # No colon after the name: empty is valid (panel and API on one host name),
+      # missing is not, because sessions then break without any error message.
+      OL_COOKIE_DOMAIN: '${OL_COOKIE_DOMAIN?set OL_COOKIE_DOMAIN in .env (see .env.prod.example)}'
+    ports:
+      - '${OL_BIND_ADDRESS:-127.0.0.1}:${API_HOST_PORT:-3000}:3000'
+    healthcheck:
+      # /v1/health answers 200 even when Postgres or Redis is down, so read the body.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/v1/health').then(r=>r.json()).then(b=>process.exit(b.status==='ok'?0:1),()=>process.exit(1))"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *service
+    build:
+      context: .
+      target: worker
+    env_file: .env
+    environment:
+      <<: *app-env
+    healthcheck:
+      # The worker has no HTTP port. It writes this key every 10 s with a 120 s
+      # expiry (worker-heartbeat.service.ts), so a hung worker turns unhealthy.
+      test: ['CMD-SHELL', "printf 'EXISTS openlinker:worker:heartbeat\\r\\nQUIT\\r\\n' | nc -w 5 redis 6379 | grep -q '^:1'"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    <<: *service
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Baked into the panel at BUILD time: after changing API_URL run
+        # `up -d --build`, a restart is not enough.
+        VITE_API_BASE_URL: '${API_URL:?set API_URL in .env (see .env.prod.example)}'
+        VITE_APP_ENV: production
+        VITE_DEFAULT_UI_LOCALE: '${VITE_DEFAULT_UI_LOCALE:-en}'
+    ports:
+      - '${OL_BIND_ADDRESS:-127.0.0.1}:${WEB_HOST_PORT:-8090}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Optional HTTPS: `docker compose -f docker-compose.prod.yml --profile proxy up -d`.
+  # Skip it when the host already has its own reverse proxy.
+  caddy:
+    <<: *service
+    profiles: ['proxy']
+    image: caddy:2.11-alpine
+    environment:
+      WEB_URL: '${WEB_URL}'
+      API_URL: '${API_URL}'
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+      - api
+
+volumes:
+  postgres-data:
+  postgres-backups:
+  redis-data:
+  caddy-data:
+  caddy-config:
