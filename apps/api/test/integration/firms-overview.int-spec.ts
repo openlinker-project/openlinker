@@ -135,6 +135,17 @@ describe('Firms overview', () => {
     expect(overview.connections.map(({ id }) => id)).toEqual([shop.id]);
   });
 
+  it('should show an account nobody gave to a firm in the only firm there is', async () => {
+    const shop = await accounts.add('shop', 'Shop');
+    const db = harness.getDataSource();
+    const [{ id: firmId }] = await db.query<{ id: string }[]>(
+      `INSERT INTO "firms" ("isDefault") VALUES (true) RETURNING "id"`
+    );
+    expect(find(await read(), shop)).toMatchObject({ firmId, trouble: null });
+    await db.query(`INSERT INTO "firms" ("name", "nameKey") VALUES ('B', 'b')`);
+    expect(find(await read(), shop)).toMatchObject({ firmId: null, trouble: { kind: 'no-firm' } });
+  });
+
   it('should count the orders of today and say when the last one came', async () => {
     const allegro = await accounts.add('channel', 'Allegro');
     const quiet = await accounts.add('channel', 'Quiet');

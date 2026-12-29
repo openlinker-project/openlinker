@@ -117,7 +117,6 @@ export class OverviewConnectionDto {
       status: connection.status,
       statusChangedAt: connection.statusChangedAt ?? null,
       enabledCapabilities: connection.enabledCapabilities,
-      firmId: connection.firmId ?? null,
       ...rest,
     };
   }

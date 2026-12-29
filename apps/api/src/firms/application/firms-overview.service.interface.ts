@@ -61,6 +61,8 @@ export interface ConnectionTrouble {
 
 export interface OverviewConnection {
   readonly connection: Connection;
+  /** The only firm also for a connection nobody gave to it: the engine treats it so. */
+  readonly firmId: string | null;
   readonly sharedWithFirmIds: readonly string[];
   /** `null`: could not be read. */
   readonly ordersToday: number | null;

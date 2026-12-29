@@ -135,6 +135,9 @@ export class FirmsOverviewService implements IFirmsOverviewService {
         const orders = activity?.get(connection.id);
         return {
           connection,
+          firmId:
+            connection.firmId ??
+            (firms.length === 1 && sharedWithFirmIds.length === 0 ? firms[0].id : null),
           sharedWithFirmIds,
           ordersToday: activity ? (orders?.today ?? 0) : null,
           lastOrderAt: orders?.lastOrderAt ?? null,
