@@ -47,6 +47,31 @@ describe('PluginRegistryContext', () => {
     expect(getByTestId('display').textContent).toBe('Bar');
   });
 
+  it('should read a localised label again on each render', () => {
+    let label = 'Shipping labels';
+    const plugins: OpenLinkerPlugin[] = [
+      {
+        id: 'loc',
+        platformType: 'loc',
+        platform: {
+          get displayName(): string {
+            return label;
+          },
+        },
+      },
+    ];
+    const tree = (suffix: string): ReactElement => (
+      <PluginRegistryProvider plugins={plugins}>
+        <PluginByKey key={suffix} platformType="loc" />
+      </PluginRegistryProvider>
+    );
+    const { getByTestId, rerender } = render(tree('en'));
+    expect(getByTestId('display').textContent).toBe('Shipping labels');
+    label = 'Etykiety nadawcze';
+    rerender(tree('pl'));
+    expect(getByTestId('display').textContent).toBe('Etykiety nadawcze');
+  });
+
   it('returns undefined for an unknown platformType', () => {
     const { getByTestId } = render(
       <PluginRegistryProvider plugins={fixturePlugins}>

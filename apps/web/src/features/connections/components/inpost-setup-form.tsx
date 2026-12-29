@@ -59,7 +59,7 @@ export function InpostSetupForm(): ReactElement {
   const copy = useMessages('connections').inpostSetupForm;
   const setupCopy = useMessages('connections').setup;
   const wizardCopy = useMessages('connections').wizardCreated;
-  const platform = usePlatform('inpost')?.displayName ?? copy.platformFallback;
+  const platform = usePlatform('inpost')?.shortLabel ?? copy.platformFallback;
   const STEP_LABELS = [
     copy.steps.account,
     copy.steps.sender,

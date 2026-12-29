@@ -12,6 +12,7 @@
 export type {
   OpenLinkerPlugin,
   BuildContribution,
+  ConnectionTestFailure,
   PlatformContribution,
   Platform,
   PlatformSetupCard,

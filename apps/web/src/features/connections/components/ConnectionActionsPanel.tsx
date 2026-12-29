@@ -188,7 +188,8 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
               {testLine ? (
                 <ConnectionTestResultLine
                   state={testLine}
-                  platformName={plugin?.displayName ?? connection.name}
+                  platformName={plugin?.shortLabel ?? plugin?.displayName ?? connection.name}
+                  describeFailure={plugin?.describeTestFailure}
                   onRecheck={() => void handleTest()}
                 />
               ) : null}
