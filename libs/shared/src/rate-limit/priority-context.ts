@@ -15,10 +15,29 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { RateLimitPriority } from './rate-limiter.types';
 
+/** One outbound request, followed from OpenLinker's own queue to the remote. */
+export interface OutboundRequestTrace {
+  /** The request got its slot and leaves for the remote. */
+  sent(): void;
+  /**
+   * The remote answered, or the request failed. Without a `sent()` before it,
+   * the request never left the queue. `cancelled` means the request's own
+   * signal ended it, for example a client timeout.
+   */
+  ended(cancelled: boolean): void;
+}
+
+/** Lets a caller tell time spent in OpenLinker's own queue from time spent at the remote. */
+export interface OutboundRequestObserver {
+  queued(): OutboundRequestTrace;
+}
+
 export interface RateLimitPriorityContext {
   priority: RateLimitPriority;
   /** Cancels a queued `acquire()` wait — worker graceful shutdown or interactive-request client disconnect. */
   signal?: AbortSignal;
+  /** Told about every request the transport handles in this context. */
+  observer?: OutboundRequestObserver;
 }
 
 const storage = new AsyncLocalStorage<RateLimitPriorityContext>();
@@ -36,4 +55,9 @@ export function getCurrentPriority(): RateLimitPriority {
 /** The active context's cancellation signal, if any. */
 export function getCurrentRateLimitSignal(): AbortSignal | undefined {
   return storage.getStore()?.signal;
+}
+
+/** The active context's request observer, if any. */
+export function getCurrentRequestObserver(): OutboundRequestObserver | undefined {
+  return storage.getStore()?.observer;
 }

@@ -339,7 +339,8 @@ export class ProductImageProxyService {
         );
         // A 503 with no `Retry-After` is usually a shop that is down, not one
         // that is pacing us; retrying it for minutes only delays the failure.
-        // shortcut: until #4632 pauses on a header-less 503, then revisit.
+        // The transport pauses this host after such a 503 (#4608), so the
+        // pictures behind it wait without sending more requests.
         const throttled =
           response.status === 429 ||
           (response.status === 503 && response.headers.get('retry-after') !== null);

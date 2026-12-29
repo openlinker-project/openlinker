@@ -75,7 +75,7 @@ export interface ConnectedSystemRow {
   name: string;
   platformType: string | null;
   /** Present when the system was probed live; absent rows show the stored connection status. */
-  probe: ServiceHealth | null;
+  probe: Pick<ConnectionHealthEntry, 'status' | 'message' | 'reason'> | null;
   connection: Connection | null;
 }
 
@@ -117,7 +117,7 @@ export function buildConnectedSystemRows(
       connectionId: connection.id,
       name: connection.name,
       platformType: connection.platformType,
-      probe: probe ? { status: probe.status, message: probe.message } : null,
+      probe: probe ?? null,
       connection,
     };
   });
@@ -129,7 +129,7 @@ export function buildConnectedSystemRows(
       connectionId: entry.connectionId,
       name: entry.name ?? platformLabel(entry.platformType),
       platformType: entry.platformType,
-      probe: { status: entry.status, message: entry.message },
+      probe: entry,
       connection: null,
     });
   }
@@ -173,6 +173,16 @@ export function describeSystemHealth(
   if (failing === 0) return plural(total, copy.summary.warnings, { warning });
   if (warning === 0) return plural(total, copy.summary.failing, { failing });
   return plural(total, copy.summary.failingWithWarnings, { failing, warning });
+}
+
+/** The line under a system's name: our own copy for a known cause, else the message as sent. */
+export function probeMessage(
+  probe: ConnectedSystemRow['probe'],
+  copy: SystemHealthCopy
+): string | null {
+  if (!probe || probe.status === 'ok') return null;
+  if (probe.reason === 'held-in-own-queue') return copy.heldInOwnQueue;
+  return probe.message ?? null;
 }
 
 /** One row of either group, already resolved to what it renders. */
@@ -383,7 +393,7 @@ export function SystemHealthList({
             }}
           />
         ) : null,
-      message: row.probe?.message && row.probe.status !== 'ok' ? row.probe.message : null,
+      message: probeMessage(row.probe, copy),
       statusText,
       tone,
     };
