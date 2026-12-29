@@ -6,7 +6,7 @@
  * admin-area rule (hidden for a non-admin, locked in demo mode, #1379),
  * dropping an emptied submenu and collapsing a submenu of one.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE_NAV_GROUPS,
   baseNavLeaves,
@@ -26,6 +26,15 @@ import type { OmsRoutingState } from '../features/fulfillment-authority';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { ANONYMOUS_SESSION, PermissionValues } from '../shared/auth/session.types';
 import type { Session } from '../shared/auth/session.types';
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const ADMIN: BuildNavGroupsInput = {
   isAdmin: true,
@@ -60,6 +69,16 @@ function findParent(groups: NavGroup[], id: string): LiveNavParent | undefined {
 }
 
 describe('buildNavGroups', () => {
+  it.each([
+    ['an admin', ADMIN],
+    ['a demo non-admin', { ...ADMIN, isAdmin: false, role: 'operator', demoMode: true }],
+  ])('hides the AI pages from %s, locked rows included, while withheld (#4549)', (_who, input) => {
+    vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+    const targets = leavesOf(buildNavGroups(input)).map((item) => item.to);
+    expect(targets.filter((to) => to.startsWith('/ai/'))).toEqual([]);
+    expect(targets).toContain('/settings/mcp-tokens');
+  });
+
   describe('structure (#4551)', () => {
     it('renders the variant-F groups in order, the first one headless', () => {
       const groups = buildNavGroups(ADMIN);
