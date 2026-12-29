@@ -45,6 +45,7 @@ import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
 import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
 import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
 import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
+import { BaselinkerIntegrationModule } from '@openlinker/integrations-baselinker';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -92,6 +93,9 @@ export const workerPlugins: PluginEntry[] = [
   // single-use refresh token (refreshed under a lock), tester and classifiers.
   // The shipping capability joins with its adapter.
   FurgonetkaIntegrationModule,
+  // #4709: Base (formerly BaseLinker), registered worker-side because the
+  // catalogue sweep and its retry and auth-failure classifiers run here.
+  BaselinkerIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB), registered into the
   // core currency registry at boot. Load-bearing here: order ingestion and the
   // FX retry / reconcile-sweep handlers are worker-side. NOT a plugin - no

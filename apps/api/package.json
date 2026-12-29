@@ -51,6 +51,7 @@
     "@openlinker/integrations-infakt": "workspace:*",
     "@openlinker/integrations-eparagony": "workspace:*",
     "@openlinker/integrations-amazon": "workspace:*",
+    "@openlinker/integrations-baselinker": "workspace:*",
     "@openlinker/integrations-shoper": "workspace:*",
     "@openlinker/integrations-furgonetka": "workspace:*",
     "@openlinker/integrations-shopify": "workspace:*",
