@@ -21,12 +21,10 @@ import { ProductsModule } from '@openlinker/core/products';
 import { ShippingModule } from '@openlinker/core/shipping';
 import { SyncModule as CoreSyncModule } from '@openlinker/core/sync';
 
+import { AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN } from './application/interfaces/auto-dispatch-plan-context.loader.interface';
 import { AUTO_DISPATCH_READ_SERVICE_TOKEN } from './application/interfaces/auto-dispatch-read.service.interface';
 import { FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN } from './application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
-import {
-  AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN,
-  AutoDispatchPlanContextLoader,
-} from './application/services/auto-dispatch-plan-context.loader';
+import { AutoDispatchPlanContextLoader } from './application/services/auto-dispatch-plan-context.loader';
 import { AutoDispatchReadService } from './application/services/auto-dispatch-read.service';
 import { FulfillmentParcelClosureNotifierService } from './application/services/fulfillment-parcel-closure-notifier.service';
 import { AutoDispatchController } from './http/auto-dispatch.controller';

@@ -24,7 +24,10 @@ import type { WriteOutcomeUnknown } from '@openlinker/core/shipping';
 import { AllegroApiException } from './allegro-api.exception';
 import type { AllegroValidationError } from '../types/allegro-api.types';
 
-export class AllegroAmbiguousWriteException extends AllegroApiException implements WriteOutcomeUnknown {
+export class AllegroAmbiguousWriteException
+  extends AllegroApiException
+  implements WriteOutcomeUnknown
+{
   /** Core reads this as "the write may have been applied", never as a refusal. */
   readonly writeOutcomeUnknown = true as const;
 

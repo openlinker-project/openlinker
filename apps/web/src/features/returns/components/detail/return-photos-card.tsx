@@ -36,6 +36,6 @@ export function ReturnPhotosCard({ returnId }: { returnId: string }): ReactEleme
 function Photo({ path, alt }: { path: string; alt: string }): ReactElement {
   const api = useApiClient();
   const fetchImage = useCallback((p: string) => api.requestBlob(p), [api]);
-  const image = useAuthenticatedImage(path, fetchImage);
+  const image = useAuthenticatedImage(path, fetchImage, 'openlinker');
   return image.status === 'ready' ? <img src={image.objectUrl} alt={alt} /> : <span className="rv-photos__empty" aria-hidden="true" />;
 }

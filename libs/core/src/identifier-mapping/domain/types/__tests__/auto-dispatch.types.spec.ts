@@ -114,9 +114,9 @@ describe('readAutoDispatchConfig', () => {
     });
 
     it('should still read disabled, with the default trigger, when enabled is not true', () => {
-      expect(
-        readAutoDispatchConfig(cfg({ enabled: false, trigger: 'on-parcel-closed' }))
-      ).toEqual(OFF);
+      expect(readAutoDispatchConfig(cfg({ enabled: false, trigger: 'on-parcel-closed' }))).toEqual(
+        OFF
+      );
     });
   });
 });
@@ -140,9 +140,9 @@ describe('isPresentButInvalidAutoDispatchTrigger', () => {
   });
 
   it('should be true for a present value this build does not recognise', () => {
-    expect(isPresentButInvalidAutoDispatchTrigger(cfg({ enabled: true, trigger: 'on-close' }))).toBe(
-      true
-    );
+    expect(
+      isPresentButInvalidAutoDispatchTrigger(cfg({ enabled: true, trigger: 'on-close' }))
+    ).toBe(true);
     expect(isPresentButInvalidAutoDispatchTrigger(cfg({ enabled: true, trigger: 5 }))).toBe(true);
   });
 });

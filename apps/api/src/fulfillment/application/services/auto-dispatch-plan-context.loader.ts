@@ -23,6 +23,7 @@
  * than turning a preview into a 500.
  *
  * @module apps/api/src/fulfillment/application/services
+ * @implements {IAutoDispatchPlanContextLoader}
  */
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -48,32 +49,13 @@ import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/
 import {
   isParcelRequirementsReader,
   resolveCarrierMethod,
-  type AutoDispatchParcelProfile,
-  type DeliveryIntent,
   type ShippingProviderManagerPort,
-  type ParcelRequirements,
 } from '@openlinker/core/shipping';
 
-export const AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN = Symbol('IAutoDispatchPlanContextLoader');
-
-export interface AutoDispatchPlanContext {
-  readonly record: OrderRecord;
-  /** `null` when the order snapshot is not readable (yet). */
-  readonly order: Order | null;
-  readonly parcelProfile: AutoDispatchParcelProfile | null;
-  readonly variantWeightGrams: ReadonlyMap<string, number | null | undefined>;
-  /**
-   * The carrier's declared requirements for a delivery intent, or `null` when
-   * none can be known (an OMP-fulfilled resolution, a carrier that declares
-   * none, or one that could not be resolved).
-   */
-  readonly requirementsFor: (deliveryIntent: DeliveryIntent) => ParcelRequirements | null;
-}
-
-export interface IAutoDispatchPlanContextLoader {
-  /** `null` when the work's order record does not exist. */
-  load(work: FulfillmentWorkView): Promise<AutoDispatchPlanContext | null>;
-}
+import type {
+  AutoDispatchPlanContext,
+  IAutoDispatchPlanContextLoader,
+} from '../interfaces/auto-dispatch-plan-context.loader.interface';
 
 @Injectable()
 export class AutoDispatchPlanContextLoader implements IAutoDispatchPlanContextLoader {
@@ -96,7 +78,8 @@ export class AutoDispatchPlanContextLoader implements IAutoDispatchPlanContextLo
     });
 
     const variantIds = Array.from(new Set(work.lines.map((line) => line.productVariantId)));
-    const variants = variantIds.length === 0 ? [] : await this.products.getVariantsByIds(variantIds);
+    const variants =
+      variantIds.length === 0 ? [] : await this.products.getVariantsByIds(variantIds);
 
     return {
       record,

@@ -163,9 +163,7 @@ describe('Shipment-first dispatch recovery (#3506, G02-4)', () => {
   }
 
   /** The same closed work with no label bought yet. */
-  async function seedClosedWork(
-    orderId: string
-  ): Promise<{ workId: string; sourceId: string }> {
+  async function seedClosedWork(orderId: string): Promise<{ workId: string; sourceId: string }> {
     const dataSource = harness.getDataSource();
     const source = await createTestConnection(dataSource, {
       platformType: 'allegro',

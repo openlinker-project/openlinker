@@ -1439,17 +1439,20 @@ describe('ConnectionService', () => {
     });
 
     describe('config.autoDispatch.trigger validation (#2729, D1)', () => {
-      it.each(['on-accept', 'on-parcel-closed'])('should accept the trigger %s', async (trigger) => {
-        connectionPort.create.mockResolvedValue(mockConnection);
+      it.each(['on-accept', 'on-parcel-closed'])(
+        'should accept the trigger %s',
+        async (trigger) => {
+          connectionPort.create.mockResolvedValue(mockConnection);
 
-        await expect(
-          service.create({
-            ...payload,
-            config: { ...payload.config, autoDispatch: { enabled: true, trigger } },
-          })
-        ).resolves.toEqual(mockConnection);
-        expect(connectionPort.create).toHaveBeenCalled();
-      });
+          await expect(
+            service.create({
+              ...payload,
+              config: { ...payload.config, autoDispatch: { enabled: true, trigger } },
+            })
+          ).resolves.toEqual(mockConnection);
+          expect(connectionPort.create).toHaveBeenCalled();
+        }
+      );
 
       it('should accept a create with no trigger at all, so an existing config is unchanged', async () => {
         connectionPort.create.mockResolvedValue(mockConnection);

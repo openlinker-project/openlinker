@@ -13,10 +13,7 @@
  *
  * @module apps/api/src/fulfillment/application/interfaces
  */
-import type {
-  AutoDispatchRefusalBucket,
-  AutoDispatchRefusalCode,
-} from '@openlinker/core/shipping';
+import type { AutoDispatchRefusalBucket, AutoDispatchRefusalCode } from '@openlinker/core/shipping';
 
 export const AUTO_DISPATCH_READ_SERVICE_TOKEN = Symbol('IAutoDispatchReadService');
 

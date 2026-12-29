@@ -71,7 +71,10 @@ import {
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   SHIPMENT_STATUS,
+  ShipmentDispatchContendedException,
+  ShippingProviderRejectionException,
   UndispatchableResolutionException,
+  deriveRetryabilityClass,
   isShipmentCanceller,
   planAutoDispatch,
   resolveOrderDispatchTarget,
@@ -91,7 +94,7 @@ import { Logger } from '@openlinker/shared/logging';
 import {
   AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN,
   type IAutoDispatchPlanContextLoader,
-} from '../../../fulfillment/application/services/auto-dispatch-plan-context.loader';
+} from '../../../fulfillment/application/interfaces/auto-dispatch-plan-context.loader.interface';
 import {
   BENCH_PARCEL_SERVICE_TOKEN,
   type IBenchParcelService,
@@ -290,13 +293,27 @@ export class BenchLabelService implements IBenchLabelService {
       if (error instanceof FulfillmentWorkDispatchConflictException) {
         return refuse('shipment-claimed-by-sibling-work');
       }
+      // Another purchase for this order is running (an operator's, or the job's).
+      if (error instanceof ShipmentDispatchContendedException) {
+        return refuse('generate-in-progress');
+      }
       // `dispatch()` persists a `failed` shipment row for a label-generation
       // error; that row is the trace the office reads. Never silent.
       this.logger.error(
         `bench_label_generate_failed workId=${work.id} actor=${input.actorUserId}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
-      return refuse(isWriteOutcomeUnknown(error) ? 'outcome-unknown' : 'carrier-refused');
+      if (isWriteOutcomeUnknown(error)) return refuse('outcome-unknown');
+      // The worker handler's line between "no" and "not now".
+      if (error instanceof ShippingProviderRejectionException) {
+        return refuse(
+          deriveRetryabilityClass(error.providerCode) === 'transient'
+            ? 'carrier-unavailable'
+            : 'carrier-refused'
+        );
+      }
+      // Anything else is not an answer from the carrier, so it must not read as one.
+      throw error;
     }
   }
 

@@ -106,7 +106,7 @@ export interface BenchGenerateLabelInput {
 /**
  * Why the bench was refused a label it asked for. Every one is decided BEFORE
  * the carrier is called, so a refusal means nothing was bought - except
- * `carrier-refused`, where `dispatch()` persists a `failed` shipment row as the
+ * `carrier-refused` / `carrier-unavailable`, where `dispatch()` persists a `failed` shipment row as the
  * trace the office reads.
  *
  * The first block are the decisions the automatic path makes too (one shared
@@ -130,6 +130,8 @@ export const BenchGenerateLabelRefusalReasonValues = [
   'work-not-eligible',
   'shipment-claimed-by-sibling-work',
   'carrier-refused',
+  /** The carrier answered that it cannot do this right now (5xx / 429): try again. */
+  'carrier-unavailable',
   /** The purchase was sent and no answer came back: the label may exist. */
   'outcome-unknown',
   'generate-in-progress',

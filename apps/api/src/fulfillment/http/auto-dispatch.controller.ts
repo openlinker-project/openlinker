@@ -17,7 +17,17 @@
  *
  * @module apps/api/src/fulfillment/http
  */
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -59,7 +69,10 @@ export class AutoDispatchController {
     @Param('connectionId', new ParseUUIDPipe()) connectionId: string,
     @Query() query: AutoDispatchRefusalsQueryDto
   ): Promise<AutoDispatchRefusalsResponseDto> {
-    return await this.reads.listRefusals(connectionId, query.limit ?? AUTO_DISPATCH_READ_DEFAULT_LIMIT);
+    return await this.reads.listRefusals(
+      connectionId,
+      query.limit ?? AUTO_DISPATCH_READ_DEFAULT_LIMIT
+    );
   }
 
   @Post('preview')

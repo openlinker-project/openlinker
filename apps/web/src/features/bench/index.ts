@@ -90,6 +90,7 @@ export { BenchReachabilityProvider } from './components/bench-reachability-provi
 export { BenchBackButton, useBenchLeave } from './components/bench-leave-button';
 export {
   BenchOpenBoxProvider,
+  useBenchOpenBox,
   useBenchParcelClosed,
   useBenchQueueDrawer,
 } from './hooks/bench-open-box-context';

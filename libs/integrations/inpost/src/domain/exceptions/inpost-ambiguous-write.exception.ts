@@ -23,7 +23,10 @@
 import type { WriteOutcomeUnknown } from '@openlinker/core/shipping';
 import { InpostNetworkException } from './inpost-network.exception';
 
-export class InpostAmbiguousWriteException extends InpostNetworkException implements WriteOutcomeUnknown {
+export class InpostAmbiguousWriteException
+  extends InpostNetworkException
+  implements WriteOutcomeUnknown
+{
   /** Core reads this as "the write may have been applied", never as a refusal. */
   readonly writeOutcomeUnknown = true as const;
 

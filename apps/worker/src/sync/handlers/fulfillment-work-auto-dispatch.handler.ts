@@ -33,8 +33,19 @@
  * | `work-not-eligible`, TIMING state (work/order not found yet, snapshot not readable yet) | **throws** (retryable) — this is exactly the same race `FulfillmentWorkDispatchHandler.resolveShipTo` already tolerates |
  * | `carrier-refused` (`ShippingProviderRejectionException` carrying the carrier's own code, a 4xx incl. 401/403/408, or no code, #3987) | `business_failure` (`auto_dispatch_carrier_refused`) — the carrier answered and said no; the same order, connection and parcel get the same answer, so retrying only burns the ladder |
  * | adapter preflight failure (`ShippingProviderRejectionException` with a `preflight.*` code, #3987) | `business_failure` (`auto_dispatch_preflight_failed`) — parcel or recipient data the adapter needs is missing; deterministic until an operator supplies it |
- * | `outcome-unknown` (the adapter error says the write may have been applied, `isWriteOutcomeUnknown`) | `business_failure` (`auto_dispatch_outcome_unknown`) — the label may exist, so it is not a refusal and is never re-posted blindly; a later manual purchase adopts it where the carrier supports a reference lookup |
+ * | `outcome-unknown` (the adapter error says the write may have been applied, `isWriteOutcomeUnknown`), carrier WITHOUT a reference lookup | `business_failure` (`auto_dispatch_outcome_unknown`) — the label may exist, so it is not a refusal and is never re-posted |
+ * | the same, carrier WITH a reference lookup (`ShipmentReferenceReconciler`) | **throws** (retryable) — the retry only ASKS the carrier for the label and adopts it, see below |
+ * | `LabelPurchaseUnsettledException`: the lookup ran and confirmed no label | `business_failure` (`auto_dispatch_outcome_unknown`) — an empty answer is not proof, so nothing is bought |
+ * | `LabelPurchaseUnsettledException`: the lookup itself failed | **throws** (retryable) until the last attempt, then `auto_dispatch_outcome_unknown` |
  * | transient carrier error (a rejection whose code core classifies `transient`: 5xx or 429), contended dispatch, any other adapter or infra failure | **throws** (retryable) — a carrier timeout or a transient outage is not something this handler can rule out fixing itself; the per-adapter `RetryClassifierPort` (if any) gets the final say via the ordinary retry ladder |
+ *
+ * ## A retry after an unknown outcome never buys
+ *
+ * `dispatch()` runs `unattended`, so an earlier purchase whose outcome is unknown
+ * is only adopted through the carrier's reference lookup (#1917), never followed
+ * by a new one. The error is rethrown WITHOUT its cause: the carrier's own retry
+ * classifier marks an ambiguous write non-retryable, which is right for a retry
+ * that would POST again and wrong for one that only looks.
  *
  * ## Telling the channel after the purchase (#4659)
  *
@@ -78,6 +89,7 @@ import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/
 import {
   FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
   FulfillmentWorkDispatchConflictException,
+  LabelPurchaseUnsettledException,
   OrderNotDispatchableHeldException,
   OrderNotDispatchablePaymentStatusException,
   ShippingProviderRejectionException,
@@ -87,6 +99,7 @@ import {
   checkAutoDispatchParcelRequirements,
   deriveRetryabilityClass,
   isParcelRequirementsReader,
+  isShipmentReferenceReconciler,
   isWriteOutcomeUnknown,
   planAutoDispatchParcel,
   planAutoDispatchTarget,
@@ -230,7 +243,8 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     // needs an explicit box or a size template and none is configured. Refused
     // before the carrier is called instead of surfacing later as a carrier
     // preflight rejection.
-    const missing = await this.findMissingRequirement(job, resolution, deliveryIntent, parcel);
+    const carrier = await this.resolveCarrier(job, resolution);
+    const missing = this.findMissingRequirement(carrier, deliveryIntent, parcel);
     if (missing !== null) {
       this.logger.warn(
         `fulfillment.work.autoDispatch refused (${missing}): workId=${payload.workId} ` +
@@ -258,6 +272,7 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
       // work already has a label and this is not it" — see
       // `FulfillmentWorkDispatchConflictException`.
       fulfillmentWorkId: payload.workId,
+      unattended: true,
     };
 
     try {
@@ -353,6 +368,17 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
             `workId=${payload.workId} orderId=${payload.orderId}: ` +
             `${error instanceof Error ? error.message : String(error)}`
         );
+        const canAskAgain =
+          error instanceof LabelPurchaseUnsettledException
+            ? error.lookupFailed
+            : carrier !== null && isShipmentReferenceReconciler(carrier);
+        if (canAskAgain && job.attempts + 1 < job.maxAttempts) {
+          throw this.retryable(
+            job,
+            `label outcome unknown, the next attempt asks the carrier for it: workId=${payload.workId}`,
+            error instanceof LabelPurchaseUnsettledException ? error.lookupError : undefined
+          );
+        }
         return { outcome: 'business_failure', outcomeReason: 'auto_dispatch_outcome_unknown' };
       }
       // Every other adapter/infra failure (a transient rejection, a
@@ -444,22 +470,19 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     }
   }
 
-  private async findMissingRequirement(
+  /** `null` for an OMP-fulfilled resolution, which buys no label here. */
+  private async resolveCarrier(
     job: SyncJob,
-    resolution: Awaited<ReturnType<IFulfillmentRoutingService['resolve']>>,
-    deliveryIntent: DeliveryIntent,
-    parcel: NonNullable<ShipmentDispatchInput['parcel']>
-  ): Promise<'no-dimensions' | 'no-template' | null> {
-    // An OMP-fulfilled resolution buys no label here, so nothing to require.
+    resolution: Awaited<ReturnType<IFulfillmentRoutingService['resolve']>>
+  ): Promise<ShippingProviderManagerPort | null> {
     if (
       resolution.processorKind === FULFILLMENT_PROCESSOR_KIND.OmpFulfilled ||
       resolution.processorConnectionId === null
     ) {
       return null;
     }
-    let adapter: ShippingProviderManagerPort;
     try {
-      adapter = await this.integrations.getCapabilityAdapter<ShippingProviderManagerPort>(
+      return await this.integrations.getCapabilityAdapter<ShippingProviderManagerPort>(
         resolution.processorConnectionId,
         'ShippingProviderManager'
       );
@@ -471,7 +494,14 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
         error instanceof Error ? error : undefined
       );
     }
-    if (!isParcelRequirementsReader(adapter)) {
+  }
+
+  private findMissingRequirement(
+    adapter: ShippingProviderManagerPort | null,
+    deliveryIntent: DeliveryIntent,
+    parcel: NonNullable<ShipmentDispatchInput['parcel']>
+  ): 'no-dimensions' | 'no-template' | null {
+    if (adapter === null || !isParcelRequirementsReader(adapter)) {
       return null;
     }
     const method = resolveCarrierMethod(deliveryIntent, adapter.getSupportedMethods());

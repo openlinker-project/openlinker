@@ -4096,7 +4096,10 @@ describe('OrderIngestionService', () => {
       });
 
       it('should finish the ingestion and still try the next box when one box fails', async () => {
-        closing({ workId: 'w1', connectionId: 'conn-gone' }, { workId: 'w2', connectionId: HOLDER });
+        closing(
+          { workId: 'w1', connectionId: 'conn-gone' },
+          { workId: 'w2', connectionId: HOLDER }
+        );
         connections.get.mockImplementation((id: string) =>
           id === HOLDER
             ? Promise.resolve({

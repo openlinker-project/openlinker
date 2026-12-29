@@ -16,7 +16,12 @@ export type {
   RateLimitStatus,
 } from './rate-limiter.types';
 export { RateLimitPriorityValues } from './rate-limiter.types';
-export { RateLimitTimeoutError, RateLimitAbortedError } from './rate-limiter.errors';
+export {
+  RateLimitTimeoutError,
+  RateLimitAbortedError,
+  isRateLimitWaitError,
+  findRateLimitWaitError,
+} from './rate-limiter.errors';
 export type { RateLimiterPort } from './rate-limiter.port';
 export { RateLimiter, MAX_TOTAL_WAIT_MS } from './rate-limiter';
 export { tightenRateLimit } from './rate-limit-policy';
@@ -32,5 +37,10 @@ export {
   runWithPriority,
   getCurrentPriority,
   getCurrentRateLimitSignal,
+  getCurrentRequestObserver,
 } from './priority-context';
-export type { RateLimitPriorityContext } from './priority-context';
+export type {
+  OutboundRequestObserver,
+  OutboundRequestTrace,
+  RateLimitPriorityContext,
+} from './priority-context';

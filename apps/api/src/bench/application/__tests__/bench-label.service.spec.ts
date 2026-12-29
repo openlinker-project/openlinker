@@ -7,11 +7,13 @@ import {
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
 import type { IOrderRecordService } from '@openlinker/core/orders';
-import type {
-  IShipmentCancellationService,
-  IShipmentDispatchService,
-  IShipmentQueryService,
-  Shipment,
+import {
+  ShipmentDispatchContendedException,
+  ShippingProviderRejectionException,
+  type IShipmentCancellationService,
+  type IShipmentDispatchService,
+  type IShipmentQueryService,
+  type Shipment,
 } from '@openlinker/core/shipping';
 import type { SyncLockPort } from '@openlinker/core/sync';
 import { orderFromReadySnapshot } from '@openlinker/core/orders';
@@ -19,7 +21,7 @@ import { orderFromReadySnapshot } from '@openlinker/core/orders';
 import type {
   AutoDispatchPlanContext,
   IAutoDispatchPlanContextLoader,
-} from '../../../fulfillment/application/services/auto-dispatch-plan-context.loader';
+} from '../../../fulfillment/application/interfaces/auto-dispatch-plan-context.loader.interface';
 import type { IBenchParcelService } from '../interfaces/bench-parcel.service.interface';
 import {
   BenchLabelService,
@@ -62,8 +64,13 @@ function planContextFor(overrides: Partial<AutoDispatchPlanContext> = {}): AutoD
       customerEmail: 'a@b.pl',
       shipping: { methodId: 'courier', methodName: 'Courier' },
       shippingAddress: {
-        firstName: 'A', lastName: 'B', phone: '500', address1: 'Street 1', city: 'City',
-        postalCode: '00-001', country: 'PL',
+        firstName: 'A',
+        lastName: 'B',
+        phone: '500',
+        address1: 'Street 1',
+        city: 'City',
+        postalCode: '00-001',
+        country: 'PL',
       },
     },
     parcelProfile: null,
@@ -426,17 +433,28 @@ describe('BenchLabelService', () => {
 
     it.each([
       ['no-weight', planContextFor({ variantWeightGrams: new Map() }), {}],
-      ['no-address', planContextFor({ order: { customerEmail: '' } as never }), { defaultWeightGrams: 300 }],
-      ['no-dimensions', planContextFor({ requirementsFor: () => ({ requiresDimensions: true }) }), { defaultWeightGrams: 300 }],
-    ])('should refuse %s from the shared decision, before the carrier is called', async (reason, context, defaults) => {
-      integrations.getAdapter.mockResolvedValue({
-        connection: { config: { autoDispatch: { enabled: false, ...defaults } } },
-      } as never);
-      planContext.load.mockResolvedValue(context);
+      [
+        'no-address',
+        planContextFor({ order: { customerEmail: '' } as never }),
+        { defaultWeightGrams: 300 },
+      ],
+      [
+        'no-dimensions',
+        planContextFor({ requirementsFor: () => ({ requiresDimensions: true }) }),
+        { defaultWeightGrams: 300 },
+      ],
+    ])(
+      'should refuse %s from the shared decision, before the carrier is called',
+      async (reason, context, defaults) => {
+        integrations.getAdapter.mockResolvedValue({
+          connection: { config: { autoDispatch: { enabled: false, ...defaults } } },
+        } as never);
+        planContext.load.mockResolvedValue(context);
 
-      expect(await generate()).toEqual({ outcome: 'refused', reason });
-      expect(dispatch.dispatch).not.toHaveBeenCalled();
-    });
+        expect(await generate()).toEqual({ outcome: 'refused', reason });
+        expect(dispatch.dispatch).not.toHaveBeenCalled();
+      }
+    );
 
     it('should accept a configured default box for a carrier that requires dimensions', async () => {
       integrations.getAdapter.mockResolvedValue({
@@ -481,10 +499,25 @@ describe('BenchLabelService', () => {
       expect(await generate()).toEqual({ outcome: 'refused', reason: 'no-label-processor' });
     });
 
-    it('should answer carrier-refused, not throw, when the carrier rejects the label', async () => {
-      dispatch.dispatch.mockRejectedValue(new Error('carrier said no'));
+    it.each([
+      ['carrier-refused', new ShippingProviderRejectionException('inpost', 'api.http-422', 'no')],
+      ['carrier-refused', new ShippingProviderRejectionException('inpost', null, 'no')],
+      [
+        'carrier-unavailable',
+        new ShippingProviderRejectionException('inpost', 'api.http-503', 'down'),
+      ],
+      ['generate-in-progress', new ShipmentDispatchContendedException('ol_order_1')],
+    ])('should answer %s, not throw, for %s', async (reason, error) => {
+      dispatch.dispatch.mockRejectedValue(error);
 
-      expect(await generate()).toEqual({ outcome: 'refused', reason: 'carrier-refused' });
+      expect(await generate()).toEqual({ outcome: 'refused', reason });
+    });
+
+    it('should rethrow a failure that is not the carrier answering, and release the lock', async () => {
+      dispatch.dispatch.mockRejectedValue(new Error('redis down'));
+
+      await expect(generate()).rejects.toThrow('redis down');
+      expect(lock.release).toHaveBeenCalled();
     });
 
     it('should answer outcome-unknown when the label may have been bought anyway', async () => {

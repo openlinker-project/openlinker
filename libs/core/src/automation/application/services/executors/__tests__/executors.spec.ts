@@ -227,15 +227,26 @@ describe('DispatchShipmentExecutorService (#4472)', () => {
 
   it('should refuse before the carrier when it needs a size the rule does not give', async () => {
     const carrier = { getSupportedMethods: () => ['paczkomat'], getParcelRequirements: () => ({}) };
-    const { executor, shipping } = build({}, { weightGrams: 500 }, {
-      services: { INTEGRATIONS_SERVICE_TOKEN: { getCapabilityAdapter: jest.fn().mockResolvedValue(carrier) } },
-      exports: {
-        isParcelRequirementsReader: () => true,
-        resolveCarrierMethod: () => 'paczkomat',
-        findMissingParcelRequirement: () => 'template',
-      },
+    const { executor, shipping } = build(
+      {},
+      { weightGrams: 500 },
+      {
+        services: {
+          INTEGRATIONS_SERVICE_TOKEN: {
+            getCapabilityAdapter: jest.fn().mockResolvedValue(carrier),
+          },
+        },
+        exports: {
+          isParcelRequirementsReader: () => true,
+          resolveCarrierMethod: () => 'paczkomat',
+          findMissingParcelRequirement: () => 'template',
+        },
+      }
+    );
+    expect(await executor.execute(input(ACTION))).toMatchObject({
+      status: 'failed',
+      reasonCode: 'shipment-no-template',
     });
-    expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-no-template' });
     expect(shipping.dispatch).not.toHaveBeenCalled();
   });
 

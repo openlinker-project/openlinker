@@ -12,6 +12,7 @@ import { createHmac } from 'crypto';
 
 import type { WebhookSecretProviderPort } from '@openlinker/core/integrations';
 
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { PrestashopOpenLinkerModuleClient } from '../prestashop-openlinker-module.client';
 import { PrestashopOlModuleException } from '../../../domain/exceptions/prestashop-ol-module.exception';
 
@@ -154,6 +155,20 @@ describe('PrestashopOpenLinkerModuleClient', () => {
       await expect(
         client.writeCartShipping({ idCart, amountTaxExcl: 1, amountTaxIncl: 1 })
       ).resolves.toBeUndefined();
+    });
+
+    it('should pass a rate-limit wait error through unchanged when the call never left the queue', async () => {
+      const notSent = new RateLimitAbortedError();
+      (global.fetch as jest.Mock).mockRejectedValue(notSent);
+
+      await expect(
+        client.writeCartShipping({
+          idCart,
+          amountTaxExcl: 12.2,
+          amountTaxIncl: 15.0,
+          source: 'allegro:order:abc',
+        })
+      ).rejects.toBe(notSent);
     });
 
     it('should map a fetch network failure to PrestashopOlModuleException with status=0', async () => {
