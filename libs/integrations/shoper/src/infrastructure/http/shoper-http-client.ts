@@ -17,7 +17,10 @@
  * thrown by that `fetchImpl` is rethrown UNWRAPPED: the job runner recognises
  * those classes to requeue without spending an attempt, and wrapping them in
  * `ShoperNetworkError` would turn "we chose not to send yet" into an ordinary
- * failure.
+ * failure. The error also carries the request-not-sent mark: the client makes
+ * one attempt, so a wait that ended before a slot opened sent nothing, and a
+ * stock write that fails this way is safe to send again instead of being left
+ * in doubt.
  *
  * Two safety properties are load-bearing:
  *   - **Redirects are never followed.** The Bearer token must not be replayed
@@ -31,6 +34,7 @@
  *
  * @module libs/integrations/shoper/src/infrastructure/http
  */
+import { markRequestNotSent } from '@openlinker/shared/http';
 import type { FetchLike } from '@openlinker/shared/http';
 import { RateLimitAbortedError, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
 
@@ -135,7 +139,7 @@ export class ShoperHttpClient {
       text = await this.readBody(response);
     } catch (error) {
       if (error instanceof RateLimitTimeoutError || error instanceof RateLimitAbortedError) {
-        throw error;
+        throw markRequestNotSent(error);
       }
       throw this.toNetworkError(error, controller.signal.aborted);
     } finally {

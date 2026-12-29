@@ -29,6 +29,7 @@ import { AllegroNetworkException } from '../../domain/exceptions/allegro-network
 import { AllegroRateLimitException } from '../../domain/exceptions/allegro-rate-limit.exception';
 import { parseAllegroErrorBody } from './parse-allegro-error-body';
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 import type { FetchLike } from '@openlinker/shared/http';
 import { randomUUID } from 'crypto';
 
@@ -240,6 +241,10 @@ export class AllegroHttpClient implements IAllegroHttpClient {
 
         // Don't retry on authentication errors (401) unless token was refreshed
         if (error instanceof AllegroAuthenticationException) {
+          throw error;
+        }
+
+        if (isRateLimitWaitError(error)) {
           throw error;
         }
 
@@ -495,6 +500,7 @@ export class AllegroHttpClient implements IAllegroHttpClient {
         error instanceof AllegroAuthenticationException ||
         error instanceof AllegroNetworkException ||
         error instanceof AllegroRateLimitException ||
+        isRateLimitWaitError(error) ||
         // TokenRefreshedError is an internal control-flow signal for request()
         // to retry immediately with the new access token. Without this re-throw
         // it would get wrapped in AllegroApiException("Network error: ...") and

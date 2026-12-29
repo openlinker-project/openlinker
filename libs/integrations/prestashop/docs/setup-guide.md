@@ -6,14 +6,26 @@ creation.
 
 ## Prerequisites
 
-- PrestaShop 8.0 or later (9.0.x is the tested/target version — it's what the
-  dev stack ships)
+- PrestaShop 1.7.6 or later. 9.0.x is the main tested version, because the dev
+  stack ships it. Read [PrestaShop before 8.0](#prestashop-before-80) if your
+  shop is older than 8.0
 - PrestaShop's **Webservice** enabled (Advanced Parameters → Webservice)
 - OpenLinker API server running
 
 > **Using InPost paczkomat lockers?** See [`paczkomat.md`](./paczkomat.md) for
 > the InPost-specific address setup — it's a separate, optional step from the
 > core connection flow below.
+
+### PrestaShop before 8.0
+
+Two things work differently on a 1.7.x shop:
+
+- **Orders read from the shop**: on 1.7.6, the line price of a discounted
+  product is the price before the discount. The order total is correct.
+- **Orders created in the shop**: PrestaShop gives the order its own random
+  reference, because it cannot take one from OpenLinker. If the shop creates an
+  order but its answer is lost, OpenLinker cannot find that order by reference.
+  Check the shop before you retry such an order.
 
 ## 1. Generate a PrestaShop webservice API key
 
