@@ -93,7 +93,7 @@ import {
   type OrderSummary,
   type ShipTo,
 } from '@openlinker/core/orders';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
+import { hasPermission } from '../../auth/has-permission';
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -547,12 +547,7 @@ export class ShipmentController {
    * drift fails a test rather than shipping.
    */
   private hasShipmentsWrite(user: AuthenticatedUser | undefined): boolean {
-    // `user.role` is only *declared* `UserRole` — at runtime it arrives verbatim
-    // off the JWT (`JwtStrategy.validate`) with no `UserRoleValues` membership
-    // check, so an unrecognised role would index to `undefined` and throw.
-    // Fail closed (redact), mirroring `UserResponseDto.fromDomain`'s `?? []`.
-    const permissions = user ? ROLE_PERMISSIONS[user.role] : undefined;
-    return permissions?.includes('shipments:write') ?? false;
+    return hasPermission(user, 'shipments:write');
   }
 
   /**

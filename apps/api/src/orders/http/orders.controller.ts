@@ -72,7 +72,7 @@ import { orderCancellationNotFound, orderNotFound } from './orders-errors';
 import { toShippingNoticeDtos } from './shipping-notice.mapper';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
+import { hasPermission } from '../../auth/has-permission';
 import {
   OrderRecordRepositoryPort,
   ORDER_RECORD_REPOSITORY_TOKEN,
@@ -1735,12 +1735,12 @@ export class OrdersController {
 
   /**
    * Carrier text can quote the buyer's address and a sync error a destination's
-   * internals, so a caller without `shipments:write` gets neither (#4662).
-   * Enforced here, not only in the browser, and closed when the role is unknown.
+   * internals, so each needs the write permission of whoever acts on it (#4662).
+   * Enforced here, not only in the browser.
    */
   private redactForReader(dto: OrderRecordResponseDto, user: AuthenticatedUser | undefined): void {
-    if (user && ROLE_PERMISSIONS[user.role]?.includes('shipments:write')) return;
-    if (dto.parcel) dto.parcel.errorMessage = null;
+    if (dto.parcel && !hasPermission(user, 'shipments:write')) dto.parcel.errorMessage = null;
+    if (hasPermission(user, 'orders:write')) return;
     for (const entry of [...dto.syncStatus, ...dto.syncAttempts]) entry.error = null;
   }
 
