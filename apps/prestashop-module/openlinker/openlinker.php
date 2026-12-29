@@ -34,7 +34,7 @@
  * @see {@link HmacRequestVerifier} for inbound HMAC verification
  *
  * @author OpenLinker Team
- * @version 1.12.0
+ * @version 1.13.0
  */
 
 if (!defined('_PS_VERSION_')) {
@@ -78,6 +78,11 @@ class OpenLinker extends CarrierModule
     // to absorb under concurrent urgent requests.
     const FAST_PATH_BATCH_LIMIT = 5;
 
+    // First PrestaShop version that fires actionValidateOrderAfter. Every
+    // earlier version fires only actionValidateOrder. '8.0' rather than '8.0.0'
+    // so an 8.0.0 pre-release (8.0.0-beta.1) also counts as 8.0.
+    const VALIDATE_ORDER_AFTER_SINCE = '8.0';
+
     // Dynamic shipping carrier — display name shown in PS admin carrier list.
     const DYNAMIC_CARRIER_NAME = 'OpenLinker Dynamic';
     // Configuration key holding the live id_carrier of the OL Dynamic carrier.
@@ -117,11 +122,11 @@ class OpenLinker extends CarrierModule
     {
         $this->name = 'openlinker';
         $this->tab = 'administration';
-        $this->version = '1.12.0';
+        $this->version = '1.13.0';
         $this->author = 'OpenLinker Team';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = [
-            'min' => '8.0',
+            'min' => '1.7.6.0',
             'max' => _PS_VERSION_,
         ];
         $this->bootstrap = true;
@@ -146,6 +151,7 @@ class OpenLinker extends CarrierModule
         $hooks = [
             'actionProductSave',
             'actionProductDelete',
+            'actionValidateOrder',
             'actionValidateOrderAfter',
             'actionOrderHistoryAddAfter',
             'actionUpdateQuantity',
@@ -207,6 +213,7 @@ class OpenLinker extends CarrierModule
         $hooks = [
             'actionProductSave',
             'actionProductDelete',
+            'actionValidateOrder',
             'actionValidateOrderAfter',
             'actionOrderHistoryAddAfter',
             'actionUpdateQuantity',
@@ -1866,6 +1873,26 @@ class OpenLinker extends CarrierModule
                 $productId
             );
         }
+    }
+
+    /**
+     * Hook: Order validated, on PrestaShop before 8.0
+     *
+     * PrestaShop 8.0 and later fires this hook and actionValidateOrderAfter for
+     * the same order, so there only the later hook reports it. install()
+     * registers both hooks on every version, so a shop that upgrades from 1.7
+     * to 8 keeps reporting each order once without a reinstall.
+     *
+     * @param array $params Hook parameters
+     * @return void
+     */
+    public function hookActionValidateOrder(array $params)
+    {
+        if (version_compare(_PS_VERSION_, self::VALIDATE_ORDER_AFTER_SINCE, '>=')) {
+            return;
+        }
+
+        $this->hookActionValidateOrderAfter($params);
     }
 
     /**
