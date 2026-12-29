@@ -1,13 +1,17 @@
 /**
  * AutomaticLabelsSection - component spec (#2729)
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../../shared/api/api-error';
 import { messagesIn } from '../../../shared/i18n';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
+import { AutoDispatchRefusalCodeValues } from '../api/auto-dispatch.types';
 import { AutomaticLabelsSection } from './automatic-labels-section';
+
+const PARCEL_COPY = messagesIn('mappings', 'en').parcelProfile;
 
 const CONNECTION_ID = 'conn-oms';
 const HOLDER = {
@@ -33,6 +37,8 @@ function connection(config: Record<string, unknown>) {
 function setup(options: {
   config?: Record<string, unknown>;
   canWrite?: boolean;
+  settingsReadable?: boolean;
+  reportsReadable?: boolean;
   refusals?: unknown;
   preview?: unknown;
 }) {
@@ -47,7 +53,10 @@ function setup(options: {
     );
   const preview = vi
     .fn()
-    .mockResolvedValue(options.preview === undefined ? { holder: HOLDER, items: [] } : options.preview);
+    .mockResolvedValue(
+      options.preview === undefined ? { holder: HOLDER, items: [] } : options.preview
+    );
+  const onOpenShippingStep = vi.fn();
   const apiClient = createMockApiClient({
     connections: { getById, update },
     autoDispatch: { getRefusals, preview },
@@ -59,10 +68,44 @@ function setup(options: {
       canWrite={options.canWrite ?? true}
       writeVisible
       demoReadOnly={false}
+      settingsReadable={options.settingsReadable ?? true}
+      reportsReadable={options.reportsReadable ?? true}
+      onOpenShippingStep={onOpenShippingStep}
     />,
     { apiClient }
   );
-  return { getById, update, getRefusals, preview };
+  return { getById, update, getRefusals, preview, onOpenShippingStep };
+}
+
+function renderSection(apiClient: ReturnType<typeof createMockApiClient>): {
+  queryClient: () => QueryClient;
+} {
+  let client: QueryClient | undefined;
+  function Capture(): null {
+    client = useQueryClient();
+    return null;
+  }
+  renderWithProviders(
+    <>
+      <Capture />
+      <AutomaticLabelsSection
+        connectionId={CONNECTION_ID}
+        canWrite
+        writeVisible
+        demoReadOnly={false}
+        settingsReadable
+        reportsReadable
+        onOpenShippingStep={vi.fn()}
+      />
+    </>,
+    { apiClient }
+  );
+  return {
+    queryClient: () => {
+      if (client === undefined) throw new Error('not rendered');
+      return client;
+    },
+  };
 }
 
 describe('AutomaticLabelsSection', () => {
@@ -75,53 +118,124 @@ describe('AutomaticLabelsSection', () => {
 
     expect(await screen.findByLabelText('Buy labels automatically')).toBeChecked();
     expect(screen.getByLabelText(/When the parcel is closed at the bench/)).toBeChecked();
-    expect(screen.getByLabelText(/Fallback weight per unit/)).toHaveValue('300');
+    expect(screen.getByLabelText(/Weight \(kg\)/)).toHaveValue('0.3');
   });
 
   it('should explain what an empty fallback weight means, not block the save', async () => {
     setup({ config: {} });
 
     expect(await screen.findByTestId('auto-dispatch-weight-note')).toHaveTextContent(
-      'refused, not guessed'
+      'gets no label'
     );
   });
 
-  it('should save only the autoDispatch key, on a config read at the moment of saving', async () => {
+  it('should keep what is being typed when a background refresh fails', async () => {
+    const getById = vi.fn().mockResolvedValue(connection({}));
+    const { queryClient } = renderSection(
+      createMockApiClient({
+        connections: { getById },
+        autoDispatch: {
+          getRefusals: vi.fn().mockResolvedValue({ holder: HOLDER, needsInput: [], retrying: [] }),
+        },
+      })
+    );
+    await screen.findByLabelText('Buy labels automatically');
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '0.8' } });
+
+    getById.mockRejectedValue(new Error('down'));
+    const callsBefore = getById.mock.calls.length;
+    await act(async () => {
+      await queryClient().invalidateQueries();
+      // The query notifies its observers on the next task.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(getById.mock.calls.length).toBeGreaterThan(callsBefore);
+    expect(screen.getByLabelText(/Weight \(kg\)/)).toHaveValue('0.8');
+  });
+
+  it('should read a weight typed with a decimal comma', async () => {
+    const { update } = setup({ config: {} });
+    await screen.findByLabelText('Buy labels automatically');
+
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '0,7' } });
+    expect(screen.getByLabelText(/Weight \(kg\)/)).toHaveValue('0,7');
+    fireEvent.click(screen.getByTestId('btn-auto-dispatch-save'));
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[1]).toMatchObject({
+      configPatch: { autoDispatch: { defaultWeightGrams: 700 } },
+    });
+  });
+
+  it('should patch only the autoDispatch key, carrying what this screen does not own', async () => {
     const { getById, update } = setup({
       config: { sourcingAuthority: { enabled: true }, baseUrl: 'x' },
     });
-    // The page loaded one config; by save time another tab has added a key.
+    // The page loaded one config; by save time the stored key has grown.
     await screen.findByLabelText('Buy labels automatically');
-    getById.mockResolvedValue(
-      connection({ sourcingAuthority: { enabled: true }, baseUrl: 'x', addedElsewhere: true })
-    );
+    getById.mockResolvedValue(connection({ autoDispatch: { somethingNew: true } }));
 
     fireEvent.click(screen.getByLabelText('Buy labels automatically'));
-    fireEvent.change(screen.getByLabelText(/Fallback weight per unit/), { target: { value: '300' } });
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '0.3' } });
     fireEvent.click(screen.getByTestId('btn-auto-dispatch-save'));
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith(CONNECTION_ID, {
-      config: {
-        sourcingAuthority: { enabled: true },
-        baseUrl: 'x',
-        addedElsewhere: true,
-        autoDispatch: { enabled: true, trigger: 'on-accept', defaultWeightGrams: 300 },
+      configPatch: {
+        autoDispatch: {
+          somethingNew: true,
+          enabled: true,
+          trigger: 'on-accept',
+          defaultWeightGrams: 300,
+        },
       },
     });
   });
 
-  it('should refuse a half-filled box and a non-positive weight beside the field, saving nothing', async () => {
+  it('should keep what is being typed when the labels are switched off elsewhere', async () => {
+    const getById = vi
+      .fn()
+      .mockResolvedValue(connection({ autoDispatch: { enabled: true, defaultWeightGrams: 700 } }));
+    const apiClient = createMockApiClient({
+      connections: { getById },
+      autoDispatch: {
+        getRefusals: vi.fn().mockResolvedValue({ holder: HOLDER, needsInput: [], retrying: [] }),
+      },
+    });
+    const { queryClient } = renderSection(apiClient);
+    fireEvent.change(await screen.findByLabelText(/Weight \(kg\)/), { target: { value: '0.95' } });
+
+    getById.mockResolvedValue(
+      connection({ autoDispatch: { enabled: false, defaultWeightGrams: 700 } })
+    );
+    await queryClient().invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Buy labels automatically')).not.toBeChecked()
+    );
+    expect(screen.getByLabelText(/Weight \(kg\)/)).toHaveValue('0.95');
+    expect(screen.getByTestId('btn-auto-dispatch-save')).toBeEnabled();
+  });
+
+  it('should refuse a half-filled box and a non-positive weight, saving nothing', async () => {
     const { update } = setup({ config: {} });
     await screen.findByLabelText('Buy labels automatically');
 
-    fireEvent.change(screen.getByLabelText(/Fallback weight per unit/), { target: { value: '-5' } });
-    fireEvent.change(screen.getByLabelText('Length'), { target: { value: '300' } });
+    fireEvent.change(screen.getByLabelText('Length (cm)'), { target: { value: '30' } });
     fireEvent.click(screen.getByTestId('btn-auto-dispatch-save'));
+    expect(await screen.findByTestId('auto-dispatch-parcel-error')).toHaveTextContent(
+      PARCEL_COPY.boxIncomplete
+    );
 
-    expect(await screen.findByText('Weight must be a number greater than 0')).toBeInTheDocument();
-    // Once beside each of the two empty fields.
-    expect(screen.getAllByText(/Set length, width and height together/)).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Length (cm)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '-5' } });
+    fireEvent.click(screen.getByTestId('btn-auto-dispatch-save'));
+    await waitFor(() =>
+      expect(screen.getByTestId('auto-dispatch-parcel-error')).toHaveTextContent(
+        PARCEL_COPY.notPositive
+      )
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -135,6 +249,8 @@ describe('AutomaticLabelsSection', () => {
 
     expect(await screen.findByText(messagesIn('errors', 'en').status['400'])).toBeInTheDocument();
     expect(screen.queryByText(/trigger must be one of/)).not.toBeInTheDocument();
+    // The Alert is far above the button, so the failure is also said where the click was.
+    expect(screen.getAllByText(/The reason is at the top/).length).toBeGreaterThan(0);
   });
 
   it('should preview the DRAFT values, not the saved ones, and report the verdict per order', async () => {
@@ -146,6 +262,7 @@ describe('AutomaticLabelsSection', () => {
           {
             workId: 'w1',
             orderId: 'ol_order_1',
+            orderNumber: 'A-100',
             weightGrams: 750,
             template: 'small',
             dimensions: null,
@@ -154,6 +271,7 @@ describe('AutomaticLabelsSection', () => {
           {
             workId: 'w2',
             orderId: 'ol_order_2',
+            orderNumber: null,
             weightGrams: null,
             template: null,
             dimensions: null,
@@ -164,7 +282,7 @@ describe('AutomaticLabelsSection', () => {
     });
     await screen.findByLabelText('Buy labels automatically');
 
-    fireEvent.change(screen.getByLabelText(/Fallback weight per unit/), { target: { value: '250' } });
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '0.25' } });
     fireEvent.click(screen.getByTestId('btn-auto-dispatch-preview'));
 
     await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
@@ -174,16 +292,25 @@ describe('AutomaticLabelsSection', () => {
     );
     expect(screen.getAllByTestId('auto-dispatch-preview-row')).toHaveLength(2);
     expect(screen.getByText('No weight on the product and no fallback weight')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'A-100' })).toHaveAttribute(
+      'href',
+      '/orders/ol_order_1'
+    );
+
+    // The result described 0.25 kg; it must not stand beside another weight.
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '0.5' } });
+    expect(screen.getByTestId('auto-dispatch-preview-stale')).toBeInTheDocument();
+    expect(screen.queryByTestId('auto-dispatch-preview-row')).not.toBeInTheDocument();
   });
 
   it('should not preview a draft that cannot be saved', async () => {
     const { preview } = setup({ config: {} });
     await screen.findByLabelText('Buy labels automatically');
 
-    fireEvent.change(screen.getByLabelText(/Fallback weight per unit/), { target: { value: 'abc' } });
+    fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '-1' } });
     fireEvent.click(screen.getByTestId('btn-auto-dispatch-preview'));
 
-    expect(await screen.findByText('Weight must be a number greater than 0')).toBeInTheDocument();
+    expect(await screen.findByTestId('auto-dispatch-parcel-error')).toBeInTheDocument();
     expect(preview).not.toHaveBeenCalled();
   });
 
@@ -206,6 +333,7 @@ describe('AutomaticLabelsSection', () => {
             jobId: 'j1',
             workId: 'w1',
             orderId: 'ol_order_1',
+            orderNumber: 'A-100',
             code: 'no-weight',
             bucket: 'needs-input',
             since: '2026-10-22T10:00:00Z',
@@ -218,7 +346,8 @@ describe('AutomaticLabelsSection', () => {
             jobId: 'j2',
             workId: 'w2',
             orderId: 'ol_order_2',
-            code: 'carrier-refused',
+            orderNumber: null,
+            code: 'purchase-failed',
             bucket: 'retrying',
             since: '2026-10-22T10:05:00Z',
             attempts: 2,
@@ -229,8 +358,46 @@ describe('AutomaticLabelsSection', () => {
     });
 
     const needsInput = await screen.findByTestId('auto-dispatch-needs-input');
-    expect(needsInput).toHaveTextContent('Set one above');
+    expect(needsInput).toHaveTextContent('Set one in the label settings');
+    expect(needsInput).toHaveTextContent('Order A-100');
     expect(screen.getByTestId('auto-dispatch-retrying')).toHaveTextContent('Attempt 2 of 10');
+  });
+
+  it.each(AutoDispatchRefusalCodeValues.filter((code) => code !== 'unknown'))(
+    'should name the refusal %s instead of saying it does not recognise it',
+    async (code) => {
+      setup({
+        refusals: {
+          holder: HOLDER,
+          needsInput: [
+            {
+              jobId: 'j1',
+              workId: 'w1',
+              orderId: 'ol_order_1',
+              orderNumber: 'A-100',
+              code,
+              bucket: 'needs-input',
+              since: '2026-10-22T10:00:00Z',
+              attempts: 1,
+              maxAttempts: 10,
+            },
+          ],
+          retrying: [],
+        },
+      });
+
+      const row = await screen.findByTestId('auto-dispatch-refusal');
+      const codes = messagesIn('auto-dispatch', 'en').refusals.codes;
+      expect(row).toHaveTextContent(codes[code]);
+      expect(row).not.toHaveTextContent(codes.unknown);
+    }
+  );
+
+  it('should not claim every order got a label while labels are off', async () => {
+    setup({ config: {} });
+    const empty = await screen.findByTestId('auto-dispatch-refusals-empty');
+    expect(empty).toHaveTextContent('Automatic labels are off');
+    expect(empty).not.toHaveTextContent('got its label');
   });
 
   it('should say there are no refusals only when the read really returned none', async () => {
@@ -256,26 +423,49 @@ describe('AutomaticLabelsSection', () => {
     await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
   });
 
-  it('should report a connection that cannot be read, with a retry', async () => {
-    const apiClient = createMockApiClient({
-      connections: { getById: vi.fn().mockRejectedValue(new Error('boom')) },
+  it('should show an operator the refusals but no form, because the API hides the settings', async () => {
+    const { getById, getRefusals } = setup({
+      config: {},
+      canWrite: false,
+      settingsReadable: false,
     });
-    renderWithProviders(
-      <AutomaticLabelsSection connectionId={CONNECTION_ID} canWrite writeVisible demoReadOnly={false} />,
-      { apiClient }
+
+    expect(await screen.findByTestId('automatic-labels-hidden')).toBeInTheDocument();
+    expect(await screen.findByTestId('auto-dispatch-refusals')).toBeInTheDocument();
+    expect(getRefusals).toHaveBeenCalled();
+    // No control may state "off, on acceptance" for settings this role never received.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('auto-dispatch-preview')).not.toBeInTheDocument();
+    expect(getById).not.toHaveBeenCalled();
+  });
+
+  it('should ask for nothing a viewer may not read', async () => {
+    const { getRefusals } = setup({
+      canWrite: false,
+      settingsReadable: false,
+      reportsReadable: false,
+    });
+
+    expect(await screen.findByTestId('automatic-labels-hidden')).toBeInTheDocument();
+    expect(screen.queryByTestId('auto-dispatch-refusals')).not.toBeInTheDocument();
+    expect(getRefusals).not.toHaveBeenCalled();
+  });
+
+  it('should lead to the Shipping step for a parcel per delivery method', async () => {
+    const { onOpenShippingStep } = setup({ config: {} });
+    fireEvent.click(await screen.findByTestId('btn-auto-dispatch-per-method'));
+    expect(onOpenShippingStep).toHaveBeenCalledTimes(1);
+  });
+
+  it('should report a connection that cannot be read, with a retry', async () => {
+    renderSection(
+      createMockApiClient({
+        connections: { getById: vi.fn().mockRejectedValue(new Error('boom')) },
+      })
     );
 
     expect(await screen.findByText('Could not read the current settings')).toBeInTheDocument();
     expect(screen.getByText('Try again')).toBeInTheDocument();
-  });
-});
-
-describe('automatic label validation copy', () => {
-  it('should have the problem sentences in Polish as well as English', () => {
-    const english = messagesIn('auto-dispatch', 'en').validation;
-    const polish = messagesIn('auto-dispatch', 'pl').validation;
-
-    expect(polish.weight).toBe('Waga musi być liczbą większą od 0');
-    expect(Object.keys(polish)).toEqual(Object.keys(english));
   });
 });

@@ -16,17 +16,24 @@ export type AutoDispatchTrigger = (typeof AutoDispatchTriggerValues)[number];
 export const AutoDispatchRefusalBucketValues = ['needs-input', 'retrying'] as const;
 export type AutoDispatchRefusalBucket = (typeof AutoDispatchRefusalBucketValues)[number];
 
-/** The reason codes the refusal read can carry; anything else parses to `unknown`. */
+/**
+ * The reason codes the refusal read can carry; anything else parses to `unknown`.
+ * `scripts/check-auto-dispatch-refusal-mirror.mjs` holds the list to core's.
+ */
 export const AutoDispatchRefusalCodeValues = [
   'not-enabled',
   'no-weight',
   'no-dimensions',
+  'no-template',
   'no-address',
   'no-delivery-method',
   'work-not-eligible',
   'shipment-claimed-by-sibling-work',
   'payload-invalid',
   'carrier-refused',
+  'preflight-failed',
+  'outcome-unknown',
+  'purchase-failed',
   'unknown',
 ] as const;
 export type AutoDispatchRefusalCode = (typeof AutoDispatchRefusalCodeValues)[number];
@@ -36,6 +43,7 @@ export const AutoDispatchPreviewRefusalValues = [
   'no-weight',
   'no-address',
   'no-dimensions',
+  'no-template',
   'order-unreadable',
 ] as const;
 export type AutoDispatchPreviewRefusal = (typeof AutoDispatchPreviewRefusalValues)[number];
@@ -53,6 +61,8 @@ export interface AutoDispatchRefusal {
   readonly jobId: string;
   readonly workId: string | null;
   readonly orderId: string | null;
+  /** The order number the operator knows; `null` when the source reports none. */
+  readonly orderNumber: string | null;
   readonly code: AutoDispatchRefusalCode;
   readonly bucket: AutoDispatchRefusalBucket;
   readonly since: string;
@@ -69,6 +79,7 @@ export interface AutoDispatchRefusals {
 export interface AutoDispatchPreviewItem {
   readonly workId: string;
   readonly orderId: string;
+  readonly orderNumber: string | null;
   readonly weightGrams: number | null;
   readonly template: string | null;
   readonly dimensions: {

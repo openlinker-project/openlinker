@@ -7,35 +7,38 @@
  * is the connection that holds the work and its detail page has no Edit form
  * ("Managed from Packing settings").
  *
- * ## Save is a read-modify-write of `config`
+ * ## A role that cannot read the settings sees no form
  *
- * `PATCH /connections/:id` replaces `config` whole, so the save builds from a
- * config read at that moment (`use-save-auto-dispatch-mutation`). The form never
- * holds the config itself, only the `autoDispatch` key's values.
+ * The API answers `config: {}` to every role but the admin (and the demo
+ * viewer). Rendering a form from that would state "off, on acceptance, no
+ * weight" as if it were saved, so the form and the preview are left out and the
+ * section says why. Refusals and the preview are admin and operator reads.
  *
  * ## Preview runs the draft, not the saved value
  *
  * What is previewed is what Save would write: the form values, validated by the
- * same schema. An invalid form cannot be previewed.
+ * same schema. An invalid form cannot be previewed, and a result stops showing
+ * the moment the form differs from what it was computed for.
  *
- * ## Access
+ * ## A change made elsewhere keeps what is being typed
  *
- * A read-only role (or demo mode) sees the settings, the refusals and the
- * preview, with the inputs disabled and no Save; the preview is a read, so it
- * stays available.
+ * The page above can switch the labels off while this form is being edited. The
+ * stored values are taken over field by field, and a field the operator has
+ * changed keeps their value.
  *
  * @module apps/web/src/features/auto-dispatch/components
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 
-import { Alert, Button, FormField, Input } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useMessages } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useConnectionQuery } from '../../connections';
+import { ParcelProfileForm } from '../../mappings';
 import type { AutoDispatchPreview } from '../api/auto-dispatch.types';
 import { AutoDispatchTriggerValues } from '../api/auto-dispatch.types';
 import { useAutoDispatchPreviewMutation } from '../hooks/use-auto-dispatch-preview-mutation';
@@ -43,11 +46,11 @@ import { useSaveAutoDispatchMutation } from '../hooks/use-save-auto-dispatch-mut
 import {
   hasUnrecognisedTrigger,
   readAutoDispatchForm,
+  toAutoDispatchSettings,
   toPreviewRequest,
 } from '../lib/auto-dispatch-config';
 import {
   automaticLabelsSchema,
-  toAutoDispatchSettings,
   type AutomaticLabelsFormValues,
   type AutomaticLabelsSubmission,
 } from './automatic-labels.schema';
@@ -55,6 +58,7 @@ import { AutoDispatchPreviewPanel } from './auto-dispatch-preview';
 import { AutoDispatchRefusals } from './auto-dispatch-refusals';
 
 const PREVIEW_LIMIT = 10;
+const FORM_FIELDS = ['enabled', 'trigger', 'parcel'] as const;
 
 export interface AutomaticLabelsSectionProps {
   /** The connection that does the packing (the OpenLinker OMS). */
@@ -63,6 +67,12 @@ export interface AutomaticLabelsSectionProps {
   /** Whether a write control is shown at all (a read-only role in demo mode still sees it, disabled). */
   readonly writeVisible: boolean;
   readonly demoReadOnly: boolean;
+  /** The API returns this role the connection's config (the admin, the demo viewer). */
+  readonly settingsReadable: boolean;
+  /** This role may read the refusals and the preview (admin and operator). */
+  readonly reportsReadable: boolean;
+  /** Opens the Shipping step, where a delivery method gets a parcel of its own. */
+  readonly onOpenShippingStep: () => void;
 }
 
 function Shell(props: { readonly children: ReactNode }): ReactElement {
@@ -74,6 +84,24 @@ function Shell(props: { readonly children: ReactNode }): ReactElement {
 }
 
 export function AutomaticLabelsSection(props: AutomaticLabelsSectionProps): ReactElement {
+  const copy = useMessages('auto-dispatch');
+
+  if (!props.settingsReadable) {
+    return (
+      <Shell>
+        <h2 className="oms-onboarding__panel-title">{copy.section.title}</h2>
+        <p className="auto-dispatch__help" data-testid="automatic-labels-hidden">
+          {copy.section.settingsHidden}
+        </p>
+        {props.reportsReadable ? <AutoDispatchRefusals connectionId={props.connectionId} /> : null}
+      </Shell>
+    );
+  }
+
+  return <LoadedSection {...props} />;
+}
+
+function LoadedSection(props: AutomaticLabelsSectionProps): ReactElement {
   const copy = useMessages('auto-dispatch');
   const connectionQuery = useConnectionQuery(props.connectionId);
   const connection = connectionQuery.data;
@@ -89,7 +117,8 @@ export function AutomaticLabelsSection(props: AutomaticLabelsSectionProps): Reac
     );
   }
 
-  if (connectionQuery.error || connection === undefined) {
+  // A failed background refresh keeps the form, with what was typed on it.
+  if (connection === undefined) {
     return (
       <Shell>
         <h2 className="oms-onboarding__panel-title">{copy.section.title}</h2>
@@ -120,27 +149,37 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
   const { showToast } = useToast();
   const save = useSaveAutoDispatchMutation();
   const preview = useAutoDispatchPreviewMutation();
-  const [previewResult, setPreviewResult] = useState<AutoDispatchPreview | null | undefined>(
-    undefined
-  );
+  const [previewed, setPreviewed] = useState<{
+    readonly result: AutoDispatchPreview | null;
+    readonly parcelKey: string;
+  } | null>(null);
 
   const stored = readAutoDispatchForm(props.config);
   const form = useForm<AutomaticLabelsFormValues, undefined, AutomaticLabelsSubmission>({
     defaultValues: stored,
     resolver: zodResolver(automaticLabelsSchema),
   });
+  const { isDirty, errors } = form.formState;
 
-  // A save (or a change made elsewhere) re-reads the connection; the form then
-  // starts from what is actually stored rather than from what it last held.
   const storedKey = JSON.stringify(stored);
+  const lastStored = useRef(stored);
   useEffect(() => {
-    form.reset(readAutoDispatchForm(props.config));
-    // `storedKey` is the derived dependency; `props.config` identity changes every refetch.
+    const current = form.getValues();
+    const edited = FORM_FIELDS.filter(
+      (field) => JSON.stringify(current[field]) !== JSON.stringify(lastStored.current[field])
+    );
+    lastStored.current = stored;
+    form.reset(stored);
+    // Not `keepDirtyValues`: it also makes the kept values the new defaults, so
+    // the form reads as saved and Save goes dead.
+    for (const field of edited) form.setValue(field, current[field], { shouldDirty: true });
+    // `storedKey` is the derived dependency; `stored` is a new object every render.
   }, [storedKey]);
 
   const readOnly = !props.canWrite;
-  const values = form.watch();
-  const weightEmpty = values.defaultWeightGrams.trim() === '';
+  const parcel = form.watch('parcel');
+  const parcelKey = JSON.stringify(parcel);
+  const weightEmpty = parcel.draft.weightKg.trim() === '';
   const disabledTitle = props.demoReadOnly ? demoReadOnlyActionMessage() : undefined;
 
   const onSubmit = form.handleSubmit(async (submission) => {
@@ -149,26 +188,28 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
         connectionId: props.connectionId,
         settings: toAutoDispatchSettings(submission),
       });
+      form.reset(submission);
       showToast({ tone: 'success', title: copy.section.title, description: copy.section.saved });
     } catch {
-      // Shown by the Alert from `save.error`.
+      // The Alert at the top of the form holds the reason; it is far above the
+      // button, so the toast says at the point of action that nothing was saved.
+      showToast({
+        tone: 'error',
+        title: copy.section.saveFailedTitle,
+        description: copy.section.saveFailedHint,
+      });
     }
   });
 
   const runPreview = async (): Promise<void> => {
-    const parsed = automaticLabelsSchema.safeParse(form.getValues());
-    if (!parsed.success) {
-      // Surface the field messages beside the inputs instead of previewing a draft that cannot save.
-      await form.trigger();
-      return;
-    }
+    if (!(await form.trigger('parcel'))) return;
+    const values = form.getValues();
     try {
-      setPreviewResult(
-        await preview.mutateAsync({
-          connectionId: props.connectionId,
-          draft: toPreviewRequest(toAutoDispatchSettings(parsed.data), PREVIEW_LIMIT),
-        })
-      );
+      const result = await preview.mutateAsync({
+        connectionId: props.connectionId,
+        draft: toPreviewRequest(toAutoDispatchSettings(values), PREVIEW_LIMIT),
+      });
+      setPreviewed({ result, parcelKey: JSON.stringify(values.parcel) });
     } catch {
       // Shown by the preview panel from `preview.error`.
     }
@@ -222,55 +263,42 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
           <legend className="auto-dispatch__legend">{copy.parcel.legend}</legend>
           <p className="auto-dispatch__help">{copy.parcel.help}</p>
 
-          <FormField
-            label={copy.parcel.weight}
-            name="defaultWeightGrams"
-            description={copy.parcel.weightHelp}
-            error={form.formState.errors.defaultWeightGrams?.message}
-          >
-            <Input type="text" inputMode="numeric" {...form.register('defaultWeightGrams')} />
-          </FormField>
+          <Controller
+            control={form.control}
+            name="parcel"
+            render={({ field }) => (
+              <ParcelProfileForm
+                draft={field.value.draft}
+                customTemplate={field.value.customTemplate}
+                namePrefix="automaticLabels"
+                weightDescription={copy.parcel.weightHelp}
+                disabled={readOnly}
+                onChange={(draft, customTemplate) => field.onChange({ draft, customTemplate })}
+              />
+            )}
+          />
+          {errors.parcel?.message !== undefined || errors.parcel?.root?.message !== undefined ? (
+            <p className="error-message" role="alert" data-testid="auto-dispatch-parcel-error">
+              {errors.parcel.message ?? errors.parcel.root?.message}
+            </p>
+          ) : null}
           {weightEmpty ? (
             <p className="auto-dispatch__note" data-testid="auto-dispatch-weight-note">
               {copy.parcel.weightEmptyNote}
             </p>
           ) : null}
-
-          <FormField
-            label={copy.parcel.template}
-            name="parcelTemplate"
-            description={copy.parcel.templateHelp}
-            error={form.formState.errors.parcelTemplate?.message}
-          >
-            <Input type="text" {...form.register('parcelTemplate')} />
-          </FormField>
-
-          <div className="auto-dispatch__box">
-            <p className="auto-dispatch__help">{copy.parcel.boxHelp}</p>
-            <div className="auto-dispatch__box-fields">
-              <FormField
-                label={copy.parcel.length}
-                name="lengthMm"
-                error={form.formState.errors.lengthMm?.message}
-              >
-                <Input type="text" inputMode="numeric" {...form.register('lengthMm')} />
-              </FormField>
-              <FormField
-                label={copy.parcel.width}
-                name="widthMm"
-                error={form.formState.errors.widthMm?.message}
-              >
-                <Input type="text" inputMode="numeric" {...form.register('widthMm')} />
-              </FormField>
-              <FormField
-                label={copy.parcel.height}
-                name="heightMm"
-                error={form.formState.errors.heightMm?.message}
-              >
-                <Input type="text" inputMode="numeric" {...form.register('heightMm')} />
-              </FormField>
-            </div>
-          </div>
+          <p className="auto-dispatch__help">
+            {copy.parcel.perMethod}{' '}
+            <Button
+              type="button"
+              tone="ghost"
+              className="button--sm"
+              data-testid="btn-auto-dispatch-per-method"
+              onClick={props.onOpenShippingStep}
+            >
+              {copy.parcel.perMethodLink}
+            </Button>
+          </p>
         </fieldset>
 
         {props.writeVisible ? (
@@ -279,7 +307,7 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
               type="submit"
               tone="primary"
               data-testid="btn-auto-dispatch-save"
-              disabled={readOnly || save.isPending || !form.formState.isDirty}
+              disabled={readOnly || save.isPending || !isDirty}
               title={disabledTitle}
             >
               {save.isPending ? copy.section.saving : copy.section.save}
@@ -287,7 +315,7 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
             <Button
               type="button"
               tone="ghost"
-              disabled={readOnly || save.isPending || !form.formState.isDirty}
+              disabled={readOnly || save.isPending || !isDirty}
               onClick={() => form.reset(readAutoDispatchForm(props.config))}
             >
               {copy.section.revert}
@@ -296,15 +324,18 @@ function LabelsForm(props: LabelsFormProps): ReactElement {
         ) : null}
       </form>
 
-      <AutoDispatchPreviewPanel
-        onRun={() => void runPreview()}
-        running={preview.isPending}
-        disabled={false}
-        error={preview.error}
-        result={previewResult}
-      />
-
-      <AutoDispatchRefusals connectionId={props.connectionId} />
+      {props.reportsReadable ? (
+        <>
+          <AutoDispatchPreviewPanel
+            onRun={() => void runPreview()}
+            running={preview.isPending}
+            stale={previewed !== null && previewed.parcelKey !== parcelKey}
+            error={preview.error}
+            result={previewed === null ? undefined : previewed.result}
+          />
+          <AutoDispatchRefusals connectionId={props.connectionId} />
+        </>
+      ) : null}
     </Shell>
   );
 }

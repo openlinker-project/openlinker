@@ -9,9 +9,8 @@
  *   only because the draft travels in a body; it buys nothing and writes
  *   nothing.
  *
- * Saving the settings is not here: it is a `PATCH /connections/:id` that
- * replaces `config` whole, so it lives in `use-save-auto-dispatch-mutation.ts`
- * beside the fresh read it must be built from.
+ * Saving the settings is not here: it is a `PATCH /connections/:id` of one config
+ * key, in `use-save-auto-dispatch-mutation.ts` beside the fresh read it needs.
  *
  * @module apps/web/src/features/auto-dispatch/api
  */

@@ -50,13 +50,14 @@ export interface ShippingStepCopy {
   readonly autoGroupLabel: string;
   readonly noTitle: string;
   readonly noBody: string;
-  readonly yesTitle: string;
+  /** By the moment the label is bought, which the packing page's label settings own (#3572). */
+  readonly yesTitle: (onClose: boolean) => string;
   readonly yesBody: string;
   readonly defaultsTitle: string;
   readonly defaultsLead: string;
   readonly weightDescription: string;
   readonly weightRequired: string;
-  readonly fromNow: (methods: number, parcel: string | null) => string;
+  readonly fromNow: (methods: number, parcel: string | null, onClose: boolean) => string;
   readonly saveAndContinue: string;
   readonly saving: string;
   readonly saveFailedTitle: string;
@@ -68,7 +69,7 @@ export interface ShippingStepCopy {
 
 export interface ShippingStatusCopy {
   readonly title: string;
-  readonly on: (withCarrier: number, total: number) => string;
+  readonly on: (withCarrier: number, total: number, onClose: boolean) => string;
   readonly off: (withCarrier: number, total: number) => string;
   readonly none: string;
   readonly unknown: string;
@@ -76,7 +77,7 @@ export interface ShippingStatusCopy {
   readonly stop: string;
   readonly start: string;
   readonly stopTitle: string;
-  readonly stopBody: string;
+  readonly stopBody: (onClose: boolean) => string;
   readonly stopCancel: string;
   readonly stopping: string;
   readonly stopFailedTitle: string;
@@ -108,7 +109,7 @@ export function buildShippingStepCopy(
     autoGroupLabel: m.autoGroupLabel,
     noTitle: m.noTitle,
     noBody: m.noBody,
-    yesTitle: m.yesTitle,
+    yesTitle: (onClose) => (onClose ? m.yesTitleClosed : m.yesTitle),
     yesBody: m.yesBody,
     defaultsTitle: m.defaultsTitle,
     defaultsLead: m.defaultsLead,
@@ -116,8 +117,8 @@ export function buildShippingStepCopy(
     weightRequired: m.weightRequired,
     // The parcel clause is its own sentence part because it is optional; the
     // plural is on the method count, which decides "that method" / "those N".
-    fromNow: (methods, parcel) =>
-      formatPlural(methods, m.fromNow, locale, {
+    fromNow: (methods, parcel, onClose) =>
+      formatPlural(methods, onClose ? m.fromNowClosed : m.fromNow, locale, {
         parcel: parcel === null ? '' : interpolate(m.fromNowParcel, { parcel }),
       }),
     saveAndContinue: m.saveAndContinue,
@@ -136,7 +137,8 @@ export function buildShippingStatusCopy(
 ): ShippingStatusCopy {
   return {
     title: m.title,
-    on: (withCarrier, total) => formatPlural(total, m.on, locale, { withCarrier }),
+    on: (withCarrier, total, onClose) =>
+      formatPlural(total, onClose ? m.onClosed : m.on, locale, { withCarrier }),
     off: (withCarrier, total) => formatPlural(total, m.off, locale, { withCarrier }),
     none: m.none,
     unknown: m.unknown,
@@ -144,7 +146,7 @@ export function buildShippingStatusCopy(
     stop: m.stop,
     start: m.start,
     stopTitle: m.stopTitle,
-    stopBody: m.stopBody,
+    stopBody: (onClose) => (onClose ? m.stopBodyClosed : m.stopBody),
     stopCancel: m.stopCancel,
     stopping: m.stopping,
     stopFailedTitle: m.stopFailedTitle,

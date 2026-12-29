@@ -17,13 +17,15 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, StatusBadge } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { summarizeParcelProfile } from '../../mappings';
 import type { AutoDispatchPreview, AutoDispatchPreviewItem } from '../api/auto-dispatch.types';
+import { orderReference } from '../lib/order-reference';
 
 export interface AutoDispatchPreviewPanelProps {
   readonly onRun: () => void;
   readonly running: boolean;
-  /** Disabled while the form holds a value that cannot be previewed (it is invalid). */
-  readonly disabled: boolean;
+  /** The form changed since the result was computed, so the result no longer describes it. */
+  readonly stale: boolean;
   readonly error: Error | null;
   /** `undefined` before the first run; `null` when the response could not be read. */
   readonly result: AutoDispatchPreview | null | undefined;
@@ -35,27 +37,25 @@ export function AutoDispatchPreviewPanel(props: AutoDispatchPreviewPanelProps): 
   let body: ReactElement | null = null;
 
   const describeParcel = (item: AutoDispatchPreviewItem): string =>
-    interpolate(copy.parcel, {
-      weight:
-        item.weightGrams === null
-          ? copy.none
-          : interpolate(copy.weightValue, { grams: format.number(item.weightGrams) }),
-      template: item.template ?? copy.none,
-      box:
-        item.dimensions === null
-          ? copy.none
-          : interpolate(copy.boxValue, {
-              length: format.number(item.dimensions.length),
-              width: format.number(item.dimensions.width),
-              height: format.number(item.dimensions.height),
-            }),
-    });
+    summarizeParcelProfile({
+      parcelTemplate: item.template,
+      lengthMm: item.dimensions?.length ?? null,
+      widthMm: item.dimensions?.width ?? null,
+      heightMm: item.dimensions?.height ?? null,
+      defaultWeightGrams: item.weightGrams,
+    }) ?? '';
 
   if (props.error !== null) {
     body = (
       <Alert tone="error" title={copy.failedTitle}>
         {describeApiError(props.error, 'auto-dispatch')}
       </Alert>
+    );
+  } else if (props.stale) {
+    body = (
+      <p className="auto-dispatch__help" data-testid="auto-dispatch-preview-stale">
+        {copy.stale}
+      </p>
     );
   } else if (props.result === null) {
     body = (
@@ -77,15 +77,19 @@ export function AutoDispatchPreviewPanel(props: AutoDispatchPreviewPanelProps): 
         </p>
         <ul className="auto-dispatch__list">
           {props.result.items.map((item) => (
-            <li className="auto-dispatch__row" key={item.workId} data-testid="auto-dispatch-preview-row">
+            <li
+              className="auto-dispatch__row"
+              key={item.workId}
+              data-testid="auto-dispatch-preview-row"
+            >
               <div className="auto-dispatch__row-main">
                 <p className="auto-dispatch__row-reason">
-                  <Link to={`/orders/${encodeURIComponent(item.orderId)}`}>{item.orderId}</Link>
+                  <Link to={`/orders/${encodeURIComponent(item.orderId)}`}>
+                    {orderReference(item.orderNumber, item.orderId)}
+                  </Link>
                 </p>
                 <p className="auto-dispatch__row-meta">
-                  {item.refusal === null
-                    ? describeParcel(item)
-                    : copy.reasons[item.refusal]}
+                  {item.refusal === null ? describeParcel(item) : copy.reasons[item.refusal]}
                 </p>
               </div>
               <StatusBadge tone={item.refusal === null ? 'success' : 'warning'} compact withDot>
@@ -107,7 +111,7 @@ export function AutoDispatchPreviewPanel(props: AutoDispatchPreviewPanelProps): 
           type="button"
           tone="secondary"
           data-testid="btn-auto-dispatch-preview"
-          disabled={props.running || props.disabled}
+          disabled={props.running}
           onClick={props.onRun}
         >
           {props.running ? copy.running : copy.run}

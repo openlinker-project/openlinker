@@ -58,12 +58,11 @@ export function ParcelProfileForm({
     onChange({ ...draft, template: value }, false);
   }
 
+  // Text, not `type="number"`: a browser in an English locale drops a typed
+  // decimal comma there, so "0,7" would be saved as 7 kg.
   const numberInput = (field: 'lengthCm' | 'widthCm' | 'heightCm' | 'weightKg'): ReactElement => (
     <Input
-      type="number"
       inputMode="decimal"
-      min={0}
-      step="any"
       value={draft[field]}
       disabled={disabled}
       onChange={(e) => set(field)(e.target.value)}

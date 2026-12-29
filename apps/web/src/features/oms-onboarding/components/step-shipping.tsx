@@ -8,7 +8,7 @@
  *    carrier. Opening a row shows the mappings page's own routing editor
  *    (`FulfillmentRoutingSection`), so a change here IS the change there and
  *    this step never holds a second copy of the rules.
- * 2. Whether OpenLinker buys the label by itself when a parcel is accepted.
+ * 2. Whether OpenLinker buys the label by itself.
  *    Locked until some delivery method has a saved route that buys a label,
  *    because with none the setting would buy nothing and say nothing. "No" is
  *    preselected, matching the worker's default: this spends money per parcel.
@@ -62,6 +62,8 @@ export interface StepShippingProps {
   readonly coverage: ShippingCoverageMap;
   /** `config.autoDispatch` as saved on the OMS connection, or `null` when never set. */
   readonly saved: AutoDispatchSettings | null;
+  /** Labels are bought when the box closes; chosen in the packing page's label settings. */
+  readonly buysOnClose: boolean;
   readonly canWrite: boolean;
   readonly demoReadOnly: boolean;
   readonly saving: boolean;
@@ -419,7 +421,7 @@ export function StepShipping(props: StepShippingProps): ReactElement {
               }}
             />
             <span className="dd-choice__body">
-              <span className="dd-choice__title">{step.yesTitle}</span>
+              <span className="dd-choice__title">{step.yesTitle(props.buysOnClose)}</span>
               <span className="dd-choice__text">{step.yesBody}</span>
             </span>
           </label>
@@ -448,7 +450,11 @@ export function StepShipping(props: StepShippingProps): ReactElement {
               </p>
             )}
             <p className="oms-onboarding__ship-summary">
-              {step.fromNow(totals.withCarrier, parcelSummary === null ? null : parcelSummary.toLowerCase())}
+              {step.fromNow(
+                totals.withCarrier,
+                parcelSummary === null ? null : parcelSummary.toLowerCase(),
+                props.buysOnClose
+              )}
             </p>
           </div>
         ) : null}

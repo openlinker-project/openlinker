@@ -29,16 +29,18 @@ const holderSchema = z.object({
 
 const codeSchema = z
   .string()
-  .transform((value): AutoDispatchRefusalCode =>
-    (AutoDispatchRefusalCodeValues as readonly string[]).includes(value)
-      ? (value as AutoDispatchRefusalCode)
-      : 'unknown'
+  .transform(
+    (value): AutoDispatchRefusalCode =>
+      (AutoDispatchRefusalCodeValues as readonly string[]).includes(value)
+        ? (value as AutoDispatchRefusalCode)
+        : 'unknown'
   );
 
 const refusalSchema = z.object({
   jobId: z.string(),
   workId: z.string().nullable(),
   orderId: z.string().nullable(),
+  orderNumber: z.string().nullable(),
   code: codeSchema,
   bucket: z.enum(AutoDispatchRefusalBucketValues),
   since: z.string(),
@@ -55,11 +57,10 @@ const refusalsSchema = z.object({
 const previewItemSchema = z.object({
   workId: z.string(),
   orderId: z.string(),
+  orderNumber: z.string().nullable(),
   weightGrams: z.number().nullable(),
   template: z.string().nullable(),
-  dimensions: z
-    .object({ length: z.number(), width: z.number(), height: z.number() })
-    .nullable(),
+  dimensions: z.object({ length: z.number(), width: z.number(), height: z.number() }).nullable(),
   refusal: z.enum(AutoDispatchPreviewRefusalValues).nullable(),
 });
 

@@ -23,7 +23,12 @@ export function OmsOnboardingPage(): ReactElement {
   const COPY = useOmsOnboardingCopy();
   const connectionsQuery = useConnectionsQuery();
 
-  if (connectionsQuery.isLoading || connectionsQuery.error) {
+  // A background refetch that fails keeps the page: a form with unsaved edits
+  // on it would unmount otherwise.
+  if (
+    connectionsQuery.data === undefined &&
+    (connectionsQuery.isLoading || connectionsQuery.error)
+  ) {
     return (
       <PageLayout
         eyebrow={COPY.page.eyebrow}
@@ -50,7 +55,9 @@ export function OmsOnboardingPage(): ReactElement {
 
   const connections = connectionsQuery.data ?? [];
   const packingConnection =
-    [...findOmsConnections(connections)].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null;
+    [...findOmsConnections(connections)].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt)
+    )[0] ?? null;
 
   return (
     <OmsOnboarding

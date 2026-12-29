@@ -19,6 +19,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { AutoDispatchRefusal } from '../api/auto-dispatch.types';
 import { useAutoDispatchRefusalsQuery } from '../hooks/use-auto-dispatch-refusals-query';
+import { orderReference } from '../lib/order-reference';
 
 function RefusalRow({ refusal }: { readonly refusal: AutoDispatchRefusal }): ReactElement {
   const copy = useMessages('auto-dispatch').refusals;
@@ -28,6 +29,9 @@ function RefusalRow({ refusal }: { readonly refusal: AutoDispatchRefusal }): Rea
       <div className="auto-dispatch__row-main">
         <p className="auto-dispatch__row-reason">{copy.codes[refusal.code]}</p>
         <p className="auto-dispatch__row-meta">
+          {refusal.orderId !== null
+            ? `${interpolate(copy.order, { order: orderReference(refusal.orderNumber, refusal.orderId) })} · `
+            : ''}
           {refusal.bucket === 'retrying'
             ? `${interpolate(copy.attempts, { attempt: refusal.attempts, max: refusal.maxAttempts })} · `
             : ''}
@@ -117,7 +121,9 @@ export function AutoDispatchRefusals({ connectionId }: AutoDispatchRefusalsProps
     body = (
       <div data-testid="auto-dispatch-refusals-empty">
         <p className="auto-dispatch__bucket-title">{copy.emptyTitle}</p>
-        <p className="auto-dispatch__help">{copy.emptyBody}</p>
+        <p className="auto-dispatch__help">
+          {query.data.holder.autoDispatchEnabled ? copy.emptyBody : copy.emptyBodyOff}
+        </p>
       </div>
     );
   } else {

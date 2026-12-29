@@ -63,6 +63,7 @@ function baseProps(overrides: Partial<StepShippingProps> = {}): StepShippingProp
     hasCarrier: true,
     coverage: { [ALLEGRO.id]: { status: 'ready', withCarrier: 2, total: 5 } },
     saved: null,
+    buysOnClose: false,
     canWrite: true,
     demoReadOnly: false,
     saving: false,
@@ -252,5 +253,15 @@ describe('StepShipping', () => {
 
     expect(onContinue).not.toHaveBeenCalled();
     expect(screen.getByTestId(`btn-shipping-source-${ALLEGRO.id}`)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('should describe the moment chosen on the packing page, not always the acceptance', () => {
+    const saved = { enabled: true, parcelTemplate: 'small', defaultWeightGrams: 500 };
+    renderWithProviders(<StepShipping {...baseProps({ saved, buysOnClose: true })} />);
+
+    expect(screen.getByText(STEP.yesTitle(true))).toBeInTheDocument();
+    expect(screen.queryByText(STEP.yesTitle(false))).not.toBeInTheDocument();
+    expect(screen.getByTestId('shipping-defaults')).toHaveTextContent('for each box closed');
+    expect(screen.getByTestId('shipping-defaults')).not.toHaveTextContent('accepted');
   });
 });
