@@ -253,6 +253,7 @@
     },
     "view": "View",
     "waiting": "Waiting for the first order.",
+    "yesterday": "yesterday {time}",
     "yourFirm": "Your company"
   },
   "panel": {

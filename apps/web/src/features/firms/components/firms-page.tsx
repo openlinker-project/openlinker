@@ -426,6 +426,9 @@ function Firms({ overview }: { overview: FirmsOverview }): ReactElement {
                           : firms.length > 1
                             ? copy.page.newFirm
                             : copy.page.yourFirm}
+                        {!f.draft && !open && (
+                          <i style={{ background: f.color }} aria-hidden="true" />
+                        )}
                         {hits.length > 0 && !open && (
                           <small>
                             {hits

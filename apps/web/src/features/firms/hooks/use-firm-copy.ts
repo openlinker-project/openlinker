@@ -40,7 +40,7 @@ export interface FirmCopy {
   copy: ResolvedCopy<Messages['firms']>;
   plural: PluralFn;
   format: Formatters;
-  /** A time for today, a date for anything older. */
+  /** A time for today, "yesterday" with a time, a date for anything older. */
   when: (iso: string) => string;
   firmName: (firm: FirmView) => string;
   platformName: (platformType: string) => string;
@@ -71,10 +71,15 @@ export function useFirmCopy(): FirmCopy {
       platforms.find((p) => p.platformType === type);
     const platformName = (type: string): string =>
       platform(type)?.setupCard?.title ?? platform(type)?.displayName ?? type;
-    const when = (iso: string): string =>
-      new Date(iso).toDateString() === new Date().toDateString()
-        ? format.time(iso)
+    const when = (iso: string): string => {
+      const day = new Date(iso).toDateString();
+      const now = new Date();
+      if (day === now.toDateString()) return format.time(iso);
+      now.setDate(now.getDate() - 1);
+      return day === now.toDateString()
+        ? interpolate(copy.page.yesterday, { time: format.time(iso) })
         : format.date(iso);
+    };
     const firmName = (firm: FirmView): string => firm.name ?? copy.page.myFirm;
     const count = (n: number, type?: string): string =>
       plural(

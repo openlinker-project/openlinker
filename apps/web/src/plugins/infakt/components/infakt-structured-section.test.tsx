@@ -381,8 +381,10 @@ describe('InfaktStructuredSection', () => {
       fireEvent.click(screen.getByText('Payment method for invoice:'));
     }
 
-    it('does not query bank accounts when cash is selected', () => {
-      const getBankAccounts = vi.fn().mockResolvedValue([]);
+    it('offers the account with Cash too, because an order can be paid by transfer', async () => {
+      const getBankAccounts = vi.fn().mockResolvedValue([
+        { id: '1', accountNumber: '61 1140', bankName: 'mBank', isDefault: true },
+      ]);
       const apiClient = createMockApiClient({ connections: { getBankAccounts } });
       const TestComponent = (): ReactElement => {
         const form = useForm<any>({ defaultValues: { infaktPaymentMethod: 'cash' } });
@@ -397,7 +399,7 @@ describe('InfaktStructuredSection', () => {
       };
       renderWithProviders(<TestComponent />, { apiClient });
 
-      expect(getBankAccounts).not.toHaveBeenCalled();
+      expect(await screen.findByLabelText('Bank account for Transfer invoices')).toBeVisible();
     });
 
     it('renders a select of fetched bank accounts when transfer is selected', async () => {
