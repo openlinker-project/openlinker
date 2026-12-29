@@ -1596,7 +1596,7 @@ export interface BulkAssignOrderTagResult {
 
 /**
  * The export's own closed column vocabulary (#3534). Mirrors
- * `ORDER_EXPORT_COLUMN_IDS`/`ORDER_EXPORT_COLUMN_LABELS` in
+ * `ORDER_EXPORT_COLUMN_IDS` in
  * `@openlinker/core/orders` (the FE-001 contract strategy, #591) — a column
  * preset's `columns` array is free-form on the wire (#3530's own docblock),
  * but a preset built from THIS list is guaranteed to survive
@@ -1620,24 +1620,6 @@ export const ORDER_EXPORT_COLUMN_IDS = [
   'fulfillmentState',
 ] as const;
 export type OrderExportColumnIdValue = (typeof ORDER_EXPORT_COLUMN_IDS)[number];
-
-export const ORDER_EXPORT_COLUMN_LABELS: Record<OrderExportColumnIdValue, string> = {
-  internalOrderId: 'Order ID',
-  orderNumber: 'Order #',
-  sourceConnectionId: 'Source connection',
-  customerName: 'Buyer name',
-  customerEmail: 'Buyer email',
-  country: 'Country',
-  placedAt: 'Placed',
-  createdAt: 'Received',
-  recordStatus: 'Record status',
-  currency: 'Currency',
-  totalAmount: 'Total',
-  itemCount: 'Items',
-  skus: 'SKUs',
-  packed: 'Packed',
-  fulfillmentState: 'Fulfillment',
-};
 
 /**
  * Mirrors core's `ORDER_EXPORT_DEFAULT_COLUMNS` — what the export job writes

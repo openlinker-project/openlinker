@@ -53,6 +53,7 @@ import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
+import { NewVersionBar } from './new-version';
 import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
@@ -1144,6 +1145,8 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
             alerts={<ReleaseBell />}
             beforeProfile={demoMode && isViewerOnly ? <DemoModePill /> : null}
           />
+
+          <NewVersionBar />
 
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}

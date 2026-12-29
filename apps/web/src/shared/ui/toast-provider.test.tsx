@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
+import { LocaleProvider } from '../i18n/locale-provider';
 import { ToastProvider, useToast } from './toast-provider';
 
 /**
@@ -42,6 +43,18 @@ describe('ToastProvider', () => {
 
     expect(await screen.findByText('Set to Automatic', { selector: '.toast__title' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('names the toast region in Polish when the interface is Polish (#4307)', () => {
+    render(
+      <LocaleProvider locale="pl">
+        <ToastProvider>
+          <Harness />
+        </ToastProvider>
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByRole('region', { name: 'Powiadomienia (F8)' })).toBeInTheDocument();
   });
 
   it('renders the action button and invokes onClick when clicked', async () => {

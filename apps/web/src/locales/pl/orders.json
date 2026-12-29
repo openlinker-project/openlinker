@@ -478,7 +478,7 @@
     "impact": {
       "channelBody": "Zamówienie zostanie oznaczone jako anulowane w {channel}. Jeśli kanał nie obsługuje anulowania, OpenLinker tylko przywróci stan magazynowy i poinformuje Cię o tym.",
       "channelFallback": "Kanał sprzedaży",
-      "channelStatus": "Wysłane",
+      "channelStatus": "Prośba wysłana",
       "invoice": "Faktura",
       "invoiceBody": "Wystawionej faktury nie można wycofać. OpenLinker przygotuje propozycję korekty do sprawdzenia i potwierdzenia.",
       "invoiceStatus": "Do sprawdzenia",
@@ -1604,10 +1604,10 @@
     "stages": {
       "awaiting_parcel": "czeka na paczkę",
       "declined": "odrzucony",
-      "disposed": "rozliczony",
-      "not_returned": "nie odesłano",
+      "disposed": "rozdysponowany",
+      "not_returned": "niezwrócony",
       "partially_received": "przyjęty częściowo",
-      "received_awaiting_disposition": "czeka na decyzję"
+      "received_awaiting_disposition": "czeka na rozdysponowanie"
     },
     "title": "{label} - {stage}"
   },
@@ -1951,7 +1951,7 @@
         "delivered": "Dostarczone",
         "pending": "Oczekuje",
         "processing": "W realizacji",
-        "refunded": "Zwrócone",
+        "refunded": "Zwrócono pieniądze",
         "shipped": "Wysłane"
       },
       "title": "Podsumowanie",
@@ -2386,8 +2386,26 @@
       "money": "Kwoty",
       "order": "Zamówienie"
     },
+    "columns": {
+      "country": "Kraj",
+      "createdAt": "Otrzymane",
+      "currency": "Waluta",
+      "customerEmail": "E-mail kupującego",
+      "customerName": "Nazwa kupującego",
+      "fulfillmentState": "Realizacja",
+      "internalOrderId": "ID zamówienia",
+      "itemCount": "Pozycje",
+      "orderNumber": "Nr zamówienia",
+      "packed": "Spakowane",
+      "placedAt": "Złożone",
+      "recordStatus": "Status rekordu",
+      "skus": "SKU",
+      "sourceConnectionId": "Połączenie źródłowe",
+      "totalAmount": "Razem"
+    },
     "columnsCount": "{n} z {total}",
     "columnsHead": "Kolumny",
+    "columnsHeadersHint": "Nagłówki kolumn w pliku są po angielsku.",
     "counting": "Liczenie…",
     "description": "Pobierz zamówienia jako plik arkusza kalkulacyjnego. Nic w OpenLinker ani w Twoich kanałach się nie zmienia.",
     "download": "Pobierz plik",
@@ -3180,8 +3198,9 @@
     "wrongItem": "Wysłano niewłaściwy towar"
   },
   "refundStateBadge": {
-    "full": "Zwrócone",
-    "partial": "Częściowo zwrócone",
+    "full": "Zwrócono pieniądze",
+    "partial": "Częściowo zwrócono pieniądze",
+    "partialCompact": "Zwrot części kwoty",
     "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {
