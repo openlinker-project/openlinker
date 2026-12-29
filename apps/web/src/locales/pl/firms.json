@@ -265,6 +265,7 @@
     },
     "view": "Widok",
     "waiting": "Czekamy na pierwsze zamówienie.",
+    "yesterday": "wczoraj {time}",
     "yourFirm": "Twoja firma"
   },
   "panel": {

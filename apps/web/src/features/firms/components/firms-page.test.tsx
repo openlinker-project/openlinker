@@ -51,6 +51,16 @@ describe('FirmsPage', () => {
     expect(getOverview).toHaveBeenCalledTimes(1);
   });
 
+  it('should say yesterday with the time', async () => {
+    const overview = smallShop();
+    const at = new Date();
+    at.setDate(at.getDate() - 1);
+    at.setHours(18, 40, 0, 0);
+    Object.assign(overview.connections[1], { ordersToday: 0, lastOrderAt: at.toISOString() });
+    open(overview);
+    expect((await screen.findAllByText(/last yesterday .*40/)).length).toBeGreaterThan(0);
+  });
+
   it('should show the error with a retry that reads again', async () => {
     const getOverview = vi
       .fn()
