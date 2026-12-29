@@ -261,7 +261,7 @@ export function PromptTemplateDetailPage(): ReactElement {
 
   return (
     <PageLayout
-      eyebrow="Settings"
+      eyebrow={messages.common.eyebrow}
       title={<span className="mono-text">{template.key}</span>}
       description={interpolate(copy.pageDescription, {
         channel: channelLabel(template.channel),
