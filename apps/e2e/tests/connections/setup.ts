@@ -16,6 +16,7 @@ export async function newContext(browser: Browser, view: View, locale: 'pl' | 'e
     ...VIEWS[view],
     locale: locale === 'pl' ? 'pl-PL' : 'en-GB',
     timezoneId: 'Europe/Warsaw',
+    reducedMotion: 'reduce',
   });
   await context.addInitScript(
     ([language, dark]) => {

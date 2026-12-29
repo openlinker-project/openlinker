@@ -1,12 +1,16 @@
 /**
- * The page and the approved mockup, state by state (#4682).
+ * The page beside the approved mockup, state by state (#4682). A tool, not a test:
+ * run it by hand with `pnpm --filter @openlinker/e2e compare:connections-mockup`
+ * while the look of the page is being worked on. A later change of a text or a
+ * colour differs from the mockup by design, so no suite may depend on it. It
+ * drives two builds of the same markup, hence the class names.
  *
  * Both draw the same companies, so every word, its size, weight, colour and
  * place across the page has to agree. Whatever differs on purpose is named in
  * `EXPECTED`. Side by side sheets land in `test-results/connections-sheets/`.
- * The mockup exists in Polish only; English is checked on the page itself.
+ * The mockup exists in Polish only.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -16,7 +20,6 @@ import { newContext, type View } from './setup';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MOCKUP = resolve(HERE, '../../../../docs/plans/mockups/connections-one-page');
-const LOCALES = resolve(HERE, '../../../web/src/locales');
 const SHEETS = resolve(HERE, '../../test-results/connections-sheets');
 
 type Act = (page: Page) => Promise<void>;
@@ -25,8 +28,9 @@ const list: Act = (page) => page.locator('[role=radio]').nth(1).click();
 const tick = (page: Page, name: string): Promise<void> => page.locator('.t-pick', { hasText: name }).first().click();
 /** The way on is the last button of the guide in either language. */
 const next = async (page: Page): Promise<void> => {
+  const asked = await page.locator('.g-say b').first().innerText();
   await page.locator(':is(.g-act, .g-foot) button.button--primary').last().click();
-  await page.waitForTimeout(400);
+  await expect(page.locator('.g-say b').first()).not.toHaveText(asked);
 };
 const guide = (...picks: string[]): Act => async (page) => {
   await page.locator('.g-name input').fill('Mój sklep');
@@ -57,7 +61,7 @@ const STATES: Readonly<Record<string, State>> = {
   'start: wysylka': { install: 'start', act: guide('Allegro', 'PrestaShop', 'InPost') },
   'start: faktury': { install: 'start', act: guide('Allegro', 'PrestaShop', 'InPost', 'inFakt') },
   'sklep: lista': { install: 'sklep', act: list },
-  'sklep: droga': { install: 'sklep', act: async (page) => { await page.locator('.m-node', { hasText: 'moj_sklep' }).click(); await page.waitForTimeout(2300); } },
+  'sklep: droga': { install: 'sklep', act: async (page) => { await page.locator('.m-node', { hasText: 'moj_sklep' }).click(); await page.locator('.g-way').waitFor(); } },
   'sklep: panel': { install: 'sklep', act: async (page) => { await list(page); await page.locator('.r-name', { hasText: 'moj_sklep' }).click(); await page.getByRole('dialog').waitFor(); } },
   'firma: lista': { install: 'firmy', act: async (page) => { await firm('Kowalski')(page); await list(page); } },
   'firma: stos': { install: 'firmy', act: async (page) => { await firm('Moto')(page); await page.locator('.m-pile').first().click(); } },
@@ -72,6 +76,14 @@ const EXPECTED: readonly (readonly [words: RegExp, why: string])[] = [
   [/^(DHL|Parcel|Polska|\(DHL24\)|paragony)$/, 'platform names come from the plugins'],
   [/^(https?:\/\/.*|moj_sklep|[0-9a-f#]{20,}|—)$/, 'the mockup fills the wizard in for the reader'],
 ];
+
+/** Fonts are in and nothing moves; what repeats for ever is not waited for. */
+const settled = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((a) => a.finished.catch(() => undefined)));
+  });
 
 type Text = [words: string, left: number, font: string, colour: string];
 const read = (page: Page): Promise<Text[]> =>
@@ -129,7 +141,7 @@ for (const [name, state] of Object.entries(STATES)) {
         await page.locator('.c-page .c-firm').first().waitFor({ timeout: 30_000 });
         await state.act?.(page);
         await page.mouse.move(2, 2);
-        await page.waitForTimeout(900);
+        await settled(page);
         const seen = { texts: await read(page), png: await page.screenshot({ fullPage: view === '390' }) };
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         if (which === 'page') expect(wide, 'nothing wider than the screen').toBeLessThanOrEqual(0);
@@ -162,28 +174,4 @@ for (const [name, state] of Object.entries(STATES)) {
       expect(moved).toEqual([]);
     });
   }
-
-  test(`${name}: in English`, async ({ browser }) => {
-    const polish = Object.values(flatten(JSON.parse(await readFile(`${LOCALES}/pl/firms.json`, 'utf8'))));
-    const english = new Set(Object.values(flatten(JSON.parse(await readFile(`${LOCALES}/en/firms.json`, 'utf8')))));
-    const forgotten = new Set(polish.filter((text) => !english.has(text)));
-    for (const view of ['1440', '1280 dark', '390'] as const) {
-      const context = await newContext(browser, view, 'en');
-      await stubApi(context, state.install);
-      const page = await context.newPage();
-      await page.goto(`${WEB}/connections?${(state.query ?? '').slice(1)}`);
-      await page.locator('.c-page .c-firm').first().waitFor({ timeout: 30_000 });
-      await state.act?.(page);
-      await page.waitForTimeout(500);
-      const texts = (await read(page)).map(([words]) => words);
-      expect(texts.filter((words) => forgotten.has(words)), `Polish left on ${view}`).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), view).toBeLessThanOrEqual(0);
-      await context.close();
-    }
-  });
-}
-
-function flatten(value: unknown, path = ''): Record<string, string> {
-  if (typeof value === 'string') return { [path]: value };
-  return Object.assign({}, ...Object.entries(value as object).map(([key, inner]) => flatten(inner, `${path}.${key}`))) as Record<string, string>;
 }

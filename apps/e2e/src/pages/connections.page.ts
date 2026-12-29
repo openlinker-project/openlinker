@@ -17,7 +17,12 @@ export class ConnectionsListPage {
     await expect(this.page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   }
 
-  /** One firm is open from the start; with several, open the firm first. */
+  /** A link that asks for one connection: the page opens the firm that holds it. */
+  async gotoAccount(connectionName: string): Promise<void> {
+    await this.page.goto(`/connections?search=${encodeURIComponent(connectionName)}`);
+  }
+
+  /** Shown while its firm is open, which `gotoAccount` sees to. */
   account(connectionName: string): Locator {
     return this.page.getByRole('main').getByText(connectionName, { exact: true });
   }

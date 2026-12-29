@@ -31,7 +31,9 @@ test.describe('substrate', () => {
     await pages.connectionsList.goto();
 
     // Cross-check: the first connection from the API is on the page.
+    // With several companies all of them are folded, so the page is asked for this one.
     const first = connections[0];
+    await pages.connectionsList.gotoAccount(first.name);
     await expect(pages.connectionsList.account(first.name).first()).toBeVisible();
   });
 });

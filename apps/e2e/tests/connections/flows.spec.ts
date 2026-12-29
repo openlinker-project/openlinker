@@ -44,7 +44,7 @@ for (const view of VIEWS) {
       const heading = await top();
       const step = async (choose: () => Promise<void>, next: string): Promise<void> => {
         await expect(firms.button(next)).toBeDisabled();
-        const grid = page.locator('.t-grid');
+        const grid = firms.guide.getByRole('group').first();
         const height = await grid.evaluate((e) => (e as HTMLElement).offsetHeight);
         await choose();
         expect(await grid.evaluate((e) => (e as HTMLElement).offsetHeight), 'ticking moves nothing').toBe(height);
@@ -70,14 +70,14 @@ for (const view of VIEWS) {
         if (phone) await expectFitsPhone(firms, `${platform} connected`);
         await firms.goOn();
       }
-      await expect(firms.headline).toHaveText('Wszystko podłączone');
-      await expect(page.locator('.m-plan'), 'nothing left to connect').toHaveCount(0);
+      await firms.expectSays('Wszystko podłączone');
+      await expect(firms.map.getByText('Do podłączenia', { exact: true }), 'nothing left to connect').toHaveCount(0);
       for (const name of ['mojsklep.pl', 'Erli', 'InPost', 'inFakt']) {
         await expect(firms.node(name).first()).toBeAttached();
       }
       await firms.button('Sprawdź połączenia').click();
       await firms.button('Pokaż drogę zamówienia').click();
-      await expect(page.locator('.m-lines .is-run').first()).toBeAttached();
+      await expect(page.getByRole('button', { name: 'Pokaż jeszcze raz' })).toBeVisible();
       firms.expectNeverLeft();
     });
 
@@ -94,7 +94,7 @@ for (const view of VIEWS) {
       await firms.connectChosen();
       await firms.walk('Erli');
       await firms.goOn();
-      await expect(firms.headline).toHaveText('Wszystko podłączone');
+      await firms.expectSays('Wszystko podłączone');
       expect(stub.install.firms[0].skippedSteps.sort()).toEqual(['invoices', 'products', 'shipping']);
       firms.expectNeverLeft();
     });
@@ -105,14 +105,14 @@ for (const view of VIEWS) {
       await firms.pick('Erli');
       await firms.pick('WooCommerce');
       await firms.button('Dalej: produkty').click();
-      await expect(firms.page.locator('.t-tile.is-on'), 'not ticked for products by itself').toHaveCount(0);
+      await expect(firms.ticked, 'not ticked for products by itself').toHaveCount(0);
       await firms.pick('WooCommerce');
       await firms.button('Dalej: wysyłka').click();
       await firms.pick('Pomiń wysyłkę');
       await firms.button('Dalej: faktury').click();
       await firms.pick('Pomiń faktury');
       await firms.connectChosen();
-      await expect(firms.page.locator('.q-line li'), 'one shop, one wizard').toHaveCount(2);
+      await expect(firms.queue, 'one shop, one wizard').toHaveCount(2);
       await firms.walk('WooCommerce', 'woo.pl');
       await firms.goOn();
       await firms.walk('Erli');
@@ -135,13 +135,14 @@ for (const view of VIEWS) {
         await firms.pick('Pomiń');
       }
       await firms.connectChosen();
-      await expect(page.locator('.q-line li'), 'a queue per platform').toHaveCount(4);
-      await page.locator('.m-pile', { hasText: 'PrestaShop' }).first().click();
-      await expect(page.locator('.p-pop li')).toHaveCount(11);
+      await expect(firms.queue, 'a queue per platform').toHaveCount(4);
+      await firms.pile('PrestaShop').click();
+      const accounts = page.getByRole('dialog', { name: /^PrestaShop/ }).getByRole('listitem');
+      await expect(accounts).toHaveCount(11);
       await page.getByLabel('Szukaj konta').fill('10');
-      await expect(page.locator('.p-pop li')).toHaveCount(1);
-      await page.locator('.p-pop li button').click();
-      await expect(firms.headline).toHaveText('Podłącz: PrestaShop 10');
+      await expect(accounts).toHaveCount(1);
+      await accounts.getByRole('button').click();
+      await firms.expectSays('Podłącz: PrestaShop 10');
       if (phone) await expectFitsPhone(firms, 'piles');
       firms.expectNeverLeft();
     });
@@ -158,7 +159,8 @@ for (const view of VIEWS) {
       await firms.button('Dalej: faktury').click();
       await firms.pick('Pomiń faktury');
       await firms.connectChosen();
-      await expect(firms.headline, 'no wizard for our own contract').toHaveText('Podłącz: Erli');
+      // No wizard for our own contract.
+      await firms.expectSays('Podłącz: Erli');
       await firms.walk('Erli', 'Erli Nowa');
       await firms.goOn();
       const added = stub.install.firms.find(({ name }) => name === 'Nowa');
@@ -172,7 +174,7 @@ for (const view of VIEWS) {
       stub.loginDenied = true;
       await firms.submit('Allegro', 'moj_sklep');
       await expect(firms.form, 'back in the same wizard').toBeVisible();
-      await expect(firms.page.locator('.w-wrap').getByRole('alert').first()).toBeVisible();
+      await expect(firms.guide.getByRole('alert').first()).toBeVisible();
       expect(stub.install.connections).toHaveLength(1);
       stub.loginDenied = false;
       await firms.walk('Allegro', 'moj_sklep');
@@ -198,15 +200,15 @@ for (const view of VIEWS) {
       await firms.walk('InPost');
       await firms.goOn();
       await firms.button('Sprawdź połączenia').click();
-      await expect(firms.page.locator('.m-node.is-bad')).toHaveCount(1);
-      await firms.page.locator('.g-act .button--primary').click();
+      await expect(firms.broken).toHaveCount(1);
+      await firms.guide.getByRole('button', { name: 'Popraw dane' }).click();
       const dialog = firms.page.getByRole('dialog');
       for (const input of await dialog.locator('input').all()) {
         if ((await input.inputValue()) === '') await input.fill('dobry-klucz');
       }
       await dialog.getByRole('button', { name: 'Sprawdź i zapisz' }).click();
       await expect(dialog).toBeHidden();
-      await expect(firms.page.locator('.m-node.is-bad')).toHaveCount(0);
+      await expect(firms.broken).toHaveCount(0);
       firms.expectNeverLeft();
     });
 
@@ -217,39 +219,44 @@ for (const view of VIEWS) {
         const id = stub.install.connections.find(({ name }) => name === 'Erli Dom')?.way?.locker.connectionId;
         return stub.install.connections.find((c) => c.id === id)?.name;
       };
-      await page.locator('button.c-firm', { hasText: 'Kowalski' }).click();
-      await page.locator('.m-pile[data-p=erli]').click();
-      await page.locator('.p-pop li button', { hasText: 'Erli Dom' }).click();
-      await page.locator('.g-swap').nth(1).click();
-      await page.locator('.r-pop fieldset').first().getByText('InPost Sezon').click();
+      await page.getByRole('main').getByRole('button', { name: /Kowalski/, expanded: false }).first().click();
+      await firms.pile('Erli').click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
+      const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
+      await firms.answer('Paczka').getByRole('button').click();
+      await lockers.getByText('InPost Sezon').click();
       await expect.poll(carrier).toBe('InPost Sezon');
       await page.keyboard.press('Escape');
-      await expect(page.locator('.g-way')).toContainText('InPost Sezon');
-      await page.locator('.g-x').click();
+      await expect(firms.answer('Paczka')).toContainText('InPost Sezon');
+      await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
 
       await firms.showList();
       const changed = firms.row('Erli Dom');
       await expect(changed).toContainText('InPost Sezon');
-      await changed.locator('button.r-cell__b', { hasText: 'InPost Sezon' }).click();
-      await page.locator('.r-pop fieldset').first().getByText('InPost Zwroty').click();
+      await changed.getByRole('button', { name: /InPost Sezon.*Zmień$/ }).click();
+      await lockers.getByText('InPost Zwroty').click();
       await expect.poll(carrier).toBe('InPost Zwroty');
       firms.expectNeverLeft();
     });
 
     test('9. a reload in the middle of every step', async ({ openFirms }) => {
-      const { firms } = await openFirms('start', view);
+      const { firms, stub } = await openFirms('start', view);
       const { page } = firms;
+      /** A tick is saved behind the screen, so a reload waits until the server has it. */
+      const saved = (platformType: string): Promise<void> =>
+        expect
+          .poll(() => stub.install.firms[0]?.setupPlan?.items.map((item) => item.platformType))
+          .toContain(platformType);
       const reload = async (): Promise<void> => {
-        await page.waitForLoadState('networkidle');
         await page.reload();
-        await expect(page.locator('.c-page .c-firm').first()).toBeVisible();
+        await firms.expectShown();
       };
       await firms.nameFirm('Mój sklep');
       for (const [name, next] of [['Erli', 'Dalej: produkty'], ['PrestaShop', 'Dalej: wysyłka'], ['InPost', 'Dalej: faktury'], ['inFakt', undefined]] as const) {
         await firms.pick(name);
-        await expect(firms.tile(name)).toHaveClass(/is-on/);
+        await saved(name.toLowerCase());
         await reload();
-        await expect(firms.tile(name), `${name} is still ticked`).toHaveClass(/is-on/);
+        await expect(firms.tile(name), `${name} is still ticked`).toBeChecked();
         if (next) await firms.button(next).click();
       }
       await firms.connectChosen();

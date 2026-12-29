@@ -28,6 +28,8 @@ const LOGIN_DATA: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   eparagony: { clientId: 'ep', clientSecret: 's', integrationId: 'ol:1', posId: '1' },
   KSeF: { sellerNip: '5252556107', sellerName: 'Mój Sklep', sellerAddressLine1: 'Polna 4', sellerCity: 'Pruszków', sellerPostalCode: '05-800', secret: 't' },
 };
+/** The way on from a finished wizard: to the next one, or to the end. */
+const WAY_ON = /^(Dalej: |Zakończ$)/;
 export const PLATFORMS = Object.keys(LOGIN_DATA);
 
 export class FirmsPageObject {
@@ -49,7 +51,16 @@ export class FirmsPageObject {
 
   async open(query = ''): Promise<void> {
     await this.page.goto(`/connections${query}`);
-    await expect(this.page.locator('.c-page .c-firm').first()).toBeVisible({ timeout: 30_000 });
+    await this.expectShown();
+  }
+
+  /** The firms are there; each one is a line that unfolds. */
+  async expectShown(): Promise<void> {
+    await expect(this.main.locator('button[aria-expanded]').first()).toBeVisible({ timeout: 30_000 });
+  }
+
+  private get main(): Locator {
+    return this.page.getByRole('main');
   }
 
   /** Nothing pressed here may have left the page; a marketplace login is the one exception. */
@@ -62,46 +73,78 @@ export class FirmsPageObject {
   }
 
   button(name: string | RegExp): Locator {
-    return this.page.getByRole('main').getByRole('button', { name, exact: true }).first();
+    return this.main.getByRole('button', { name, exact: true }).first();
   }
 
-  get headline(): Locator {
-    return this.page.locator('.g-bar .g-say b').first();
+  get guide(): Locator {
+    return this.page.getByRole('region', { name: 'Przewodnik' });
+  }
+
+  get map(): Locator {
+    return this.page.getByRole('region', { name: 'Mapa połączeń' });
+  }
+
+  async expectSays(headline: string): Promise<void> {
+    await expect(this.guide.getByText(headline, { exact: true }).first()).toBeVisible();
   }
 
   node(name: string): Locator {
-    return this.page.locator('.m-node', { hasText: name });
+    return this.map.getByRole('button').filter({ hasText: name });
+  }
+
+  /** Several accounts of one platform lie on one card. */
+  pile(platform: string): Locator {
+    return this.map.getByRole('button', { name: new RegExp(`^${platform}: .*, pokaż wszystkie$`) }).first();
+  }
+
+  /** Whose way is shown: the bar of the chosen account, a sheet at the bottom of a phone. */
+  answer(place: string): Locator {
+    return this.page.getByRole('listitem').filter({ hasText: new RegExp(`^${place}`) });
+  }
+
+  /** The accounts that cannot work until their data is replaced. */
+  get broken(): Locator {
+    return this.map.getByText('Popraw dane', { exact: true });
+  }
+
+  /** The platforms waiting for their wizard. */
+  get queue(): Locator {
+    return this.guide.getByRole('list', { name: 'Do podłączenia' }).getByRole('listitem');
+  }
+
+  get ticked(): Locator {
+    return this.guide.getByRole('checkbox', { checked: true });
   }
 
   async nameFirm(name: string): Promise<void> {
     await this.page.getByLabel('Nazwa firmy').fill(name);
     await this.button('Dalej').click();
-    await expect(this.page.locator('.t-tile').first()).toBeVisible();
+    await expect(this.guide.getByRole('checkbox').first()).toBeVisible();
   }
 
   tile(name: string): Locator {
-    return this.page.locator('.t-tile', { has: this.page.locator('b', { hasText: new RegExp(`^${name}`) }) }).first();
+    return this.guide.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first();
   }
 
   async pick(name: string, count = 1): Promise<void> {
-    // The corner: the middle of a ticked tile is its counter.
-    await this.tile(name).locator('.t-pick').click({ position: { x: 24, y: 24 } });
+    await this.tile(name).click();
+    await expect(this.tile(name)).toBeChecked();
     for (let i = 1; i < count; i += 1) {
       await this.page.getByRole('button', { name: `${name}: o jedno więcej` }).click();
     }
   }
 
   async connectChosen(): Promise<void> {
-    await this.page.locator(':is(.g-act, .g-foot) button', { hasText: /^Podłącz/ }).click();
+    await this.guide.getByRole('button', { name: /^Podłącz( wybrane|$)/ }).click();
     await expect(this.form).toBeVisible();
   }
 
   get form(): Locator {
-    return this.page.locator('.w-wrap:not([hidden]) form').first();
+    return this.guide.locator('form').filter({ visible: true }).first();
   }
 
   get done(): Locator {
-    return this.page.locator('.w-done');
+    return this.guide.getByRole('status').filter({ has: this.page.getByRole('button', { name: WAY_ON }) });
   }
 
   /** Walks the open wizard to its end the way a person would. */
@@ -120,17 +163,16 @@ export class FirmsPageObject {
       this.returns > returns || (await this.done.isVisible()) || (await this.page.getByRole('dialog').isVisible());
     await expect(this.form).toBeVisible({ timeout: 30_000 });
     const data = { name, connectionName: name, ...LOGIN_DATA[platform] };
-    const forward = this.page
-      .locator('.w-wrap:not([hidden]) form')
+    const forward = this.form
       .getByRole('button', { name: /^(Dalej|Połącz|Podłącz|Utwórz|Zaloguj|Autoryzuj|Kontynuuj|Zapisz|Przejdź|Dodaj po)/ })
       .last();
-    const marketplaces = this.page.locator('.w-wrap [role=combobox], .w-wrap button[aria-haspopup]').first();
+    const marketplaces = this.guide.locator('[role=combobox], button[aria-haspopup]').first();
     for (let step = 0; step < 14; step += 1) {
       // The last step stays for a moment after it was sent.
       await expect.poll(async () => (await ended()) || (await forward.isEnabled({ timeout: 500 }).catch(() => false))).toBe(true);
       if (await ended()) return;
       for (const [field, value] of Object.entries(data)) {
-        const input = this.page.locator(`.w-wrap:not([hidden]) [name="${field}"]`).first();
+        const input = this.form.locator(`[name="${field}"]`).first();
         if (await input.isVisible()) await input.fill(value);
       }
       if (platform === 'Amazon' && step === 0) {
@@ -156,16 +198,20 @@ export class FirmsPageObject {
 
   /** The summary's own way on: the next wizard, or the end. */
   async goOn(): Promise<void> {
-    await this.done.locator('.button--primary').click();
+    await this.done.getByRole('button', { name: WAY_ON }).click();
     await expect(this.done).toBeHidden();
   }
 
   async showList(): Promise<void> {
     await this.page.getByRole('radio', { name: 'Lista' }).click();
-    await expect(this.page.locator('.r-way')).toBeVisible();
+    await expect(this.way).toBeVisible();
+  }
+
+  private get way(): Locator {
+    return this.page.getByRole('region', { name: 'Droga zamówienia' });
   }
 
   row(account: string): Locator {
-    return this.page.locator('.r-row', { has: this.page.locator('.r-name', { hasText: account }) });
+    return this.way.locator(':scope > div').filter({ has: this.page.getByRole('button', { name: new RegExp(`^${account}`) }) });
   }
 }
