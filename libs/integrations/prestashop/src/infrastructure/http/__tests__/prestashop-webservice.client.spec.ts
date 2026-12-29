@@ -7,6 +7,7 @@
  * @module libs/integrations/prestashop/src/infrastructure/http/__tests__
  */
 import { PrestashopWebserviceClient } from '../prestashop-webservice.client';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { isRequestNotSentError } from '@openlinker/shared/http';
 import type {
   PrestashopConnectionConfig,
@@ -814,6 +815,14 @@ describe('PrestashopWebserviceClient', () => {
     });
 
     describe('non-idempotent POST (createResource) retry gating (#3469 — guards duplicate rows)', () => {
+      it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+        const notSent = new RateLimitAbortedError();
+        (global.fetch as jest.Mock).mockRejectedValue(notSent);
+
+        await expect(client.createResource('customers', { email: 'a@b.com' })).rejects.toBe(notSent);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+      });
+
       it('should NOT retry an ambiguous 5xx on createResource (exactly one request)', async () => {
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: false,
