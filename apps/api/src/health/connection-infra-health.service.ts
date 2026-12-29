@@ -42,6 +42,7 @@ import { HealthCheckTimeoutError, withTimeout } from './with-timeout.util';
 const INFRA_CAPABILITIES = ['ProductMaster', 'InventoryMaster'];
 const CHECK_TIMEOUT_MS = 5000;
 const TIMEOUT_MESSAGE = `Infra connection health check timed out after ${CHECK_TIMEOUT_MS}ms`;
+const NETWORK_FAILURE_MESSAGE = 'A request to the system failed at the network';
 
 @Injectable()
 export class ConnectionInfraHealthService implements IConnectionInfraHealthService {
@@ -107,13 +108,21 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
       if (result.success) {
         return { ...entry, status: 'ok' };
       }
-      return observer.wasHeldInQueue()
-        ? this.notChecked(notChecked)
-        : { ...entry, status: 'error', message: result.message };
+      if (!observer.wasHeldInQueue()) {
+        return { ...entry, status: 'error', message: result.message };
+      }
+      // The test can fail on the dropped request first and never see this one fail.
+      return observer.failedAtNetwork()
+        ? { ...entry, status: 'error', message: NETWORK_FAILURE_MESSAGE }
+        : this.notChecked(notChecked);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const timedOut = error instanceof HealthCheckTimeoutError;
-      if (observer.wasHeldInQueue() && !observer.isAwaitingAnswer()) {
+      if (
+        observer.wasHeldInQueue() &&
+        !observer.isAwaitingAnswer() &&
+        !observer.failedAtNetwork()
+      ) {
         return this.notChecked(notChecked);
       }
       this.logger.warn(

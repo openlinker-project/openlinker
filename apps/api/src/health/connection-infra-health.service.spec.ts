@@ -343,6 +343,16 @@ describe('ConnectionInfraHealthService', () => {
       });
     });
 
+    it('should report an error when a request failed at the network while another stays queued', async () => {
+      shop.mockRejectedValue(new Error('ECONNRESET'));
+      connectionService.testConnection.mockImplementation(async () => {
+        await Promise.allSettled([send('https://shop.example/a'), send('https://shop.example/b')]);
+        return { success: false, latencyMs: 1, message: 'failed' };
+      });
+
+      expect(await checkAfter(5_000)).toMatchObject({ status: 'error' });
+    });
+
     describe('and the test sends in parallel and reports the first failure', () => {
       const testInParallel = async (): Promise<ConnectionTestResult> => {
         try {
@@ -375,6 +385,20 @@ describe('ConnectionInfraHealthService', () => {
         expect(await checkAfter(7_000)).toMatchObject({
           status: 'warning',
           reason: 'held-in-own-queue',
+        });
+      });
+
+      it('should report an error when the request that was sent fails at the network later', async () => {
+        shop.mockImplementation(
+          () =>
+            new Promise<Response>((_resolve, reject) => {
+              setTimeout(() => reject(new Error('ECONNRESET')), 3_000);
+            })
+        );
+
+        expect(await checkAfter(7_000)).toMatchObject({
+          status: 'error',
+          message: expect.stringContaining('failed at the network') as string,
         });
       });
 
