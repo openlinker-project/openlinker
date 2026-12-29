@@ -386,7 +386,7 @@
       "acceptedWaiting": "{subject} - przyjęte, zbieranie jeszcze się nie rozpoczęło.",
       "awaitingAnswer": "Poproszono o przejęcie: {subject}. Brak jeszcze odpowiedzi.",
       "cancellationRejected": "{subject} - odmowa anulowania, więc realizacja trwa dalej.",
-      "cancellationRequested": "Poproszono o wstrzymanie pracy: {subject}. Brak odpowiedzi, więc pakowanie może nadal trwać.",
+      "cancellationRequested": "Poproszono o przerwanie pracy: {subject}. Brak odpowiedzi, więc pakowanie może nadal trwać.",
       "cancelledByOperator": "{subject} - polecono przerwać pracę.",
       "cancelledGivenBack": "{subject} - zadanie zostało oddane.",
       "closed": "To zadanie jest zakończone.",
