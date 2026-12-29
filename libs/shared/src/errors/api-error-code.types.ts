@@ -327,6 +327,8 @@ export const ApiErrorCodeValues = [
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */
   'BENCH_LABEL_UNAVAILABLE',
+  /** Generating the first label was refused. params: `reason` (a `BenchGenerateLabelRefusalReason`). */
+  'BENCH_LABEL_GENERATE_REFUSED',
   /** Replacing the label was refused. params: `reason` (a `BenchReplaceLabelRefusalReason`). */
   'BENCH_LABEL_REPLACE_REFUSED',
   /** A label replacement must send exactly one parcel shape (template, box, or weight). */
