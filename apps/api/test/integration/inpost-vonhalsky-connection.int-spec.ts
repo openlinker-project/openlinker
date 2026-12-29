@@ -123,7 +123,7 @@ describe('InPost Von Halsky connection (#4689)', () => {
     ).listAdapters();
     expect(adapters.find((adapter) => adapter.adapterKey === VONHALSKY_ADAPTER_KEY)).toMatchObject({
       platformType: VONHALSKY_PLATFORM_TYPE,
-      supportedCapabilities: [],
+      supportedCapabilities: ['OfferManager'],
     });
 
     const registries = [

@@ -6,16 +6,19 @@ Mobile app. This is not the InPost shipping adapter: that one is
 
 ## Status
 
-The package connects to InPost, logs in and tests the connection. It has no capabilities yet, so a
-connection does not list products or read orders.
+The package logs in, tests the connection, links the seller's offers to products and writes their stock. It
+does not read orders or create offers yet.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | none |
+| **Capabilities** | `OfferManager` (with `OfferLister`) |
 
 ## Setup
+
+The [setup guide](./docs/setup-guide.md) covers the offer link and the stock reserve. This section covers
+the connection.
 
 1. Open the InPost Merchant Portal and go to *Integrations -> API*.
 2. Copy the *Organization ID*.
@@ -59,6 +62,24 @@ There is no form for this platform in the OpenLinker UI yet. Create the connecti
 
 The test does not check the write scopes. InPost shows a missing write scope only when OpenLinker
 writes.
+
+## How offers are matched
+
+The `inpost-vonhalsky-offers-sync` task runs every 30 minutes. It reads the whole offer list and links each
+offer to a variant. `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED=false` in the worker's environment
+turns it off.
+
+- Only `PUBLISHED`, `SOLDOUT` and `PENDING` offers are linked.
+- OpenLinker compares the offer's `externalId` with the variant SKU first, and then the EAN.
+- A SKU or an EAN that two variants share links nothing.
+- The SKU that InPost returns is not used. InPost can attach an offer to an existing product card, and then
+  the SKU can belong to another seller.
+
+## Stock
+
+A stock write reads the offer, then sends `PATCH /offers/{offerId}` with the full quantity and the unit that
+the offer already has. InPost refuses a quantity without a unit. The 200 answer is the confirmation. A read
+in the next second can still show the old value.
 
 ## Tokens
 

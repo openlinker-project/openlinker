@@ -57,3 +57,10 @@ export function mapVonHalskyRecords<T>(body: unknown, map: (row: unknown) => T):
   });
   return { records, skipped };
 }
+
+/** `page.total`, or null when InPost did not send a usable one. */
+export function readVonHalskyPageTotal(body: unknown): number | null {
+  const page = typeof body === 'object' && body !== null ? (body as { page?: unknown }).page : null;
+  const total = typeof page === 'object' && page !== null ? (page as { total?: unknown }).total : null;
+  return typeof total === 'number' && Number.isInteger(total) && total >= 0 ? total : null;
+}

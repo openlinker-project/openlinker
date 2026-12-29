@@ -15,19 +15,19 @@ import { createVonHalskyPlugin, vonHalskyAdapterManifest } from '../vonhalsky-pl
 import { caught, connectionFixture, ORGANIZATION_ID } from './vonhalsky-test.helper';
 
 describe('createVonHalskyPlugin', () => {
-  it('should advertise no capability and no guessed rate limit', () => {
+  it('should advertise the capability it delivers and no guessed rate limit', () => {
     const { manifest } = createVonHalskyPlugin();
     expect(manifest).toBe(vonHalskyAdapterManifest);
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: [],
+      supportedCapabilities: ['OfferManager'],
       isDefault: true,
     });
     expect(manifest.defaultRateLimit).toBeUndefined();
   });
 
-  it('should register the tester, both validators and both classifiers under its key', () => {
+  it('should register the tester, both validators, both classifiers and its scheduler task', () => {
     const registries = {
       connectionTesterRegistry: { register: jest.fn() },
       connectionConfigShapeValidatorRegistry: { register: jest.fn() },
@@ -35,13 +35,19 @@ describe('createVonHalskyPlugin', () => {
       retryClassifierRegistry: { register: jest.fn() },
       authFailureClassifierRegistry: { register: jest.fn() },
     };
-    createVonHalskyPlugin().register?.({ http: {}, ...registries } as unknown as HostServices);
+    const schedulerTaskRegistry = { register: jest.fn() };
+    createVonHalskyPlugin().register?.({
+      http: {},
+      schedulerTaskRegistry,
+      ...registries,
+    } as unknown as HostServices);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(1);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }
   });
 
-  it('should reject every capability', async () => {
+  it('should reject a capability it does not deliver', async () => {
     const error = await caught(
       createVonHalskyPlugin().createCapabilityAdapter(
         connectionFixture(),
