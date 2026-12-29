@@ -50,9 +50,19 @@ If the test fails, OpenLinker says what to correct:
 The test cannot check the scopes `api:offers:write` and `api:orders:write`. InPost shows a missing one only
 when OpenLinker writes.
 
-The connection needs the `OfferManager` capability for offers and stock, and `OrderSource` for orders. A new
-connection has both on. A connection that you created before a capability existed does not get it by
-itself. Turn it on in the connection's capabilities.
+### Roles of the connection
+
+The connection page shows two roles under *Overview -> Connection roles*: *Marketplace offers* (`OfferManager`) for the
+offer link and the stock, and *Order source* (`OrderSource`) for orders. A new connection has both on.
+
+A connection keeps the roles that existed when you created it. If you created it before OpenLinker could read
+InPost Buy orders, turn orders on yourself:
+
+1. Open the connection and go to *Overview -> Connection roles*.
+2. Turn on *Order source*.
+3. Choose which orders to import first, then select *Enable order reading*.
+
+The keys do not change if the application already has all five scopes.
 
 ## 2. Select the product catalog
 
@@ -69,7 +79,10 @@ OpenLinker must know which product an offer sells before the first order for it 
 1. Make sure that each product in your catalog has its EAN.
 2. Wait for the offer scan. It runs every 30 minutes.
 3. Open the listings page and make sure that your InPost offers are there.
-4. Keep `OrderSource` off until then.
+
+A new connection reads orders at once. To wait for the offers, turn off *Order source* right after you create
+the connection, and turn it on again when the offers are there. Then open the *Orders* tab. If orders from the
+time between are missing, use *Get a chosen period* to import them.
 
 An order for an offer that is not linked waits as *Awaiting mapping*. Open the order and use *Match product*. This
 links the offer and also starts the other orders that wait for it.

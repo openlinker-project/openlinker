@@ -15,6 +15,7 @@ import {
 
 import { lockerOrder } from '../../../__tests__/vonhalsky-order.fixture';
 import { ORGANIZATION_ID } from '../../../__tests__/vonhalsky-test.helper';
+import { vonHalskyAdapterManifest } from '../../../vonhalsky-plugin';
 import type { IVonHalskyHttpClient, VonHalskyQuery } from '../../http/vonhalsky-http-client.interface';
 import { VonHalskyOrderSourceAdapter } from '../vonhalsky-order-source.adapter';
 
@@ -68,7 +69,7 @@ function buildSubject(): OrderSourceStartSubject {
       { get } as unknown as IVonHalskyHttpClient,
       () => new Date(clock),
     ),
-    manifest: { orderSyncStartModes: ['now', 'from', 'all'], orderWindowImport: true },
+    manifest: vonHalskyAdapterManifest,
     scenario: {
       emptyShop: () => {
         orders = [];

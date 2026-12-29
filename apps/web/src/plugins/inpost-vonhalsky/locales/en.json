@@ -80,7 +80,7 @@
     }
   },
   "setupPage": {
-    "description": "OpenLinker links your InPost Buy offers to your products and keeps their stock up to date.",
+    "description": "OpenLinker links your InPost Buy offers to your products, keeps their stock up to date and imports your orders.",
     "eyebrow": "Integrations",
     "title": "Connect InPost Buy"
   },

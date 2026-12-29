@@ -80,7 +80,7 @@
     }
   },
   "setupPage": {
-    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami i pilnuje ich stanów magazynowych.",
+    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami, pilnuje ich stanów magazynowych i pobiera zamówienia.",
     "eyebrow": "Integracje",
     "title": "Połącz InPost Buy"
   },

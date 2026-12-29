@@ -25,6 +25,7 @@ const adapter = (supportedCapabilities: string[]): unknown => ({
   platformType: 'inpost-vonhalsky',
   supportedCapabilities,
   orderSyncStartModes: ['now', 'from', 'all'],
+  orderWindowImport: true,
 });
 
 interface Setup {
@@ -116,6 +117,29 @@ describe('VonHalskySetupForm', () => {
       fireEvent.click(choices.find((choice) => (choice as HTMLInputElement).value === 'all') ?? choices[2]);
       submit();
       await waitFor(() => expect(create).toHaveBeenCalledWith({ ...PAYLOAD, orderSyncStart: { mode: 'all' } }));
+    });
+
+    const REAL_CAPABILITIES = ['OfferManager', 'OrderSource', 'OrderCancelPreflight'];
+
+    it('should offer every start mode that the adapter declares', async () => {
+      setup({ capabilities: REAL_CAPABILITIES });
+      const choices = await screen.findAllByRole('radio');
+      expect(choices).toHaveLength(3);
+      for (const choice of choices) expect(choice).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('should send the newest orders first when the operator picks that', async () => {
+      const { create } = setup({ capabilities: REAL_CAPABILITIES });
+      fireEvent.click(await screen.findByRole('radio', { name: /Every order the shop has/ }));
+      fireEvent.click(screen.getByRole('radio', { name: /Newest first/ }));
+      fill();
+      submit();
+      await waitFor(() =>
+        expect(create).toHaveBeenCalledWith({
+          ...PAYLOAD,
+          orderSyncStart: { mode: 'all', order: 'newest-first' },
+        }),
+      );
     });
   });
 
