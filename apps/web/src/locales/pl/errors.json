@@ -36,6 +36,7 @@
     "AVAILABILITY_UNKNOWN": "Nie udało się odczytać dostępnego stanu magazynowego, więc niczego nie opublikowano.",
     "BENCH_INVOICE_NOT_ISSUED": "Faktura dla tego zamówienia nie została jeszcze wystawiona.",
     "BENCH_INVOICE_NOT_PRINTABLE": "Ta faktura nie ma wersji do druku. Wyślij paczkę bez niej.",
+    "BENCH_LABEL_GENERATE_REFUSED": "Nie można wygenerować etykiety nadawczej.",
     "BENCH_LABEL_NOT_READY": "Etykieta nadawcza dla tej paczki nie jest jeszcze gotowa.",
     "BENCH_LABEL_PARCEL_AMBIGUOUS": "Wybierz dokładnie jedno: szablon paczki, karton albo wagę.",
     "BENCH_LABEL_REPLACE_REFUSED": "Nie można wymienić etykiety nadawczej.",

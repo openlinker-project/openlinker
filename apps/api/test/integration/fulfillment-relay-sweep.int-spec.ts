@@ -242,4 +242,21 @@ describe('Dispatch-relay reconcile frontier (#2728)', () => {
 
     expect(page.candidates).toHaveLength(2);
   });
+
+  it('should skip the excluded works BEFORE the page limit applies (#4659)', async () => {
+    const oldest = await seedWork('ol_order_oldest');
+    await seedProgressClaim(oldest.id, 'shipped', 90);
+    const younger = await seedWork('ol_order_younger');
+    await seedProgressClaim(younger.id, 'shipped', 60);
+
+    const page = await reconcile().listUnrelayedDispatches({
+      limit: 1,
+      graceMs: GRACE_MS,
+      stuckAfterMs: STUCK_AFTER_MS,
+      now: new Date(),
+      excludeWorkIds: [oldest.id],
+    });
+
+    expect(page.candidates.map((entry) => entry.intent.workId)).toEqual([younger.id]);
+  });
 });

@@ -72,6 +72,8 @@ import type {
   ConnectionReferrer,
 } from '@openlinker/core/identifier-mapping';
 import {
+  AutoDispatchTriggerValues,
+  isAutoDispatchTrigger,
   ConnectionPort,
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
@@ -1160,13 +1162,24 @@ export class ConnectionService implements IConnectionService {
       );
     }
 
-    const { enabled, parcelTemplate, defaultWeightGrams, lengthMm, widthMm, heightMm } =
+    const { enabled, trigger, parcelTemplate, defaultWeightGrams, lengthMm, widthMm, heightMm } =
       autoDispatch as Record<string, unknown>;
     if (enabled !== undefined && typeof enabled !== 'boolean') {
       throw connectionConfigInvalid(
         'config.autoDispatch.enabled',
         'boolean',
         'config.autoDispatch.enabled must be a boolean'
+      );
+    }
+    // Reading is lenient (an unrecognised trigger reads as `on-accept`); writing
+    // is strict, or a typo would persist and silently buy the label at the wrong
+    // moment (#2729, D1).
+    if (trigger !== undefined && trigger !== null && !isAutoDispatchTrigger(trigger)) {
+      throw connectionConfigInvalid(
+        'config.autoDispatch.trigger',
+        'one-of',
+        `config.autoDispatch.trigger must be one of: ${AutoDispatchTriggerValues.join(', ')}`,
+        { allowed: allowedValues(AutoDispatchTriggerValues) }
       );
     }
     if (parcelTemplate !== undefined && typeof parcelTemplate !== 'string') {

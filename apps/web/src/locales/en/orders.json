@@ -3435,6 +3435,7 @@
     "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
     "leadAfter": "The shipping notice is being sent. No action needed.",
     "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
+    "leadAwaitingLabel": "The sales channel gets the shipping notice once this box has a label.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
     "leadMirrorRejected": "The shop did not accept the shipping notice. The parcel is fine.",
     "leadSourceRejected": "The sales channel did not accept the shipping notice. The parcel is fine.",

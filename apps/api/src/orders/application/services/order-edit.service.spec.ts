@@ -510,7 +510,7 @@ describe('OrderEditService (#3542)', () => {
         outcome: 'applied',
         cancelledUnits: 1,
         workIds: ['w1'],
-        closedParcels: [{ workId: 'w1', closedAt: new Date() }],
+        closedParcels: [{ workId: 'w1', closedAt: new Date(), connectionId: 'conn-oms' }],
       });
 
       await service.editLines(lowerL1);

@@ -797,6 +797,80 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
 - **Live coverage is `apps/e2e/sweep-fulfillment-states.mjs`**, 34 states across both surfaces,
   driven against a real stack. It is not wired to CI (`e2e.yml` is deliberately manual), so it is a
   gate somebody runs rather than one that runs itself.
+- **Automatic labels have an operator surface, and the refusal decision exists once (#2729).**
+  `fulfillment.work.autoDispatch` (#3340) bought labels, but an operator could not see why one
+  failed, try settings before saving them, choose *when* it is bought, or get a label for a box
+  when the feature is off. Five properties are load-bearing. (1) **One decision, three callers.**
+  `planAutoDispatch` (`@openlinker/core/shipping`, pure) takes the work's lines, the variant
+  weights, the order, the routing rule's parcel profile, the connection's defaults and the
+  carrier's declared requirements as ARGUMENTS and answers `ready` or `refused`
+  (`no-weight` / `no-address` / `no-dimensions` / `no-template`). The worker handler, the bench label
+  route and the settings preview are thin loaders around it, so a preview cannot show a parcel the
+  worker would refuse. What the carrier itself refuses is visible to the preview only where its
+  adapter declares it (`ParcelRequirementsReader`: a box, a size template). A purchase that failed
+  after it was sent is `outcome-unknown`, not a refusal: the adapter error carries
+  `writeOutcomeUnknown` (`isWriteOutcomeUnknown`), because the label may exist. `dispatch()` records
+  that on the shipment (`providerCode = 'outcome-unknown'`), and the job dispatches `unattended`: a
+  later attempt only ADOPTS the label through the carrier's reference lookup (#1917) and never buys.
+  It retries only while the carrier can be asked and has not answered; a carrier with no lookup, an
+  empty answer or a changed route ends as `auto_dispatch_outcome_unknown` for a person to decide. An
+  operator who asks again still gets the best-effort lookup and then a new label. The data enters as arguments because a `shipping -> products` edge would close
+  `products -> listings -> shipping`. The handler uses the individual steps rather than the
+  composition, to keep its historical evaluation ORDER: a step that throws a retryable error must
+  not be reached before a refusal that precedes it. (2) **`autoDispatch.trigger`** (`on-accept`
+  default | `on-parcel-closed`, D1): reading is lenient (an unrecognised value reads as
+  `on-accept` and is logged by the caller through `isPresentButInvalidAutoDispatchTrigger`),
+  writing is strict (`ConnectionService` refuses it with a 400). Exactly one producer fires per
+  connection - the accept path (`FulfillmentWorkDispatchHandler`) or the box closing - and both use the
+  SAME idempotency key `fulfillment:autoDispatch:{workId}` (`buildAutoDispatchDedupeKey`), so a
+  misread config still cannot buy twice. A box closes in two ways and both buy the label: by the last
+  scan (`FulfillmentParcelClosureNotifierService.notifyParcelClosed`), or without a scan when a
+  lowered quantity leaves it exactly full (#4657) - through `relayRecordedClose` in the API, and
+  through `OrderIngestionService` when an import in the worker closed it, which reads the holder off
+  `ClosedParcelReport.connectionId`. The close is
+  system-driven, so reacting to it is not a bench "close" operation (ADR-071 amendment). (3) **The
+  refusal read comes from `sync_jobs`** (`GET connections/:id/auto-dispatch/refusals`), through the
+  new neutral `ISyncJobsService.findJobs`. A TERMINAL refusal is a succeeded job with
+  `outcome = 'business_failure'` and an `outcomeReason`; a carrier outage or a timing race THROWS,
+  so it is a queued job with attempts and an error behind it. Reading only `business_failure`
+  would show the refusals an operator can fix and hide the ones still being retried, so the read
+  merges both, classifies through `classifyAutoDispatchJob` (one table, `AUTO_DISPATCH_OUTCOME_REASONS`,
+  shared with the handler's strings) and puts a `dead` job under "needs your input", because its
+  retries are spent. `lastError` is never returned: a carrier's message can carry recipient detail.
+  The job key is permanent, so nothing rewrites a refusal once it is solved: the read drops one whose
+  work has a label by now or whose order was cancelled.
+  (4) **The preview is a read** (`POST .../auto-dispatch/preview`, a POST only because the draft
+  settings travel in a body). It is coerced by the same rules as a saved config
+  (`readAutoDispatchParcelDefaults`), takes the connection's most recent works from the worklist
+  and buys and writes nothing. (5) **The bench may buy the label for a box that has none** (D46,
+  `POST /bench/work/:workId/label`, empty body): the parcel comes from the connection's defaults,
+  READ REGARDLESS OF `enabled` (`readAutoDispatchParcelDefaults` - `readAutoDispatchConfig` answers
+  "disabled" with no extras, which is right for the automatic trigger and wrong here), the recipient
+  from the order. It refuses while automatic labels are on and when a label already exists, and
+  answers synchronously with the real reason. All three reads and the route are keyed on the
+  connection that HOLDS the work (`assignedConnectionId`), often the OMS or a 3PL rather than a
+  carrier, and the responses say so (`holder`, `holdsWork`). **Not built here**: the settings
+  screen, refusal list and preview panel (#3572), and a bench-recorded parcel weight - the bench
+  records none today, so "use a weight recorded at the bench" is a documented no-op until a field
+  exists.
+- **With `on-parcel-closed` the channel is told after the label is bought, never at the close
+  (#4659)**: the box closing is what buys the label, so at that moment no shipment is linked, and the
+  work-grain relay would say "sent" with no tracking number, also when the label is then refused.
+  `FulfillmentWorkDispatchRouterService` therefore answers `awaiting-label` and leaves
+  `dispatchRelayedAt` open while the work has no label, its holder buys labels on close and the order
+  does not resolve to `omp_fulfilled` (the marketplace ships it, so no label will come). Three
+  properties are load-bearing. (1) **The rule is in the router**, so the close, an order edit, the
+  relay sweep and the status poll cannot disagree. (2) **`fulfillment.work.autoDispatch` routes the
+  closed work itself on every `ok` answer**; `fulfillment.work.relaySweep` covers a crash in between
+  and a label an operator adds by hand after a refusal, so that notice can take one sweep tick.
+  (3) **A waiting work does not count against the sweep budget**: a refused label can wait for days,
+  and an oldest-first page full of them would starve every other work, so the run reads the next page
+  without them. A run that reaches its cap of waiting works with others still unread logs
+  `fulfillment_relay_reconcile_awaiting_label_cap`, and a waiting work is never logged as stuck.
+  An unreadable holder leaves the slot open, because telling a channel cannot be undone.
+  **Changing the trigger from `on-parcel-closed` to `on-accept` while a box is open buys it no label**:
+  accept skipped the purchase and the close no longer makes one. The channel is then told at the close
+  without a tracking number, so buy that label by hand before the box closes.
 
 ### 29. Paginated reads: the total is a second stage
 
