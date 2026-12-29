@@ -1,0 +1,277 @@
+/**
+ * The nine ways through the firms page (#4682), at 1440 and on a phone.
+ *
+ * Every flow ends with `expectNeverLeft()`: a button that opens another page fails it.
+ */
+import type { FirmsPageObject } from '../../src/pages/firms.page';
+import { PLATFORMS } from '../../src/pages/firms.page';
+import { expect, test, type View } from './setup';
+
+const VIEWS: readonly View[] = ['1440', '390'];
+
+/** What a phone needs: nothing sideways, 44 px to touch, 16 px to type, the way on in sight. */
+async function expectFitsPhone(firms: FirmsPageObject, where: string): Promise<void> {
+  const found = await firms.page.evaluate(() => {
+    const shown = (e: Element): boolean => getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().width > 0;
+    const label = (e: Element): string =>
+      (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40) || e.className.toString();
+    const inside = (selector: string): Element[] => [...document.querySelectorAll(selector)].filter(shown);
+    return {
+      wide: document.documentElement.scrollWidth - window.innerWidth,
+      small: inside('.c-page button').filter((e) => e.getBoundingClientRect().height < 43.5).map(label),
+      tiny: inside('.c-page :is(input:not([type=checkbox], [type=radio]), select, textarea)')
+        .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16)
+        .map(label),
+    };
+  });
+  expect(found, where).toEqual({ wide: 0, small: [], tiny: [] });
+}
+
+for (const view of VIEWS) {
+  test.describe(view, () => {
+    const phone = view === '390';
+
+    test('1. a new install from the name to the drawn way', async ({ openFirms }) => {
+      test.setTimeout(180_000);
+      const { firms } = await openFirms('start', view);
+      const { page } = firms;
+      await firms.button('Dalej').click();
+      await expect(page.getByText('Wpisz nazwę firmy.')).toBeVisible();
+      await firms.nameFirm('Mój sklep');
+
+      const top = (): Promise<number> =>
+        page.getByRole('heading', { name: 'Połączenia', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+      const heading = await top();
+      const step = async (choose: () => Promise<void>, next: string): Promise<void> => {
+        await expect(firms.button(next)).toBeDisabled();
+        const grid = page.locator('.t-grid');
+        const height = await grid.evaluate((e) => (e as HTMLElement).offsetHeight);
+        await choose();
+        expect(await grid.evaluate((e) => (e as HTMLElement).offsetHeight), 'ticking moves nothing').toBe(height);
+        if (phone) {
+          await expectFitsPhone(firms, next);
+          await expect(firms.button(next)).toBeInViewport();
+        }
+        await firms.button(next).click();
+        expect(await top(), 'the content above stays').toBe(heading);
+      };
+      await step(async () => { await firms.pick('Allegro', 2); await firms.pick('Erli'); }, 'Dalej: produkty');
+      await step(() => firms.pick('PrestaShop'), 'Dalej: wysyłka');
+      await step(() => firms.pick('InPost'), 'Dalej: faktury');
+      await firms.pick('inFakt');
+      await firms.connectChosen();
+
+      for (const [platform, name] of [['PrestaShop', 'mojsklep.pl'], ['Allegro', 'moj_sklep'], ['Allegro', 'moj_sklep_2'], ['Erli'], ['InPost'], ['inFakt']] as const) {
+        await firms.walk(platform, name);
+        if (platform === 'PrestaShop') {
+          await firms.done.getByRole('button', { name: 'Sprawdź połączenie' }).click();
+          await expect(firms.done.getByRole('button', { name: 'Działa' })).toBeVisible();
+        }
+        if (phone) await expectFitsPhone(firms, `${platform} connected`);
+        await firms.goOn();
+      }
+      await expect(firms.headline).toHaveText('Wszystko podłączone');
+      await expect(page.locator('.m-plan'), 'nothing left to connect').toHaveCount(0);
+      for (const name of ['mojsklep.pl', 'Erli', 'InPost', 'inFakt']) {
+        await expect(firms.node(name).first()).toBeAttached();
+      }
+      await firms.button('Sprawdź połączenia').click();
+      await firms.button('Pokaż drogę zamówienia').click();
+      await expect(page.locator('.m-lines .is-run').first()).toBeAttached();
+      firms.expectNeverLeft();
+    });
+
+    test('2. orders only, products skipped', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('start', view);
+      await firms.nameFirm('X');
+      await firms.pick('Erli');
+      await firms.button('Dalej: produkty').click();
+      await firms.pick('Pomiń produkty');
+      await firms.button('Dalej: wysyłka').click();
+      await firms.pick('Pomiń wysyłkę');
+      await firms.button('Dalej: faktury').click();
+      await firms.pick('Pomiń faktury');
+      await firms.connectChosen();
+      await firms.walk('Erli');
+      await firms.goOn();
+      await expect(firms.headline).toHaveText('Wszystko podłączone');
+      expect(stub.install.firms[0].skippedSteps.sort()).toEqual(['invoices', 'products', 'shipping']);
+      firms.expectNeverLeft();
+    });
+
+    test('3. the same shop sells and gives products', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('start', view);
+      await firms.nameFirm('X');
+      await firms.pick('Erli');
+      await firms.pick('WooCommerce');
+      await firms.button('Dalej: produkty').click();
+      await expect(firms.page.locator('.t-tile.is-on'), 'not ticked for products by itself').toHaveCount(0);
+      await firms.pick('WooCommerce');
+      await firms.button('Dalej: wysyłka').click();
+      await firms.pick('Pomiń wysyłkę');
+      await firms.button('Dalej: faktury').click();
+      await firms.pick('Pomiń faktury');
+      await firms.connectChosen();
+      await expect(firms.page.locator('.q-line li'), 'one shop, one wizard').toHaveCount(2);
+      await firms.walk('WooCommerce', 'woo.pl');
+      await firms.goOn();
+      await firms.walk('Erli');
+      await firms.goOn();
+      await expect(firms.node('woo.pl')).toHaveCount(2);
+      expect(stub.install.connections).toHaveLength(2);
+      firms.expectNeverLeft();
+    });
+
+    test('4. eleven shops and three marketplaces', async ({ openFirms }) => {
+      const { firms } = await openFirms('start', view);
+      const { page } = firms;
+      await firms.nameFirm('Duża');
+      await firms.pick('PrestaShop', 11);
+      await firms.pick('Erli', 2);
+      await firms.pick('Allegro', 4);
+      await firms.pick('Amazon');
+      for (const next of ['Dalej: produkty', 'Dalej: wysyłka', 'Dalej: faktury']) {
+        await firms.button(next).click();
+        await firms.pick('Pomiń');
+      }
+      await firms.connectChosen();
+      await expect(page.locator('.q-line li'), 'a queue per platform').toHaveCount(4);
+      await page.locator('.m-pile', { hasText: 'PrestaShop' }).first().click();
+      await expect(page.locator('.p-pop li')).toHaveCount(11);
+      await page.getByLabel('Szukaj konta').fill('10');
+      await expect(page.locator('.p-pop li')).toHaveCount(1);
+      await page.locator('.p-pop li button').click();
+      await expect(firms.headline).toHaveText('Podłącz: PrestaShop 10');
+      if (phone) await expectFitsPhone(firms, 'piles');
+      firms.expectNeverLeft();
+    });
+
+    test('5. a second company takes a shared carrier contract', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('firmy', view);
+      await firms.button('Dodaj firmę').click();
+      await firms.nameFirm('Nowa');
+      await firms.pick('Erli');
+      await firms.button('Dalej: produkty').click();
+      await firms.pick('Pomiń produkty');
+      await firms.button('Dalej: wysyłka').click();
+      await firms.pick('Nasz InPost');
+      await firms.button('Dalej: faktury').click();
+      await firms.pick('Pomiń faktury');
+      await firms.connectChosen();
+      await expect(firms.headline, 'no wizard for our own contract').toHaveText('Podłącz: Erli');
+      await firms.walk('Erli', 'Erli Nowa');
+      await firms.goOn();
+      const added = stub.install.firms.find(({ name }) => name === 'Nowa');
+      expect(stub.install.connections.find(({ name }) => name === 'Nasz InPost')?.sharedWithFirmIds).toContain(added?.id);
+      await expect(firms.node('Nasz InPost')).toHaveCount(1);
+      firms.expectNeverLeft();
+    });
+
+    test('6. an Allegro login refused, then accepted', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('kreator', view, '?connect=it1');
+      stub.loginDenied = true;
+      await firms.submit('Allegro', 'moj_sklep');
+      await expect(firms.form, 'back in the same wizard').toBeVisible();
+      await expect(firms.page.locator('.w-wrap').getByRole('alert').first()).toBeVisible();
+      expect(stub.install.connections).toHaveLength(1);
+      stub.loginDenied = false;
+      await firms.walk('Allegro', 'moj_sklep');
+      await firms.goOn();
+      await expect(firms.node('moj_sklep')).toHaveCount(1);
+      firms.expectNeverLeft();
+    });
+
+    test('7. wrong login data, repaired in place', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('start', view);
+      stub.refuses.add('inpost');
+      await firms.nameFirm('Mój sklep');
+      await firms.pick('Erli');
+      await firms.button('Dalej: produkty').click();
+      await firms.pick('Pomiń produkty');
+      await firms.button('Dalej: wysyłka').click();
+      await firms.pick('InPost');
+      await firms.button('Dalej: faktury').click();
+      await firms.pick('Pomiń faktury');
+      await firms.connectChosen();
+      await firms.walk('Erli');
+      await firms.goOn();
+      await firms.walk('InPost');
+      await firms.goOn();
+      await firms.button('Sprawdź połączenia').click();
+      await expect(firms.page.locator('.m-node.is-bad')).toHaveCount(1);
+      await firms.page.locator('.g-act .button--primary').click();
+      const dialog = firms.page.getByRole('dialog');
+      for (const input of await dialog.locator('input').all()) {
+        if ((await input.inputValue()) === '') await input.fill('dobry-klucz');
+      }
+      await dialog.getByRole('button', { name: 'Sprawdź i zapisz' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(firms.page.locator('.m-node.is-bad')).toHaveCount(0);
+      firms.expectNeverLeft();
+    });
+
+    test('8. another carrier, on the map and on the list', async ({ openFirms }) => {
+      const { firms, stub } = await openFirms('firmy', view);
+      const { page } = firms;
+      const carrier = (): string | undefined => {
+        const id = stub.install.connections.find(({ name }) => name === 'Erli Dom')?.way?.locker.connectionId;
+        return stub.install.connections.find((c) => c.id === id)?.name;
+      };
+      await page.locator('button.c-firm', { hasText: 'Kowalski' }).click();
+      await page.locator('.m-pile[data-p=erli]').click();
+      await page.locator('.p-pop li button', { hasText: 'Erli Dom' }).click();
+      await page.locator('.g-swap').nth(1).click();
+      await page.locator('.r-pop fieldset').first().getByText('InPost Sezon').click();
+      await expect.poll(carrier).toBe('InPost Sezon');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.g-way')).toContainText('InPost Sezon');
+      await page.locator('.g-x').click();
+
+      await firms.showList();
+      const changed = firms.row('Erli Dom');
+      await expect(changed).toContainText('InPost Sezon');
+      await changed.locator('button.r-cell__b', { hasText: 'InPost Sezon' }).click();
+      await page.locator('.r-pop fieldset').first().getByText('InPost Zwroty').click();
+      await expect.poll(carrier).toBe('InPost Zwroty');
+      firms.expectNeverLeft();
+    });
+
+    test('9. a reload in the middle of every step', async ({ openFirms }) => {
+      const { firms } = await openFirms('start', view);
+      const { page } = firms;
+      const reload = async (): Promise<void> => {
+        await page.waitForLoadState('networkidle');
+        await page.reload();
+        await expect(page.locator('.c-page .c-firm').first()).toBeVisible();
+      };
+      await firms.nameFirm('Mój sklep');
+      for (const [name, next] of [['Erli', 'Dalej: produkty'], ['PrestaShop', 'Dalej: wysyłka'], ['InPost', 'Dalej: faktury'], ['inFakt', undefined]] as const) {
+        await firms.pick(name);
+        await expect(firms.tile(name)).toHaveClass(/is-on/);
+        await reload();
+        await expect(firms.tile(name), `${name} is still ticked`).toHaveClass(/is-on/);
+        if (next) await firms.button(next).click();
+      }
+      await firms.connectChosen();
+      await reload();
+      await expect(firms.form, 'the same wizard').toBeVisible();
+      await firms.walk('PrestaShop', 'mojsklep.pl');
+      await reload();
+      await expect(firms.node('mojsklep.pl').first()).toBeAttached();
+      firms.expectNeverLeft();
+    });
+  });
+}
+
+for (const platform of PLATFORMS) {
+  test(`the ${platform} wizard ends on the page`, async ({ openFirms }) => {
+    const { firms, stub } = await openFirms('sklep', '1440');
+    await firms.button('Dodaj połączenie').click();
+    await firms.pick(platform);
+    await firms.connectChosen();
+    const before = stub.install.connections.length;
+    await firms.walk(platform, `Nowe ${platform}`);
+    expect(stub.install.connections).toHaveLength(before + 1);
+    firms.expectNeverLeft();
+  });
+}

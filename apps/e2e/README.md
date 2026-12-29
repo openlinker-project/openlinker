@@ -197,6 +197,20 @@ dashboard checkpoints).
 > guarded on `E2E_ATTENDED=1`) and is excluded from the default `test:e2e`. The
 > `smoke` project is read-only and safe to run anytime.
 
+### The firms page against its mockup (`connections`)
+
+```bash
+pnpm --filter @openlinker/e2e test:e2e:connections
+```
+
+Needs no stack and no account: it has its own config
+(`playwright.connections.config.ts`), starts the web app itself and answers
+every API call from `src/support/connections-stub.ts`. `flows.spec.ts` walks the
+nine ways through `/connections` at 1440 and on a phone, plus every wizard;
+`pictures.spec.ts` holds every state against
+`docs/plans/mockups/connections-one-page/` and leaves side by side sheets in
+`test-results/connections-sheets/`. Local only, not wired into CI.
+
 ### Run-ordering hazard: the webhook suites break PrestaShop order creation
 
 **One shared secret signs both directions** of the PrestaShop integration: inbound
