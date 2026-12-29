@@ -41,6 +41,7 @@
 import { REDACTED_PLACEHOLDER } from '@openlinker/core/orders';
 import type { Address, Order, OrderPickupPoint, OrderShipping } from '@openlinker/core/orders';
 
+import type { ParcelRequirements } from './ports/capabilities/parcel-requirements-reader.capability';
 import type { DeliveryIntent } from './types/delivery-intent.types';
 import { DELIVERY_INTENT } from './types/delivery-intent.types';
 import type { ShipmentAddress, ShipmentRecipient } from './types/shipment-recipient.types';
@@ -179,14 +180,16 @@ export function mergeAutoDispatchParcelOptions(
 
 /**
  * Whether a resolved parcel is missing what the routed carrier declared it
- * requires (#3651). `requiresDimensions` comes from the adapter's
+ * requires (#3651). The requirements come from the adapter's
  * `ParcelRequirementsReader`, never from a carrier name in core.
  */
 export function findMissingParcelRequirement(
   parcel: ShipmentParcel,
-  requirements: { readonly requiresDimensions: boolean }
-): 'dimensions' | null {
-  return requirements.requiresDimensions && parcel.dimensions === undefined ? 'dimensions' : null;
+  requirements: ParcelRequirements
+): 'dimensions' | 'template' | null {
+  if (requirements.requiresDimensions && parcel.dimensions === undefined) return 'dimensions';
+  if (requirements.requiresTemplate === true && !parcel.template) return 'template';
+  return null;
 }
 
 /**
@@ -410,14 +413,15 @@ export function planAutoDispatchTarget(
  * declares none, or no resolvable method - that last one is
  * `no-delivery-method`, decided by `dispatch()`).
  */
-export function checkAutoDispatchDimensions(
+export function checkAutoDispatchParcelRequirements(
   parcel: ShipmentParcel,
-  requirements: { readonly requiresDimensions: boolean } | null
-): 'no-dimensions' | null {
+  requirements: ParcelRequirements | null
+): 'no-dimensions' | 'no-template' | null {
   if (requirements === null) {
     return null;
   }
-  return findMissingParcelRequirement(parcel, requirements) === null ? null : 'no-dimensions';
+  const missing = findMissingParcelRequirement(parcel, requirements);
+  return missing === null ? null : `no-${missing}`;
 }
 
 export type AutoDispatchPlan =
@@ -428,13 +432,16 @@ export type AutoDispatchPlan =
       readonly recipient: ShipmentRecipient;
       readonly paczkomatId: string | undefined;
     }
-  | { readonly kind: 'refused'; readonly reason: 'no-weight' | 'no-address' | 'no-dimensions' };
+  | {
+      readonly kind: 'refused';
+      readonly reason: 'no-weight' | 'no-address' | 'no-dimensions' | 'no-template';
+    };
 
 /**
  * The whole decision for callers that already hold every input: the bench label
  * route and the settings preview. `requirementsFor` maps the resolved delivery
  * intent to the carrier's declared requirements (see
- * {@link checkAutoDispatchDimensions}); it is called only once a recipient
+ * {@link checkAutoDispatchParcelRequirements}); it is called only once a recipient
  * exists, so a refusal that precedes it never depends on the carrier lookup.
  */
 export function planAutoDispatch(input: {
@@ -443,9 +450,7 @@ export function planAutoDispatch(input: {
   readonly parcelProfile: AutoDispatchParcelProfile | null;
   readonly config: AutoDispatchPlanConfig;
   readonly order: Pick<Order, 'shipping' | 'pickupPoint' | 'shippingAddress' | 'customerEmail'>;
-  readonly requirementsFor: (
-    deliveryIntent: DeliveryIntent
-  ) => { readonly requiresDimensions: boolean } | null;
+  readonly requirementsFor: (deliveryIntent: DeliveryIntent) => ParcelRequirements | null;
 }): AutoDispatchPlan {
   const parcel = planAutoDispatchParcel(input);
   if (parcel === null) {
@@ -455,8 +460,12 @@ export function planAutoDispatch(input: {
   if (target.kind === 'refused') {
     return target;
   }
-  if (checkAutoDispatchDimensions(parcel, input.requirementsFor(target.deliveryIntent)) !== null) {
-    return { kind: 'refused', reason: 'no-dimensions' };
+  const missing = checkAutoDispatchParcelRequirements(
+    parcel,
+    input.requirementsFor(target.deliveryIntent)
+  );
+  if (missing !== null) {
+    return { kind: 'refused', reason: missing };
   }
   return {
     kind: 'ready',
@@ -492,6 +501,7 @@ export const AUTO_DISPATCH_OUTCOME_REASONS = {
   auto_dispatch_not_enabled: 'not-enabled',
   auto_dispatch_no_weight: 'no-weight',
   auto_dispatch_no_dimensions: 'no-dimensions',
+  auto_dispatch_no_template: 'no-template',
   auto_dispatch_no_address: 'no-address',
   auto_dispatch_no_delivery_method: 'no-delivery-method',
   auto_dispatch_work_not_eligible: 'work-not-eligible',
@@ -499,11 +509,13 @@ export const AUTO_DISPATCH_OUTCOME_REASONS = {
   auto_dispatch_payload_invalid: 'payload-invalid',
   auto_dispatch_carrier_refused: 'carrier-refused',
   auto_dispatch_preflight_failed: 'preflight-failed',
+  auto_dispatch_outcome_unknown: 'outcome-unknown',
 } as const;
 
 export type AutoDispatchOutcomeReason = keyof typeof AUTO_DISPATCH_OUTCOME_REASONS;
 export type AutoDispatchRefusalCode =
   | (typeof AUTO_DISPATCH_OUTCOME_REASONS)[AutoDispatchOutcomeReason]
+  | 'purchase-failed'
   | 'unknown';
 
 /**
@@ -518,6 +530,10 @@ export type AutoDispatchRefusalCode =
  * - A `dead` job exhausted its retries, so it needs an operator.
  * - Any other non-succeeded job that reached this function carries an error
  *   (the caller filters), which is the retry ladder: `retrying`.
+ *
+ * The last two read `purchase-failed`, never `carrier-refused`: they threw, and a
+ * job that throws did not get an answer from the carrier (an outage, a contended
+ * dispatch, a snapshot not readable yet).
  */
 export function classifyAutoDispatchJob(job: {
   readonly status: 'queued' | 'running' | 'succeeded' | 'dead';
@@ -537,7 +553,7 @@ export function classifyAutoDispatchJob(job: {
     return { code: known ?? 'unknown', bucket: 'needs-input' };
   }
   if (job.status === 'dead') {
-    return { code: 'carrier-refused', bucket: 'needs-input' };
+    return { code: 'purchase-failed', bucket: 'needs-input' };
   }
-  return { code: 'carrier-refused', bucket: 'retrying' };
+  return { code: 'purchase-failed', bucket: 'retrying' };
 }

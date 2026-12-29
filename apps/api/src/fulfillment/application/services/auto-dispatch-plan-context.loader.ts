@@ -51,6 +51,7 @@ import {
   type AutoDispatchParcelProfile,
   type DeliveryIntent,
   type ShippingProviderManagerPort,
+  type ParcelRequirements,
 } from '@openlinker/core/shipping';
 
 export const AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN = Symbol('IAutoDispatchPlanContextLoader');
@@ -66,9 +67,7 @@ export interface AutoDispatchPlanContext {
    * none can be known (an OMP-fulfilled resolution, a carrier that declares
    * none, or one that could not be resolved).
    */
-  readonly requirementsFor: (
-    deliveryIntent: DeliveryIntent
-  ) => { readonly requiresDimensions: boolean } | null;
+  readonly requirementsFor: (deliveryIntent: DeliveryIntent) => ParcelRequirements | null;
 }
 
 export interface IAutoDispatchPlanContextLoader {

@@ -794,9 +794,12 @@ put a parcel in front of a named packer before they reach for it. Both read `Ful
   `planAutoDispatch` (`@openlinker/core/shipping`, pure) takes the work's lines, the variant
   weights, the order, the routing rule's parcel profile, the connection's defaults and the
   carrier's declared requirements as ARGUMENTS and answers `ready` or `refused`
-  (`no-weight` / `no-address` / `no-dimensions`). The worker handler, the bench label route and the
-  settings preview are thin loaders around it, so a preview cannot show a parcel the worker would
-  refuse. The data enters as arguments because a `shipping -> products` edge would close
+  (`no-weight` / `no-address` / `no-dimensions` / `no-template`). The worker handler, the bench label
+  route and the settings preview are thin loaders around it, so a preview cannot show a parcel the
+  worker would refuse. What the carrier itself refuses is visible to the preview only where its
+  adapter declares it (`ParcelRequirementsReader`: a box, a size template). A purchase that failed
+  after it was sent is `outcome-unknown`, not a refusal: the adapter error carries
+  `writeOutcomeUnknown` (`isWriteOutcomeUnknown`), because the label may exist. The data enters as arguments because a `shipping -> products` edge would close
   `products -> listings -> shipping`. The handler uses the individual steps rather than the
   composition, to keep its historical evaluation ORDER: a step that throws a retryable error must
   not be reached before a refusal that precedes it. (2) **`autoDispatch.trigger`** (`on-accept`

@@ -9,6 +9,7 @@
  */
 import type { FulfillmentWorkView, IFulfillmentWorklistService } from '@openlinker/core/fulfillment';
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
+import type { IOrderRecordService } from '@openlinker/core/orders';
 import type { ISyncJobsService, SyncJob } from '@openlinker/core/sync';
 
 import type { IAutoDispatchPlanContextLoader } from '../auto-dispatch-plan-context.loader';
@@ -63,6 +64,7 @@ describe('AutoDispatchReadService (#2729)', () => {
   let syncJobs: jest.Mocked<ISyncJobsService>;
   let worklist: jest.Mocked<IFulfillmentWorklistService>;
   let planContext: jest.Mocked<IAutoDispatchPlanContextLoader>;
+  let orderRecords: jest.Mocked<IOrderRecordService>;
   let service: AutoDispatchReadService;
 
   beforeEach(() => {
@@ -83,14 +85,23 @@ describe('AutoDispatchReadService (#2729)', () => {
     } as unknown as jest.Mocked<IFulfillmentWorklistService>;
     planContext = {
       load: jest.fn().mockResolvedValue({
-        record: { sourceConnectionId: 's', sourceDeliveryMethodId: 'd' },
+        record: { sourceConnectionId: 's', sourceDeliveryMethodId: 'd', orderNumber: 'A-100' },
         order,
         parcelProfile: null,
         variantWeightGrams: new Map([['v1', 700]]),
         requirementsFor: () => null,
       }),
     } as unknown as jest.Mocked<IAutoDispatchPlanContextLoader>;
-    service = new AutoDispatchReadService(connections, syncJobs, worklist, planContext);
+    orderRecords = {
+      findByIds: jest.fn().mockResolvedValue([{ internalOrderId: 'ol_order_1', orderNumber: 'A-1' }]),
+    } as unknown as jest.Mocked<IOrderRecordService>;
+    service = new AutoDispatchReadService(
+      connections,
+      syncJobs,
+      worklist,
+      planContext,
+      orderRecords
+    );
   });
 
   describe('listRefusals', () => {
@@ -142,7 +153,7 @@ describe('AutoDispatchReadService (#2729)', () => {
 
       expect(view.needsInput.map((r) => [r.jobId, r.code])).toEqual([['terminal', 'no-weight']]);
       expect(view.retrying.map((r) => [r.jobId, r.code, r.attempts])).toEqual([
-        ['ladder', 'carrier-refused', 2],
+        ['ladder', 'purchase-failed', 2],
       ]);
     });
 
@@ -208,6 +219,36 @@ describe('AutoDispatchReadService (#2729)', () => {
       expect(JSON.stringify(view)).not.toContain('Kowalski');
     });
 
+    it('should name each order by its number, read once for the whole list', async () => {
+      syncJobs.findJobs.mockImplementation((filters) => {
+        if (filters.status === 'dead') return page([job({ id: 'dead', status: 'dead' })]);
+        if (filters.status === 'queued') {
+          return page([job({ id: 'ladder', status: 'queued', attempts: 1, lastError: 'x' })]);
+        }
+        return page([]);
+      });
+
+      const view = await service.listRefusals(CONNECTION_ID, 50);
+
+      expect(view.needsInput[0].orderNumber).toBe('A-1');
+      expect(view.retrying[0].orderNumber).toBe('A-1');
+      expect(orderRecords.findByIds).toHaveBeenCalledTimes(1);
+      expect(orderRecords.findByIds).toHaveBeenCalledWith(['ol_order_1']);
+    });
+
+    it('should keep the refusals when the order numbers cannot be read', async () => {
+      syncJobs.findJobs.mockImplementation((filters) =>
+        filters.status === 'dead' ? page([job({ id: 'dead', status: 'dead' })]) : page([])
+      );
+      orderRecords.findByIds.mockRejectedValue(new Error('db down'));
+
+      const view = await service.listRefusals(CONNECTION_ID, 50);
+
+      expect(view.needsInput).toEqual([
+        expect.objectContaining({ jobId: 'dead', orderId: 'ol_order_1', orderNumber: null }),
+      ]);
+    });
+
     it('should cap each bucket at the requested limit, newest first', async () => {
       syncJobs.findJobs.mockImplementation((filters) =>
         filters.outcome === 'business_failure'
@@ -232,6 +273,7 @@ describe('AutoDispatchReadService (#2729)', () => {
         {
           workId: 'w1',
           orderId: 'ol_order_w1',
+          orderNumber: 'A-100',
           weightGrams: 700,
           template: null,
           dimensions: null,
@@ -296,6 +338,22 @@ describe('AutoDispatchReadService (#2729)', () => {
       const view = await service.preview(CONNECTION_ID, {}, 10);
 
       expect(view.items[0]).toMatchObject({ refusal: 'no-dimensions', weightGrams: null });
+    });
+
+    it('should flag no-template for a carrier that needs a size the draft does not supply', async () => {
+      planContext.load.mockResolvedValue({
+        record: {},
+        order,
+        parcelProfile: null,
+        variantWeightGrams: new Map([['v1', 700]]),
+        requirementsFor: () => ({ requiresDimensions: false, requiresTemplate: true }),
+      } as never);
+
+      const without = await service.preview(CONNECTION_ID, {}, 10);
+      const withSize = await service.preview(CONNECTION_ID, { parcelTemplate: 'small' }, 10);
+
+      expect(without.items[0].refusal).toBe('no-template');
+      expect(withSize.items[0]).toMatchObject({ refusal: null, template: 'small' });
     });
 
     it('should flag no-address when the order has no deliverable recipient', async () => {

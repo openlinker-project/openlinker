@@ -487,6 +487,14 @@ describe('BenchLabelService', () => {
       expect(await generate()).toEqual({ outcome: 'refused', reason: 'carrier-refused' });
     });
 
+    it('should answer outcome-unknown when the label may have been bought anyway', async () => {
+      dispatch.dispatch.mockRejectedValue(
+        Object.assign(new Error('socket hang up'), { writeOutcomeUnknown: true })
+      );
+
+      expect(await generate()).toEqual({ outcome: 'refused', reason: 'outcome-unknown' });
+    });
+
     it('should refuse generate-in-progress and touch nothing when the per-work lock is held', async () => {
       lock.acquire.mockResolvedValue(null as never);
 

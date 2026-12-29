@@ -35,6 +35,8 @@ export interface AutoDispatchRefusalView {
   readonly jobId: string;
   readonly workId: string | null;
   readonly orderId: string | null;
+  /** The order number the operator knows it by; `null` when the source reports none. */
+  readonly orderNumber: string | null;
   readonly code: AutoDispatchRefusalCode;
   readonly bucket: AutoDispatchRefusalBucket;
   /** When the job last changed state. */
@@ -63,6 +65,7 @@ export const AutoDispatchPreviewRefusalValues = [
   'no-weight',
   'no-address',
   'no-dimensions',
+  'no-template',
   'order-unreadable',
 ] as const;
 export type AutoDispatchPreviewRefusal = (typeof AutoDispatchPreviewRefusalValues)[number];
@@ -70,6 +73,7 @@ export type AutoDispatchPreviewRefusal = (typeof AutoDispatchPreviewRefusalValue
 export interface AutoDispatchPreviewItem {
   readonly workId: string;
   readonly orderId: string;
+  readonly orderNumber: string | null;
   readonly weightGrams: number | null;
   readonly template: string | null;
   readonly dimensions: {

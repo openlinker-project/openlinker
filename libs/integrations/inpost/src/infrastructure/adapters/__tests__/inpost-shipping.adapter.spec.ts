@@ -10,6 +10,7 @@
 import {
   LabelNotReadyException,
   ShippingProviderRejectionException,
+  isParcelRequirementsReader,
   isPickupCanceller,
   isPickupScheduler,
   isPickupWindowProposer,
@@ -95,6 +96,16 @@ describe('InpostShippingAdapter', () => {
     it('should return paczkomat and kurier', () => {
       const { adapter } = makeAdapter();
       expect(adapter.getSupportedMethods()).toEqual(['paczkomat', 'kurier']);
+    });
+
+    it('should declare the parcel data its own request builders refuse without', () => {
+      const { adapter } = makeAdapter();
+      expect(isParcelRequirementsReader(adapter)).toBe(true);
+      expect(adapter.getParcelRequirements('paczkomat')).toEqual({
+        requiresDimensions: false,
+        requiresTemplate: true,
+      });
+      expect(adapter.getParcelRequirements('kurier')).toEqual({ requiresDimensions: true });
     });
 
     it('should declare a Paczkomat parcel as dropped off by the seller, never collected by a courier', () => {

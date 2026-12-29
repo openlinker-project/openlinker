@@ -124,7 +124,15 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
       if (recipient === null) {
         return failed(step, 'shipment-no-address', 'The order has no address a parcel can go to, so no label was bought.');
       }
-      if (await this.missesRequiredDimensions(action.carrierId, deliveryIntent, parcel)) {
+      const missing = await this.findMissingRequirement(action.carrierId, deliveryIntent, parcel);
+      if (missing === 'template') {
+        return failed(
+          step,
+          'shipment-no-template',
+          'The carrier needs a parcel size (for example a locker size) and the shipping rule gives none, so no label was bought. Set the size on the shipping rule.',
+        );
+      }
+      if (missing === 'dimensions') {
         return failed(
           step,
           'shipment-no-dimensions',
@@ -163,25 +171,25 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
   }
 
   /** #3651's label-on-accept preflight; when it cannot be asked, the carrier decides as before. */
-  private async missesRequiredDimensions(
+  private async findMissingRequirement(
     carrierId: string,
     deliveryIntent: DeliveryIntent,
     parcel: NonNullable<ShipmentDispatchInput['parcel']>,
-  ): Promise<boolean> {
+  ): Promise<ReturnType<typeof findMissingParcelRequirement>> {
     const integrations = this.delegates.resolve<IIntegrationsService>({ barrel: '@openlinker/core/integrations', tokenName: 'INTEGRATIONS_SERVICE_TOKEN' });
     const isReader = this.delegates.resolveExport<typeof isParcelRequirementsReader>('@openlinker/core/shipping', 'isParcelRequirementsReader');
     const methodFor = this.delegates.resolveExport<typeof resolveCarrierMethod>('@openlinker/core/shipping', 'resolveCarrierMethod');
     const missing = this.delegates.resolveExport<typeof findMissingParcelRequirement>('@openlinker/core/shipping', 'findMissingParcelRequirement');
-    if (!integrations || !isReader || !methodFor || !missing) return false;
+    if (!integrations || !isReader || !methodFor || !missing) return null;
     try {
       const adapter = await integrations.getCapabilityAdapter<ShippingProviderManagerPort>(carrierId, 'ShippingProviderManager');
-      if (!isReader(adapter)) return false;
+      if (!isReader(adapter)) return null;
       const method = methodFor(deliveryIntent, adapter.getSupportedMethods());
-      return method !== null && missing(parcel, adapter.getParcelRequirements(method)) !== null;
+      return method === null ? null : missing(parcel, adapter.getParcelRequirements(method));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Parcel requirements of carrier ${carrierId} could not be read, so the carrier decides: ${message}`);
-      return false;
+      return null;
     }
   }
 }

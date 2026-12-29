@@ -113,11 +113,15 @@ export class AutoDispatchRefusalResponseDto implements AutoDispatchRefusalView {
   @ApiProperty() jobId!: string;
   @ApiProperty({ nullable: true, type: String }) workId!: string | null;
   @ApiProperty({ nullable: true, type: String }) orderId!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'The source order number, if any.' })
+  orderNumber!: string | null;
   @ApiProperty({
     description:
-      'Closed reason code (no-weight, no-dimensions, no-address, no-delivery-method, ' +
+      'Closed reason code (no-weight, no-dimensions, no-template, no-address, no-delivery-method, ' +
       'work-not-eligible, shipment-claimed-by-sibling-work, not-enabled, payload-invalid, ' +
-      'carrier-refused, preflight-failed) or `unknown` for a value this build does not recognise.',
+      'carrier-refused, preflight-failed, outcome-unknown when the label may have been bought, ' +
+      'purchase-failed for an attempt that got no answer) or `unknown` for a value this build does ' +
+      'not recognise.',
   })
   code!: AutoDispatchRefusalCode;
   @ApiProperty({ enum: AutoDispatchRefusalBucketValues }) bucket!: AutoDispatchRefusalBucket;
@@ -143,6 +147,8 @@ export class AutoDispatchPreviewDimensionsDto {
 export class AutoDispatchPreviewItemResponseDto implements AutoDispatchPreviewItem {
   @ApiProperty() workId!: string;
   @ApiProperty() orderId!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'The source order number, if any.' })
+  orderNumber!: string | null;
   @ApiProperty({ nullable: true, type: Number }) weightGrams!: number | null;
   @ApiProperty({ nullable: true, type: String }) template!: string | null;
   @ApiProperty({ nullable: true, type: AutoDispatchPreviewDimensionsDto })

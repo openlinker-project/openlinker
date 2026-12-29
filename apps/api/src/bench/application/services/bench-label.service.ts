@@ -83,6 +83,7 @@ import {
   type ShippingProviderManagerPort,
   type ShipmentDispatchInput,
   type ShipmentParcel,
+  isWriteOutcomeUnknown,
 } from '@openlinker/core/shipping';
 import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
@@ -295,7 +296,7 @@ export class BenchLabelService implements IBenchLabelService {
         `bench_label_generate_failed workId=${work.id} actor=${input.actorUserId}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
-      return refuse('carrier-refused');
+      return refuse(isWriteOutcomeUnknown(error) ? 'outcome-unknown' : 'carrier-refused');
     }
   }
 

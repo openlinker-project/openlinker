@@ -131,7 +131,7 @@ export {
   planAutoDispatch,
   planAutoDispatchParcel,
   planAutoDispatchTarget,
-  checkAutoDispatchDimensions,
+  checkAutoDispatchParcelRequirements,
   classifyAutoDispatchJob,
   AutoDispatchRefusalBucketValues,
   AUTO_DISPATCH_OUTCOME_REASONS,
@@ -199,6 +199,8 @@ export type {
   ParcelRequirements,
   ParcelRequirementsReader,
 } from './domain/ports/capabilities/parcel-requirements-reader.capability';
+export type { WriteOutcomeUnknown } from './domain/types/write-outcome-unknown.types';
+export { isWriteOutcomeUnknown } from './domain/types/write-outcome-unknown.types';
 export { isParcelRequirementsReader } from './domain/ports/capabilities/parcel-requirements-reader.capability';
 export type { PickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';
 export { isPickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';

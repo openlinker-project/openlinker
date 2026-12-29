@@ -66,9 +66,11 @@ export class BenchLabelController {
       'OFF (#2729, D46). The body is empty: the parcel comes from the connection’s configured ' +
       'defaults and the recipient from the order, through the same decision automatic dispatch ' +
       'makes. Refused 409 (reason in body, nothing bought): auto-dispatch-on, already-has-label ' +
-      '(use `label/replace`), no-weight, no-address, no-dimensions, order-unreadable, ' +
+      '(use `label/replace`), no-weight, no-address, no-dimensions, no-template, ' +
+      'order-unreadable, ' +
       'holder-unresolved, no-label-processor, no-delivery-method, work-not-eligible, ' +
-      'shipment-claimed-by-sibling-work, carrier-refused, generate-in-progress. Not a close ' +
+      'shipment-claimed-by-sibling-work, carrier-refused, outcome-unknown (the ' +
+      'label may exist), generate-in-progress. Not a close ' +
       'verb: the box is shut by the last verification, never by this route.',
   })
   @ApiResponse({ status: 201, type: BenchGenerateLabelResponseDto })

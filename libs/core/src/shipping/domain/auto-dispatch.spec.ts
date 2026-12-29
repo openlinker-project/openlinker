@@ -1,6 +1,6 @@
 import {
   AUTO_DISPATCH_OUTCOME_REASONS,
-  checkAutoDispatchDimensions,
+  checkAutoDispatchParcelRequirements,
   classifyAutoDispatchJob,
   planAutoDispatch,
   planAutoDispatchParcel,
@@ -266,6 +266,12 @@ describe('findMissingParcelRequirement (#3651)', () => {
       findMissingParcelRequirement({ weightGrams: 1 }, { requiresDimensions: false })
     ).toBeNull();
   });
+
+  it('should report a missing size template only when the carrier requires one', () => {
+    const locker = { requiresDimensions: false, requiresTemplate: true };
+    expect(findMissingParcelRequirement({ weightGrams: 1 }, locker)).toBe('template');
+    expect(findMissingParcelRequirement({ weightGrams: 1, template: 'small' }, locker)).toBeNull();
+  });
 });
 
 describe('resolveAutoDispatchRecipient', () => {
@@ -494,7 +500,7 @@ describe('the shared auto-dispatch decision (#2729)', () => {
     });
   });
 
-  describe('planAutoDispatchTarget / checkAutoDispatchDimensions', () => {
+  describe('planAutoDispatchTarget / checkAutoDispatchParcelRequirements', () => {
     it('should report no-address through the target step on its own', () => {
       expect(planAutoDispatchTarget({ ...order, customerEmail: '' })).toEqual({
         kind: 'refused',
@@ -503,10 +509,22 @@ describe('the shared auto-dispatch decision (#2729)', () => {
     });
 
     it('should not refuse dimensions when the carrier declares no requirement', () => {
-      expect(checkAutoDispatchDimensions({ weightGrams: 1 }, null)).toBeNull();
+      expect(checkAutoDispatchParcelRequirements({ weightGrams: 1 }, null)).toBeNull();
       expect(
-        checkAutoDispatchDimensions({ weightGrams: 1 }, { requiresDimensions: false })
+        checkAutoDispatchParcelRequirements({ weightGrams: 1 }, { requiresDimensions: false })
       ).toBeNull();
+    });
+
+    it('should name which requirement is missing', () => {
+      expect(
+        checkAutoDispatchParcelRequirements({ weightGrams: 1 }, { requiresDimensions: true })
+      ).toBe('no-dimensions');
+      expect(
+        checkAutoDispatchParcelRequirements(
+          { weightGrams: 1 },
+          { requiresDimensions: false, requiresTemplate: true }
+        )
+      ).toBe('no-template');
     });
   });
 
@@ -541,7 +559,7 @@ describe('the shared auto-dispatch decision (#2729)', () => {
 
     it('should read a failing job still on the ladder as retrying', () => {
       expect(classifyAutoDispatchJob({ status: 'queued' })).toEqual({
-        code: 'carrier-refused',
+        code: 'purchase-failed',
         bucket: 'retrying',
       });
       expect(classifyAutoDispatchJob({ status: 'running' })?.bucket).toBe('retrying');
@@ -549,7 +567,7 @@ describe('the shared auto-dispatch decision (#2729)', () => {
 
     it('should read a dead job as needing input, because its retries are spent', () => {
       expect(classifyAutoDispatchJob({ status: 'dead' })).toEqual({
-        code: 'carrier-refused',
+        code: 'purchase-failed',
         bucket: 'needs-input',
       });
     });

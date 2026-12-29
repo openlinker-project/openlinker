@@ -120,6 +120,7 @@ export const BenchGenerateLabelRefusalReasonValues = [
   'no-weight',
   'no-address',
   'no-dimensions',
+  'no-template',
   'order-unreadable',
   /** The work has no holder, or its connection cannot be resolved right now. */
   'holder-unresolved',
@@ -129,6 +130,8 @@ export const BenchGenerateLabelRefusalReasonValues = [
   'work-not-eligible',
   'shipment-claimed-by-sibling-work',
   'carrier-refused',
+  /** The purchase was sent and no answer came back: the label may exist. */
+  'outcome-unknown',
   'generate-in-progress',
 ] as const;
 export type BenchGenerateLabelRefusalReason =

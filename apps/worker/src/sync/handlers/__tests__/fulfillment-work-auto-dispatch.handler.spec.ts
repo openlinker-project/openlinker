@@ -432,6 +432,17 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
     });
   });
 
+  it('should end a purchase with an unknown outcome as its own reason, not as a refusal', async () => {
+    shipmentDispatch.dispatch.mockRejectedValue(
+      Object.assign(new Error('socket hang up'), { writeOutcomeUnknown: true })
+    );
+
+    expect(await handler.execute(job(validPayload))).toEqual({
+      outcome: 'business_failure',
+      outcomeReason: 'auto_dispatch_outcome_unknown',
+    });
+  });
+
   it('should treat any other adapter/infra failure as RETRYABLE', async () => {
     shipmentDispatch.dispatch.mockRejectedValue(new Error('network blip'));
 
@@ -515,6 +526,20 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
       expect(await handler.execute(job(validPayload))).toEqual({
         outcome: 'business_failure',
         outcomeReason: 'auto_dispatch_no_dimensions',
+      });
+      expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('should refuse (no-template) before dispatch when the carrier requires a size and none is set', async () => {
+      routing.resolve.mockResolvedValue(ruleResolution(null));
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        getSupportedMethods: () => ['paczkomat', 'kurier'],
+        getParcelRequirements: () => ({ requiresDimensions: false, requiresTemplate: true }),
+      });
+
+      expect(await handler.execute(job(validPayload))).toEqual({
+        outcome: 'business_failure',
+        outcomeReason: 'auto_dispatch_no_template',
       });
       expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
     });

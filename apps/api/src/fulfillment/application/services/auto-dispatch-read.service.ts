@@ -34,6 +34,7 @@ import {
   type AutoDispatchParcelDefaults,
   type ConnectionPort,
 } from '@openlinker/core/identifier-mapping';
+import { ORDER_RECORD_SERVICE_TOKEN, type IOrderRecordService } from '@openlinker/core/orders';
 import { planAutoDispatch, classifyAutoDispatchJob } from '@openlinker/core/shipping';
 import {
   SYNC_JOBS_SERVICE_TOKEN,
@@ -73,7 +74,8 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
     @Inject(FULFILLMENT_WORKLIST_SERVICE_TOKEN)
     private readonly worklist: IFulfillmentWorklistService,
     @Inject(AUTO_DISPATCH_PLAN_CONTEXT_LOADER_TOKEN)
-    private readonly planContext: IAutoDispatchPlanContextLoader
+    private readonly planContext: IAutoDispatchPlanContextLoader,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN) private readonly orderRecords: IOrderRecordService
   ) {}
 
   async listRefusals(connectionId: string, limit: number): Promise<AutoDispatchRefusalsView> {
@@ -98,11 +100,33 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
       .filter((view): view is AutoDispatchRefusalView => view !== null)
       .sort((a, b) => b.since.getTime() - a.since.getTime());
 
-    return {
-      holder,
-      needsInput: refusals.filter((view) => view.bucket === 'needs-input').slice(0, limit),
-      retrying: refusals.filter((view) => view.bucket === 'retrying').slice(0, limit),
-    };
+    const needsInput = refusals.filter((view) => view.bucket === 'needs-input').slice(0, limit);
+    const retrying = refusals.filter((view) => view.bucket === 'retrying').slice(0, limit);
+    const numbers = await this.readOrderNumbers([...needsInput, ...retrying]);
+    const named = (view: AutoDispatchRefusalView): AutoDispatchRefusalView => ({
+      ...view,
+      orderNumber: view.orderId === null ? null : (numbers.get(view.orderId) ?? null),
+    });
+
+    return { holder, needsInput: needsInput.map(named), retrying: retrying.map(named) };
+  }
+
+  /** One batched read. A failure costs the numbers, never the list of refusals. */
+  private async readOrderNumbers(
+    views: readonly AutoDispatchRefusalView[]
+  ): Promise<ReadonlyMap<string, string | undefined>> {
+    const ids = [...new Set(views.flatMap((view) => (view.orderId === null ? [] : [view.orderId])))];
+    if (ids.length === 0) return new Map();
+    try {
+      const records = await this.orderRecords.findByIds(ids);
+      return new Map(records.map((record) => [record.internalOrderId, record.orderNumber]));
+    } catch (error) {
+      this.logger.warn(
+        `auto-dispatch refusals could not read order numbers: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      return new Map();
+    }
   }
 
   async preview(
@@ -126,9 +150,11 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
     work: FulfillmentWorkView,
     config: AutoDispatchParcelDefaults
   ): Promise<AutoDispatchPreviewItem> {
+    let orderNumber: string | null = null;
     const refused = (refusal: AutoDispatchPreviewItem['refusal']): AutoDispatchPreviewItem => ({
       workId: work.id,
       orderId: work.orderId,
+      orderNumber,
       weightGrams: null,
       template: null,
       dimensions: null,
@@ -147,6 +173,7 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
       );
       return refused('order-unreadable');
     }
+    orderNumber = context?.record.orderNumber ?? null;
     if (context === null || context.order === null) {
       return refused('order-unreadable');
     }
@@ -166,6 +193,7 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
     return {
       workId: work.id,
       orderId: work.orderId,
+      orderNumber,
       weightGrams: plan.parcel.weightGrams ?? null,
       template: plan.parcel.template ?? null,
       dimensions: plan.parcel.dimensions ?? null,
@@ -187,6 +215,7 @@ export class AutoDispatchReadService implements IAutoDispatchReadService {
       jobId: job.id,
       workId: typeof payload.workId === 'string' ? payload.workId : null,
       orderId: typeof payload.orderId === 'string' ? payload.orderId : null,
+      orderNumber: null,
       code: classified.code,
       bucket: classified.bucket,
       // The persisted-shape type allows an ISO string; the entity carries a Date.

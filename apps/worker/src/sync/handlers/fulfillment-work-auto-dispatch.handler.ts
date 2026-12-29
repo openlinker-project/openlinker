@@ -25,6 +25,7 @@
  * | `already-has-label` | `ok` — a no-op, not a failure: the "buy at most once" guard |
  * | `no-weight` | `business_failure` — a variant carries no weight and no fallback is configured; deterministic until an operator acts |
  * | `no-dimensions` (#3651) | `business_failure` — the routed carrier declares it needs explicit L/W/H and the routing rule supplies none; deterministic until an operator sets a box on the rule |
+ * | `no-template` | `business_failure` — the same for a carrier that needs a size template (a locker) and none is configured |
  * | `no-address` | `business_failure` — the recipient projection could not produce a deliverable address |
  * | `no-delivery-method` (`UndispatchableResolutionException`) | `business_failure` — the resolved processor cannot fulfil this delivery shape; a routing/config fact, not a timing one |
  * | `shipment-claimed-by-sibling-work` (`FulfillmentWorkDispatchConflictException`, #3340 follow-up) | `business_failure` — a split order's ALREADY-active shipment cannot be attributed to this work; a persisted-state fact, not a timing one |
@@ -32,6 +33,7 @@
  * | `work-not-eligible`, TIMING state (work/order not found yet, snapshot not readable yet) | **throws** (retryable) — this is exactly the same race `FulfillmentWorkDispatchHandler.resolveShipTo` already tolerates |
  * | `carrier-refused` (`ShippingProviderRejectionException` carrying the carrier's own code, a 4xx incl. 401/403/408, or no code, #3987) | `business_failure` (`auto_dispatch_carrier_refused`) — the carrier answered and said no; the same order, connection and parcel get the same answer, so retrying only burns the ladder |
  * | adapter preflight failure (`ShippingProviderRejectionException` with a `preflight.*` code, #3987) | `business_failure` (`auto_dispatch_preflight_failed`) — parcel or recipient data the adapter needs is missing; deterministic until an operator supplies it |
+ * | `outcome-unknown` (the adapter error says the write may have been applied, `isWriteOutcomeUnknown`) | `business_failure` (`auto_dispatch_outcome_unknown`) — the label may exist, so it is not a refusal and is never re-posted blindly; a later manual purchase adopts it where the carrier supports a reference lookup |
  * | transient carrier error (a rejection whose code core classifies `transient`: 5xx or 429), contended dispatch, any other adapter or infra failure | **throws** (retryable) — a carrier timeout or a transient outage is not something this handler can rule out fixing itself; the per-adapter `RetryClassifierPort` (if any) gets the final say via the ordinary retry ladder |
  *
  * ## Telling the channel after the purchase (#4659)
@@ -82,9 +84,10 @@ import {
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   UndispatchableResolutionException,
-  checkAutoDispatchDimensions,
+  checkAutoDispatchParcelRequirements,
   deriveRetryabilityClass,
   isParcelRequirementsReader,
+  isWriteOutcomeUnknown,
   planAutoDispatchParcel,
   planAutoDispatchTarget,
   resolveCarrierMethod,
@@ -223,15 +226,21 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     }
     const { deliveryIntent, recipient, paczkomatId } = target;
 
-    // `no-dimensions` (#3651) - the routed carrier declares it needs an explicit
-    // box and the rule supplied none. Refused before the carrier is called
-    // instead of surfacing later as a carrier preflight rejection.
-    if (await this.isMissingRequiredDimensions(job, resolution, deliveryIntent, parcel)) {
+    // `no-dimensions` / `no-template` (#3651) - the routed carrier declares it
+    // needs an explicit box or a size template and none is configured. Refused
+    // before the carrier is called instead of surfacing later as a carrier
+    // preflight rejection.
+    const missing = await this.findMissingRequirement(job, resolution, deliveryIntent, parcel);
+    if (missing !== null) {
       this.logger.warn(
-        `fulfillment.work.autoDispatch refused (no-dimensions): workId=${payload.workId} ` +
+        `fulfillment.work.autoDispatch refused (${missing}): workId=${payload.workId} ` +
           `orderId=${payload.orderId} connectionId=${job.connectionId}`
       );
-      return { outcome: 'business_failure', outcomeReason: 'auto_dispatch_no_dimensions' };
+      return {
+        outcome: 'business_failure',
+        outcomeReason:
+          missing === 'no-template' ? 'auto_dispatch_no_template' : 'auto_dispatch_no_dimensions',
+      };
     }
 
     const input: ShipmentDispatchInput = {
@@ -338,6 +347,14 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
             : 'auto_dispatch_carrier_refused',
         };
       }
+      if (isWriteOutcomeUnknown(error)) {
+        this.logger.warn(
+          `fulfillment.work.autoDispatch: label outcome unknown (outcome-unknown): ` +
+            `workId=${payload.workId} orderId=${payload.orderId}: ` +
+            `${error instanceof Error ? error.message : String(error)}`
+        );
+        return { outcome: 'business_failure', outcomeReason: 'auto_dispatch_outcome_unknown' };
+      }
       // Every other adapter/infra failure (a transient rejection, a
       // `ShipmentDispatchContendedException`, a network timeout): none of these
       // is something this handler can rule out fixing on retry, so it
@@ -427,18 +444,18 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     }
   }
 
-  private async isMissingRequiredDimensions(
+  private async findMissingRequirement(
     job: SyncJob,
     resolution: Awaited<ReturnType<IFulfillmentRoutingService['resolve']>>,
     deliveryIntent: DeliveryIntent,
     parcel: NonNullable<ShipmentDispatchInput['parcel']>
-  ): Promise<boolean> {
+  ): Promise<'no-dimensions' | 'no-template' | null> {
     // An OMP-fulfilled resolution buys no label here, so nothing to require.
     if (
       resolution.processorKind === FULFILLMENT_PROCESSOR_KIND.OmpFulfilled ||
       resolution.processorConnectionId === null
     ) {
-      return false;
+      return null;
     }
     let adapter: ShippingProviderManagerPort;
     try {
@@ -455,16 +472,14 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
       );
     }
     if (!isParcelRequirementsReader(adapter)) {
-      return false;
+      return null;
     }
     const method = resolveCarrierMethod(deliveryIntent, adapter.getSupportedMethods());
     // No resolvable method is `no-delivery-method`, decided by dispatch().
     if (method === null) {
-      return false;
+      return null;
     }
-    return (
-      checkAutoDispatchDimensions(parcel, adapter.getParcelRequirements(method)) === 'no-dimensions'
-    );
+    return checkAutoDispatchParcelRequirements(parcel, adapter.getParcelRequirements(method));
   }
 
   private async resolveParcel(

@@ -9,9 +9,13 @@
  *
  * @module libs/integrations/furgonetka/src/domain/exceptions
  */
+import type { WriteOutcomeUnknown } from '@openlinker/core/shipping';
 import { FurgonetkaNetworkException } from './furgonetka-network.exception';
 
-export class FurgonetkaAmbiguousWriteException extends FurgonetkaNetworkException {
+export class FurgonetkaAmbiguousWriteException extends FurgonetkaNetworkException implements WriteOutcomeUnknown {
+  /** Core reads this as "the write may have been applied", never as a refusal. */
+  readonly writeOutcomeUnknown = true as const;
+
   constructor(
     message: string,
     public readonly method: string,
