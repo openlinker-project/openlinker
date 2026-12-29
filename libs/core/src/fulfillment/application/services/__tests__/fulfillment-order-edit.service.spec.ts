@@ -344,7 +344,9 @@ describe('FulfillmentOrderEditService (#3542)', () => {
 
       const result = await service.lowerLineQuantity({ orderId: 'o1', orderLineId: 'l1', newQuantity: 1 });
 
-      expect(result.closedParcels).toEqual([{ workId: 'w1', closedAt: expect.any(Date) as Date }]);
+      expect(result.closedParcels).toEqual([
+        { workId: 'w1', closedAt: expect.any(Date) as Date, connectionId: 'holder' },
+      ]);
       const closedAt = result.closedParcels[0].closedAt;
       expect(progress.record).toHaveBeenCalledWith({
         kind: 'shipped',

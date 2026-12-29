@@ -3581,6 +3581,7 @@
     "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
     "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
     "leadAwaitingHandover": "Każdy kanał dostaje numer przesyłki w momencie ze swoich ustawień. Kanał z momentem „gdy paczka zostanie nadana” dostanie go po nadaniu paczki.",
+    "leadAwaitingLabel": "Kanał sprzedaży dostanie powiadomienie o wysyłce, gdy ta paczka będzie miała etykietę.",
     "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
     "leadMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest w porządku.",
     "leadSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest w porządku.",

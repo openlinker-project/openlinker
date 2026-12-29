@@ -344,6 +344,18 @@ export class BenchUnlabelledParcelListResponseDto {
 }
 
 /**
+ * What `POST /bench/work/:workId/label` answers on success (#2729, D46).
+ *
+ * Only the shipment id: the bench reads the label itself through
+ * `GET work/:workId/documents/label`, which is scoped to the same work. A
+ * refusal is a 409 with a `reason`, never a body of this shape.
+ */
+export class BenchGenerateLabelResponseDto {
+  @ApiProperty({ description: 'The shipment the new label belongs to.' })
+  shipmentId!: string;
+}
+
+/**
  * Replace-label response (#3654). `cancelled-not-replaced` is a 2xx on purpose:
  * money and the carrier state DID change (the old label is void), so the bench
  * must read it as a result, not an error. With `voidState: 'in-doubt'` it may

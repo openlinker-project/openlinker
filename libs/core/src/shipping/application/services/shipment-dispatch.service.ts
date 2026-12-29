@@ -66,6 +66,7 @@ import { UndispatchableResolutionException } from '../../domain/exceptions/undis
 import { OrderNotDispatchablePaymentStatusException } from '../../domain/exceptions/order-not-dispatchable-payment-status.exception';
 import { OrderNotDispatchableHeldException } from '../../domain/exceptions/order-not-dispatchable-held.exception';
 import { FulfillmentWorkDispatchConflictException } from '../../domain/exceptions/fulfillment-work-dispatch-conflict.exception';
+import { LabelPurchaseUnsettledException } from '../../domain/exceptions/label-purchase-unsettled.exception';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { ShipmentDispatchContendedException } from '../../domain/exceptions/shipment-dispatch-contended.exception';
 import { AdditionalLabelRefusedException } from '../../domain/exceptions/additional-label-refused.exception';
@@ -94,7 +95,13 @@ import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { resolveParticipantNoticeMoments } from './tracking-notice-moments';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
+import type { ReconciledShipment } from '../../domain/types/reconciled-shipment.types';
 import type { ShipmentInsuredValue } from '../../domain/types/shipment-insured-value.types';
+import type { UpdateShipmentInput } from '../../domain/types/shipment.types';
+import {
+  WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE,
+  isWriteOutcomeUnknown,
+} from '../../domain/types/write-outcome-unknown.types';
 import { DISPATCH_BLOCKING_PAYMENT_STATUSES } from '../types/dispatch-payment-policy.types';
 import {
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
@@ -759,6 +766,19 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         )
       : [];
 
+    // Before anything below can reset the row or reach `generateLabel`.
+    if (input.unattended) {
+      const unsettled = await this.findUnsettledPurchase(input.orderId);
+      if (unsettled) {
+        return this.adoptUnsettledPurchase(
+          input,
+          unsettled,
+          adapter,
+          unsettled.id === priorBranchOne?.id && divergedParameters.length === 0
+        );
+      }
+    }
+
     // Resolve the work this dispatch satisfies, before the create/update fork so
     // both branches can use one answer. Best-effort: the link is provenance and
     // the label is the operator-facing act, so a hiccup in the fulfilment
@@ -795,6 +815,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           replacesShipmentId:
             additional?.replaced?.id ??
             (keepsReplacementLink ? priorBranchOne.replacesShipmentId : null),
+          providerCode: null,
           providerFieldErrors: null,
         })
       : await this.shipments.create({
@@ -946,16 +967,22 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       // `Failed`, though "failed" and "we do not know" are different facts: a
       // label may already exist and be paid for. Kept deliberately (#3630
       // review): the reference-lookup adoption above (#1917) heals the row on
-      // the operator's next retry instead of minting a second label. If the
-      // dispatch surface ever grows an in-doubt state - as #3654/#3663 added
-      // `voidState: 'in-doubt'` for bench voids - this branch is its first
-      // consumer.
+      // the operator's next retry instead of minting a second label.
+      // `providerCode` records the difference, and keeps it through a later
+      // failed attempt on the same row: the first label may still exist, and
+      // an unattended dispatch must not buy past it.
+      const outcomeUnknown =
+        isWriteOutcomeUnknown(error) ||
+        priorBranchOne?.providerCode === WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE;
       await this.shipments.update(shipment.id, {
         status: SHIPMENT_STATUS.Failed,
         failedAt: new Date(),
         errorMessage: message,
-        providerCode:
-          error instanceof ShippingProviderRejectionException ? error.providerCode : null,
+        providerCode: outcomeUnknown
+          ? WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE
+          : error instanceof ShippingProviderRejectionException
+            ? error.providerCode
+            : null,
         // Kept so a reload still names the field the carrier refused (#4462).
         providerFieldErrors:
           error instanceof ShippingProviderRejectionException
@@ -1156,6 +1183,76 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
   }
 
   /**
+   * An earlier purchase for this order that may have gone through: recorded as
+   * unknown, or a `draft` whose attempt died before it recorded anything (we hold
+   * the per-order lock, so no peer is still working on it). Read by ORDER, not by
+   * connection: a routing rule changed in between must not hide it.
+   */
+  private async findUnsettledPurchase(orderId: string): Promise<Shipment | undefined> {
+    const shipments = await this.shipments.findByOrderId(orderId, 'outbound');
+    return shipments.find(
+      (s) =>
+        s.providerShipmentId === null &&
+        (s.status === SHIPMENT_STATUS.Draft ||
+          (s.status === SHIPMENT_STATUS.Failed &&
+            s.providerCode === WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE))
+    );
+  }
+
+  /**
+   * Adopt the label of an unsettled purchase, or throw. Never buys, unlike
+   * `adoptExistingCarrierShipment` below, whose failed lookup falls through to a
+   * fresh label. An empty lookup is not proof either: a request that timed out
+   * may still commit, and an ambiguous match also reads as `null`.
+   */
+  private async adoptUnsettledPurchase(
+    input: ShipmentDispatchInput,
+    unsettled: Shipment,
+    adapter: ShippingProviderManagerPort,
+    sameRequest: boolean
+  ): Promise<Shipment> {
+    const { orderId, fulfillmentWorkId } = input;
+    // Another work's parcel on a split order: its label is not ours to take.
+    if (
+      fulfillmentWorkId !== undefined &&
+      unsettled.fulfillmentWorkId !== null &&
+      unsettled.fulfillmentWorkId !== fulfillmentWorkId
+    ) {
+      throw new FulfillmentWorkDispatchConflictException(orderId, fulfillmentWorkId, unsettled.id);
+    }
+    if (!sameRequest || !isShipmentReferenceReconciler(adapter)) {
+      throw new LabelPurchaseUnsettledException(orderId, unsettled.id, false);
+    }
+
+    let existing: ReconciledShipment | null;
+    try {
+      existing = await adapter.findShipmentByReference({ reference: unsettled.id });
+    } catch (error) {
+      throw new LabelPurchaseUnsettledException(
+        orderId,
+        unsettled.id,
+        true,
+        error instanceof Error ? error : undefined
+      );
+    }
+    if (!existing) {
+      throw new LabelPurchaseUnsettledException(orderId, unsettled.id, false);
+    }
+
+    if (fulfillmentWorkId !== undefined) {
+      await this.shipments.claimFulfillmentWorkLink(unsettled.id, fulfillmentWorkId);
+    }
+    const adopted = await this.recordAdoption(unsettled.id, existing, orderId, {
+      failedAt: null,
+      errorMessage: null,
+      providerCode: null,
+      providerFieldErrors: null,
+    });
+    await this.enqueueDispatchNotification(adopted, unsettled.connectionId);
+    return adopted;
+  }
+
+  /**
    * Adopt a carrier shipment that already exists under this shipment's
    * reference, instead of creating a second one (#1917).
    *
@@ -1177,7 +1274,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       return null;
     }
 
-    let existing: Awaited<ReturnType<typeof adapter.findShipmentByReference>>;
+    let existing: ReconciledShipment | null;
     try {
       existing = await adapter.findShipmentByReference({ reference: shipmentId });
     } catch (error) {
@@ -1192,7 +1289,15 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     if (!existing) {
       return null;
     }
+    return this.recordAdoption(shipmentId, existing, orderId);
+  }
 
+  private async recordAdoption(
+    shipmentId: string,
+    existing: ReconciledShipment,
+    orderId: string,
+    clear: UpdateShipmentInput = {}
+  ): Promise<Shipment> {
     this.logger.log(
       `Adopting carrier shipment ${existing.providerShipmentId} for ${shipmentId} ` +
         `(order ${orderId}): a prior attempt committed at the carrier but lost its response, ` +
@@ -1213,6 +1318,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       status: SHIPMENT_STATUS.Generated,
       providerShipmentId: existing.providerShipmentId,
       trackingNumber: existing.trackingNumber ?? undefined,
+      ...clear,
     });
     await this.fulfillmentProjection.recompute(orderId);
     return adopted;
