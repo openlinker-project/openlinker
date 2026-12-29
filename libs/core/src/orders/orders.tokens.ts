@@ -35,6 +35,7 @@ export const ORDER_REFUND_RECORD_REPOSITORY_TOKEN = Symbol('RefundRecordReposito
 export const ORDER_REFUND_SERVICE_TOKEN = Symbol('IOrderRefundService');
 export const ORDER_REFUND_OBSERVATION_SERVICE_TOKEN = Symbol('IOrderRefundObservationService');
 export const ORDER_REFUND_RELAY_SERVICE_TOKEN = Symbol('IOrderRefundRelayService');
+export const ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN = Symbol('IOrderCancelPreflightService');
 export const ORDER_LINE_ITEM_REPOSITORY_TOKEN = Symbol('OrderLineItemRepositoryPort');
 // Tax-rate backfill sweep for pre-#2245 lines (#2440).
 export const TAX_RATE_BACKFILL_SERVICE_TOKEN = Symbol('ITaxRateBackfillService');

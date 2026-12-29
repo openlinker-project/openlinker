@@ -2740,6 +2740,24 @@ describe('OrdersController', () => {
       });
     });
 
+    it('should send the channel name as a param so the copy can name it', async () => {
+      repository.findById.mockResolvedValue(mockOrder);
+      orderCancellation.cancelOrder.mockRejectedValue(
+        new OrderCancellationRefusedError('CHANNEL_CANNOT_CANCEL_PAID_ORDER', 'operator message', {
+          channel: 'Test Channel',
+        })
+      );
+
+      const error = await controller
+        .cancelOrder('ol_order_001', { reason: 'fraud' }, USER, response)
+        .catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        error: 'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+        params: { channel: 'Test Channel' },
+      });
+    });
+
     it('should map a missing note for other to 400', async () => {
       repository.findById.mockResolvedValue(mockOrder);
       orderCancellation.cancelOrder.mockRejectedValue(new OrderCancellationNoteRequiredError());
