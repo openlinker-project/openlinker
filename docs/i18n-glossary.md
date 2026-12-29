@@ -76,6 +76,7 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Attribute rule | Reguła atrybutów | an operator rule that fills a marketplace parameter |
 | Category | Kategoria | |
 | Attribute | Atrybut | |
+| Variant axis | Cecha wariantu | what tells the variants of a product apart (colour, size); in a sentence "wybór" for the choice a buyer makes. Never "oś" in copy |
 | Parameter | Parametr | marketplace category parameter |
 | Mapping | Mapowanie | |
 | Barcode | Kod kreskowy | EAN / GTIN on a product or variant |

@@ -18,7 +18,13 @@ To connect an account, see the [setup guide](./docs/setup-guide.md).
 ## Connection config and credentials
 
 ```json
-{ "inventoryId": 307, "priceGroupId": 105, "language": "pl" }
+{
+  "inventoryId": 307,
+  "priceGroupId": 105,
+  "language": "pl",
+  "variantAxes": ["Kolor", "Rozmiar"],
+  "variantSeparator": ","
+}
 ```
 
 ```json
@@ -30,6 +36,8 @@ To connect an account, see the [setup guide](./docs/setup-guide.md).
 | `inventoryId` | The Base catalogue. One connection reads one catalogue. |
 | `priceGroupId` | The price group the gross price is read from. It must be enabled in the catalogue. |
 | `language` | Optional two-letter code. Names, descriptions and features are read in it, and fall back to the catalogue's default language when a product has no text in it. |
+| `variantAxes` | Optional list of names. Says what the parts of a variant name are, in order. See [Variant attributes](#variant-attributes). |
+| `variantSeparator` | Optional. The text between the parts of a variant name, spaces included. Default `,`. |
 
 The setup wizard and the edit page show the catalogues, price groups and languages by name. They read them
 through `POST /integrations/baselinker/catalogues` (with the pasted token) and
@@ -55,6 +63,22 @@ connection for a second catalogue.
 
 A bundle is read as an ordinary product. Its composition is not read.
 
+### Variant attributes
+
+A shop shows one product with choices, such as colour and size. It needs the same choices from every variant.
+The adapter decides them for the whole product, in this order:
+
+1. **The parameters the variants have in Base.** They are used when every variant has them and no two variants
+   have the same values. A variant without a value of its own takes the value of the main product. A parameter
+   that only some variants have is left out.
+2. **The variant names**, when `variantAxes` is set. `T-shirt Fjord, black, M` under `T-shirt Fjord` with
+   `["Colour", "Size"]` gives `Colour = black` and `Size = M`. Every name of the product must start with the name
+   of the product and have one part per axis.
+3. **One attribute with the rest of the name.** It is called `Wariant` when the language is `pl`, else `Variant`.
+   Names that repeat get the Base id of the variant, so that a shop does not join two variants.
+
+The adapter does not guess: one name that does not fit moves the whole product to the third way.
+
 ### Not read
 
 - Stock and warehouse locations. The adapter offers no `InventoryMaster`.
@@ -68,8 +92,9 @@ Base publishes little about these, so they were measured on a live catalogue of 
 
 - **A variant has its own photos and features.** `getInventoryProductsData` called with a variant's id returns
   the `images` and `features` of that variant when it has any. When it has none, Base returns those of the main
-  product. The adapter keeps as the variant's own only what differs from the main product: such features become
-  `ProductVariant.attributes`, such photos become `ProductVariant.images`.
+  product. Only what differs from the main product counts as the variant's own. Such photos become
+  `ProductVariant.images`. For the features, see [Variant attributes](#variant-attributes). In the measured
+  catalogue the parameters told the variants apart in 250 of 251 products.
 - **Weight and size are not inherited.** A variant reads `0` there even when the main product states a value, so
   the adapter takes the value of the main product.
 - **A price of `0` means nobody entered one, or the product is free.** Base does not tell the two apart. The

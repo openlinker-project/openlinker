@@ -17,15 +17,44 @@ The token gives access to the whole Base account. Keep it secret.
 2. Enter a name and paste the token. OpenLinker reads the catalogues of the account. If the token is wrong, it
    says so here and saves nothing.
 3. Pick the catalogue, the price group and the language.
-4. Check the summary and create the connection.
+4. If your variants have no parameters in Base, fill in **Choices in the variant name**. See the next section.
+5. Check the summary and create the connection.
 
 OpenLinker tests the connection and starts the first read of the catalogue in the background. The products
 appear on the **Products** page as they are read.
 
+## 3. Colour and size of the variants
+
+A shop shows a product with variants as one product with choices, such as colour and size.
+
+**If your variants have parameters in Base**, there is nothing to set. OpenLinker uses them. The parameters must
+be filled in on every variant of a product, and no two variants can have the same values.
+
+**If the colour and the size are only in the variant name**, tell OpenLinker how to read the name:
+
+1. In **Choices in the variant name** write what the name lists, in the same order, with commas between. For
+   example: `Colour, Size`.
+2. In **Separator in the variant name** write the characters between the parts. The default is a comma. If your
+   names look like `T-shirt Fjord - black - M`, write ` - ` with the spaces.
+
+| Product | Variant | Result |
+|---|---|---|
+| T-shirt Fjord | T-shirt Fjord, black, M | Colour: black, Size: M |
+| T-shirt Fjord | T-shirt Fjord, white, M | Colour: white, Size: M |
+| Hoodie Aurora | Hoodie Aurora, S | Variant: S |
+
+The hoodie has one part and not two, so OpenLinker does not guess which one it is. It keeps the rest of the name as
+one choice called **Variant**. The product still publishes, and every variant stays separate.
+
+You can change both fields later on the edit page of the connection. Do this before you publish the products. A
+Shopify product that is already published keeps its old choices and refuses the new ones.
+
 ## What you get
 
 - Names, descriptions, SKU and EAN codes, prices, VAT rates, weights, categories, features and photos.
-- A product with variants becomes one product with its variants.
+- A product with variants becomes one product with its variants. Shops show it as one product with choices.
+- Features reach a shop through your attribute rules. To send all of them, open the connection of the shop, choose
+  **Edit connection** and turn on **Send attributes without a mapping too** under **Product attributes**.
 - The price is the gross price from the price group you picked. A product with the price `0` in Base has no price
   in OpenLinker.
 - A bundle is read as an ordinary product.
