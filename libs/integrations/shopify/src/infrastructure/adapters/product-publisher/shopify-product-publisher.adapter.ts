@@ -107,6 +107,7 @@ import {
   type ShopCategoryBrowser,
   type ShopAttributeReader,
   type ShopProductVisibilityWriter,
+  type ShopVariantGroupPublisher,
   type ShopProductStatusReader,
   type ShopProductStatusReadResult,
   type ShopPublicationStatus,
@@ -253,7 +254,8 @@ export class ShopifyProductPublisherAdapter
     ShopAttributeReader,
     ShopCategoryBrowser,
     ShopProductVisibilityWriter,
-    ShopProductStatusReader
+    ShopProductStatusReader,
+    ShopVariantGroupPublisher
 {
   private readonly logger = new Logger(ShopifyProductPublisherAdapter.name);
   /** The Online Store publication id, read once per adapter instance; a failed read is retried next time. */
@@ -271,6 +273,11 @@ export class ShopifyProductPublisherAdapter
 
   getDescriptionFormat(): DescriptionFormat {
     return SHOPIFY_DESCRIPTION_FORMAT;
+  }
+
+  /** A grouped publish becomes one product whose options are the axes of the group. */
+  publishesVariantGroups(): boolean {
+    return true;
   }
 
   /** The shop's own currency (`shop.currencyCode`), for the price-change review. */

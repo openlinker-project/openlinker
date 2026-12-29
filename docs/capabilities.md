@@ -150,6 +150,7 @@ published).
 | `ShopProductVisibilityWriter` | Take a published product off sale (WooCommerce draft, Shoper / PrestaShop inactive) and put it back, changing visibility and nothing else (#3962). Used when a product is deleted at the master: most shop connections cannot write stock, and stock 0 still sells where backorders are allowed, so hiding is what reliably stops the sale. Advertised-without-dispatch, narrowed from the `ProductPublisher` adapter. | `setShopProductVisibility` | `isShopProductVisibilityWriter` |
 | `ShopCurrencyDeclarer` | Declare the shop's configured currency, the shop-side sibling of `OfferCurrencyDeclarer` (#3203). Kept optional rather than folded onto the base port, and ASYNC (`Promise<string \| null>`) unlike its marketplace sibling — a shop's real currency typically needs a live read (e.g. a store-settings call). | `getDestinationCurrency` | `isShopCurrencyDeclarer` |
 | `ShopProductPriceUpdater` | Change the price of an already-published product WITHOUT re-sending the rest of it (#3505). `publishProduct` is a full upsert, so a price-only change through it would overwrite the shop's stock, title and description; `PriceChangeApplyService` uses this whenever the adapter has it and falls back to the guarded publish otherwise. Guard-only (not advertised, not in `CoreCapabilityValues`). | `updateShopProductPrice` | `isShopProductPriceUpdater` |
+| `ShopVariantGroupPublisher` | Declare that the shop publishes the variants of a product as one product with choices (#4711), so their axes already arrive through `PublishProductCommand.variantGroup`. A shop that does not declare it publishes each variant on its own, and core sends the axes as ordinary parameters. Guard-only (not advertised, not in `CoreCapabilityValues`). | `publishesVariantGroups` | `isShopVariantGroupPublisher` |
 
 **Adapter coverage:** WooCommerce implements `CategoryProvisioner` (write),
 `ShopCategoryBrowser` (read, #1834), `ShopAttributeReader` (read, #1835), and
@@ -157,8 +158,9 @@ published).
 read) and `ShopProductPriceUpdater` on its `ProductPublisher` adapter. Shoper implements `CategoryProvisioner`
 (write, #3713), `ShopCategoryBrowser`, `ShopAttributeReader` and
 `ShopProductStatusReader` (read, #3806) on its `ProductPublisher` adapter.
-Shopify implements all seven. PrestaShop as a publisher implements
-`CategoryProvisioner`. WooCommerce, Shoper, Shopify and PrestaShop implement
+Shopify implements all eight. PrestaShop as a publisher implements
+`CategoryProvisioner`. WooCommerce and Shopify implement
+`ShopVariantGroupPublisher` (#4711). WooCommerce, Shoper, Shopify and PrestaShop implement
 `ShopProductVisibilityWriter` (#3962). Shopify is the only shop adapter that
 implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
 destination still falls back to `Connection.config.currency` (or an

@@ -7,6 +7,7 @@ import {
   isShopProductPriceUpdater,
   isShopProductVisibilityWriter,
   isShopProductStatusReader,
+  isShopVariantGroupPublisher,
   ProductPublishRejectedException,
   type PublishProductCommand,
 } from '@openlinker/core/listings';
@@ -103,6 +104,7 @@ describe('ShopifyProductPublisherAdapter', () => {
     expect(isShopProductPriceUpdater(adapter)).toBe(true);
     expect(isShopProductVisibilityWriter(adapter)).toBe(true);
     expect(isShopProductStatusReader(adapter)).toBe(true);
+    expect(isShopVariantGroupPublisher(adapter) && adapter.publishesVariantGroups()).toBe(true);
   });
 
   describe('getShopProductStatus (#4192)', () => {

@@ -53,7 +53,7 @@ import type {
   PublishProductVariantGroup,
   ShopProductManagerPort,
 } from '@openlinker/core/listings';
-import { isCategoryProvisioner } from '@openlinker/core/listings';
+import { isCategoryProvisioner, isShopVariantGroupPublisher } from '@openlinker/core/listings';
 import type { Category, ProductMasterPort, ProductVariant } from '@openlinker/core/products';
 import {
   IProductsService,
@@ -147,6 +147,14 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       variationImages
     );
 
+    // The destination declares whether it groups variants (#4711) and what it accepts
+    // in a description (ADR-046). Resolved once per build - the category provisioner's
+    // own resolution below is conditional and cannot be reused.
+    const destination = await this.integrationsService.getCapabilityAdapter<ShopProductManagerPort>(
+      input.connectionId,
+      'ProductPublisher'
+    );
+
     // Per-item overrides (#1831) WIN over server-derived defaults. A supplied
     // (defined) array — even empty — is an explicit operator choice: it skips
     // server-side provisioning / projection. Omitted (undefined) ⇒ derive as today.
@@ -163,21 +171,11 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
             destinationCategoryIds[0] ?? null,
             mergeSourceAttributes(product.features, variant.attributes),
             buildProjectionMetadata(product, variant, variant.gtin ?? variant.ean ?? null),
-            // The axes of a group already reach the shop as the choices of its parent, so
-            // sending them again would describe one name twice.
             readSendUnmappedAttributes(connection.config)
-              ? { exceptNames: Object.keys(variantGroup?.groupAttributeValues ?? {}) }
+              ? { exceptNames: this.axesSentAsChoices(destination, variantGroup) }
               : undefined
           );
 
-    // ADR-046: the destination declares what it accepts in a description.
-    // Resolved here rather than inside `buildContent` so the resolution happens
-    // once per build and stays on the path that already awaits - the category
-    // provisioner's own resolution below is conditional and cannot be reused.
-    const destination = await this.integrationsService.getCapabilityAdapter<ShopProductManagerPort>(
-      input.connectionId,
-      'ProductPublisher'
-    );
     const content = this.buildContent(
       input.content,
       product,
@@ -302,6 +300,19 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
         ? { imageUrls: variationImages }
         : {}),
     };
+  }
+
+  /**
+   * The axes the shop receives as the choices of the parent product, so sending them
+   * as parameters too would describe one name twice. Empty for a shop that publishes
+   * each variant on its own: a parameter is the only way its axes arrive.
+   */
+  private axesSentAsChoices(
+    destination: ShopProductManagerPort,
+    variantGroup: PublishProductVariantGroup | undefined
+  ): string[] {
+    const groups = isShopVariantGroupPublisher(destination) && destination.publishesVariantGroups();
+    return groups ? Object.keys(variantGroup?.groupAttributeValues ?? {}) : [];
   }
 
   /**
