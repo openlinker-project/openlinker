@@ -169,7 +169,7 @@ describe('Firms overview', () => {
     const db = harness.getDataSource();
     await createTestOrderRecord(db, { internalOrderId: 'ol_order_1', sourceConnectionId: woo.id });
     await db.query(`UPDATE "order_records" SET "placedAt" = NULL`);
-    const [{ createdAt }] = await db.query<{ createdAt: Date }[]>(`SELECT "createdAt" FROM "order_records"`);
+    const [{ createdAt }] = await db.query<{ createdAt: Date }[]>(`SELECT "createdAt"::timestamptz AS "createdAt" FROM "order_records"`);
     expect(find(await read(), woo)).toMatchObject({ ordersToday: 1, lastOrderAt: createdAt.toISOString() });
   });
 

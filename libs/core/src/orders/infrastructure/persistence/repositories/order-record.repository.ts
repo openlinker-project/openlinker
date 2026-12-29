@@ -434,6 +434,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * Four short index scans per connection instead of an aggregate over the whole
    * table. An order without `placedAt` counts by `createdAt`, so each half has its
    * own index.
+   *
+   * The last order is looked up by (connection, time) as one pair. With
+   * `connection = x ORDER BY time LIMIT 1` Postgres may walk an index on time
+   * alone, which for a connection with no orders reads every order there is.
    */
   async findActivityByConnection(
     connectionIds: readonly string[],
@@ -442,13 +446,19 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     if (connectionIds.length === 0) return new Map();
     const of = `FROM "order_records" rec WHERE rec."sourceConnectionId" = connection.id`;
     const midnight = `date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2`;
+    const last = (time: string, half: string): string =>
+      `(SELECT CASE WHEN latest.id = connection.id THEN latest.at END FROM (
+            SELECT rec."sourceConnectionId" AS id, rec.${time} AS at FROM "order_records" rec
+            WHERE ${half} AND (rec."sourceConnectionId", rec.${time}) <= (connection.id, 'infinity')
+            ORDER BY rec."sourceConnectionId" DESC, rec.${time} DESC LIMIT 1
+          ) latest)`;
     const rows = (await this.repository.query(
       `SELECT connection.id AS "id",
         (SELECT COUNT(*) ${of} AND rec."placedAt" >= ${midnight})::int
           + (SELECT COUNT(*) ${of} AND rec."placedAt" IS NULL AND rec."createdAt" >= ${midnight})::int AS "today",
         GREATEST(
-          (SELECT rec."placedAt" ${of} AND rec."placedAt" IS NOT NULL ORDER BY rec."placedAt" DESC LIMIT 1),
-          (SELECT rec."createdAt" ${of} AND rec."placedAt" IS NULL ORDER BY rec."createdAt" DESC LIMIT 1)
+          ${last('"placedAt"', 'rec."placedAt" IS NOT NULL')},
+          ${last('"createdAt"', 'rec."placedAt" IS NULL')}
         ) AS "last"
       FROM unnest($1::uuid[]) AS connection(id)`,
       [connectionIds, timeZone]
