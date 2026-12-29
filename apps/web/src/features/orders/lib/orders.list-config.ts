@@ -41,7 +41,7 @@ import {
 } from '../api/orders.types';
 import { DISPLAY_STATUS_KIND_VALUES } from '../../shipments';
 import { isHoldReason } from './order-hold.types';
-import { isOrderLifecyclePhase } from './order-lifecycle-phase';
+import { isOrderLifecyclePhase } from './order-lifecycle-phase.types';
 import { parsePaymentStatusParam } from './order-filter-descriptors';
 
 /**

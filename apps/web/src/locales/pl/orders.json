@@ -1074,7 +1074,6 @@
     }
   },
   "lifecyclePhase": {
-    "attribution": "według kanału sprzedaży",
     "labels": {
       "amending": "Zmiana w toku",
       "blocked": "Zablokowane",
@@ -1085,17 +1084,6 @@
       "in_transit": "U przewoźnika",
       "ready": "Gotowe",
       "vendor_authoritative": "Status kanału"
-    },
-    "waitingOn": {
-      "amending": "Zmiana czeka na potwierdzenie przez kanał.",
-      "blocked": "Czeka na OpenLinker - zamówienia nie da się jeszcze dopasować.",
-      "cancelled": "To zamówienie zostało anulowane.",
-      "delivered": "Doręczone - nic nie czeka.",
-      "fulfillment_failed": "Nadanie nieudane - przesyłka wymaga uwagi.",
-      "held": "Wstrzymane - ktoś je zatrzymał; zdejmij wstrzymanie, aby kontynuować.",
-      "in_transit": "U przewoźnika, czeka na doręczenie.",
-      "ready": "Gotowe - czeka na nadanie.",
-      "vendor_authoritative": "Status tego zamówienia podaje kanał sprzedaży."
     }
   },
   "listColumns": {

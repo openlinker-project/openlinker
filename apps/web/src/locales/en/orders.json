@@ -1004,7 +1004,6 @@
     }
   },
   "lifecyclePhase": {
-    "attribution": "reported by the sales channel",
     "labels": {
       "amending": "Change pending",
       "blocked": "Blocked",
@@ -1015,17 +1014,6 @@
       "in_transit": "With carrier",
       "ready": "Ready",
       "vendor_authoritative": "Channel status"
-    },
-    "waitingOn": {
-      "amending": "A requested change is waiting for the channel to confirm.",
-      "blocked": "Waiting on OpenLinker - the order cannot be matched yet.",
-      "cancelled": "This order was cancelled.",
-      "delivered": "Delivered - nothing outstanding.",
-      "fulfillment_failed": "Dispatch failed - the shipment needs attention.",
-      "held": "On hold - someone paused it; release it to continue.",
-      "in_transit": "With the carrier, waiting on delivery.",
-      "ready": "Ready - waiting to be dispatched.",
-      "vendor_authoritative": "The sales channel reports this order's status."
     }
   },
   "listColumns": {
