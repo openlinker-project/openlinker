@@ -174,7 +174,7 @@ Triggered when a new order is created.
 #### `order.status_changed`
 Triggered when the shop adds a row to the order's status history. This includes a status set through the webservice, by OpenLinker or by another tool.
 
-A new order sends only `order.created`. The module does not queue `order.status_changed` while an `order.created` event for the same order waits to be sent, because the sync job reads the current status in any case. When a cart splits into several orders, PrestaShop 8.0 and later reports `order.created` for the last order only. The other orders send `order.status_changed`.
+A new order sends only `order.created`. The module does not queue `order.status_changed` while an `order.created` event for the same order waits to be sent, because the sync job reads the current status in any case. When a cart splits into several orders, each of them sends its own `order.created`.
 
 **Payload**:
 ```json

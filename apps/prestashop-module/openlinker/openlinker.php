@@ -1911,15 +1911,8 @@ class OpenLinker extends CarrierModule
             return;
         }
 
-        // Extract order ID
-        $orderId = null;
-        if (isset($params['order']) && is_object($params['order'])) {
-            $orderId = (int)$params['order']->id;
-        } elseif (isset($params['id_order'])) {
-            $orderId = (int)$params['id_order'];
-        }
-
-        if (!$orderId) {
+        $orderIds = self::validatedOrderIds($params);
+        if (empty($orderIds)) {
             return;
         }
 
@@ -1942,27 +1935,28 @@ class OpenLinker extends CarrierModule
             }
 
             $repository = new OutboxRepository();
-            $repository->enqueueEvent([
-                'connectionId' => $connectionId,
-                'eventType' => 'order.created',
-                'objectType' => 'order',
-                'externalId' => (string)$orderId,
-                'occurredAt' => date('Y-m-d H:i:s'),
-                'payloadJson' => null, // Minimal payload for MVP
-            ]);
+            foreach ($orderIds as $orderId) {
+                $repository->enqueueEvent([
+                    'connectionId' => $connectionId,
+                    'eventType' => 'order.created',
+                    'objectType' => 'order',
+                    'externalId' => (string)$orderId,
+                    'occurredAt' => date('Y-m-d H:i:s'),
+                    'payloadJson' => null, // Minimal payload for MVP
+                ]);
 
-            // From PrestaShop 8.0 this hook runs after the first status row of
-            // the order. Two events would start two syncs of one new order.
-            // Only this order's event goes: a cart split into several orders
-            // reports order.created for the last one only.
-            $repository->discardQueuedEvent($connectionId, 'order.status_changed', 'order', (string)$orderId);
+                // From PrestaShop 8.0 this hook runs after the first status row
+                // of the order. Two events would start two syncs of one new
+                // order.
+                $repository->discardQueuedEvent($connectionId, 'order.status_changed', 'order', (string)$orderId);
+            }
         } catch (Exception $e) {
             PrestaShopLogger::addLog(
                 'OpenLinker:Failed to enqueue order.created event: ' . $e->getMessage() . ' | Trace: ' . $e->getTraceAsString(),
                 3,
                 null,
                 'Order',
-                $orderId
+                $orderIds[0]
             );
         } catch (Throwable $e) {
             PrestaShopLogger::addLog(
@@ -1970,13 +1964,40 @@ class OpenLinker extends CarrierModule
                 3,
                 null,
                 'Order',
-                $orderId
+                $orderIds[0]
             );
         }
 
         // Urgent event type (#2624): try to flush the buyer's response now
         // and deliver it invisibly, instead of waiting for the next cron tick.
         self::scheduleFastPathDrain();
+    }
+
+    /**
+     * Ids of the orders one checkout created. From PrestaShop 8.0 a cart split
+     * into several orders comes as the full list in `orders`, while `order` is
+     * only the last of them.
+     *
+     * @param array $params Hook parameters
+     * @return int[]
+     */
+    private static function validatedOrderIds(array $params)
+    {
+        $ids = [];
+        if (isset($params['orders']) && is_array($params['orders'])) {
+            foreach ($params['orders'] as $order) {
+                $ids[] = is_object($order) ? (int)$order->id : 0;
+            }
+        }
+        if (isset($params['order']) && is_object($params['order'])) {
+            $ids[] = (int)$params['order']->id;
+        } elseif (isset($params['id_order'])) {
+            $ids[] = (int)$params['id_order'];
+        }
+
+        return array_values(array_unique(array_filter($ids, function ($id) {
+            return $id > 0;
+        })));
     }
 
     /**

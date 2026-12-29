@@ -1562,10 +1562,10 @@ class OutboxRepository
      */
     private function hasTerminalRows()
     {
+        // No LIMIT here: PrestaShop's getRow() appends its own.
         $row = Db::getInstance()->getRow(
             'SELECT `id` FROM `' . $this->tableName . '`
-             WHERE `status` IN ("delivered", "failed")
-             LIMIT 1'
+             WHERE `status` IN ("delivered", "failed")'
         );
 
         return is_array($row) && isset($row['id']);
@@ -1651,11 +1651,10 @@ class OutboxRepository
             $result = $db->getRow($sql);
             $stats['last_delivery'] = (is_array($result) && isset($result['last_delivery'])) ? $result['last_delivery'] : null;
 
-            // Last error message
+            // Last error message (no LIMIT: getRow() appends its own)
             $sql = 'SELECT `last_error` FROM `' . $this->tableName . '`
                     WHERE `status` = "failed"
-                    ORDER BY `updated_at` DESC
-                    LIMIT 1';
+                    ORDER BY `updated_at` DESC';
             $result = $db->getRow($sql);
             $stats['last_error'] = (is_array($result) && isset($result['last_error'])) ? $result['last_error'] : null;
 
