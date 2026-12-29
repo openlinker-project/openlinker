@@ -16,7 +16,11 @@ import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { ConnectionTestResult, IIntegrationsService } from '@openlinker/core/integrations';
 import { HttpTransportFactory } from '@openlinker/shared/http';
 import type { FetchLike } from '@openlinker/shared/http';
-import { createRateLimiterRegistry } from '@openlinker/shared/rate-limit';
+import {
+  createRateLimiterRegistry,
+  getCurrentPriority,
+  runWithPriority,
+} from '@openlinker/shared/rate-limit';
 import { ConnectionInfraHealthService } from './connection-infra-health.service';
 import type { IConnectionService } from '../integrations/application/interfaces/connection.service.interface';
 
@@ -268,6 +272,31 @@ describe('ConnectionInfraHealthService', () => {
       expect(await entry).toMatchObject({ status: 'warning', reason: 'held-in-own-queue' });
       await jest.advanceTimersByTimeAsync(60_000);
       expect(shop.mock.calls.filter(([url]) => url === 'https://shop.example/probe')).toEqual([]);
+    });
+
+    it('should never send the probe when the caller already went away before it started', async () => {
+      connectionService.testConnection.mockImplementation(testWith(1));
+      const caller = new AbortController();
+      caller.abort();
+
+      const entry = await runWithPriority({ priority: 'interactive', signal: caller.signal }, () =>
+        checkAfter(0)
+      );
+
+      expect(entry).toMatchObject({ status: 'warning', reason: 'held-in-own-queue' });
+      expect(shop).not.toHaveBeenCalled();
+    });
+
+    it('should run the test at the priority of the caller', async () => {
+      let seen: string | undefined;
+      connectionService.testConnection.mockImplementation(() => {
+        seen = getCurrentPriority();
+        return Promise.resolve({ success: true, latencyMs: 1, message: 'OK' });
+      });
+
+      await runWithPriority({ priority: 'background' }, () => checkAfter(0));
+
+      expect(seen).toBe('background');
     });
 
     it('should warn when the shop answered but the next request of the test stays queued', async () => {

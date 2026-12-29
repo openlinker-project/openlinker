@@ -23,7 +23,11 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
-import { getCurrentRateLimitSignal, runWithPriority } from '@openlinker/shared/rate-limit';
+import {
+  getCurrentPriority,
+  getCurrentRateLimitSignal,
+  runWithPriority,
+} from '@openlinker/shared/rate-limit';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { IIntegrationsService } from '@openlinker/core/integrations';
 import type { ConnectionTestResult } from '@openlinker/core/integrations';
@@ -94,7 +98,7 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
     const notChecked: ConnectionHealthEntry = {
       ...entry,
       status: 'warning',
-      message: "Not checked: the probe ran out of time in OpenLinker's own request queue",
+      message: "Not checked: the probe ran out of time in OpenLinker's own rate-limit queue",
       reason: 'held-in-own-queue',
     };
 
@@ -104,18 +108,44 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
         return { ...entry, status: 'ok' };
       }
       return observer.wasHeldInQueue()
-        ? notChecked
+        ? this.notChecked(notChecked)
         : { ...entry, status: 'error', message: result.message };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const timedOut = error instanceof HealthCheckTimeoutError;
       if (observer.wasHeldInQueue() && !observer.isAwaitingAnswer()) {
-        return notChecked;
+        return this.notChecked(notChecked);
       }
       this.logger.warn(
         `Infra connection health check ${timedOut ? 'timed out' : 'failed'} for ${connection.id}: ${errorMessage}`
       );
       return { ...entry, status: timedOut ? 'error' : 'warning', message: errorMessage };
+    }
+  }
+
+  /** Logged like a timeout, so an operator who sees "Not checked" has a server-side line to match. */
+  private notChecked(result: ConnectionHealthEntry): ConnectionHealthEntry {
+    this.logger.warn(
+      `Infra connection health check not run for ${result.connectionId}: the probe was held in OpenLinker's own rate-limit queue`
+    );
+    return result;
+  }
+
+  /** Ties the probe's own limit to the caller's signal, e.g. a client that went away. */
+  private async probe(
+    connectionId: string,
+    observer: ProbeRequestObserver
+  ): Promise<ConnectionTestResult> {
+    const limit = new AbortController();
+    const caller = getCurrentRateLimitSignal();
+    const onCallerAbort = (): void => limit.abort();
+    // An already-aborted signal never fires 'abort', so check it before listening.
+    if (caller?.aborted) limit.abort();
+    else caller?.addEventListener('abort', onCallerAbort, { once: true });
+    try {
+      return await this.runProbe(connectionId, observer, limit);
+    } finally {
+      caller?.removeEventListener('abort', onCallerAbort);
     }
   }
 
@@ -126,14 +156,14 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
    * answered, so one probe takes at most twice the limit. That holds also when
    * the test sends in parallel and fails on the dropped request first.
    */
-  private async probe(
+  private async runProbe(
     connectionId: string,
-    observer: ProbeRequestObserver
+    observer: ProbeRequestObserver,
+    limit: AbortController
   ): Promise<ConnectionTestResult> {
-    const limit = new AbortController();
-    getCurrentRateLimitSignal()?.addEventListener('abort', () => limit.abort(), { once: true });
-    const test = runWithPriority({ priority: 'interactive', signal: limit.signal, observer }, () =>
-      this.connectionService.testConnection(connectionId)
+    const test = runWithPriority(
+      { priority: getCurrentPriority(), signal: limit.signal, observer },
+      () => this.connectionService.testConnection(connectionId)
     );
 
     let result: ConnectionTestResult;

@@ -435,6 +435,45 @@ describe('HttpTransportFactory', () => {
 
       expect(events).toEqual(['queued', 'ended cancelled=true']);
     });
+
+    it('should report a sent request that failed at the network as not cancelled', async () => {
+      const events: string[] = [];
+      const send = new HttpTransportFactory({
+        registry,
+        fetchImpl: jest.fn().mockRejectedValue(new Error('ECONNRESET')),
+      }).forConnection({ id: 'conn-1' });
+
+      await expect(
+        runWithPriority({ priority: 'interactive', observer: observe(events) }, () =>
+          send('https://example.com')
+        )
+      ).rejects.toThrow('ECONNRESET');
+
+      expect(events).toEqual(['queued', 'sent', 'ended cancelled=false']);
+    });
+
+    it('should report a sent request as cancelled when its client gives up during the fetch', async () => {
+      const events: string[] = [];
+      const request = new AbortController();
+      const send = new HttpTransportFactory({
+        registry,
+        fetchImpl: jest.fn().mockImplementation(
+          (_input: unknown, init?: RequestInit) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+              request.abort();
+            })
+        ),
+      }).forConnection({ id: 'conn-1' });
+
+      await expect(
+        runWithPriority({ priority: 'interactive', observer: observe(events) }, () =>
+          send('https://example.com', { signal: request.signal })
+        )
+      ).rejects.toThrow('aborted');
+
+      expect(events).toEqual(['queued', 'sent', 'ended cancelled=true']);
+    });
   });
 
   it('evict() drops the cached FetchLike, connection ref, and underlying limiter for a connection', async () => {
