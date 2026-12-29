@@ -218,6 +218,7 @@ describe('Fulfillment Routing Integration', () => {
       const resolution = await service.resolve({
         sourceConnectionId: sourceId,
         sourceDeliveryMethodId: 'allegro-one-box',
+        deliveryKind: null,
       });
 
       expect(resolution).toEqual({
@@ -237,6 +238,7 @@ describe('Fulfillment Routing Integration', () => {
       const resolution = await service.resolve({
         sourceConnectionId: sourceId,
         sourceDeliveryMethodId: 'unmapped-method',
+        deliveryKind: null,
       });
 
       expect(resolution).toEqual({

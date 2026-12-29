@@ -32,6 +32,8 @@ export interface PeekPanelProps {
    * above it and adds no second dimming, since the one below already dims.
    */
   stacked?: boolean;
+  /** Added to the panel, for a page whose styles are scoped to a class of its own. */
+  className?: string;
   children: ReactNode;
 }
 
@@ -58,6 +60,7 @@ export function PeekPanel({
   bodyKey,
   children,
   stacked = false,
+  className,
 }: PeekPanelProps): ReactElement {
   const copy = useMessages('ui').peekPanel;
   const hasPrevious = position > 1;
@@ -87,7 +90,7 @@ export function PeekPanel({
       onOpenChange={onOpenChange}
       width={560}
       elevated={stacked}
-      className="peek-panel"
+      className={className ? `peek-panel ${className}` : 'peek-panel'}
       closeIcon
       closeLabel={copy.close}
       title={title}

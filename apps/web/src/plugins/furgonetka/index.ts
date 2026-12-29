@@ -52,6 +52,18 @@ export const furgonetkaPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getFurgonetkaMessages().plugin.setupCard.badge;
       },
+      tile: {
+        wizard: furgonetkaSetupRoute,
+        code: 'FG',
+        place: 'shipping',
+        counts: 'accounts',
+        order: 4,
+        jobs: {
+          get labels(): string {
+            return getFurgonetkaMessages().plugin.tile.labels;
+          },
+        },
+      },
     },
     get sectionTitle(): string {
       return getFurgonetkaMessages().settings.sectionTitle;

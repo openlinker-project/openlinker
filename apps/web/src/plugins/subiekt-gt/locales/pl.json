@@ -5,7 +5,12 @@
       "badge": "Mostek Sfera GT",
       "description": "Połącz Subiekt GT przez mostek OpenLinker na komputerze z Windows: odczytuj katalog produktów i stany magazynowe, przyjmuj zamówienia oraz wystawiaj faktury i paragony wraz z dokumentem wydania z magazynu."
     },
-    "shippingNoticeEffect": "Status „Wysłane” z numerem przesyłki"
+    "shippingNoticeEffect": "Status „Wysłane” z numerem przesyłki",
+    "tile": {
+      "docs": "Faktury i paragony powstają w Subiekcie GT. Paragonów nie wydrukujesz stąd na drukarce fiskalnej.",
+      "orders": "Pobieramy zamówienia zapisane w Subiekcie.",
+      "products": "Pobieramy produkty i stany z Subiekta, a zamówienia do niego wpisujemy."
+    }
   },
   "subiektCapabilityDescriptors": {
     "regulatoryTransmissionTracking": {
