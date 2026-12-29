@@ -24,6 +24,7 @@ import { interpolate, renderRich, useMessages } from '../../../../shared/i18n';
 import { Alert, Button, FormField, Input } from '../../../../shared/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
+import { isAiUiEnabled } from '../../../../shared/config/ai-ui';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
 import { useWriteAccess } from '../../../../shared/auth/use-permission';
 import { useDemoMode } from '../../../system';
@@ -428,7 +429,8 @@ export function BulkConfigStep({
         </span>
       </label>
 
-      {generateDescriptionAccess.visible ? (
+      {/* Withheld until the AI assistant launches (#4549). */}
+      {isAiUiEnabled() && generateDescriptionAccess.visible ? (
         // Direct-write-adjacent action (triggers an LLM completion per row via
         // the worker), so it follows the `useWriteAccess` + `ReadOnlyLock`
         // pattern (#1615/#1668): visible-but-disabled for a demo viewer,

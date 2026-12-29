@@ -5,6 +5,7 @@
  * optional X-Company-Id), the 401 split between a dead token and a company
  * mismatch, and the error mapping.
  */
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { FurgonetkaAmbiguousWriteException } from '../../../domain/exceptions/furgonetka-ambiguous-write.exception';
 import { FurgonetkaApiException } from '../../../domain/exceptions/furgonetka-api.exception';
 import { FurgonetkaCompanyMismatchException } from '../../../domain/exceptions/furgonetka-company-mismatch.exception';
@@ -129,6 +130,14 @@ describe('FurgonetkaHttpClient', () => {
 
     await expect(client.post('/packages', {})).rejects.toBeInstanceOf(FurgonetkaAmbiguousWriteException);
     await expect(client.put('/order-commands/u1', {})).rejects.toBeInstanceOf(FurgonetkaAmbiguousWriteException);
+  });
+
+  it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+    const notSent = new RateLimitAbortedError();
+    const fetchImpl = jest.fn().mockRejectedValue(notSent);
+    const client = new FurgonetkaHttpClient(BASE, tokens(), fetchImpl, null);
+
+    await expect(client.post('/packages', {})).rejects.toBe(notSent);
   });
 
   it('should treat a 5xx on an idempotent call as a plain API error', async () => {
