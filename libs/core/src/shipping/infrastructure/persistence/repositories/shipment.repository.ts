@@ -566,8 +566,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       );
     }
     if (filters.views !== undefined) {
-      const views = filters.views.map((view) => `'${view}'`).join(', ');
-      onRow.push((row) => (views ? `${shipmentViewSql(row)} IN (${views})` : 'FALSE'));
+      const { length } = filters.views;
+      onRow.push((row) => (length > 0 ? `${shipmentViewSql(row)} IN (:...shipmentViews)` : 'FALSE'));
     }
     if (onRow.length > 0) {
       where.id = Raw(
@@ -576,7 +576,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
           const row = `"${id.slice(0, id.lastIndexOf('.')).replaceAll('"', '')}"`;
           return onRow.map((predicate) => `(${predicate(row)})`).join(' AND ');
         },
-        displayStatusParams(new Date()),
+        { ...displayStatusParams(new Date()), shipmentViews: [...(filters.views ?? [])] },
       );
     }
     const { createdFrom, createdTo } = filters;
