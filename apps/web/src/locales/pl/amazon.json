@@ -108,7 +108,12 @@
   "plugin": {
     "setupCardBadge": "Marketplace",
     "setupCardDescription": "Sprzedawaj na Amazonie: importuj zamówienia, łącz i wystawiaj oferty, synchronizuj stany i ceny.",
-    "shippingNoticeEffect": "Potwierdzenie wysyłki z numerem przesyłki"
+    "shippingNoticeEffect": "Potwierdzenie wysyłki z numerem przesyłki",
+    "tile": {
+      "offers": "Wystawiasz oferty na Amazonie, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy zamówienia, gdy administrator to włączy.",
+      "products": "Pobieramy produkty i stany, jeśli prowadzisz je na Amazonie."
+    }
   },
   "setup": {
     "accountNotice": {

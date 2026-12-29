@@ -78,6 +78,11 @@ function harness(options: {
       }),
   } as unknown as jest.Mocked<IShipmentDispatchNotificationService>;
 
+  const routing = {
+    resolve: jest
+      .fn()
+      .mockResolvedValue({ processorKind: options.processorKind ?? 'ol_managed_carrier' }),
+  };
   const service = new FulfillmentWorkDispatchRouterService(
     relay,
     relayGate,
@@ -100,19 +105,19 @@ function harness(options: {
     {
       getOrderRecord: jest
         .fn()
-        .mockResolvedValue({ sourceConnectionId: 'conn-src', sourceDeliveryMethodId: 'm-1' }),
+        .mockResolvedValue({
+          sourceConnectionId: 'conn-src',
+          sourceDeliveryMethodId: 'm-1',
+          deliveryKind: 'locker',
+        }),
     } as unknown as IOrderRecordService,
-    {
-      resolve: jest
-        .fn()
-        .mockResolvedValue({ processorKind: options.processorKind ?? 'ol_managed_carrier' }),
-    } as unknown as IFulfillmentRoutingService
+    routing as unknown as IFulfillmentRoutingService
   );
   const logger = (service as unknown as { logger: Record<string, unknown> }).logger;
   jest.spyOn(logger as { warn: () => void }, 'warn').mockImplementation(() => undefined);
   jest.spyOn(logger as { debug: () => void }, 'debug').mockImplementation(() => undefined);
 
-  return { service, relay, relayGate, shipments, notification };
+  return { service, relay, relayGate, shipments, notification, routing };
 }
 
 const linkedTo = (...linked: Shipment[]) =>
@@ -254,9 +259,17 @@ describe('FulfillmentWorkDispatchRouterService (#3506)', () => {
     const onClose = { enabled: true, trigger: 'on-parcel-closed' };
 
     it('should tell nobody and leave the slot open when the holder buys the label after the close', async () => {
-      const { service, relay, relayGate, notification } = harness({ autoDispatch: onClose });
+      const { service, relay, relayGate, notification, routing } = harness({
+        autoDispatch: onClose,
+      });
 
       await expect(service.routeDispatch(WORK_ID)).resolves.toEqual({ status: 'awaiting-label' });
+      // The same question the label asks, or the two could pick different carriers.
+      expect(routing.resolve).toHaveBeenCalledWith({
+        sourceConnectionId: 'conn-src',
+        sourceDeliveryMethodId: 'm-1',
+        deliveryKind: 'locker',
+      });
 
       expect(relay.relayDispatch).not.toHaveBeenCalled();
       expect(relayGate.markRelayedExternally).not.toHaveBeenCalled();

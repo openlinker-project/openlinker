@@ -135,6 +135,7 @@ export const allegroAdapterManifest: AdapterMetadata = {
   ],
   // The event journal has no date lookup, so a start date is not offered (#4228).
   orderSyncStartModes: ['now', 'all'],
+  carrierChoice: true,
   // Window reads use the checkout-forms list, not the journal (#4228).
   orderWindowImport: true,
   displayName: 'Allegro Public API v1',

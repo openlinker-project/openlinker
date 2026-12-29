@@ -344,6 +344,9 @@
     "setupCard": {
       "badge": "Fiskalizacja",
       "description": "Wystawiaj polskie fiskalne e-paragony na własnej drukarce, faktury albo oba dokumenty."
+    },
+    "tile": {
+      "docs": "Paragony z Twojej drukarki fiskalnej. Faktury możesz włączyć osobno."
     }
   },
   "taxFallback": {

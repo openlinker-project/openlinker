@@ -4,6 +4,9 @@
     "setupCard": {
       "badge": "Sfera bridge",
       "description": "Issue invoices in Subiekt nexo through the OpenLinker Sfera bridge running on your Windows machine."
+    },
+    "tile": {
+      "docs": "Invoices and receipts are made in Subiekt nexo. We do not fetch products or stock from it."
     }
   },
   "subiektCapabilityDescriptors": {

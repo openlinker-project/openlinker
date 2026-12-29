@@ -25,6 +25,9 @@ export interface OAuthReauthReturn {
 /** The history-state shape the callback page navigates with. */
 export interface OAuthReauthReturnState {
   oauthReauth: OAuthReauthReturn;
+  /** Which connection it was about, for a page that shows several. */
+  connectionId?: string;
+  platformType?: string;
 }
 
 interface PendingReauth {
@@ -32,6 +35,8 @@ interface PendingReauth {
   platformType: string;
   /** The OAuth `state` of this login; only the callback carrying it is this re-authentication. */
   state: string;
+  /** The page to go back to, when it is not the connection's own. */
+  returnTo?: string;
 }
 
 /** Called right before the browser leaves for the provider login. */
@@ -61,6 +66,18 @@ export function peekOAuthReauth(platformType: string, state: string | null): str
       typeof parsed.connectionId === 'string'
       ? parsed.connectionId
       : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the login asked to go back to; only the application's own connections page is accepted. */
+export function peekOAuthReauthPage(): string | null {
+  try {
+    const { returnTo } = JSON.parse(
+      sessionStorage.getItem(STORAGE_KEY) ?? '{}'
+    ) as Partial<PendingReauth>;
+    return typeof returnTo === 'string' && /^\/connections(\?|$)/.test(returnTo) ? returnTo : null;
   } catch {
     return null;
   }

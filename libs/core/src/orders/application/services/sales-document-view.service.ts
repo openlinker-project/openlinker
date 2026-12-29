@@ -33,6 +33,8 @@
  * @implements {ISalesDocumentViewService}
  * @see docs/architecture/adrs/065-sales-document-read-surface.md
  */
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
@@ -140,6 +142,8 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     private readonly salesDocumentRules: ISalesDocumentRulesService,
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
     private readonly refunds: IOrderRefundService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   async getForOrders(orderIds: readonly string[]): Promise<Map<string, SalesDocumentView>> {
@@ -482,14 +486,35 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     records: readonly OrderRecord[],
     now?: Date,
   ): Promise<Map<string, SalesDocumentRoutingTrace>> {
-    const entries = new Map<string, SalesDocumentOrderFacts>();
+    const entries = new Map<string, { sourceConnectionId: string; facts: SalesDocumentOrderFacts }>();
     for (const record of records) {
       const facts = toOrderFacts(record);
-      if (facts !== null) entries.set(record.internalOrderId, facts);
+      if (facts === null) continue;
+      entries.set(record.internalOrderId, { sourceConnectionId: record.sourceConnectionId, facts });
     }
     const orderIds = [...entries.keys()];
-    const traces = await this.salesDocumentRules.traceRoutingBatch([...entries.values()], now);
-    return new Map(orderIds.map((orderId, index) => [orderId, traces[index]]));
+    const traces = await this.salesDocumentRules.traceRoutingBatch(
+      await withChosenIssuers(this.firmScope, [...entries.values()]),
+      now,
+    );
+    const decisions = await this.withinFirms(
+      traces.map((trace, index) => ({
+        sourceConnectionId: entries.get(orderIds[index])?.sourceConnectionId ?? '',
+        decision: trace.decision,
+      })),
+    );
+    return new Map(
+      traces.map((trace, index) => [orderIds[index], { ...trace, decision: decisions[index] }]),
+    );
+  }
+
+  private withinFirms(
+    entries: Parameters<typeof keepDecisionsWithinFirms>[1],
+  ): Promise<SalesDocumentDecision[]> {
+    return keepDecisionsWithinFirms(
+      { firmScope: this.firmScope, connections: this.connections },
+      entries,
+    );
   }
 
   async getForOrder(orderId: string): Promise<SalesDocumentView | null> {
@@ -541,21 +566,39 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
       return kinds;
     }
 
-    const withFacts: { orderId: string; facts: SalesDocumentOrderFacts }[] = [];
+    const withFacts: {
+      orderId: string;
+      sourceConnectionId: string;
+      facts: SalesDocumentOrderFacts;
+    }[] = [];
     const withoutFacts: string[] = [];
     for (const record of recordsWithoutDocument) {
       const facts = toOrderFacts(record);
       if (facts === null) {
         withoutFacts.push(record.internalOrderId);
       } else {
-        withFacts.push({ orderId: record.internalOrderId, facts });
+        withFacts.push({
+          orderId: record.internalOrderId,
+          sourceConnectionId: record.sourceConnectionId,
+          facts,
+        });
       }
     }
 
-    const [candidates, ruleDecisions] = await Promise.all([
+    const [candidates, rawDecisions] = await Promise.all([
       this.loadRoutingCandidates(),
-      this.salesDocumentRules.resolveRoutingBatch(withFacts.map((entry) => entry.facts)),
+      withChosenIssuers(this.firmScope, withFacts).then((facts) =>
+        this.salesDocumentRules.resolveRoutingBatch(facts),
+      ),
     ]);
+
+    // A batch shorter than its input means "the engine was not asked".
+    const ruleDecisions = await this.withinFirms(
+      rawDecisions.map((decision, index) => ({
+        sourceConnectionId: withFacts[index].sourceConnectionId,
+        decision,
+      })),
+    );
 
     withFacts.forEach((entry, index) => {
       kinds.set(

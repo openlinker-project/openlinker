@@ -6,7 +6,7 @@
  *
  * @module apps/api/src/integrations/http/dto
  */
-import { IsString, IsOptional, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsUUID } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ConnectionStatusValues } from '@openlinker/core/identifier-mapping';
 
@@ -27,5 +27,12 @@ export class ConnectionFiltersDto {
   @IsEnum(ConnectionStatusValues)
   @IsOptional()
   status?: 'active' | 'disabled' | 'error';
+
+  @ApiPropertyOptional({
+    description: 'Connections owned by this firm. A carrier shared with it is not included.',
+  })
+  @IsUUID()
+  @IsOptional()
+  firmId?: string;
 }
 
