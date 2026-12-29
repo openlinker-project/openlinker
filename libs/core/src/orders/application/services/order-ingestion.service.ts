@@ -61,6 +61,8 @@ import {
   CUSTOMER_IDENTITY_RESOLVER_SERVICE_TOKEN,
   IOrderCustomerProjectionUpdaterService,
   ORDER_CUSTOMER_PROJECTION_UPDATER_SERVICE_TOKEN,
+  BUYER_BLOCKLIST_SERVICE_TOKEN,
+  IBuyerBlocklistService,
 } from '@openlinker/core/customers';
 import {
   IOrderSyncService,
@@ -83,6 +85,7 @@ import {
   UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
   ORDER_CHANGE_SERVICE_TOKEN,
+  ORDER_HOLD_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
   ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
   PAYMENT_WRITEBACK_SERVICE_TOKEN,
@@ -92,6 +95,8 @@ import { IOrderGiftService } from './order-gift.service.interface';
 import { IPaymentWritebackService } from '../interfaces/payment-writeback.service.interface';
 import { IOrderCancellationEffectsService } from '../interfaces/order-cancellation-effects.service.interface';
 import { IOrderSourceAmendmentEffectsService } from '../interfaces/order-source-amendment-effects.service.interface';
+import { IOrderHoldService } from '../interfaces/order-hold.service.interface';
+import { OrderAlreadyOnHoldError } from '../../domain/exceptions/order-already-on-hold.error';
 import { IOrderChangeService } from './order-change.service.interface';
 import type { OrderChange } from '../../domain/entities/order-change.entity';
 import { IOrderRecordService } from '../interfaces/order-record.service.interface';
@@ -156,7 +161,7 @@ import { orderStockRestoreDedupeKey } from '../../domain/types/order-cancel.type
 import { isRoutingAwaitingPayment } from '../../domain/types/payment-status.types';
 import { cancelRequestTargetRef } from '../../domain/types/order-change.types';
 import { compareOrderCursors } from '../../domain/types/order-cursor.types';
-import { withheldOnHoldError } from '../../domain/types/order-hold.types';
+import { BUYER_BLOCKLIST_HOLD_SERVICE, withheldOnHoldError } from '../../domain/types/order-hold.types';
 import {
   isOrderFromOwnShop,
   isOrderMirroredBeforeRouting,
@@ -364,7 +369,13 @@ export class OrderIngestionService implements IOrderIngestionService {
     // #4461: operator decisions to process a line without a product. Same
     // module, no cycle. Appended last.
     @Inject(UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN)
-    private readonly lineAcceptances: UnmatchedLineAcceptanceRepositoryPort
+    private readonly lineAcceptances: UnmatchedLineAcceptanceRepositoryPort,
+    // #3597: an order from a blocklisted buyer is held here, before it leaves
+    // OpenLinker. Leaf-module edge (`OrderHoldsModule`), no cycle.
+    @Inject(ORDER_HOLD_SERVICE_TOKEN)
+    private readonly orderHolds: IOrderHoldService,
+    @Inject(BUYER_BLOCKLIST_SERVICE_TOKEN)
+    private readonly buyerBlocklist: IBuyerBlocklistService
   ) {}
 
   /**
@@ -1188,6 +1199,13 @@ export class OrderIngestionService implements IOrderIngestionService {
       incoming.externalUrl ?? null,
       lineCostCandidates
     );
+    // #3597: before anything else acts on the order - an automation, routing, the
+    // destination mirror, a document - so each of them already sees the hold.
+    // A failure PROPAGATES and the job retries: an unchecked order must not pass.
+    if (!cancelledFromEarlySignal) {
+      await this.holdIfBuyerBlocklisted(channelOrder, incoming, connectionId, existing);
+    }
+
     // #3542: everything BELOW works from the live Order, not the snapshot -
     // reservations, routing, the destination mirror, auto-issue. It must see the
     // order as the operator edited it, or every poll would re-reserve the
@@ -1741,6 +1759,9 @@ export class OrderIngestionService implements IOrderIngestionService {
       return { status: 'refused', reason: 'order-shipped' };
     }
     if (record.recordStatus !== 'ready') return { status: 'refused', reason: 'order-not-ready' };
+    if ((await this.orderHolds.getOpenHold(internalOrderId))?.reason === 'fraud-review') {
+      return { status: 'refused', reason: 'order-in-fraud-review' };
+    }
 
     // Routing never needs the buyer, and a PII-redacted snapshot must still route.
     const order = orderFromReadySnapshot(record, { requireBuyer: false });
@@ -1969,6 +1990,65 @@ export class OrderIngestionService implements IOrderIngestionService {
   }
 
   /**
+   * Hold an order whose buyer is on the blocklist (#3597). The hold is what keeps
+   * it out of the shop, the packing queue and the documents until a person decides.
+   */
+  private async holdIfBuyerBlocklisted(
+    order: Order,
+    incoming: IncomingOrder,
+    connectionId: string,
+    existing: OrderRecord | null | undefined
+  ): Promise<void> {
+    // Checked once, on the ingestion that first makes this a working order. The
+    // expansion is frozen right after this step, so an unfrozen order is one
+    // whose earlier attempt never got past here and must be checked again.
+    if (existing != null && existing.lineExpansion != null) return;
+    if (order.status !== 'pending' && order.status !== 'processing') return;
+
+    const { shippingAddress, billingAddress } = incoming;
+    const hits = await this.buyerBlocklist.match({
+      connectionId,
+      email: incoming.customerEmail,
+      phones: [shippingAddress?.phone, billingAddress?.phone],
+      taxIds: [billingAddress?.taxId, shippingAddress?.taxId],
+      deliveryAddress:
+        shippingAddress && !incoming.pickupPoint
+          ? {
+              address1: shippingAddress.address1,
+              address2: shippingAddress.address2,
+              city: shippingAddress.city,
+              postcode: shippingAddress.postalCode,
+              countryIso2: shippingAddress.country,
+            }
+          : null,
+      internalCustomerId: order.customerId,
+      // An entry never reaches back to an order OpenLinker already had.
+      ...(existing ? { entriesAddedBefore: existing.createdAt } : {}),
+    });
+    if (hits.length === 0) return;
+
+    // A retried attempt may already have placed the hold, and a person may have
+    // released it since: their decision stands.
+    const earlier = existing ? await this.orderHolds.listHolds(order.id) : [];
+    if (earlier.some((hold) => hold.placedByService === BUYER_BLOCKLIST_HOLD_SERVICE)) return;
+
+    try {
+      await this.orderHolds.place({
+        internalOrderId: order.id,
+        reason: 'fraud-review',
+        placedBy: { kind: 'service', service: BUYER_BLOCKLIST_HOLD_SERVICE },
+        blocklistHits: hits,
+      });
+      this.logger.log(
+        `Order ${order.id} held for a fraud review: matched ${hits.map((hit) => hit.type).join(', ')}`
+      );
+    } catch (error) {
+      if (!(error instanceof OrderAlreadyOnHoldError)) throw error;
+      this.logger.warn(`Order ${order.id} matched the buyer blocklist but is already on hold`);
+    }
+  }
+
+  /**
    * Freeze the order's bundle expansion and return its physical line list
    * (#3607, ADR-083 decisions 1-2). Written once: a re-poll or a later edit of
    * a definition reads back what was stored: an already frozen order performs
@@ -2065,6 +2145,18 @@ export class OrderIngestionService implements IOrderIngestionService {
         }
       }
       const { holder, router } = target;
+
+      // #3597: routing hands the order to whoever ships it. An order waiting for
+      // a fraud review stays here; releasing the hold re-runs this ingestion.
+      if ((await this.orderHolds.getOpenHold(order.id))?.reason === 'fraud-review') {
+        this.logger.log(`Order ${order.id} is held for a fraud review; not routing it`);
+        return {
+          held: true,
+          block: null,
+          skip: ROUTING_NOT_SKIPPED,
+          lineAttention: LINE_ATTENTION_UNTOUCHED,
+        };
+      }
 
       const projection = this.projectOrderForRouting(order, shippingAddressHash, physicalItems);
       if (projection === null) {

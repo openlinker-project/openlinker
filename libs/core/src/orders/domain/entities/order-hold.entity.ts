@@ -22,6 +22,7 @@
  *
  * @module libs/core/src/orders/domain/entities
  */
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 
 export class OrderHold {
@@ -54,7 +55,13 @@ export class OrderHold {
     public readonly releasedByUserId: string | null,
     public readonly releaseNote: string | null,
     public readonly createdAt: Date,
-    public readonly updatedAt: Date
+    public readonly updatedAt: Date,
+    /**
+     * The blocklist entries that caused this hold (#3597), stored in the same
+     * insert, so a hold can never exist without the reason for it. Empty for
+     * every other hold.
+     */
+    public readonly blocklistHits: readonly BuyerBlocklistHit[] = []
   ) {}
 
   /**

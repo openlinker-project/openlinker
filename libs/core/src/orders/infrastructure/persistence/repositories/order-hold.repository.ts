@@ -45,6 +45,7 @@ import type {
   PlaceOrderHoldInput,
   ReleaseOrderHoldInput,
 } from '../../../domain/types/order-hold.types';
+import { readBuyerBlocklistHits } from '@openlinker/core/customers';
 import { OrderHoldOrmEntity } from '../entities/order-hold.orm-entity';
 
 /** PostgreSQL `unique_violation`. Matched by code, never by message. */
@@ -70,6 +71,7 @@ export class OrderHoldRepository implements OrderHoldRepositoryPort {
     entity.releasedAt = null;
     entity.releasedByUserId = null;
     entity.releaseNote = null;
+    entity.blocklistHits = input.blocklistHits?.length ? [...input.blocklistHits] : null;
 
     try {
       return this.toDomain(await this.repository.save(entity));
@@ -232,7 +234,8 @@ export class OrderHoldRepository implements OrderHoldRepositoryPort {
       entity.releasedByUserId,
       entity.releaseNote,
       entity.createdAt,
-      entity.updatedAt
+      entity.updatedAt,
+      readBuyerBlocklistHits(entity.blocklistHits)
     );
   }
 }

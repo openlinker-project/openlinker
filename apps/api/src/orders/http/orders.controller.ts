@@ -38,6 +38,7 @@
  * See `docs/plans/implementation-plan-bench-packer-role-idle-lock-handover.md`
  * § 2.3 and § 2.4.
  */
+import { BUYER_BLOCKLIST_SERVICE_TOKEN, IBuyerBlocklistService } from '@openlinker/core/customers';
 import {
   Controller,
   Get,
@@ -564,7 +565,10 @@ export class OrdersController {
     private readonly paymentWriteback: IPaymentWritebackService,
     // #4130 - the refund-derived order state, read from the refund records.
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
-    private readonly orderRefunds: IOrderRefundService
+    private readonly orderRefunds: IOrderRefundService,
+    // #3597 - what a held order's blocklist hits matched, detail read only.
+    @Inject(BUYER_BLOCKLIST_SERVICE_TOKEN)
+    private readonly buyerBlocklist: IBuyerBlocklistService
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -1066,7 +1070,8 @@ export class OrdersController {
       dto.multipackHold = multipackHolds[0];
     }
     const holds = await this.holdService.listHolds(order.internalOrderId);
-    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold));
+    const blocklistValues = await this.loadBlocklistValues(order, holds);
+    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold, blocklistValues));
     dto.activeHold = dto.holdHistory.find((hold) => hold.releasedAt === null) ?? null;
     // Same projection the list carries (#2517) - one shape, so the panel never
     // interprets a field differently from the row it was opened from. This read
@@ -2081,7 +2086,21 @@ export class OrdersController {
     return value instanceof Date ? value.toISOString() : value;
   }
 
-  private toHoldDto(hold: OrderHold): OrderHoldDto {
+  /** The readable value of each blocklist hit whose entry is still listed (#3597). */
+  private async loadBlocklistValues(
+    order: OrderRecord,
+    holds: readonly OrderHold[]
+  ): Promise<ReadonlyMap<string, string | null>> {
+    const entryIds = holds.flatMap((hold) => hold.blocklistHits.map((hit) => hit.entryId));
+    if (entryIds.length === 0 || order.isBuyerDataGone) return new Map();
+    const entries = await this.buyerBlocklist.findByIds(entryIds);
+    return new Map(entries.map((entry) => [entry.id, entry.value]));
+  }
+
+  private toHoldDto(
+    hold: OrderHold,
+    blocklistValues: ReadonlyMap<string, string | null> = new Map()
+  ): OrderHoldDto {
     return {
       id: hold.id,
       internalOrderId: hold.internalOrderId,
@@ -2096,6 +2115,10 @@ export class OrdersController {
       releasedAt: hold.releasedAt ? this.toIsoOrPassThrough(hold.releasedAt) : null,
       releasedByUserId: hold.releasedByUserId,
       releaseNote: hold.releaseNote,
+      blocklistHits: hold.blocklistHits.map((hit) => ({
+        ...hit,
+        value: blocklistValues.get(hit.entryId) ?? null,
+      })),
       createdAt: this.toIsoOrPassThrough(hold.createdAt),
       updatedAt: this.toIsoOrPassThrough(hold.updatedAt),
     };

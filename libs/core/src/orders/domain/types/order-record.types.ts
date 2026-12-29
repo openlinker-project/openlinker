@@ -243,6 +243,11 @@ export interface OrderHealthSummary {
    * Connections with no orders in scope are absent, never `0`.
    */
   bySource: Record<string, number>;
+  /**
+   * #3597 - orders with an open hold, per `HoldReason`. The `hold` list filter's
+   * predicate. A reason holding no order is absent, never `0`.
+   */
+  byHoldReason: Record<string, number>;
   /** #4025 - the three "Needs a look" group totals. */
   attention: OrderAttentionSummary;
 }

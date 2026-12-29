@@ -217,6 +217,15 @@ export class OrderHealthSummaryResponseDto {
   bySource!: Record<string, number>;
 
   @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    description:
+      'Orders with an open hold, per hold reason (#3597), e.g. `fraud-review`. ' +
+      'A reason holding no order is absent, never 0.',
+  })
+  byHoldReason!: Record<string, number>;
+
+  @ApiProperty({
     type: OrderAttentionSummaryResponseDto,
     description: 'The three "Needs a look" group totals (#4025)',
   })

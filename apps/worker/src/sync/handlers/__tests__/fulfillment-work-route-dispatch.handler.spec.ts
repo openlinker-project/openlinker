@@ -45,7 +45,8 @@ describe('FulfillmentWorkRouteHandler — dispatching routed work (#2955)', () =
       {} as IOrderRecordService,
       {} as SyncLockPort,
       routerResolver,
-      jobEnqueue as unknown as JobEnqueuePort
+      jobEnqueue as unknown as JobEnqueuePort,
+      { getOpenHold: jest.fn().mockResolvedValue(null) } as never
     );
   });
 

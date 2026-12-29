@@ -178,6 +178,16 @@ export function resolveSalesDocumentBlockCopy(
     };
   }
 
+  if (reason === 'fraud-review-hold') {
+    return {
+      tone: 'info',
+      title: c.blockFraudReviewTitle,
+      body: c.blockFraudReviewBody,
+      detail,
+      offerSetPrimary: false,
+    };
+  }
+
   if (reason === 'missing-required-tax-id') {
     return {
       tone: 'error',

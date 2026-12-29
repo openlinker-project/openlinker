@@ -3,6 +3,7 @@
  *
  * @module apps/api/src/orders/http
  */
+import { BUYER_BLOCKLIST_SERVICE_TOKEN } from '@openlinker/core/customers';
 import type { TestingModule } from '@nestjs/testing';
 import {
   RefundCeilingExceededException,
@@ -367,6 +368,10 @@ describe('OrdersController', () => {
         {
           provide: FULFILLMENT_ROUTING_SERVICE_TOKEN,
           useValue: mockFulfillmentRouting,
+        },
+        {
+          provide: BUYER_BLOCKLIST_SERVICE_TOKEN,
+          useValue: { findByIds: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: ORDER_HOLD_SERVICE_TOKEN,
@@ -1219,6 +1224,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 0,
         bySource: {},
+        byHoldReason: {},
         attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
@@ -1256,6 +1262,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 0,
         bySource: {},
+        byHoldReason: {},
         attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
@@ -1293,6 +1300,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 0,
         bySource: {},
+        byHoldReason: {},
         attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
@@ -1329,6 +1337,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 0,
         bySource: {},
+        byHoldReason: {},
         attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       } as never);
 
@@ -1367,6 +1376,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 3,
         bySource: { 'conn-001': 4 },
+        byHoldReason: { 'fraud-review': 2 },
         attention: { lateToShip: 3, stuck: 0, toHandle: 2 },
       });
 
@@ -1408,6 +1418,7 @@ describe('OrdersController', () => {
         giftShopRejected: 0,
         dueWithin24h: 0,
         bySource: {},
+        byHoldReason: {},
         attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 

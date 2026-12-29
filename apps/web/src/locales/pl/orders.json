@@ -246,6 +246,7 @@
         "not-sent": "Nie wysłano: żądanie przerwało się przed tym zamówieniem. Spróbuj ponownie.",
         "notFound": "Nie znaleziono zamówienia",
         "order-cancelled": "Anulowane",
+        "order-in-fraud-review": "Wstrzymane do weryfikacji nadużyć",
         "order-not-ready": "Czeka na powiązanie produktów",
         "order-shipped": "Już wysłane",
         "own-shop-order": "Pakujesz je w panelu sklepu",

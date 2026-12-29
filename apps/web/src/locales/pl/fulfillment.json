@@ -203,6 +203,7 @@
       "refused": {
         "no-router": "Pakowanie w OpenLinkerze nie jest teraz włączone.",
         "order-cancelled": "Zamówienie jest anulowane. Nie ma czego pakować.",
+        "order-in-fraud-review": "Zamówienie jest wstrzymane do weryfikacji nadużyć. Najpierw zdejmij wstrzymanie.",
         "order-not-ready": "Zamówienie czeka na powiązanie produktów. Przekażesz je, gdy wszystkie pozycje będą powiązane.",
         "order-shipped": "Zamówienie jest już wysłane. Nie ma czego pakować.",
         "routing-unknown": "Nie udało się odczytać reguł wysyłki. Spróbuj jeszcze raz."

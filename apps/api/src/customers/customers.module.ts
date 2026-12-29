@@ -1,17 +1,19 @@
 /**
  * Customers API Module
  *
- * NestJS module for customer projection read API endpoints. Imports core
- * customers module and registers the customers controller.
+ * NestJS module for the customer projection read API and the buyer blocklist.
  *
  * @module apps/api/src/customers
  */
 import { Module } from '@nestjs/common';
 import { CustomersModule as CoreCustomersModule } from '@openlinker/core/customers';
+import { OrdersModule as CoreOrdersModule } from '@openlinker/core/orders';
+import { BuyerBlocklistController } from './http/buyer-blocklist.controller';
 import { CustomersController } from './http/customers.controller';
 
 @Module({
-  imports: [CoreCustomersModule],
-  controllers: [CustomersController],
+  // CoreOrdersModule: a blocklisted buyer account is looked up by order number (#3597).
+  imports: [CoreCustomersModule, CoreOrdersModule],
+  controllers: [CustomersController, BuyerBlocklistController],
 })
 export class CustomersApiModule {}

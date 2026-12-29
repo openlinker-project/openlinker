@@ -108,6 +108,7 @@ export class OrderHoldService implements IOrderHoldService {
       note: normalizeNote(request.note),
       placedBy: request.placedBy,
       placedAt: new Date(),
+      ...(request.blocklistHits ? { blocklistHits: request.blocklistHits } : {}),
     });
 
     await this.projectActiveHoldReason(hold.internalOrderId, hold.reason);

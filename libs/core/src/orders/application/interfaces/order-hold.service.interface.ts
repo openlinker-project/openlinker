@@ -26,6 +26,7 @@
  * @module libs/core/src/orders/application/interfaces
  * @see {@link OrderHoldService} for the implementation
  */
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { HoldReason, OmsLifecycleFact } from '@openlinker/core/order-lifecycle';
 import type { OrderHold } from '../../domain/entities/order-hold.entity';
 import type { OrderHoldPlacedBy, OrderHoldReleasedBy } from '../../domain/types/order-hold.types';
@@ -36,6 +37,8 @@ export interface PlaceHoldRequest {
   /** Operator free text. Never buyer data. Empty is normalised to `null`. */
   note?: string | null;
   placedBy: OrderHoldPlacedBy;
+  /** The blocklist entries that caused this hold (#3597). */
+  blocklistHits?: readonly BuyerBlocklistHit[];
 }
 
 export interface ReleaseHoldRequest {
