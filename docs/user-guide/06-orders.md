@@ -1,6 +1,6 @@
 # Orders
 
-OpenLinker ingests orders from every connected marketplace and shop automatically. Each incoming order is mapped to an internal representation, the buyer is provisioned as a customer in the destination shop (PrestaShop / WooCommerce), and the order is created in that shop. This section covers the Orders list and detail pages.
+OpenLinker ingests orders from every connected marketplace and shop automatically. Each incoming order is mapped to an internal representation, the buyer is provisioned as a customer in the destination shop (PrestaShop / WooCommerce), and the order is created in that shop. If you pack in OpenLinker, this works differently: see [Orders packed in OpenLinker](#orders-packed-in-openlinker). This section covers the Orders list and detail pages.
 
 ---
 
@@ -59,6 +59,31 @@ Good to know:
 | Allegro | A period import pages by offset and Allegro documents no maximum, so a very large import may stop at an API ceiling. Narrow the range and retry. |
 
 - If a choice cannot be applied, OpenLinker says so and keeps your choice, so you can pick another one. It never silently imports everything instead.
+
+---
+
+## Orders packed in OpenLinker
+
+This applies when the [OpenLinker OMS](./02-connecting-a-platform.md#openlinker-oms-packing-in-openlinker) is on. An order that goes to the pack bench stays in OpenLinker:
+
+- **It is not created in your shop.** It does not show up in the shop's order list or in its sales reports. The Orders list shows **In OpenLinker** for it instead of a destination shop.
+- **Your shop's stock still goes down.** OpenLinker asks the shop or system each product comes from to lower its stock by the quantity sold. If the order is cancelled, that stock is added back.
+
+Some orders wait in **Orders** before they can be packed. OpenLinker sends them to packing by itself once the reason is gone:
+
+| Shown on the order | Why it waits |
+|---|---|
+| **Out of stock** | A product in the order is out of stock |
+| **Waiting: payment** | The buyer has not paid yet |
+| **Waiting: address** | The order has no shipping address |
+| **Waiting: routing** | Choosing the warehouse failed; it is retried automatically |
+
+These orders do not go to the pack bench and are handled as if the OMS were off:
+
+- orders from a shop you marked **I pack in the shop's panel** (see [Pack bench](./10-pack-bench.md#before-you-start))
+- orders the marketplace ships itself, for example Allegro One Fulfillment
+- orders whose delivery method you set to be shipped by another system
+- orders your shop already had before you turned the OMS on
 
 ---
 
