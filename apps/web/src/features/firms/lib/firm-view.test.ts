@@ -65,6 +65,7 @@ const served = way({ shop: by('shop'), locker: by('box'), courier: by('box'), in
 const firm = (over: Partial<FirmView> = {}): FirmView => ({
   id: 'f',
   name: 'Firma',
+  color: '#3a6fd0',
   draft: false,
   skipped: [],
   plan: EMPTY_PLAN,
@@ -165,6 +166,7 @@ describe('firm view', () => {
     const view = toFirmView({
       id: 'f',
       name: null,
+      color: '#3a6fd0',
       isDefault: true,
       skippedSteps: [],
       setupPlan: null,

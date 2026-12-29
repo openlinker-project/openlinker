@@ -32,6 +32,8 @@ export interface Firm {
   id: string;
   /** `null`: the firm that got the connections made before firms existed. */
   name: string | null;
+  /** `#rrggbb`. */
+  color: string;
   isDefault: boolean;
   skippedSteps: SetupStep[];
   setupPlan: SetupPlan | null;
@@ -91,6 +93,7 @@ export interface FirmsOverview {
 }
 
 export interface FirmPatch {
+  color?: string;
   name?: string;
   skippedSteps?: SetupStep[];
   setupPlan?: SetupPlan | null;

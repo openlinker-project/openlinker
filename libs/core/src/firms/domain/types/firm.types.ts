@@ -36,6 +36,28 @@ export interface SetupPlan {
   readonly marketplaceLabels: boolean;
 }
 
+/** Given to firms in this order, until every one is taken. Neighbours are easy to tell apart. */
+export const FIRM_COLORS = [
+  '#3a6fd0',
+  '#c98a1b',
+  '#7a5cc7',
+  '#3f8f5b',
+  '#c2416b',
+  '#87644a',
+  '#1f8a8c',
+  '#b45fb0',
+  '#7f8a2c',
+  '#2f93c8',
+  '#b8573b',
+  '#5f6b7c',
+] as const;
+
+export const FIRM_COLOR = /^#[0-9a-f]{6}$/;
+
+/** The first colour nobody has; the firms after the last one start again. */
+export const nextFirmColor = (taken: readonly string[]): string =>
+  FIRM_COLORS.find((color) => !taken.includes(color)) ?? FIRM_COLORS[taken.length % FIRM_COLORS.length];
+
 export interface FirmCreateInput {
   readonly name: string;
   readonly skippedSteps?: readonly SetupStep[];
@@ -44,6 +66,8 @@ export interface FirmCreateInput {
 
 export interface FirmUpdateInput {
   readonly name?: string;
+  /** `#rrggbb`, lower case. */
+  readonly color?: string;
   readonly skippedSteps?: readonly SetupStep[];
   readonly setupPlan?: SetupPlan | null;
 }

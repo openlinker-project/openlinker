@@ -15,6 +15,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { FIRM_COLORS } from '../../../domain/types/firm.types';
 
 @Entity('firms')
 @Index('UQ_firms_name_key', ['nameKey'], { unique: true })
@@ -28,6 +29,9 @@ export class FirmOrmEntity {
 
   @Column({ type: 'text', nullable: true })
   nameKey!: string | null;
+
+  @Column({ type: 'text', default: FIRM_COLORS[0] })
+  color!: string;
 
   @Column({ type: 'boolean', default: false })
   isDefault!: boolean;

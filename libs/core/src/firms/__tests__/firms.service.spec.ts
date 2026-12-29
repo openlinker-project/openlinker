@@ -11,7 +11,7 @@ import {
 import type { FirmRepositoryPort } from '../domain/ports/firm-repository.port';
 
 const at = new Date(0);
-const firm = (id: string): Firm => new Firm(id, id, false, [], null, at, at);
+const firm = (id: string): Firm => new Firm(id, id, '#3a6fd0', false, [], null, at, at);
 const connection = (
   id: string,
   firmId: string | null,

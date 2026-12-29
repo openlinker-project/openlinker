@@ -7,8 +7,8 @@
  * @module apps/api/src/firms/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsIn, IsOptional, IsString, ValidateIf } from 'class-validator';
-import { SetupStepValues, type Firm, type SetupPlan, type SetupStep } from '@openlinker/core/firms';
+import { IsArray, IsIn, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
+import { FIRM_COLOR, SetupStepValues, type Firm, type SetupPlan, type SetupStep } from '@openlinker/core/firms';
 
 class FirmSettingsDto {
   @ApiPropertyOptional({
@@ -43,6 +43,11 @@ export class UpdateFirmDto extends FirmSettingsDto {
   @ValidateIf((dto: UpdateFirmDto) => dto.name !== undefined)
   @IsString()
   name?: string;
+
+  @ApiPropertyOptional({ description: 'Colour of the firm, `#rrggbb` in lower case', example: '#3a6fd0' })
+  @IsOptional()
+  @Matches(FIRM_COLOR)
+  color?: string;
 }
 
 export class FirmResponseDto {
@@ -55,6 +60,9 @@ export class FirmResponseDto {
     description: '`null` = the firm was never named; shown as "Moja firma" / "My company"',
   })
   name!: string | null;
+
+  @ApiProperty({ description: 'Colour of the firm, `#rrggbb`', example: '#3a6fd0' })
+  color!: string;
 
   @ApiProperty({ description: 'Holds the connections that existed before firms did' })
   isDefault!: boolean;
@@ -69,6 +77,7 @@ export class FirmResponseDto {
     return {
       id: firm.id,
       name: firm.name,
+      color: firm.color,
       isDefault: firm.isDefault,
       skippedSteps: firm.skippedSteps,
       setupPlan: firm.setupPlan,

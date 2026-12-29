@@ -67,6 +67,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
+import { FirmTagsProvider } from '../features/firms/components/firm-tags-provider';
 import { useFirmName } from '../features/firms/hooks/use-firm-name';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
@@ -1148,7 +1149,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}
           <main key={location.pathname} className="shell-content">
-            {children}
+            <FirmTagsProvider>{children}</FirmTagsProvider>
           </main>
         </div>
       </div>

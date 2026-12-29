@@ -174,6 +174,17 @@ describe('Firms (#4670)', () => {
       await send('patch', `firms/${a.id}`, { name: 'D' }).expect(404);
     });
 
+    it('should give every firm its own colour and change it only to a colour', async () => {
+      const make = async (name: string): Promise<{ id: string; color: string }> =>
+        (await send('post', 'firms', { name }).expect(201)).body as { id: string; color: string };
+      const [a, b] = [await make('A'), await make('B')];
+      expect(a.color).toMatch(/^#[0-9a-f]{6}$/);
+      expect(b.color).not.toBe(a.color);
+      const painted = await send('patch', `firms/${b.id}`, { color: '#ffe900' }).expect(200);
+      expect(painted.body).toMatchObject({ name: 'B', color: '#ffe900' });
+      await send('patch', `firms/${b.id}`, { color: 'red;}' }).expect(400);
+    });
+
     it('should refuse a plan that carries anything but the plan', async () => {
       const refused = await send('post', 'firms', {
         name: 'A',

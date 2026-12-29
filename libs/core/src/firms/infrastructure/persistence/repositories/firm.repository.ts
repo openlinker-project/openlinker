@@ -21,7 +21,7 @@ import type {
   FirmUpdateInput,
   SetupPlan,
 } from '../../../domain/types/firm.types';
-import { firmNameKey, isSetupStep, parseSetupPlan } from '../../../domain/types/firm.types';
+import { firmNameKey, isSetupStep, nextFirmColor, parseSetupPlan } from '../../../domain/types/firm.types';
 import { ConnectionFirmShareOrmEntity } from '../entities/connection-firm-share.orm-entity';
 import { FirmOrmEntity } from '../entities/firm.orm-entity';
 
@@ -62,9 +62,11 @@ export class FirmRepository implements FirmRepositoryPort {
   }
 
   async insert(input: FirmCreateInput): Promise<Firm> {
+    const taken = await this.firms.find({ select: { color: true } });
     const row = this.firms.create({
       name: input.name,
       nameKey: firmNameKey(input.name),
+      color: nextFirmColor(taken.map(({ color }) => color)),
       isDefault: false,
       skippedSteps: input.skippedSteps ?? [],
       setupPlan: input.setupPlan ?? null,
@@ -90,6 +92,7 @@ export class FirmRepository implements FirmRepositoryPort {
       row.name = input.name;
       row.nameKey = firmNameKey(input.name);
     }
+    if (input.color !== undefined) row.color = input.color;
     if (input.skippedSteps !== undefined) row.skippedSteps = input.skippedSteps;
     if (input.setupPlan !== undefined) row.setupPlan = input.setupPlan;
     return this.save(row, input.name ?? '');
@@ -143,6 +146,7 @@ export class FirmRepository implements FirmRepositoryPort {
     return new Firm(
       row.id,
       row.name,
+      row.color,
       row.isDefault,
       Array.isArray(row.skippedSteps) ? row.skippedSteps.filter(isSetupStep) : [],
       this.readPlan(row),

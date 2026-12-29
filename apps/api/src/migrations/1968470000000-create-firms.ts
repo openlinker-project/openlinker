@@ -19,6 +19,7 @@ export class CreateFirms1968470000000 implements MigrationInterface {
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
         "name" text,
         "nameKey" text,
+        "color" text NOT NULL DEFAULT '#3a6fd0',
         "isDefault" boolean NOT NULL DEFAULT false,
         "skippedSteps" jsonb NOT NULL DEFAULT '[]',
         "setupPlan" jsonb,

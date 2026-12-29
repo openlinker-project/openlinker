@@ -12,6 +12,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import { troublesOf } from '../lib/firm-view';
 import { AccountPanel } from './account-panel';
+import { FirmColor } from './firm-color';
 import { useFirmsPage, type FirmsView } from './firms-page-context';
 import { cx, reducedMotion, show } from './bits';
 import { Guide, stepOf } from './guide';
@@ -30,7 +31,12 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
   return (
     <div className="f-body">
       <div className="c-row f-tools">
-        {page.canWrite && !page.firm.draft && <RenameFirm key={page.firm.id} />}
+        {page.canWrite && !page.firm.draft && (
+          <>
+            <FirmColor key={`${page.firm.id}-color`} />
+            <RenameFirm key={page.firm.id} />
+          </>
+        )}
         <SegmentedControl
           aria-label={copy.page.view}
           value={page.view}

@@ -1,5 +1,12 @@
 import { InvalidSetupPlanError } from '../domain/exceptions/firm.exceptions';
-import { firmNameKey, parseSetupPlan, SETUP_PLAN_MAX_ITEMS } from '../domain/types/firm.types';
+import {
+  FIRM_COLOR,
+  FIRM_COLORS,
+  firmNameKey,
+  nextFirmColor,
+  parseSetupPlan,
+  SETUP_PLAN_MAX_ITEMS,
+} from '../domain/types/firm.types';
 
 const item = { id: 'a', platformType: 'allegro', roles: ['sales'] };
 const plan = { guide: true, step: 'products', items: [item], marketplaceLabels: false };
@@ -31,4 +38,14 @@ describe('parseSetupPlan', () => {
 
 it('should compare firm names without case and extra spaces', () => {
   expect(firmNameKey('  Sklep   ŁÓDŹ ')).toBe(firmNameKey('sklep łódź'));
+});
+
+describe('nextFirmColor', () => {
+  it('should give the first free colour, and start again when all are taken', () => {
+    expect(FIRM_COLORS.every((color) => FIRM_COLOR.test(color))).toBe(true);
+    expect(nextFirmColor([])).toBe(FIRM_COLORS[0]);
+    expect(nextFirmColor([FIRM_COLORS[1], '#123456'])).toBe(FIRM_COLORS[0]);
+    expect(nextFirmColor([FIRM_COLORS[0], FIRM_COLORS[1]])).toBe(FIRM_COLORS[2]);
+    expect(nextFirmColor([...FIRM_COLORS, FIRM_COLORS[0]])).toBe(FIRM_COLORS[1]);
+  });
 });

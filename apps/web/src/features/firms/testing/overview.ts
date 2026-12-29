@@ -6,6 +6,7 @@ const by = (connectionId: string): AccountWay['shop'] => ({ connectionId, by: 'c
 export const firm = (id: string, name: string | null): Firm => ({
   id,
   name,
+  color: '#3a6fd0',
   isDefault: name === null,
   skippedSteps: [],
   setupPlan: null,

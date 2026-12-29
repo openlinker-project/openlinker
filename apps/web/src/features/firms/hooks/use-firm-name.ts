@@ -7,22 +7,12 @@
  *
  * @module features/firms/hooks
  */
-import { useQuery } from '@tanstack/react-query';
-import { useApiClient } from '../../../app/api/api-client-provider';
 import { useMessages } from '../../../shared/i18n';
-import { useIsPackerSession } from '../../../shared/auth/use-permission';
-import { firmsQueryKeys } from '../api/firms.query-keys';
+import { useFirmsQuery } from './use-firms-query';
 
 export function useFirmName(): string | undefined {
-  const api = useApiClient();
   const { page } = useMessages('firms');
-  const isPacker = useIsPackerSession();
-  const { data: firms } = useQuery({
-    queryKey: firmsQueryKeys.list,
-    queryFn: () => api.firms.list(),
-    enabled: !isPacker,
-    staleTime: Infinity,
-  });
+  const { data: firms } = useFirmsQuery();
   if (firms === undefined) return undefined;
   if (firms.length === 0) return page.yourFirm;
   return firms.length > 1 ? page.allFirms : firms[0].name ?? page.myFirm;

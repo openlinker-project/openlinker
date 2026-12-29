@@ -7,12 +7,15 @@
  * @module libs/core/src/firms
  */
 export {
+  FIRM_COLOR,
+  FIRM_COLORS,
   FIRM_NAME_MAX_LENGTH,
   INSTALL_WIDE_PLATFORM_TYPE,
   SETUP_PLAN_MAX_ITEMS,
   SetupStepValues,
   firmNameKey,
   isSetupStep,
+  nextFirmColor,
   parseSetupPlan,
 } from './domain/types/firm.types';
 export type {
