@@ -1813,6 +1813,7 @@
     "loadingTitle": "Wczytywanie mapowania oferty",
     "mappingTitle": "Mapowanie - {externalId}",
     "notFound": "Nie znaleziono mapowania oferty",
+    "notFoundMessage": "Sprawdź adres albo otwórz ofertę z listy.",
     "offerCreation": "Tworzenie oferty",
     "retry": "Ponów",
     "skuTag": "SKU {sku}",

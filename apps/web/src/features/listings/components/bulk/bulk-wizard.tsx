@@ -97,6 +97,7 @@ import type {
   StockPolicy,
 } from './bulk-wizard.types';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
+import { isAiUiEnabled } from '../../../../shared/config/ai-ui';
 
 interface BulkWizardProps {
   /** Selected products from the Products page (already hydrated with variants). */
@@ -180,7 +181,9 @@ export function BulkWizard({
 
   const demoMode = useDemoMode();
   const write = useWriteAccess('listings:write', demoMode);
-  const canGenerateDescription = write.canWrite;
+  // A config restored from a draft must not switch AI back on while the
+  // assistant is withheld (#4549).
+  const canGenerateDescription = write.canWrite && isAiUiEnabled();
   const [step, setStep] = useState<BulkWizardStep>('config');
   const [config, setConfig] = useState<BulkWizardConfig | null>(null);
   const [rows, setRows] = useState<BulkWizardRow[]>(() => seedRows(products, preSelectedVariantIds, recoveryPrefill));

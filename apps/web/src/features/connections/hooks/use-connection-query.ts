@@ -15,7 +15,8 @@ export function useConnectionQuery(
   const apiClient = useApiClient();
 
   return useQuery({
-    enabled: connectionId.length > 0 && (options?.enabled ?? true),
+    // Not `.length`: an API response can lack the id its type promises (#4619).
+    enabled: Boolean(connectionId) && (options?.enabled ?? true),
     queryKey: connectionsQueryKeys.detail(connectionId),
     queryFn: () => apiClient.connections.getById(connectionId),
   });

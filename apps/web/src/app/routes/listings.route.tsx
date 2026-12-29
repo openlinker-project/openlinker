@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom';
+import { Navigate, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const listingsListCrumb: RouteCrumbHandle = {
@@ -48,6 +48,8 @@ export const listingsRoute: RouteObject = {
         return { Component: BulkBatchProgressPage };
       },
     },
+    // The queue is a mode of the list, but its API path invites this address (#4619).
+    { path: 'price-changes', element: <Navigate to="/listings?view=queue" replace /> },
     {
       path: ':id',
       handle: listingDetailCrumb,

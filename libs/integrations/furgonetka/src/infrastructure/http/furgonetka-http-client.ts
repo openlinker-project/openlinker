@@ -26,6 +26,7 @@
  * @module libs/integrations/furgonetka/src/infrastructure/http
  */
 import type { FetchLike } from '@openlinker/shared/http';
+import { isRateLimitWaitError } from '@openlinker/shared/rate-limit';
 
 import { FURGONETKA_MEDIA_TYPE } from '../../furgonetka.constants';
 import { FurgonetkaAmbiguousWriteException } from '../../domain/exceptions/furgonetka-ambiguous-write.exception';
@@ -149,6 +150,9 @@ export class FurgonetkaHttpClient implements IFurgonetkaHttpClient {
         signal: controller.signal,
       });
     } catch (error) {
+      if (isRateLimitWaitError(error)) {
+        throw error;
+      }
       const reason = controller.signal.aborted
         ? `timed out after ${FURGONETKA_REQUEST_TIMEOUT_MS}ms`
         : error instanceof Error

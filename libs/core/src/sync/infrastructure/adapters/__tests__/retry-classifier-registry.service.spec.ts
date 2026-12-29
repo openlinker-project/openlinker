@@ -9,6 +9,7 @@
  *
  * @module libs/core/src/sync/infrastructure/adapters/__tests__
  */
+import { RateLimitAbortedError, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
 import { RetryClassifierRegistryService } from '../retry-classifier-registry.service';
 import type { RetryClassifierPort } from '../../../domain/ports/retry-classifier.port';
 
@@ -142,6 +143,31 @@ describe('RetryClassifierRegistryService', () => {
       });
 
       expect(registry.resolveRetryDeferral(new Error('boom'))).toBeNull();
+    });
+
+    it.each([
+      ['raw', new RateLimitAbortedError()],
+      ['wrapped', new Error('adapter', { cause: new RateLimitAbortedError() })],
+      ['timed out', new RateLimitTimeoutError(1000)],
+    ])('should defer a %s rate-limit wait error when no classifier answers', (_name, cause) => {
+      const registry = new RetryClassifierRegistryService();
+      registry.register('no-opinion', { isNonRetryable: () => false });
+
+      expect(registry.resolveRetryDeferral(cause)).toEqual({
+        delaySeconds: 30,
+        reason: 'Request ended while queued for a rate-limit slot',
+      });
+    });
+
+    it('should prefer a classifier deferral over the rate-limit wait fallback', () => {
+      const registry = new RetryClassifierRegistryService();
+      const deferral = { delaySeconds: 60, reason: 'throttled' };
+      registry.register('defers', {
+        isNonRetryable: () => false,
+        getRetryDeferral: () => deferral,
+      });
+
+      expect(registry.resolveRetryDeferral(new RateLimitAbortedError())).toEqual(deferral);
     });
 
     it('should return null when nothing defers', () => {

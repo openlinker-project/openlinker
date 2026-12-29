@@ -11,6 +11,7 @@
  * @module libs/integrations/allegro/src/infrastructure/http/__tests__
  */
 import type { FetchLike } from '@openlinker/shared/http';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { AllegroHttpClient } from '../allegro-http-client';
 import { AllegroConnectionTokenState } from '../allegro-connection-token-state';
 import type { AllegroCredentials } from '@openlinker/integrations-allegro';
@@ -867,6 +868,14 @@ describe('AllegroHttpClient', () => {
   });
 
   describe('non-idempotent POST/PATCH retry gating (#3469 — guards duplicate offers)', () => {
+    it('should pass a rate-limit wait error through unchanged when a create never left the queue', async () => {
+      const notSent = new RateLimitAbortedError();
+      (global.fetch as jest.Mock).mockRejectedValue(notSent);
+
+      await expect(client.post('/sale/product-offers', { id: 'offer-1' })).rejects.toBe(notSent);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
     it('should NOT retry an ambiguous 5xx on POST /sale/product-offers (exactly one request)', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: false,

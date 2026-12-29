@@ -9,7 +9,7 @@
  * genuinely unauthorized non-demo session, enabled for anyone holding
  * `listings:write` (admin + operator) regardless of demo mode.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -22,6 +22,15 @@ import type { BulkWizardConfig } from './bulk-wizard.types';
 import type { Connection } from '../../../connections';
 import type { SessionUser } from '../../../../shared/auth/session.types';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -326,6 +335,24 @@ describe('BulkConfigStep', () => {
   });
 
   describe('AI-generation toggle permission gating (listings:write, useWriteAccess + ReadOnlyLock, #1668)', () => {
+    it('hides the toggle for an admin while the AI UI is withheld (#4549)', async () => {
+      vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+      renderWithProviders(
+        <BulkConfigStep
+          initial={{ generateDescription: true }}
+          onProceed={vi.fn()}
+          onCancel={() => undefined}
+        />,
+        { apiClient: makeConnectionClient(), sessionAdapter: createAuthenticatedSessionAdapter() },
+      );
+
+      await screen.findByText('Configure batch');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        screen.queryByRole('checkbox', { name: /Generate AI descriptions by default/ }),
+      ).not.toBeInTheDocument();
+    }, 15000);
+
     it('hides the toggle entirely for a genuinely unauthorized non-demo session (viewer)', async () => {
       renderWithProviders(
         <BulkConfigStep
