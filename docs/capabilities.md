@@ -164,7 +164,7 @@ implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
 destination still falls back to `Connection.config.currency` (or an
 operator-set value) for the price-change currency-mismatch guard.
 
-### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 23
+### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 28
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -181,6 +181,7 @@ operator-set value) for the price-change currency-mismatch guard.
 | `EmbeddedReturnsReader` | List the returns a source reports only inside an order (#4624, Erli), as keys its `getReturn` hydrates. Core asks after each order sync and enqueues the ordinary per-return sync, so a feedless source rides the same path. Guard-only. | `listReturnIdsForOrder` | `isEmbeddedReturnsReader` |
 | `ReturnAuthorizer` | Ask the source to approve a return the buyer requested (#4624). An already-approved return answers as a success; a deterministic refusal raises `ReturnAuthorizeRejectedBySourceError`. Advertised-without-dispatch. | `authorizeReturn` | `isReturnAuthorizer` |
 | `RefundExecutor` | Ask the source to actually move the buyer's money ([ADR-056](./architecture/adrs/056-refund-and-fiscal-authority-never-leave-ol.md)). A destination may also implement it, only to mirror a refund already paid on the source (#4100). Guard-only and opt-in per connection on the adapters that have it. | `executeRefund` | `isRefundExecutor` |
+| `OrderCancelPreflight` | Answer whether the seller may cancel an order now, for a channel that has a rule about it (a paid order needs a refund first) and no cancel call that could refuse. Core asks before it voids a label; a throw refuses the cancel. Advertised-without-dispatch, and the manifest entry is required: core reads it before it builds the adapter. No shipped adapter declares it yet. | `checkOrderCancel` | `isOrderCancelPreflight` |
 | `RefundSourceReader` | Read the settled payment refunds the channel itself made on an order (a seller refunding in the marketplace panel), so OpenLinker records them without executing anything. Advertised-without-dispatch. | `listRefunds` | `isRefundSourceReader` |
 | `OrderBillingDocumentUploader` | Attach an issued sales document (invoice or receipt summary) to the order it came from, on the source marketplace (#3549). Advertised-without-dispatch. | `uploadBillingDocument` | `isOrderBillingDocumentUploader` |
 | `OrderBillingDocumentLinker` | Attach a LINK to a sales document to the source order, for documents a provider offers only as a url; OpenLinker never fetches the url itself (#3549). Advertised-without-dispatch. | `attachBillingDocumentLink` | `isOrderBillingDocumentLinker` |

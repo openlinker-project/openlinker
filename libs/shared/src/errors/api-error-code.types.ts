@@ -912,6 +912,12 @@ export const ApiErrorCodeValues = [
   'LABEL_NOT_VOIDABLE',
   /** Order cancellation or correction refusal (sent in `error`). */
   'CHANNEL_REFUSED_CANCEL',
+  /** The channel lets a paid order be cancelled only after a refund (sent in `error`). params: `channel`. */
+  'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+  /** The channel is still paying the refund the cancel waits for (sent in `error`). params: `channel`. */
+  'CHANNEL_REFUND_NOT_SETTLED',
+  /** The channel has a cancel rule and could not be asked; nothing changed (sent in `error`). params: `channel`. */
+  'CHANNEL_CANCEL_CHECK_FAILED',
   /** Order cancellation or correction refusal (sent in `error`). */
   'CHANGE_ALREADY_CONFIRMED',
   /** Order cancellation or correction refusal (sent in `error`). */

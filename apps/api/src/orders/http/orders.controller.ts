@@ -1879,7 +1879,8 @@ export class OrdersController {
     summary: "Cancel an order at the operator's request",
     description:
       'An ADR-044 proposal: OpenLinker asks the SOURCE sales channel to cancel, and cancels locally only ' +
-      'when the channel accepts (or has no cancel verb to refuse with). Outstanding shipping labels are ' +
+      'when the channel accepts (or has no cancel verb to refuse with). A channel that allows a cancel only ' +
+      'after a refund is asked first, before anything changes. Outstanding shipping labels are ' +
       'voided first; a carrier that cannot void stops the cancel before the channel hears anything. ' +
       'On success the order is marked cancelled, stock is restored, open fulfilment work is cancelled and, ' +
       'for an invoiced order, a credit proposal is returned for POST /orders/:id/changes/:changeId/confirm. ' +
@@ -1901,7 +1902,8 @@ export class OrdersController {
     description:
       'ORDER_ALREADY_CANCELLED | ORDER_ALREADY_SHIPPED | ORDER_HAS_FISCAL_RECEIPT | INVOICE_NOT_SETTLED | ' +
       'ORDER_CANCEL_IN_FLIGHT | ORDER_WORK_ACCEPTED_NEEDS_ACK | ORDER_CANCEL_CONTENDED | ' +
-      'LABEL_NOT_VOIDABLE | CHANNEL_REFUSED_CANCEL',
+      'LABEL_NOT_VOIDABLE | CHANNEL_REFUSED_CANCEL | CHANNEL_CANNOT_CANCEL_PAID_ORDER | ' +
+      'CHANNEL_REFUND_NOT_SETTLED | CHANNEL_CANCEL_CHECK_FAILED (the last three carry `params.channel`)',
   })
   async cancelOrder(
     @Param('internalOrderId') internalOrderId: string,
@@ -2174,6 +2176,7 @@ export class OrdersController {
         statusCode: HttpStatus.CONFLICT,
         error: error.code,
         message: error.message,
+        ...(error.params ? { params: error.params } : {}),
       });
     }
     if (error instanceof OrderCancellationNotFoundError) {
