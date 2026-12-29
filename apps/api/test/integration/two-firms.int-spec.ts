@@ -237,7 +237,11 @@ describe('Two firms in one install', () => {
     await routing.replaceRules(channelA.id, [rule]);
     await routing.replaceRules(channelB.id, [rule]);
     const resolve = (source: ConnectionOrmEntity): Promise<unknown> =>
-      routing.resolve({ sourceConnectionId: source.id, sourceDeliveryMethodId: 'courier' });
+      routing.resolve({
+        sourceConnectionId: source.id,
+        sourceDeliveryMethodId: 'courier',
+        deliveryKind: null,
+      });
     const working = { processorConnectionId: carrierA.id, processorAvailable: true };
     expect([await resolve(channelA), await resolve(channelB)]).toMatchObject([working, working]);
 
