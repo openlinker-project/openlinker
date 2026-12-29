@@ -86,4 +86,47 @@ describe('ProductImageProxyService.getVariantImage', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('should answer upstream-unavailable when the shop answers 503 without Retry-After', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    fetchMock.mockResolvedValue(new Response('down', { status: 503 }));
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'upstream-unavailable',
+    });
+  });
+
+  it('should answer not-ready when the shop answers 503 with Retry-After', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    fetchMock.mockResolvedValue(
+      new Response('busy', { status: 503, headers: { 'retry-after': '1' } })
+    );
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'not-ready',
+    });
+  });
+
+  it('should cancel the body of a redirect hop and of an error answer', async () => {
+    products.getVariant.mockResolvedValue(variant(['https://shop.test/own0.jpg']));
+    const cancelled: string[] = [];
+    const body = (name: string): ReadableStream<Uint8Array> =>
+      new ReadableStream({ cancel: () => void cancelled.push(name) });
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(body('redirect'), {
+          status: 302,
+          headers: { location: 'https://cdn.shop.test/own0.jpg' },
+        })
+      )
+      .mockResolvedValueOnce(new Response(body('error'), { status: 500 }));
+
+    await expect(service.getVariantImage('v1', 0)).resolves.toEqual({
+      kind: 'failure',
+      reason: 'upstream-unavailable',
+    });
+    expect(cancelled).toEqual(['redirect', 'error']);
+  });
 });

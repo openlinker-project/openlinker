@@ -88,7 +88,12 @@ const PICTURE_TIMEOUT_MS = 16_000;
 
 const DEFAULT_FETCH_PER_MINUTE = 60;
 
-/** Keeps a slow shop from collecting a pile of open requests. */
+/**
+ * Requests to one host waiting for response headers at the same time. The
+ * transport frees the slot when the headers arrive, so this does not bound
+ * body downloads; those are bounded by `PICTURE_TIMEOUT_MS` and
+ * `MAX_IMAGE_BYTES`.
+ */
 const MAX_CONCURRENT_PER_HOST = 2;
 
 const DEFAULT_CACHE_MB = 64;
@@ -137,7 +142,8 @@ export type ProductImageFailure =
   | 'upstream-unavailable'
   /**
    * Not fetched yet: the request got no slot in time, or the shop is
-   * throttling (429/503). The only failure worth asking about again.
+   * throttling (429, or 503 with `Retry-After`). The only failure worth
+   * asking about again.
    */
   | 'not-ready'
   /** It answered, but with something that is not an image, or is too large. */
@@ -156,6 +162,14 @@ export type ProductImageResult =
  */
 function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+}
+
+/**
+ * Releases the socket of a response whose body will not be read. Left alone,
+ * undici holds the connection until the response is garbage-collected.
+ */
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
 }
 
 @Injectable()
@@ -278,6 +292,7 @@ export class ProductImageProxyService {
       // 302 to the metadata service would bypass the gate above entirely.
       for (let hop = 0; hop < MAX_REDIRECTS && isRedirect(response.status); hop += 1) {
         const location = response.headers.get('location');
+        await discardBody(response);
         if (location === null || location === '') break;
 
         let next: URL;
@@ -309,6 +324,7 @@ export class ProductImageProxyService {
       // real image needs. Reported as the shop being unreachable, which is
       // what it amounts to from here.
       if (isRedirect(response.status)) {
+        await discardBody(response);
         this.logger.warn(
           `product_image_upstream_status productId=${productId} index=${String(index)} ` +
             `reason=too-many-redirects`
@@ -317,10 +333,16 @@ export class ProductImageProxyService {
       }
 
       if (!response.ok) {
+        await discardBody(response);
         this.logger.warn(
           `product_image_upstream_status productId=${productId} index=${String(index)} status=${String(response.status)}`
         );
-        const throttled = response.status === 429 || response.status === 503;
+        // A 503 with no `Retry-After` is usually a shop that is down, not one
+        // that is pacing us; retrying it for minutes only delays the failure.
+        // shortcut: until #4632 pauses on a header-less 503, then revisit.
+        const throttled =
+          response.status === 429 ||
+          (response.status === 503 && response.headers.get('retry-after') !== null);
         return { kind: 'failure', reason: throttled ? 'not-ready' : 'upstream-unavailable' };
       }
 
@@ -334,6 +356,7 @@ export class ProductImageProxyService {
         // A shop that 200s an HTML error page is the common shape here. Passing
         // it through would put the shop's markup on our origin. `image/svg+xml`
         // is refused here too - see the allow-list's own comment.
+        await discardBody(response);
         this.logger.warn(
           `product_image_not_an_image productId=${productId} contentType=${contentType}`
         );
@@ -342,6 +365,7 @@ export class ProductImageProxyService {
 
       const declared = Number(response.headers.get('content-length') ?? Number.NaN);
       if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+        await discardBody(response);
         return { kind: 'failure', reason: 'not-an-image' };
       }
 
