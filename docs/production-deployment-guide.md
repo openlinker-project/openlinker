@@ -61,7 +61,7 @@ API_URL=http://localhost:3000
 OL_COOKIE_DOMAIN=
 ```
 
-Then `docker compose up -d --build` and open <http://localhost:8090>.
+Then `docker compose up -d` and open <http://localhost:8090>.
 
 ## 4. First start, with the built-in HTTPS
 
@@ -69,11 +69,11 @@ Ports 80 and 443 must be free and reachable from the internet, otherwise Caddy
 cannot get certificates.
 
 ```bash
-docker compose --profile proxy up -d --build
+docker compose --profile proxy up -d
 ```
 
-The first build is the slow part: it compiles the whole application on this
-server and needs several GB of free memory. Running it afterwards needs far less.
+Docker downloads the ready-made images. For a version that has none it builds
+them on this server instead, which is slow and needs several GB of free memory.
 Then check:
 
 ```bash
@@ -90,7 +90,7 @@ To always include Caddy, add `COMPOSE_PROFILES=proxy` to `.env` and leave out
 ## 5. First start, with your own reverse proxy
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Point your proxy at these two addresses. It must run on the same server, since
@@ -113,7 +113,6 @@ If those ports are taken, change `WEB_HOST_PORT` and `API_HOST_PORT` in `.env`.
 | see what is running | `docker compose ps -a` |
 | read the logs | `docker compose logs -f api worker` |
 | apply a change in `.env` | `docker compose up -d` |
-| apply a changed `API_URL` or `VITE_DEFAULT_UI_LOCALE` | `docker compose up -d --build` |
 | stop everything, keep the data | `docker compose down` |
 
 After a server restart everything starts again on its own, as long as Docker
@@ -176,7 +175,7 @@ the copy before the first full start:
 docker compose up -d postgres backup
 docker compose cp ./openlinker-YYYYMMDD-HHMMSS.dump backup:/tmp/restore.dump
 docker compose exec backup bash /scripts/pg-restore.sh /tmp/restore.dump
-docker compose up -d --build
+docker compose up -d
 ```
 
 ## 9. Upgrade
@@ -185,7 +184,7 @@ docker compose up -d --build
 docker compose exec backup bash /scripts/pg-backup-once.sh
 git fetch --tags
 git checkout vX.Y.Z
-docker compose up -d --build
+docker compose up -d
 ```
 
 Read the release notes first and compare `.env.prod.example` with your `.env`
@@ -195,12 +194,18 @@ for new settings. `migrate` runs before the new version starts; if it fails,
 There is no downgrade of the database. To go back, check out the previous
 version and restore the copy made in the first line.
 
-## 10. When something is wrong
+## 10. Build it yourself, or check what you downloaded
+
+`docker compose up -d --build` builds both images from the files you checked out
+instead of using the published ones. How to verify the signature of a published
+image: [RELEASING.md](../RELEASING.md#published-images).
+
+## 11. When something is wrong
 
 | What you see | Why, and what to do |
 |---|---|
 | `required variable X is missing a value` | Fill in `X` in `.env`. |
-| Login shows a network error | `WEB_URL` differs from the address in the browser, or `API_URL` changed without `--build`. |
+| Login shows a network error | `WEB_URL` or `API_URL` differs from the real address. Correct it and run `docker compose up -d`. |
 | Logged out after refreshing the page | `OL_COOKIE_DOMAIN` is not the shared part of both addresses, or the site is not on HTTPS. |
 | `migrate` ends with `password authentication failed` | `POSTGRES_PASSWORD` changed after the first start, see section 6. |
 | Caddy gets no certificate | The names do not point at this server yet, or port 80 or 443 is closed. See `docker compose logs caddy`. |

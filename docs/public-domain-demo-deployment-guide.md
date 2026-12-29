@@ -16,6 +16,10 @@ verification checklist.
 
 ---
 
+> **Installing for real use?** Ready-made images (`ghcr.io/openlinker-project/app`
+> and `/web`) come with the [production deployment guide](./production-deployment-guide.md).
+> This demo builds its own.
+
 ## Table of Contents
 
 1. [Prerequisites](#1-prerequisites)

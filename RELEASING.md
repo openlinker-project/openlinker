@@ -161,6 +161,54 @@ the tag + GitHub Release. You never hand-tag again.
   skips with a `::notice::` if the secret is absent, so the workflow is safe to
   run before the secret is provisioned.
 
+## Published images
+
+`publish-images.yml` runs on every `v*` tag and handles two images, both with the
+release's version:
+
+| Image | Runs |
+|---|---|
+| `ghcr.io/openlinker-project/app` | the api (default), the worker or the migrations, chosen by the command |
+| `ghcr.io/openlinker-project/web` | the panel; the API address is set when the container starts |
+
+Each is built for `linux/amd64` and `linux/arm64` and tagged `X.Y.Z`, `X.Y`,
+`latest` and `sha-<short>` (a pre-release gets only its own version and the sha).
+
+**Publishing is off** until the repository variable `PUBLISH_IMAGES` is `true`.
+While it is off, a tag builds and checks the images and publishes nothing. To
+switch it on:
+
+1. Set the variable: `gh variable set PUBLISH_IMAGES --body true`.
+2. Cut a release. GHCR creates both packages as private.
+3. Make each package public in the organisation's package settings, otherwise
+   nobody outside can pull it.
+
+The run fails, and nothing is published, when a critical vulnerability with an
+available fix is found. The scan results and the SBOM are attached to the run.
+The same check works on your own machine and publishes nothing:
+
+```bash
+bash scripts/release-images.sh check 0.0.0-test
+```
+
+Check a published image's signature with [cosign](https://docs.sigstore.dev/):
+
+```bash
+cosign verify ghcr.io/openlinker-project/app:X.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/openlinker-project/openlinker/.github/workflows/publish-images.yml@refs/tags/v'
+```
+
+### When a vulnerability appears in a published image
+
+A published image never changes, so a fix in Node, Alpine, nginx or a library
+reaches users only through a new release:
+
+- **Critical, with a fix available:** raise the base image or the library and cut
+  a patch release right away.
+- **High:** the same, together with the next release.
+- Never overwrite a published `X.Y.Z` tag.
+
 ## Demo deployments
 
 - The demo runs a **known-good release tag**, the same image as production, with

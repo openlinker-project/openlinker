@@ -5,6 +5,7 @@ node_modules/
 
 # Testing
 coverage/
+image-reports/
 .jest-cache/
 *.lcov
 .nyc_output
