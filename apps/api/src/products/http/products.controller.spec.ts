@@ -74,6 +74,7 @@ function createMockProductsService(): jest.Mocked<IProductsService> {
     upsertVariants: jest.fn(),
     getProduct: jest.fn(),
     getProductsByIds: jest.fn(),
+    getExistingProductIds: jest.fn(),
     getVariant: jest.fn(),
     getVariantsByProductId: jest.fn(),
     getVariantsByProductIds: jest.fn(),

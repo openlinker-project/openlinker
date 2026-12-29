@@ -34,8 +34,16 @@ describe('ProductRepository mapping', () => {
       // so upsert exercises toOrmEntity → save → toDomain (a full round-trip).
       save: jest.fn((entity: ProductOrmEntity) => Promise.resolve(entity)),
       findOne: jest.fn(),
+      find: jest.fn(),
     } as unknown as jest.Mocked<Repository<ProductOrmEntity>>;
     repository = new ProductRepository(ormRepo);
+  });
+
+  it('should not query the database when findExistingIds gets no ids', async () => {
+    const existing = await repository.findExistingIds([]);
+
+    expect(existing.size).toBe(0);
+    expect(ormRepo.find).not.toHaveBeenCalled();
   });
 
   it('should round-trip features through upsert', async () => {

@@ -117,6 +117,12 @@ export class ProductRepository implements ProductRepositoryPort {
     return new Set(rows.map((row) => row.id));
   }
 
+  async findExistingIds(ids: readonly string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.repository.find({ where: { id: In([...ids]) }, select: ['id'] });
+    return new Set(rows.map((row) => row.id));
+  }
+
   async getPackingSteps(productId: string): Promise<PackingStep[] | null> {
     const row = await this.repository.findOne({ where: { id: productId }, select: ['id', 'packingSteps'] });
     return row === null ? null : (row.packingSteps ?? []).map((step) => ({ text: step.text }));
