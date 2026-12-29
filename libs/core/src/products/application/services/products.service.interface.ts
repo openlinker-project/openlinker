@@ -146,6 +146,14 @@ export interface IProductsService {
   getProductsByIds(ids: string[]): Promise<Product[]>;
 
   /**
+   * Which of these internal ids have a product row. An identifier mapping can
+   * exist before its product is written, so a caller about to store a row that
+   * references the product asks here first. One id-only query; empty input
+   * returns an empty set without a DB round-trip.
+   */
+  getExistingProductIds(ids: readonly string[]): Promise<Set<string>>;
+
+  /**
    * Get a single product variant by internal ID. Returns null when no row
    * matches; the caller decides between 404 and a soft fallback.
    */
