@@ -78,6 +78,11 @@ ENV VITE_OL_SEO_INDEXABLE=$VITE_OL_SEO_INDEXABLE
 # Used only when the browser asks for no language the app ships (#3890).
 ARG VITE_DEFAULT_UI_LOCALE=en
 ENV VITE_DEFAULT_UI_LOCALE=$VITE_DEFAULT_UI_LOCALE
+# The commit this image is built from (#4466): open tabs compare it to notice a
+# release, and Settings shows it. There is no .git in the build context, so an
+# empty value falls back to the build time.
+ARG VITE_BUILD_ID=
+ENV VITE_BUILD_ID=$VITE_BUILD_ID
 
 RUN pnpm --filter @openlinker/web build
 
