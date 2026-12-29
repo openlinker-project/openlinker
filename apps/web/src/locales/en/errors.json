@@ -302,7 +302,7 @@
     "PLATFORM_CONNECTION_BUSY": "The platform is busy. Nothing was sent; try again in {retryAfterSeconds} seconds.",
     "PRICE_CHANGE_ALREADY_RESOLVED": "This price change has already been resolved.",
     "PRICE_CHANGE_BLOCKED": "This price change is blocked and cannot be accepted.",
-    "PRICE_CHANGE_IN_FLIGHT": "Someone else is resolving this price change. Try again in a moment.",
+    "PRICE_CHANGE_IN_FLIGHT": "This price is being published. Try again in a moment.",
     "PRICE_CHANGE_NOT_FOUND": "This price change no longer exists.",
     "PRICE_CHANGE_OVERRIDE_OUT_OF_RANGE": "The price {attempted} is outside the allowed limit of {limit}.",
     "PRICE_CHANGE_STALE": "This price change was updated since you opened it. Reload and try again.",

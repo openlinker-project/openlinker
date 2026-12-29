@@ -36,6 +36,10 @@ export function usePriceChangesQuery(
     // The review queue is a small, actively-decided working set - keep it
     // fresh rather than trusting a longer default staleTime, since a
     // teammate accepting/ignoring a row elsewhere should be reflected soon.
-    refetchInterval,
+    // While a price is going out the row changes within seconds, not half a minute.
+    refetchInterval: (query) =>
+      refetchInterval !== false && query.state.data?.items.some((item) => item.publishing)
+        ? 3_000
+        : refetchInterval,
   });
 }
