@@ -316,7 +316,7 @@
     "PLATFORM_CONNECTION_BUSY": "Platforma jest zajęta. Niczego nie wysłano; spróbuj ponownie za {retryAfterSeconds} s.",
     "PRICE_CHANGE_ALREADY_RESOLVED": "Ta zmiana ceny została już rozstrzygnięta.",
     "PRICE_CHANGE_BLOCKED": "Ta zmiana ceny jest zablokowana i nie można jej zaakceptować.",
-    "PRICE_CHANGE_IN_FLIGHT": "Ktoś inny rozstrzyga właśnie tę zmianę ceny. Spróbuj ponownie za chwilę.",
+    "PRICE_CHANGE_IN_FLIGHT": "Ta cena jest właśnie publikowana. Spróbuj ponownie za chwilę.",
     "PRICE_CHANGE_NOT_FOUND": "Ta zmiana ceny już nie istnieje.",
     "PRICE_CHANGE_OVERRIDE_OUT_OF_RANGE": "Cena {attempted} wykracza poza dozwolony limit {limit}.",
     "PRICE_CHANGE_STALE": "Ta zmiana ceny została zaktualizowana od czasu jej otwarcia. Odśwież stronę i spróbuj ponownie.",
