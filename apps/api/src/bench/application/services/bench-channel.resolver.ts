@@ -22,6 +22,7 @@
  * @module apps/api/src/bench/application/services
  */
 import { Inject, Injectable } from '@nestjs/common';
+import { SALES_SPACES_SERVICE_TOKEN, type ISalesSpacesService } from '@openlinker/core/sales-spaces';
 import { Logger } from '@openlinker/shared/logging';
 
 import {
@@ -36,7 +37,9 @@ export class BenchChannelResolver {
 
   constructor(
     @Inject(CONNECTION_SERVICE_TOKEN)
-    private readonly connections: IConnectionService
+    private readonly connections: IConnectionService,
+    @Inject(SALES_SPACES_SERVICE_TOKEN)
+    private readonly salesSpaces: ISalesSpacesService
   ) {}
 
   async resolveMany(
@@ -45,7 +48,16 @@ export class BenchChannelResolver {
     const wanted = new Set(connectionIds);
     if (wanted.size === 0) return new Map();
     try {
-      const all = await this.connections.list();
+      const [all, salesSpaces] = await Promise.all([
+        this.connections.list(),
+        this.salesSpaces.list(),
+      ]);
+      const salesSpaceOf = new Map(
+        (salesSpaces.length > 1 ? salesSpaces : []).map(({ id, name, color }) => [
+          id,
+          { id, name, color },
+        ])
+      );
       const result = new Map<string, BenchChannelView>();
       for (const connection of all) {
         if (!wanted.has(connection.id)) continue;
@@ -53,6 +65,7 @@ export class BenchChannelResolver {
           connectionId: connection.id,
           name: connection.name,
           platformType: connection.platformType,
+          salesSpace: salesSpaceOf.get(connection.salesSpaceId ?? '') ?? null,
         });
       }
       return result;

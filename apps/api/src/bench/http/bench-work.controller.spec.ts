@@ -23,7 +23,7 @@ function view(over: Partial<BenchWorkListView> = {}): BenchWorkListView {
         lineCount: 2,
         isGiftOrder: false,
         assignedToUserId: null,
-        channel: { connectionId: 'c-1', name: 'Main shop', platformType: 'prestashop' },
+        channel: { connectionId: 'c-1', name: 'Main shop', platformType: 'prestashop', salesSpace: null },
         giftUnits: 1,
         // #3415 - the rail leads with what is in the box. Two named lines and
         // one un-resolvable variant, because `null` is a real answer here and
@@ -121,7 +121,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'p-1', username: 'anna', role: 'packer' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('p-1', false);
+      expect(listBenchWork).toHaveBeenCalledWith('p-1', false, undefined);
     });
 
     it('resolves `supervises: true` for operator', async () => {
@@ -129,7 +129,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'o-1', username: 'olga', role: 'operator' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('o-1', true);
+      expect(listBenchWork).toHaveBeenCalledWith('o-1', true, undefined);
     });
 
     it('resolves `supervises: true` for admin', async () => {
@@ -137,7 +137,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'a-1', username: 'adam', role: 'admin' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('a-1', true);
+      expect(listBenchWork).toHaveBeenCalledWith('a-1', true, undefined);
     });
   });
 });

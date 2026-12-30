@@ -15,6 +15,8 @@ import {
   BENCH_SCAN_SERVICE_TOKEN,
   type IBenchScanService,
 } from '../application/interfaces/bench-scan.service.interface';
+import type { AuthenticatedUser } from '../../auth/auth.types';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { BenchScanClassificationResponseDto } from './dto/bench-scan-response.dto';
 
@@ -43,9 +45,12 @@ export class BenchScanController {
       'instead of "not recognised".',
   })
   @ApiResponse({ status: 200, type: BenchScanClassificationResponseDto })
-  async classify(@Query() query: BenchScanQueryDto): Promise<BenchScanClassificationResponseDto> {
+  async classify(
+    @Query() query: BenchScanQueryDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchScanClassificationResponseDto> {
     // Projected field by field: the service result must never widen what a packer is handed.
-    const { kind, productName } = await this.scans.classifyCode(query.code);
+    const { kind, productName } = await this.scans.classifyCode(query.code, user.id);
     return { kind, productName };
   }
 }

@@ -579,6 +579,34 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
     );
   }
 
+  async releaseUnstarted(userId: string, keepSources: readonly string[]): Promise<number> {
+    try {
+      const [, released] = (await this.works.query(
+        `UPDATE "fulfillment_works" w
+            SET "assignedToUserId" = NULL,
+                "unassignedSince" = NOW(),
+                "selfServeEligible" = true,
+                "version" = w."version" + 1,
+                "updatedAt" = NOW()
+          WHERE w."assignedToUserId" = $1
+            AND w."parcelClosedAt" IS NULL
+            AND w."status" <> ALL($3)
+            AND NOT EXISTS (
+              SELECT 1 FROM "fulfillment_work_verifications" v
+               WHERE v."fulfillmentWorkId" = w."id" AND v."voidedAt" IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM "order_records" o
+               WHERE o."internalOrderId" = w."orderId" AND o."sourceConnectionId" = ANY($2)
+            )`,
+        [userId, [...keepSources], [...TERMINAL_FULFILLMENT_WORK_STATUSES]]
+      )) as [unknown[], number];
+      return released;
+    } catch (error) {
+      throw new FulfillmentPersistenceError('releaseUnstarted', error);
+    }
+  }
+
   async setSelfServeEligible(
     workId: string,
     selfServeEligible: boolean,
@@ -1401,6 +1429,19 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
             assignedConnectionId: [...filter.assignedConnectionId],
           });
         }
+      }
+      if (filter.orderSource !== undefined) {
+        // `order_records` is another context's table, read by name as a predicate (ADR-036).
+        qb.andWhere(
+          `(EXISTS (SELECT 1 FROM "order_records" o
+              WHERE o."internalOrderId" = work."orderId"
+                AND o."sourceConnectionId" = ANY(:orderSources))
+            OR work."assignedToUserId" = :orAssignedToUserId)`,
+          {
+            orderSources: [...filter.orderSource.connectionIds],
+            orAssignedToUserId: filter.orderSource.orAssignedToUserId ?? null,
+          }
+        );
       }
       if (filter.parcelClosed !== undefined) {
         // Three-state: absent selects both. `true` is the bench's

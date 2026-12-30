@@ -55,7 +55,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -115,6 +115,7 @@ import {
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { benchInvoiceNotPrintable, benchParcelNotFound, benchSlipNotAvailable } from './bench-errors';
 import { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
+import { BenchAccessGuard } from './bench-access.guard';
 
 // The invoice and receipt Content-Type is adapter-declared, ultimately a
 // provider's own value. Only types a browser displays without executing
@@ -132,6 +133,7 @@ const INLINE_SAFE_CONTENT_TYPES: ReadonlySet<string> = new Set([
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
+@UseGuards(BenchAccessGuard)
 export class BenchDocumentsController {
   private readonly logger = new Logger(BenchDocumentsController.name);
 
@@ -492,8 +494,10 @@ export class BenchDocumentsController {
       'that text.',
   })
   @ApiResponse({ status: 200, type: BenchUnlabelledParcelListResponseDto })
-  async listUnlabelled(): Promise<BenchUnlabelledParcelListResponseDto> {
-    return this.toUnlabelledDto(await this.documents.listUnlabelled());
+  async listUnlabelled(
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchUnlabelledParcelListResponseDto> {
+    return this.toUnlabelledDto(await this.documents.listUnlabelled(user.id));
   }
 
   /**

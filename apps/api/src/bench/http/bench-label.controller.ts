@@ -27,8 +27,7 @@ import {
   Inject,
   Param,
   Post,
-  HttpStatus,
-} from '@nestjs/common';
+  HttpStatus, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 
@@ -48,10 +47,12 @@ import {
 import { ReplaceLabelDto, toReplaceLabelParcel } from './dto/replace-label.dto';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { benchPackerUnidentified, benchParcelNotFound } from './bench-errors';
+import { BenchAccessGuard } from './bench-access.guard';
 
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
+@UseGuards(BenchAccessGuard)
 export class BenchLabelController {
   constructor(
     @Inject(BENCH_LABEL_SERVICE_TOKEN) private readonly labels: IBenchLabelService

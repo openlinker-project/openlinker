@@ -37,7 +37,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Controller, Get, Inject, Post } from '@nestjs/common';
+import { Body, Query, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 
@@ -62,10 +62,13 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { benchPackerUnidentified } from './bench-errors';
+import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
+import { BenchAccessGuard } from './bench-access.guard';
 
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
+@UseGuards(BenchAccessGuard)
 export class BenchWorkController {
   constructor(
     @Inject(BENCH_WORK_SERVICE_TOKEN)
@@ -84,9 +87,10 @@ export class BenchWorkController {
   })
   @ApiResponse({ status: 200, type: BenchWorkListResponseDto })
   async listBenchWork(
-    @CurrentUser() actor: AuthenticatedUser
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchWorkListResponseDto> {
-    return this.toDto(await this.bench.listBenchWork(actor.id, this.supervises(actor)));
+    return this.toDto(await this.bench.listBenchWork(actor.id, this.supervises(actor), salesSpaceId));
   }
 
   @Post('work/claim-next')
@@ -102,12 +106,13 @@ export class BenchWorkController {
   @ApiResponse({ status: 201, type: BenchClaimNextResultResponseDto })
   @ApiResponse({ status: 401, description: 'A claim must name the packer' })
   async claimNext(
-    @CurrentUser() user: AuthenticatedUser
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchClaimNextResultResponseDto> {
     if (!user?.id) {
       throw benchPackerUnidentified('A claim must name the packer');
     }
-    return this.toClaimNextDto(await this.bench.claimNext(user.id, this.supervises(user)));
+    return this.toClaimNextDto(await this.bench.claimNext(user.id, this.supervises(user), salesSpaceId));
   }
 
   @Get('work/packed-today')

@@ -306,9 +306,13 @@ export const ApiErrorCodeValues = [
   /** The order has no routing decision. params: `orderId`. */
   'ROUTING_DECISION_NOT_FOUND',
 
+  /** The packer may not pack for the sales space of this order (#4667). params: `workId`. */
+  'FULFILLMENT_PACKER_OTHER_SALES_SPACE',
   // ── Pack bench (#3865) ──
   /** The parcel does not exist or is not one this bench may see (deliberately one code for both). */
   'BENCH_PARCEL_NOT_FOUND',
+  /** The parcel's order belongs to a sales space this packer was not given (#4667). */
+  'BENCH_PARCEL_OTHER_SALES_SPACE',
   /** The parcel's order has no issued invoice. params: `workId`. */
   'BENCH_INVOICE_NOT_ISSUED',
   /** The invoice has no printable version; send the box without it. params: `workId`. */
