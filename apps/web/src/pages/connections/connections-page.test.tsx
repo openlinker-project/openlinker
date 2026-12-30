@@ -189,13 +189,11 @@ describe('ConnectionsPage', () => {
     );
     open(overview);
     const faults = await screen.findByRole('region', { name: 'To fix' });
-    expect(
-      within(faults).getByText('Second, other: Allegro asks you to log in again')
-    ).toBeInTheDocument();
+    expect(within(faults).getByText('Allegro asks you to log in again')).toBeInTheDocument();
     expect(within(faults).getByRole('button', { name: 'Log in to Allegro' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: /My shop/ }));
     await screen.findByRole('region', { name: 'Connections map' });
-    expect(screen.queryByText(/Second, other/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Allegro asks you to log in again')).not.toBeInTheDocument();
   });
 
   it('should ask for the space first when a link asks to add a connection', async () => {

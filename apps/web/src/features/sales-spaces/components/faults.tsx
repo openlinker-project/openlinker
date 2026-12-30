@@ -6,8 +6,8 @@
  * @module features/sales-spaces/components
  */
 import type { ReactElement } from 'react';
-import { Button, WarningIcon } from '@openlinker/ui';
-import { cx } from './bits';
+import { Button } from '@openlinker/ui';
+import { cx, PlatformMark } from './bits';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import type { SalesSpaceView, Trouble } from '../lib/sales-space-view';
 import type { Repair } from './use-repair';
@@ -30,30 +30,36 @@ export function Faults({
 }: FaultsProps): ReactElement {
   const { copy, fault } = useSalesSpaceCopy();
   return (
-    <section className="c-bad" aria-labelledby="sales-spaces-faults">
-      <h3 id="sales-spaces-faults" className="c-sr">
+    <section className="f-block" aria-labelledby="sales-spaces-faults">
+      <h3 id="sales-spaces-faults" className={own ? 'c-sr' : 'f-heading'}>
         {copy.faults.title}
       </h3>
-      {troubles.map((trouble) => {
-        const said = fault(trouble, salesSpaces, own);
-        const busy = repair.repairing === trouble.account.id;
-        return (
-          <div key={trouble.account.id} className="c-bad__row">
-            <WarningIcon />
-            <p>
-              <b>{said.title}</b>
-              <span className={cx(repair.failed?.accountId === trouble.account.id && 'is-new')}>
-                {repair.failed?.accountId === trouble.account.id ? repair.failed.reason : said.text}
-              </span>
-            </p>
-            {canWrite && (
-              <Button tone="secondary" disabled={busy} onClick={() => repair.start(trouble)}>
-                {busy ? copy.faults.waiting : said.fix}
-              </Button>
-            )}
-          </div>
-        );
-      })}
+      <ul className="c-bad">
+        {troubles.map((trouble) => {
+          const { account } = trouble;
+          const said = fault(trouble, salesSpaces, own);
+          const busy = repair.repairing === account.id;
+          const failed = repair.failed?.accountId === account.id ? repair.failed.reason : undefined;
+          return (
+            <li key={account.id}>
+              <PlatformMark platformType={account.platformType} big />
+              <p className="c-bad__who">
+                <b>{account.name}</b>
+                {said.where && <span>{said.where}</span>}
+              </p>
+              <p className="c-bad__why">
+                {said.reason && <b>{said.reason}</b>}
+                <span className={cx(failed && 'is-new')}>{failed ?? said.text}</span>
+              </p>
+              {canWrite && (
+                <Button tone="secondary" disabled={busy} onClick={() => repair.start(trouble)}>
+                  {busy ? copy.faults.waiting : said.fix}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

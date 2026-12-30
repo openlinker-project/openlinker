@@ -60,7 +60,7 @@ export interface SalesSpaceCopy {
     trouble: Trouble,
     salesSpaces: readonly SalesSpaceView[],
     own: boolean
-  ) => { title: string; text: string; fix: string };
+  ) => { title: string; where?: string; reason?: string; text: string; fix: string };
 }
 
 export function useSalesSpaceCopy(): SalesSpaceCopy {
@@ -170,7 +170,7 @@ export function useSalesSpaceCopy(): SalesSpaceCopy {
       { account, kind }: Trouble,
       salesSpaces: readonly SalesSpaceView[],
       own: boolean
-    ): { title: string; text: string; fix: string } => {
+    ): { title: string; where?: string; reason?: string; text: string; fix: string } => {
       const name = platformName(account.platformType);
       const owner = salesSpaces.find((f) => f.id === account.salesSpaceId);
       const who =
@@ -180,6 +180,7 @@ export function useSalesSpaceCopy(): SalesSpaceCopy {
       if (kind === 'no-sales-space') {
         return {
           title: interpolate(copy.faults.noSalesSpace, { name: account.name }),
+          where: copy.faults.noSalesSpaceShort,
           text: copy.faults.noSalesSpaceText,
           fix: copy.faults.fixSalesSpace,
         };
@@ -213,6 +214,11 @@ export function useSalesSpaceCopy(): SalesSpaceCopy {
           : withAffected(interpolate(stops, { since: when(account.since) }));
       return {
         title,
+        // The same, in parts, where the connection has a column of its own.
+        where: !own && salesSpaces.length > 1 && owner ? salesSpaceName(owner) : undefined,
+        reason: interpolate(kind === 'login' ? copy.faults.loginPlain : copy.faults.keyPlain, {
+          platform: name,
+        }),
         text,
         fix:
           kind === 'login'

@@ -64,7 +64,10 @@ import {
   SalesSpaceBody,
   SalesSpaceSettings,
 } from '../../features/sales-spaces/components/sales-space-body';
-import { SalesSpaceRow } from '../../features/sales-spaces/components/sales-space-row';
+import {
+  SalesSpaceHead,
+  SalesSpaceRow,
+} from '../../features/sales-spaces/components/sales-space-row';
 import {
   SalesSpacesPageContext,
   type SalesSpaceChange,
@@ -427,7 +430,9 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
             onChange={(event) => find(event.target.value)}
           />
         )}
-        <div className="f-list">
+        {!salesSpace && rows.length > 0 && <h3 className="f-heading">{copy.page.listTitle}</h3>}
+        <div className={salesSpace ? 'f-list' : 'f-list s-table'}>
+          {!salesSpace && rows.length > 0 && <SalesSpaceHead />}
           {rows.map((row) => {
             const open = row.salesSpace.id === openId;
             return (
