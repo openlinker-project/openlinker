@@ -110,3 +110,16 @@ export function masterSweepRemainingCountCursorKey(
 ): string {
   return `master.${kind}.remainingNull:connection:${connectionId}`;
 }
+
+/**
+ * `master.product.firstImportedAt:connection:{connectionId}` - when a product
+ * master was read to the end for the first time (#4749). Written once by
+ * `master.product.syncAll`; later cycles leave it alone, because the question it
+ * answers is whether OpenLinker has ever seen the whole catalogue.
+ *
+ * Read before an offer is linked to a product: two products can share a SKU, and
+ * during the first import only one of them may be there.
+ */
+export function masterFirstImportCursorKey(connectionId: string): string {
+  return `master.product.firstImportedAt:connection:${connectionId}`;
+}

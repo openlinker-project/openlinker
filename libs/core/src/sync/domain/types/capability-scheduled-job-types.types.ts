@@ -34,6 +34,7 @@ export const SCHEDULED_JOB_TYPES_BY_CAPABILITY: Readonly<Record<string, readonly
   ],
   OfferManager: [
     'marketplace.offers.sync',
+    'marketplace.offers.relink',
     'marketplace.offer.statusSync',
     'marketplace.offerQuantity.reconcile',
     'marketplace.offer.pauseStaleSweep',

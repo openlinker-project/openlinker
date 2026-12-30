@@ -1745,6 +1745,16 @@
         "show": "Show these listings",
         "title": "{connection} reports a shop-level block.",
         "unknownConnection": "A connection"
+      },
+      "unlinkedOffers": {
+        "body": {
+          "one": "{n} offer on your channels has no product in OpenLinker, so its stock is not updated.",
+          "other": "{n} offers on your channels have no product in OpenLinker, so their stock is not updated."
+        },
+        "bodyUnknown": "Offers on your channels that have no product in OpenLinker wait here. Their stock is not updated.",
+        "label": "Offers without a product",
+        "short": "without a product",
+        "show": "Show these offers"
       }
     },
     "card": {
@@ -2391,6 +2401,94 @@
       "publishing": "Publishing to the shop",
       "queued": "Queued"
     }
+  },
+  "unlinkedOffersPage": {
+    "columns": {
+      "action": "Action",
+      "barcode": "EAN / GTIN",
+      "channel": "Channel",
+      "offer": "Offer",
+      "reason": "Why it has no product",
+      "sku": "SKU"
+    },
+    "description": "These offers are on your channels, but OpenLinker does not know which product they sell. It does not update their stock, and their orders wait. An offer leaves this list when it gets a product.",
+    "dialog": {
+      "cancel": "Cancel",
+      "chosen": "Product:",
+      "description": "Pick the product that offer {offer} on {channel} sells.",
+      "done": "OpenLinker now knows which product this offer sells.",
+      "doneOrders": {
+        "one": "{n} order that waited for this offer is processed again.",
+        "other": "{n} orders that waited for this offer are processed again."
+      },
+      "doneTitle": "Offer linked",
+      "note": "Nothing changes on {channel} now. When the stock of this product changes in OpenLinker, the offer gets the new number.",
+      "searchLabel": "Product",
+      "searchPlaceholder": "Name, SKU or EAN",
+      "submit": "Link offer",
+      "submitting": "Linking...",
+      "title": "Link offer to a product"
+    },
+    "empty": {
+      "backToListings": "Back to listings",
+      "clearFilters": "Clear filters",
+      "filtered": "No offer without a product matches these filters.",
+      "filteredTitle": "Nothing found",
+      "none": "Every offer that OpenLinker has read from your channels has a product.",
+      "title": "All offers have a product"
+    },
+    "errorTitle": "Could not load the offers",
+    "filters": {
+      "anyChannel": "Any channel",
+      "anyReason": "Any reason",
+      "channel": "Channel",
+      "ended": "Ended offers",
+      "hideEnded": "Hide ended offers",
+      "reason": "Reason",
+      "searchLabel": "Search offers without a product",
+      "searchPlaceholder": "Offer number, name, SKU or EAN",
+      "showEnded": "Show ended offers too"
+    },
+    "link": "Link",
+    "loading": "Loading offers",
+    "openConnection": "Open connection",
+    "reasons": {
+      "ambiguous_barcode": {
+        "hint": "OpenLinker does not guess. Link the right one by hand.",
+        "label": "More than one product has this EAN"
+      },
+      "ambiguous_sku": {
+        "hint": "OpenLinker does not guess. Link the right one by hand.",
+        "label": "More than one product has this SKU"
+      },
+      "catalogue_not_set": {
+        "hint": "The connection does not say which product catalogue it uses, so OpenLinker did not compare the EAN.",
+        "label": "No product catalogue is chosen"
+      },
+      "details_not_read": {
+        "hint": "The channel did not return its SKU and EAN. Sync marketplace offers again, or link it by hand.",
+        "label": "The offer could not be read"
+      },
+      "import_running": {
+        "hint": "OpenLinker links the offer when the import is finished.",
+        "label": "Products are still being imported"
+      },
+      "no_identifiers": {
+        "hint": "Add the SKU to the offer on the channel, or link it by hand.",
+        "label": "The offer has no SKU and no EAN"
+      },
+      "no_match": {
+        "hint": "OpenLinker tries again every 10 minutes, so an imported product is found by itself.",
+        "label": "No product has this SKU or EAN"
+      },
+      "unknown": {
+        "hint": "Link it by hand.",
+        "label": "The offer has no product"
+      }
+    },
+    "retry": "Try again",
+    "theChannel": "the channel",
+    "title": "Offers without a product"
   },
   "useResolveStream": {
     "failed": "Category matching reported a failure part-way through this batch, so the results are incomplete.",

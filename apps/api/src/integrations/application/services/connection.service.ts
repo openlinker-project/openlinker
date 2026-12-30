@@ -1916,6 +1916,7 @@ export class ConnectionService implements IConnectionService {
       }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
+      await this.enqueueInitialOfferScan(connection);
       if (setupItemId !== undefined && salesSpaceId !== null) {
         try {
           await this.salesSpaces.completeSetupItem(salesSpaceId, setupItemId, connection.id);
@@ -2075,6 +2076,46 @@ export class ConnectionService implements IConnectionService {
     } catch (error) {
       this.logger.warn(
         `Bootstrap catalog sync skipped for connection ${connection.id}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Best-effort first scan of the offers a new connection already has (#4749).
+   *
+   * Only for a channel whose scheduled scan reads offer events: Allegro keeps
+   * them for 24 hours, so every older offer would stay unread until somebody
+   * started the full scan by hand. A channel without an event feed is scanned in
+   * full by its own schedule.
+   *
+   * Run-once per connection, like `enqueueInitialCatalogSync`, and it must not
+   * fail the connection write either. A connection that is not active yet gets
+   * its scan when it is switched on.
+   */
+  private async enqueueInitialOfferScan(connection: Connection): Promise<void> {
+    if (
+      connection.status !== 'active' ||
+      !connection.enabledCapabilities.includes('OfferManager')
+    ) {
+      return;
+    }
+    try {
+      const { metadata } = await this.integrationsService.getAdapter(connection.id);
+      if (!metadata.supportedCapabilities.includes('OfferEventReader')) {
+        return;
+      }
+      const { jobId, isExisting } = await this.jobEnqueue.enqueueJob({
+        jobType: 'marketplace.offers.sync',
+        connectionId: connection.id,
+        payload: { schemaVersion: 1, limit: 100, cursor: null, feedType: 'offers' },
+        idempotencyKey: `bootstrap:${connection.id}:offers:sync`,
+      });
+      this.logger.log(
+        `First offer scan ${isExisting ? 'already enqueued' : 'enqueued'} for connection ${connection.id}: ${jobId}`
+      );
+    } catch (error) {
+      this.logger.warn(
+        `First offer scan skipped for connection ${connection.id}: ${error instanceof Error ? error.message : String(error)}`
       );
     }
   }
@@ -2374,6 +2415,14 @@ export class ConnectionService implements IConnectionService {
         connection.enabledCapabilities.includes('ProductMaster');
       if (becameActive || productMasterEnabled) {
         await this.enqueueInitialCatalogSync(connection);
+      }
+
+      // The first offer scan has the same two moments (#4749).
+      const offerManagerEnabled =
+        !existing.enabledCapabilities.includes('OfferManager') &&
+        connection.enabledCapabilities.includes('OfferManager');
+      if (becameActive || offerManagerEnabled) {
+        await this.enqueueInitialOfferScan(connection);
       }
 
       // #4228 - OrderSource switched on for a connection created without it:

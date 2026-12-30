@@ -21,6 +21,7 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Order | Zamówienie | |
 | Order line | Pozycja zamówienia | |
 | Listing / offer | Oferta | marketplace listing |
+| Offer without a product | Oferta bez produktu | a marketplace offer no product in OpenLinker is linked to; never "niezlinkowana" |
 | Product | Produkt | |
 | Product master | Główny sklep | the connection that owns the product catalogue; use this form everywhere (`oms-onboarding`, `oms-core`, `returns`). `connections.json` capability copy still says "katalog produktów" for the catalogue itself |
 | Variant | Wariant | |

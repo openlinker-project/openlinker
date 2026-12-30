@@ -68,6 +68,10 @@ export const SHOP_PRODUCT_STATUS_SNAPSHOT_REPOSITORY_TOKEN = Symbol(
 export const LISTING_SALE_HOLD_REPOSITORY_TOKEN = Symbol('ListingSaleHoldRepositoryPort');
 export const LISTING_SALE_STATUS_SERVICE_TOKEN = Symbol('IListingSaleStatusService');
 
+// Offers without a product (#4749)
+export const UNLINKED_OFFER_REPOSITORY_TOKEN = Symbol('UnlinkedOfferRepositoryPort');
+export const UNLINKED_OFFERS_SERVICE_TOKEN = Symbol('IUnlinkedOffersService');
+
 // Shop-side global attribute read (#1835)
 export const SHOP_ATTRIBUTE_READ_SERVICE_TOKEN = Symbol('IShopAttributeReadService');
 

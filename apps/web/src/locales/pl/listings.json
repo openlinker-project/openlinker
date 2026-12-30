@@ -1927,6 +1927,18 @@
         "show": "Pokaż te oferty",
         "title": "{connection} zgłasza blokadę na poziomie sklepu.",
         "unknownConnection": "Połączenie"
+      },
+      "unlinkedOffers": {
+        "body": {
+          "few": "{n} oferty w Twoich kanałach nie mają produktu w OpenLinkerze, więc ich stan się nie aktualizuje.",
+          "many": "{n} ofert w Twoich kanałach nie ma produktu w OpenLinkerze, więc ich stan się nie aktualizuje.",
+          "one": "{n} oferta w Twoich kanałach nie ma produktu w OpenLinkerze, więc jej stan się nie aktualizuje.",
+          "other": "{n} oferty w Twoich kanałach nie ma produktu w OpenLinkerze, więc jej stan się nie aktualizuje."
+        },
+        "bodyUnknown": "Tu czekają oferty z Twoich kanałów, które nie mają produktu w OpenLinkerze. Ich stan się nie aktualizuje.",
+        "label": "Oferty bez produktu",
+        "short": "bez produktu",
+        "show": "Pokaż te oferty"
       }
     },
     "card": {
@@ -2623,6 +2635,96 @@
       "publishing": "Publikowanie w sklepie",
       "queued": "W kolejce"
     }
+  },
+  "unlinkedOffersPage": {
+    "columns": {
+      "action": "Akcja",
+      "barcode": "EAN / GTIN",
+      "channel": "Kanał",
+      "offer": "Oferta",
+      "reason": "Dlaczego nie ma produktu",
+      "sku": "SKU"
+    },
+    "description": "Te oferty są w Twoich kanałach, ale OpenLinker nie wie, który produkt sprzedają. Nie aktualizuje ich stanu, a zamówienia z nich czekają. Oferta znika z listy, gdy dostanie produkt.",
+    "dialog": {
+      "cancel": "Anuluj",
+      "chosen": "Produkt:",
+      "description": "Wybierz produkt, który sprzedaje oferta {offer} w kanale {channel}.",
+      "done": "OpenLinker wie już, który produkt sprzedaje ta oferta.",
+      "doneOrders": {
+        "few": "{n} zamówienia, które czekały na tę ofertę, są przetwarzane ponownie.",
+        "many": "{n} zamówień, które czekały na tę ofertę, jest przetwarzanych ponownie.",
+        "one": "{n} zamówienie, które czekało na tę ofertę, jest przetwarzane ponownie.",
+        "other": "{n} zamówienia, które czekało na tę ofertę, jest przetwarzane ponownie."
+      },
+      "doneTitle": "Oferta powiązana",
+      "note": "W kanale {channel} nic się teraz nie zmieni. Gdy stan tego produktu zmieni się w OpenLinkerze, oferta dostanie nową liczbę.",
+      "searchLabel": "Produkt",
+      "searchPlaceholder": "Nazwa, SKU lub EAN",
+      "submit": "Powiąż ofertę",
+      "submitting": "Wiążę...",
+      "title": "Powiąż ofertę z produktem"
+    },
+    "empty": {
+      "backToListings": "Wróć do ofert",
+      "clearFilters": "Wyczyść filtry",
+      "filtered": "Żadna oferta bez produktu nie pasuje do tych filtrów.",
+      "filteredTitle": "Nic nie znaleziono",
+      "none": "Każda oferta, którą OpenLinker odczytał z Twoich kanałów, ma produkt.",
+      "title": "Wszystkie oferty mają produkt"
+    },
+    "errorTitle": "Nie udało się wczytać ofert",
+    "filters": {
+      "anyChannel": "Dowolny kanał",
+      "anyReason": "Dowolny powód",
+      "channel": "Kanał",
+      "ended": "Zakończone oferty",
+      "hideEnded": "Ukryj zakończone oferty",
+      "reason": "Powód",
+      "searchLabel": "Szukaj ofert bez produktu",
+      "searchPlaceholder": "Numer oferty, nazwa, SKU lub EAN",
+      "showEnded": "Pokaż też zakończone oferty"
+    },
+    "link": "Powiąż",
+    "loading": "Wczytywanie ofert",
+    "openConnection": "Otwórz połączenie",
+    "reasons": {
+      "ambiguous_barcode": {
+        "hint": "OpenLinker nie zgaduje. Powiąż właściwy ręcznie.",
+        "label": "Więcej niż jeden produkt ma ten EAN"
+      },
+      "ambiguous_sku": {
+        "hint": "OpenLinker nie zgaduje. Powiąż właściwy ręcznie.",
+        "label": "Więcej niż jeden produkt ma to SKU"
+      },
+      "catalogue_not_set": {
+        "hint": "Połączenie nie wskazuje, z którego katalogu produktów korzysta, więc OpenLinker nie porównał EAN-u.",
+        "label": "Nie wybrano katalogu produktów"
+      },
+      "details_not_read": {
+        "hint": "Kanał nie zwrócił jej SKU i EAN-u. Zsynchronizuj oferty z marketplace jeszcze raz albo powiąż ją ręcznie.",
+        "label": "Nie udało się odczytać oferty"
+      },
+      "import_running": {
+        "hint": "OpenLinker powiąże ofertę, gdy import się skończy.",
+        "label": "Trwa import produktów"
+      },
+      "no_identifiers": {
+        "hint": "Dodaj SKU do oferty w kanale albo powiąż ją ręcznie.",
+        "label": "Oferta nie ma SKU ani EAN-u"
+      },
+      "no_match": {
+        "hint": "OpenLinker próbuje ponownie co 10 minut, więc zaimportowany produkt znajdzie się sam.",
+        "label": "Żaden produkt nie ma tego SKU ani EAN-u"
+      },
+      "unknown": {
+        "hint": "Powiąż ją ręcznie.",
+        "label": "Oferta nie ma produktu"
+      }
+    },
+    "retry": "Spróbuj ponownie",
+    "theChannel": "kanał",
+    "title": "Oferty bez produktu"
   },
   "useResolveStream": {
     "failed": "Dopasowywanie kategorii zgłosiło błąd w trakcie tej partii, więc wyniki są niekompletne.",

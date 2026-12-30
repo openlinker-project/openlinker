@@ -108,6 +108,7 @@ export type {
   IOfferMappingSyncService,
   OfferMappingSyncOptions,
   OfferMappingSyncResult,
+  OfferRelinkResult,
 } from './application/services/offer-mapping-sync.service.interface';
 export type { IOfferMappingsService } from './application/services/offer-mappings.service.interface';
 export type { OfferMappingRepositoryPort } from './domain/ports/offer-mapping-repository.port';
@@ -518,6 +519,25 @@ export { OfferStockRestoreReversalIncompleteError } from './domain/exceptions/of
 export { OfferStockRestoreWriteIncompleteError } from './domain/exceptions/offer-stock-restore-write-incomplete.error';
 export type { IStaleOfferPauseService } from './application/interfaces/stale-offer-pause.service.interface';
 export type { StaleOfferPauseResult } from './domain/types/stale-offer-pause.types';
+// Marketplace offers without a product (#4749).
+export { UnlinkedOffer } from './domain/entities/unlinked-offer.entity';
+export type { UnlinkedOfferRepositoryPort } from './domain/ports/unlinked-offer-repository.port';
+export { UnlinkedOfferReasonValues, isUnlinkedOfferReason } from './domain/types/unlinked-offer.types';
+export type {
+  PaginatedUnlinkedOffers,
+  RecordUnlinkedOfferInput,
+  UnlinkedOfferFilters,
+  UnlinkedOfferReason,
+} from './domain/types/unlinked-offer.types';
+export {
+  OfferLinkRefusalReasonValues,
+  OfferLinkRefusedException,
+} from './domain/exceptions/unlinked-offer.exceptions';
+export type { OfferLinkRefusalReason } from './domain/exceptions/unlinked-offer.exceptions';
+export type {
+  IUnlinkedOffersService,
+  LinkOfferInput,
+} from './application/interfaces/unlinked-offers.service.interface';
 // Listings taken off sale after a master deletion (#3962): the hold record,
 // and the product page's per-channel read + "put back on sale".
 export { ListingSaleHold } from './domain/entities/listing-sale-hold.entity';

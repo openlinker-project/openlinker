@@ -164,6 +164,8 @@ export interface MarketplaceOffersSyncPayloadV1 {
    * after its first page. Absent on the first page, whose job id becomes the run.
    */
   runId?: string;
+  /** ISO time the full scan was asked for. Its last page drops older stored offers (#4749). */
+  scanStartedAt?: string;
 }
 
 /**

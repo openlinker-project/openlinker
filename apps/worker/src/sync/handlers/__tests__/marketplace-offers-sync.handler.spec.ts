@@ -14,7 +14,7 @@ import type { JobEnqueuePort } from '@openlinker/core/sync';
 describe('MarketplaceOffersSyncHandler', () => {
   let handler: MarketplaceOffersSyncHandler;
   let syncLock: { acquire: jest.Mock; release: jest.Mock; extend: jest.Mock };
-  type OfferMappingSyncServiceLike = { sync: jest.Mock };
+  type OfferMappingSyncServiceLike = { sync: jest.Mock; relink: jest.Mock };
   let offerMappingSync: OfferMappingSyncServiceLike;
   let jobEnqueue: jest.Mocked<JobEnqueuePort>;
   let cursorRepository: jest.Mocked<ConnectionCursorRepositoryPort>;
@@ -22,6 +22,7 @@ describe('MarketplaceOffersSyncHandler', () => {
   beforeEach(() => {
     offerMappingSync = {
       sync: jest.fn(),
+      relink: jest.fn(),
     };
 
     jobEnqueue = {
@@ -84,6 +85,7 @@ describe('MarketplaceOffersSyncHandler', () => {
       cursor: null,
       feedType: 'offers',
       masterConnectionId: null,
+      scanStartedAt: job.createdAt,
     });
     expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -142,6 +144,47 @@ describe('MarketplaceOffersSyncHandler', () => {
 
       expect(second.payload).toMatchObject({ cursor: 'mfx1:50' });
       expect(second.key).toBe('marketplace.offers.sync:offers:connection-1:scan-a:mfx1:50');
+    });
+  });
+
+  describe('start of a full scan (#4749)', () => {
+    const page = { scanned: 0, linked: 0, skipped: 0 };
+    const startSeenBySync = (): Date | undefined => {
+      const [, options] = offerMappingSync.sync.mock.calls[0] as [string, { scanStartedAt?: Date }];
+      return options.scanStartedAt;
+    };
+
+    it('should carry the start of the first page to the last one', async () => {
+      offerMappingSync.sync.mockResolvedValue({ ...page, nextCursor: '50' });
+      const first = createJob({ schemaVersion: 1, limit: 50, cursor: null, feedType: 'offers' });
+      await handler.execute(first);
+      const [followUp] = jobEnqueue.enqueueJob.mock.calls[0];
+      offerMappingSync.sync.mockClear();
+
+      offerMappingSync.sync.mockResolvedValue({ ...page, nextCursor: null });
+      await handler.execute({ ...createJob(followUp.payload), createdAt: new Date(0) });
+
+      expect(startSeenBySync()).toEqual(first.createdAt);
+    });
+
+    it('should not know the start of a scan entered in the middle', async () => {
+      offerMappingSync.sync.mockResolvedValue({ ...page, nextCursor: null });
+
+      await handler.execute(
+        createJob({ schemaVersion: 1, limit: 50, cursor: '50', feedType: 'offers' })
+      );
+
+      expect(startSeenBySync()).toBeUndefined();
+    });
+
+    it('should have no start for the event feed', async () => {
+      offerMappingSync.sync.mockResolvedValue({ ...page, nextCursor: null });
+
+      await handler.execute(
+        createJob({ schemaVersion: 1, limit: 25, cursorKey: 'k', feedType: 'events' })
+      );
+
+      expect(startSeenBySync()).toBeUndefined();
     });
   });
 

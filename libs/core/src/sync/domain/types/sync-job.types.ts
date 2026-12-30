@@ -52,6 +52,8 @@ export const JobTypeValues = [
   // emit at their write site and need no job.
   'automation.trigger.deadlineSweep',
   'marketplace.offers.sync',
+  // Second try for the stored offers without a product (#4749). Calls no marketplace.
+  'marketplace.offers.relink',
   'marketplace.offerQuantity.update',
   // Steady-state reconcile of outstanding asynchronously-acknowledged
   // quantity writes — the "confirm later" half of #2621's non-blocking
@@ -453,6 +455,7 @@ export const ConnectionWideJobTypeValues = [
   'returns.orphan.reconcile',
   'automation.trigger.deadlineSweep',
   'marketplace.offers.sync',
+  'marketplace.offers.relink',
   'marketplace.offerQuantity.reconcile',
   'marketplace.offer.statusSync',
   'marketplace.offer.pauseStaleSweep',

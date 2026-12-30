@@ -903,6 +903,9 @@ export function createMockApiClient(
         rows: [],
       }),
       getSaleHoldAttentionCount: vi.fn().mockResolvedValue({ productsStillOnSale: 0 }),
+      listUnlinkedOffers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      countUnlinkedOffers: vi.fn().mockResolvedValue({ total: 0 }),
+      linkOffer: vi.fn().mockResolvedValue({ ordersEnqueued: 0 }),
       releaseSaleHolds: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       // ADR-046: the frontend holds no default format, so a component that
       // mounts a description editor renders a disabled placeholder until this

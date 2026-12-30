@@ -21,6 +21,7 @@ import { OrdersModule as CoreOrdersModule } from '@openlinker/core/orders';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { ListingsController } from './http/listings.controller';
 import { ListingSaleStatusController } from './http/listing-sale-status.controller';
+import { UnlinkedOffersController } from './http/unlinked-offers.controller';
 import { BulkListingController } from './http/bulk-listing.controller';
 import { ShopPublishController } from './http/shop-publish.controller';
 import { BulkShopPublishController } from './http/bulk-shop-publish.controller';
@@ -58,6 +59,8 @@ import { PRICE_SYNC_MODE_OVERRIDE_SERVICE_TOKEN } from './application/services/p
     // Before ListingsController for the same reason (#3962): its `GET :id`
     // would swallow `GET /listings/sale-holds/attention-count`.
     ListingSaleStatusController,
+    // Same reason (#4749).
+    UnlinkedOffersController,
     ListingsController,
     BulkListingController,
     ShopPublishController,

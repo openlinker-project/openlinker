@@ -3,9 +3,11 @@
  *
  * "Needs a look" beside the listings lifecycle tabs:
  *
- *   Needs a look  4 price changes · 3 blocked by shop · 1 selling deleted
+ *   Needs a look  4 price changes · 12 without a product · 3 blocked by shop · 1 selling deleted
  *
  * - price changes: the review queue's open count; opens the queue view.
+ * - without a product: offers on the channels that no product in OpenLinker is
+ *   linked to; opens their own list, because they are not listings yet (#4749).
  * - blocked by shop: listings carrying a shop-level (account-scoped) problem,
  *   counted across every page (#4045). It carries what the notice above the
  *   table used to say - the problem, its code and that it is reported against
@@ -29,6 +31,9 @@ export interface ListingAttentionSummaryProps {
   /** The price-change queue's open count; `null` while unknown. */
   priceChanges: number | null;
   onReviewPriceChanges: () => void;
+  /** Offers without a product; `null` while unknown. */
+  unlinkedOffers: number | null;
+  onShowUnlinkedOffers: () => void;
   attention: OfferAttentionCounts | null;
   shopBlocked: boolean;
   /** Applies the shop-blocked filter, narrowed to one connection when given. */
@@ -42,6 +47,8 @@ export interface ListingAttentionSummaryProps {
 export function ListingAttentionSummary({
   priceChanges,
   onReviewPriceChanges,
+  unlinkedOffers,
+  onShowUnlinkedOffers,
   attention,
   shopBlocked,
   onShowShopBlocked,
@@ -72,6 +79,31 @@ export function ListingAttentionSummary({
             }}
           >
             {copy.priceChanges.review}
+          </Button>
+        </div>
+      ),
+    },
+    {
+      id: 'unlinked-offers',
+      label: copy.unlinkedOffers.label,
+      short: copy.unlinkedOffers.short,
+      tone: 'warning',
+      total: unlinkedOffers ?? undefined,
+      body: (close) => (
+        <div className="attention-note">
+          <p>
+            {unlinkedOffers === null
+              ? copy.unlinkedOffers.bodyUnknown
+              : plural(unlinkedOffers, copy.unlinkedOffers.body)}
+          </p>
+          <Button
+            className="button--sm"
+            onClick={() => {
+              close();
+              onShowUnlinkedOffers();
+            }}
+          >
+            {copy.unlinkedOffers.show}
           </Button>
         </div>
       ),

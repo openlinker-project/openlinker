@@ -57,6 +57,9 @@ import { ShopProductStatusSnapshotOrmEntity } from './infrastructure/persistence
 import { ShopProductStatusSnapshotRepository } from './infrastructure/persistence/repositories/shop-product-status-snapshot.repository';
 import { ListingSaleHoldOrmEntity } from './infrastructure/persistence/entities/listing-sale-hold.orm-entity';
 import { ListingSaleHoldRepository } from './infrastructure/persistence/repositories/listing-sale-hold.repository';
+import { UnlinkedOfferOrmEntity } from './infrastructure/persistence/entities/unlinked-offer.orm-entity';
+import { UnlinkedOfferRepository } from './infrastructure/persistence/repositories/unlinked-offer.repository';
+import { UnlinkedOffersService } from './application/services/unlinked-offers.service';
 import { ListingSaleStatusService } from './application/services/listing-sale-status.service';
 import { SellerPoliciesCacheOrmEntity } from './infrastructure/persistence/entities/seller-policies-cache.orm-entity';
 import { SellerPoliciesCacheRepository } from './infrastructure/persistence/repositories/seller-policies-cache.repository';
@@ -140,6 +143,8 @@ import {
   SHOP_PRODUCT_MAPPINGS_SERVICE_TOKEN,
   STALE_OFFER_PAUSE_SERVICE_TOKEN,
   LISTING_SALE_HOLD_REPOSITORY_TOKEN,
+  UNLINKED_OFFER_REPOSITORY_TOKEN,
+  UNLINKED_OFFERS_SERVICE_TOKEN,
   LISTING_SALE_STATUS_SERVICE_TOKEN,
   COVERAGE_GAP_READ_SERVICE_TOKEN,
   STOCK_AT_RISK_READ_SERVICE_TOKEN,
@@ -215,6 +220,7 @@ export {
       OfferCommercialSnapshotOrmEntity,
       ShopProductStatusSnapshotOrmEntity,
       ListingSaleHoldOrmEntity,
+      UnlinkedOfferOrmEntity,
       DestinationCategoryOrmEntity,
       PriceChangeEpisodeOrmEntity,
       PriceChangeAutoAppliedLogOrmEntity,
@@ -260,6 +266,8 @@ export {
     ShopStatusSyncService,
     ShopProductStatusSnapshotRepository,
     ListingSaleHoldRepository,
+    UnlinkedOfferRepository,
+    UnlinkedOffersService,
     ListingSaleStatusService,
     OfferCreationEnqueueService,
     BulkListingSubmitService,
@@ -422,6 +430,14 @@ export {
       useExisting: ShopProductStatusSnapshotRepository,
     },
     {
+      provide: UNLINKED_OFFER_REPOSITORY_TOKEN,
+      useExisting: UnlinkedOfferRepository,
+    },
+    {
+      provide: UNLINKED_OFFERS_SERVICE_TOKEN,
+      useExisting: UnlinkedOffersService,
+    },
+    {
       provide: LISTING_SALE_HOLD_REPOSITORY_TOKEN,
       useExisting: ListingSaleHoldRepository,
     },
@@ -572,6 +588,7 @@ export {
     STALE_OFFER_PAUSE_SERVICE_TOKEN,
     LISTING_SALE_HOLD_REPOSITORY_TOKEN,
     LISTING_SALE_STATUS_SERVICE_TOKEN,
+    UNLINKED_OFFERS_SERVICE_TOKEN,
   LISTING_SALE_HOLD_REPOSITORY_TOKEN,
   LISTING_SALE_STATUS_SERVICE_TOKEN,
     COVERAGE_GAP_READ_SERVICE_TOKEN,

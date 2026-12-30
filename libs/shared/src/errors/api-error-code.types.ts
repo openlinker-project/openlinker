@@ -210,6 +210,12 @@ export const ApiErrorCodeValues = [
   'ORDER_HANDLED_BY_ROUTING',
   /** A product deleted at the source cannot be put back on sale (409). params: `productId`. */
   'SALE_HOLD_RELEASE_REFUSED',
+  /** The offer is not on the list of offers without a product (404). params: `externalOfferId`. (#4749) */
+  'UNLINKED_OFFER_NOT_FOUND',
+  /** The chosen product does not exist any more. params: `externalOfferId`. (#4749) */
+  'UNLINKED_OFFER_VARIANT_NOT_FOUND',
+  /** The offer is already linked to another product (409). params: `externalOfferId`. (#4749) */
+  'UNLINKED_OFFER_ALREADY_LINKED',
   /** The order has no source external id for the connection (500). params: `orderId`, `connectionId`. */
   'ORDER_SOURCE_ID_MISSING',
   'SOURCE_ORDER_NOT_FOUND',

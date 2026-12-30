@@ -166,7 +166,7 @@ const ROWS: readonly CatalogueRow[] = [
     rewind: 'restart-pass',
   },
   {
-    match: /^master\.[a-z-]+\.(completedAt|remainingNull):connection:/,
+    match: /^master\.[a-z-]+\.(completedAt|firstImportedAt|remainingNull):connection:/,
     family: 'completion-stamp',
     writerJobType: null,
     rewind: null,

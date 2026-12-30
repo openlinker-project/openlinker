@@ -31,6 +31,7 @@ import { PriceChangeApplyHandler } from './price-change-apply.handler';
 import { MarketplaceOfferCreateHandler } from './marketplace-offer-create.handler';
 import { MarketplaceOfferPollCreationStatusHandler } from './marketplace-offer-poll-creation-status.handler';
 import { MarketplaceOffersSyncHandler } from './marketplace-offers-sync.handler';
+import { MarketplaceOffersRelinkHandler } from './marketplace-offers-relink.handler';
 import { MarketplaceOfferStatusSyncHandler } from './marketplace-offer-status-sync.handler';
 import { MarketplaceOfferRefreshSnapshotHandler } from './marketplace-offer-refresh-snapshot.handler';
 import { MarketplaceOfferStockRestoreHandler } from './marketplace-offer-stock-restore.handler';
@@ -119,6 +120,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceOfferCreateHandler: MarketplaceOfferCreateHandler,
     private readonly marketplaceOfferPollCreationStatusHandler: MarketplaceOfferPollCreationStatusHandler,
     private readonly marketplaceOffersSyncHandler: MarketplaceOffersSyncHandler,
+    private readonly marketplaceOffersRelinkHandler: MarketplaceOffersRelinkHandler,
     private readonly marketplaceOfferStatusSyncHandler: MarketplaceOfferStatusSyncHandler,
     private readonly marketplaceOfferRefreshSnapshotHandler: MarketplaceOfferRefreshSnapshotHandler,
     private readonly marketplaceOfferStockRestoreHandler: MarketplaceOfferStockRestoreHandler,
@@ -300,6 +302,11 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'marketplace.offers.sync',
       this.marketplaceOffersSyncHandler,
+      'bulk'
+    );
+    this.handlerRegistry.register(
+      'marketplace.offers.relink',
+      this.marketplaceOffersRelinkHandler,
       'bulk'
     );
     this.handlerRegistry.register(

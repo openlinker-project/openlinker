@@ -96,12 +96,21 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       `Executing marketplace.offers.sync job ${job.id} for connection ${job.connectionId} (limit=${payload.limit}, feedType=${feedType}, cursor=${effectiveCursor ?? 'none'})`
     );
 
+    // Known only for a scan that began at the first offer: a scan entered in the
+    // middle has not seen the offers before it and must not call them gone.
+    const scanStartedAt =
+      payload.scanStartedAt ??
+      (feedType === 'offers' && effectiveCursor === null
+        ? new Date(job.createdAt).toISOString()
+        : undefined);
+
     try {
       const result = await this.offerMappingSync.sync(job.connectionId, {
         limit: payload.limit,
         cursor: effectiveCursor,
         feedType,
         masterConnectionId: payload.masterConnectionId ?? null,
+        ...(scanStartedAt === undefined ? {} : { scanStartedAt: new Date(scanStartedAt) }),
       });
 
       this.logger.log(
@@ -127,6 +136,7 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
           feedType,
           masterConnectionId: payload.masterConnectionId ?? null,
           ...(runId === undefined ? {} : { runId }),
+          ...(scanStartedAt === undefined ? {} : { scanStartedAt }),
         };
 
         const idempotencyKey = ['marketplace.offers.sync', feedType, job.connectionId, runId, nextCursor]
@@ -179,6 +189,9 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       feedType: payload.feedType,
       masterConnectionId: payload.masterConnectionId ?? null,
       ...(typeof payload.runId === 'string' ? { runId: payload.runId } : {}),
+      ...(typeof payload.scanStartedAt === 'string'
+        ? { scanStartedAt: payload.scanStartedAt }
+        : {}),
     };
   }
 }

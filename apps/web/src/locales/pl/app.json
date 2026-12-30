@@ -148,6 +148,7 @@
     "start": "Start",
     "stockMovements": "Ruchy magazynowe",
     "syncPacing": "Tempo synchronizacji",
+    "unlinkedOffers": "Oferty bez produktu",
     "users": "Użytkownicy",
     "webhook": "Webhook",
     "webhooks": "Webhooki",

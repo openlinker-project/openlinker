@@ -238,6 +238,7 @@ export {
   MasterSweepKindValues,
   masterSweepCursorKey,
   masterSweepCompletedAtCursorKey,
+  masterFirstImportCursorKey,
   masterSweepRemainingCountCursorKey,
   masterSweepLockKey,
 } from './domain/types/master-sweep-cursor.types';

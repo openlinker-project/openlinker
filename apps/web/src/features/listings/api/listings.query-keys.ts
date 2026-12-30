@@ -1,4 +1,5 @@
 import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
+import type { UnlinkedOffersFilters } from './unlinked-offers.types';
 import { CATEGORY_PARAMETERS_SCHEMA_VERSION } from './listings.types';
 import type { ListingsFilters, ListingsPagination } from './listings.types';
 
@@ -37,6 +38,12 @@ export const listingsQueryKeys = {
   /** #3962 - per-channel sale status of a product deleted at the source. */
   productSaleStatus: (productId: string) => ['listings', 'productSaleStatus', productId] as const,
   saleHoldAttentionCount: () => ['listings', 'saleHoldAttentionCount'] as const,
+  // Offers without a product (#4749).
+  unlinkedOffersList: (
+    filters: UnlinkedOffersFilters,
+    pagination: { limit: number; offset: number },
+  ) => ['listings', 'unlinkedOffers', filters, pagination] as const,
+  unlinkedOffersCount: () => ['listings', 'unlinkedOffersCount'] as const,
   sellerPolicies: (connectionId: string) => ['listings', 'sellerPolicies', connectionId] as const,
   responsibleProducers: (connectionId: string) =>
     ['listings', 'responsibleProducers', connectionId] as const,

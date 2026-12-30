@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/listings/domain/types
  */
+import type { OfferPublicationStatus } from './offer-status-read.types';
 
 /**
  * Offer feed input (pagination options).
@@ -20,6 +21,9 @@ export interface OfferFeedInput {
 
 /**
  * Single offer feed item with deterministic linking keys.
+ *
+ * `null` says the offer has no such value. Leave `sku`, `ean` and `gtin` out when
+ * the offer could not be read, so it is not shown as an offer without them.
  */
 export interface OfferFeedItem {
   offerId: string;
@@ -27,6 +31,9 @@ export interface OfferFeedItem {
   sku?: string | null;
   ean?: string | null;
   gtin?: string | null;
+  /** The offer's title, shown to a person who links it by hand. */
+  name?: string | null;
+  publicationStatus?: OfferPublicationStatus | null;
   raw?: Record<string, unknown>;
 }
 

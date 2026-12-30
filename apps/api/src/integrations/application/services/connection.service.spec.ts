@@ -2572,6 +2572,85 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('first offer scan (#4749)', () => {
+      const withState = (
+        status: 'active' | 'disabled',
+        enabledCapabilities: string[]
+      ): Connection =>
+        new Connection(
+          'connection-123',
+          'allegro',
+          'Test Connection',
+          status,
+          {},
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          enabledCapabilities
+        );
+      const adapterSupports = (supportedCapabilities: string[]): void => {
+        integrationsService.getAdapter.mockResolvedValue({
+          connection: mockConnection,
+          adapter: {},
+          metadata: { supportedCapabilities },
+        } as unknown as Awaited<ReturnType<IIntegrationsService['getAdapter']>>);
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities,
+        } as unknown as Awaited<ReturnType<IIntegrationsService['resolveAdapterMetadata']>>);
+      };
+      const firstScan = {
+        jobType: 'marketplace.offers.sync',
+        connectionId: 'connection-123',
+        payload: { schemaVersion: 1, limit: 100, cursor: null, feedType: 'offers' },
+        idempotencyKey: 'bootstrap:connection-123:offers:sync',
+      };
+
+      it('should read all offers once when a connection is switched on', async () => {
+        adapterSupports(['OfferManager', 'OfferEventReader']);
+        connectionPort.get.mockResolvedValue(withState('disabled', ['OfferManager']));
+        connectionPort.update.mockResolvedValue(withState('active', ['OfferManager']));
+
+        await service.update('connection-123', { status: 'active' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(firstScan);
+      });
+
+      it('should read all offers once when offers are switched on later', async () => {
+        adapterSupports(['OfferManager', 'OfferEventReader']);
+        connectionPort.get.mockResolvedValue(withState('active', []));
+        connectionPort.update.mockResolvedValue(withState('active', ['OfferManager']));
+
+        await service.update('connection-123', {
+          enabledCapabilities: ['OfferManager'],
+        } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(firstScan);
+      });
+
+      it('should not scan when nothing about the connection was switched on', async () => {
+        adapterSupports(['OfferManager', 'OfferEventReader']);
+        connectionPort.get.mockResolvedValue(withState('active', ['OfferManager']));
+        connectionPort.update.mockResolvedValue(withState('active', ['OfferManager']));
+
+        await service.update('connection-123', { name: 'Renamed' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(firstScan);
+      });
+
+      it('should leave a channel without an event feed to its own full scan', async () => {
+        adapterSupports(['OfferManager']);
+        connectionPort.get.mockResolvedValue(withState('disabled', ['OfferManager']));
+        connectionPort.update.mockResolvedValue(withState('active', ['OfferManager']));
+
+        await service.update('connection-123', { status: 'active' } as ConnectionUpdate);
+
+        expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(firstScan);
+      });
+    });
+
     describe('catalogue bootstrap on enable', () => {
       const withState = (
         status: 'active' | 'disabled',
