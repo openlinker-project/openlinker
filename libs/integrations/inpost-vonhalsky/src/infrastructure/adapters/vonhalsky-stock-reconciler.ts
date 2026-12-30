@@ -42,9 +42,17 @@ export class VonHalskyStockReconciler {
     if (pending.length === 0) {
       return { reconciled: 0, stillPending: 0 };
     }
-    const found = await this.offers.readMany(pending.map(({ offerId }) => offerId));
+    const { found, unreadable } = await this.offers.readMany(pending.map(({ offerId }) => offerId));
     const outcomes: Array<{ write: VonHalskyStockWrite; outcome: VonHalskyStockOutcome }> = [];
     for (const write of pending) {
+      const error = unreadable.get(write.offerId);
+      if (error !== undefined) {
+        this.logger.warn(
+          `Could not read back an InPost Von Halsky offer ` +
+            `[connectionId=${this.connectionId}, offerId=${write.offerId}]: ${error.message}`,
+        );
+        continue;
+      }
       const judgement = await this.judge(write, found.get(write.offerId) ?? null);
       if (judgement !== null) {
         outcomes.push({ write, outcome: judgement });

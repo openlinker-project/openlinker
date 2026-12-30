@@ -116,9 +116,17 @@ describe('order cancel', () => {
     ['no refund', []],
     ['a refund of a part', [{ refundAmount: pln(59.97) }]],
     ['a declined refund', [{ refundPaymentStatus: 'DECLINED' }]],
-    ['a refund without a payment', [{ refundPaymentStatus: null }]],
+    ['a new case without a payment', [{ status: 'NEW', refundPaymentStatus: null }]],
+    ['a rejected case', [{ status: 'REJECTED', refundPaymentStatus: null }]],
   ])('should ask for a refund first with %s', (_name, rows) => {
     expect(decide(...rows)).toEqual({ allowed: false, reason: 'refund-required' });
+  });
+
+  it('should not ask for a second refund when an accepted one has no payment status yet', () => {
+    expect(decide({ status: 'ACCEPTED', refundPaymentStatus: null })).toEqual({
+      allowed: false,
+      reason: 'refund-in-progress',
+    });
   });
 
   it('should say that a refund is running, also next to a settled part', () => {

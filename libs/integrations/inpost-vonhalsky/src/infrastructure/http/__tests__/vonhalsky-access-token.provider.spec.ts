@@ -139,4 +139,12 @@ describe('VonHalskyAccessTokenProvider', () => {
   ])('should classify %s', async (_name, scripted, expected) => {
     expect(await caught(provider(scriptedFetch(scripted)).get())).toBeInstanceOf(expected);
   });
+
+  it('should blame the login method, not the keys, when the application may not use it', async () => {
+    const refused = answer(400, { error: 'unauthorized_client' });
+    const error = await caught(provider(scriptedFetch(refused)).get());
+    expect(error).toBeInstanceOf(VonHalskyAuthenticationException);
+    expect((error as Error).message).toContain('login method Client credentials');
+    expect((error as Error).message).not.toContain('secret');
+  });
 });

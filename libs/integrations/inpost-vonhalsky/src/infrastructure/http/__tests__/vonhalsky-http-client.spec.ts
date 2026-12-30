@@ -176,6 +176,12 @@ describe('VonHalskyHttpClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
+    it('should send a read once when the caller asks for no retry', async () => {
+      const { client, fetchMock } = setup(answer(502));
+      expect(await caught(client.get(ORDERS, undefined, { retry: false }))).toMatchObject({ statusCode: 502 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('should give up on a read after three tries', async () => {
       const { client, fetchMock } = setup(answer(500), answer(500), answer(500));
       expect(await caught(client.get(ORDERS))).toMatchObject({ statusCode: 500 });
@@ -214,6 +220,20 @@ describe('VonHalskyHttpClient', () => {
       expect(error).toBeInstanceOf(VonHalskyNetworkException);
       expect(error).not.toBeInstanceOf(VonHalskyAmbiguousWriteException);
       expect(isRequestNotSentError(error)).toBe(true);
+    });
+
+    it('should not call a write ambiguous when the login before it failed', async () => {
+      const { client, fetchMock, tokens } = setup();
+      const lost = new VonHalskyNetworkException('InPost Von Halsky login did not answer');
+      tokens.get.mockReset().mockRejectedValue(lost);
+      expect(await caught(client.post(OFFERS, {}))).toBe(lost);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should call a write ambiguous when its second try after a new login is lost', async () => {
+      const { client, fetchMock } = setup(STAGE_ERRORS.badToken(), new Error('socket hang up'));
+      expect(await caught(client.post(OFFERS, {}))).toBeInstanceOf(VonHalskyAmbiguousWriteException);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('should pass a rate-limit wait error through unchanged', async () => {

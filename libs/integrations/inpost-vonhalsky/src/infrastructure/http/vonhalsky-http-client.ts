@@ -45,6 +45,7 @@ import type {
   IVonHalskyHttpClient,
   VonHalskyPatchOptions,
   VonHalskyQuery,
+  VonHalskyReadOptions,
   VonHalskyWriteOptions,
 } from './vonhalsky-http-client.interface';
 
@@ -85,9 +86,13 @@ export class VonHalskyHttpClient implements IVonHalskyHttpClient {
     this.readRetryDelaysMs = settings.readRetryDelaysMs ?? VONHALSKY_READ_RETRY_DELAYS_MS;
   }
 
-  async get(path: string, query?: VonHalskyQuery): Promise<unknown> {
+  async get(
+    path: string,
+    query?: VonHalskyQuery,
+    { retry = true }: VonHalskyReadOptions = {},
+  ): Promise<unknown> {
     const call: Call = { method: 'GET', path, query, repeatable: true };
-    for (const delayMs of this.readRetryDelaysMs) {
+    for (const delayMs of retry ? this.readRetryDelaysMs : []) {
       try {
         return await this.send(call);
       } catch (error) {
