@@ -43,6 +43,7 @@ import {
 import {
   AVAILABILITY_SERVICE_TOKEN,
   type IAvailabilityService,
+  type InventoryMasterPort,
 } from '@openlinker/core/inventory';
 import { AvailabilityUnknownError } from '../../domain/exceptions/availability-unknown.error';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -204,7 +205,13 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     // matching note in `OfferBuilderService`. Only a publish that keeps the shop's own
     // stock omits it (#4710), and then the master states the opening quantity.
     const stockControl = await this.availabilityService.applyPublishControls({
-      quantity: input.stock ?? (await this.resolveOpeningStock(input, variant, productMaster)),
+      quantity: input.stock ?? (await this.resolveOpeningStock(
+          input,
+          variant,
+          siblings,
+          masterConnectionId,
+          productMaster
+        )),
       scope: { kind: 'channel', connectionId: input.connectionId },
     });
     if (stockControl.quantity === null) {
@@ -276,13 +283,16 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
 
   /**
    * The quantity a new shop product opens with (#4710). OpenLinker's own positions
-   * answer first, net of what it already promised. A master that keeps no positions
-   * here (it is not an `InventoryMaster`) is asked directly. Neither knowing means 0:
-   * the product exists and cannot be bought until somebody states a stock.
+   * answer first, net of what it already promised. Without one the master is asked
+   * directly: a new product reaches the catalogue before its first stock sync, and a
+   * master that is not an `InventoryMaster` never gets a position here. Neither knowing
+   * means 0: the product exists and cannot be bought until somebody states a stock.
    */
   private async resolveOpeningStock(
     input: BuildPublishProductCommandInput,
     variant: ProductVariant,
+    siblings: readonly ProductVariant[],
+    masterConnectionId: string,
     productMaster: ProductMasterPort
   ): Promise<number> {
     const [promisable] = await this.availabilityService.getPromisableQuantities({
@@ -295,18 +305,50 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     if (promisable.observedAt !== null) {
       return promisable.quantity;
     }
-    const stated = isOpeningStockReader(productMaster)
-      ? await productMaster.readOpeningStock({
-          productId: variant.productId,
-          variantId: variant.id,
-        })
-      : null;
+    const stated =
+      (await this.readMasterStock(masterConnectionId, variant, siblings)) ??
+      (isOpeningStockReader(productMaster)
+        ? await productMaster.readOpeningStock({
+            productId: variant.productId,
+            variantId: variant.id,
+          })
+        : null);
     if (stated === null) {
       this.logger.log(
         `No stock known for variant=${variant.id}; it opens with 0 on connection=${input.connectionId}`
       );
     }
     return stated ?? 0;
+  }
+
+  /**
+   * What an `InventoryMaster` has of the variant right now, over all its locations.
+   * `null` when the master keeps no stock or reports none for the variant. A row with
+   * no variant belongs to the product's only variant, as in the stock sync. A failed
+   * read throws, so the publish is retried.
+   */
+  private async readMasterStock(
+    masterConnectionId: string,
+    variant: ProductVariant,
+    siblings: readonly ProductVariant[]
+  ): Promise<number | null> {
+    const master = await this.connectionPort.get(masterConnectionId);
+    if (!master.enabledCapabilities.includes('InventoryMaster')) {
+      return null;
+    }
+    const inventoryMaster = await this.integrationsService.getCapabilityAdapter<InventoryMasterPort>(
+      masterConnectionId,
+      'InventoryMaster'
+    );
+    const rows = (await inventoryMaster.listInventory(variant.productId)).filter(
+      (row) => (row.variantId ?? (siblings.length === 1 ? siblings[0].id : null)) === variant.id
+    );
+    return rows.length === 0
+      ? null
+      : Math.max(
+          0,
+          rows.reduce((sum, row) => sum + row.available, 0)
+        );
   }
 
   /**

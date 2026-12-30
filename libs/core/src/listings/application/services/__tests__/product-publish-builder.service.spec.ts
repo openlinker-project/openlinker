@@ -62,7 +62,10 @@ describe('ProductPublishBuilderService', () => {
         .mockResolvedValue({ code: null, countryIso2: null, readAt: null }),
     };
     connectionPort = {
-      get: jest.fn().mockResolvedValue({ config: { masterCatalogConnectionId: MASTER } }),
+      get: jest.fn().mockResolvedValue({
+        config: { masterCatalogConnectionId: MASTER },
+        enabledCapabilities: ['ProductMaster'],
+      }),
     };
     productMaster = {
       getProduct: jest
@@ -150,6 +153,55 @@ describe('ProductPublishBuilderService', () => {
 
       expect(command.stock).toBe(12);
       expect(readOpeningStock).toHaveBeenCalledWith({ productId: 'prod-1', variantId: VARIANT });
+    });
+
+    describe('when the master keeps stock that OpenLinker has not read yet', () => {
+      let inventoryMaster: { listInventory: jest.Mock };
+
+      beforeEach(() => {
+        positions(0, null);
+        connectionPort.get.mockResolvedValue({
+          config: { masterCatalogConnectionId: MASTER },
+          enabledCapabilities: ['ProductMaster', 'InventoryMaster'],
+        });
+        inventoryMaster = { listInventory: jest.fn() };
+        integrations.getCapabilityAdapter.mockImplementation((_id: string, capability: string) =>
+          Promise.resolve(
+            capability === 'ProductMaster'
+              ? productMaster
+              : capability === 'InventoryMaster'
+                ? inventoryMaster
+                : shopAdapter
+          )
+        );
+      });
+
+      it('should ask the master and open with what it has of this variant', async () => {
+        inventoryMaster.listInventory.mockResolvedValue([
+          { productId: 'prod-1', variantId: VARIANT, available: 5 },
+          { productId: 'prod-1', variantId: VARIANT, available: 2 },
+          { productId: 'prod-1', variantId: 'other', available: 40 },
+        ]);
+
+        expect((await service.buildPublishProductCommand(opening)).stock).toBe(7);
+        expect(integrations.getCapabilityAdapter).toHaveBeenCalledWith(MASTER, 'InventoryMaster');
+        expect(inventoryMaster.listInventory).toHaveBeenCalledWith('prod-1');
+      });
+
+      it('should count a product-level row only when the product has one variant', async () => {
+        inventoryMaster.listInventory.mockResolvedValue([{ productId: 'prod-1', available: 6 }]);
+        products.getVariantsByProductId.mockResolvedValue([{ id: VARIANT }]);
+        expect((await service.buildPublishProductCommand(opening)).stock).toBe(6);
+
+        products.getVariantsByProductId.mockResolvedValue([{ id: VARIANT, attributes: { Size: 'S' } }, { id: 'other', attributes: { Size: 'M' } }]);
+        expect((await service.buildPublishProductCommand(opening)).stock).toBe(0);
+      });
+
+      it('should fail and be retried when the master cannot be read', async () => {
+        inventoryMaster.listInventory.mockRejectedValue(new Error('PrestaShop is down'));
+
+        await expect(service.buildPublishProductCommand(opening)).rejects.toThrow('PrestaShop is down');
+      });
     });
 
     it('should open with 0 when nobody knows the quantity', async () => {

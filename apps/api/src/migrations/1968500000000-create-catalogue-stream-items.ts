@@ -13,8 +13,8 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCatalogueStreamItems1968466000000 implements MigrationInterface {
-  name = 'CreateCatalogueStreamItems1968466000000';
+export class CreateCatalogueStreamItems1968500000000 implements MigrationInterface {
+  name = 'CreateCatalogueStreamItems1968500000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
