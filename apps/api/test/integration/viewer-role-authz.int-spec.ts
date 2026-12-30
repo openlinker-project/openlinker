@@ -477,7 +477,7 @@ describe('Viewer Role Authorization', () => {
         .get(`/v1/connections/${conn.id as string}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
-      expect(adminGet.body.config).toEqual({ ...dto.config, orderDestination: 'one-shop' });
+      expect(adminGet.body.config).toEqual(dto.config);
 
       // Viewer gets an empty object
       const viewerGet = await http

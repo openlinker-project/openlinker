@@ -50,7 +50,11 @@ export function smallShop(name: string | null = 'My shop'): FirmsOverview {
   return {
     firms: [firm('f1', name)],
     connections: [
-      connection('shop.pl', 'prestashop', ['ProductMaster', 'InventoryMaster']),
+      connection('shop.pl', 'prestashop', [
+        'ProductMaster',
+        'InventoryMaster',
+        'OrderProcessorManager',
+      ]),
       connection('market', 'allegro', ['OrderSource', 'OfferManager', 'ShippingProviderManager'], {
         way: wayTo('shop.pl', 'parcels', 'papers'),
       }),

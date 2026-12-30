@@ -41,6 +41,7 @@ import {
 import {
   chooseOrderShop,
   IOrderRecordService,
+  canTakeOrders,
   isOrderShop,
   ONE_SHOP_ORDER_DESTINATION,
   ORDER_DESTINATION_CONFIG_KEY,
@@ -191,13 +192,13 @@ export class FirmsOverviewService implements IFirmsOverviewService {
             isShop,
           })
         : orders;
-    const shops = all.filter(
-      (c) =>
-        c.id !== account.id &&
-        c.status === 'active' &&
-        has(c, 'OrderProcessorManager') &&
-        scope.allows(c)
-    );
+    const takers = all.filter((c) => c.id !== account.id && canTakeOrders(c) && scope.allows(c));
+    const shops = takers.filter((c) => c.status === 'active');
+    // The order sync does the same: a source of products that takes no orders
+    // (Amazon) says nothing about them, so every shop gets them.
+    const namesNoTaker =
+      orders.kind === 'named' &&
+      !all.some((c) => c.id === orders.connectionId && has(c, 'OrderProcessorManager'));
     const shop = ((): Serving => {
       if (products.kind === 'named') return { connectionId: products.connectionId, by: 'choice' };
       if (products.kind === 'nowhere') {
@@ -210,8 +211,8 @@ export class FirmsOverviewService implements IFirmsOverviewService {
     return {
       shop,
       orders: {
-        onlyToShop: orders.kind !== 'every-shop',
-        otherShopIds: shops.map(({ id }) => id).filter((id) => id !== shop.connectionId),
+        onlyToShop: orders.kind !== 'every-shop' && !namesNoTaker,
+        otherShopIds: takers.map(({ id }) => id).filter((id) => id !== shop.connectionId),
       },
     };
   }

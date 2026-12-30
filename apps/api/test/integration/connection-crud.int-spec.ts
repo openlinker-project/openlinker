@@ -50,8 +50,8 @@ describe('Connection CRUD Integration', () => {
       expect(response.body.platformType).toBe('prestashop');
       expect(response.body.name).toBe('My PrestaShop Store');
       expect(response.body.status).toBe('active');
-      // A new account sends its orders to one shop (ADR-093).
-      const config = { ...dto.config, orderDestination: 'one-shop' };
+      // A shop is not marked "one shop": its own orders go on to every other shop (ADR-093).
+      const config = dto.config;
       expect(response.body.config).toEqual(config);
       expect(response.body.createdAt).toBeDefined();
       expect(response.body.updatedAt).toBeDefined();

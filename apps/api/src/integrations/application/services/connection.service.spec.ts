@@ -332,12 +332,24 @@ describe('ConnectionService', () => {
       expect(connectionPort.create).toHaveBeenCalledWith(
         expect.objectContaining({
           ...payload,
-          // A new account asks for one shop; accounts made earlier carry no such mark.
-          config: { ...payload.config, orderDestination: 'one-shop' },
           enabledCapabilities: expect.any(Array),
         })
       );
       expect(credentials.create).not.toHaveBeenCalled();
+    });
+
+    it('should leave a new shop unmarked, so its own orders still reach Subiekt GT', async () => {
+      connectionPort.create.mockResolvedValue(mockConnection);
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        ...(await integrationsService.resolveAdapterMetadata({ platformType: 'prestashop' })),
+        supportedCapabilities: ['ProductMaster', 'OrderSource', 'OrderProcessorManager'],
+      });
+
+      await service.create(payload);
+
+      expect(connectionPort.create).toHaveBeenCalledWith(
+        expect.objectContaining({ config: payload.config })
+      );
     });
 
     describe('master catalogue default (#4457)', () => {
@@ -487,7 +499,7 @@ describe('ConnectionService', () => {
           unknown
         >;
         expect(created).not.toHaveProperty('orderSyncStart');
-        expect(created.config).toEqual({ ...payload.config, orderDestination: 'one-shop' });
+        expect(created.config).toEqual(payload.config);
       });
 
       it('should store a now intent when an order-importing connection made no choice', async () => {
@@ -1528,7 +1540,7 @@ describe('ConnectionService', () => {
 
         await expect(service.create(payload)).resolves.toEqual(mockConnection);
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { ...payload.config, orderDestination: 'one-shop' } })
+          expect.objectContaining({ config: payload.config })
         );
       });
 
@@ -1755,7 +1767,7 @@ describe('ConnectionService', () => {
 
         await expect(service.create(payload)).resolves.toEqual(mockConnection);
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { ...payload.config, orderDestination: 'one-shop' } })
+          expect.objectContaining({ config: payload.config })
         );
       });
 
