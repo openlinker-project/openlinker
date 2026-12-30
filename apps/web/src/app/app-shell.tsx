@@ -56,6 +56,7 @@ import {
   type RailPin,
 } from './sidebar-rail';
 import { NavIcon } from './nav-icons';
+import { useStoredFlag } from './hooks/use-stored-flag';
 import { useStoredList } from './hooks/use-stored-list';
 import { useNavCounts, type NavCounts } from './hooks/use-nav-counts';
 import { useScrollEdges } from './hooks/use-scroll-edges';
@@ -136,6 +137,10 @@ const parentPin = (parent: LiveNavParent): Pinnable => ({
   label: parent.label,
 });
 
+// A group a plugin adds has no section key, and its contribution carries no
+// plugin id. Its label is the plugin's own fixed `groupLabel`, not one of the
+// app's translated names. A plugin that translates it itself only finds the
+// group open again after a language switch, which is accepted.
 const groupKey = (group: NavGroup): string =>
   (group.kind === 'live' ? group.id : undefined) ?? group.label.replace(/\s+/g, '-');
 
@@ -488,8 +493,9 @@ export function SidebarNav({
                 className={['shell-nav__link', 'shell-nav__subhead', holdsClass]
                   .filter(Boolean)
                   .join(' ')}
-                aria-expanded={open}
-                aria-controls={bodyId}
+                // On the strip these describe the menu, and the trigger sets
+                // them. Passing `undefined` would still replace its values.
+                {...(rail ? {} : { 'aria-expanded': open, 'aria-controls': bodyId })}
                 onClick={(e) => (rail ? openRailMenu(e, parent.id) : toggleSubmenu(rowId))}
               >
                 {icon}
@@ -753,6 +759,8 @@ interface WorkspaceFooterProps {
   demoMode: boolean;
   /** The sidebar is folded: one icon stands for the whole block. */
   rail?: boolean;
+  /** Desktop only: the button that folds the sidebar, placed level with the organisation's name. */
+  foldButton?: ReactElement;
 }
 
 function WorkspaceFooter({
@@ -761,28 +769,32 @@ function WorkspaceFooter({
   location,
   demoMode,
   rail = false,
+  foldButton,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
   const firmName = useFirmName();
   const menus = useRailMenus();
   const organization = firmName ?? copy.shell.organization;
+  const githubLink = (className: string): ReactElement => (
+    <a
+      className={className}
+      href="https://github.com/openlinker-project/openlinker"
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => captureDemoEvent('demo_opensource_link_clicked', { location })}
+    >
+      {copy.shell.viewOnGithub} <span aria-hidden="true">↗</span>
+    </a>
+  );
+  // The fold button comes first in both returns, so folding keeps its element and its focus.
   if (!rail || !username) {
     return (
       <div className="shell-workspace">
+        {foldButton}
         <div className="shell-workspace__header">
           <strong className="shell-workspace__name">{organization}</strong>
         </div>
-        {demoMode ? (
-          <a
-            className="shell-workspace__github-link"
-            href="https://github.com/openlinker-project/openlinker"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => captureDemoEvent('demo_opensource_link_clicked', { location })}
-          >
-            {copy.shell.viewOnGithub} <span aria-hidden="true">↗</span>
-          </a>
-        ) : null}
+        {demoMode ? githubLink('shell-workspace__github-link') : null}
         {username ? (
           <div className="shell-workspace__user">
             <span className="shell-workspace__username">{username}</span>
@@ -797,7 +809,8 @@ function WorkspaceFooter({
     );
   }
   return (
-    <div className="shell-workspace">
+    <div className={demoMode ? 'shell-workspace shell-workspace--demo' : 'shell-workspace'}>
+      {foldButton}
       <div className="shell-nav shell-workspace__rail">
         <RailItem
           as="div"
@@ -813,14 +826,15 @@ function WorkspaceFooter({
                   <span className="shell-user-chip__menu-email">{username}</span>
                 </span>
               </DropdownMenuLabel>
+              {demoMode || onLogout ? <DropdownMenuSeparator /> : null}
+              {demoMode ? (
+                <DropdownMenuItem asChild>{githubLink('rail-menu__row')}</DropdownMenuItem>
+              ) : null}
               {onLogout ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="shell-user-chip__signout" onSelect={onLogout}>
-                    <SignOutIcon />
-                    {copy.userMenu.signOut}
-                  </DropdownMenuItem>
-                </>
+                <DropdownMenuItem className="shell-user-chip__signout" onSelect={onLogout}>
+                  <SignOutIcon />
+                  {copy.userMenu.signOut}
+                </DropdownMenuItem>
               ) : null}
             </>
           }
@@ -1282,10 +1296,8 @@ export function ShellTopbar({
 
 export function AppShell({ children }: PropsWithChildren): ReactElement {
   const { isReady, session, clearSession } = useSession();
-  const [collapsedList, setCollapsedList] = useStoredList(COLLAPSED_KEY, []);
-  const collapsed = collapsedList.length > 0;
-  const toggleSidebar = (): void =>
-    animateSidebarFold(() => setCollapsedList(() => (collapsed ? [] : ['1'])));
+  const [collapsed, setCollapsed] = useStoredFlag(COLLAPSED_KEY);
+  const toggleSidebar = (): void => animateSidebarFold(() => setCollapsed(!collapsed));
   const copy = useMessages('app');
   const { showToast } = useToast();
   const systemConfigQuery = useSystemConfigQuery();
@@ -1399,12 +1411,6 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           settled ? `shell shell--app${fromBench ? ' shell--handover' : ''}` : 'shell shell--pending'
         }
       >
-        <SidebarFoldButton
-          collapsed={collapsed}
-          label={collapsed ? copy.shell.unfoldMenu : copy.shell.foldMenu}
-          controls="shell-sidebar"
-          onToggle={toggleSidebar}
-        />
         <div className="shell-sidebar" id="shell-sidebar">
           <RailMenusProvider active={collapsed}>
             <SidebarBrand />
@@ -1420,6 +1426,15 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
               location="sidebar_footer"
               demoMode={demoMode}
               rail={collapsed}
+              foldButton={
+                <SidebarFoldButton
+                  collapsed={collapsed}
+                  name={copy.shell.sideMenu}
+                  hint={collapsed ? copy.shell.unfoldMenu : copy.shell.foldMenu}
+                  controls="shell-sidebar"
+                  onToggle={toggleSidebar}
+                />
+              }
             />
           </RailMenusProvider>
         </div>

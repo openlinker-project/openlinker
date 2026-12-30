@@ -123,8 +123,9 @@ test.describe('navigation: sidebar', () => {
     };
     const wide = await box();
 
-    await page.getByRole('button', { name: 'Collapse menu' }).click();
-    await expect(page.getByRole('button', { name: 'Expand menu' })).toBeVisible();
+    const fold = page.getByRole('button', { name: 'Side menu', exact: true });
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
     // The left edge follows the menu, the right edge stays.
     await expect.poll(async () => (await box()).left).toBeLessThan(wide.left - 150);
     expect(Math.abs((await box()).right - wide.right)).toBeLessThan(2);
@@ -135,7 +136,7 @@ test.describe('navigation: sidebar', () => {
     await menu.getByRole('menuitemcheckbox', { name: 'Pin: Products' }).click();
 
     await gotoWhenAppMounted(page, '/orders');
-    await page.getByRole('button', { name: 'Expand menu' }).click();
+    await fold.click();
     const pinned = page.getByRole('region', { name: 'Pinned' });
     await expect(pinned.getByRole('link', { name: /^Products/ })).toBeVisible();
   });

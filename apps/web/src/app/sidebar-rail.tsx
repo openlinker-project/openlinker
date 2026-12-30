@@ -201,6 +201,8 @@ export function RailItem({
 export function RailTrigger({ children }: { children: ReactElement }): ReactElement {
   const item = useContext(RailItemContext);
   const { openId, show } = useRailMenus();
+  // Noted on the press: a click in older Safari does not say what made it.
+  const pressedBy = useRef<string | null>(null);
   if (!item) return children;
   const { id, single } = item;
   return (
@@ -208,7 +210,10 @@ export function RailTrigger({ children }: { children: ReactElement }): ReactElem
       asChild
       // The mouse opens on hover and a click goes to the page; the menu's own
       // press-to-open would fight both.
-      onPointerDown={(event) => event.preventDefault()}
+      onPointerDown={(event) => {
+        pressedBy.current = event.pointerType;
+        event.preventDefault();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight') {
           event.preventDefault();
@@ -220,8 +225,9 @@ export function RailTrigger({ children }: { children: ReactElement }): ReactElem
         }
       }}
       onClickCapture={(event) => {
-        const { pointerType } = event.nativeEvent as globalThis.PointerEvent;
-        if (single || openId === id || pointerType !== 'touch') return;
+        const touched = pressedBy.current === 'touch';
+        pressedBy.current = null;
+        if (single || openId === id || !touched) return;
         event.preventDefault();
         event.stopPropagation();
         show(id, 'pointer');
@@ -334,7 +340,10 @@ export function RailMenuLink({
 
 interface SidebarFoldButtonProps {
   collapsed: boolean;
-  label: string;
+  /** Stays the same in both states: `aria-expanded` already says which one it is. */
+  name: string;
+  /** What a press will do. The tooltip shows it and describes the button with it. */
+  hint: string;
   controls: string;
   onToggle: () => void;
 }
@@ -342,7 +351,8 @@ interface SidebarFoldButtonProps {
 /** The circle on the menu's edge, level with the organisation's name in both states. */
 export function SidebarFoldButton({
   collapsed,
-  label,
+  name,
+  hint,
   controls,
   onToggle,
 }: SidebarFoldButtonProps): ReactElement {
@@ -356,14 +366,14 @@ export function SidebarFoldButton({
             className="shell-fold"
             aria-expanded={!collapsed}
             aria-controls={controls}
-            aria-label={label}
+            aria-label={name}
             onClick={onToggle}
           >
             <ChevronRightIcon size={12} />
           </button>
         </TooltipTrigger>
-        <TooltipAnimatedContent open={tip} label={label} side="right" sideOffset={8}>
-          {label}
+        <TooltipAnimatedContent open={tip} label={hint} side="right" sideOffset={8}>
+          {hint}
         </TooltipAnimatedContent>
       </Tooltip>
     </TooltipProvider>

@@ -196,6 +196,7 @@
     "pin": "Przypnij: {label}",
     "pinHint": "Najedź na pozycję i kliknij gwiazdkę, żeby mieć ją tutaj.",
     "pinned": "Przypięte",
+    "sideMenu": "Menu boczne",
     "unfoldMenu": "Rozwiń menu",
     "unpin": "Odepnij: {label}",
     "viewOnGithub": "Zobacz na GitHubie"

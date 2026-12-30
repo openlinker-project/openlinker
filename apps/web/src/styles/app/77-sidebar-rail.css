@@ -10,34 +10,16 @@
 }
 
 @media (min-width: 1024px) {
-  .shell[data-sidebar] {
-    --shell-box: 240px;
-    --shell-gutter: 12px;
-    --shell-side: calc(var(--shell-gutter) + var(--shell-box));
-  }
-
   .shell[data-sidebar='strip'] {
     --shell-box: 56px;
   }
 
-  /* The top bar keeps its place: brand, crumbs and search never move. */
-  .shell[data-sidebar] .shell-topbar {
-    padding-left: calc(var(--shell-gutter) + 272px - var(--shell-side));
-  }
-
-  .shell[data-sidebar] .shell-topbar > .shell-brand--wide {
-    left: calc(var(--shell-gutter) - var(--shell-side));
-  }
-
-  .shell[data-sidebar] .shell-sidebar {
-    width: var(--shell-box);
-    left: var(--shell-gutter);
-  }
-
-  /* On the menu's edge, level with the organisation's name in both states. */
+  /* On the menu's edge, level with the organisation's name in both states. No
+     `top` or `bottom`: it stays at the height the footer gives it, and `fixed`
+     only lets it reach past the box, which clips. */
   .shell-fold {
     position: fixed;
-    bottom: 65px;
+    align-self: start;
     left: calc(var(--shell-side) - 11px);
     z-index: 3;
     display: grid;
@@ -45,7 +27,7 @@
     width: 22px;
     height: 22px;
     min-height: 0;
-    margin: 0;
+    margin: -1.5px 0 0;
     padding: 0;
     border: 1px solid var(--border-default);
     border-radius: 50%;
@@ -199,6 +181,11 @@
     align-content: center;
   }
 
+  /* The demo's footer has a third line, the GitHub link. */
+  .shell[data-sidebar='strip'] .shell-workspace--demo {
+    min-height: 102px;
+  }
+
   .shell[data-sidebar='strip'] .shell-sidebar .shell-workspace__rail {
     padding-block: 0;
     overflow: visible;
@@ -342,28 +329,6 @@
   .shell[data-sidebar] .shell-nav__grouphead .shell-nav__chevron,
   .shell[data-sidebar] .shell-nav__groupbody[inert] {
     transition: none;
-  }
-}
-
-/* Ultrawide: the width the strip frees goes to the page and the outer gaps stay
-   equal. The same query as the rules it adjusts in 04 and 07. */
-@media (min-width: 2560px) {
-  .shell[data-sidebar] {
-    --shell-gutter: max(24px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2));
-  }
-
-  .shell[data-sidebar] .page-layout,
-  .shell[data-sidebar] .shell-content:not(.shell-content--flush):not(.login-backdrop__scenes) > * {
-    max-width: calc(var(--layout-max-width) - 32px - var(--shell-box));
-  }
-
-  .shell[data-sidebar] .shell-topbar {
-    padding-right: max(
-      16px,
-      calc(
-        calc(100 * var(--ui-vw)) - var(--shell-side) - var(--layout-max-width) + var(--shell-box)
-      )
-    );
   }
 }
 
