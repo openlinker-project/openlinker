@@ -73,7 +73,9 @@ const BENCH_HTTP_ROOT = resolve(__dirname, '..', 'http');
  * from the guard this file exists to be. `hold` (#4364) is the packer's stop-this-parcel (a
  * hold, never a close), `office-notes` (#4365) is a note to the office, and
  * `lines/:workLineId/steps/:index/tick` (#4371) records that a packing step was done - none
- * of them touches a scan or `parcelClosedAt`.
+ * of them touches a scan or `parcelClosedAt`. `label` (#2729, D46) is the same kind of
+ * write as `label/replace`, one step earlier: it buys the label for a box that has none, when
+ * the holder's automatic labels are off, and it too never touches `parcelClosedAt` or a scan.
  */
 const EXPECTED_BENCH_WRITES = [
   'POST bench/work/:workId/buyer-note/acknowledge',
@@ -81,6 +83,7 @@ const EXPECTED_BENCH_WRITES = [
   'POST bench/work/:workId/complete',
   'POST bench/work/:workId/complete/undo',
   'POST bench/work/:workId/hold',
+  'POST bench/work/:workId/label',
   'POST bench/work/:workId/label/replace',
   'POST bench/work/:workId/lines/:workLineId/steps/:index/tick',
   'POST bench/work/:workId/office-notes',

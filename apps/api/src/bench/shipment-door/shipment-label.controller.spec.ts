@@ -18,7 +18,11 @@ describe('ShipmentLabelController', () => {
   let controller: ShipmentLabelController;
 
   beforeEach(() => {
-    labels = { replaceLabel: jest.fn(), replaceLabelForShipment: jest.fn() } as jest.Mocked<IBenchLabelService>;
+    labels = {
+      replaceLabel: jest.fn(),
+      replaceLabelForShipment: jest.fn(),
+      generateLabel: jest.fn(),
+    } as jest.Mocked<IBenchLabelService>;
     controller = new ShipmentLabelController(labels);
   });
 

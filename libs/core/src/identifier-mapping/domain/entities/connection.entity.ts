@@ -30,6 +30,10 @@ export class Connection {
      * `CoreCapability` / `CoreCapabilityValues`; plugin adapters may
      * register additional names (#576).
      */
-    public readonly enabledCapabilities: string[]
+    public readonly enabledCapabilities: string[],
+    /** The firm that owns the connection (ADR-093). Empty = nobody knows whose it is. */
+    public readonly firmId?: string | null,
+    /** When `status` last changed. Empty = before the moment was recorded. */
+    public readonly statusChangedAt?: Date | null
   ) {}
 }

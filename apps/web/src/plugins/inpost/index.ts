@@ -12,6 +12,7 @@
  *
  * @module plugins/inpost
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getInpostMessages, inpostMessages } from './messages';
@@ -48,6 +49,28 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
       to: '/connections/new/inpost',
       get badge(): string {
         return getInpostMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: inpostSetupRoute,
+        code: 'IP',
+        place: 'shipping',
+        counts: 'accounts',
+        order: 1,
+        parcelLockers: true,
+        loginFields: [
+          {
+            key: 'apiToken',
+            get label(): string {
+              return getMessages('connections').inpostSetupForm.fields.apiToken.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get labels(): string {
+            return getInpostMessages().plugin.tile.labels;
+          },
+        },
       },
     },
     get sectionTitle(): string {

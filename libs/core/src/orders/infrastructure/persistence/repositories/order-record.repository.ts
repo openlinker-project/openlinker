@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/infrastructure/persistence/repositories
  * @implements {OrderRecordRepositoryPort}
  */
+import type { OrderActivity } from '../../../domain/types/order-activity.types';
 import { readLineExpansion, type LineExpansion } from '@openlinker/core/products';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -283,6 +284,9 @@ const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."place
 
 @Injectable()
 export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
+  /** Orders of every account of a firm, archived ones too. A read by table name (ADR-036). */
+  private static readonly OF_FIRM_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."firmId" = :firmId)`;
+
   /**
    * The "currency mismatch" predicate (#2464/#2713/#2468 review) — a row
    * that either never got an FX stamp (`reportingCurrency IS NULL`) or was
@@ -426,6 +430,44 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return new Map(rows.map((row) => [row.source_connection_id, row.earliest_at]));
   }
 
+  /**
+   * Four short index scans per connection instead of an aggregate over the whole
+   * table. An order without `placedAt` counts by `createdAt`, so each half has its
+   * own index.
+   *
+   * The last order is looked up by (connection, time) as one pair. With
+   * `connection = x ORDER BY time LIMIT 1` Postgres may walk an index on time
+   * alone, which for a connection with no orders reads every order there is.
+   */
+  async findActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>> {
+    if (connectionIds.length === 0) return new Map();
+    const of = `FROM "order_records" rec WHERE rec."sourceConnectionId" = connection.id`;
+    const midnight = `date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2`;
+    const last = (time: string, half: string): string =>
+      `(SELECT CASE WHEN latest.id = connection.id THEN latest.at END FROM (
+            SELECT rec."sourceConnectionId" AS id, rec.${time} AS at FROM "order_records" rec
+            WHERE ${half} AND (rec."sourceConnectionId", rec.${time}) <= (connection.id, 'infinity')
+            ORDER BY rec."sourceConnectionId" DESC, rec.${time} DESC LIMIT 1
+          ) latest)`;
+    const rows = (await this.repository.query(
+      `SELECT connection.id AS "id",
+        (SELECT COUNT(*) ${of} AND rec."placedAt" >= ${midnight})::int
+          + (SELECT COUNT(*) ${of} AND rec."placedAt" IS NULL AND rec."createdAt" >= ${midnight})::int AS "today",
+        GREATEST(
+          ${last('"placedAt"', 'rec."placedAt" IS NOT NULL')},
+          ${last('"createdAt"', 'rec."placedAt" IS NULL')}
+        ) AS "last"
+      FROM unnest($1::uuid[]) AS connection(id)`,
+      [connectionIds, timeZone]
+    )) as { id: string; today: number; last: Date | null }[];
+    return new Map(
+      rows.flatMap(({ id, today, last }) => (last ? [[id, { today, lastOrderAt: last }]] : []))
+    );
+  }
+
   async findHeldByReasonCode(
     filter: HeldOrdersFilter,
     page: { afterId: string | null; limit: number }
@@ -465,6 +507,50 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     }
     const entities = await qb.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
     return entities.map((e) => this.toDomain(e));
+  }
+
+  /** Uses the two partial indexes on the reason columns. */
+  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-firm', 'chosen-shop-unavailable', 'chosen-shop-other-firm') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-firm'))`;
+
+  async findAwaitingShop(
+    sourceConnectionId: string,
+    page: { afterId: string | null; limit: number }
+  ): Promise<OrderRecord[]> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where('rec.sourceConnectionId = :sourceConnectionId', { sourceConnectionId })
+      .andWhere(OrderRecordRepository.AWAITS_SHOP);
+    if (page.afterId !== null) {
+      qb.andWhere('rec.internalOrderId > :afterId', { afterId: page.afterId });
+    }
+    const entities = await qb.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
+    return entities.map((e) => this.toDomain(e));
+  }
+
+  async listConnectionsAwaitingShop(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('DISTINCT rec.sourceConnectionId', 'id')
+      .where(OrderRecordRepository.AWAITS_SHOP)
+      .getRawMany<{ id: string }>();
+    return rows.map(({ id }) => id);
+  }
+
+  async markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void> {
+    await this.repository.query(
+      `UPDATE "order_records" SET "sentToChosenShop" = true, "syncStatus" = (
+         SELECT COALESCE(jsonb_agg(s ORDER BY position), '[]'::jsonb)
+         FROM jsonb_array_elements("syncStatus") WITH ORDINALITY AS entry(s, position)
+         WHERE s->>'destinationConnectionId' = ANY($2) OR s->>'status' NOT IN ('failed', 'pending', 'skipped_unmapped'))
+       WHERE "internalOrderId" = $1 AND (NOT "sentToChosenShop" OR EXISTS (
+         SELECT 1 FROM jsonb_array_elements("syncStatus") s
+         WHERE s->>'destinationConnectionId' <> ALL($2) AND s->>'status' IN ('failed', 'pending', 'skipped_unmapped')))`,
+      [internalOrderId, shopIds]
+    );
+  }
+
+  async wasSentToChosenShop(internalOrderId: string): Promise<boolean> {
+    return this.repository.exist({ where: { internalOrderId, sentToChosenShop: true } });
   }
 
   async listObservedSourcePaymentMethods(
@@ -835,6 +921,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {
         sourceConnectionId: filters.sourceConnectionId,
       });
+    }
+    if (filters.firmId) {
+      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
     }
 
     if (filters.customerId) {
@@ -3419,6 +3508,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     filters: OrderHealthSummaryFilters
   ): void {
     qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
+    if (filters.firmId) {
+      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    }
     if (filters.sourceConnectionId) {
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {
         sourceConnectionId: filters.sourceConnectionId,

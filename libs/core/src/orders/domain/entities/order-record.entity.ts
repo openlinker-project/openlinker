@@ -22,6 +22,7 @@ import {
 } from '@openlinker/core/products';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 import type { OrderRecordStatus } from '../types/order-record.types';
+import { readDeliveryKind, type DeliveryKind } from '../types/delivery-kind.types';
 import type { OrderSyncStatus, SyncAttempt } from '../types/order-sync.types';
 import { PaymentStatusValues } from '../types/payment-status.types';
 import type { PaymentStatus } from '../types/payment-status.types';
@@ -825,6 +826,16 @@ export class OrderRecord {
     }
     const { methodName } = shipping as Record<string, unknown>;
     return typeof methodName === 'string' ? methodName : null;
+  }
+
+  /** Locker or courier, for the account's default carrier (ADR-093). `null` = not known. */
+  get deliveryKind(): DeliveryKind | null {
+    const point = this.orderSnapshot.pickupPoint;
+    return readDeliveryKind({
+      methodId: this.sourceDeliveryMethodId,
+      methodName: this.sourceDeliveryMethodName,
+      hasPickupPoint: typeof point === 'object' && point !== null,
+    });
   }
 
   /**

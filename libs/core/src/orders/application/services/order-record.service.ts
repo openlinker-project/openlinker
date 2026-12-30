@@ -8,6 +8,7 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
@@ -983,6 +984,13 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.getFailedSyncValueSummary(filters);
   }
 
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>> {
+    return this.repository.findActivityByConnection(connectionIds, timeZone);
+  }
+
   async getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>> {
     return this.repository.findEarliestOrderDateByConnection(connectionIds);
   }
@@ -1339,6 +1347,14 @@ export class OrderRecordService implements IOrderRecordService {
    * {@link markFulfillmentBlock}: the decision belongs to `OrderSyncService`,
    * this only records it.
    */
+  async markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void> {
+    await this.repository.markSentToChosenShop(internalOrderId, shopIds);
+  }
+
+  async wasSentToChosenShop(internalOrderId: string): Promise<boolean> {
+    return this.repository.wasSentToChosenShop(internalOrderId);
+  }
+
   async markDestinationRoutingBlock(
     internalOrderId: string,
     block: DestinationRoutingBlock | null

@@ -24,6 +24,8 @@ export interface ListUnrelayedDispatchesInput {
   readonly stuckAfterMs: number;
   /** The run's instant, supplied so the classification is testable. */
   readonly now: Date;
+  /** Works this run already examined. Absent on the first page. */
+  readonly excludeWorkIds?: readonly string[];
 }
 
 /**

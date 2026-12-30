@@ -9,6 +9,7 @@ import { loginRoute } from './routes/login.route';
 import { resetPasswordRoute } from './routes/reset-password.route';
 import { rootRoute } from './routes/root.route';
 import { installShellHandoverMotion, isBenchPathname } from './shell-motion';
+import { PageLoadError } from './new-version';
 
 /**
  * Guest routes — anonymous entry points. Exported solely so the route-lazy
@@ -65,7 +66,10 @@ const outsideShellRoutes: RouteObject[] = [...guestRoutes, changePasswordRoute, 
  * jumping (#4340); see `shell-motion.ts`.
  */
 export const appRouter = installShellHandoverMotion(
-  createBrowserRouter([...guestRoutes, ...standaloneRoutes, rootRoute]),
+  createBrowserRouter([
+    // The last resort for pages outside the shell and for the shell itself (#4466).
+    { errorElement: <PageLoadError />, children: [...guestRoutes, ...standaloneRoutes, rootRoute] },
+  ]),
   {
     isBenchPath: isBenchPathname,
     isOutsideShell: (pathname) => matchRoutes(outsideShellRoutes, pathname) !== null,

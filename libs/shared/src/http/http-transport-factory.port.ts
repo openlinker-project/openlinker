@@ -2,7 +2,8 @@
  * Http Transport Factory Port
  *
  * The single seam every plugin HTTP client goes through for outbound
- * requests (#1810). `RateLimitedConnection` is a structural subset of
+ * requests (#1810). The API's product image proxy uses it too, see
+ * {@link HttpTransportFactoryPort.forConnection}. `RateLimitedConnection` is a structural subset of
  * `Connection` — this package has zero dependency on any CORE domain
  * type, so the caller passes a connection in by shape, not by import.
  *
@@ -75,6 +76,10 @@ export interface HttpTransportFactoryPort {
    * pace against one bucket. The returned `FetchLike` is then stable per
    * `(connection.id, bucketKey)`, never handed back for a different bucket.
    * See ADR-038 § Amendment.
+   *
+   * The product image proxy is the one caller with no connection. It passes
+   * `product-images:<host>` as the id, so its bucket is per host, and nothing
+   * evicts it. See ADR-038 § Amendment (#4612). A plugin must not copy this.
    */
   forConnection(
     connection: RateLimitedConnection,

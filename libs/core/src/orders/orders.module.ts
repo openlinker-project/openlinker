@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/orders
  */
+import { FirmsModule } from '@openlinker/core/firms';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -200,6 +201,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     ]),
     IntegrationsModule, // Required for INTEGRATIONS_SERVICE_TOKEN and ADAPTER_FACTORY_RESOLVER_TOKEN
     IdentifierMappingModule, // Required for IDENTIFIER_MAPPING_SERVICE_TOKEN
+    FirmsModule, // An order stays within its firm (ADR-093)
     SyncModule, // Required for cursor repository, job queue, and locks
     ProductsModule, // Required for PRODUCT_VARIANT_REPOSITORY_TOKEN
     MappingsModule, // Required for MAPPING_CONFIG_SERVICE_TOKEN and FULFILLMENT_ROUTING_SERVICE_TOKEN
