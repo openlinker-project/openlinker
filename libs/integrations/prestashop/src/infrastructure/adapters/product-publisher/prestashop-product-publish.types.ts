@@ -2,7 +2,7 @@
  * PrestaShop Product-Publish Wire Types
  *
  * Request/response shapes for the PrestaShop WebService API `products`,
- * `categories`, and `stock_availables` resources, as used by
+ * `combinations`, `categories` and `stock_availables` resources, as used by
  * `PrestashopProductPublisherAdapter` (#1107). Integration-internal only —
  * CORE types are not modified.
  *
@@ -26,11 +26,15 @@ export interface PrestashopProductWriteBody {
   name: PrestashopLangField;
   description?: PrestashopLangField;
   link_rewrite: PrestashopLangField;
-  /** The variant's SKU: at most 64 characters, none of `<>;={}`. */
+  /**
+   * The variant's SKU: at most 64 characters, none of `<>;={}`. Not written on a
+   * product with variants, where each combination has its own.
+   */
   reference?: string;
   /**
-   * The OL variant id of a product OpenLinker created, so a retry finds the
-   * product instead of creating a second one (#1107). At most 64 characters.
+   * The OL variant id of a product OpenLinker created, or the OL product id of one
+   * with variants, so a retry finds the product instead of creating a second one
+   * (#1107). At most 64 characters.
    */
   supplier_reference?: string;
   /** EAN or UPC; from PrestaShop 9 also a 14-digit GTIN. */
@@ -41,7 +45,7 @@ export interface PrestashopProductWriteBody {
    * Tax-excluded price; PS WS convention uses a decimal string. Derived from
    * the gross catalogue price with `id_tax_rules_group`'s rate (ADR-077).
    */
-  price: string;
+  price?: string;
   /** The tax-rule group PrestaShop adds on top of `price` (ADR-077). */
   id_tax_rules_group?: string;
   active: '0' | '1';
@@ -67,7 +71,7 @@ export interface PrestashopShopProduct {
   reference?: string | number;
   supplier_reference?: string | number;
   name?: unknown;
-  associations?: { categories?: unknown };
+  associations?: { categories?: unknown; images?: unknown };
   [key: string]: unknown;
 }
 
@@ -83,6 +87,29 @@ export interface PrestashopCombinationListItem {
   id: string | number;
   id_product: string | number;
   reference?: string | number;
+}
+
+/** A combination as GET /api/combinations reports it. Price and weight are differences to the product. */
+export interface PrestashopCombination extends PrestashopCombinationListItem {
+  supplier_reference?: string | number;
+  associations?: { product_option_values?: unknown; images?: unknown };
+  [key: string]: unknown;
+}
+
+/** Response from POST/PUT /api/combinations. */
+export interface PrestashopCombinationResponse {
+  id: string | number;
+}
+
+/** Item from GET /api/product_options and /api/product_option_values, narrowed to the name. */
+export interface PrestashopOptionListItem {
+  id: string | number;
+  name: string | PrestashopLangField;
+}
+
+/** Response from POST /api/product_options and /api/product_option_values. */
+export interface PrestashopOptionResponse {
+  id: string | number;
 }
 
 /** Category item from GET /api/categories (list response). */
@@ -135,5 +162,7 @@ export interface PrestashopFeatureAssociation {
 export interface PrestashopStockAvailableItem {
   id: string | number;
   id_product: string | number;
+  /** `0` on the row of the product itself. */
+  id_product_attribute?: string | number;
   quantity: string | number;
 }

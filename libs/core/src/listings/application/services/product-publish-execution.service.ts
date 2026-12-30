@@ -89,8 +89,13 @@ import type {
   ExecutePublishProductResult,
 } from '../types/product-publish-execution.types';
 
-/** Covers one grouped publish: parent resolution, the shop call and the parent mapping write. */
-const GROUP_PUBLISH_LOCK_TTL_MS = 120_000;
+/**
+ * Covers one grouped publish: parent resolution, the shop call and the parent mapping write.
+ * Publishes to one shop share its request limit (PrestaShop: 60 a minute, about 20 requests
+ * for a first variant, 8 publishes at once), so one can take minutes. A lock that ends first
+ * lets a sibling create a second parent.
+ */
+const GROUP_PUBLISH_LOCK_TTL_MS = 600_000;
 
 @Injectable()
 export class ProductPublishExecutionService implements IProductPublishExecutionService {

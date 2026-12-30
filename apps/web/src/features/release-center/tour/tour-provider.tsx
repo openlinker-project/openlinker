@@ -39,7 +39,7 @@ import { TourCard } from './tour-card';
 import { TourContext, type TourController, type TourStepInput } from './tour-context';
 import { tourStepsForRequest } from './tour-request-steps';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
-import { resolveTourStop } from './tour-stop';
+import { isAtTourStop, resolveTourStop } from './tour-stop';
 import { INITIAL_TOUR_STATE, tourReducer, type TourState } from './tour-reducer';
 
 /**
@@ -174,12 +174,13 @@ export function TourProvider({ children }: PropsWithChildren): ReactElement {
   );
 
   const current = state.active ? state.steps[state.index] : undefined;
-  const path = current ? tourPathFor(current) : null;
+  const stop = current ? resolveTourStop(current) : null;
+  const href = stop ? `${stop.path}${stop.search}` : null;
 
   useEffect(() => {
-    if (path && path !== location.pathname) void navigate(path);
+    if (stop && href && !isAtTourStop(stop, location)) void navigate(href);
     // Only a step change navigates; the user wandering off must not be pulled back.
-  }, [path, state.index, state.active]);
+  }, [href, state.index, state.active]);
 
   useEffect(() => {
     if (!state.active) return undefined;

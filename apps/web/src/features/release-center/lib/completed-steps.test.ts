@@ -61,4 +61,39 @@ describe('completedStepItemKeys', () => {
     );
     expect(keys).toEqual([]);
   });
+
+  describe('prestashop-variant-permissions', () => {
+    const publisher = {
+      id: A,
+      platformType: 'prestashop',
+      capabilities: ['ProductPublisher'],
+      config: {},
+    };
+    const tested = (result: unknown, before = publisher): string[] =>
+      completedStepItemKeys(
+        { mutationKey: ['connections', 'test'], variables: A, meta: undefined, before, result },
+        RELEASE_STEPS,
+        '0.26.0'
+      );
+
+    it('should complete when the test passes and no permission is missing', () => {
+      expect(tested({ success: true, permissions: { missing: [] } })).toEqual([
+        releaseStepItemKey('prestashop-variant-permissions', A),
+      ]);
+    });
+
+    it.each([
+      ['a permission is missing', { success: false, permissions: { missing: [{}] } }],
+      ['the test failed', { success: false, permissions: { missing: [] } }],
+      ['the test checked no permissions', { success: true }],
+    ])('should stay open when %s', (_case, result) => {
+      expect(tested(result)).toEqual([]);
+    });
+
+    it('should not apply to a connection that publishes no products', () => {
+      const passed = { success: true, permissions: { missing: [] } };
+      expect(tested(passed, { ...publisher, capabilities: ['ProductMaster'] })).toEqual([]);
+      expect(tested(passed, { ...publisher, platformType: 'woocommerce' })).toEqual([]);
+    });
+  });
 });

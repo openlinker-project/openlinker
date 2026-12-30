@@ -314,6 +314,13 @@
       "viewBody": "Tu wskazuje się, kto pakuje zamówienia z tego sklepu: OpenLinker czy inny system. To zmienia tylko to, co widać w OpenLinkerze.",
       "why": "Jeśli zamówienia pakuje zewnętrzny system magazynowy, zaznacz „Ten system sam pakuje i wysyła zamówienia”. OpenLinker nie pokaże wtedy własnego przycisku „Oznacz jako spakowane”."
     },
+    "prestashop-variant-permissions": {
+      "title": "Pozwól OpenLinkerowi tworzyć warianty w PrestaShop",
+      "tourBody": "Najpierw dodaj nowe uprawnienia do klucza w PrestaShop. Potem sprawdź tu połączenie. Wynik wymienia każde uprawnienie, którego jeszcze brakuje.",
+      "tourTitle": "Czy OpenLinker może tworzyć warianty?",
+      "viewBody": "Tu sprawdzasz połączenie. Wynik wymienia każde uprawnienie, którego nie ma klucz PrestaShop.",
+      "why": "Produkty z rozmiarami lub kolorami trafiają teraz do sklepu jako jeden produkt z wyborem. Dodaj nowe uprawnienia do klucza PrestaShop, a potem przetestuj połączenie."
+    },
     "shipping-routing": {
       "title": "Sprawdź, kto wysyła każdą metodę dostawy",
       "tourBody": "Każdą metodę dostawy z tego kanału wysyła wskazany przewoźnik lub magazyn. Sprawdź przypisania, popraw te, które się nie zgadzają, i zapisz.",

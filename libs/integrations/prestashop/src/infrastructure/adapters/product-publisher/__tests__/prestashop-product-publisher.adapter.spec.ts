@@ -11,7 +11,6 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters/product-publisher/__tests__
  */
 import {
-  isShopVariantGroupPublisher,
   ProductPublishRejectedException,
   type PublishProductCommand,
 } from '@openlinker/core/listings';
@@ -284,7 +283,7 @@ describe('PrestashopProductPublisherAdapter', () => {
 
       expect(client.listResources).toHaveBeenCalledWith(
         'stock_availables',
-        expect.objectContaining({ custom: { id_product: '42' } }),
+        expect.objectContaining({ custom: { id_product: '42', id_product_attribute: '0' } }),
       );
       expect(client.updateResource).toHaveBeenCalledWith(
         'stock_availables',
@@ -1166,10 +1165,6 @@ describe('PrestashopProductPublisherAdapter', () => {
         (c) => c[0] === 'product_feature_values',
       );
       expect(valueCreates).toHaveLength(0);
-    });
-
-    it('should not declare variant groups, so core sends the axes of a variant as parameters', () => {
-      expect(isShopVariantGroupPublisher(adapter)).toBe(false);
     });
 
     it('should produce one association per parameter value', async () => {

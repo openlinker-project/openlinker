@@ -62,6 +62,12 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     'c833ce2', // a mailbox per shop, picked per connection by automation rules (#4596)
     '3cd866b', // component and bundle stock stays right for bundles sold under their own SKU (#4573)
   ],
+  '0.26': [
+    '8f61b54', // one page for all connections, grouped by company (#4699)
+    '5244c89', // automatic labels: what was refused, a preview, and a label from the pack bench (#3786)
+    'c290ece', // the complete Polish interface (#4655)
+    '72ecd4d', // a notice when a new version is out (#4697)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */

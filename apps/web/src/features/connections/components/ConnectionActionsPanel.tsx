@@ -178,7 +178,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
       <div className="action-list">
         {write.visible ? (
-          <div className="action-list__item">
+          <div className="action-list__item" data-tour="connection-test">
             <span className="action-list__icon"><PlugIcon size={18} /></span>
             <div>
               <strong>{copy.test.title}</strong>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { walkableSteps } from './tour-stop';
+import { isAtTourStop, resolveTourStop, walkableSteps } from './tour-stop';
 
 const steps = [
   { stepId: 'packing-owner', connectionId: 'c1', importance: 'optional' as const },
@@ -14,5 +14,25 @@ describe('walkableSteps', () => {
 
   it('should keep every step for someone who can change settings', () => {
     expect(walkableSteps(steps, true)).toHaveLength(3);
+  });
+});
+
+describe('a step on a tab of its page', () => {
+  const stop = resolveTourStop({
+    stepId: 'prestashop-variant-permissions',
+    connectionId: 'c1',
+    importance: 'required',
+  });
+
+  it('should open the page on that tab', () => {
+    expect(stop).toMatchObject({ path: '/connections/c1', search: '?tab=actions' });
+  });
+
+  it('should be shown only on that tab', () => {
+    const at = (search: string): boolean =>
+      stop !== null && isAtTourStop(stop, { pathname: '/connections/c1', search });
+    expect(at('?tab=actions&from=bell')).toBe(true);
+    expect(at('?tab=health')).toBe(false);
+    expect(at('')).toBe(false);
   });
 });

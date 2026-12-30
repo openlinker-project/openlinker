@@ -310,6 +310,13 @@
       "viewBody": "Here you set who packs orders from this shop: OpenLinker or another system. It only changes what you see in OpenLinker.",
       "why": "If an external warehouse system packs the orders, tick \"This system packs and ships orders itself\". OpenLinker then hides its own \"Mark as packed\" button."
     },
+    "prestashop-variant-permissions": {
+      "title": "Let OpenLinker create variants in PrestaShop",
+      "tourBody": "First add the new permissions to the webservice key in PrestaShop. Then test the connection here. The result names every permission that is still missing.",
+      "tourTitle": "Can OpenLinker create variants?",
+      "viewBody": "Here you check the connection. The result names every permission the PrestaShop key does not have.",
+      "why": "Products with sizes or colours now arrive as one product with a choice. Add the new permissions to your PrestaShop key, then test the connection."
+    },
     "shipping-routing": {
       "title": "Check who ships each delivery method",
       "tourBody": "Every delivery method has a sender assigned. Check the list, fix what is wrong, then save on the page.",

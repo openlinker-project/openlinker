@@ -8,8 +8,8 @@
  * which steps that save completed and writes them `done` / `auto`.
  *
  * Only writers whose hook sets a `mutationKey` are observed
- * (`useUpdateConnectionMutation`, the routing-rules mutation). Others are not,
- * by design. Admins only: operator and viewer saves issue no request.
+ * (`useUpdateConnectionMutation`, `useTestConnectionMutation`, the routing-rules
+ * mutation). Others are not, by design. Admins only: operator and viewer saves issue no request.
  *
  * Mount once, inside the authenticated layout, via `<ReleaseStepObserver />`.
  *
@@ -92,6 +92,7 @@ export function useReleaseStepObserver(): void {
           variables: mutation.state.variables,
           meta: mutation.meta,
           before: snapshot,
+          result: action.data,
         },
         RELEASE_STEPS,
         APP_VERSION

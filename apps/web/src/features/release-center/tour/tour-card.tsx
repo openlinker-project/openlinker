@@ -40,7 +40,7 @@ import { applyChoice, readChoice, TOUR_CHOICES } from './tour-choices';
 import type { TourStepInput } from './tour-context';
 import type { TourAction, TourState } from './tour-reducer';
 import { bottomReserve, chooseDock, RING_PADDING, ringBoxInDocument, type TourDock } from './tour-geometry';
-import { resolveTourStop, tourItemKey, tourItemMinor } from './tour-stop';
+import { isAtTourStop, resolveTourStop, tourItemKey, tourItemMinor } from './tour-stop';
 import { oncePerFrame } from './once-per-frame';
 import { useTourTarget } from './use-tour-target';
 
@@ -447,7 +447,9 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
   const positionInRelease = inRelease.findIndex((group) => group.key === tourItemKey(step));
   const groupIndex = groups.findIndex((group) => group.key === tourItemKey(step));
   const isLast = state.index === state.steps.length - 1;
-  const stepPath = resolveTourStop(step)?.path ?? null;
+  const stepStop = resolveTourStop(step);
+  const stepHref = stepStop ? `${stepStop.path}${stepStop.search}` : null;
+  const awayFromStep = stepStop !== null && !isAtTourStop(stepStop, location);
   const blocked = !showcase && canConfig && step.importance === 'required' && !done;
   const choiceLabels = tour.choices as Record<string, string>;
   // The page's own checkbox changes the form before anything is saved: the card follows it so the two never disagree.
@@ -474,7 +476,7 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
   // A showcase stop with no target is a developer problem, so the operator reads nothing about it.
   if (state.target === 'missing' && !showcase) {
     // Away from the step's own page is a place to be, not a failure: say where the step lives.
-    status = stepPath && stepPath !== location.pathname ? tour.away : tour.missing;
+    status = awayFromStep ? tour.away : tour.missing;
   }
   else if (saveFailed) status = tour.saveFailed;
   else if (pageChoice && pageChoice !== pressed) status = tour.unsaved;
@@ -817,8 +819,8 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
             {state.target === 'missing' && !showcase ? (
               <>
                 {/* The element lives on the step's own page; the operator may simply have left it. */}
-                {stepPath && stepPath !== location.pathname ? (
-                  <Button tone="secondary" className="button--sm" onClick={() => void navigate(stepPath)}>
+                {awayFromStep && stepHref ? (
+                  <Button tone="secondary" className="button--sm" onClick={() => void navigate(stepHref)}>
                     {tour.goToStep}
                   </Button>
                 ) : null}
@@ -827,12 +829,12 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
                   {tour.skip} <ReleaseIcon name="arrow-right" size={14} />
                 </Button>
               </>
-            ) : onFollowPage && stepPath ? (
+            ) : onFollowPage && stepHref ? (
               /* Walk the follow-up page's stops, then lead back to the step: "Next" there would only sit locked. */
               <Button
                 tone="primary"
                 className="button--sm"
-                onClick={() => (followLast ? void navigate(stepPath) : setFollowIndex(followIndex + 1))}
+                onClick={() => (followLast ? void navigate(stepHref) : setFollowIndex(followIndex + 1))}
               >
                 {followLast ? tour.goToStep : tour.next} <ReleaseIcon name="arrow-right" size={14} />
               </Button>

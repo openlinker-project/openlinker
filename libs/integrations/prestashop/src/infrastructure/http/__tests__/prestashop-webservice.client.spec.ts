@@ -1197,7 +1197,8 @@ describe('PrestashopWebserviceClient', () => {
       const headers = init.headers as Headers;
       expect(init.method).toBe('POST');
       expect(headers.get('Authorization')).toBe('Basic dGVzdC1hcGkta2V5LTEyMzQ1Og==');
-      expect(headers.get('Output-Format')).toBe('JSON');
+      // Asked for JSON, the shop answers with the bytes of the photo.
+      expect(headers.get('Output-Format')).toBe('XML');
       // Content-Type must NOT be set manually — fetch sets the multipart boundary automatically.
       expect(headers.get('Content-Type')).toBeNull();
     });
@@ -1212,6 +1213,28 @@ describe('PrestashopWebserviceClient', () => {
       expect(init.body).toBeInstanceOf(FormData);
       const form = init.body as FormData;
       expect(form.get('image')).toBeTruthy();
+    });
+
+    it('should read the image id from the answer of a real shop (#4733)', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/xml;charset=utf-8' }),
+        text: () =>
+          Promise.resolve(`<?xml version="1.0" encoding="UTF-8"?>
+<prestashop xmlns:xlink="http://www.w3.org/1999/xlink">
+<image>
+  <id><![CDATA[41]]></id>
+  <id_product><![CDATA[62]]></id_product>
+  <position><![CDATA[1]]></position>
+  <cover><![CDATA[1]]></cover>
+  <legend><language id="1" xlink:href="https://shop.example.com/api/languages/1"><![CDATA[]]></language></legend>
+</image>
+<content encode="base64"><![CDATA[/9j/4AAQSkZJRgABAQEAYABgAAD]]></content>
+</prestashop>`),
+      });
+
+      expect(await client.uploadImage(resourcePath, imageBytes, mimeType)).toEqual({ id: '41' });
     });
 
     it('should return image id from the nested `prestashop.image` response shape', async () => {

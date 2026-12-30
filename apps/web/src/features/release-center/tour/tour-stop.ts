@@ -14,6 +14,8 @@ import type { TourStepInput } from './tour-context';
 
 export interface TourStop {
   path: string;
+  /** Query the page needs to show the target, e.g. `?tab=actions`. Empty when it needs none. */
+  search: string;
   target: string;
   /** The page a link in the step leads to, and what to highlight there. */
   follow?: { path: string; targets: readonly string[]; prefix?: boolean };
@@ -26,6 +28,7 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
     return stop
       ? {
           path: generatePath(`/${stop.routePattern}`),
+          search: '',
           target: stop.target,
           follow: stop.follow ? { path: `/${stop.follow.pathPrefix}`, targets: [stop.follow.target], prefix: true } : undefined,
         }
@@ -42,9 +45,20 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
   });
   return {
     path: generatePath(`/${entry.routePattern}`, params),
+    search: entry.search ?? '',
     target: entry.target,
     follow: entry.follow ? { path: generatePath(`/${entry.follow.routePattern}`), targets: entry.follow.targets } : undefined,
   };
+}
+
+/** Whether the browser shows the page of this stop, on the tab it asks for. */
+export function isAtTourStop(
+  stop: Pick<TourStop, 'path' | 'search'>,
+  location: { pathname: string; search: string }
+): boolean {
+  if (stop.path !== location.pathname) return false;
+  const shown = new URLSearchParams(location.search);
+  return [...new URLSearchParams(stop.search)].every(([key, value]) => shown.get(key) === value);
 }
 
 /** Whether a person without the right to change settings can open this step's page (the view tour skips the rest). */
