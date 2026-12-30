@@ -18,7 +18,7 @@ export interface PrestashopLangField {
  * Minimal request body for POST/PUT /api/products.
  *
  * A permissive index signature lets `platformParams` merge un-modeled fields
- * (e.g. `id_manufacturer`, `weight`) without widening the typed surface.
+ * (e.g. `id_manufacturer`, `width`) without widening the typed surface.
  * Explicit, modelled fields always win over any un-modeled key.
  */
 export interface PrestashopProductWriteBody {
@@ -26,12 +26,17 @@ export interface PrestashopProductWriteBody {
   name: PrestashopLangField;
   description?: PrestashopLangField;
   link_rewrite: PrestashopLangField;
-  /**
-   * Stable, server-side idempotency key (= OL `internalVariantId`). Stamped on
-   * every create so a retry can look the product up by `reference` and adopt the
-   * orphan instead of creating a duplicate (#1107 create-idempotency guard).
-   */
+  /** The variant's SKU: at most 64 characters, none of `<>;={}`. */
   reference?: string;
+  /**
+   * The OL variant id of a product OpenLinker created, so a retry finds the
+   * product instead of creating a second one (#1107). At most 64 characters.
+   */
+  supplier_reference?: string;
+  /** EAN or UPC; from PrestaShop 9 also a 14-digit GTIN. */
+  ean13?: string;
+  /** Decimal string in the shop's own weight unit. */
+  weight?: string;
   /**
    * Tax-excluded price; PS WS convention uses a decimal string. Derived from
    * the gross catalogue price with `id_tax_rules_group`'s rate (ADR-077).
@@ -56,10 +61,28 @@ export interface PrestashopProductResponse {
   active: string | number;
 }
 
-/** Item from GET /api/products (list response, used for the reference lookup). */
+/** A product as GET /api/products reports it. The JSON read leaves empty fields out. */
+export interface PrestashopShopProduct {
+  id: string | number;
+  reference?: string | number;
+  supplier_reference?: string | number;
+  name?: unknown;
+  associations?: { categories?: unknown };
+  [key: string]: unknown;
+}
+
+/** Item from GET /api/products, narrowed to what the SKU check reads. */
 export interface PrestashopProductListItem {
   id: string | number;
-  reference?: string;
+  reference?: string | number;
+  name?: unknown;
+}
+
+/** Item from GET /api/combinations, narrowed to what the SKU check reads. */
+export interface PrestashopCombinationListItem {
+  id: string | number;
+  id_product: string | number;
+  reference?: string | number;
 }
 
 /** Category item from GET /api/categories (list response). */

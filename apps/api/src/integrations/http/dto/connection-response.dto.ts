@@ -131,6 +131,23 @@ export class ConnectionResponseDto {
   })
   removedQueuedJobs?: number | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Firm that owns the connection. `null`: nobody said yet, or it serves the whole install.',
+  })
+  firmId!: string | null;
+
+  @ApiProperty({ type: [String], description: 'Other firms that ship on this carrier contract' })
+  sharedWithFirmIds!: string[];
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'When `status` last changed. `null`: not since this began to be recorded.',
+  })
+  statusChangedAt!: Date | null;
+
   static fromDomain(
     connection: Connection,
     supportedCapabilities: string[],
@@ -173,6 +190,9 @@ export class ConnectionResponseDto {
     dto.defaultRateLimit = defaultRateLimit;
     dto.createdAt = connection.createdAt;
     dto.updatedAt = connection.updatedAt;
+    dto.firmId = connection.firmId ?? null;
+    dto.sharedWithFirmIds = [];
+    dto.statusChangedAt = connection.statusChangedAt ?? null;
     if (warnings && warnings.length > 0) {
       dto.warnings = warnings;
     }

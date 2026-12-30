@@ -30,6 +30,8 @@ import {
   type GenerateLabelResult,
   type LabelDocument,
   type TrackingSnapshot,
+  type ParcelRequirements,
+  type ParcelRequirementsReader,
   type ShippingMethod,
   type PickupPoint,
   type FindPickupPointsQuery,
@@ -80,6 +82,7 @@ export class InpostShippingAdapter
     ShippingProviderManagerPort,
     ShipmentCanceller,
     PickupPointFinder,
+    ParcelRequirementsReader,
     LabelDocumentReader,
     DispatchProtocolReader,
     ShipmentReferenceReconciler,
@@ -100,6 +103,13 @@ export class InpostShippingAdapter
 
   getSupportedMethods(): readonly ShippingMethod[] {
     return SUPPORTED_METHODS;
+  }
+
+  /** The two preflights of the ShipX request builders: a locker needs a size, a courier a box. */
+  getParcelRequirements(method: ShippingMethod): ParcelRequirements {
+    return method === 'paczkomat'
+      ? { requiresDimensions: false, requiresTemplate: true }
+      : { requiresDimensions: true };
   }
 
   /**

@@ -12,6 +12,7 @@
  * this way (`connection-sync-status` and `catalog-trust` are deliberately
  * `admin,operator,viewer`). Behaviourally identical for every role today.
  */
+import { FIRMS_SERVICE_TOKEN, IFirmsService, type ConnectionFirmShare } from '@openlinker/core/firms';
 import {
   Controller,
   Get,
@@ -27,7 +28,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
@@ -110,13 +111,17 @@ export class ConnectionController {
     @Inject(DEMO_MODE_SERVICE_TOKEN)
     private readonly demoModeService: IDemoModeService,
     @Inject(CONNECTION_DIAGNOSTICS_SERVICE_TOKEN)
-    private readonly connectionDiagnosticsService: IConnectionDiagnosticsService
+    private readonly connectionDiagnosticsService: IConnectionDiagnosticsService,
+    @Inject(FIRMS_SERVICE_TOKEN)
+    private readonly firms: IFirmsService
   ) {}
 
   private async toResponse(
     connection: Connection,
     user?: AuthenticatedUser,
-    warnings?: string[]
+    warnings?: string[],
+    // A list passes the shares it read once for every row.
+    shares?: readonly ConnectionFirmShare[]
   ): Promise<ConnectionResponseDto> {
     let supported: string[] = [];
     let variantGrouping: VariantGroupingModel = resolveVariantGroupingModel(undefined);
@@ -148,7 +153,7 @@ export class ConnectionController {
       );
       supported = [];
     }
-    return ConnectionResponseDto.fromDomain(
+    const dto = ConnectionResponseDto.fromDomain(
       connection,
       supported,
       variantGrouping,
@@ -160,6 +165,10 @@ export class ConnectionController {
       warnings,
       publicConfigKeys
     );
+    dto.sharedWithFirmIds = (shares ?? (await this.firms.listShares()))
+      .filter((share) => share.connectionId === connection.id)
+      .map((share) => share.firmId);
+    return dto;
   }
 
   @Roles('admin')
@@ -202,9 +211,15 @@ export class ConnectionController {
     const filters: ConnectionFilters = {
       ...(filtersDto.platformType && { platformType: filtersDto.platformType }),
       ...(filtersDto.status && { status: filtersDto.status }),
+      ...(filtersDto.firmId && { firmId: filtersDto.firmId }),
     };
-    const connections = await this.connectionService.list(filters);
-    return Promise.all(connections.map((connection) => this.toResponse(connection, user)));
+    const [connections, shares] = await Promise.all([
+      this.connectionService.list(filters),
+      this.firms.listShares(),
+    ]);
+    return Promise.all(
+      connections.map((connection) => this.toResponse(connection, user, undefined, shares))
+    );
   }
 
   @Roles('admin', 'operator', 'viewer')
@@ -314,10 +329,22 @@ export class ConnectionController {
     description: 'Structured probe result (success/failure with latency)',
     type: ConnectionTestResultDto,
   })
+  @ApiQuery({
+    name: 'recordLogin',
+    required: false,
+    type: Boolean,
+    description:
+      'Also save the answer about the login: refused marks the connection `needs_reauth`, accepted clears that mark',
+  })
   @ApiResponse({ status: 400, description: 'Adapter does not support testing' })
   @ApiResponse({ status: 404, description: 'Connection not found' })
-  async test(@Param('id') id: string): Promise<ConnectionTestResultDto> {
-    const result = await this.connectionService.testConnection(id);
+  async test(
+    @Param('id') id: string,
+    @Query('recordLogin') recordLogin?: string
+  ): Promise<ConnectionTestResultDto> {
+    const result = await this.connectionService.testConnection(id, {
+      recordLogin: recordLogin === 'true',
+    });
     return ConnectionTestResultDto.fromDomain(result);
   }
 

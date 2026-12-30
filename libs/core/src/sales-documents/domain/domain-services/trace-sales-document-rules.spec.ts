@@ -12,6 +12,7 @@ import {
   type SalesDocumentRuleEngineInput,
 } from './evaluate-sales-document-rules';
 import type { SalesDocumentCondition } from '../types/sales-document-condition.types';
+import type { SalesDocumentRoutingTrace } from '../types/sales-document-routing-trace.types';
 import type {
   SalesDocumentOrderFacts,
   SalesDocumentRuleFact,
@@ -258,6 +259,74 @@ describe('traceSalesDocumentRules (#4437)', () => {
         restOfWorldSkipped: false,
         decision: { kind: 'unresolved', reason: 'no-configuration-for-country' },
       });
+    });
+  });
+
+  describe('the choice made for the selling account (ADR-093)', () => {
+    const decide = (
+      facts: Partial<SalesDocumentOrderFacts>,
+      overrides: Partial<SalesDocumentRuleEngineInput> = {},
+    ): SalesDocumentRoutingTrace => traceSalesDocumentRules(input({ ...overrides, order: order(facts) }));
+    const countryDefault = {
+      mode: 'document' as const,
+      documentKind: 'invoice',
+      connectionId: 'conn-country',
+    };
+
+    it('should issue where no country is set up', () => {
+      expect(decide({ accountIssuers: { invoice: 'conn-mine' } })).toMatchObject({
+        tier: 'account',
+        decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-mine' },
+      });
+    });
+
+    it('should win over the last row of a country and lose to a rule', () => {
+      const chosen = { accountIssuers: { invoice: 'conn-mine' } };
+      expect(decide(chosen, { countryDefaults: [countryDefault] }).decision).toMatchObject({
+        connectionId: 'conn-mine',
+      });
+      expect(decide(chosen, { countryRules: [rule([])] })).toMatchObject({
+        tier: 'rule',
+        decision: { connectionId: 'conn-issuer' },
+      });
+    });
+
+    it.each([
+      ['two rules match', { countryRules: [rule([]), rule([], { id: 'rule-2' })] }, {}],
+      [
+        'a rule about the amount cannot read a net total',
+        {
+          countryRules: [rule([{ field: 'orderTotalGross', op: 'lt', amount: '450', currency: 'PLN' }])],
+        },
+        { taxTreatment: undefined },
+      ],
+      [
+        'the country is set to hold',
+        { countryDefaults: [{ ...countryDefault, mode: 'hold' as const, documentKind: null, connectionId: null }] },
+        {},
+      ],
+    ])('should not let an order through when %s', (_when, overrides, facts) => {
+      const without = decide(facts, overrides);
+      const withChoice = decide({ ...facts, accountIssuers: { invoice: 'conn-mine' } }, overrides);
+      expect(without.decision.kind).toBe('unresolved');
+      expect(withChoice).toEqual(without);
+    });
+
+    it.each([
+      ['a buyer with a tax id', { buyerHasTaxId: true }, 'invoice'],
+      ['a buyer who asked for an invoice', { buyerWantsInvoice: true }, 'invoice'],
+      ['anybody else', {}, 'fiscal-receipt'],
+    ])('should pick between an invoice and a receipt for %s', (_who, facts, documentKind) => {
+      const accountIssuers = { invoice: 'conn-inv', receipt: 'conn-rec' };
+      expect(decide({ ...facts, accountIssuers }).decision).toMatchObject({ documentKind });
+    });
+
+    it('should issue nothing when that was chosen, and change nothing when nobody chose', () => {
+      expect(decide({ accountIssuers: { invoice: null, receipt: null } }).decision).toEqual({
+        kind: 'unresolved',
+        reason: 'account-without-documents',
+      });
+      expect(decide({}).tier).toBe('held-none');
     });
   });
 });

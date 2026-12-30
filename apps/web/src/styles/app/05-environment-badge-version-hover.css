@@ -383,9 +383,14 @@
   color: var(--text-disabled);
 }
 
+/* Long labels truncate with the full text on hover instead of breaking the
+   240 px sidebar once Polish copy is longer than English. */
 .shell-nav__link-label {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shell-nav__link-count {

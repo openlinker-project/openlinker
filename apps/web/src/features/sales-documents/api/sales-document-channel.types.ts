@@ -111,11 +111,12 @@ export type SalesDocumentTraceTri = 'yes' | 'no' | 'unknown';
 
 /**
  * The ladder step that produced the decision (core `SalesDocumentTraceTierValues`): `rule` - a rule
- * of the order's own country matched; `default` - the country default decided; `world` - the country
+ * of the order's own country matched; `default` - the country default decided; `account` - the choice
+ * made for the selling account decided; `world` - the country
  * has no settings, Rest of world decided (by rule or default, `decision.ruleId` tells which);
  * `held-two` - two or more rules matched; `held-none` - held for any other reason.
  */
-export const SALES_DOCUMENT_TRACE_TIER_VALUES = ['rule', 'default', 'world', 'held-two', 'held-none'] as const;
+export const SALES_DOCUMENT_TRACE_TIER_VALUES = ['rule', 'default', 'account', 'world', 'held-two', 'held-none'] as const;
 export type SalesDocumentTraceTier = (typeof SALES_DOCUMENT_TRACE_TIER_VALUES)[number];
 
 /** Why an amount condition read the way it did, when it is not the plain comparison. */

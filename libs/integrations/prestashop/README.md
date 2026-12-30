@@ -44,9 +44,42 @@ compares it with those two configuration keys. A pack line or a legacy `depends_
 as does any read failure, and an adapter that created no order (core also asks after a skipped create) answers
 `false` too - the order's holds then stay until dispatch, an under-sell and never an oversell.
 
-An update of a published product uploads photos only when the product has none in the shop, because the webservice
-adds a photo on every upload and cannot say where one came from (#4710). To replace photos, delete them in the shop
-and publish the product again.
+### What a publish writes
+
+`ProductPublisher` writes one PrestaShop product for each OpenLinker variant.
+
+| PrestaShop field | Value |
+| --- | --- |
+| `reference` | The SKU of the variant. Empty when the variant has none |
+| `ean13` | The GTIN or EAN of the variant |
+| `weight` | The weight of the variant, in the unit of the shop. OpenLinker does not convert it |
+| `supplier_reference` | The OpenLinker variant id, only on a product that the publish creates |
+| `state`, `available_for_order`, `show_price`, `minimal_quantity` | `1` on a new product, unless `platformParams` sets another value |
+| `price`, `id_tax_rules_group`, `active`, `name`, `link_rewrite`, description, categories, features | From the publish command, on every publish |
+
+- **The retry key is in `supplier_reference`.** A publish can stop after it creates the product and before OpenLinker
+  saves the link. The next attempt finds the product by this field and does not create a second one. PrestaShop allows
+  64 characters there, and the id has 43. `mpn` allows only 40. The back office clears the field when somebody changes
+  the suppliers of the product. After the link is saved, OpenLinker does not need the field.
+- **An update keeps what it does not send.** A webservice PUT stores every field left out as empty or 0. So an update
+  reads the product first and sends its own values back, for example the manufacturer, the dimensions and the short
+  description. This costs one more request for each update.
+- **A SKU must be free in the shop.** PrestaShop accepts two products with one reference, so OpenLinker looks for the SKU
+  in `products` and `combinations`. A new product with a SKU that is in use is refused (`SKU_ALREADY_USED`), and the
+  message names the product that has it. A product that is already linked is updated with a warning, and its reference
+  does not change. OpenLinker cannot check a SKU with `|`, `[` or `]`, or a SKU of two numbers with a comma, because the
+  webservice reads them as filter syntax. It publishes the product with a warning.
+- **A SKU must fit.** A SKU longer than 64 characters (`SKU_TOO_LONG`) or with one of `< > ; = { }`
+  (`SKU_INVALID_CHARACTERS`) is refused.
+- **A barcode never stops a publish.** PrestaShop 9 stores 14 digits, and older versions store 13. OpenLinker leaves out
+  a barcode the shop cannot store and returns a warning.
+- **An update uploads photos only when the product has none in the shop.** The webservice adds a photo on every upload
+  and cannot say where one came from (#4710). To replace photos, delete them in the shop and publish the product again.
+- **A product deleted in the shop is created again.** The update reports a missing target, and core removes the old link.
+
+**Products published by an older version** have the OpenLinker id in Reference, and nobody can buy them. The next publish
+gives each of them its SKU, puts it on sale and adds it to the default category when it has none. OpenLinker recognizes
+them by `state` `0`. A product with `state` `1` keeps the sale settings that the seller chose.
 
 Plus the registered side services:
 

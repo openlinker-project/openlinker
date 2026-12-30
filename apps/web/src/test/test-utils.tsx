@@ -1160,6 +1160,17 @@ export function createMockApiClient(
       deleteAttributeRule: vi.fn().mockResolvedValue(undefined),
       ...overrides.mappings,
     } as ApiClient['mappings'],
+    firms: {
+      getOverview: vi.fn().mockResolvedValue({ firms: [], connections: [], oms: null }),
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      assignConnection: vi.fn().mockResolvedValue(undefined),
+      chooseServices: vi.fn().mockResolvedValue(undefined),
+      shareConnection: vi.fn().mockResolvedValue(undefined),
+      unshareConnection: vi.fn().mockResolvedValue(undefined),
+      ...overrides.firms,
+    } as ApiClient['firms'],
     fulfillmentAuthority: {
       getStatus: vi.fn().mockResolvedValue(null),
       applyPreset: vi.fn().mockResolvedValue(null),

@@ -231,7 +231,7 @@ original scope.
 **Adapter coverage:** `LabelDocumentReader` - Allegro, InPost, DPD and Furgonetka.
 `DispatchProtocolReader` and `PickupPointFinder` - InPost, DPD and Furgonetka.
 `ShipmentCanceller` - Allegro, InPost and Furgonetka. `ReturnLabelIssuer` - InPost. `ParcelRequirementsReader` -
-Allegro and Furgonetka. `ShipmentReferenceReconciler` - InPost and Furgonetka.
+Allegro, DHL Parcel, Furgonetka and InPost. `ShipmentReferenceReconciler` - InPost and Furgonetka.
 `ShippingServiceCatalogReader` - Furgonetka.
 
 ### `InvoicingPort` (invoicing) - 15

@@ -140,6 +140,30 @@ describe('Shipment-first dispatch recovery (#3506, G02-4)', () => {
   async function seedClosedWorkWithGeneratedShipment(
     orderId: string
   ): Promise<{ workId: string; shipmentId: string }> {
+    const { workId, sourceId } = await seedClosedWork(orderId);
+    return { workId, shipmentId: await buyLabel(orderId, workId, sourceId) };
+  }
+
+  async function buyLabel(orderId: string, workId: string, sourceId: string): Promise<string> {
+    const dispatched = await get<IShipmentDispatchService>(
+      SHIPMENT_DISPATCH_SERVICE_TOKEN
+    ).dispatch({
+      sourceConnectionId: sourceId,
+      sourceDeliveryMethodId: SOURCE_DELIVERY_METHOD_ID,
+      orderId,
+      shippingMethod: 'kurier',
+      recipient: RECIPIENT,
+      parcel: PARCEL,
+      fulfillmentWorkId: workId,
+    });
+    if (dispatched.kind !== 'dispatched') {
+      throw new Error(`expected a dispatched shipment, got ${dispatched.kind}`);
+    }
+    return dispatched.shipment.id;
+  }
+
+  /** The same closed work with no label bought yet. */
+  async function seedClosedWork(orderId: string): Promise<{ workId: string; sourceId: string }> {
     const dataSource = harness.getDataSource();
     const source = await createTestConnection(dataSource, {
       platformType: 'allegro',
@@ -184,21 +208,6 @@ describe('Shipment-first dispatch recovery (#3506, G02-4)', () => {
       lines: [{ orderLineId: 'l-1', productVariantId: 'ol_variant_1', totalQuantity: 1 }],
     });
 
-    const dispatched = await get<IShipmentDispatchService>(
-      SHIPMENT_DISPATCH_SERVICE_TOKEN
-    ).dispatch({
-      sourceConnectionId: source.id,
-      sourceDeliveryMethodId: SOURCE_DELIVERY_METHOD_ID,
-      orderId,
-      shippingMethod: 'kurier',
-      recipient: RECIPIENT,
-      parcel: PARCEL,
-      fulfillmentWorkId: work.id,
-    });
-    if (dispatched.kind !== 'dispatched') {
-      throw new Error(`expected a dispatched shipment, got ${dispatched.kind}`);
-    }
-
     await dataSource.query(
       `INSERT INTO "fulfillment_progress_claims"
          ("workId", "idempotencyKey", "connectionId", "eventKind", "claimedAt")
@@ -206,8 +215,38 @@ describe('Shipment-first dispatch recovery (#3506, G02-4)', () => {
       [work.id, `parcel-closed:${work.id}:1`, source.id]
     );
 
-    return { workId: work.id, shipmentId: dispatched.shipment.id };
+    return { workId: work.id, sourceId: source.id };
   }
+
+  it('should tell the source only once the label exists when the holder buys it on box close (#4659)', async () => {
+    const orderId = 'ol_order_4659';
+    const { workId, sourceId } = await seedClosedWork(orderId);
+    const dataSource = harness.getDataSource();
+    await dataSource.query(`UPDATE "connections" SET "config" = $1 WHERE "id" = $2`, [
+      JSON.stringify({ autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } }),
+      sourceId,
+    ]);
+    await dataSource.query(
+      `UPDATE "order_records" SET "orderSnapshot" = "orderSnapshot" || $1::jsonb
+        WHERE "internalOrderId" = $2`,
+      [JSON.stringify({ shipping: { methodId: SOURCE_DELIVERY_METHOD_ID } }), orderId]
+    );
+
+    await expect(router().routeDispatch(workId)).resolves.toEqual({ status: 'awaiting-label' });
+    expect(stubs.source.writebackCalls).toHaveLength(0);
+    expect(await frontier()).toEqual([workId]);
+
+    const shipmentId = await buyLabel(orderId, workId, sourceId);
+    await expect(router().routeDispatch(workId)).resolves.toEqual({
+      status: 'via-shipment',
+      shipmentId,
+    });
+    expect(stubs.source.writebackCalls).toHaveLength(1);
+    expect(JSON.stringify(stubs.source.writebackCalls[0])).toContain(
+      DISPATCH_CARRIER_TRACKING_NUMBER
+    );
+    expect(await frontier()).toEqual([]);
+  });
 
   it('should deliver the waybill through the shipment when the sweep re-drives a relay the source rejected', async () => {
     const { workId, shipmentId } = await seedClosedWorkWithGeneratedShipment('ol_order_g02_4_a');

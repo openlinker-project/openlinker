@@ -29,6 +29,7 @@ import {
   OrderSyncStartSection,
   describeConnectionTestFailure,
   useCreateConnectionMutation,
+  useEmbeddedSetup,
   useTestConnectionMutation,
   type ConnectionTestResult,
 } from '../../connections';
@@ -52,12 +53,16 @@ export function AmazonSetupForm(): ReactElement {
   const copy = useMessages('amazon').setup;
   const createConnection = useCreateConnectionMutation();
   const testConnection = useTestConnectionMutation();
+  const setup = useEmbeddedSetup();
   const navigate = useNavigate();
   const [createdConnectionId, setCreatedConnectionId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
 
   const form = useForm<AmazonSetupFormValues, undefined, AmazonSetupFormSubmission>({
-    defaultValues: AMAZON_SETUP_DEFAULT_VALUES,
+    // Ticked as a source of products: a connection of its own, apart from the one that sells.
+    defaultValues: setup?.roles.every((role) => role === 'products')
+      ? { ...AMAZON_SETUP_DEFAULT_VALUES, role: 'master', orders: false }
+      : AMAZON_SETUP_DEFAULT_VALUES,
     resolver: zodResolver(amazonSetupSchema),
   });
   const region = form.watch('region');

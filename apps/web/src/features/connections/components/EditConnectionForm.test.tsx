@@ -156,6 +156,23 @@ describe('EditConnectionForm', () => {
     });
   });
 
+  it('should warn before a reload drops unsaved edits, and only then (#4466)', () => {
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, {
+      apiClient: createMockApiClient(),
+    });
+    const leave = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(leave()).toBe(false);
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), {
+      target: { value: 'Renamed' },
+    });
+    expect(leave()).toBe(true);
+  });
+
   it('says how many changes are unsaved in the save bar (#4451)', () => {
     const stored: Connection = {
       ...sampleConnection,

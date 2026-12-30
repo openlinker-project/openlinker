@@ -11,8 +11,9 @@
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FurgonetkaEnvironmentValues, type FurgonetkaEnvironment } from '@openlinker/integrations-furgonetka';
+import { FirmTargetDto } from './firm-target.dto';
 
-export class FurgonetkaOAuthConnectDto {
+export class FurgonetkaOAuthConnectDto extends FirmTargetDto {
   @ApiProperty({ description: 'Furgonetka environment', enum: FurgonetkaEnvironmentValues, example: 'sandbox' })
   @IsIn(FurgonetkaEnvironmentValues)
   environment!: FurgonetkaEnvironment;

@@ -1074,6 +1074,19 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
       ? 1
       : dirtyKeys.filter((key) => key !== 'configText').length;
+
+  // A reload or a closed tab used to drop the edits without a word (#4466).
+  const hasUnsavedEdits = unsavedCount > 0;
+  useEffect(() => {
+    if (!hasUnsavedEdits) return undefined;
+    function handleBeforeUnload(event: BeforeUnloadEvent): void {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedEdits]);
+
   const PluginSectionBadge = plugin?.SectionBadge;
   const platformLabel = resolvePlatformLabel(platforms, connection);
   const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
