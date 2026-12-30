@@ -47,7 +47,7 @@ import { Link } from 'react-router-dom';
 import { formatShipBy, type ShipByLevel } from '../../../shared/format/format-ship-by';
 import { shortenId, StatusBadge } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
-import { formatOrderRef } from '../../orders';
+import { formatOrderRef, OrderConnectionChip } from '../../orders';
 import type { FulfillmentTask } from '../api/fulfillment.types';
 import { formatUnassignedAge } from '../lib/assign-packing-work-duration';
 import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
@@ -200,13 +200,17 @@ export function AssignPackingWorkCard({
           tail (`1a7a9550…5e3f`), where a CSS ellipsis dropped the tail. Mono
           ink, underlined on hover only — the mockup's `.lane-card__ref`,
           not an orange body link shouting from every row. */}
-      <Link
-        to={detailHref}
-        className="assign-packing-work-card__ref"
-        title={task.orderReference ?? task.id}
-      >
-        {task.orderReference ? formatOrderRef(task.orderReference) : shortenId(task.id)}
-      </Link>
+      <div className="assign-packing-work-card__cell">
+        <Link
+          to={detailHref}
+          className="assign-packing-work-card__ref"
+          title={task.orderReference ?? task.id}
+        >
+          {task.orderReference ? formatOrderRef(task.orderReference) : shortenId(task.id)}
+        </Link>
+        {/* Where it was sold (#4667). */}
+        {task.sourceConnectionId ? <OrderConnectionChip connectionId={task.sourceConnectionId} /> : null}
+      </div>
       {/* A WRAPPER holds the column width, never the badge itself. Sizing the
           badge to the slot stretched its pill to twice the width its words
           need, which reads as a progress bar rather than a chip. The wrapper
@@ -226,17 +230,18 @@ export function AssignPackingWorkCard({
           is a blank cell, not a missing one, so the columns after it never
           shift left. See the module docblock on why it is blank rather than
           placeheld. */}
-      <span className="assign-packing-work-card__buyer">{task.buyerNameMasked ?? ''}</span>
-
-      <span className="assign-packing-work-card__meta">
-        {formatScanSummary({
-          lines: task.lines.length,
-          units,
-        })}
-        {/* Only where it can tell two rows apart (#3096): on a one-location
-            install every row would end "· Main warehouse". */}
-        {!showLocation || task.locationName == null ? null : <> · {task.locationName}</>}
-      </span>
+      <div className="assign-packing-work-card__cell">
+        <span className="assign-packing-work-card__buyer">{task.buyerNameMasked ?? ''}</span>
+        <span className="assign-packing-work-card__meta">
+          {formatScanSummary({
+            lines: task.lines.length,
+            units,
+          })}
+          {/* Only where it can tell two rows apart (#3096): on a one-location
+              install every row would end "· Main warehouse". */}
+          {!showLocation || task.locationName == null ? null : <> · {task.locationName}</>}
+        </span>
+      </div>
 
       <div className="assign-packing-work-card__actions">{actions}</div>
     </li>

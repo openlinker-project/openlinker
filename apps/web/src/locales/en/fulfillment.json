@@ -135,6 +135,7 @@
       "moveTo": "Move to…",
       "moveUnknown": "That did not go through, and we could not tell whether it landed. Check the board.",
       "noPackers": "No active packers to assign to",
+      "packerOtherSalesSpace": "{name} (another space)",
       "packerWithQueue": "{name} ({queued})",
       "pullBack": "Pull back to Unassigned",
       "selfServeAssignedLabel": "Anyone can still pick this up",
@@ -418,10 +419,12 @@
       }
     },
     "filter": {
+      "allSalesSpaces": "All spaces",
       "clear": "Clear filters",
       "groupLabel": "Fulfilment task filters",
       "orderLabel": "Order",
-      "orderPlaceholder": "Filter by order id"
+      "orderPlaceholder": "Filter by order id",
+      "salesSpaceLabel": "Space"
     },
     "lane": {
       "noDeliveryMethod": "No delivery method yet",

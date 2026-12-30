@@ -139,6 +139,7 @@
       "moveTo": "Przenieś do…",
       "moveUnknown": "To się nie powiodło i nie wiadomo, czy zmiana została zapisana. Sprawdź tablicę.",
       "noPackers": "Brak aktywnych pakowaczy do przydzielenia",
+      "packerOtherSalesSpace": "{name} (inna przestrzeń)",
       "packerWithQueue": "{name} ({queued})",
       "pullBack": "Wycofaj do Nieprzydzielonych",
       "selfServeAssignedLabel": "Każdy nadal może to wziąć",
@@ -424,10 +425,12 @@
       }
     },
     "filter": {
+      "allSalesSpaces": "Wszystkie przestrzenie",
       "clear": "Wyczyść filtry",
       "groupLabel": "Filtry zadań realizacji",
       "orderLabel": "Zamówienie",
-      "orderPlaceholder": "Filtruj według ID zamówienia"
+      "orderPlaceholder": "Filtruj według ID zamówienia",
+      "salesSpaceLabel": "Przestrzeń"
     },
     "lane": {
       "noDeliveryMethod": "Brak metody dostawy",

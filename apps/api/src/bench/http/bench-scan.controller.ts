@@ -15,7 +15,7 @@ import {
   BENCH_SCAN_SERVICE_TOKEN,
   type IBenchScanService,
 } from '../application/interfaces/bench-scan.service.interface';
-import type { AuthenticatedUser } from '../../auth/auth.types';
+import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { BenchScanClassificationResponseDto } from './dto/bench-scan-response.dto';

@@ -22,7 +22,7 @@ const DEFAULT_OPEN = ['basics'];
 export function useSalesSpacesGuide(): SalesSpacesGuide {
   const { help } = useMessages('sales-spaces');
   return useMemo(() => {
-    const { basics, way, shop, map, changes } = help;
+    const { basics, way, shop, map, packing, changes } = help;
     const section = (
       id: string,
       number: string,
@@ -50,7 +50,8 @@ export function useSalesSpacesGuide(): SalesSpacesGuide {
         section('way', '02', way, [way.orders, way.products, way.parcel, way.invoice]),
         section('shop', '03', shop, [shop.one, shop.only, shop.none, shop.down]),
         section('map', '04', map, [map.solid, map.broken, map.faint, map.click]),
-        section('changes', '05', changes, [changes.off, changes.archive, changes.detach]),
+        section('packing', '05', packing, [packing.see, packing.who, packing.taken]),
+        section('changes', '06', changes, [changes.off, changes.archive, changes.detach]),
       ],
     };
   }, [help]);

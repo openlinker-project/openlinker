@@ -241,6 +241,22 @@
       "title": "Jak czytać mapę"
     },
     "open": "Jak to działa",
+    "packing": {
+      "see": {
+        "body": "Na stanowisku i w Realizacji zamówień przy każdej paczce widać sklep. Kolor należy do przestrzeni. Listę zawęzisz do jednej przestrzeni. Pakowacz nie ma tego filtra.",
+        "name": "Skąd jest paczka"
+      },
+      "sum": "Kto widzi czyje paczki",
+      "taken": {
+        "body": "Paczki, których nie zaczął, wrócą do wolnych. Zaczętą może dokończyć.",
+        "name": "Gdy zabierzesz pakowaczowi przestrzeń"
+      },
+      "title": "Pakowanie",
+      "who": {
+        "body": "Na początku pakowacz pakuje dla wszystkich przestrzeni. Administrator może to zmienić w Użytkownikach, w kolumnie „Pakuje dla”. Paczek z innych przestrzeni pakowacz nie zobaczy ani nie otworzy, także po zeskanowaniu.",
+        "name": "Pakowacz i jego przestrzenie"
+      }
+    },
     "shop": {
       "down": {
         "body": "Jeśli zamówienia idą tylko do niego, czekają w OpenLinkerze. Wyślą się same, gdy sklep znowu zadziała. Nie trafią do innego.",

@@ -81,6 +81,8 @@ function renderPage(opts: {
   route?: string;
   user?: SessionUser;
   activeLocations?: number;
+  salesSpaces?: unknown[];
+  connections?: unknown[];
 }): {
   list: ReturnType<typeof vi.fn>;
   listPackers: ReturnType<typeof vi.fn>;
@@ -96,6 +98,8 @@ function renderPage(opts: {
     system: { getConfig: vi.fn().mockResolvedValue({ demoMode: false }) },
     fulfillment: { list, updateAssignment } as never,
     users: { listPackers } as never,
+    ...(opts.salesSpaces ? { salesSpaces: { list: vi.fn().mockResolvedValue(opts.salesSpaces) } as never } : {}),
+    ...(opts.connections ? { connections: { list: vi.fn().mockResolvedValue(opts.connections) } as never } : {}),
     inventory: {
       listActiveLocations: vi
         .fn()
@@ -1002,5 +1006,45 @@ describe('the merged screen — the order filter', () => {
     });
     expect(list.mock.calls[0][0]).not.toHaveProperty('orderId', '');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the merged screen - sales spaces (#4667)', () => {
+  const salesSpaces = [
+    { id: 's1', name: 'Toys', color: '#3a6fd0' },
+    { id: 's2', name: 'Flowers', color: '#3f8f5b' },
+  ];
+  const connections = [{ id: 'c1', name: 'Shop one', platformType: 'allegro', status: 'active', salesSpaceId: 's1' }];
+
+  it('should ask the server for one sales space', async () => {
+    const { list } = renderPage({ salesSpaces, connections });
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Space' }), 's2');
+    await waitFor(() => {
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ salesSpaceId: 's2', offset: 0 }));
+    });
+  });
+
+  it('should name the shop and refuse a packer of another sales space', async () => {
+    renderPage({
+      salesSpaces,
+      connections,
+      list: vi.fn().mockResolvedValue(page([task({ sourceConnectionId: 'c1' })])),
+      listPackers: vi.fn().mockResolvedValue({
+        packers: [
+          { id: 'u_a', username: 'packer-a', packSalesSpaceIds: ['s2'] },
+          { id: 'u_b', username: 'packer-b', packSalesSpaceIds: null },
+        ],
+      }),
+    });
+    expect(await screen.findByRole('link', { name: /Shop one/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: ASSIGN_MENU }));
+    expect(await screen.findByRole('menuitem', { name: 'packer-a (another space)' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('menuitem', { name: /packer-b/ })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('should have no such filter with one sales space', async () => {
+    renderPage({ salesSpaces: salesSpaces.slice(0, 1) });
+    await screen.findByRole('button', { name: ASSIGN_MENU });
+    expect(screen.queryByRole('combobox', { name: 'Space' })).not.toBeInTheDocument();
   });
 });

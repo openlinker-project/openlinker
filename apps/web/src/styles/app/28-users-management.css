@@ -909,3 +909,12 @@
   margin-top: var(--space-3);
 }
 
+
+/* The sales spaces a packer packs for (#4667). */
+.pack-spaces { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.pack-spaces label { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+.pack-spaces input { flex: none; margin-top: 3px; }
+.pack-spaces small { display: block; color: var(--text-muted); }
+.pack-spaces__list { display: grid; gap: var(--space-1); max-height: 240px; padding-left: var(--space-5); overflow-y: auto; }
+.pack-spaces__note { margin: var(--space-3) 0 0; font-size: 0.875rem; color: var(--text-muted); }
+.users-role-select { min-width: 9.5rem; }

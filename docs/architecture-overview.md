@@ -959,7 +959,8 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 - Two or more sales spaces and a connection with no sales space: nothing is guessed. Its orders get no destination and no document until somebody assigns it.
 - **One order, one shop, only where asked for**: `config.orderDestination: 'one-shop'` sends the orders of an account only to the shop it names (`config.masterCatalogConnectionId`), and keeps a shop's own orders in it. Without that mark every shop of the sales space gets them, as before. New sales accounts are created with it; an account that was there before gets it only when an operator ticks "Orders only to this shop", so an update takes no orders away from anybody. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
 - The OMS connection (`platformType: 'openlinker'`) is install-wide and belongs to no sales space.
-- Known limits: no user access per sales space, no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
+- A packer may be limited to some sales spaces (`users.pack_sales_space_ids`, `NULL` = all): `BenchAccessService` filters the bench lists in the query and `BenchAccessGuard` stands before every bench route that names a parcel. For other roles a sales space is only a filter.
+- Known limits: no user access per sales space outside the pack bench, no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
 
 ---
 

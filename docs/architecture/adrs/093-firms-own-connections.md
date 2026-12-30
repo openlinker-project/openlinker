@@ -67,7 +67,9 @@ The kind of delivery (locker or courier) is read off the order: a chosen point i
 
 Moving a connection to another sales space is refused while a saved link joins it to a connection of a third one. A document job queued before the move still runs with the issuer it names.
 
-**Known limits:** no user access per sales space, no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
+**Packers (#4667).** A packer packs for every sales space until an admin gives them a list (`users.pack_sales_space_ids`; `NULL` is all, also the ones added later). An order belongs to the sales space of its source connection. The list filters inside the worklist query, and one guard stands before every bench route that names a parcel. A deleted sales space leaves a packer with less, never with everything. A parcel assigned to the packer stays open to them, so a started one can be finished; the ones nobody has started are handed back when access is taken away. Other roles see everything, and for them a sales space is only a filter.
+
+**Known limits:** no user access per sales space outside the pack bench (a packer's returns screens are not limited), no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
 
 **Migration path:** `connections.salesSpaceId` is nullable. One migration creates the default sales space and assigns every connection except the OMS. An empty install gets no sales space.
 
