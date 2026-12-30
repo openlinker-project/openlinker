@@ -7,6 +7,7 @@
  */
 import type { ReactElement } from 'react';
 import { Button, WarningIcon } from '@openlinker/ui';
+import { cx } from './bits';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import type { SalesSpaceView, Trouble } from '../lib/sales-space-view';
 import type { Repair } from './use-repair';
@@ -41,7 +42,7 @@ export function Faults({
             <WarningIcon />
             <p>
               <b>{said.title}</b>
-              <span>
+              <span className={cx(repair.failed?.accountId === trouble.account.id && 'is-new')}>
                 {repair.failed?.accountId === trouble.account.id ? repair.failed.reason : said.text}
               </span>
             </p>

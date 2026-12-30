@@ -35,22 +35,21 @@ describe('mapLines', () => {
     ]);
   });
 
-  it('should give each account its own lane when the hub is a bar across a phone', () => {
-    const bar = box(12, 300, 348, 48);
+  it('should share one trunk when the hub is a bar across a phone', () => {
+    const bar = box(12, 200, 348, 48);
     expect(isUpright({ width: 360, hub: bar })).toBe(true);
-    const ins = Array.from({ length: 8 }, (_, i) => ({
-      id: `a${i}`,
-      box: box(54, i * 60, 348, 54),
-    }));
     const lines = mapLines({
       width: 360,
       hub: bar,
-      ins,
-      outs: [{ id: 'o', box: box(30, 380, 120, 56) }],
+      ins: [0, 1].map((i) => ({ id: `a${i}`, box: box(40, i * 60, 348, 50) })),
+      outs: [0, 1].map((i) => ({ id: `o${i}`, box: box(40, 300 + i * 60, 348, 50) })),
     });
-    const lanes = lines.slice(0, 8).map((l) => Number(/L([\d.]+) 300\.0$/.exec(l.d)?.[1]));
-    expect(new Set(lanes).size).toBe(8);
-    expect(Math.max(...lanes)).toBeLessThan(54);
-    expect(lines[8].d.startsWith('M21.0 348.0')).toBe(true);
+    for (const line of lines.slice(0, 2)) expect(line.d).toMatch(/L24\.0 200\.0$/);
+    for (const line of lines.slice(2)) expect(line.d).toMatch(/^M24\.0 248\.0/);
+    // A part stops at the card before or after it; the last one reaches the hub.
+    expect(lines[0].part).toMatch(/L24\.0 85\.0$/);
+    expect(lines[1].part).toBe(lines[1].d);
+    expect(lines[2].part).toBe(lines[2].d);
+    expect(lines[3].part).toMatch(/^M24\.0 325\.0/);
   });
 });

@@ -19,7 +19,7 @@ export interface MapBoxes {
   hub: Box;
   /** Accounts, top to bottom. */
   ins: ReadonlyArray<{ id: string; box: Box }>;
-  /** What serves them, top to bottom (side by side on a phone). */
+  /** What serves them, top to bottom. */
   outs: ReadonlyArray<{ id: string; box: Box }>;
   /** What stands over OpenLinker. */
   up?: { id: string; box: Box };
@@ -27,7 +27,12 @@ export interface MapBoxes {
 export interface MapLine {
   id: string;
   d: string;
+  /** On a phone: only as far as the next card, so a broken line does not run over a working one. */
+  part?: string;
 }
+
+/** How far the phone's trunk stands from the left edge of OpenLinker. */
+const TRUNK = 12;
 
 /** On a phone OpenLinker is a bar across the page. */
 export const isUpright = ({ width, hub }: Pick<MapBoxes, 'width' | 'hub'>): boolean =>
@@ -51,24 +56,23 @@ export function mapLines(boxes: MapBoxes): MapLine[] {
 function sideLines(boxes: MapBoxes): MapLine[] {
   const { hub, ins, outs } = boxes;
   if (isUpright(boxes)) {
-    // Each account has its own lane in the left margin; each column below has one trunk.
-    const gap = Math.min(7, 26 / Math.max(1, ins.length - 1));
+    // One trunk along the left edge: down from the accounts, on to what serves them.
+    const x = hub.x + TRUNK;
+    const middle = ({ y, h }: Box): number => y + h / 2;
     return [
       ...ins.map(({ id, box }, i) => {
-        const x = hub.x + 6 + i * gap;
-        const y = box.y + box.h / 2;
-        return {
-          id,
-          d: `M${n(box.x)} ${n(y)} L${n(x + 8)} ${n(y)} Q${n(x)} ${n(y)} ${n(x)} ${n(y + 8)} L${n(x)} ${n(hub.y)}`,
-        };
+        const y = middle(box);
+        const to = (end: number): string =>
+          `M${n(box.x)} ${n(y)} L${n(x + 8)} ${n(y)} Q${n(x)} ${n(y)} ${n(x)} ${n(y + 8)} L${n(x)} ${n(end)}`;
+        const next = ins[i + 1];
+        return { id, d: to(hub.y), part: to(next ? middle(next.box) : hub.y) };
       }),
-      ...outs.map(({ id, box }) => {
-        const x = box.x - 9;
-        const y = box.y + Math.min(box.h / 2, 28);
-        return {
-          id,
-          d: `M${n(x)} ${n(hub.y + hub.h)} L${n(x)} ${n(y - 7)} Q${n(x)} ${n(y)} ${n(x + 7)} ${n(y)} L${n(box.x)} ${n(y)}`,
-        };
+      ...outs.map(({ id, box }, i) => {
+        const y = middle(box);
+        const from = (start: number): string =>
+          `M${n(x)} ${n(start)} L${n(x)} ${n(y - 8)} Q${n(x)} ${n(y)} ${n(x + 8)} ${n(y)} L${n(box.x)} ${n(y)}`;
+        const last = outs[i - 1];
+        return { id, d: from(hub.y + hub.h), part: from(last ? middle(last.box) : hub.y + hub.h) };
       }),
     ];
   }

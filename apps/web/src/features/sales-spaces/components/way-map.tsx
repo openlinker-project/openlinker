@@ -501,19 +501,27 @@ export function WayMap({ lead, connectingId }: WayMapProps): ReactElement {
     return group(cell, 'out', own, own.length > 0);
   });
 
+  /** What works is drawn over what does not, and the way being looked at over both. */
+  const rank = (id: string): number => {
+    if (lit.has(id)) return 2;
+    const look = looks.get(id);
+    return look?.soft || look?.cut ? 0 : 1;
+  };
+
   return (
     <section className={cx('m-map', focus && 'has-focus')} aria-label={copy.map.label} ref={box}>
       <svg className="m-lines" width={size.width} height={size.height} aria-hidden="true">
         {[...lines]
-          .sort((a, b) => Number(lit.has(a.id)) - Number(lit.has(b.id)))
-          .map(({ id, d }) => {
+          .sort((a, b) => rank(a.id) - rank(b.id))
+          .map(({ id, d, part }) => {
             const look = looks.get(id);
+            const whole = lit.has(id) || !(look?.soft || look?.cut);
             return (
               <path
                 key={id}
                 data-l={id}
                 data-p={look?.platformType}
-                d={d}
+                d={whole ? d : part ?? d}
                 className={cx(
                   look?.soft && 'is-soft',
                   turn.has(id)
