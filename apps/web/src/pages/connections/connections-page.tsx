@@ -360,6 +360,7 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
             named && value ? (
               <div className="f-acts">
                 <SegmentedControl
+                  tone="quiet"
                   aria-label={copy.page.view}
                   value={view}
                   onChange={(next) => {

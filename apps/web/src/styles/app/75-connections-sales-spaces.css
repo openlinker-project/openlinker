@@ -1,5 +1,3 @@
-/* Hallmark · redesign: app screen · theme: the project's own (OpenLinker) · signature: the way of an order, drawn between its platforms
- * critique: headings the size of the page title in red, four cards before the map, an orange switch, letters for logos; now one header, one-line faults, a quiet map */
 /* The connections page (#4667). Ported from the approved mockup (docs/plans/mockups/connections-one-page) with its
    class names kept, so a rule can be compared with the mockup line by line: c- page, r- list, g- guide, m- map,
    t- tiles, q- queue, w- wizard frame, f- sales-spaces, fc- sales-space colour, p- pile.
@@ -255,6 +253,7 @@
   .p-mark svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
   .a-link { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: var(--space-2) 0; font-size: 0.875rem; }
   .a-tools > :not(.list-search) { flex: 0 1 13rem; width: auto; min-width: 0; }
+  /* 600px on purpose: it undoes the scrolling row `.list-toolbar` becomes at that width (bundle-ux.css) */
   @media (max-width: 600px) {
     &.c-page .a-tools { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
     &.c-page .a-tools > :not(.list-search) { flex: 1 1 40%; }
@@ -334,11 +333,9 @@
   .f-title { display: inline-flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
   .f-title i { flex: none; width: 14px; height: 14px; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text-primary) 18%, transparent); }
   .f-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-  /* a view is not an action: the one orange thing in the header is the button */
+  /* the pencil is for a phone, where it stands in for the words (below) */
   .f-edit svg { display: none; }
   .f-acts .segmented-control { align-self: center; margin-right: var(--space-2); }
-  .f-acts .segmented-control__thumb { background: var(--bg-surface); box-shadow: 0 0 0 1px var(--border-default), var(--elev-soft-1); }
-  .f-acts .segmented-control .segmented-control__option--active { color: var(--text-primary); }
   .f-settings { padding: var(--space-3) var(--space-5); border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-1); animation: f-open 240ms var(--ease-out) both; }
   .f-body { display: grid; gap: var(--space-3); padding: 0 0 var(--space-3); animation: f-open 340ms var(--ease-out) both; }
   .f-tools { justify-content: flex-start; }
@@ -566,8 +563,8 @@
     /* one row: the view and what is done most; the name is changed beside the name */
     &.c-page .page-header__actions:has(.f-acts), .f-acts { width: 100%; }
     .f-acts { flex-wrap: nowrap; }
-    .f-acts .segmented-control { flex: 1 1 0; height: auto; margin: 0; padding: 2px; }
-    .f-acts .segmented-control > [role='radio'] { flex: 1; min-height: 44px; padding-inline: var(--space-2); }
+    /* 50px, as the button beside it, leaves 44px for a segment */
+    .f-acts .segmented-control { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1 1 0; min-height: 50px; margin: 0; padding: 2px; }
     .f-acts .button { flex: 1 1 0; min-height: 50px; }
     &.c-page .f-edit { position: absolute; top: 1.9rem; right: 0; width: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; color: var(--text-secondary); }
     .f-edit svg { display: block; width: 20px; height: 20px; }
@@ -587,7 +584,6 @@
   &.fc-pop p { margin: 0; }
   .fc-sample { display: grid; gap: 6px; justify-items: start; min-width: 0; color: var(--text-secondary); }
   &.fc-pop .segmented-control { display: grid; grid-template-columns: 1fr 1fr; }
-  &.fc-pop .segmented-control > * { justify-content: center; text-align: center; }
   .fc-stack { display: grid; }
   .fc-stack > * { grid-area: 1 / 1; min-width: 0; transition: opacity var(--duration-normal) var(--ease-out); }
   .fc-stack > [data-off] { opacity: 0; visibility: hidden; }

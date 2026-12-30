@@ -66,7 +66,7 @@ export function AdaptersCatalogPage(): ReactElement {
   const query = useAdaptersQuery();
   const copy = useMessages('adapters').adaptersCatalogPage;
   const common = useMessages('ui').common;
-  const phone = useMediaQuery('(max-width: 767px)');
+  const phone = useMediaQuery('(max-width: 767.98px)');
 
   // Fire once per successful load, not on every refetch — demo-mode
   // analytics only (#1789), no-op elsewhere.
@@ -202,9 +202,9 @@ function AdapterName({ adapter, copy }: { adapter: AdapterSummary; copy: PageCop
     platform?.displayName ??
     adapter.displayName ??
     adapter.adapterKey;
-  // A plugin may bring a capability this build has no words for; its own name is shown then.
   const words: Record<string, string | undefined> = copy.extras;
-  const extras = extrasOf(adapter);
+  // A plugin may bring a capability this build has no words for; a code name says nothing to an operator.
+  const extras = extrasOf(adapter).flatMap((extra) => words[extra] ?? []);
   return (
     <PopoverOnHover
       title={name}
@@ -212,10 +212,10 @@ function AdapterName({ adapter, copy }: { adapter: AdapterSummary; copy: PageCop
       width={320}
       align="start"
       trigger={(props) => (
-        <button type="button" className="button--bare ad-who" {...props}>
+        <Button tone="text" className="ad-who" {...props}>
           <PlatformMark platformType={adapter.platformType} />
           <span>{name}</span>
-        </button>
+        </Button>
       )}
     >
       <div className="ad-help">
@@ -224,7 +224,7 @@ function AdapterName({ adapter, copy }: { adapter: AdapterSummary; copy: PageCop
             <p>{copy.also}</p>
             <ul>
               {extras.map((extra) => (
-                <li key={extra}>{words[extra] ?? extra}</li>
+                <li key={extra}>{extra}</li>
               ))}
             </ul>
           </>
@@ -248,15 +248,14 @@ function ColumnName({ column, copy }: { column: Column; copy: PageCopy }): React
       width={300}
       align="center"
       trigger={(props) => (
-        <button type="button" className="button--bare ad-term" {...props}>
+        <Button tone="text" className="ad-term" {...props}>
           <span>{label}</span>
-        </button>
+        </Button>
       )}
     >
       <div className="ad-help">
         <p>{what}</p>
         <p>{worksWith}</p>
-        <p className="ad-code">{column}</p>
       </div>
     </PopoverOnHover>
   );

@@ -17,6 +17,13 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('button--danger');
   });
 
+  it('renders the text tone without the button box', () => {
+    render(<Button tone="text">Order source</Button>);
+    const btn = screen.getByRole('button', { name: 'Order source' });
+    expect(btn).toHaveClass('button--text');
+    expect(btn).not.toHaveClass('button');
+  });
+
   it('forwards ref to the native button element', () => {
     const ref = { current: null as HTMLButtonElement | null };
     render(<Button ref={ref}>Hi</Button>);

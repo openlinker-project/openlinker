@@ -60,9 +60,10 @@ describe('AdaptersCatalogPage', () => {
     expect(await screen.findByText('prestashop.webservice.v1, version 1.0.0')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Order source/ }));
     expect(await screen.findByText('Fetches new and changed orders.')).toBeInTheDocument();
+    expect(screen.queryByText('OrderSource')).not.toBeInTheDocument();
   });
 
-  it('keeps a carrier out of the table and names a capability it has no words for by its code', async () => {
+  it('keeps a carrier out of the table and leaves out a capability it has no words for', async () => {
     const carrier: AdapterSummary = {
       adapterKey: 'inpost.shipx.v1',
       platformType: 'inpost',
@@ -76,7 +77,7 @@ describe('AdaptersCatalogPage', () => {
     expect(screen.getByRole('heading', { name: 'Carrier' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'InPost' }));
     expect(await screen.findByText('Fetching returns')).toBeInTheDocument();
-    expect(screen.getByText('BrandNewThing')).toBeInTheDocument();
+    expect(screen.queryByText('BrandNewThing')).not.toBeInTheDocument();
   });
 
   it('shows loading state while fetching', () => {
