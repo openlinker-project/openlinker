@@ -44,7 +44,8 @@ x-app-env: &app-env
 services:
   postgres:
     <<: *service
-    image: postgres:17-alpine
+    # Exact minor, so a pull never moves the database. Keep `backup` on the same tag.
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.prod.example)}'
@@ -78,7 +79,7 @@ services:
   # Runbook: docs/operations/backup-and-restore.md
   backup:
     <<: *service
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     entrypoint: ['/bin/bash', '/scripts/backup-scheduler.sh']
     environment:
       PGHOST: postgres
