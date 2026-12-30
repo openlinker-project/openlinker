@@ -941,6 +941,7 @@
 .coverage-pill[data-channel='prestashop']::before { background: var(--channel-prestashop); }
 .coverage-pill[data-channel='amazon']::before     { background: var(--channel-amazon); }
 .coverage-pill[data-channel='shopify']::before    { background: var(--channel-shopify); }
+.coverage-pill[data-channel='inpost-vonhalsky']::before { background: var(--channel-inpost-vonhalsky); }
 .coverage-pill--full {
   border-color: var(--status-success-border);
   background: var(--status-success-soft);
