@@ -29,13 +29,13 @@
     "courier": "Courier",
     "documentRules": "See the document rules",
     "elsewhere": "Outside OpenLinker",
-    "elsewhereNote": "you make the label somewhere else",
+    "elsewhereNote": "you ship it somewhere else",
     "forAll": "For all: {count}",
     "forWhom": "For which connection",
     "fromShop": "From this shop",
     "hintInvoices": "This program will issue the document for the order. Document rules win over this choice.",
     "hintProducts": "OpenLinker takes products and stock for your offers from here. It also sends orders to this shop.",
-    "hintShipping": "This carrier will make the label. Shipping rules win over this choice.",
+    "hintShipping": "This carrier will deliver the parcel. Shipping rules win over this choice.",
     "inOrder": "in order: points, courier",
     "inPanel": "In the {platform} panel",
     "inShopPanel": "In the shop panel",
@@ -57,7 +57,7 @@
     "onlyLockers": "lockers only",
     "onlyPoints": "points only",
     "ourContract": "our contract",
-    "ownLabelsNote": "you buy labels in {platform}",
+    "ownLabelsNote": "you ship in {platform}",
     "pick": "Choose",
     "pointsAndCourier": "points and courier",
     "productsNote": "products and stock",
@@ -117,7 +117,7 @@
     "noSalesSpaceText": "OpenLinker will not use it until you assign it.",
     "save": "Save",
     "sinceAccount": "This connection has not worked since {since}.",
-    "sinceLabels": "Since {since} labels cannot be printed.",
+    "sinceLabels": "Since {since} parcels cannot be sent.",
     "sinceOrders": "Since {since} we have not been fetching orders or updating stock in offers.",
     "still": "{platform} still refuses this data. Check it and try again.",
     "title": "To fix",
@@ -286,7 +286,7 @@
         "name": "Orders from"
       },
       "parcel": {
-        "body": "The carrier that makes the label. You choose it separately for pickup points and for courier delivery. If you have a rule for a delivery method, the rule wins.",
+        "body": "The carrier that delivers the parcels. You choose it separately for pickup points and for courier delivery. If you have a rule for a delivery method, the rule wins.",
         "name": "Parcel"
       },
       "products": {
@@ -466,7 +466,7 @@
     },
     "shipping": {
       "ask": "How do you ship parcels?",
-      "hint": "You will print labels straight from the order.",
+      "hint": "You will send the parcel straight from the order.",
       "left": "shipping",
       "next": "Next: shipping",
       "pick": "Add carrier",
@@ -501,10 +501,10 @@
     "works": "Works"
   },
   "story": {
-    "courier": "Label for a courier",
+    "courier": "Shipping by courier",
     "invoice": "Invoice",
-    "label": "Label",
-    "locker": "Label for a locker",
+    "label": "Shipping",
+    "locker": "Shipping to a locker",
     "noOrders": "No orders yet.",
     "off": "turned off, so it will not do this",
     "ownProducts": "products and stock are from this shop too",

@@ -304,8 +304,8 @@ describe('the map', () => {
     // One row for each step of an order, in the order it happens.
     expect([...panel.querySelectorAll('dt')].map((step) => step.textContent)).toEqual([
       'The order goes to',
-      'Label for a locker',
-      'Label for a courier',
+      'Shipping to a locker',
+      'Shipping by courier',
       'Invoice',
     ]);
     expect(within(panel).getByRole('button', { name: 'Invoice: papers. Change' })).toBeInTheDocument();
@@ -369,7 +369,7 @@ describe('choosing who serves an account', () => {
     open(overview, { salesSpaces: { chooseServices } });
     await screen.findByText('Everything works');
     await userEvent.click(card('market'));
-    await userEvent.click(await screen.findByRole('button', { name: /^Label for a courier/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Shipping by courier/ }));
     expect(screen.queryByRole('radio', { name: /sleeping/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('radio', { name: /^Outside OpenLinker/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole('radio', { name: /^Outside OpenLinker/ }));

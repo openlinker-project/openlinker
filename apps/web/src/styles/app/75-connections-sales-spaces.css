@@ -613,7 +613,7 @@
   @media (prefers-reduced-motion: reduce) { .fc-stack > *, .fc-pick i { transition: none; } }
 
   /* what is broken, last: it wins over the colour of the place it is said in */
-  &:is(.c-page, .r-pop) .is-bad, .g-bar.is-ask .g-say .is-bad { color: var(--status-error-strong); }
+  &:is(.c-page, .r-pop, .c-panel) .is-bad, .g-bar.is-ask .g-say .is-bad { color: var(--status-error-strong); }
 }
 
 /* while the page is open */

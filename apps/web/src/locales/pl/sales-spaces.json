@@ -31,13 +31,13 @@
     "courier": "Kurier",
     "documentRules": "Zobacz reguły dokumentów",
     "elsewhere": "Poza OpenLinkerem",
-    "elsewhereNote": "etykietę robisz w innym miejscu",
+    "elsewhereNote": "wysyłasz w innym miejscu",
     "forAll": "Dla wszystkich: {count}",
     "forWhom": "Dla którego połączenia",
     "fromShop": "Z tego sklepu",
     "hintInvoices": "Ten program wystawi dokument do zamówienia. Reguły dokumentów mają pierwszeństwo.",
     "hintProducts": "Stąd OpenLinker bierze produkty i stany do ofert. Do tego sklepu wysyła też zamówienia.",
-    "hintShipping": "U tego przewoźnika powstanie etykieta. Reguły wysyłki mają pierwszeństwo.",
+    "hintShipping": "Ten przewoźnik zawiezie paczkę. Reguły wysyłki mają pierwszeństwo.",
     "inOrder": "po kolei: punkty, kurier",
     "inPanel": "W panelu {platform}",
     "inShopPanel": "W panelu sklepu",
@@ -59,7 +59,7 @@
     "onlyLockers": "tylko Paczkomaty",
     "onlyPoints": "tylko punkty",
     "ourContract": "nasza umowa",
-    "ownLabelsNote": "etykiety kupujesz w {platform}",
+    "ownLabelsNote": "wysyłasz w {platform}",
     "pick": "Wybierz",
     "pointsAndCourier": "punkty i kurier",
     "productsNote": "produkty i stany",
@@ -121,7 +121,7 @@
     "noSalesSpaceText": "OpenLinker nie użyje go, dopóki go nie przypiszesz.",
     "save": "Zapisz",
     "sinceAccount": "To połączenie nie działa od {since}.",
-    "sinceLabels": "Od {since} nie da się drukować etykiet.",
+    "sinceLabels": "Od {since} nie da się nadać paczki.",
     "sinceOrders": "Od {since} nie pobieramy zamówień i nie zmieniamy stanów w ofertach.",
     "still": "{platform} dalej odrzuca te dane. Sprawdź je i spróbuj jeszcze raz.",
     "title": "Do poprawy",
@@ -290,7 +290,7 @@
         "name": "Zamówienia z"
       },
       "parcel": {
-        "body": "Przewoźnik, u którego powstaje etykieta. Osobno wybierasz go dla punktów odbioru i dla kuriera. Jeśli masz regułę dla danej metody dostawy, wygrywa reguła.",
+        "body": "Przewoźnik, który wozi paczki. Osobno wybierasz go dla punktów odbioru i dla kuriera. Jeśli masz regułę dla danej metody dostawy, wygrywa reguła.",
         "name": "Paczka"
       },
       "products": {
@@ -480,7 +480,7 @@
     },
     "shipping": {
       "ask": "Czym wysyłasz paczki?",
-      "hint": "Etykiety wydrukujesz prosto z zamówienia.",
+      "hint": "Paczkę nadasz prosto z zamówienia.",
       "left": "wysyłka",
       "next": "Dalej: wysyłka",
       "pick": "Dodaj przewoźnika",
@@ -515,10 +515,10 @@
     "works": "Działa"
   },
   "story": {
-    "courier": "Etykieta dla kuriera",
+    "courier": "Wysyłka kurierem",
     "invoice": "Faktura",
-    "label": "Etykieta",
-    "locker": "Etykieta do paczkomatu",
+    "label": "Wysyłka",
+    "locker": "Wysyłka do paczkomatu",
     "noOrders": "Jeszcze żadnego zamówienia.",
     "off": "wyłączone, więc tego nie zrobi",
     "ownProducts": "produkty i stany też są z tego sklepu",

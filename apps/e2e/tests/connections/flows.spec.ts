@@ -224,7 +224,7 @@ for (const view of VIEWS) {
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
       await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
       const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
-      const field = salesSpaces.answer('Etykieta do paczkomatu').getByRole('button');
+      const field = salesSpaces.answer('Wysyłka do paczkomatu').getByRole('button');
       await field.click();
       await lockers.hover();
       if (view === '1440') {
