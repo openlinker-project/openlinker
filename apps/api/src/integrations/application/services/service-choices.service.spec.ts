@@ -206,6 +206,12 @@ describe('ServiceChoicesService', () => {
         { masterCatalogConnectionId: 'shop' },
       ],
       [
+        'keep sending to a shop that is switched off for now',
+        [allegro(), shop(), shop({ id: 'shop-2', status: 'disabled' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
         'send to one shop when asked to',
         [allegro(), shop(), shop({ id: 'shop-2' })],
         { onlyToShop: true },

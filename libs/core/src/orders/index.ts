@@ -969,6 +969,7 @@ export {
   ONE_SHOP_ORDER_DESTINATION,
   ORDER_DESTINATION_CONFIG_KEY,
   chooseOrderShop,
+  canTakeOrders,
   isOrderShop,
   type OrderShopChoice,
 } from './domain/types/order-shop-choice.types';

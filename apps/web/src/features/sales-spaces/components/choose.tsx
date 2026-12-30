@@ -270,8 +270,12 @@ function OneShop({ accounts }: { accounts: readonly Account[] }): ReactElement |
   const { copy, names } = useSalesSpaceCopy();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const chosen = accounts.every((a) => !['none', undefined].includes(answerTo(a, 'shop')));
-  const others = otherShops(page.list, accounts[0]);
+  // A source of products that takes no orders (Amazon) cannot be the only one to get them.
+  const chosen = accounts.every((a) => {
+    const shop = page.list.find(({ id }) => id === answerTo(a, 'shop'));
+    return shop?.capabilities.includes('OrderProcessorManager') === true;
+  });
+  const others = [...new Set(accounts.flatMap((a) => otherShops(page.list, a)))];
   if (!chosen || others.length === 0) return null;
   const save = async (onlyToShop: boolean): Promise<void> => {
     setSaving(true);

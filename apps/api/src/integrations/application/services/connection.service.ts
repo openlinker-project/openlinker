@@ -26,6 +26,7 @@ import {
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
   ONE_SHOP_ORDER_DESTINATION,
+  isOrderShop,
   ORDER_DESTINATION_CONFIG_KEY,
 } from '@openlinker/core/orders';
 import {
@@ -1817,7 +1818,8 @@ export class ConnectionService implements IConnectionService {
       });
       const config = this.withOneShop(
         await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, salesSpaceId),
-        enabledCapabilities
+        enabledCapabilities,
+        metadata.supportedCapabilities
       );
 
       // #509 / #587 — validate the platform-specific config shape on create
@@ -1961,13 +1963,18 @@ export class ConnectionService implements IConnectionService {
   /**
    * A new account sends its orders to one shop (ADR-093). Accounts made before
    * that rule carry no such mark, so their orders go where they always went.
+   * A shop gets no mark either: it names no other shop, so with the mark its own
+   * orders would reach nobody, not even Subiekt GT, and the page has no choice to undo it.
    */
   private withOneShop(
     config: ConnectionConfig,
-    enabledCapabilities: readonly string[]
+    enabledCapabilities: readonly string[],
+    supportedCapabilities: readonly string[]
   ): ConnectionConfig {
     const present: unknown = config?.[ORDER_DESTINATION_CONFIG_KEY];
-    return isSalesAccount(enabledCapabilities) && (present === undefined || present === null)
+    return isSalesAccount(enabledCapabilities) &&
+      !isOrderShop(enabledCapabilities, supportedCapabilities) &&
+      (present === undefined || present === null)
       ? { ...config, [ORDER_DESTINATION_CONFIG_KEY]: ONE_SHOP_ORDER_DESTINATION }
       : config;
   }

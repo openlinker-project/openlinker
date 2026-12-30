@@ -38,6 +38,7 @@ import {
   ISalesDocumentRuleReevaluationService,
   NO_ORDER_DESTINATION,
   ONE_SHOP_ORDER_DESTINATION,
+  canTakeOrders,
   ORDER_DESTINATION_CONFIG_KEY,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
@@ -148,11 +149,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
     const scope = await this.salesSpaceScope.forConnection(account.id);
     const others = all.some(
       (c) =>
-        c.id !== account.id &&
-        c.id !== shop &&
-        c.status !== 'archived' &&
-        has(c, 'OrderProcessorManager') &&
-        scope.allows(c)
+        c.id !== account.id && c.id !== shop && canTakeOrders(c) && scope.allows(c)
     );
     return others ? undefined : true;
   }

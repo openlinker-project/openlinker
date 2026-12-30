@@ -55,7 +55,11 @@ export function smallShop(name: string | null = 'My shop'): SalesSpacesOverview 
   return {
     salesSpaces: [salesSpace('f1', name)],
     connections: [
-      connection('shop.pl', 'prestashop', ['ProductMaster', 'InventoryMaster']),
+      connection('shop.pl', 'prestashop', [
+        'ProductMaster',
+        'InventoryMaster',
+        'OrderProcessorManager',
+      ]),
       connection('market', 'allegro', ['OrderSource', 'OfferManager', 'ShippingProviderManager'], {
         way: wayTo('shop.pl', 'parcels', 'papers'),
       }),

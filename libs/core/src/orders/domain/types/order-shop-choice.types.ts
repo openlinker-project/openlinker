@@ -11,7 +11,7 @@
  *
  * @module libs/core/src/orders/domain/types
  */
-import type { ConnectionConfig } from '@openlinker/core/identifier-mapping';
+import type { Connection, ConnectionConfig } from '@openlinker/core/identifier-mapping';
 
 /**
  * `config.orderDestination: 'none'` = "Bez sklepu" was chosen on the connections
@@ -45,6 +45,17 @@ export function isOrderShop(
     enabledCapabilities.includes('ProductMaster') &&
     supportedCapabilities.includes('OrderProcessorManager')
   );
+}
+
+/**
+ * A shop that gets orders or can get them again. One that is switched off counts:
+ * it gets them again once it is back, so nobody may be told that it does not.
+ */
+export function canTakeOrders({
+  status,
+  enabledCapabilities,
+}: Pick<Connection, 'status' | 'enabledCapabilities'>): boolean {
+  return status !== 'archived' && enabledCapabilities.includes('OrderProcessorManager');
 }
 
 export type OrderShopChoice =
