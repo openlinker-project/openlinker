@@ -102,6 +102,9 @@ describe('Furgonetka classifiers together', () => {
     ['a company mismatch', new FurgonetkaCompanyMismatchException(1), { dies: true, needsReauth: false }],
     ['a validation 400', api(400), { dies: true, needsReauth: false }],
     ['a network failure', new FurgonetkaNetworkException('x'), { dies: false, needsReauth: false }],
+    ['a 429', new FurgonetkaRateLimitException('x', 5), { dies: false, needsReauth: false }],
+    ['a 503', api(503), { dies: false, needsReauth: false }],
+    ['a 500', api(500), { dies: false, needsReauth: false }],
   ])('should classify %s', (_label, error, expected) => {
     expect(outcome(error)).toEqual(expected);
   });
