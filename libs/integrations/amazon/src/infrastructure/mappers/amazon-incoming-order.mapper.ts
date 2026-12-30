@@ -139,6 +139,10 @@ export function mapAmazonOrderToIncomingOrder(
           },
         }
       : {}),
+    // The delivery promise (#4663): only its latest date decides whether a parcel is late.
+    ...(order.fulfillment?.deliverByWindow?.latestDateTime
+      ? { deliveryTime: { to: order.fulfillment.deliverByWindow.latestDateTime } }
+      : {}),
     placedAt: order.createdTime,
     createdAt: order.createdTime,
     updatedAt: order.lastUpdatedTime,

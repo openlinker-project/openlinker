@@ -8,3 +8,14 @@
 export type { CustomerProjection, CustomerProjectionDetail, CustomerAddress } from './api/customers.types';
 export { useCustomerQuery } from './hooks/use-customer-query';
 export { useCustomersCountQuery } from './hooks/use-customers-count-query';
+export {
+  BuyerBlocklistEntryTypeValues,
+  type BuyerBlocklistEntry,
+  type BuyerBlocklistEntryType,
+} from './api/buyer-blocklist.types';
+export { AddBuyerBlocklistEntryDialog } from './components/add-buyer-blocklist-entry-dialog';
+export { BuyerBlocklistValue, useBlocklistValueText } from './components/buyer-blocklist-value';
+export {
+  useBuyerBlocklistQuery,
+  useRemoveBuyerBlocklistEntryMutation,
+} from './hooks/use-buyer-blocklist';

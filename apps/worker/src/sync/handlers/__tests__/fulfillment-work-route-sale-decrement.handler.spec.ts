@@ -50,7 +50,8 @@ describe('FulfillmentWorkRouteHandler — lowering product-master stock (#3453)'
       orderRecords as unknown as IOrderRecordService,
       {} as SyncLockPort,
       { resolve: jest.fn() },
-      jobEnqueue as unknown as JobEnqueuePort
+      jobEnqueue as unknown as JobEnqueuePort,
+      { getOpenHold: jest.fn().mockResolvedValue(null) } as never
     );
   });
 

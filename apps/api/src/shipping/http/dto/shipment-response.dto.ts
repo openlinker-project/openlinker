@@ -27,9 +27,22 @@ import {
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
+  carrierRefusalText,
+  toParcelFacts,
  ShipmentDirection } from '@openlinker/core/shipping';
 import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
-import type { OrderSummary, ShipTo } from '@openlinker/core/orders';
+import {
+  DoNotSendReasonValues,
+  readParcelDisplayStatus,
+  resolveDoNotSend,
+} from '@openlinker/core/orders';
+import type {
+  DoNotSendReason,
+  OrderParcelContext,
+  OrderSummary,
+  ShipTo,
+} from '@openlinker/core/orders';
+import { DisplayStatusDto } from '../../../orders/http/dto/display-status.dto';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
 
@@ -228,6 +241,14 @@ export class ShipmentResponseDto {
   })
   providerFieldErrors!: Record<string, string[]> | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'What the carrier refused, in one line: `field: reason` when it named a field, else `errorMessage`. Null for callers without `shipments:write`.',
+  })
+  refusalText!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 
@@ -249,6 +270,32 @@ export class ShipmentResponseDto {
       "Recipient and city from the order's shipping address. Null for a caller without `shipments:write` (viewer, packer get no address data), when no order record resolves, and on single-shipment reads (only `GET /shipments` populates it). With `OL_STORE_PII=false` the fields are null; nothing is invented.",
   })
   shipTo!: ShipmentShipToResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: DisplayStatusDto,
+    description:
+      'The status an operator reads (#4662), from the parcel and its order together. Null only on ' +
+      'a write response, which is refetched.',
+  })
+  displayStatus!: DisplayStatusDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    enum: DoNotSendReasonValues,
+    description:
+      'Why this parcel must not be handed over although it has not left yet. Null when nothing ' +
+      'stops it, and for a parcel already on its way.',
+  })
+  doNotSend!: DoNotSendReason | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Until when the sales channel promised the delivery. Null when it did not say.',
+  })
+  deliverBy!: string | null;
 
   @ApiProperty({
     nullable: true,
@@ -285,6 +332,8 @@ export class ShipmentResponseDto {
     orderSummary: OrderSummary | null,
     waybillRelayAlertThreshold: number,
     shipTo: ShipTo | null,
+    /** What the order says about the parcel; `null` on a write response. */
+    parcelContext: OrderParcelContext | null,
   ): ShipmentResponseDto {
     const dto = new ShipmentResponseDto();
     dto.id = shipment.id;
@@ -320,10 +369,16 @@ export class ShipmentResponseDto {
     dto.providerCode = shipment.providerCode;
     // Carrier wording, so hidden from a reader exactly as `errorMessage` is.
     dto.providerFieldErrors = canWrite ? shipment.providerFieldErrors : null;
+    dto.refusalText = canWrite ? carrierRefusalText(shipment) : null;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
     dto.shipTo = canWrite && shipTo ? { ...shipTo } : null;
+    const facts = toParcelFacts(shipment);
+    dto.displayStatus =
+      parcelContext && readParcelDisplayStatus(facts, parcelContext, new Date());
+    dto.doNotSend = parcelContext && resolveDoNotSend(facts, parcelContext.stop);
+    dto.deliverBy = parcelContext?.deliverBy?.toISOString() ?? null;
     dto.waybillRelay = WaybillRelayResponseDto.fromDomain(
       shipment.waybillRelayFailure,
       waybillRelayAlertThreshold,

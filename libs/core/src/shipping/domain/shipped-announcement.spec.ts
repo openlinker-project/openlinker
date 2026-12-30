@@ -4,7 +4,7 @@
 import type { ShipmentStatus } from './types/shipment-status.types';
 import {
   SHIPPED_TRACKING_GRACE_MS,
-  hasKnownTrackingNumber,
+  hasLeftWithTrackingNumber,
   isTrackingWaitOver,
 } from './shipped-announcement';
 
@@ -25,18 +25,22 @@ const shipment = (
   ...overrides,
 });
 
-describe('hasKnownTrackingNumber', () => {
-  it('should be true when a live shipment carries a number', () => {
-    expect(hasKnownTrackingNumber([shipment({ trackingNumber: '6010014966' })])).toBe(true);
+describe('hasLeftWithTrackingNumber', () => {
+  it('should be true when a parcel that left carries a number', () => {
+    expect(hasLeftWithTrackingNumber([shipment({ trackingNumber: '6010014966' })])).toBe(true);
   });
 
   it('should be false while no shipment has a number yet', () => {
-    expect(hasKnownTrackingNumber([shipment()])).toBe(false);
+    expect(hasLeftWithTrackingNumber([shipment()])).toBe(false);
+  });
+
+  it('should be false while the label is only printed', () => {
+    expect(hasLeftWithTrackingNumber([shipment({ status: 'generated', trackingNumber: '601' })])).toBe(false);
   });
 
   it('should ignore an empty number and a cancelled or failed label', () => {
     expect(
-      hasKnownTrackingNumber([
+      hasLeftWithTrackingNumber([
         shipment({ trackingNumber: '' }),
         shipment({ status: 'cancelled', trackingNumber: 'OLD1' }),
         shipment({ status: 'failed', trackingNumber: 'OLD2' }),

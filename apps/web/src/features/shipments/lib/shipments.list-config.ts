@@ -17,10 +17,10 @@ import { createElement, type ReactNode } from 'react';
 import { SortField } from '@openlinker/ui';
 import type { ListRegistry, SystemViewDef, ViewHeaderContext } from '../../saved-views';
 import {
-  SHIPMENT_STATUS_VALUES,
+  SHIPMENT_VIEW_VALUES,
   SHIPPING_METHOD_VALUES,
   type Shipment,
-  type ShipmentStatus,
+  type ShipmentView,
 } from '../api/shipments.types';
 
 export const SHIPMENTS_PAGE_KEY = 'shipments';
@@ -30,7 +30,7 @@ export const SHIPMENTS_NON_VIEW_PARAMS = ['processor'];
 
 export interface ShipmentsListCopy {
   columns: { status: string; order: string; kind: string; action: string; processor: string; method: string; customer: string; connection: string; created: string };
-  statusTabs: { all: string; labels: Record<ShipmentStatus, string> };
+  statusTabs: { all: string; labels: Record<ShipmentView, string> };
   views: {
     fields: { method: string; processor: string };
     lockedDescription: string;
@@ -60,7 +60,8 @@ function sortHeader(context: ViewHeaderContext, key: string, label: string): Rea
   });
 }
 
-const SYSTEM_VIEW_ORDER: readonly ShipmentStatus[] = [
+const SYSTEM_VIEW_ORDER: readonly ShipmentView[] = [
+  'held',
   'failed',
   'dispatched',
   'in-transit',
@@ -124,7 +125,7 @@ export function createShipmentsListRegistry(
       },
     ],
     filters: [
-      { key: 'status', parse: (raw) => (SHIPMENT_STATUS_VALUES as readonly string[]).includes(raw) },
+      { key: 'status', parse: (raw) => (SHIPMENT_VIEW_VALUES as readonly string[]).includes(raw) },
       { key: 'shippingMethod', parse: (raw) => (SHIPPING_METHOD_VALUES as readonly string[]).includes(raw) },
       { key: 'connectionId' },
       { key: 'direction', parse: (raw) => raw === 'outbound' || raw === 'return' },

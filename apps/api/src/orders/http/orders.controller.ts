@@ -39,6 +39,11 @@
  * § 2.3 and § 2.4.
  */
 import {
+  BUYER_BLOCKLIST_SERVICE_TOKEN,
+  IBuyerBlocklistService,
+  type BuyerBlocklistEntry,
+} from '@openlinker/core/customers';
+import {
   Controller,
   Get,
   Post,
@@ -72,6 +77,7 @@ import { orderCancellationNotFound, orderNotFound } from './orders-errors';
 import { toShippingNoticeDtos } from './shipping-notice.mapper';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import {
   OrderRecordRepositoryPort,
   ORDER_RECORD_REPOSITORY_TOKEN,
@@ -95,6 +101,9 @@ import {
   HoldReleaseNoteRequiredError,
   HoldReleaseNotPermittedError,
   deriveSlaState,
+  deriveOrderDisplayStatus,
+  readOrderParcel,
+  readOrderParcelContext,
   MULTIPACK_WITHOUT_BUNDLE_REASON_CODE,
   IOrderHoldService,
   IOrderProvisioningResumeService,
@@ -154,7 +163,11 @@ import {
 import type { OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import {
   SHIPMENT_QUERY_SERVICE_TOKEN,
+  carrierRefusalText,
+  toParcelFacts,
   type IShipmentQueryService,
+  type Shipment,
+  type ShipmentStatus,
 } from '@openlinker/core/shipping';
 import {
   FULFILLMENT_WORK_QUERY_SERVICE_TOKEN,
@@ -320,6 +333,7 @@ export function toOrderRecordFilters(
     createdTo: query.createdTo ? new Date(query.createdTo) : undefined,
     recordStatus: query.recordStatus,
     health: query.health,
+    displayStatus: query.orderStatus,
     sort: query.sort,
     dir: query.dir,
     dueBefore: query.dueBefore ? new Date(query.dueBefore) : undefined,
@@ -457,6 +471,9 @@ export async function enrichCrossContextFilters(
   return enriched;
 }
 
+/** The goods are gone, whatever the rollup says. */
+const LEFT_STATUSES: ReadonlySet<ShipmentStatus> = new Set(['dispatched', 'in-transit', 'delivered']);
+
 /** Ceiling on the gift-not-added id list handed to the order query (#3935). */
 const GIFT_NOT_ADDED_ID_LIMIT = 5000;
 
@@ -565,7 +582,10 @@ export class OrdersController {
     private readonly paymentWriteback: IPaymentWritebackService,
     // #4130 - the refund-derived order state, read from the refund records.
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
-    private readonly orderRefunds: IOrderRefundService
+    private readonly orderRefunds: IOrderRefundService,
+    // #3597 - what a held order's blocklist hits matched, detail read only.
+    @Inject(BUYER_BLOCKLIST_SERVICE_TOKEN)
+    private readonly buyerBlocklist: IBuyerBlocklistService
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -586,7 +606,10 @@ export class OrdersController {
     type: PaginatedOrdersResponseDto,
   })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
-  async listOrders(@Query() query: ListOrdersQueryDto): Promise<PaginatedOrdersResponseDto> {
+  async listOrders(
+    @Query() query: ListOrdersQueryDto,
+    @CurrentUser() user?: AuthenticatedUser
+  ): Promise<PaginatedOrdersResponseDto> {
     // Only what this handler reads directly. Every FILTER now travels through
     // `toOrderRecordFilters`, so re-listing them here would be a third place
     // the DTO's field names appear and a third place they can drift.
@@ -709,6 +732,12 @@ export class OrdersController {
       items.map((order) => order.internalOrderId)
     );
 
+    // One shipment read for the page (#4662). `undefined` = it failed.
+    const shipments = await this.loadOutboundShipments(
+      items.map((order) => order.internalOrderId)
+    );
+    const now = new Date();
+
     return {
       items: items.map((order) => {
         const dto = this.toDto(order, amendingOrderIds.has(order.internalOrderId));
@@ -739,6 +768,8 @@ export class OrdersController {
           dto.handledInOpenLinker = this.toHandledInOpenLinkerDto(handled);
         }
         dto.tagIds = tagsByOrderId.get(order.internalOrderId) ?? [];
+        this.applyDisplayStatus(dto, order, { shipments, refundSummaries, now });
+        this.redactForReader(dto, user);
         return dto;
       }),
       ...(omitTotal ? {} : { total }),
@@ -831,21 +862,28 @@ export class OrdersController {
         (error as Error).stack
       );
     }
-    const summary = await this.orderRecordRepository.countByHealth({
-      giftNotAddedOrderIds,
+    const scope = {
       sourceConnectionId,
       firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
       hidden,
-      openReturnOrderIds,
-    });
+    };
+    const [summary, byOrderStatus] = await Promise.all([
+      this.orderRecordRepository.countByHealth({
+        ...scope,
+        giftNotAddedOrderIds,
+        openReturnOrderIds,
+      }),
+      this.orderRecordRepository.countByDisplayStatus(scope),
+    ]);
     const { openReturn, attention, giftNotAdded, ...rest } = summary;
     const { toHandle, ...attentionKnown } = attention;
     // The wire carries an ISO string; the domain summary carries a Date (#2254).
     return {
       ...rest,
+      byOrderStatus,
       ...(openReturnKnown ? { openReturn } : {}),
       ...(giftNotAddedKnown ? { giftNotAdded } : {}),
       attention: openReturnKnown ? { ...attentionKnown, toHandle } : attentionKnown,
@@ -1048,11 +1086,8 @@ export class OrdersController {
     // `/orders`. Best-effort: a shortfall projection failing must not take the
     // whole order detail down with it, and the episodes are re-readable.
     dto.reservationShortfalls = await this.loadReservationShortfalls(order.internalOrderId);
-    this.applyRefundState(
-      dto,
-      order,
-      await this.loadRefundSummariesForPage([order.internalOrderId])
-    );
+    const refundSummaries = await this.loadRefundSummariesForPage([order.internalOrderId]);
+    this.applyRefundState(dto, order, refundSummaries);
     // Hold projection (#2341). DETAIL ONLY — one query per order, which on the
     // paged list would be N. `activeHold` is derived from the same read rather
     // than a second `getOpenHold` call, so the two answers cannot disagree.
@@ -1071,7 +1106,8 @@ export class OrdersController {
       dto.multipackHold = multipackHolds[0];
     }
     const holds = await this.holdService.listHolds(order.internalOrderId);
-    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold));
+    const blocklistEntries = await this.loadBlocklistEntries(order, holds);
+    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold, blocklistEntries));
     dto.activeHold = dto.holdHistory.find((hold) => hold.releasedAt === null) ?? null;
     // Same projection the list carries (#2517) - one shape, so the panel never
     // interprets a field differently from the row it was opened from. This read
@@ -1100,6 +1136,12 @@ export class OrdersController {
       dto.handledInOpenLinker = this.toHandledInOpenLinkerDto(handled);
     }
     dto.tagIds = await this.tagService.listForOrder(order.internalOrderId);
+    this.applyDisplayStatus(dto, order, {
+      shipments: await this.loadOutboundShipments([order.internalOrderId]),
+      refundSummaries,
+      now: new Date(),
+    });
+    this.redactForReader(dto, user);
     return dto;
   }
 
@@ -1632,6 +1674,90 @@ export class OrdersController {
     dto.refundState = view;
   }
 
+  /** `undefined` when the read failed: "no parcel" would invite a second label. */
+  private async loadOutboundShipments(
+    internalOrderIds: string[]
+  ): Promise<Map<string, Shipment[]> | undefined> {
+    try {
+      return await this.shipmentQuery.getOutboundByOrderIds(internalOrderIds);
+    } catch (error) {
+      this.logger.error(
+        `Failed to read the shipments of ${String(internalOrderIds.length)} order(s)`,
+        (error as Error).stack
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * The operator-facing status and the parcel behind it (#4662). Runs after the
+   * other projections: it reads the phase, the packing stage and the delivery
+   * resolution they put on the DTO, so the status and those fields agree.
+   */
+  private applyDisplayStatus(
+    dto: OrderRecordResponseDto,
+    order: OrderRecord,
+    read: {
+      shipments: Map<string, Shipment[]> | undefined;
+      refundSummaries: Awaited<ReturnType<IOrderRefundService['getRefundSummariesForOrders']>>;
+      now: Date;
+    }
+  ): void {
+    const context = readOrderParcelContext(
+      order,
+      read.refundSummaries.get(order.internalOrderId) ?? null
+    );
+    const shipments = read.shipments && (read.shipments.get(order.internalOrderId) ?? []);
+    const parcel = shipments && readOrderParcel(shipments.map(toParcelFacts), context, read.now);
+
+    dto.displayStatus = deriveOrderDisplayStatus(
+      {
+        ...context,
+        recordStatus: order.recordStatus,
+        copyFailed: order.syncStatus.some((s) => s.status === 'failed'),
+        placedAt: order.placedAt,
+        fulfillmentBlockReason: order.fulfillmentBlock?.reason ?? null,
+        amending: dto.lifecyclePhase === 'amending',
+        fulfillmentState: order.fulfillmentState,
+        channelShips: dto.deliveryResolution?.processorKind === 'omp_fulfilled',
+        packStage: order.packedAt ? 'packed' : (dto.handledInOpenLinker?.stage ?? null),
+      },
+      parcel,
+      read.now
+    );
+    if (shipments === undefined) return;
+    // The SQL twin is `STILL_TO_SHIP`: a bought label has not met the ship-by date.
+    const hasLeft = shipments.some((s) => LEFT_STATUSES.has(s.status));
+    const hasLabel = shipments.some((s) => s.status === 'generated' && s.supersededAt === null);
+    if (order.fulfillmentState === 'dispatched' && !hasLeft && hasLabel) {
+      dto.slaState = deriveSlaState(order.dispatchByAt, null, read.now);
+    }
+    const shipment = shipments.find((s) => s.id === parcel?.parcelId);
+    dto.parcel = shipment
+      ? {
+          shipmentId: shipment.id,
+          status: shipment.status,
+          providerCode: shipment.providerCode,
+          trackingNumber: shipment.trackingNumber,
+          carrier: shipment.carrier,
+          dispatchedAt: shipment.dispatchedAt?.toISOString() ?? null,
+          deliverBy: context.deliverBy?.toISOString() ?? null,
+          errorMessage: carrierRefusalText(shipment),
+        }
+      : null;
+  }
+
+  /**
+   * Carrier text can quote the buyer's address and a sync error a destination's
+   * internals, so each needs the write permission of whoever acts on it (#4662).
+   * Enforced here, not only in the browser.
+   */
+  private redactForReader(dto: OrderRecordResponseDto, user: AuthenticatedUser | undefined): void {
+    if (dto.parcel && !hasPermission(user, 'shipments:write')) dto.parcel.errorMessage = null;
+    if (hasPermission(user, 'orders:write')) return;
+    for (const entry of [...dto.syncStatus, ...dto.syncAttempts]) entry.error = null;
+  }
+
   private async loadReservationShortfallsForPage(
     internalOrderIds: string[]
   ): Promise<Map<string, OrderReservationShortfallDto[]>> {
@@ -2086,7 +2212,24 @@ export class OrdersController {
     return value instanceof Date ? value.toISOString() : value;
   }
 
-  private toHoldDto(hold: OrderHold): OrderHoldDto {
+  /**
+   * The entry behind each blocklist hit that is still listed (#3597): the source
+   * of its value and reason, neither of which is shown once buyer data is gone.
+   */
+  private async loadBlocklistEntries(
+    order: OrderRecord,
+    holds: readonly OrderHold[]
+  ): Promise<ReadonlyMap<string, BuyerBlocklistEntry>> {
+    const entryIds = holds.flatMap((hold) => hold.blocklistHits.map((hit) => hit.entryId));
+    if (entryIds.length === 0 || order.isBuyerDataGone) return new Map();
+    const entries = await this.buyerBlocklist.findByIds(entryIds);
+    return new Map(entries.map((entry) => [entry.id, entry]));
+  }
+
+  private toHoldDto(
+    hold: OrderHold,
+    blocklistEntries: ReadonlyMap<string, BuyerBlocklistEntry> = new Map()
+  ): OrderHoldDto {
     return {
       id: hold.id,
       internalOrderId: hold.internalOrderId,
@@ -2101,6 +2244,11 @@ export class OrdersController {
       releasedAt: hold.releasedAt ? this.toIsoOrPassThrough(hold.releasedAt) : null,
       releasedByUserId: hold.releasedByUserId,
       releaseNote: hold.releaseNote,
+      blocklistHits: hold.blocklistHits.map((hit) => ({
+        ...hit,
+        value: blocklistEntries.get(hit.entryId)?.value ?? null,
+        reason: blocklistEntries.get(hit.entryId)?.reason ?? null,
+      })),
       createdAt: this.toIsoOrPassThrough(hold.createdAt),
       updatedAt: this.toIsoOrPassThrough(hold.updatedAt),
     };
