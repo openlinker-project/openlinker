@@ -166,7 +166,12 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
     });
 
   /* ---------------------------------------- which sales space is open */
-  const asked = params.get('space');
+  const inAddress = params.get('space');
+  // A link that cannot know an id, as the guide's: the space the connections started in.
+  const asked =
+    inAddress === 'default'
+      ? (overview.salesSpaces.find((f) => f.isDefault) ?? overview.salesSpaces[0])?.id
+      : inAddress;
   const openId =
     asked ??
     (matches

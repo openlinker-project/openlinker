@@ -23,7 +23,7 @@ describe('resolveTourStop', () => {
 
   it('should carry the query of a stop, and none for a stop that keeps what is open', () => {
     expect(stop(0)).toMatchObject({ path: '/connections', search: '?space=' });
-    expect(stop(1)?.search).toBe('');
+    expect(stop(1)?.search).toBe('?space=default');
     expect(stop(2)?.search).toBeUndefined();
   });
 });

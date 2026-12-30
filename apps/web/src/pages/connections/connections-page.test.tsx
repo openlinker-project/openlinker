@@ -167,6 +167,15 @@ describe('ConnectionsPage', () => {
     expect(screen.queryByRole('link', { name: /All spaces/ })).not.toBeInTheDocument();
   });
 
+  it('should open the space the connections started in for a link that cannot know its id', async () => {
+    const overview = smallShop();
+    overview.salesSpaces.unshift(salesSpace('f2', 'Second'));
+    overview.salesSpaces[1].isDefault = true;
+    open(overview, { route: '/connections?space=default' });
+    expect(await screen.findByRole('heading', { name: 'My shop' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
+  });
+
   it('should show a viewer every answer and no way to change one', async () => {
     open(smallShop(), { route: '/connections?view=list', admin: false });
     expect(await screen.findByText('when paid')).toBeInTheDocument();

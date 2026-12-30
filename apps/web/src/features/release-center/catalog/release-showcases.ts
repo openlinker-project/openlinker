@@ -107,11 +107,10 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
     id: 'sales-spaces',
     introducedIn: '0.26.0',
     appliesWhen: (ctx) => ctx.can('connections:read'),
-    // `?space=` folds every space and no query opens the only one, so both views show with one space or many.
-    // Each target is on a folded space as well as on an open one: the ring moves on when the operator opens it.
+    // `?space=` folds every space and `?space=default` opens one, so both views show with one space or many.
     stops: [
       { routePattern: 'connections', target: 'spaces-list', search: '?space=' },
-      { routePattern: 'connections', target: 'space', search: '' },
+      { routePattern: 'connections', target: 'space', search: '?space=default' },
       { routePattern: 'connections', target: 'space-connection' },
     ],
   },
@@ -120,7 +119,7 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
     introducedIn: '0.26.0',
     // The platforms to tick unfold only for somebody who may add a connection.
     appliesWhen: (ctx) => ctx.can('connections:read') && ctx.can('connections:write'),
-    stops: [{ routePattern: 'connections', target: 'space', search: '?add=all' }],
+    stops: [{ routePattern: 'connections', target: 'space', search: '?space=default&add=all' }],
   },
   {
     id: 'packer-view',
