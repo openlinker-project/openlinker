@@ -35,6 +35,7 @@
 .connection-chip[data-channel='furgonetka']    { --chip-hue: oklch(62% 0.17 45); }
 .connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
 .connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
+.connection-chip[data-channel='fakturownia']   { --chip-hue: oklch(60% 0.14 145); }
 .connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
 .connection-chip[data-channel='subiekt-gt'],
 .connection-chip[data-channel='subiekt-nexo']  { --chip-hue: oklch(58% 0.14 30); }

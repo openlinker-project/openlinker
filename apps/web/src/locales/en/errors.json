@@ -412,6 +412,7 @@
     "SHIPMENT_ALREADY_IN_PICKUP": "Some of these parcels already have a courier booked.",
     "SHIPMENT_CANCELLATION_UNSUPPORTED": "This carrier connection cannot cancel shipments.",
     "SHIPMENT_DISPATCH_CONTENDED": "Another shipment for this order is being created. Nothing was bought; try again in a moment.",
+    "SHIPMENT_DO_NOT_SEND": "Do not send this parcel. Open the order to see why.",
     "SHIPMENT_LABEL_DOCUMENT_UNSUPPORTED": "This carrier connection cannot provide label documents.",
     "SHIPMENT_LABEL_NOT_GENERATED": "No label has been generated for this shipment yet.",
     "SHIPMENT_LABEL_NOT_READY": "The carrier is still preparing this label. Try again in a moment.",

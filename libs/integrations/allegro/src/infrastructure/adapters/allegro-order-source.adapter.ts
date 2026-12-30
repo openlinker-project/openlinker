@@ -76,6 +76,7 @@ import type {
   OrderShipping,
   OrderPickupPoint,
   OrderPickupPointType,
+  OrderDeliveryWindow,
   OrderDispatchWindow,
   OrderFulfillmentReadback,
   SourceFulfillmentReadback,
@@ -1366,6 +1367,7 @@ export class AllegroOrderSourceAdapter
         ...(checkoutForm.payment?.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
         codToCollect,
         dispatchTime: this.resolveDispatchTime(checkoutForm),
+        deliveryTime: this.resolveDeliveryTime(checkoutForm),
         placedAt,
         createdAt,
         updatedAt,
@@ -1620,6 +1622,18 @@ export class AllegroOrderSourceAdapter
       return undefined;
     }
     return { from: dispatch.from, to: dispatch.to };
+  }
+
+  /**
+   * When Allegro promised the buyer the parcel (#4663): `delivery.time.{from,to}`.
+   * `undefined` when Allegro does not say; `time.guaranteed` is deprecated and not read.
+   */
+  private resolveDeliveryTime(checkoutForm: AllegroCheckoutForm): OrderDeliveryWindow | undefined {
+    const time = checkoutForm.delivery?.time;
+    if (!time?.from && !time?.to) {
+      return undefined;
+    }
+    return { from: time.from, to: time.to };
   }
 
   // ─────────────────────────────────────────────────────────────────────────

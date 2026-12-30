@@ -85,17 +85,20 @@ import {
 import {
   type IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
+  type IOrderParcelContextService,
+  ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
+  type OrderParcelContext,
   buildOrderSummary,
   readShipTo,
   type OrderSummary,
   type ShipTo,
 } from '@openlinker/core/orders';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { AnyRole } from '../../auth/decorators/any-role.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { BulkDispatchResultResponseDto } from './dto/bulk-dispatch-result-response.dto';
 import { BulkGenerateLabelsDto } from './dto/bulk-generate-labels.dto';
 import { DispatchResultResponseDto } from './dto/dispatch-result-response.dto';
@@ -110,6 +113,9 @@ import { CancelShipmentResponseDto } from './dto/cancel-shipment-response.dto';
 import { REDACTED_ERROR_MESSAGE, ShipmentResponseDto } from './dto/shipment-response.dto';
 import { resolveWaybillRelayThresholdFromEnv } from './waybill-relay-threshold';
 import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
+
+/** A shipment whose order OpenLinker never recorded: nothing stops it and nothing makes it late. */
+const NO_ORDER_CONTEXT: OrderParcelContext = { stop: null, deliverBy: null };
 
 @ApiBearerAuth()
 @ApiTags('shipments')
@@ -134,6 +140,8 @@ export class ShipmentController {
     private readonly orders: IOrderRecordService,
     @Inject(WAYBILL_RELAY_RETRY_SERVICE_TOKEN)
     private readonly waybillRetry: IWaybillRelayRetryService,
+    @Inject(ORDER_PARCEL_CONTEXT_SERVICE_TOKEN)
+    private readonly parcelContext: IOrderParcelContextService,
   ) {}
 
   @AnyRole()
@@ -155,7 +163,10 @@ export class ShipmentController {
 
     const canWrite = this.hasShipmentsWrite(user);
     const page = await this.query.list(filters, { limit, offset });
-    const orderContext = await this.resolveOrderContext(page.items.map((s) => s.orderId));
+    const orderIds = page.items.map((s) => s.orderId);
+    const orderContext = await this.resolveOrderContext(orderIds);
+    // Not best-effort like the names above: without it a held parcel would read "to send".
+    const parcelContexts = await this.parcelContext.getForOrders(orderIds);
     return {
       items: page.items.map((shipment) => {
         const context = orderContext.get(shipment.orderId);
@@ -166,6 +177,7 @@ export class ShipmentController {
           context?.orderSummary ?? null,
           waybillRelayAlertThreshold,
           context?.shipTo ?? null,
+          parcelContexts.get(shipment.orderId) ?? NO_ORDER_CONTEXT,
         );
       }),
       total: page.total,
@@ -235,6 +247,8 @@ export class ShipmentController {
       null,
       resolveWaybillRelayThresholdFromEnv(),
       null,
+      (await this.parcelContext.getForOrders([shipment.orderId])).get(shipment.orderId) ??
+        NO_ORDER_CONTEXT,
     );
   }
 
@@ -260,6 +274,8 @@ export class ShipmentController {
       null,
       resolveWaybillRelayThresholdFromEnv(),
       null,
+      (await this.parcelContext.getForOrders([shipment.orderId])).get(shipment.orderId) ??
+        NO_ORDER_CONTEXT,
     );
   }
 
@@ -447,6 +463,7 @@ export class ShipmentController {
           null,
           resolveWaybillRelayThresholdFromEnv(),
           null,
+          null,
         ),
         result.cancelledAfterDispatch,
       );
@@ -488,9 +505,22 @@ export class ShipmentController {
       'shipment returns 200 with `outcome=skipped-not-generated`, not 409.',
   })
   @ApiResponse({ status: 200, type: NotifyDispatchedResponseDto })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPMENT_DO_NOT_SEND: the order is cancelled, refunded, held or not paid, or a newer label replaced this one (`params.reason`).',
+  })
   @ApiResponse({ status: 404, description: 'Shipment not found' })
   async notifyDispatched(@Param('id') id: string): Promise<NotifyDispatchedResponseDto> {
-    const result = await this.notification.notifyDispatched({ shipmentId: id });
+    const result = await this.notification.notifyDispatched({ shipmentId: id, byOperator: true });
+    if (result.outcome === 'do-not-send') {
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'SHIPMENT_DO_NOT_SEND',
+        `Shipment ${id} must not be handed over: ${String(result.doNotSend)}`,
+        { shipmentId: id, reason: String(result.doNotSend) },
+      );
+    }
     if (result.outcome === 'shipment-not-found') {
       throw codedHttpError(HttpStatus.NOT_FOUND, 'SHIPMENT_NOT_FOUND', `Shipment not found: ${id}`, {
         shipmentId: id,
@@ -517,12 +547,7 @@ export class ShipmentController {
    * drift fails a test rather than shipping.
    */
   private hasShipmentsWrite(user: AuthenticatedUser | undefined): boolean {
-    // `user.role` is only *declared* `UserRole` — at runtime it arrives verbatim
-    // off the JWT (`JwtStrategy.validate`) with no `UserRoleValues` membership
-    // check, so an unrecognised role would index to `undefined` and throw.
-    // Fail closed (redact), mirroring `UserResponseDto.fromDomain`'s `?? []`.
-    const permissions = user ? ROLE_PERMISSIONS[user.role] : undefined;
-    return permissions?.includes('shipments:write') ?? false;
+    return hasPermission(user, 'shipments:write');
   }
 
   /**
@@ -535,7 +560,7 @@ export class ShipmentController {
   private toFilters(query: ShipmentSummaryQueryDto, waybillRelayAlertThreshold: number): ShipmentFilters {
     return {
       orderId: query.orderId,
-      status: query.status,
+      views: query.status === undefined ? undefined : [query.status],
       direction: query.direction,
       connectionId: query.connectionId,
       shippingMethod: query.shippingMethod,

@@ -46,11 +46,6 @@
   margin: 0;
   font-size: 0.8125rem;
 }
-/* Wraps a channel-reported phase badge with its attribution (title + SR text). */
-.order-phase-badge {
-  display: inline-flex;
-  align-items: center;
-}
 .order-product-link {
   color: var(--text-primary);
   text-decoration: none;

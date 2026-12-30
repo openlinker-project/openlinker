@@ -14,6 +14,8 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ordersQueryKeys } from '../../orders';
+import { useMessages } from '../../../shared/i18n';
+import { useToast } from '../../../shared/ui/toast-provider';
 import { shipmentsQueryKeys } from '../api/shipments.query-keys';
 import type { NotifyDispatchedResult } from '../api/shipments.types';
 
@@ -24,10 +26,15 @@ export function useNotifyDispatchedMutation(): UseMutationResult<
 > {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const copy = useMessages('shipments').noticeOwed;
 
   return useMutation({
     mutationFn: (shipmentId) => apiClient.shipments.notifyDispatched(shipmentId),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      if (result.noticeOwed) {
+        showToast({ tone: 'warning', title: copy.title, description: copy.description });
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),

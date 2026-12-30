@@ -39,6 +39,7 @@ const connection: Connection = {
 };
 
 const order: OrderRecord = {
+  displayStatus: { kind: 'todo', reason: 'no-label' },
   internalOrderId: 'ol_order_1',
   customerId: null,
   sourceConnectionId: 'conn_allegro_1',
@@ -111,7 +112,7 @@ describe('OrdersListPage filter bar', () => {
     await user.click(toggle);
 
     const panel = await screen.findByRole('dialog', { name: 'All filters' });
-    for (const section of ['Stage', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
+    for (const section of ['Status', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
       expect(within(panel).getByText(section)).toBeInTheDocument();
     }
     // Bundles have their own page (#4562): no bundle filter here.

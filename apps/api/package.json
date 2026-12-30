@@ -49,6 +49,7 @@
     "@openlinker/integrations-erli": "workspace:*",
     "@openlinker/integrations-fx": "workspace:*",
     "@openlinker/integrations-infakt": "workspace:*",
+    "@openlinker/integrations-fakturownia": "workspace:*",
     "@openlinker/integrations-eparagony": "workspace:*",
     "@openlinker/integrations-amazon": "workspace:*",
     "@openlinker/integrations-shoper": "workspace:*",

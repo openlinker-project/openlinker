@@ -412,6 +412,7 @@
     "SHIPMENT_ALREADY_IN_PICKUP": "Część tych paczek ma już zamówionego kuriera.",
     "SHIPMENT_CANCELLATION_UNSUPPORTED": "To połączenie z przewoźnikiem nie pozwala anulować przesyłek.",
     "SHIPMENT_DISPATCH_CONTENDED": "Inna przesyłka dla tego zamówienia jest właśnie tworzona. Niczego nie zakupiono; spróbuj ponownie za chwilę.",
+    "SHIPMENT_DO_NOT_SEND": "Nie nadawaj tej paczki. Otwórz zamówienie, żeby zobaczyć dlaczego.",
     "SHIPMENT_LABEL_DOCUMENT_UNSUPPORTED": "To połączenie z przewoźnikiem nie udostępnia dokumentów etykiet.",
     "SHIPMENT_LABEL_NOT_GENERATED": "Dla tej przesyłki nie wygenerowano jeszcze etykiety.",
     "SHIPMENT_LABEL_NOT_READY": "Przewoźnik wciąż przygotowuje tę etykietę. Spróbuj ponownie za chwilę.",
