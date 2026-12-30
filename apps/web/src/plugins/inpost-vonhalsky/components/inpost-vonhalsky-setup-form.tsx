@@ -8,6 +8,8 @@
  *
  * The order start is asked only when the adapter metadata lists `OrderSource`,
  * and only then sent: the API refuses it for an adapter that reads no orders.
+ * The submit waits for that metadata, so nobody creates a connection before the
+ * choice could appear.
  *
  * @module plugins/inpost-vonhalsky/components
  */
@@ -92,6 +94,8 @@ export function VonHalskySetupForm(): ReactElement {
         toCreateConnectionInput(values, adapterReadsOrders),
       );
       setCreated({ id: connection.id, name: connection.name });
+      // The form object outlives its fields, so the secret is dropped by hand.
+      form.resetField('clientSecret', { defaultValue: '' });
       void runTest(connection.id);
     } catch {
       // Shown through createConnection.error.
@@ -216,7 +220,8 @@ export function VonHalskySetupForm(): ReactElement {
         />
       </FormField>
 
-      {adapterReadsOrders ? (
+      {/* While the metadata loads or after it fails, the section says so itself. */}
+      {adapterReadsOrders || !adapters.isSuccess ? (
         <OrderSyncStartSection
           adapterKey={VONHALSKY_ADAPTER_KEY}
           value={form.watch('orderSyncStart') ?? ORDER_SYNC_START_DEFAULT_VALUE}
@@ -231,7 +236,7 @@ export function VonHalskySetupForm(): ReactElement {
       <VonHalskyShippingNotice opensNewTab />
 
       <div className="form-actions">
-        <Button type="submit" disabled={createConnection.isPending}>
+        <Button type="submit" disabled={createConnection.isPending || adapters.isPending}>
           {createConnection.isPending ? copy.submitting : copy.submit}
         </Button>
       </div>

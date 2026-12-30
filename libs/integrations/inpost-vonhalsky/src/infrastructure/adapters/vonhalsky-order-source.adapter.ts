@@ -214,8 +214,9 @@ export class VonHalskyOrderSourceAdapter
    * filter by it. `updatedAtGte` still narrows the start, because an order never
    * changes before it is placed. The end of the window is found here.
    *
-   * An offset is safe in this list: an order never leaves it, so a new one can
-   * only repeat a row, and the repeat has the same event key.
+   * An offset is safe in this list while an order never leaves it: a new one can
+   * then only repeat a row, and the repeat has the same event key. Not confirmed on
+   * Stage for an order that InPost closes (see the README, "Closed orders").
    *
    * A page can be shorter than `limit` before the walk is done, when the window
    * lies more than `MAX_WINDOW_REQUESTS` pages from the start of the list.
@@ -382,9 +383,6 @@ export class VonHalskyOrderSourceAdapter
         throw new VonHalskyUnreadableAnswerException(`the refund list: ${skipped[0].reason}`);
       }
       for (const refund of records) {
-        if (refund.orderId === null) {
-          throw new VonHalskyUnreadableAnswerException(`the refund ${refund.id} names no order`);
-        }
         if (refund.orderId === externalOrderId) {
           refunds.set(refund.id, refund);
         }

@@ -293,6 +293,7 @@
 .settings-page__mark[data-channel='woocommerce'],
 .settings-page__mark[data-channel='shopify'] { --mark-hue: var(--channel-woocommerce); --mark-ink: oklch(18% 0.02 270); }
 .settings-page__mark[data-channel='amazon'] { --mark-hue: var(--channel-amazon); --mark-ink: oklch(18% 0.02 270); }
+.settings-page__mark[data-channel='inpost-vonhalsky'] { --mark-hue: var(--channel-inpost-vonhalsky); --mark-ink: oklch(18% 0.02 270); }
 .settings-page__card[data-plain] {
   max-width: none;
   background: transparent;

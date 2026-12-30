@@ -103,6 +103,7 @@
     "scopes": "The keys work, but the application does not have the permission {scopes}. In the Merchant Portal open Integrations → API and select all five permissions. If you cannot change them, create a new application and enter its keys in the connection settings.",
     "settings": "The environment, the Organization ID or a key is missing. Open the connection settings and fill them in.",
     "status": "InPost answered with an error (HTTP {status}). Test again in a few minutes.",
+    "statusRefused": "InPost refused the request (HTTP {status}). The same test will fail again. Open the connection settings and check the environment and the Organization ID.",
     "unknown": "InPost gave an answer that OpenLinker does not understand. Test again in a few minutes."
   }
 }
