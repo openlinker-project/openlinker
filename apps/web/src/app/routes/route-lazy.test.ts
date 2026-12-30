@@ -197,8 +197,9 @@ const lazyRoutes = collectLazyRoutes([
  * Merged with main: 109 (this branch) + 1 (#831 courier handover, net of #4472) = 110.
  * Merged with main again: + 1 (#3775 payment kinds, `orders/payments`) = 111.
  * #4702 adds the Fakturownia setup page (`connections/new/fakturownia`) = 112.
+ * + 1 (#3152 price changes page, `listings/price-changes`) = 113.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 112;
+const EXPECTED_LAZY_ROUTE_COUNT = 113;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

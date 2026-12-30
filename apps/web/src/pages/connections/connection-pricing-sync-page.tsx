@@ -36,7 +36,10 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { isPricingDestination, useConnectionQuery } from '../../features/connections';
-import { PricingAndSyncSection } from '../../features/connections/components/pricing-and-sync-section';
+import {
+  PendingPriceChangesLink,
+  PricingAndSyncSection,
+} from '../../features/connections/components/pricing-and-sync-section';
 import { SourceConnectionPricingRollup } from '../../features/price-changes/components/source-connection-pricing-rollup';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
@@ -45,11 +48,11 @@ export function ConnectionPricingSyncPage(): ReactElement {
   const [searchParams] = useSearchParams();
   const connectionQuery = useConnectionQuery(connectionId);
   const copy = useMessages('connections').connectionPricingSyncPage;
-  const backTo = { to: `/connections/${connectionId}`, label: copy.eyebrow } as const;
+  const backTo = { to: `/connections/${connectionId}`, label: connectionQuery.data?.name ?? copy.back };
 
   if (connectionQuery.isLoading) {
     return (
-      <PageLayout eyebrow={copy.eyebrow} title={copy.title} description={copy.loading.description}>
+      <PageLayout title={copy.title}>
         <LoadingState liveRegion="off" title={copy.loading.title} message={copy.loading.message} />
       </PageLayout>
     );
@@ -59,9 +62,7 @@ export function ConnectionPricingSyncPage(): ReactElement {
     return (
       <PageLayout
         backTo={backTo}
-        eyebrow={copy.eyebrow}
         title={copy.title}
-        description={copy.error.description}
       >
         <ErrorState
           title={copy.error.title}
@@ -83,9 +84,7 @@ export function ConnectionPricingSyncPage(): ReactElement {
     return (
       <PageLayout
         backTo={backTo}
-        eyebrow={copy.eyebrow}
         title={copy.title}
-        description={interpolate(copy.nothing.description, { name: connection.name })}
       >
         <EmptyState
           title={copy.nothing.title}
@@ -98,14 +97,11 @@ export function ConnectionPricingSyncPage(): ReactElement {
   return (
     <PageLayout
       backTo={backTo}
-      eyebrow={copy.eyebrow}
-      title={interpolate(copy.titleWithName, { name: connection.name })}
+      title={interpolate(isDestination ? copy.titleChannel : copy.titleSource, {
+        name: connection.name,
+      })}
       description={
-        isDestination && isSource
-          ? copy.descriptions.destinationAndSource
-          : isDestination
-            ? copy.descriptions.destination
-            : copy.descriptions.source
+        isDestination ? <PendingPriceChangesLink connectionId={connectionId} /> : undefined
       }
     >
       {isDestination ? (
@@ -123,6 +119,7 @@ export function ConnectionPricingSyncPage(): ReactElement {
           }
         />
       ) : null}
+      {isDestination && isSource ? <h2 className="prices-h2">{copy.asSource}</h2> : null}
       {isSource ? <SourceConnectionPricingRollup connectionId={connectionId} /> : null}
     </PageLayout>
   );

@@ -79,7 +79,7 @@ export function AutoAppliedNote({ destinationConnections }: AutoAppliedNoteProps
 
   return (
     <>
-      <div className="filter-note" id="auto-applied-note" role="status">
+      <div className="prices-foot-note" id="auto-applied-note" role="status">
         {renderRich(
           selectPluralForm(items.length, copy.message, locale),
           {
@@ -87,7 +87,7 @@ export function AutoAppliedNote({ destinationConnections }: AutoAppliedNoteProps
             link: (text) => (
               <button
                 type="button"
-                className="filter-note__action"
+                className="prices-foot-note__action"
                 id="auto-applied-link"
                 onClick={() => setDialogOpen(true)}
               >
