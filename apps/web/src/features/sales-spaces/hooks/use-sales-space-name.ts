@@ -1,7 +1,7 @@
 /**
  * useSalesSpaceName
  *
- * The name under the menu: the sales space's own when there is one, "All companies"
+ * The name under the menu: the sales space's own when there is one, "All spaces"
  * when there are more. `undefined` until it is known, for a role that may not
  * read sales spaces, and before the first sales space.
  *
