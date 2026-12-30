@@ -113,7 +113,8 @@ OpenLinker writes the current quantity to the offer.
 ## Price
 
 A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
-rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN.
+rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN. A `CLOSED` or
+`REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers of the product.
 
 A change of the title, the description or the tax rate is refused with a message, and nothing is written.
 

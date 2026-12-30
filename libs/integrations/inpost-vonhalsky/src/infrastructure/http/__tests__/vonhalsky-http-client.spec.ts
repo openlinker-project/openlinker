@@ -176,6 +176,12 @@ describe('VonHalskyHttpClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
+    it('should send a read once when the caller asks for no retry', async () => {
+      const { client, fetchMock } = setup(answer(502));
+      expect(await caught(client.get(ORDERS, undefined, { retry: false }))).toMatchObject({ statusCode: 502 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('should give up on a read after three tries', async () => {
       const { client, fetchMock } = setup(answer(500), answer(500), answer(500));
       expect(await caught(client.get(ORDERS))).toMatchObject({ statusCode: 500 });

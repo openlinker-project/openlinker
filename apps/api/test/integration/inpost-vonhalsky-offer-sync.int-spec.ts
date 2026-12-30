@@ -259,6 +259,29 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
       }
     });
 
+    it('should not deadlock when a settle names the offers in the opposite order', async () => {
+      const connectionId = randomUUID();
+      const offers = Array.from({ length: 50 }, (_, index) => `offer-${String(index).padStart(2, '0')}`);
+      for (let round = 0; round < 10; round += 1) {
+        const current = await repository().expect(connectionId, offers.map((id) => expectation(id, round)));
+        const backwards = [...current].sort((a, b) => (a.offerId < b.offerId ? 1 : -1));
+        await Promise.all([
+          repository().expect(connectionId, offers.map((id) => expectation(id, round))),
+          repository().markSent(backwards.map(({ id, version }) => ({ id, version, commandId: null }))),
+          repository().settle(
+            backwards.map(({ id, version }) => ({
+              id,
+              version,
+              status: 'confirmed' as const,
+              quantityRead: round,
+              reason: null,
+            })),
+          ),
+        ]);
+      }
+      expect(await rows(connectionId)).toHaveLength(offers.length);
+    });
+
     it('should list only the pending writes of the connection, oldest first', async () => {
       const [connectionId, other] = [randomUUID(), randomUUID()];
       await repository().expect(connectionId, [expectation('first', 1)]);
@@ -314,7 +337,17 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
       connectionId: string,
       offerId: string,
       stock: number,
+      existingVariantId?: string,
     ): Promise<{ variantId: string }> {
+      if (existingVariantId !== undefined) {
+        await get<IIdentifierMappingService>(IDENTIFIER_MAPPING_SERVICE_TOKEN).createMapping(
+          CORE_ENTITY_TYPE.Offer,
+          offerId,
+          connectionId,
+          existingVariantId,
+        );
+        return { variantId: existingVariantId };
+      }
       const suffix = randomUUID().replace(/-/g, '');
       const [productId, variantId] = [`ol_product_${suffix}`, `ol_variant_${suffix}`];
       const products = dataSource.getRepository(ProductOrmEntity);
@@ -392,6 +425,31 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
         price: { grossPrice: { amount: 24.99, currency: 'PLN' }, taxRateInfo: '8%' },
         stock: { quantity: 5, unit: 'PAIR' },
       });
+    });
+
+    it.each([
+      ['a closed one next to it', true, 'ok'],
+      ['only a closed one', false, 'business_failure'],
+    ])('should end a price change for a product with %s without a failed job', async (_name, live, outcome) => {
+      const connectionId = await createConnection();
+      const { variantId } = await linkOffer(connectionId, 'offer-old', 5);
+      inpost.add('offer-old', { status: 'CLOSED' });
+      if (live) {
+        await linkOffer(connectionId, 'offer-new', 5, variantId);
+        inpost.add('offer-new');
+      }
+
+      const result = await get<IPriceChangeApplyService>(PRICE_CHANGE_APPLY_SERVICE_TOKEN).applyPriceChange({
+        productVariantId: variantId,
+        destinationConnectionId: connectionId,
+        sourceConnectionId: randomUUID(),
+        amount: 24.99,
+        currency: 'PLN',
+        automatic: false,
+      });
+
+      expect(result).toMatchObject({ outcome });
+      expect(inpost.callsTo('PATCH').map(({ path }) => path)).toEqual(live ? ['/offers/offer-new'] : []);
     });
   });
 });
