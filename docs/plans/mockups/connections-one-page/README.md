@@ -40,4 +40,4 @@ python3 -m http.server 8765
 
 ## Decided after the mockup
 
-The rules behind the map are in [ADR-093](../../../architecture/adrs/093-sales-spaces-own-connections.md): an order goes only to the shop shown for its account. The questions under "Do decyzji" in the mockup are answered there.
+The rules behind the map are in [ADR-093](../../../architecture/adrs/093-firms-own-connections.md): an order goes only to the shop shown for its account. The questions under "Do decyzji" in the mockup are answered there.

@@ -950,7 +950,7 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 
 ### 34. Sales spaces
 
-*See [ADR-093](./architecture/adrs/093-sales-spaces-own-connections.md) for the decision rationale.*
+*See [ADR-093](./architecture/adrs/093-firms-own-connections.md) for the decision rationale.*
 
 - **Responsibility**: who owns a connection ("przestrzeń sprzedaży" / "sales space" on screen), which connections may work together, and to which shop an order goes.
 - **Key Entities**: Sales space, connection share (a carrier contract used by several sales spaces)
