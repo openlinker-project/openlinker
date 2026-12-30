@@ -39,6 +39,7 @@ x-app-env: &app-env
   <<: *database-env
   REDIS_HOST: redis
   REDIS_PORT: 6379
+  REDIS_PASSWORD: '${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.prod.example)}'
   OL_PII_HASH_SALT: '${OL_PII_HASH_SALT:?set OL_PII_HASH_SALT in .env (see .env.prod.example)}'
 
 services:
@@ -66,7 +67,10 @@ services:
     image: redis:8.4-alpine
     # `noeviction` on purpose: this Redis holds queues, so a refused write is
     # better than a silently evicted stream. See docs/operations/redis-stream-retention.md.
-    command: ['redis-server', '--maxmemory', '${REDIS_MAXMEMORY:-2gb}', '--maxmemory-policy', 'noeviction']
+    command: ['redis-server', '--maxmemory', '${REDIS_MAXMEMORY:-2gb}', '--maxmemory-policy', 'noeviction', '--requirepass', '${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.prod.example)}']
+    environment:
+      # redis-cli logs in with it: the healthcheck and `docker compose exec redis redis-cli`.
+      REDISCLI_AUTH: '${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.prod.example)}'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -170,7 +174,7 @@ services:
     healthcheck:
       # The worker has no HTTP port. It writes this key every 10 s with a 120 s
       # expiry (worker-heartbeat.service.ts), so a hung worker turns unhealthy.
-      test: ['CMD-SHELL', "printf 'EXISTS openlinker:worker:heartbeat\\r\\nQUIT\\r\\n' | nc -w 5 redis 6379 | grep -q '^:1'"]
+      test: ['CMD-SHELL', "printf 'AUTH %s\\r\\nEXISTS openlinker:worker:heartbeat\\r\\nQUIT\\r\\n' \"$$REDIS_PASSWORD\" | nc -w 5 redis 6379 | grep -q '^:1'"]
       interval: 15s
       timeout: 10s
       retries: 5

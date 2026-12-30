@@ -10,7 +10,7 @@ trap 'rm -f "$WORK"/{.env,full.env,docker-compose.prod.yml}; rmdir "$WORK"' EXIT
 cp "$ROOT/docker-compose.prod.yml" "$WORK/"
 cd "$WORK"
 
-SECRETS=(POSTGRES_PASSWORD JWT_SECRET OPENLINKER_CREDENTIALS_ENCRYPTION_KEY OL_PII_HASH_SALT OL_BOOTSTRAP_ADMIN_PASSWORD)
+SECRETS=(POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET OPENLINKER_CREDENTIALS_ENCRYPTION_KEY OL_PII_HASH_SALT OL_BOOTSTRAP_ADMIN_PASSWORD)
 # `env -i`: a value exported in the caller's shell must not hide a missing one.
 compose() { env -i PATH="$PATH" HOME="$HOME" docker compose -f docker-compose.prod.yml "$@"; }
 fail() { echo "check-prod-compose: $*" >&2; exit 1; }
