@@ -57,6 +57,11 @@ export const DESTINATION_ROUTING_REASON_TONE = {
   // neutral; a warning here would sit on every row of a healthy install.
   'no-destination-configured': 'decision',
   'no-active-destination': 'attention',
+  'kept-in-source-shop': 'decision',
+  'account-without-shop': 'decision',
+  'chosen-shop-unavailable': 'attention',
+  'chosen-shop-other-firm': 'attention',
+  'source-without-firm': 'attention',
 } as const satisfies Record<DestinationRoutingBlockReasonValue, DestinationRoutingTone>;
 
 /**

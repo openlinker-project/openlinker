@@ -262,6 +262,9 @@
     "setupCard": {
       "badge": "API key",
       "description": "Polish accounting platform with native KSeF integration"
+    },
+    "tile": {
+      "docs": "Do you have an inFakt account? Invoices and corrections are made there. No receipts."
     }
   }
 }

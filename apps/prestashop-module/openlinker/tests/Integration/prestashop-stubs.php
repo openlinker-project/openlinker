@@ -93,9 +93,10 @@ class Db
         return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getRow($sql)
+    public function getRow($sql, $useCache = true)
     {
-        $rows = $this->executeS($sql);
+        // PrestaShop appends this itself, so a caller that also sends one fails.
+        $rows = $this->executeS(rtrim($sql, " \t\n\r\0\x0B;") . ' LIMIT 1');
         if (empty($rows)) {
             return false;
         }

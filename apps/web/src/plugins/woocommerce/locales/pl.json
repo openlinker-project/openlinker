@@ -4,7 +4,11 @@
       "badge": "REST API",
       "description": "Połącz sklep WooCommerce przez REST API. Potrzebny będzie adres URL witryny oraz para Consumer Key / Secret."
     },
-    "shippingNoticeEffect": "Status „Zrealizowane”. Numer trafia do notatki dla klienta"
+    "shippingNoticeEffect": "Status „Zrealizowane”. Numer trafia do notatki dla klienta",
+    "tile": {
+      "orders": "Pobieramy zamówienia złożone w sklepie.",
+      "products": "Pobieramy produkty i stany. Zamówienia z Allegro i Erli wpisujemy do sklepu, wystarczą klucze API."
+    }
   },
   "woocommerceCredentialsPanel": {
     "cancel": "Anuluj",

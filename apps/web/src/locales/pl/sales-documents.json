@@ -1782,9 +1782,12 @@
       },
       "ruleMatched": "Pasuje reguła: {conditions}.",
       "step": {
+        "account": "Program wybrany dla tego konta",
+        "accountUsed": "tak zdecydowano na stronie Połączenia",
         "default": "Pozostałe zamówienia {from}",
         "defaultHold": "wstrzymuje, bo tak ustawiono",
         "defaultInherit": "odsyła do pozostałych krajów",
+        "defaultSkippedAccount": "pominięte, bo to konto ma wybrany program",
         "defaultSkippedRule": "pominięte, bo pasuje reguła",
         "defaultSkippedTwo": "pominięte, bo reguły się pokrywają",
         "defaultUsed": "użyte, bo żadna reguła nie pasuje",
@@ -2008,6 +2011,10 @@
     "title": "Kierowanie dokumentów sprzedaży"
   },
   "unresolvedReasons": {
+    "account-without-documents": {
+      "detail": "Dla tego konta wybrano, że nie wystawiamy dokumentów. Zmienisz to na stronie Połączenia.",
+      "short": "Konto bez dokumentów"
+    },
     "ambiguous-connection-no-primary": {
       "detail": "Ten kraj ma dokument domyślny zarówno dla faktury, jak i dla paragonu, a żadna reguła nie wybiera między nimi. Zostaw jeden dokument domyślny albo dodaj regułę, która rozstrzyga.",
       "short": "Pasują dwie konfiguracje"
@@ -2019,6 +2026,10 @@
     "country-set-to-hold": {
       "detail": "Żadna reguła nie pasuje, a ten kraj jest ustawiony tak, by wstrzymywać zamówienia bez pasującej reguły. Nic nie zostanie wystawione, dopóki nie dodasz reguły albo nie zmienisz tego, co dzieje się z pozostałymi zamówieniami.",
       "short": "Wstrzymane ustawieniem kraju"
+    },
+    "issuer-of-another-firm": {
+      "detail": "Ustawienia kierują to zamówienie do programu innej firmy, więc nic nie zostało wystawione. Ustaw dla tego kanału program jego firmy.",
+      "short": "Wystawca innej firmy"
     },
     "net-priced-order": {
       "detail": "Reguła porównuje sumę zamówienia, ale to zamówienie jest wycenione netto. Porównanie jest niemożliwe, więc zamówienie jest wstrzymane.",
@@ -2039,6 +2050,10 @@
     "routed-connection-unavailable": {
       "detail": "Kierowanie wysyła to zamówienie do połączenia, które jest wyłączone, zostało usunięte albo nie może już wystawić tego dokumentu, więc nic nie zostało wystawione. Włącz to połączenie ponownie albo skieruj regułę na inne połączenie.",
       "short": "Połączenie niedostępne"
+    },
+    "source-without-firm": {
+      "detail": "Nie wiadomo, do której firmy należy konto, na którym złożono zamówienie, więc nic nie zostało wystawione. Przypisz konto do firmy w Połączeniach.",
+      "short": "Konto bez firmy"
     },
     "threshold-currency-mismatch": {
       "detail": "Reguła ustawia limit w innej walucie niż waluta tego zamówienia. Przy kierowaniu kwoty nigdy nie są przeliczane, więc zamówienie jest wstrzymane.",

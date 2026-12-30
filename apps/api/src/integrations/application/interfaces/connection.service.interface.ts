@@ -100,7 +100,11 @@ export interface IConnectionService {
    * @param connectionId - The connection identifier (UUID)
    * @returns Structured test result
    */
-  testConnection(connectionId: string): Promise<ConnectionTestResult>;
+  /** `recordLogin` also saves whether the platform accepted the login. */
+  testConnection(
+    connectionId: string,
+    options?: { recordLogin?: boolean }
+  ): Promise<ConnectionTestResult>;
 
   /**
    * Auto-provision webhook configuration on the external platform for this

@@ -11,6 +11,7 @@
  *
  * @module libs/core/src/invoicing/application/services
  */
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { ModuleRef } from '@nestjs/core';
 import {
   AutoIssueTriggerService,
@@ -158,6 +159,7 @@ describe('AutoIssueTriggerService', () => {
       schedule: jest.fn().mockResolvedValue({} as never),
       requeueDeadByIdempotencyKey: jest.fn().mockResolvedValue(false),
       findJobByIdempotencyKey: jest.fn().mockResolvedValue(null),
+      findJobs: jest.fn().mockResolvedValue({ items: [], total: 0 }),
       requeueStuckJobs: jest.fn().mockResolvedValue(0),
       pruneTerminalJobs: jest.fn().mockResolvedValue(0),
       discardQueuedJobs: jest.fn().mockResolvedValue(0),
@@ -228,6 +230,7 @@ describe('AutoIssueTriggerService', () => {
         getGiftDocumentForm: jest.fn().mockResolvedValue({ form: 'technical-cent', source: 'default' }),
       } as unknown as ISalesDocumentSettingsService,
       moduleRef as unknown as ModuleRef,
+      singleFirmScopeService(),
     );
     // Silence + capture the PII-safe envelope log.
     warnSpy = jest

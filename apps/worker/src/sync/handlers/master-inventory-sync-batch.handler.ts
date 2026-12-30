@@ -15,8 +15,8 @@
  * here, which is the point - a guard reimplemented on a fast path is a guard
  * that drifts.
  *
- * Three properties are deliberate, and carried over from the product side
- * because the reasoning is identical.
+ * Four properties are deliberate. All but the second are carried over from the
+ * product side, because the reasoning is identical.
  *
  * - **A failed product does not fail the page.** The service reports failures
  *   instead of throwing, and this handler re-enqueues each failed id as a
@@ -24,6 +24,11 @@
  *   per-product retry ladder and dead row the fan-out always had; failing the
  *   batch would let one poisonous product take its ninety-nine page-mates down
  *   with it, and would re-run the successes ten times on the way.
+ * - **A product without a catalogue row is left for the next cycle.** The
+ *   service reports it as skipped, not failed, and it is not re-enqueued: a
+ *   retry would only spend work until the catalogue sync writes the product.
+ *   The skipped ids are logged, so a product the catalogue never writes can be
+ *   found by searching for an id that returns cycle after cycle.
  * - **A deletion is logged, not reported as the job's outcome.** The
  *   per-product handler returns `business_failure`, which a mixed page cannot
  *   express. The deletion itself is not lost: the service already staled the
@@ -57,6 +62,9 @@ import { Logger } from '@openlinker/shared/logging';
 
 type SyncJob = SyncJobEntity;
 
+/** Bounds the skip line: during a first import every product of a page can be skipped. */
+const MAX_LOGGED_SKIPPED_IDS = 20;
+
 @Injectable()
 export class MasterInventorySyncBatchHandler implements SyncJobHandler {
   private readonly logger = new Logger(MasterInventorySyncBatchHandler.name);
@@ -84,9 +92,10 @@ export class MasterInventorySyncBatchHandler implements SyncJobHandler {
         { syncRunId: this.readSyncRunId(job) }
       );
     } catch (error) {
-      // Only a whole-page failure reaches here - resolving the adapter, i.e. a
-      // connection or credential problem that no per-product retry would fix
-      // any faster. Retryable, like the per-product handler's throw.
+      // Only a whole-page failure reaches here: a connection or credential
+      // problem while resolving the adapter, or a database problem while
+      // checking which products have a catalogue row. No per-product retry would
+      // fix either any faster. Retryable, like the per-product handler's throw.
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
         `Master inventory batch sync failed (${String(externalIds.length)} product(s)): ${message}`,
@@ -114,12 +123,22 @@ export class MasterInventorySyncBatchHandler implements SyncJobHandler {
       );
     }
 
+    if (result.skippedExternalIds.length > 0) {
+      const logged = result.skippedExternalIds.slice(0, MAX_LOGGED_SKIPPED_IDS);
+      const cut = result.skippedExternalIds.length > logged.length ? ',...' : '';
+      this.logger.log(
+        `master_inventory_batch_products_not_synced connection=${job.connectionId} job=${job.id} ` +
+          `count=${String(result.skippedExternalIds.length)} externalIds=${logged.join(',')}${cut}`
+      );
+    }
+
     const requeued = await this.requeueFailures(job, result.failures);
 
     this.logger.log(
       `Master inventory batch sync done (job ${job.id}, connection: ${job.connectionId}): ` +
         `${String(result.results.length)} synced, ${String(result.failures.length)} failed ` +
-        `(${String(requeued)} re-enqueued per product), prefetched=${String(result.prefetched)}`
+        `(${String(requeued)} re-enqueued per product), ` +
+        `${String(result.skippedExternalIds.length)} skipped (no catalogue row yet), prefetched=${String(result.prefetched)}`
     );
 
     return { outcome: 'ok' };

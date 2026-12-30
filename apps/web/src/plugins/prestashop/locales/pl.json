@@ -5,7 +5,11 @@
       "description": "Połącz sklep PrestaShop przez Webservice API. Potrzebny będzie adres URL sklepu i klucz webservice."
     },
     "shippingNoticeEffect": "status ustawiony w mapowaniu statusów",
-    "shippingNoticeMappingLink": "Zmień w mapowaniu"
+    "shippingNoticeMappingLink": "Zmień w mapowaniu",
+    "tile": {
+      "orders": "Pobieramy zamówienia złożone w sklepie.",
+      "products": "Pobieramy produkty i stany. Zamówienia z Allegro i Erli wpisujemy do sklepu przez nasz moduł."
+    }
   },
   "prestashopConnectionActions": {
     "configure": "Skonfiguruj webhooki",
