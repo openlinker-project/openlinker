@@ -13,6 +13,7 @@
 .ksef-correction__orig,
 .infakt-correction__orig,
 .fakturownia-correction__orig,
+.wfirma-correction__orig,
 .corr__orig {
   display: flex;
   flex-wrap: wrap;
@@ -96,7 +97,8 @@
 
 /* ─ Infakt invoice correction dialog (#1282) ─ */
 .infakt-correction__head,
-.fakturownia-correction__head {
+.fakturownia-correction__head,
+.wfirma-correction__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -105,7 +107,8 @@
   padding: 0 0 var(--space-3);
 }
 .infakt-correction__reason,
-.fakturownia-correction__reason {
+.fakturownia-correction__reason,
+.wfirma-correction__reason {
   margin-bottom: var(--space-4);
 }
 .infakt-correction__table-scroll {

@@ -262,6 +262,7 @@ KSeF rather than transmitting directly), `RegulatoryResubmitter`, `CorrectionIss
 Fakturownia implements `RegulatoryStatusReader` (the same relay split as Infakt),
 `CorrectionIssuer`, `RegulatoryDocumentReader`, `RegulatoryRecordLocator`,
 `PendingDocumentResolver` and `BankAccountsReader`;
+wFirma implements the same six;
 Subiekt GT and Subiekt nexo each implement `RegulatoryStatusReader`,
 `RegulatoryRecordLocator`, `CorrectionIssuer`, and `BankAccountsReader` /
 `BankAccountDefaultSetter`, and Subiekt GT also `PaymentStatusReader` —

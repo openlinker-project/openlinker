@@ -1,0 +1,135 @@
+{
+  "bankAccount": {
+    "checkFailed": "Nie udało się pobrać rachunków z wFirmy. Faktury z przelewem nadal mają rachunek zapisany wcześniej.",
+    "checking": "Pobieranie rachunków z wFirmy…",
+    "companyChanged": "Najpierw zapisz nowe ID firmy, potem wybierz jej rachunek.",
+    "description": "Drukowany na fakturach płatnych przelewem. Bez wyboru wFirma użyje swojego domyślnego rachunku.",
+    "gone": "Tego rachunku nie ma już w wFirmie. Wybierz inny, bo wFirma może odrzucać faktury z przelewem.",
+    "label": "Rachunek na fakturach z przelewem",
+    "none": "W wFirmie nie ma jeszcze rachunku bankowego. Dodaj go tam, aby był drukowany na fakturach z przelewem.",
+    "option": "{bank} - {number}",
+    "unset": "Nie wybrano"
+  },
+  "correction": {
+    "cancel": "Anuluj",
+    "correcting": "Korekta <strong>{reference}</strong>",
+    "failed": "Nie wystawiono korekty",
+    "issued": "Korekta wystawiona",
+    "issuedBody": "Korekta jest w wFirmie. Jej status w KSeF pojawi się przy dokumencie.",
+    "linesRequired": "Zmień ilość lub cenę co najmniej jednej pozycji.",
+    "linesUnavailable": "OpenLinker nie wczytał pozycji tej faktury, więc nie można jej tu skorygować. Odśwież stronę albo wystaw korektę w wFirmie.",
+    "loadingLines": "Wczytywanie pozycji faktury…",
+    "providerTag": "Wystawiana w wFirmie",
+    "submit": "Wystaw korektę",
+    "submitting": "Wystawianie…",
+    "title": "Wystaw korektę"
+  },
+  "credentials": {
+    "cancel": "Anuluj",
+    "description": "Przechowywane bezpiecznie na serwerze i nigdy więcej niepokazywane. Wpisz wszystkie trzy klucze.",
+    "envBacked": "Zmienna środowiskowa (nie można jej tu edytować)",
+    "label": "Klucze wFirmy",
+    "rotate": "Zmień klucze",
+    "rotating": "Zapisywanie…",
+    "save": "Zapisz nowe klucze",
+    "toast": {
+      "description": "Nowe klucze wFirmy są już używane.",
+      "title": "Klucze zmienione"
+    }
+  },
+  "errors": {
+    "accessKeyRequired": "Wpisz klucz dostępu.",
+    "appKeyRequired": "Wpisz klucz aplikacji.",
+    "companyId": "Wpisz ID firmy, same cyfry.",
+    "nameRequired": "Wpisz nazwę połączenia.",
+    "secretKeyRequired": "Wpisz klucz tajny."
+  },
+  "fields": {
+    "companyId": {
+      "description": "Numer firmy, która wystawia faktury. Jedno konto wFirmy może mieć kilka firm.",
+      "label": "ID firmy w wFirmie"
+    },
+    "paymentMethod": {
+      "description": "Używana, gdy z zamówienia nie wynika, jak płaci kupujący.",
+      "label": "Domyślna metoda płatności",
+      "options": {
+        "cash": "Gotówka",
+        "payment_card": "Karta",
+        "transfer": "Przelew"
+      }
+    }
+  },
+  "invoiceDetail": {
+    "fixInApp": "Otwórz dokument w wFirmie i sprawdź go tam. OpenLinker nie wysyła go do KSeF.",
+    "notSent": "wFirma nie wysłała tego dokumentu do KSeF. Sprawdź w wFirmie, czy KSeF jest włączony dla tej firmy.",
+    "notSentBadge": "Nie wysłano do KSeF",
+    "numberPending": "Oczekiwanie na numer KSeF",
+    "pdf": "Pobierz PDF",
+    "pdfFailed": "Nie pobrano PDF",
+    "pdfFailedBody": "wFirma nie zwróciła pliku. Spróbuj ponownie za chwilę.",
+    "rejected": "KSeF nie przyjął tego dokumentu.",
+    "title": "KSeF (przez wFirmę)",
+    "waiting": "wFirma sama wysyła dokumenty do KSeF, kilka minut po wystawieniu. Numer KSeF i PDF pojawią się tutaj.",
+    "waitingBadge": "Czeka na KSeF"
+  },
+  "keys": {
+    "accessKey": {
+      "description": "W wFirmie: Ustawienia, Bezpieczeństwo, Aplikacje, Klucze API.",
+      "label": "Klucz dostępu (accessKey)"
+    },
+    "appKey": {
+      "description": "Dostajesz go od pomocy technicznej wFirmy, nie ma go w panelu.",
+      "label": "Klucz aplikacji (appKey)"
+    },
+    "secretKey": {
+      "description": "wFirma pokazuje go raz, przy tworzeniu klucza API.",
+      "label": "Klucz tajny (secretKey)"
+    }
+  },
+  "plugin": {
+    "documentRouteNote": "Faktura w wFirmie, wFirma wysyła ją do KSeF",
+    "setupCard": {
+      "badge": "Klucze API",
+      "description": "Polska księgowość online, która wysyła faktury do KSeF"
+    }
+  },
+  "setupForm": {
+    "back": "Połączenia",
+    "bankAccountFailed": "Nie zapisano rachunku",
+    "beforeYouStart": {
+      "body": "Potrzebujesz <strong>trzech kluczy</strong> i <strong>ID firmy</strong>. wFirma sama wysyła faktury do KSeF, jeśli KSeF jest włączony dla firmy i dla użytkownika, który utworzył klucze. Pierwsze 1000 dokumentów miesięcznie wystawionych przez API jest bezpłatne.",
+      "title": "Zanim zaczniesz"
+    },
+    "connect": "Połącz z wFirmą",
+    "connecting": "Łączenie…",
+    "createError": "Nie utworzono połączenia",
+    "created": {
+      "description": "Utworzono połączenie z wFirmą \"{name}\".",
+      "title": "Połączenie utworzone"
+    },
+    "done": "Przejdź do połączenia",
+    "name": {
+      "description": "Jak to konto nazywa się w OpenLinker.",
+      "label": "Nazwa połączenia",
+      "placeholder": "Moja wFirma"
+    },
+    "test": {
+      "failed": "Test połączenia nieudany",
+      "fixHint": "Popraw klucze lub ID firmy na stronie połączenia.",
+      "ksefNote": "OpenLinker nie może sprawdzić, czy wFirma jest połączona z KSeF. Zobaczysz to przy pierwszej fakturze.",
+      "passed": "Połączenie działa",
+      "run": "Testuj ponownie",
+      "running": "Testowanie…",
+      "unable": "Nie udało się przetestować połączenia"
+    }
+  },
+  "setupPage": {
+    "chips": {
+      "guided": "Z przewodnikiem",
+      "keys": "Klucze API"
+    },
+    "description": "OpenLinker wystawia faktury i korekty na Twoim koncie w wFirmie. wFirma wysyła je do KSeF.",
+    "eyebrow": "Integracje",
+    "title": "Połącz z wFirmą"
+  }
+}
