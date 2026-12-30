@@ -2425,6 +2425,7 @@
       "product": "Product",
       "qty": "Qty",
       "taxRate": "Tax rate",
+      "taxRateShort": "Tax",
       "total": "Total",
       "unitPrice": "Unit price"
     },

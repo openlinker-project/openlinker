@@ -167,7 +167,7 @@ export function OrderPackedControl({
       <h3 className="detail-section__title">{copy.title}</h3>
       {omsBody}
       <div className="ds-row order-packed-control">
-        {omsActive && !packed ? (
+        {omsActive && !packed && !cancelled ? (
           <Link className="button button--secondary button--sm" to="/fulfillment">
             {copy.oms.boardLink}
           </Link>

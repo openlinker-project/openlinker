@@ -712,9 +712,11 @@ export function OrderDetailPage(): ReactElement {
       (error: unknown) => showToast({ tone: 'error', description: describeApiError(error, 'orders') }),
     );
   };
-  const nextStep = issues[0] ?? null;
   // An `info` step is the ordinary next thing to do, not a problem.
   const problems = issues.filter((i) => i.tone !== 'info');
+  // The ordinary step shows only when no problem does, so "All issues (N)" opens a list of N.
+  const steps = problems.length > 0 ? problems : issues;
+  const nextStep = steps[0] ?? null;
   const issueTabs = new Set(problems.map((i) => i.tab));
   const tabLabels: Record<OrderDetailTabId, string> = {
     overview: copy.tabs.overview,
@@ -997,7 +999,7 @@ export function OrderDetailPage(): ReactElement {
         footer={
           issues.length > 0 ? (
             <OrderNextStepCard
-              steps={issues}
+              steps={steps}
               tabLabels={tabLabels}
               onOpenTab={handleTabChange}
               expanded={issuesOpen}

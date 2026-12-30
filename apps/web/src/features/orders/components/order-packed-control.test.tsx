@@ -96,6 +96,13 @@ describe('OrderPackedControl (#2288)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('should report the bench stage of a cancelled order without a way to pack it (#4286)', () => {
+    renderControl({ cancelled: true, handled: { stage: 'packing', workCount: 1, assignment: 'single', assignedToUserId: null } });
+    expect(document.querySelector('.order-packed-control__stage--packing')).toHaveTextContent('Packing');
+    expect(screen.queryByRole('link', { name: 'Open packing tasks' })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('should still show and undo the packed mark on an order cancelled after packing (#4286)', async () => {
     renderControl({ cancelled: true, packedAt: PACKED_AT });
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeEnabled();

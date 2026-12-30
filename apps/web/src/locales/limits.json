@@ -1347,6 +1347,7 @@
   "orders:orderCorrectionProposal.column.unitPrice": 16,
   "orders:orderDetailPage.notApplicableChip": 24,
   "orders:orderEditAction.button": 18,
+  "orders:orderLineItems.columns.taxRateShort": 5,
   "orders:orderShipmentPanel.labels.addButton": 24,
   "orders:orderShipmentPanel.labels.download": 6,
   "orders:paymentMethod.bankTransfer": 20,

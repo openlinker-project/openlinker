@@ -9,6 +9,8 @@
  * @module support
  */
 import type { Page, Route } from '@playwright/test';
+// The product's own table, not a copy: a copy would drift.
+import { ROLE_PERMISSIONS } from '../../../../libs/core/src/users/domain/types/role.types';
 
 export const ORDER_SITUATIONS = ['ready', 'held', 'cancelled'] as const;
 export type OrderSituation = (typeof ORDER_SITUATIONS)[number];
@@ -250,15 +252,6 @@ const HELD_NOTE = {
   updatedAt: '2026-11-12T09:10:00.000Z',
 };
 
-/** The parts of `ROLE_PERMISSIONS` this page reads: a viewer holds the reads, an admin both. */
-const READ_PERMISSIONS = [
-  'connections:read', 'orders:read', 'products:read', 'listings:read', 'customers:read',
-  'fulfillment:read', 'bench:read', 'shipments:read', 'invoices:read', 'sync:read', 'webhooks:read',
-];
-const ADMIN_PERMISSIONS = [
-  ...READ_PERMISSIONS,
-  'connections:write', 'orders:write', 'products:write', 'bench:write', 'shipments:write', 'gifts:write',
-];
 const EMPTY_PAGE = { items: [], entries: [], works: [], total: 0, limit: 20, offset: 0 };
 
 type Answer = [path: RegExp, body: unknown];
@@ -274,7 +267,7 @@ function answersFor(d: SampleOrder, viewer: boolean): Answer[] {
         username: 'Anna Nowak',
         email: 'anna@example.com',
         role: viewer ? 'viewer' : 'admin',
-        permissions: viewer ? READ_PERMISSIONS : ADMIN_PERMISSIONS,
+        permissions: ROLE_PERMISSIONS[viewer ? 'viewer' : 'admin'],
         analyticsConsent: true,
         packStationLabel: null,
       },

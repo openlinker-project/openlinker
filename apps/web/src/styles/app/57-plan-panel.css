@@ -709,6 +709,8 @@ button.followers-count:focus-visible {
 /* overview layout */
 .order-detail__flat { background: none !important; border: 0 !important; padding: 0 !important; }
 .order-detail__overview-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; align-items: start; background: none !important; border: 0 !important; padding: 0 !important; }
+/* Below 1200 px the sidebar and the 340 px side column leave the line items under 500 px. */
+@media (max-width: 1199px) { .order-detail__overview-grid { grid-template-columns: minmax(0, 1fr); } }
 .order-detail__overview-main, .order-detail__overview-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .order-detail__tab[data-state='active'] { gap: 24px; }
 /* tab strip */
@@ -721,7 +723,6 @@ button.followers-count:focus-visible {
   .order-header__actions { width: 100%; }
   .order-header__actions > .button, .order-header__actions .order-header-menu__toggle { min-height: 44px; }
   .order-header__actions > .button { flex: 1 1 auto; }
-  .order-detail__overview-grid { grid-template-columns: minmax(0, 1fr); }
   /* The toggle can land anywhere in the wrapped actions row, so anchor the panel to the row and
      span it, instead of hanging it off the toggle where it runs past the screen edge (#4314). */
   .order-header__actions { position: relative; }

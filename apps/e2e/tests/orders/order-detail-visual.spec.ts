@@ -137,6 +137,20 @@ test.describe('order detail on a phone (#4286)', () => {
   });
 });
 
+test.describe('order detail on a small laptop (#4286)', () => {
+  test.use({ viewport: { width: 1024, height: 900 }, storageState: { cookies: [], origins: [] } });
+
+  test('should put the side cards under the line items, so every price fits', async ({ page }) => {
+    await openSampleOrder(page, 'ready');
+    await expect(page.locator('.order-pricing tbody td').first()).toBeVisible();
+    const main = await page.locator('.order-detail__overview-main').boundingBox();
+    const side = await page.locator('.order-detail__overview-side').boundingBox();
+    expect(side?.y ?? 0).toBeGreaterThanOrEqual((main?.y ?? 0) + (main?.height ?? 0));
+    const overflow = await page.locator('.order-pricing .data-table__container').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('order detail: only actions that apply (#4286)', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, storageState: { cookies: [], origins: [] } });
 
