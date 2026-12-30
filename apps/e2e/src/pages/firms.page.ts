@@ -21,6 +21,7 @@ const LOGIN_DATA: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Erli: { apiKey: 'k' },
   Amazon: { sellerId: 'A2X9KLM30PQRST', clientId: 'amzn1.app', clientSecret: 's', refreshToken: 'Atzr-1' },
   InPost: { apiToken: 'ip', organizationId: '48211', ...SENDER, senderStreet: 'Polna', senderBuildingNumber: '4', senderPostCode: '05-800' },
+  'InPost Buy': { clientId: 'vh', clientSecret: 's', organizationId: '0cd818aa-bd74-4094-bc91-14c520cfed62' },
   DPD: { login: 'sklep', password: 'p', payerFid: '1495', ...SENDER, senderCompany: 'Mój Sklep', senderAddress: 'Polna 4', senderPostalCode: '05-800' },
   DHL: { username: 'API', password: 'p', accountNumber: '6000123', ...SENDER, senderCompany: 'Mój Sklep', senderStreet: 'Polna', senderHouseNumber: '4', senderPostalCode: '05-800' },
   Furgonetka: {},
@@ -122,8 +123,9 @@ export class FirmsPageObject {
     await expect(this.guide.getByRole('checkbox').first()).toBeVisible();
   }
 
+  /** "InPost Buy" is another platform than "InPost". */
   tile(name: string): Locator {
-    return this.guide.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first();
+    return this.guide.getByRole('checkbox', { name: new RegExp(`^${name}(?! Buy)`) }).first();
   }
 
   async pick(name: string, count = 1): Promise<void> {

@@ -36,7 +36,7 @@ const CAUSES: ReadonlyArray<[string, ConnectionTestResult, RegExp]> = [
   ['no answer', failed({ outcome: 'timeout' }), /did not answer/],
   ['an unreachable service', failed({ outcome: 'unreachable' }), /did not answer/],
   ['another refusal', failed({ outcome: 'unexpected-status', status: 400 }), /HTTP 400/],
-  ['an unreadable answer', failed({ outcome: 'failed' }), /does not understand/],
+  ['a refusal without a status', failed({ outcome: 'unexpected-status' }), /does not understand/],
 ];
 
 describe('describeVonHalskyTestFailure', () => {
@@ -59,5 +59,6 @@ describe('describeVonHalskyTestFailure', () => {
 
   it('should leave an outcome that InPost cannot cause to the host', () => {
     expect(describeVonHalskyTestFailure(failed({ outcome: 'unsupported' }))).toBeNull();
+    expect(describeVonHalskyTestFailure(failed({ outcome: 'failed' }))).toBeNull();
   });
 });
