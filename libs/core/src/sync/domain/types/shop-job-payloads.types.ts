@@ -123,6 +123,13 @@ export interface ShopProductStatusSyncPayloadV1 {
   cursorKey?: string;
 }
 
+/** Payload for `shop.product.link` (#4729): one piece of the check of the job's connection. */
+export interface ShopProductLinkPayloadV1 {
+  schemaVersion: 1;
+  /** The check the job works on. It does nothing once another check replaced this one. */
+  checkId: string;
+}
+
 /** Payload for `shop.catalogue.stream` (#4710): one pass for the job's own connection. */
 export interface ShopCatalogueStreamPayloadV1 {
   schemaVersion: 1;

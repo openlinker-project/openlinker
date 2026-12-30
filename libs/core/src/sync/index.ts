@@ -172,6 +172,7 @@ export {
   ShopProductPublishPayload,
   ShopProductStatusSyncPayloadV1,
   ShopCatalogueStreamPayloadV1,
+  ShopProductLinkPayloadV1,
 } from './domain/types/shop-job-payloads.types';
 export type { DestinationTaxonomySyncPayloadV1 } from './domain/types/taxonomy-job-payloads.types';
 export type {
