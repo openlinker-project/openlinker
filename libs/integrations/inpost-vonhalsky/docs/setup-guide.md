@@ -151,8 +151,7 @@ An InPost refund does not cancel the order in OpenLinker by itself.
 
 - OpenLinker writes the gross price in PLN. Other currencies are refused.
 - The tax rate, the stock and the unit do not change.
-- OpenLinker does not change titles, descriptions or tax rates of InPost offers yet. Change them in the
-  InPost Merchant Portal.
+- The tax rate comes from the product in your catalog. OpenLinker sends it when it creates the offer.
 
 ## Offer status
 

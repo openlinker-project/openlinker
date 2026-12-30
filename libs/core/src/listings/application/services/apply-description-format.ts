@@ -33,6 +33,8 @@
  * @module libs/core/src/listings/application/services
  * @see {@link DescriptionFormat} for the contract this enforces
  */
+import { htmlToText, sanitizeStoredHtml } from '@openlinker/shared/html';
+
 import {
   DESCRIPTION_BLOCK_TAGS,
   type DescriptionFormat,
@@ -274,8 +276,22 @@ function capHtmlBytes(html: string, maxBytes: number, format: DescriptionFormat)
   return collapseEmpty(out + closersFor(stack), format);
 }
 
-function stripTags(html: string): string {
-  return html.replace(TAG_PATTERN, '').replace(/\s+/g, ' ').trim();
+/**
+ * The text of a description, for a destination that takes no markup. Paragraphs,
+ * line breaks and table rows stay on their own lines, and entities become
+ * characters. A link keeps its label only: its address points at the shop.
+ *
+ * Line breaks in HTML source mean nothing, but text without markup keeps them.
+ */
+function toPlainText(html: string): string {
+  const clean = sanitizeStoredHtml(html);
+  const source = /<[a-z]/i.test(clean) ? clean.replace(/\s+/g, ' ') : clean;
+  return htmlToText(
+    source
+      .replace(/<\/?a\b[^>]*>/gi, '')
+      .replace(/<\/t[dh]>/gi, ' ')
+      .replace(/<\/tr>/gi, '<br>'),
+  ).replace(/\n[ \t]+/g, '\n');
 }
 
 /**
@@ -288,7 +304,7 @@ function stripTags(html: string): string {
 export function applyDescriptionFormat(html: string, format: DescriptionFormat): string {
   if (html.trim() === '') return '';
   if (format.shape === 'plain-text') {
-    const text = stripTags(html.replace(MARKUP_NOISE_PATTERN, ''));
+    const text = toPlainText(html);
     return format.maxBytes != null ? capTextBytes(text, format.maxBytes) : text;
   }
 

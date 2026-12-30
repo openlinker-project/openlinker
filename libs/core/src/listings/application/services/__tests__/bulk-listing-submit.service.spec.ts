@@ -1630,6 +1630,32 @@ describe('BulkListingSubmitService', () => {
       ]);
     });
 
+    it.each([
+      ['explicit-group' as const, ['v-a', 'v-b']],
+      ['catalog-implicit' as const, ['v-a']],
+      [undefined, ['v-a']],
+    ])('decides on barcode-less siblings of a catalog reader that declares %s', async (model, listed) => {
+      integrations.getAdapter.mockResolvedValue(adapterResolutionWith(model));
+      products.getVariant.mockResolvedValue(variant({ id: 'v-a', productId: 'P', ean: '111' }));
+      products.getVariantsByProductId.mockResolvedValue([
+        variant({ id: 'v-a', productId: 'P', ean: '111' }),
+        variant({ id: 'v-b', productId: 'P' }),
+      ]);
+      inventoryQuery.getAvailabilityByVariantIds.mockResolvedValue([
+        { productVariantId: 'v-a', totalAvailable: 1, locationCount: 1, positionCount: 1, availableToPromise: 1 },
+        { productVariantId: 'v-b', totalAvailable: 1, locationCount: 1, positionCount: 1, availableToPromise: 1 },
+      ]);
+
+      await service.submit({
+        connectionId,
+        initiatedBy,
+        productIds: ['v-a'],
+        sharedConfig: { stock: 7, publishImmediately: false },
+      });
+
+      expect(enqueueService.enqueueCreation.mock.calls.map((c) => c[0].internalVariantId)).toEqual(listed);
+    });
+
     it('skips a variant that already has an active offer mapping on the connection and reports the skipped count (#1933)', async () => {
       products.getVariant.mockResolvedValue(variant({ id: 'v-a', productId: 'P', ean: '111' }));
       products.getVariantsByProductId.mockResolvedValue([

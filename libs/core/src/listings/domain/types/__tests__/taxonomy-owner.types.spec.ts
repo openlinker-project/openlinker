@@ -13,6 +13,12 @@ describe('isTaxonomyOwner', () => {
     expect(isTaxonomyOwner('amazon:sandbox:A1PA6795UKMFR9')).toBe(true);
   });
 
+  it('should accept the InPost Von Halsky trees of production and Stage', () => {
+    expect(isTaxonomyOwner('inpost-vonhalsky')).toBe(true);
+    expect(isTaxonomyOwner('inpost-vonhalsky:stage')).toBe(true);
+    expect(isTaxonomyOwner('inpost-vonhalsky:production')).toBe(false);
+  });
+
   it('should refuse an unqualified Amazon owner and anything unknown', () => {
     expect(isTaxonomyOwner('amazon')).toBe(false);
     expect(isTaxonomyOwner('amazon:de')).toBe(false);

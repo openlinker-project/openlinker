@@ -13,6 +13,7 @@ import {
 } from '@openlinker/core/listings';
 import type { HostServices } from '@openlinker/plugin-sdk';
 
+import { InMemoryListingAttemptRepository } from '../../../__tests__/in-memory-listing-attempt.repository';
 import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
 import {
   answer,
@@ -72,6 +73,7 @@ async function setup(
   const stockWrites = new InMemoryStockWriteRepository();
   const adapter = await createVonHalskyPlugin({
     stockWrites: () => stockWrites,
+    listingAttempts: () => new InMemoryListingAttemptRepository(),
   }).createCapabilityAdapter<OfferManagerPort>(
     connectionFixture(),
     'OfferManager',
