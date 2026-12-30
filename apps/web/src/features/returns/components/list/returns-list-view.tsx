@@ -243,7 +243,10 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const filtered = search !== '' || space !== null || channel !== null;
 
   const chips: ActiveFilterChip[] = [];
-  const pickedSpace = spaces.find((s) => s.id === space)?.name;
+  const pickedSpace =
+    space === null
+      ? undefined
+      : (spaces.find((s) => s.id === space)?.name ?? copy.unknownSalesSpace);
   if (pickedSpace !== undefined) {
     chips.push({
       key: 'space',
@@ -376,7 +379,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           }
           filters={
             <ListFilters activeCount={chips.length} onClearAll={clearFilters}>
-              {spaces.length > 0 ? (
+              {spaces.length > 1 || space !== null ? (
                 <FilterSection
                   title={copy.salesSpaceLabel}
                   summary={pickedSpace ?? copy.allSalesSpaces}

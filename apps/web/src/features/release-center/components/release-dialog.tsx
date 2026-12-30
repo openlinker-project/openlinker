@@ -51,8 +51,9 @@ export function ReleaseDialog({
 }: ReleaseDialogProps): ReactElement {
   const messages = useMessages('release-center');
   const copy = messages.dialog;
-  // The catalog id is plain data, so the lookup is by string; a guide without copy shows its id.
-  const guideCopy = messages.showcases as unknown as Record<string, { title?: string } | undefined>;
+  const guideCopy = messages.showcases;
+  // A guide without copy is a catalog bug the invariants catch; its id is never shown.
+  const guides = guideIds.filter((id): id is keyof typeof guideCopy => id in guideCopy);
   const stepCopy = useStepCopy();
   const plural = usePlural();
   const [step, setStep] = useState<0 | 1>(0);
@@ -94,7 +95,7 @@ export function ReleaseDialog({
   }, [open]);
   const openRows = rows.filter((row) => !row.done);
   const hasSteps = openRows.length > 0;
-  const hasGuide = hasSteps || guideIds.length > 0;
+  const hasGuide = hasSteps || guides.length > 0;
   const total = hasGuide ? 2 : 1;
 
   return (
@@ -232,12 +233,12 @@ export function ReleaseDialog({
                 })}
               </ul>
               ) : null}
-              {guideIds.length > 0 ? (
+              {guides.length > 0 ? (
                 <div className="release-dialog__group">
                   {hasSteps ? <h4>{copy.newsTitle}</h4> : null}
                   <ul className="release-dialog__news">
-                    {guideIds.map((id) => (
-                      <li key={id}>{guideCopy[id]?.title ?? id}</li>
+                    {guides.map((id) => (
+                      <li key={id}>{guideCopy[id].title}</li>
                     ))}
                   </ul>
                 </div>
@@ -278,7 +279,7 @@ export function ReleaseDialog({
                   {copy.later}
                 </Button>
                 <Button ref={primaryRef} onClick={() => onStartGuide(openRows, false)}>
-                  {canWriteSteps || guideIds.length > 0 ? copy.startGuide : copy.showWhere}{' '}
+                  {canWriteSteps || guides.length > 0 ? copy.startGuide : copy.showWhere}{' '}
                   <ReleaseIcon name="arrow-right" size={14} />
                 </Button>
               </div>

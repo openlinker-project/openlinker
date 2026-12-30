@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shared/api/api-error';
@@ -114,6 +114,37 @@ describe('ConnectionsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     await userEvent.click(screen.getByRole('radio', { name: 'List' }));
     expect(screen.getByRole('button', { name: 'market' })).toBeInTheDocument();
+  });
+
+  it('should write the archive search to the address once, when the typing stops', async () => {
+    let writes = 0;
+    function Address(): ReactElement {
+      const { search } = useLocation();
+      useEffect(() => {
+        writes += 1;
+      }, [search]);
+      return <output data-testid="address">{search}</output>;
+    }
+    const list = vi.fn().mockResolvedValue([
+      { ...sampleConnection, id: 'a', name: 'Old shop', status: 'archived' },
+      { ...sampleConnection, id: 'b', name: 'Closed stall', status: 'archived' },
+    ]);
+    renderWithProviders(
+      <>
+        <ConnectionsPage />
+        <Address />
+      </>,
+      { route: '/connections?status=archived', apiClient: createMockApiClient({ connections: { list } }) }
+    );
+    const field = await screen.findByRole('searchbox');
+    writes = 0;
+    await userEvent.type(field, 'stall');
+    expect(field).toHaveValue('stall');
+    expect(screen.queryByText('Old shop')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('address')).toHaveTextContent('?status=archived&search=stall');
+    });
+    expect(writes).toBe(1);
   });
 
   it('should list archived connections for ?status=archived and let them be restored', async () => {

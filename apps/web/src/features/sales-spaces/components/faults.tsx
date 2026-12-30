@@ -5,7 +5,7 @@
  *
  * @module features/sales-spaces/components
  */
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { Button } from '@openlinker/ui';
 import { cx, PlatformMark } from './bits';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
@@ -29,9 +29,10 @@ export function Faults({
   own = false,
 }: FaultsProps): ReactElement {
   const { copy, fault } = useSalesSpaceCopy();
+  const headingId = useId();
   return (
-    <section className="f-block" aria-labelledby="sales-spaces-faults">
-      <h3 id="sales-spaces-faults" className={own ? 'c-sr' : 'f-heading'}>
+    <section className="f-block" aria-labelledby={headingId}>
+      <h3 id={headingId} className={own ? 'c-sr' : 'f-heading'}>
         {copy.faults.title}
       </h3>
       <ul className="c-bad">

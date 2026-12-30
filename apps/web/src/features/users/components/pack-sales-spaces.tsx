@@ -18,7 +18,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useSalesSpaceNames } from '../../sales-spaces';
@@ -41,13 +41,14 @@ export interface PackSalesSpacesProps {
 
 export function PackSalesSpaces({ packer, labelled = false }: PackSalesSpacesProps): ReactElement | null {
   const { packSalesSpaces: copy, columns } = useMessages('users');
+  const format = useFormat();
   const salesSpaces = useSalesSpaceNames();
   const write = useWriteAccess('users:write', useDemoMode());
   const [open, setOpen] = useState(false);
   if (salesSpaces.length < 2) return null;
   const ids = packer.packSalesSpaceIds ?? null;
   const names = salesSpaces.filter(({ id }) => ids?.includes(id)).map(({ name }) => name);
-  const value = ids === null ? copy.all : names.join(', ') || copy.none;
+  const value = ids === null ? copy.all : format.list(names) || copy.none;
   const label = labelled ? <span className="cell-meta">{columns.salesSpaces}:</span> : null;
   if (!write.visible) {
     return (

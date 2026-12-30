@@ -266,9 +266,12 @@ export function BenchQueueRow({
           name={first?.name ?? null}
         />
         {more > 0 ? (
-          <b title={plural(more, copy.row.more)} aria-label={plural(more, copy.row.more)}>
-            +{more}
-          </b>
+          <>
+            <b title={plural(more, copy.row.more)} aria-hidden="true">
+              +{more}
+            </b>
+            <span className="sr-only">{plural(more, copy.row.more)}</span>
+          </>
         ) : null}
         {assignee === null ? null : (
           <i

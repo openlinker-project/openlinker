@@ -1084,7 +1084,8 @@
       "transit": "W drodze"
     },
     "tabsLabel": "Zwroty według stanu",
-    "title": "Zwroty i reklamacje"
+    "title": "Zwroty i reklamacje",
+    "unknownSalesSpace": "Nieznana przestrzeń"
   },
   "rmaReport": {
     "back": "Zwroty i reklamacje",
