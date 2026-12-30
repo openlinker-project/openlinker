@@ -77,6 +77,7 @@ export const prestashopAdapterManifest: AdapterMetadata = {
     // Advertised-without-dispatch (#4624): merchandise returns via module 1.12.0.
     'ReturnSourceReader',
   ],
+  acceptsCatalogueStream: true,
   // The shop filters orders by date, so a start date is honourable (OrderFeedDateBootstrap, #4228).
   orderSyncStartModes: ['now', 'from', 'all'],
   // Orders can be read by placement date window, in either direction (OrderWindowReader, #4228).

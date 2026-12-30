@@ -305,6 +305,10 @@ describe('prestashop order sync start declarations (#4265)', () => {
   // Declared statically so the UI reads them without constructing an adapter:
   // the shop filters orders by date and by placement window.
   // check-order-source-start-declarations.mjs ties them to the adapter's methods.
+  it('should take part in the automatic publishing of the catalogue (#4730)', () => {
+    expect(prestashopAdapterManifest.acceptsCatalogueStream).toBe(true);
+  });
+
   it('should declare the start modes and window import exactly as the adapter supports them', () => {
     expect(prestashopAdapterManifest.orderSyncStartModes).toEqual(['now', 'from', 'all']);
     expect(prestashopAdapterManifest.orderWindowImport).toBe(true);

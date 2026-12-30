@@ -119,6 +119,25 @@ published one after another.
 - **A variant without attributes is published as a separate product**, with a warning, because a buyer could not choose it.
 - **One variant cannot be hidden.** When a variant is deleted in the catalogue, OpenLinker reports `not_possible`.
 
+### Automatic publishing of the catalogue
+
+With **Automatic publishing** turned on, the shop follows its main catalogue without an action by an operator (#4730,
+[ADR-094](../../../docs/architecture/adrs/094-catalogue-stream-to-shops.md)). It is off by default. Such a publish carries
+`keepShopState`:
+
+| Record | Stock | Visibility |
+| --- | --- | --- |
+| A product or a combination that this publish creates | Written | Written |
+| A new combination of a product that is in the shop | Written on the combination | The product keeps its own |
+| A record that is in the shop | Not written | Not written |
+
+- A record that an earlier attempt created without saving its link counts as created.
+- The returned status is the visibility that the shop has after the call.
+- An update writes the other fields as always. An update sends photos only when the product has none.
+- A publish from the wizard writes the stock and the visibility every time.
+
+When the stock of a record cannot be set, the publish succeeds with a warning that names the quantity.
+
 Plus the registered side services:
 
 - Connection tester — [`prestashop-connection-tester.adapter.ts`](./src/infrastructure/adapters/prestashop-connection-tester.adapter.ts)
