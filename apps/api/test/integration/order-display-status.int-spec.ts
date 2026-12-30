@@ -82,19 +82,18 @@ describe('Display status in SQL (#4664, integration)', () => {
   });
 
   /**
-   * The repositories read the real clock, so a case's instants are moved from
-   * the table's `now` to a moment `lead` ms ahead of the query. A bare date
-   * cannot be moved; those two cases are seeded relative to today.
+   * The repositories read the real clock, so a case's deadline keeps its distance
+   * to the table's `now`: an instant by its side of now, a bare date by whole days,
+   * whatever the hour the test runs at.
    */
-  function deadline(to: string, lead: number): string {
-    const isDate = to.length === 10;
-    const shift = Date.now() + lead - DISPLAY_STATUS_NOW.getTime();
-    if (!isDate) {
-      const offset = Date.parse(to) - DISPLAY_STATUS_NOW.getTime();
-      // One second either way in the table; a minute here, so a slow run cannot cross it.
-      return new Date(Date.now() + Math.sign(offset) * 60_000).toISOString();
+  function deadline(to: string): string {
+    if (to.length === 10) {
+      const days = Date.parse(to) - Date.parse(DISPLAY_STATUS_NOW.toISOString().slice(0, 10));
+      return new Date(Date.now() + days).toISOString().slice(0, 10);
     }
-    return new Date(Date.parse(to) + shift).toISOString().slice(0, 10);
+    // One second either way in the table; a minute here, so a slow run cannot cross it.
+    const offset = Date.parse(to) - DISPLAY_STATUS_NOW.getTime();
+    return new Date(Date.now() + Math.sign(offset) * 60_000).toISOString();
   }
 
   async function seed(fixture: DisplayStatusFixture, i: number): Promise<void> {
@@ -119,7 +118,7 @@ describe('Display status in SQL (#4664, integration)', () => {
       orderSnapshot: {
         items: [],
         ...(order.paymentStatus && { paymentStatus: order.paymentStatus }),
-        ...(order.deliverBy && { deliveryTime: { to: deadline(order.deliverBy, 0) } }),
+        ...(order.deliverBy && { deliveryTime: { to: deadline(order.deliverBy) } }),
       },
     });
     if (order.refunded !== undefined) {

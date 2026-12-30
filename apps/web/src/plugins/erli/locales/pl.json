@@ -90,6 +90,10 @@
       "badge": "Klucz API",
       "description": "Połącz konto sprzedawcy Erli za pomocą klucza Shop API."
     },
-    "shippingNoticeEffect": "Status „wysłane” i numer przesyłki"
+    "shippingNoticeEffect": "Status „wysłane” i numer przesyłki",
+    "tile": {
+      "offers": "Wystawiasz oferty w kategoriach z Allegro, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy zamówienia i zwroty."
+    }
   }
 }

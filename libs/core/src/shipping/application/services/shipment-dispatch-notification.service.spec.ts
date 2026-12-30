@@ -130,6 +130,8 @@ describe('ShipmentDispatchNotificationService', () => {
     };
     orderRecords = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       updateSyncStatus: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(makeRecord()),
@@ -153,6 +155,7 @@ describe('ShipmentDispatchNotificationService', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),

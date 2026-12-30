@@ -91,6 +91,7 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
       const resolution = await routing.resolve({
         sourceConnectionId: record.sourceConnectionId,
         sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+        deliveryKind: record.deliveryKind,
       });
       if (resolution.processorKind === 'omp_fulfilled') {
         return nothing(step, 'shipment-marketplace-ships', 'The marketplace ships this order itself, so no label was bought.');

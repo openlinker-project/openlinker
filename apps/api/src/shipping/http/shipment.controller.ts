@@ -93,12 +93,12 @@ import {
   type OrderSummary,
   type ShipTo,
 } from '@openlinker/core/orders';
-import { hasPermission } from '../../auth/has-permission';
 import { Logger } from '@openlinker/shared/logging';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { AnyRole } from '../../auth/decorators/any-role.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { BulkDispatchResultResponseDto } from './dto/bulk-dispatch-result-response.dto';
 import { BulkGenerateLabelsDto } from './dto/bulk-generate-labels.dto';
 import { DispatchResultResponseDto } from './dto/dispatch-result-response.dto';

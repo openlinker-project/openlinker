@@ -963,6 +963,14 @@ export type {
   SourceOrderSyncResult,
 } from './application/interfaces/source-order-fetch.service.interface';
 export { SourceOrderReferenceKindValues } from './application/interfaces/source-order-fetch.service.interface';
+export { DeliveryKindValues, readDeliveryKind, type DeliveryKind } from './domain/types/delivery-kind.types';
+export {
+  NO_ORDER_DESTINATION,
+  ORDER_DESTINATION_CONFIG_KEY,
+  chooseOrderShop,
+  isOrderShop,
+  type OrderShopChoice,
+} from './domain/types/order-shop-choice.types';
 export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';
@@ -1232,3 +1240,4 @@ export type {
   ObservedSourcePaymentMethod,
   PaymentMethodFillCandidate,
 } from './domain/types/observed-source-payment-method.types';
+export type { OrderActivity } from './domain/types/order-activity.types';

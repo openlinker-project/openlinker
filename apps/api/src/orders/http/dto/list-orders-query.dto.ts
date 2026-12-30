@@ -71,6 +71,11 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @IsUUID()
   sourceConnectionId?: string;
 
+  @ApiPropertyOptional({ description: 'Orders of every account of this firm (UUID)' })
+  @IsOptional()
+  @IsUUID()
+  firmId?: string;
+
   @ApiPropertyOptional({
     enum: OrderSyncStatusFilterValues,
     description: 'Filter by sync status (matches any destination with this status)',

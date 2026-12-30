@@ -68,6 +68,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 export interface OrderListFilterBarProps {
   filtersApi: UseOrderListFiltersResult;
+  /** Asked about only when there are several. */
+  firms: readonly { id: string; name: string }[];
   sources: readonly { id: string; name: string }[];
   tags: readonly OrderTag[];
   tagById: (id: string) => OrderTag | undefined;
@@ -88,6 +90,7 @@ export interface OrderListFilterBarProps {
 
 export function OrderListFilterBar({
   filtersApi,
+  firms,
   sources,
   tags,
   tagById,
@@ -113,12 +116,13 @@ export function OrderListFilterBar({
 
   const chipCtx: OrderFilterChipContext = useMemo(
     () => ({
+      firmName: (id) => firms.find((f) => f.id === id)?.name,
       connectionName: (id) => sources.find((s) => s.id === id)?.name,
       tagById,
       formatDay,
       copy: orders,
     }),
-    [sources, tagById, formatDay, orders],
+    [firms, sources, tagById, formatDay, orders],
   );
   // Every applied value is a pill, so an old link never narrows the list in silence.
   const chipSpecs = useMemo(
@@ -189,6 +193,24 @@ export function OrderListFilterBar({
   // ── The "More" panel's controls (the old panel's, unchanged) ──
   const sourceBody = (
     <>
+      {firms.length > 1 && (
+        <FilterField label={COPY.fields.firm}>
+          <SearchableSelect
+            aria-label={COPY.fields.firm}
+            value={state.firmId ?? ''}
+            onChange={(e) => {
+              filtersApi.setFilter('firmId', e.target.value);
+            }}
+          >
+            <option value="">{COPY.allFirms}</option>
+            {firms.map((firm) => (
+              <option key={firm.id} value={firm.id}>
+                {firm.name}
+              </option>
+            ))}
+          </SearchableSelect>
+        </FilterField>
+      )}
       <FilterField label={COPY.fields.source}>
         <SearchableSelect
           aria-label={COPY.fields.source}

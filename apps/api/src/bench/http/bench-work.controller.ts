@@ -39,7 +39,6 @@
  */
 import { Controller, Get, Inject, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { hasPermission } from '../../auth/has-permission';
 
 import {
   BENCH_WORK_SERVICE_TOKEN,
@@ -61,6 +60,7 @@ import {
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { benchPackerUnidentified } from './bench-errors';
 
 @ApiBearerAuth()

@@ -306,6 +306,13 @@ export interface AdapterMetadata {
   publicConfigKeys?: string[];
 
   /**
+   * Parcels of this account's orders can be labelled from OpenLinker, so the
+   * operator chooses a carrier for it (ADR-093). Absent: its parcels are sent
+   * from the platform's own panel, and the connections page says so.
+   */
+  carrierChoice?: boolean;
+
+  /**
    * Overrides `ConnectionService.create`'s inferred default for
    * `enabledCapabilities` when the caller omits the field entirely (#3350).
    *

@@ -624,6 +624,22 @@
     "offlineDestinations": "Wyłączone sklepy docelowe",
     "partialSyncHint": "Nie dotarto do części wybranych kanałów docelowych",
     "reasons": {
+      "account-without-shop": {
+        "hint": "To konto pracuje bez sklepu, więc zamówienie nigdzie nie jest kopiowane.",
+        "label": "Bez sklepu"
+      },
+      "chosen-shop-other-firm": {
+        "hint": "Sklep wybrany dla tego konta należy do innej firmy. Wybierz dla konta sklep jego firmy w Połączeniach.",
+        "label": "Sklep innej firmy"
+      },
+      "chosen-shop-unavailable": {
+        "hint": "Sklep wybrany dla tego konta jest wyłączony albo wymaga naprawy. Zamówienie trafi do niego samo, gdy znów zadziała.",
+        "label": "Sklep nie działa"
+      },
+      "kept-in-source-shop": {
+        "hint": "Zamówienie złożono w tym sklepie, więc w nim zostaje.",
+        "label": "Zostaje w sklepie"
+      },
       "no-active-destination": {
         "hint": "Sklepy, do których synchronizujemy zamówienia, są wyłączone. Synchronizacja ruszy sama, gdy włączysz któryś z nich:",
         "label": "Brak synchronizacji ze sklepem"
@@ -647,6 +663,10 @@
       "routed-to-source-only": {
         "hint": "Kierowanie realizacji wskazało tylko kanał, z którego przyszło to zamówienie, więc nie było dokąd go wysłać. Sprawdź reguły kierowania dla tego połączenia.",
         "label": "Skierowane z powrotem do własnego kanału"
+      },
+      "source-without-firm": {
+        "hint": "Nie wiadomo, do której firmy należy to konto, więc zamówienie czeka. Przypisz konto do firmy w Połączeniach.",
+        "label": "Konto bez firmy"
       }
     }
   },
@@ -1095,6 +1115,7 @@
   },
   "listFilters": {
     "allFiltersTitle": "Wszystkie filtry",
+    "allFirms": "Wszystkie firmy",
     "allSources": "Wszystkie źródła",
     "anyHold": "Dowolny powód wstrzymania",
     "anyOrderStatus": "Dowolny status",
@@ -1212,6 +1233,7 @@
       "createdTo": "do {date}",
       "due": "Termin",
       "dueValue": "≤ 24 godz. lub po terminie",
+      "firm": "Firma",
       "fulfilment": "Realizacja",
       "health": "Status",
       "hidden": "Widoczność",
@@ -1236,6 +1258,7 @@
       "stopped": "Zatrzymane",
       "tag": "Tag",
       "taxRate": "Stawka VAT",
+      "unknownFirm": "Nieznana firma",
       "unknownSource": "Nieznane źródło",
       "unknownTag": "Nieznany tag",
       "waiting": "OpenLinker",
@@ -1250,6 +1273,7 @@
       "createdFromAria": "Utworzono od",
       "createdTo": "Do",
       "createdToAria": "Utworzono do",
+      "firm": "Firma",
       "hold": "Powód wstrzymania",
       "packing": "Pakowanie",
       "payment": "Płatność",

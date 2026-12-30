@@ -88,6 +88,8 @@ export interface OrderListFilterState {
   /** `?orderStatus=` - the status the row's badge shows (#4666). */
   orderStatus?: DisplayStatusKind;
   health?: OrderHealthValue;
+  /** `?firmId=` - orders of every account of one firm (#4667). */
+  firmId?: string;
   sourceConnectionId?: string;
   createdFrom?: string;
   createdTo?: string;
@@ -139,6 +141,7 @@ export interface OrderListFilterState {
 
 /** What a chip needs from outside this module to name a value. */
 export interface OrderFilterChipContext {
+  firmName: (firmId: string) => string | undefined;
   connectionName: (connectionId: string) => string | undefined;
   tagById: (tagId: string) => OrderTag | undefined;
   /** `YYYY-MM-DD` → a short human date in the active locale. */
@@ -211,6 +214,20 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     isActive: (s) => s.phase !== undefined,
     chip: (s, ctx) =>
       single('phase', ctx.copy.listFilters.chips.phase, s.phase ? ctx.copy.lifecyclePhase.labels[s.phase] : null),
+  },
+  firmId: {
+    param: 'firmId',
+    group: 'source',
+    analyticsName: 'firm',
+    isActive: (s) => Boolean(s.firmId),
+    chip: (s, ctx) =>
+      s.firmId
+        ? single(
+            'firmId',
+            ctx.copy.listFilters.chips.firm,
+            ctx.firmName(s.firmId) ?? ctx.copy.listFilters.chips.unknownFirm,
+          )
+        : null,
   },
   sourceConnectionId: {
     param: 'sourceConnectionId',
@@ -537,6 +554,7 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
   return {
     orderStatus: pick(DISPLAY_STATUS_KIND_VALUES, params.get('orderStatus')),
     health: pick(OrderHealthValues, params.get('health')),
+    firmId: params.get('firmId') || undefined,
     sourceConnectionId: params.get('sourceConnectionId') || undefined,
     createdFrom: params.get('createdFrom') || undefined,
     createdTo: params.get('createdTo') || undefined,
@@ -606,6 +624,7 @@ export function toOrderQueryFilters(
   return {
     orderStatus: state.orderStatus,
     health: state.health,
+    firmId: state.firmId,
     sourceConnectionId: state.sourceConnectionId,
     // Calendar days in the URL widen to start/end-of-day UTC instants only
     // here, so the `createdTo` bound is inclusive of that day.

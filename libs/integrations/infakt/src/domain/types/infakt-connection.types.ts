@@ -91,7 +91,8 @@ export interface InfaktConnectionConfig {
   defaultPaymentMethod?: InfaktPaymentMethod;
   /**
    * Bank account stamped on `'transfer'` invoices (`bank_account`/`bank_name`
-   * fields). Ignored when `defaultPaymentMethod` is `'cash'`. Absent even
+   * fields), also when the default is `'cash'` and the order itself was paid
+   * by bank transfer. Absent even
    * when `defaultPaymentMethod` is `'transfer'` means the operator picked
    * Transfer without a bank account on file — the adapter omits both fields
    * and Infakt is left to reject the invoice as documented in #1303.
