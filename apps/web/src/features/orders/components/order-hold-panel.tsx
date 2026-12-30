@@ -32,7 +32,8 @@ import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission'
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import type { OrderHold, ProvisioningResume } from '../api/orders.types';
-import { holdReasonLabel, isReleasedByOrderCancel } from '../lib/order-hold.types';
+import { holdPlacerLabel, holdReasonLabel, isReleasedByOrderCancel } from '../lib/order-hold.types';
+import { useLastHold } from '../hooks/use-last-hold';
 import { PlaceOrderHoldDialog } from './place-order-hold-dialog';
 import { ReleaseOrderHoldDialog } from './release-order-hold-dialog';
 
@@ -50,7 +51,7 @@ const actorPart = (text: string): ReactNode => <span className="mono-text">{text
 
 /** "since 2 hours ago", or "since 2 hours ago by svc" when the placer is recorded. */
 function renderActiveSince(hold: OrderHold, copy: PanelCopy): ReactNode {
-  const actor = hold.placedByService ?? hold.placedByUserId;
+  const actor = holdPlacerLabel(hold);
   const time = (): ReactNode => <TimeDisplay iso={hold.placedAt} format="relative" />;
   return actor
     ? renderRich(copy.activeSinceBy, { time, actor: actorPart }, { actor })
@@ -59,7 +60,7 @@ function renderActiveSince(hold: OrderHold, copy: PanelCopy): ReactNode {
 
 /** "held 2 days ago", with the placer when recorded. */
 function renderHeld(hold: OrderHold, copy: PanelCopy): ReactNode {
-  const actor = hold.placedByService ?? hold.placedByUserId;
+  const actor = holdPlacerLabel(hold);
   const time = (): ReactNode => <TimeDisplay iso={hold.placedAt} format="relative" />;
   return actor
     ? renderRich(copy.historyHeldBy, { time, actor: actorPart }, { actor })
@@ -100,6 +101,7 @@ export function OrderHoldPanel({
 
   const [placeOpen, setPlaceOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const lastHold = useLastHold(activeHold);
   /**
    * Session-local, and deliberately so: `provisioningResume` is returned once by
    * the release response and persisted by nothing, so this notice is gone on
@@ -182,10 +184,10 @@ export function OrderHoldPanel({
         internalOrderId={internalOrderId}
         onOpenChange={setPlaceOpen}
       />
-      {activeHold ? (
+      {lastHold ? (
         <ReleaseOrderHoldDialog
           open={releaseOpen}
-          hold={activeHold}
+          hold={lastHold}
           onOpenChange={setReleaseOpen}
           onReleased={handleReleased}
         />

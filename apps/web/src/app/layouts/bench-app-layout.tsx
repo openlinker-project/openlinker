@@ -76,6 +76,7 @@ import { DashboardGlow } from '../dashboard-glow';
 import { isAppShellMounted, registerBenchShell } from '../shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from '../shell-motion';
 import { ShellTopbar } from '../app-shell';
+import { NewVersionBar } from '../new-version';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
 import { TourProvider, useTour } from '../../features/release-center';
 import { BenchTourPreviewNote } from '../../features/bench/components/bench-tour-preview';
@@ -88,6 +89,7 @@ import {
   BenchReachabilityProvider,
   BenchTopbarStatus,
   useBenchLeave,
+  useBenchOpenBox,
   useBenchParcelClosed,
   useBenchQueueDrawer,
   useBenchStationLayout,
@@ -124,6 +126,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const leave = useBenchLeave();
   const stationLayout = useBenchStationLayout();
   const parcelClosed = useBenchParcelClosed();
+  const openBox = useBenchOpenBox();
   const [, setQueueDrawerOpen] = useBenchQueueDrawer();
   const touring = useTour().stopPaths.includes(BENCH_PATH);
   // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
@@ -241,6 +244,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
               onLogout={handleLogout}
             />
           )}
+          {/* Never during a parcel: a refresh would close it. */}
+          <NewVersionBar held={openBox !== null} />
           <main className="shell-content shell-content--flush">{children}</main>
         </div>
       </div>

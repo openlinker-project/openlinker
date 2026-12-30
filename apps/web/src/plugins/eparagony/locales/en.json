@@ -340,6 +340,9 @@
     "setupCard": {
       "badge": "Fiscalization",
       "description": "Issue Polish fiscal e-receipts on your own printer, invoices, or both."
+    },
+    "tile": {
+      "docs": "Receipts from your fiscal printer. You can turn on invoices separately."
     }
   },
   "taxFallback": {

@@ -45,10 +45,6 @@ import {
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
-// Mirrors `apps/web/src/pages/connections/connections-list-page.tsx`'s own
-// `toStatusTone` — kept as a small duplicate rather than a shared export,
-// since this feature must not import from `pages/` (dependency direction:
-// app -> pages -> features -> shared).
 function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
   switch (status) {
     case 'active':

@@ -35,7 +35,8 @@ describe('destination routing reason guard', () => {
 
   it('should count every reason except the routing decision', () => {
     expect(DESTINATION_ROUTING_ATTENTION_REASONS).not.toContain('routed-to-no-destination');
-    expect(DESTINATION_ROUTING_ATTENTION_REASONS).toHaveLength(4);
+    expect(DESTINATION_ROUTING_ATTENTION_REASONS).not.toContain('kept-in-source-shop');
+    expect(DESTINATION_ROUTING_ATTENTION_REASONS).toHaveLength(7);
   });
 });
 

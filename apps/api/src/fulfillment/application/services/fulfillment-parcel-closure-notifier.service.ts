@@ -45,10 +45,22 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  buildAutoDispatchDedupeKey,
   buildFulfillmentParcelClosureIdempotencyKey,
   FULFILLMENT_PROGRESS_SERVICE_TOKEN,
+  FULFILLMENT_WORKLIST_SERVICE_TOKEN,
   type IFulfillmentProgressService,
+  type IFulfillmentWorklistService,
 } from '@openlinker/core/fulfillment';
+import {
+  isPresentButInvalidAutoDispatchTrigger,
+  readAutoDispatchConfig,
+} from '@openlinker/core/identifier-mapping';
+import {
+  INTEGRATIONS_SERVICE_TOKEN,
+  type IIntegrationsService,
+} from '@openlinker/core/integrations';
+import { JOB_ENQUEUE_TOKEN, type JobEnqueuePort } from '@openlinker/core/sync';
 import {
   FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
   type IFulfillmentWorkDispatchRouterService,
@@ -69,7 +81,13 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
     @Inject(FULFILLMENT_PROGRESS_SERVICE_TOKEN)
     private readonly progress: IFulfillmentProgressService,
     @Inject(FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN)
-    private readonly router: IFulfillmentWorkDispatchRouterService
+    private readonly router: IFulfillmentWorkDispatchRouterService,
+    @Inject(INTEGRATIONS_SERVICE_TOKEN)
+    private readonly integrations: IIntegrationsService,
+    @Inject(FULFILLMENT_WORKLIST_SERVICE_TOKEN)
+    private readonly worklist: IFulfillmentWorklistService,
+    @Inject(JOB_ENQUEUE_TOKEN)
+    private readonly jobEnqueue: JobEnqueuePort
   ) {}
 
   async notifyParcelClosed(input: NotifyFulfillmentParcelClosedInput): Promise<void> {
@@ -81,6 +99,14 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
         idempotencyKey: buildFulfillmentParcelClosureIdempotencyKey(input.workId, input.closedAt),
         occurredAt: input.closedAt,
       });
+
+      // #2729 (D1): the parcel closing is also the moment a connection that
+      // chose `on-parcel-closed` buys its label. Attempted for a `duplicate`
+      // too - the job's idempotency key makes a repeat a no-op, and it lets a
+      // replayed close heal an enqueue that failed the first time.
+      if (outcome.status === 'duplicate' || outcome.status === 'recorded') {
+        await this.maybeEnqueueAutoDispatch(input.workId);
+      }
 
       if (outcome.status === 'duplicate') {
         // An earlier close (bench + worklist can both legally close the same
@@ -121,6 +147,8 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
   }
 
   async relayRecordedClose(workId: string): Promise<void> {
+    // Never throws, so a label that cannot be queued does not silence the channel.
+    await this.maybeEnqueueAutoDispatch(workId);
     try {
       this.reportRoute(workId, await this.router.routeDispatch(workId));
     } catch (error) {
@@ -129,6 +157,50 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
           `the fulfillment.work.relaySweep reconcile pass will retry it: ` +
           `${error instanceof Error ? error.message : String(error)}`,
         error instanceof Error ? error.stack : undefined
+      );
+    }
+  }
+
+  /**
+   * Enqueue `fulfillment.work.autoDispatch` when the holder chose
+   * `on-parcel-closed` (#2729, D1).
+   *
+   * The close that calls this is SYSTEM-driven (the last verification, or a
+   * lowered quantity that leaves the box exactly full, #4657), so reacting to
+   * it adds no bench route and no close verb - the ADR-071 amendment records
+   * why that is not a bench "close" operation.
+   *
+   * BEST-EFFORT, like everything in this notifier: the close has committed, and
+   * a failed enqueue costs the operator one manual label at the bench. The key
+   * is the one every producer uses, so two of them can never both land a job
+   * for one work.
+   */
+  private async maybeEnqueueAutoDispatch(workId: string): Promise<void> {
+    try {
+      const work = await this.worklist.get(workId);
+      // The work's own holder, never a synthetic scope (#2609). A job needs one.
+      const connectionId = work.assignedConnectionId;
+      if (connectionId === null) return;
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      const autoDispatch = readAutoDispatchConfig(connection.config);
+      if (!autoDispatch.enabled || autoDispatch.trigger !== 'on-parcel-closed') {
+        return;
+      }
+      if (isPresentButInvalidAutoDispatchTrigger(connection.config)) {
+        this.logger.warn(
+          `autoDispatch.trigger on connection ${connectionId} is not a recognised value`
+        );
+      }
+      await this.jobEnqueue.enqueueJob({
+        jobType: 'fulfillment.work.autoDispatch',
+        connectionId,
+        payload: { schemaVersion: 1, workId, orderId: work.orderId },
+        idempotencyKey: buildAutoDispatchDedupeKey(workId),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not enqueue fulfillment.work.autoDispatch for closed work ${workId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
       );
     }
   }
@@ -160,6 +232,12 @@ export class FulfillmentParcelClosureNotifierService implements IFulfillmentParc
       case 'unknown-work':
         this.logger.warn(
           `Dispatch relay named unknown work ${outcome.workId} immediately after it closed`
+        );
+        return;
+      case 'awaiting-label':
+        this.logger.log(
+          `Work ${workId} closed before its label was bought; the channel is told once the ` +
+            'label exists'
         );
         return;
       case 'via-shipment':

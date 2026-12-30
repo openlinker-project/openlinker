@@ -1,0 +1,113 @@
+{
+  "add": {
+    "accountFound": "Konto {account}, {channel}",
+    "accountFoundHidden": "Znaleziono konto, {channel}",
+    "added": "Wpis dodany. Działa od następnego zamówienia.",
+    "cancel": "Anuluj",
+    "cityLabel": "Miasto",
+    "countryLabel": "Kraj",
+    "description": "Sprawdzamy tylko nowe zamówienia. Te, które już są w OpenLinkerze, zostają bez zmian.",
+    "hashOnly": "Zapiszemy tylko skrót tej wartości. Później nie da się jej odczytać.",
+    "hints": {
+      "address": "Zamówień do punktów odbioru nie sprawdzamy po adresie.",
+      "buyer-account": "Konto bierzemy z zamówienia. Nie każdy kanał je podaje.",
+      "email": "Wielkość liter nie ma znaczenia. Zmienną część maskowanego adresu z kanału pomijamy.",
+      "phone": "Numery porównujemy bez prefiksu kraju.",
+      "tax-id": "Spacje, myślniki i prefiks kraju pomijamy."
+    },
+    "postcodeLabel": "Kod",
+    "reasonHint": "Zobaczy go osoba, która sprawdza zamówienie. Bez danych kupującego.",
+    "reasonLabel": "Powód (opcjonalnie)",
+    "streetLabel": "Ulica i numer",
+    "submit": "Dodaj wpis",
+    "submitting": "Dodawanie...",
+    "title": "Dodaj wpis",
+    "typeLabel": "Co blokujemy",
+    "validation": {
+      "addressRequired": "Podaj ulicę i numer",
+      "countryInvalid": "Dwie litery, na przykład PL",
+      "emailInvalid": "To nie wygląda na adres e-mail",
+      "phoneTooShort": "Numer jest za krótki",
+      "valueRequired": "Podaj wartość"
+    },
+    "valueLabels": {
+      "buyer-account": "Numer zamówienia tego kupującego",
+      "email": "Adres e-mail",
+      "phone": "Numer telefonu",
+      "tax-id": "NIP"
+    }
+  },
+  "card": {
+    "adminReleases": "Wstrzymanie może zdjąć administrator.",
+    "message": "Zamówienie jest wstrzymane. Nie trafi do sklepu ani do pakowania, a automatyczny dokument sprzedaży poczeka, dopóki wstrzymanie nie zostanie zdjęte.",
+    "openList": "Czarna lista",
+    "release": "Zdejmij wstrzymanie",
+    "title": "Kupujący jest na czarnej liście"
+  },
+  "hash": "skrót {hash}",
+  "noReason": "Nie podano powodu",
+  "page": {
+    "add": "Dodaj wpis",
+    "adminOnly": "Czarną listę prowadzi administrator.",
+    "back": "Ustawienia",
+    "caption": "Wpisy czarnej listy",
+    "columns": {
+      "actions": "Działania",
+      "added": "Dodano",
+      "reason": "Powód",
+      "type": "Typ",
+      "value": "Wartość"
+    },
+    "confirm": {
+      "cancel": "Zostaw",
+      "message": "Kolejne zamówienia nie będą przez niego wstrzymywane. Zamówienia już wstrzymane dalej czekają na Twoją decyzję.",
+      "submit": "Usuń wpis",
+      "title": "Usunąć ten wpis?"
+    },
+    "description": "Nowe zamówienie od kupującego z listy wstrzymujemy do sprawdzenia, zanim trafi dalej.",
+    "empty": {
+      "message": "Dodaj e-mail, telefon, adres, NIP albo konto kupującego, którego zamówienia chcesz sprawdzać ręcznie.",
+      "title": "Lista jest pusta"
+    },
+    "error": {
+      "retry": "Spróbuj ponownie",
+      "title": "Nie udało się wczytać czarnej listy"
+    },
+    "eyebrow": "Ustawienia",
+    "hashOnly": {
+      "message": "Wpisy pokazujemy jako skróty. Dopasowanie działa tak samo.",
+      "title": "Ta instalacja nie przechowuje danych kupujących"
+    },
+    "heldOrders": "Wstrzymane zamówienia:",
+    "hint": "Każdy wpis działa we wszystkich kanałach. Wyjątkiem jest konto kupującego: działa tylko w swoim kanale.",
+    "loading": {
+      "message": "Wczytujemy czarną listę.",
+      "title": "Wczytywanie"
+    },
+    "remove": "Usuń",
+    "removeAria": "Usuń wpis: {type} {value}",
+    "removed": "Wpis usunięty.",
+    "section": "Wpisy",
+    "short": "Czarna lista",
+    "title": "Czarna lista kupujących",
+    "unknownChannel": "Usunięty kanał"
+  },
+  "tile": {
+    "count": {
+      "few": "{n} wpisy",
+      "many": "{n} wpisów",
+      "one": "{n} wpis",
+      "other": "{n} wpisu"
+    },
+    "description": "Nowe zamówienie od kupującego z tej listy czeka na sprawdzenie.",
+    "open": "Otwórz",
+    "title": "Czarna lista kupujących"
+  },
+  "types": {
+    "address": "Adres dostawy",
+    "buyer-account": "Konto kupującego w kanale",
+    "email": "E-mail",
+    "phone": "Telefon",
+    "tax-id": "NIP"
+  }
+}

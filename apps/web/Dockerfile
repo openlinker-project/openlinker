@@ -28,7 +28,9 @@
 # VITE_OL_SEO_INDEXABLE=true (together with VITE_OG_SITE_URL) makes the build
 # indexable by search engines, with a canonical and demo title. Unset — the
 # default for every self-hosted instance — emits `noindex` (#3709).
-FROM node:22.23.4-alpine3.24 AS build
+# On the build machine's own platform: the output is static files, so a
+# multi-arch build (#1497) compiles once.
+FROM --platform=$BUILDPLATFORM node:22.24.0-alpine3.24 AS build
 
 # Pinned to match the repo's packageManager field (package.json).
 RUN npm install -g pnpm@10.33.4
@@ -78,6 +80,11 @@ ENV VITE_OL_SEO_INDEXABLE=$VITE_OL_SEO_INDEXABLE
 # Used only when the browser asks for no language the app ships (#3890).
 ARG VITE_DEFAULT_UI_LOCALE=en
 ENV VITE_DEFAULT_UI_LOCALE=$VITE_DEFAULT_UI_LOCALE
+# The commit this image is built from (#4466): open tabs compare it to notice a
+# release, and Settings shows it. There is no .git in the build context, so an
+# empty value falls back to the build time.
+ARG VITE_BUILD_ID=
+ENV VITE_BUILD_ID=$VITE_BUILD_ID
 
 RUN pnpm --filter @openlinker/web build
 
@@ -100,7 +107,22 @@ RUN if grep -q '<meta name="robots" content="index, follow"' apps/web/dist/index
 # privileged port 80 — see apps/web/nginx.conf, which listens on 8080 to match.
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# The base image's system libraries lag behind Alpine's security fixes.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
+# Read at container start, not at build (#1497): the address of the API as the
+# browser reaches it, and the panel language when the browser asks for none we
+# ship. Empty keeps the VITE_* value built in above. They must exist even when
+# empty, or envsubst would leave `${...}` in the nginx config.
+ENV OPENLINKER_API_BASE_URL= OPENLINKER_DEFAULT_UI_LOCALE=
+# Filled in from those two by the base image's entrypoint. The filter keeps it
+# from touching nginx's own `$uri`.
+ENV NGINX_ENVSUBST_FILTER=^OPENLINKER_
+COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
+# Refuses a value that would break that file. 15 = before the envsubst step (20).
+COPY --chmod=755 apps/web/check-openlinker-config.sh /docker-entrypoint.d/15-check-openlinker-config.sh
 # Outside conf.d/ on purpose: nginx auto-includes conf.d/*.conf at http level,
 # where a bare add_header would apply on its own; nginx.conf includes it by
 # path inside each block instead.

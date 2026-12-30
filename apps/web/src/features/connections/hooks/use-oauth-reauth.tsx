@@ -43,7 +43,10 @@ export interface OAuthReauthControls {
 /** Only the id and the platform are read, so a panel holding a slice of the connection can use it. */
 export type OAuthReauthTarget = Pick<Connection, 'id' | 'platformType'>;
 
-export function useOAuthReauth(connection: OAuthReauthTarget): OAuthReauthControls | null {
+export function useOAuthReauth(
+  connection: OAuthReauthTarget,
+  { returnTo }: { returnTo?: string } = {}
+): OAuthReauthControls | null {
   const platform = usePlatform(connection.platformType);
   const apiClient = useApiClient();
   const [dialogReason, setDialogReason] = useState<OAuthReauthDialogReason | null>(null);
@@ -58,7 +61,12 @@ export function useOAuthReauth(connection: OAuthReauthTarget): OAuthReauthContro
       return reauth.start(apiClient, { connectionId: connection.id, redirectUri, ...credentials });
     },
     onSuccess: ({ authorizationUrl, state }) => {
-      rememberOAuthReauth({ connectionId: connection.id, platformType: connection.platformType, state });
+      rememberOAuthReauth({
+        connectionId: connection.id,
+        platformType: connection.platformType,
+        state,
+        ...(returnTo === undefined ? {} : { returnTo }),
+      });
       redirectToProvider(authorizationUrl);
     },
     onError: (error) => {

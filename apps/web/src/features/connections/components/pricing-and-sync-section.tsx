@@ -1,59 +1,20 @@
 /**
- * PricingAndSyncSection (#3149, ADR-072)
+ * PricingAndSyncSection (#3149, redesigned in #3152, ADR-072)
  *
- * The destination connection's "Pricing & sync" settings: a default rule +
- * mode, plus any number of per-source overrides — mirrors
- * `docs/plans/mockups/price-changes-review-queue.html`'s `#page-connection`
- * (element ids below are cited from that mockup so behaviour can be checked
- * against it directly).
+ * How one channel prices what it gets from the shops behind it: ask or publish
+ * at once, the rule, and separate rules for a source that needs them. One form,
+ * one Save, one PATCH; nothing is applied on a click.
  *
- * **Deliberate deviation from the `StockAndPricingSection` (#2610) precedent
- * this issue asks to match "exactly"**: that component is a section INSIDE
- * `EditConnectionForm`'s single react-hook-form, writing into the
- * connection's raw JSON `config` via `syncXToJson()` whole-object-serialize
- * callbacks — the shape needed because `stockSafetyBuffer` / `pricingRule`
- * are read straight off `Connection.config`. #3146 instead shipped a
- * DEDICATED `GET`/`PATCH /connections/:id/pricing-sync` endpoint (episodes,
- * not raw config), so this section owns its own fetch + local dirty state
- * against that endpoint rather than participating in the mega-form. The
- * part of the precedent that *is* matched, per the issue's own wording, is
- * the UX contract: explicit Save/Discard, no instant-apply on any toggle —
- * every field writes to local state only, and a single PATCH on Save
- * persists the default rule and every per-source override together (one
- * call, per the issue's explicit AC).
+ * It lives on its own route, not in `EditConnectionForm`: two writers of
+ * `Connection.config.pricingRule` on one page dropped per-source overrides
+ * (#3166). The save bar appears with the first change and not before.
  *
- * **Own dedicated route, not inline in the mega-form (#3149/#3166 review).**
- * This used to be mounted inside `EditConnectionForm`, alongside the legacy
- * FLAT-shape `StockAndPricingSection` pricing-rule editor — both writing
- * `Connection.config.pricingRule`, in incompatible shapes. That produced a
- * contradiction on first paint, a destructive checkbox toggle (unticking the
- * old section's pricing checkbox wrote `pricingRule: null`, dropping every
- * per-source override on save), and a stale-merge hazard on the mega-form's
- * own submit. It now lives at its own route
- * (`connection-pricing-sync-page.tsx`), the `SalesDocumentStatusSection`
- * shape: one editable surface, linked to rather than duplicated —
- * `EditConnectionForm`'s own `StockAndPricingSection` mount now hides its
- * pricing-rule half for this population entirely (see
- * `pricingRuleManagedElsewhere`) and its `onSubmit` never writes
- * `config.pricingRule` at all.
+ * A source overrides its sync MODE and its RULE independently (#3729). The
+ * switch turns both on or off; an existing override of only one axis stays that
+ * way, and the other axis says it follows the rules above.
  *
- * **Write access (#3166 review, finding 3).** The PATCH is `@Roles('admin')`
- * — an operator's `connections:write` permission does not carry it (mirrors
- * `role.types.spec.ts`'s own assertion cited by `price-changes.controller.ts`).
- * `useWriteAccess('connections:write', demoMode)` therefore correctly answers
- * "may THIS session save here" for every role, not just demo mode. The GET is
- * viewer-allowed, so a non-writer still sees the real settings — every
- * interactive control is simply disabled rather than the whole section being
- * hidden, and Save/Discard carry the demo-mode `ReadOnlyLock` tooltip on top.
- *
- * **This component must stay OUT of `features/connections/index.ts`**
- * (#3166 round-3 review). It value-imports from `'../../price-changes'`,
- * while `price-changes-queue-table.tsx` value-imports `useConnectionsQuery`
- * from `'../../connections'` — putting this one on the connections barrel
- * closes a runtime cycle between the two feature barrels (#337/#359). It is
- * reached by a deep import from `pages/connections/`, which
- * `docs/frontend-architecture.md` still permits for the `pages/` tier; that
- * is deliberate here, not an oversight to tidy up.
+ * Imported by path, never from the feature barrel: it value-imports
+ * `features/price-changes`, which imports that barrel.
  *
  * @module apps/web/src/features/connections/components
  */
@@ -65,17 +26,16 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useId, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ConfirmDialog, ErrorState, Input, LoadingState, SegmentedControl, Select } from '@openlinker/ui';
-import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
+import { Button, ConfirmDialog, ErrorState, Input, LoadingState, SegmentedControl, Select, Switch } from '@openlinker/ui';
+import { UnitField } from '../../../shared/ui/price-screen';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import {
   useConnectionPricingSyncQuery,
   useUpdateConnectionPricingSyncMutation,
-  ruleSentenceFor,
   type ConnectionPricingSyncView,
   type PriceChangeRuleSummary,
   type PricingRule,
@@ -86,8 +46,10 @@ import {
   type PricingSyncSourceOverride,
   describeOverrideAxis,
 } from '../../price-changes';
+import type { SegmentedControlOption } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { applyPricingRule } from '../lib/stock-and-pricing-preview';
 
 export interface PricingAndSyncSectionProps {
   connectionId: string;
@@ -110,15 +72,6 @@ export interface PricingAndSyncSectionProps {
    * unrelated edit on that page persisted it. Intent now travels in the URL:
    * `?source=` looks, `?source=&override=1` creates. A caller that means the
    * second must say so.
-   *
-   * **It has no producer yet, and that is a known gap rather than an
-   * oversight** (#3167 approval, SUGGESTION). `&override=1` is emitted by
-   * nothing in the tree: the queue table's two links use the neutral form,
-   * the rollup's "Manage" is neutral by design, and the "Set a rule just for
-   * this source" permalink the split was drawn around does not exist in
-   * `edit-price-change-dialog.tsx` at all. So this half is reachable only by
-   * typing the URL. It errs safe — nothing pre-arms a write — but half the
-   * mechanism is unexercised in the product until that permalink is built.
    */
   initialCreateOverrideForSourceId?: string;
 }
@@ -251,7 +204,11 @@ function cloneDraftView(view: DraftView): DraftView {
  * entry, not a wrong one, and the field must not make a false claim about it
  * mid-keystroke.
  */
-const PERCENT_PATTERN = /^\d+(\.\d*)?$/;
+const PERCENT_PATTERN = /^\d+([.,]\d*)?$/;
+
+function parsePercent(text: string): number {
+  return Number(text.replace(',', '.'));
+}
 
 /**
  * Mirrors `pricingRuleFormSchema.superRefine` verbatim (#3166 review, finding
@@ -267,7 +224,7 @@ function validateRule(copy: PricingSyncCopy, rule: DraftPricingRule | null): str
   if (!PERCENT_PATTERN.test(rule.percent)) {
     return copy.errors.percentInvalid;
   }
-  if (rule.type === 'margin' && Number(rule.percent) >= 100) {
+  if (rule.type === 'margin' && parsePercent(rule.percent) >= 100) {
     return copy.errors.marginTooHigh;
   }
   return null;
@@ -278,12 +235,12 @@ function validateRule(copy: PricingSyncCopy, rule: DraftPricingRule | null): str
  * fix) — the wire `PricingRule` type widens both to optional (a
  * `passthrough` rule may omit them, #3148/#3146), but `toWireRule` never
  * produces an `undefined` here, so its return type is the concrete
- * `PriceChangeRuleSummary` rather than the wire type — `ruleSentenceFor`
+ * `PriceChangeRuleSummary` rather than the wire type - the example price
  * needs the former, and a required-fields object is assignable wherever
  * the wider `PricingRule` is expected (`toWireSetting`).
  */
 function toWireRule(rule: DraftPricingRule): PriceChangeRuleSummary {
-  const parsed = Number(rule.percent);
+  const parsed = parsePercent(rule.percent);
   return {
     type: rule.type,
     percent: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
@@ -293,12 +250,6 @@ function toWireRule(rule: DraftPricingRule): PriceChangeRuleSummary {
 
 function toWireSetting(setting: DraftPricingSyncSetting): PricingSyncSetting {
   return { mode: setting.mode, rule: setting.rule === null ? null : toWireRule(setting.rule) };
-}
-
-/** Presentational only — `ruleSentenceFor` takes the wire (numeric) shape. */
-function sentenceForDraftRule(copy: PricingSyncCopy, rule: DraftPricingRule | null): string {
-  if (rule === null) return copy.noRule;
-  return ruleSentenceFor(toWireRule(rule));
 }
 
 type RulePatch = Partial<{ type: PricingRuleType; percent: string; rounding: PriceRoundingMode }>;
@@ -311,6 +262,9 @@ function applyRulePatch(rule: DraftPricingRule | null, patch: RulePatch): DraftP
     rounding: patch.rounding ?? base.rounding,
   };
 }
+
+/** The shop price the example line is worked out on. */
+const EXAMPLE_PRICE = 100;
 
 /** Per-source override rows rendered before 'show more'. */
 const SOURCES_PAGE = 25;
@@ -340,7 +294,6 @@ export function PricingAndSyncSection({
   const [modeOverrides, setModeOverrides] = useState<Set<string>>(new Set());
   const [ruleOverrides, setRuleOverrides] = useState<Set<string>>(new Set());
   const [baseline, setBaseline] = useState<DraftBaseline | null>(null);
-  const [ruleFormOpen, setRuleFormOpen] = useState(false);
   const [dropOverrideConfirm, setDropOverrideConfirm] = useState<{
     dropped: DroppedOverride[];
   } | null>(null);
@@ -491,34 +444,12 @@ export function PricingAndSyncSection({
   const hasUnsavedChanges = isDirty || isCustomSourcesDirty;
 
   const defaultRuleError = validateRule(copy, draft.default.rule);
-  const activeSourceErrors = draft.sources
-    .filter((s) => ruleOverrides.has(s.sourceConnectionId))
-    .map((s) => validateRule(copy, s.effective.rule));
-  const firstSourceError = activeSourceErrors.find((e) => e !== null) ?? null;
-  const hasInvalidRule = defaultRuleError !== null || firstSourceError !== null;
-  /**
-   * The reason Save is disabled, stated where the disabled button is (#3166
-   * round-3 review). The error itself renders next to the offending field —
-   * but the default rule's field lives inside a COLLAPSIBLE form, so one
-   * click on "Edit default rule" used to leave Save inert with its reason
-   * off screen, which `docs/frontend-architecture.md § Async UX Conventions`
-   * calls out as not actionable. Forcing the form open was the other option
-   * and is not enough on its own: `hasInvalidRule` also covers the per-source
-   * rows, whose errors are nowhere near that form.
-   */
-  // COUPLED to `hasUnsavedChanges` (#3166 approval, SUGGESTION): this reason
-  // renders inside the unsaved bar, so it is only ever seen while the bar is.
-  // That is sound today because an invalid rule can only come from an edit,
-  // which by definition diverges the draft from its baseline — but it is a
-  // second mechanism the first one has to keep being true for. If a rule can
-  // ever be invalid WITHOUT a pending change (a server-side rule that stops
-  // validating, say), the reason needs its own home outside the bar.
-  const saveBlockedReason = defaultRuleError
-    ? interpolate(copy.blocked.defaultRule, { error: defaultRuleError })
-    : firstSourceError
-      ? interpolate(copy.blocked.sourceOverride, { error: firstSourceError })
-      : null;
-
+  const hasInvalidRule =
+    defaultRuleError !== null ||
+    draft.sources.some(
+      (s) =>
+        ruleOverrides.has(s.sourceConnectionId) && validateRule(copy, s.effective.rule) !== null
+    );
   function updateDefault(mode?: PriceSyncMode, rulePatch?: RulePatch): void {
     setDraft((prev) => {
       if (!prev) return prev;
@@ -633,8 +564,7 @@ export function PricingAndSyncSection({
       await updateMutation.mutateAsync({ default: toWireSetting(draft.default), sourceOverrides });
       showToast({
         tone: 'success',
-        title: copy.savedTitle,
-        description: copy.savedDescription,
+        description: copy.saved,
       });
     } catch (error) {
       showToast({
@@ -671,238 +601,123 @@ export function PricingAndSyncSection({
     setRuleOverrides(new Set(baseline.ruleOverrides));
   }
 
-  const totalPendingChanges = draft.sources.reduce((sum, s) => sum + s.openEpisodeCount, 0);
+  const currency = query.data?.currency ?? null;
 
   return (
-    <>
-      <div className="pricing-sync__section pricing-sync__section--first">
-        <div className="pricing-sync__section-head">
-          <div>
-            <h3 className="pricing-sync__section-title">{copy.defaultRule.title}</h3>
-            <p className="pricing-sync__section-desc">
-              {copy.defaultRule.description}
-            </p>
-          </div>
-        </div>
-
-        <SegmentedControl
+    <div className="prices prices--form">
+      {readOnly ? (
+        <p className="prices-ro" role="status" data-testid="pricing-read-only">
+          {write.demoReadOnly ? demoReadOnlyActionMessage() : copy.readOnly}
+        </p>
+      ) : null}
+      {notFoundSourceId ? (
+        <p className="prices-ro" id="conn-source-not-found" role="status">
+          {copy.sources.notFound}
+        </p>
+      ) : null}
+      <form
+        className="prices-card"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!readOnly && hasUnsavedChanges && !updateMutation.isPending) void handleSave();
+        }}
+      >
+        <ModeRow
           id="conn-mode-switch"
-          aria-label={copy.defaultRule.modeLabel}
+          label={copy.modeLabel}
           options={modeOptions}
           value={draft.default.mode}
           onChange={(mode) => updateDefault(mode)}
         />
-        <div className="pricing-sync__mode-hint" id="conn-mode-hint">
-          {copy.modeHints[draft.default.mode]}
-        </div>
+        <RuleRows
+          idPrefix="rule"
+          rule={draft.default.rule}
+          error={defaultRuleError}
+          disabled={readOnly}
+          currency={currency}
+          onChange={(patch) => updateDefault(undefined, patch)}
+        />
 
-        <div className="pricing-sync__rule-row">
-          <div className="pricing-sync__section-desc pricing-sync__section-desc--wide" id="conn-rule-note">
-            {sentenceForDraftRule(copy, draft.default.rule)}
-          </div>
-          <Button
-            tone="secondary"
-            className="button--xs"
-            type="button"
-            id="conn-edit-rule"
-            disabled={readOnly}
-            onClick={() => setRuleFormOpen((v) => !v)}
-          >
-            {copy.defaultRule.edit}
-          </Button>
-        </div>
-
-        {ruleFormOpen ? (
-          <div className="pricing-sync__rule-form" id="conn-rule-form">
-            <RuleFields
-              rule={draft.default.rule}
-              error={defaultRuleError}
-              disabled={readOnly}
-              onChange={(patch) => updateDefault(undefined, patch)}
-              idPrefix="rule"
-            />
-          </div>
-        ) : null}
-
-        {hasUnsavedChanges ? (
-          <div className="pricing-sync__unsaved-bar" id="conn-unsaved-bar">
-            <span
-              className={
-                saveBlockedReason
-                  ? 'pricing-sync__unsaved-bar-text pricing-sync__unsaved-bar-text--error'
-                  : 'pricing-sync__unsaved-bar-text'
-              }
-              role={saveBlockedReason ? 'alert' : undefined}
-            >
-              {saveBlockedReason ?? copy.unsaved}
-            </span>
-            <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <div className="pricing-sync__unsaved-bar-actions">
-                <Button
-                  tone="secondary"
-                  className="button--sm"
-                  type="button"
-                  id="conn-discard"
-                  onClick={handleDiscard}
-                >
-                  {copy.discard}
-                </Button>
-                <Button
-                  className="button--sm"
-                  type="button"
-                  id="conn-save"
-                  disabled={updateMutation.isPending || readOnly || hasInvalidRule}
-                  onClick={() => void handleSave()}
-                >
-                  {updateMutation.isPending ? copy.saving : copy.save}
-                </Button>
-              </div>
-            </ReadOnlyLock>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="pricing-sync__section">
-        <h3 className="pricing-sync__section-title">{copy.sources.title}</h3>
-        <p className="pricing-sync__section-desc pricing-sync__section-desc--spaced">
-          {copy.sources.description}
-        </p>
-        {notFoundSourceId ? (
-          <p className="pricing-sync__notice" id="conn-source-not-found" role="status">
-            {copy.sources.notFound}
-          </p>
-        ) : null}
-        <div className="pricing-sync__source-list" id="conn-source-list">
-          {draft.sources.slice(0, sourcesShown).map((source) => {
-            const id = source.sourceConnectionId;
-            const hasOwnMode = modeOverrides.has(id);
-            const hasOwnRule = ruleOverrides.has(id);
-            // Each axis falls back to the DEFAULT when unticked (#3166 review,
-            // finding 4, now per axis): `source.effective` is kept only so
-            // re-ticking restores it, and displaying it while unticked
-            // asserted a value Save is about to discard.
-            const displayedRule = hasOwnRule ? source.effective.rule : draft.default.rule;
-            const displayedMode = hasOwnMode ? source.effective.mode : draft.default.mode;
-            const sourceError = hasOwnRule ? validateRule(copy, source.effective.rule) : null;
-            const inherited = [
-              !hasOwnMode ? copy.sources.inheritedMode : null,
-              !hasOwnRule ? copy.sources.inheritedRule : null,
-            ].filter((part): part is string => part !== null);
-            return (
-              <div className="pricing-sync__source-row" key={id}>
-                <div className="pricing-sync__source-row-head">
-                  <span className="pricing-sync__source-row-name" id={`source-row-name-${id}`}>
-                    {source.sourceLabel}
-                  </span>
-                  <label className="pricing-sync__source-row-toggle">
-                    <input
-                      type="checkbox"
-                      id={`src-custom-mode-${id}`}
-                      data-testid="source-mode-toggle"
-                      checked={hasOwnMode}
-                      disabled={readOnly}
-                      onChange={(e) => toggleSourceOverride(id, 'mode', e.target.checked)}
-                    />
-                    {copy.sources.ownMode}
-                  </label>
-                  <label className="pricing-sync__source-row-toggle">
-                    <input
-                      type="checkbox"
-                      id={`src-custom-rule-${id}`}
-                      data-testid="source-rule-toggle"
-                      checked={hasOwnRule}
-                      disabled={readOnly}
-                      onChange={(e) => toggleSourceOverride(id, 'rule', e.target.checked)}
-                    />
-                    {copy.sources.ownRule}
-                  </label>
+        {draft.sources.slice(0, sourcesShown).map((source) => {
+          const id = source.sourceConnectionId;
+          const hasOwnMode = modeOverrides.has(id);
+          const hasOwnRule = ruleOverrides.has(id);
+          const isOwn = hasOwnMode || hasOwnRule;
+          const label = interpolate(copy.sources.own, { source: source.sourceLabel });
+          return (
+            <div key={id} data-testid="pricing-source" data-source-id={id}>
+              <div className="prices-row prices-row--sep">
+                <span id={`source-row-name-${id}`}>
+                  {label}
+                  <small>{isOwn ? copy.sources.ownOn : copy.sources.ownOff}</small>
+                </span>
+                <div className="prices-row__c prices-row__c--end">
+                  <Switch
+                    id={`src-custom-${id}`}
+                    data-testid="source-own-toggle"
+                    aria-label={label}
+                    checked={isOwn}
+                    disabled={readOnly}
+                    onCheckedChange={(on) => {
+                      toggleSourceOverride(id, 'mode', on);
+                      toggleSourceOverride(id, 'rule', on);
+                    }}
+                  />
                 </div>
-                <div className="pricing-sync__source-row-summary" id={`source-row-summary-${id}`}>
-                  {copy.modes[displayedMode]}
-                  {' · '}
-                  {sentenceForDraftRule(copy, displayedRule)}
-                  {inherited.length > 0
-                    ? ` ${interpolate(copy.sources.usingDefault, { parts: format.list(inherited) })}`
-                    : ''}
-                </div>
-                {hasOwnMode || hasOwnRule ? (
-                  <div className="pricing-sync__source-row-body" id={`source-row-body-${id}`}>
-                    {hasOwnMode ? (
-                      <SegmentedControl
-                        aria-label={interpolate(copy.sources.modeLabel, { source: source.sourceLabel })}
-                        options={modeOptions}
-                        value={source.effective.mode}
-                        onChange={(mode) => updateSource(id, mode)}
-                      />
-                    ) : null}
-                    {hasOwnRule ? (
-                      <RuleFields
-                        rule={source.effective.rule}
-                        error={sourceError}
-                        disabled={readOnly}
-                        onChange={(patch) => updateSource(id, undefined, patch)}
-                        idPrefix={`source-${id}`}
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
               </div>
-            );
-          })}
-          {draft.sources.length > sourcesShown ? (
-            <button
+              {isOwn ? (
+                <div className="prices-enter" id={`source-row-body-${id}`}>
+                  <ModeRow
+                    label={copy.modeLabel}
+                    options={modeOptions}
+                    // An axis that is not overridden shows the rules above, and says so.
+                    value={hasOwnMode ? source.effective.mode : draft.default.mode}
+                    hint={hasOwnMode ? undefined : copy.sources.inherited}
+                    onChange={(mode) => {
+                      if (!hasOwnMode) toggleSourceOverride(id, 'mode', true);
+                      updateSource(id, mode);
+                    }}
+                  />
+                  <RuleRows
+                    idPrefix={`source-${id}`}
+                    rule={hasOwnRule ? source.effective.rule : draft.default.rule}
+                    error={hasOwnRule ? validateRule(copy, source.effective.rule) : null}
+                    disabled={readOnly}
+                    currency={currency}
+                    inherits={!hasOwnRule}
+                    onInheritChange={(inherit) => toggleSourceOverride(id, 'rule', !inherit)}
+                    onChange={(patch) => updateSource(id, undefined, patch)}
+                  />
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {draft.sources.length > sourcesShown ? (
+          <div className="prices-row prices-row--sep">
+            <Button
               type="button"
-              className="button button--ghost button--sm"
+              tone="ghost"
+              className="button--sm"
               onClick={() => setSourcesShown((n) => n + SOURCES_PAGE)}
             >
-              {interpolate(copy.sources.showMore, { count: draft.sources.length - sourcesShown })}
-            </button>
-          ) : null}
-        </div>
-      </div>
+              {plural(draft.sources.length - sourcesShown, copy.sources.showMore)}
+            </Button>
+          </div>
+        ) : null}
 
-      <div className="pricing-sync__section">
-        <div className="pricing-sync__pending" id="conn-pending-row">
-          {totalPendingChanges > 0 ? (
-            <>
-              <span id="conn-pending-text">
-                {plural(totalPendingChanges, copy.pending.count, {
-                  n: format.number(totalPendingChanges),
-                })}
-              </span>{' '}
-              -{' '}
-              {/* `queueConn`, not `connectionId` — the queue table's own
-                  channel filter is namespaced separately from the "All
-                  listings" tab's `?connectionId` selector (#3164 review) so
-                  neither silently pre-filters the other; this link must
-                  target the queue's own param to actually pre-filter it. */}
-              <Link id="conn-pending-link" to={`/listings?view=queue&queueConn=${connectionId}`}>
-                {copy.pending.review}
-              </Link>
-            </>
-          ) : (
-            <span id="conn-pending-text">{copy.pending.none}</span>
-          )}
-        </div>
-      </div>
-
-      <div className="pricing-sync__section">
-        <h3 className="pricing-sync__section-title">{copy.activity.title}</h3>
-        <p className="pricing-sync__section-desc pricing-sync__section-desc--spaced">
-          {copy.activity.description}
-        </p>
-        {/*
-         * Gap, flagged rather than fabricated (issue's own stated
-         * assumption): no activity-log endpoint exists yet for #3145/#3146's
-         * price-change episodes (accept/ignore/edit history), so this
-         * renders a documented empty-but-present state instead of inventing
-         * client-only history. Wiring this to a real feed is a follow-up
-         * once such an endpoint exists.
-         */}
-        <div className="pricing-sync__activity-list" id="conn-activity">
-          <p className="pricing-sync__section-desc">{copy.activity.unavailable}</p>
-        </div>
-      </div>
+        {hasUnsavedChanges && !readOnly ? (
+          <div className="prices-foot" id="conn-unsaved-bar">
+            <Button type="button" tone="ghost" id="conn-discard" onClick={handleDiscard}>
+              {copy.discard}
+            </Button>
+            <Button type="submit" id="conn-save" disabled={updateMutation.isPending || hasInvalidRule}>
+              {updateMutation.isPending ? copy.saving : copy.save}
+            </Button>
+          </div>
+        ) : null}
+      </form>
 
       <ConfirmDialog
         open={dropOverrideConfirm !== null}
@@ -914,11 +729,11 @@ export function PricingAndSyncSection({
         confirmLabel={copy.drop.confirm}
         description={
           dropOverrideConfirm
-            ? plural(dropOverrideConfirm.dropped.length, copy.drop.description, {
+            ? interpolate(copy.drop.description, {
                 items: format.list(
                   dropOverrideConfirm.dropped.map((d) =>
-                    interpolate(copy.drop.item, { label: d.label, parts: format.list(d.parts) }),
-                  ),
+                    interpolate(copy.drop.item, { label: d.label, parts: format.list(d.parts) })
+                  )
                 ),
               })
             : ''
@@ -926,83 +741,164 @@ export function PricingAndSyncSection({
         isConfirming={updateMutation.isPending}
         onConfirm={() => void confirmDropAndSave()}
       />
-    </>
+    </div>
   );
 }
 
-function RuleFields({
+/** "3 zmiany cen czekają na decyzję", linking to the queue of this channel; nothing when none wait. */
+export function PendingPriceChangesLink({ connectionId }: { connectionId: string }): ReactElement | null {
+  const copy = useMessages('connections').pricingAndSyncSection;
+  const plural = usePlural();
+  const sources = useConnectionPricingSyncQuery(connectionId).data?.sources ?? [];
+  const waiting = sources.reduce((sum, source) => sum + source.openEpisodeCount, 0);
+  if (waiting === 0) return null;
+  return (
+    <Link
+      className="prices-link"
+      id="conn-pending-link"
+      to={`/listings/price-changes?queueConn=${connectionId}`}
+    >
+      {plural(waiting, copy.pending)}
+    </Link>
+  );
+}
+
+function ModeRow({
+  id,
+  label,
+  options,
+  value,
+  hint,
+  onChange,
+}: {
+  id?: string;
+  label: string;
+  options: readonly SegmentedControlOption<PriceSyncMode>[];
+  value: PriceSyncMode;
+  hint?: string;
+  onChange: (mode: PriceSyncMode) => void;
+}): ReactElement {
+  const labelId = useId();
+  return (
+    <div className="prices-row">
+      <span id={labelId}>{label}</span>
+      <div className="prices-row__c">
+        <SegmentedControl
+          id={id}
+          aria-labelledby={labelId}
+          options={options}
+          value={value}
+          onChange={onChange}
+        />
+        {hint ? <p className="prices-hint">{hint}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+const INHERIT = 'inherit';
+
+function RuleRows({
+  idPrefix,
   rule: ruleProp,
   error,
   disabled,
+  currency,
+  inherits = false,
+  onInheritChange,
   onChange,
-  idPrefix,
 }: {
+  idPrefix: string;
   rule: DraftPricingRule | null;
   error: string | null;
-  disabled?: boolean;
+  disabled: boolean;
+  currency: string | null;
+  /** Only a source can follow the rules above; the channel's own rows leave both out. */
+  inherits?: boolean;
+  onInheritChange?: (inherit: boolean) => void;
   onChange: (patch: RulePatch) => void;
-  idPrefix: string;
 }): ReactElement {
-  // A connection with no rule shows the neutral starting values; the draft
-  // stays `null` until the operator actually changes a field.
-  const copy = useMessages('connections').pricingAndSyncSection.ruleFields;
+  const copy = useMessages('connections').pricingAndSyncSection.rule;
+  const format = useFormat();
+  // A channel with no rule shows the neutral starting values; the draft stays
+  // `null` until the operator changes a field.
   const rule = ruleProp ?? EMPTY_DRAFT_RULE;
+  const price = (amount: number): string =>
+    currency
+      ? format.money(amount, currency)
+      : format.number(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <>
-      <div className="field">
-        <label className="field__label" htmlFor={`${idPrefix}-type`}>
-          {copy.type}
-        </label>
-        <Select
-          id={`${idPrefix}-type`}
-          value={rule.type}
-          disabled={disabled}
-          onChange={(e) => onChange({ type: e.target.value as PricingRuleType })}
-        >
-          <option value="passthrough">{copy.types.passthrough}</option>
-          <option value="markup">{copy.types.markup}</option>
-          <option value="margin">{copy.types.margin}</option>
-        </Select>
-      </div>
-      {rule.type !== 'passthrough' ? (
-        <div className="field">
-          <label className="field__label" htmlFor={`${idPrefix}-pct`}>
-            {copy.percent}
-          </label>
-          <div className="field__price-input">
-            <Input
-              id={`${idPrefix}-pct`}
-              inputMode="decimal"
-              value={rule.percent}
+      <div className="prices-row">
+        <label htmlFor={`${idPrefix}-type`}>{copy.type}</label>
+        <div className="prices-row__c">
+          <div className="prices-pair">
+            <Select
+              id={`${idPrefix}-type`}
+              value={inherits ? INHERIT : rule.type}
               disabled={disabled}
-              invalid={Boolean(error)}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? `${idPrefix}-pct-error` : undefined}
-              onChange={(e) => onChange({ percent: e.target.value })}
-            />
-            <span className="field__currency">%</span>
+              onChange={(event) => {
+                const next = event.target.value;
+                if (next === INHERIT) {
+                  onInheritChange?.(true);
+                  return;
+                }
+                if (inherits) onInheritChange?.(false);
+                onChange({ type: next as PricingRuleType });
+              }}
+            >
+              {onInheritChange ? <option value={INHERIT}>{copy.types.inherit}</option> : null}
+              <option value="passthrough">{copy.types.passthrough}</option>
+              <option value="markup">{copy.types.markup}</option>
+              <option value="margin">{copy.types.margin}</option>
+            </Select>
+            {inherits || rule.type === 'passthrough' ? null : (
+              <UnitField unit="%">
+                <Input
+                  id={`${idPrefix}-pct`}
+                  aria-label={copy.percent}
+                  inputMode="decimal"
+                  value={rule.percent}
+                  disabled={disabled}
+                  invalid={error !== null}
+                  aria-invalid={error !== null}
+                  aria-describedby={error ? `${idPrefix}-pct-error` : undefined}
+                  onChange={(event) => onChange({ percent: event.target.value })}
+                />
+              </UnitField>
+            )}
           </div>
           {error ? (
-            <p className="pricing-sync__field-error" id={`${idPrefix}-pct-error`}>
+            <p className="prices-hint prices-hint--bad" id={`${idPrefix}-pct-error`} role="alert">
               {error}
             </p>
           ) : null}
         </div>
-      ) : null}
-      <div className="field">
-        <label className="field__label" htmlFor={`${idPrefix}-rounding`}>
-          {copy.rounding}
-        </label>
-        <Select
-          id={`${idPrefix}-rounding`}
-          value={rule.rounding}
-          disabled={disabled}
-          onChange={(e) => onChange({ rounding: e.target.value as PriceRoundingMode })}
-        >
-          <option value="none">{copy.roundings.none}</option>
-          <option value="nearestWhole">{copy.roundings.nearestWhole}</option>
-          <option value="endingIn99">{copy.roundings.endingIn99}</option>
-        </Select>
+      </div>
+      {inherits ? null : (
+        <div className="prices-row">
+          <label htmlFor={`${idPrefix}-rounding`}>{copy.rounding}</label>
+          <div className="prices-row__c">
+            <Select
+              id={`${idPrefix}-rounding`}
+              value={rule.rounding}
+              disabled={disabled}
+              onChange={(event) => onChange({ rounding: event.target.value as PriceRoundingMode })}
+            >
+              <option value="none">{copy.roundings.none}</option>
+              <option value="nearestWhole">{copy.roundings.nearestWhole}</option>
+              <option value="endingIn99">{copy.roundings.endingIn99}</option>
+            </Select>
+          </div>
+        </div>
+      )}
+      <div className="prices-row prices-row--out">
+        <span>{interpolate(copy.example, { price: price(EXAMPLE_PRICE) })}</span>
+        <output className="prices-row__c" aria-live="polite" id={`${idPrefix}-example`}>
+          {error ? null : (
+            <strong>{price(applyPricingRule(EXAMPLE_PRICE, ruleProp && toWireRule(ruleProp)))}</strong>
+          )}
+        </output>
       </div>
     </>
   );

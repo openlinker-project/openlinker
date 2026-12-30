@@ -14,11 +14,13 @@
 /** Upper bound on Base's own text echoed into a message. */
 const MAX_DETAIL_LENGTH = 200;
 
-/** Codes seen live (2026-12-29). Base publishes no list of them. */
+/** Codes seen live (2026-12). Base publishes no list of them. */
 const BAD_TOKEN = 'ERROR_BAD_TOKEN';
+const ACCOUNT_BLOCKED = 'ERROR_USER_ACCOUNT_BLOCKED';
 const UNKNOWN_CATALOGUE = 'ERROR_STORAGE_ID';
 const DETERMINISTIC_CODES: ReadonlySet<string> = new Set([
   BAD_TOKEN,
+  ACCOUNT_BLOCKED,
   UNKNOWN_CATALOGUE,
   'ERROR_UNKNOWN_METHOD',
   'ERROR_EMPTY_PRODUCTS',
@@ -49,16 +51,23 @@ export class BaselinkerApiError extends Error {
     return this.errorCode === BAD_TOKEN;
   }
 
+  /** Base blocked the whole account. Only its owner can lift that, in the Base panel. */
+  isAccountBlocked(): boolean {
+    return this.errorCode === ACCOUNT_BLOCKED;
+  }
+
   /** The configured catalogue does not exist on this account. Never a product deletion. */
   isUnknownCatalogue(): boolean {
     return this.errorCode === UNKNOWN_CATALOGUE;
   }
 
+  /** Never true for a blocked account, whose code has the shape of a limit too. */
   isThrottled(): boolean {
     return (
-      this.statusCode === 429 ||
-      (this.errorCode !== undefined && THROTTLE_CODE.test(this.errorCode)) ||
-      (this.errorDetail !== undefined && THROTTLE_MESSAGE.test(this.errorDetail))
+      !this.isAccountBlocked() &&
+      (this.statusCode === 429 ||
+        (this.errorCode !== undefined && THROTTLE_CODE.test(this.errorCode)) ||
+        (this.errorDetail !== undefined && THROTTLE_MESSAGE.test(this.errorDetail)))
     );
   }
 
@@ -81,5 +90,8 @@ function buildMessage(
   const reason = [errorCode ?? `HTTP ${statusCode}`, errorDetail?.slice(0, MAX_DETAIL_LENGTH)]
     .filter((part) => part !== undefined && part.length > 0)
     .join(': ');
-  return `Base refused ${method} (${reason})`;
+  const refusal = `Base refused ${method} (${reason})`;
+  return errorCode === ACCOUNT_BLOCKED
+    ? `Base has blocked this account. Unblock it in the Base panel. ${refusal}`
+    : refusal;
 }

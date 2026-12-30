@@ -18,6 +18,8 @@ export const ConnectionTestOutcomeValues = [
   'ok',
   /** The platform refused the credentials (401/403). */
   'unauthorized',
+  /** The platform blocked the account the credentials belong to. New credentials do not help. */
+  'account-blocked',
   /** The platform could not be reached at all. */
   'unreachable',
   /** The platform did not answer in time. */

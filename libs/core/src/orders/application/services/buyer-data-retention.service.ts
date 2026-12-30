@@ -12,6 +12,8 @@
  * - **Never deletes an order row.** Erasing replaces the buyer's identity with a
  *   placeholder code and keeps items, totals and status; `whole-order` mode
  *   additionally hides the order. Issued invoices are never touched.
+ * - **Buyer blocklist entries keep only their hash** once older than the shortest
+ *   erase period in force: the value and the reason are cleared (#3597).
  * - **Protected orders are skipped** (open hold, open return, document being
  *   issued), and the trial run counts them apart so the operator sees them.
  * - **Re-ingestion cannot undo it**: the ingestion upsert reads
@@ -23,7 +25,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
+  BUYER_BLOCKLIST_SERVICE_TOKEN,
   CUSTOMER_PROJECTION_SERVICE_TOKEN,
+  type IBuyerBlocklistService,
   type ICustomerProjectionService,
 } from '@openlinker/core/customers';
 import {
@@ -82,7 +86,9 @@ export class BuyerDataRetentionService implements IBuyerDataRetentionService {
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
     @Inject(CUSTOMER_PROJECTION_SERVICE_TOKEN)
-    private readonly customers: ICustomerProjectionService
+    private readonly customers: ICustomerProjectionService,
+    @Inject(BUYER_BLOCKLIST_SERVICE_TOKEN)
+    private readonly blocklist: IBuyerBlocklistService
   ) {}
 
   async preview(input: BuyerDataRetentionPreviewInput): Promise<BuyerDataRetentionPreview> {
@@ -133,6 +139,7 @@ export class BuyerDataRetentionService implements IBuyerDataRetentionService {
     let erased = 0;
     let customersCleared = 0;
     let budgetExhausted = false;
+    let shortestEraseDays = 0;
 
     for (const entry of entries) {
       const rule = resolveEffectiveBuyerDataRule(
@@ -141,6 +148,9 @@ export class BuyerDataRetentionService implements IBuyerDataRetentionService {
       );
       if (!rule.enabled) {
         continue;
+      }
+      if (rule.eraseAfterDays > 0 && (shortestEraseDays === 0 || rule.eraseAfterDays < shortestEraseDays)) {
+        shortestEraseDays = rule.eraseAfterDays;
       }
       try {
         const outcome = await this.applyRule(entry.connectionId, rule, now);
@@ -156,7 +166,28 @@ export class BuyerDataRetentionService implements IBuyerDataRetentionService {
       }
     }
 
+    await this.clearBlocklistText(cutoff(now, shortestEraseDays));
+
     return { hidden, erased, customersCleared, budgetExhausted };
+  }
+
+  /**
+   * A blocklist entry belongs to no single connection (#3597), so its readable
+   * text follows the SHORTEST erase period in force. Its hash keeps matching.
+   */
+  private async clearBlocklistText(addedBefore: Date | null): Promise<void> {
+    if (addedBefore === null) return;
+    try {
+      const cleared = await this.blocklist.clearReadableBefore(addedBefore);
+      if (cleared > 0) {
+        this.logger.log(`Buyer data retention: cleared the text of ${String(cleared)} blocklist entries`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'Buyer data retention failed for the buyer blocklist',
+        error instanceof Error ? error.stack : String(error)
+      );
+    }
   }
 
   private async applyRule(

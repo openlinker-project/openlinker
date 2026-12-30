@@ -44,6 +44,12 @@ export interface StatusCardProps {
   variant?: 'panel' | 'compact';
   icon: ReactNode;
   title: ReactNode;
+  /** Panel only: a sentence under the title, kept out of the heading. */
+  description?: ReactNode;
+  /** Panel only: tints the icon tile. */
+  iconTone?: 'warn';
+  /** Panel only: the body runs edge to edge (a list of rows); each row brings its own padding. */
+  flush?: boolean;
   /** Panel: the toned badge. Compact: a connection chip. */
   aside?: ReactNode;
   children?: ReactNode;
@@ -55,17 +61,37 @@ export function StatusCard({
   variant = 'panel',
   icon,
   title,
+  description,
+  iconTone,
+  flush = false,
   aside,
   children,
   className = '',
   'data-testid': dataTestId,
 }: StatusCardProps): ReactElement {
-  const classes = ['status-card', `status-card--${variant}`, className].filter(Boolean).join(' ');
+  const classes = [
+    'status-card',
+    `status-card--${variant}`,
+    flush ? 'status-card--flush' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const heading = variant === 'panel' ? <h3>{title}</h3> : <b>{title}</b>;
   return (
     <article className={classes} data-testid={dataTestId}>
       <header className="status-card__head">
-        <span className="status-card__ico">{icon}</span>
-        {variant === 'panel' ? <h3>{title}</h3> : <b>{title}</b>}
+        <span className={iconTone ? `status-card__ico status-card__ico--${iconTone}` : 'status-card__ico'}>
+          {icon}
+        </span>
+        {description ? (
+          <div className="status-card__text">
+            {heading}
+            <p>{description}</p>
+          </div>
+        ) : (
+          heading
+        )}
         {aside}
       </header>
       {children}

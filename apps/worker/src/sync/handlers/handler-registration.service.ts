@@ -57,6 +57,7 @@ import { InventoryProvenanceBackfillHandler } from './inventory-provenance-backf
 import { ReservationExpiryHandler } from './reservation-expiry.handler';
 import { ReservationShortfallHandler } from './reservation-shortfall.handler';
 import { ReservationConsumeHandler } from './reservation-consume.handler';
+import { OrdersAwaitingShopResumeHandler } from './orders-awaiting-shop-resume.handler';
 import { OrdersHoldsReconcileHandler } from './orders-holds-reconcile.handler';
 import { PickupPointRefreshHandler } from './pickup-point-refresh.handler';
 import { ShopProductPublishHandler } from './shop-product-publish.handler';
@@ -98,6 +99,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly reservationShortfallHandler: ReservationShortfallHandler,
     private readonly reservationConsumeHandler: ReservationConsumeHandler,
     private readonly ordersHoldsReconcileHandler: OrdersHoldsReconcileHandler,
+    private readonly ordersAwaitingShopResumeHandler: OrdersAwaitingShopResumeHandler,
     private readonly marketplaceOrdersPollHandler: OrdersPollHandler,
     private readonly notificationsDrainHandler: NotificationsDrainHandler,
     private readonly marketplaceOrdersImportHandler: OrdersImportHandler,
@@ -542,6 +544,12 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'orders.holds.reconcile',
       this.ordersHoldsReconcileHandler,
+      'bulk'
+    );
+    // `bulk` (#4671): it only finds and enqueues; each order then runs in its own lane.
+    this.handlerRegistry.register(
+      'orders.awaitingShop.resume',
+      this.ordersAwaitingShopResumeHandler,
       'bulk'
     );
 

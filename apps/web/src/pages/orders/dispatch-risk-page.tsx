@@ -36,7 +36,8 @@ import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-s
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
-import { fulfillmentBadge, slaBadge } from '../../features/orders/lib/order-health';
+import { slaBadge } from '../../features/orders/lib/order-health';
+import { DisplayStatusBadge } from '../../features/shipments';
 import type { OrderRecord, SlaStateValue } from '../../features/orders/api/orders.types';
 
 const PAGE_SIZE = 25;
@@ -130,18 +131,10 @@ function buildColumns(copy: DispatchRiskCopy): DataTableColumn<OrderRecord>[] {
       id: 'fulfillmentState',
       header: copy.columns.fulfilment,
       hideBelow: 768,
-      cell: (order) => {
-        // No null guard: `fulfillmentBadge` is total by contract (#2678) — an
-        // absent state means `not-shipped` and an unrecognised one renders a
-        // neutral "Unknown (…)" badge. The guard that used to sit here was dead
-        // and read as coverage it never provided (the #2589 dead-fallback lesson).
-        const badge = fulfillmentBadge(order.fulfillmentState);
-        return (
-          <StatusBadge tone={badge.tone} compact>
-            {badge.label}
-          </StatusBadge>
-        );
-      },
+      // The list keeps an order that only has a label (#4664), so the parcel's own state would say "sent" here.
+      cell: (order) => (
+        <DisplayStatusBadge status={order.displayStatus} parcel={order.parcel} orderId={order.internalOrderId} />
+      ),
     },
     {
       id: 'items',

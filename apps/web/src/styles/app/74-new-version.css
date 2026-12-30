@@ -1,0 +1,54 @@
+/* "A new version is available" bar and the card for a page that cannot open (#4466). */
+
+/* Sticky parts of a page, and the bench's fixed-height station, start under the
+   bar as well: they all read --shell-topbar-height. */
+.shell-main { --shell-topbar-own-height: var(--shell-topbar-height); }
+.shell-main > .shell-content { --shell-topbar-height: calc(var(--shell-topbar-own-height) + var(--new-version-h, 0px)); }
+
+.new-version { position: sticky; top: var(--shell-topbar-height); z-index: 5; }
+/* The card below already offers the refresh. */
+.shell-main:has(.page-load-error) > .new-version { display: none; }
+
+.new-version__bar { display: flex; align-items: center; gap: var(--space-2); margin: 12px 32px 4px; padding: 8px 8px 8px 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); box-shadow: var(--shadow-sm); font-size: 0.875rem; animation: new-version-in 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes new-version-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .new-version__bar { animation: none; } }
+
+.new-version__icon { flex: none; width: 18px; height: 18px; color: var(--text-primary); }
+.new-version__text { min-width: 0; margin: 0 0 0 var(--space-1); line-height: 1.45; }
+.new-version__text strong { margin-right: var(--space-2); font-weight: 600; }
+.new-version__detail { color: var(--text-secondary); }
+.new-version__help { flex: none; }
+.new-version__refresh { margin-left: auto; }
+
+.new-version .new-version__close { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--radius-control); color: var(--text-secondary); font-size: 1.25rem; }
+/* 44px to hit, 32px to look at. */
+.new-version .new-version__close::after { content: ''; position: absolute; inset: -6px; }
+.new-version .new-version__close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.new-version .new-version__close:active { background: var(--border-subtle); color: var(--text-primary); }
+
+/* On the bench it is a full-width strip, like the idle warning. */
+.shell--bench .new-version__bar { margin: 0; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--border-subtle); }
+
+.refresh-keys { display: grid; gap: var(--space-2); margin: 0; padding: 0 8px; font-size: 0.8125rem; }
+.refresh-keys > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.refresh-keys dt { display: grid; line-height: 1.35; }
+.refresh-keys dt b { font-weight: 500; color: var(--text-primary); }
+.refresh-keys dt span { font-size: 0.75rem; color: var(--text-secondary); }
+.refresh-keys dd { display: flex; gap: 4px; margin: 0; color: var(--text-primary); }
+.refresh-keys kbd { padding: 2px 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-kbd); background: var(--bg-surface); font: 500 0.75rem/1.4 var(--font-mono); }
+
+/* The shell sets the width of a page's own box, so the limit sits on what is inside it. */
+.page-load-error { padding: 10vh 16px 0; }
+.page-load-error > * { max-width: 560px; margin-inline: auto; }
+.page-load-error__actions { display: inline-flex; align-items: center; gap: var(--space-2); }
+.page-load-error .page-load-error__build { margin-block: 12px 0; text-align: center; font-size: 0.75rem; color: var(--text-secondary); }
+
+@media (max-width: 1023px) { .new-version__bar { margin: 8px 16px 0; } }
+@media (max-width: 767px) {
+  .new-version__icon { display: none; }
+  .new-version__text { flex: 1; margin-left: 0; }
+  /* No room for the sentence: the help popover carries it. The save reminder stays. */
+  .new-version__detail:not([data-unsaved]) { display: none; }
+  .new-version__text strong { margin-right: 0; }
+  .new-version__help, .new-version .button, .new-version .new-version__close { min-width: 44px; min-height: 44px; }
+}

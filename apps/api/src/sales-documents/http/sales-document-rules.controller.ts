@@ -119,6 +119,7 @@ export class SalesDocumentRulesController {
     await this.capabilityGuard.assertConnectionSupportsKind(dto.connectionId, dto.documentKind);
     const conditions = dto.conditions.map((c) => SalesDocumentConditionDto.toDomain(c));
     await this.capabilityGuard.assertSourceConnectionsExist(conditions);
+    await this.capabilityGuard.assertSameFirm(conditions, dto.connectionId);
     try {
       const rule = await this.service.createRule({
         country: dto.country,
@@ -167,6 +168,12 @@ export class SalesDocumentRulesController {
       }
       const conditions = dto.conditions?.map((c) => SalesDocumentConditionDto.toDomain(c));
       if (conditions) await this.capabilityGuard.assertSourceConnectionsExist(conditions);
+      if (conditions || dto.connectionId !== undefined) {
+        await this.capabilityGuard.assertSameFirm(
+          conditions ?? existing.conditions,
+          dto.connectionId ?? existing.connectionId,
+        );
+      }
       const rule = await this.service.updateRule(id, {
         conditions,
         documentKind: dto.documentKind,

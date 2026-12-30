@@ -56,12 +56,14 @@ export const JOB_OUTCOME_REASON_VALUES = [
   'auto_dispatch_not_enabled',
   'auto_dispatch_no_weight',
   'auto_dispatch_no_dimensions',
+  'auto_dispatch_no_template',
   'auto_dispatch_no_address',
   'auto_dispatch_no_delivery_method',
   'auto_dispatch_work_not_eligible',
   'auto_dispatch_shipment_claimed_by_sibling_work',
   'auto_dispatch_carrier_refused',
   'auto_dispatch_preflight_failed',
+  'auto_dispatch_outcome_unknown',
   'notification_queue_not_configured',
 ] as const;
 export type JobOutcomeReason = (typeof JOB_OUTCOME_REASON_VALUES)[number];
@@ -146,6 +148,7 @@ export const JOB_TYPE_VALUES = [
   'inventory.reservations.consume', // Internal job — closes reservations once an order shipped (#2347).
   'inventory.reservations.shortfall', // Internal job — names orders a stock drop puts at risk (#2349).
   'orders.holds.reconcile', // Internal job — repairs the active-hold cache (#2340).
+  'orders.awaitingShop.resume', // Internal job - orders that waited for their account's shop or firm (#4671).
   'orders.taxRate.backfill', // Internal job — tax-rate backfill for older order lines (#2440).
   'orders.export', // Orders CSV/XLSX export run (#3534) — the export dialog links here.
   'analytics.currency.recalculate', // Internal job — Data Coverage currency restatement (#2468).

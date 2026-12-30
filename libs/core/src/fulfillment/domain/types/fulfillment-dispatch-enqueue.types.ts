@@ -135,3 +135,14 @@ export function deriveFulfillmentDispatchEnqueueIntents(
 export function findUndispatchableWorkIds(works: readonly RoutedWorkRef[]): readonly string[] {
   return works.filter((work) => work.assignedConnectionId === null).map((work) => work.workId);
 }
+
+/**
+ * The dedupe key of a work's automatic label job (`fulfillment.work.autoDispatch`).
+ *
+ * One key per work across every producer: the accept path, a close by the last
+ * scan and a close by a lowered quantity. Two producers that both fire for one
+ * box therefore land one job, never two paid labels.
+ */
+export function buildAutoDispatchDedupeKey(workId: string): string {
+  return `fulfillment:autoDispatch:${workId}`;
+}

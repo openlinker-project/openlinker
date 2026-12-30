@@ -79,6 +79,9 @@ export class BaselinkerConnectionTesterAdapter implements ConnectionTesterPort {
             'replaced by a newer one in the Base panel',
         };
       }
+      if (error.isAccountBlocked()) {
+        return { success: false, outcome: 'account-blocked', message: error.message };
+      }
       this.logger.warn(`Base connection test failed (connection: ${connectionId}): ${error.message}`);
       return { success: false, outcome: 'unexpected-status', status: error.statusCode, message: error.message };
     }

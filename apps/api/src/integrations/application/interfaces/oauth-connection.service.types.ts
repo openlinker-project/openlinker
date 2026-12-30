@@ -62,6 +62,9 @@ export interface GenerateAuthorizationUrlInput {
    * credentials only.
    */
   enabledCapabilities?: string[];
+  /** Whose the created connection is, and the plan item it completes (ADR-093). Ignored on re-auth. */
+  firmId?: string;
+  setupItemId?: string;
 }
 
 /**
@@ -87,6 +90,9 @@ export interface OAuthStateData {
   orderSyncStart?: OrderSyncStart;
   /** Capabilities chosen at connect time; see `GenerateAuthorizationUrlInput`. */
   enabledCapabilities?: string[];
+  /** Whose the created connection is, and the plan item it completes (ADR-093). Ignored on re-auth. */
+  firmId?: string;
+  setupItemId?: string;
 }
 
 /**
