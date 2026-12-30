@@ -22,6 +22,9 @@
 # VITE_OL_OMS_ROUTING_UI_ENABLED=true exposes the OMS routing configuration
 # screens (inventory locations, sourcing rules); unset keeps them hidden (#3634).
 #
+# VITE_OL_AI_UI_ENABLED=true exposes the AI assistant UI (AI sidebar group,
+# Suggest with AI, AI description toggles); unset keeps it hidden (#4549).
+#
 # VITE_OL_SEO_INDEXABLE=true (together with VITE_OG_SITE_URL) makes the build
 # indexable by search engines, with a canonical and demo title. Unset — the
 # default for every self-hosted instance — emits `noindex` (#3709).
@@ -68,11 +71,18 @@ ARG VITE_OG_SITE_URL=
 ENV VITE_OG_SITE_URL=$VITE_OG_SITE_URL
 ARG VITE_OL_OMS_ROUTING_UI_ENABLED=
 ENV VITE_OL_OMS_ROUTING_UI_ENABLED=$VITE_OL_OMS_ROUTING_UI_ENABLED
+ARG VITE_OL_AI_UI_ENABLED=
+ENV VITE_OL_AI_UI_ENABLED=$VITE_OL_AI_UI_ENABLED
 ARG VITE_OL_SEO_INDEXABLE=
 ENV VITE_OL_SEO_INDEXABLE=$VITE_OL_SEO_INDEXABLE
 # Used only when the browser asks for no language the app ships (#3890).
 ARG VITE_DEFAULT_UI_LOCALE=en
 ENV VITE_DEFAULT_UI_LOCALE=$VITE_DEFAULT_UI_LOCALE
+# The commit this image is built from (#4466): open tabs compare it to notice a
+# release, and Settings shows it. There is no .git in the build context, so an
+# empty value falls back to the build time.
+ARG VITE_BUILD_ID=
+ENV VITE_BUILD_ID=$VITE_BUILD_ID
 
 RUN pnpm --filter @openlinker/web build
 

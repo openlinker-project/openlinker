@@ -466,7 +466,7 @@
     },
     "summaryTitle": "Zestaw",
     "summaryUnknown": "nieznana",
-    "summaryUnknownChip": "Brak stanu: {name}",
+    "summaryUnknownChip": "Nieznany stan: {name}",
     "summaryUnknownWhy": "Nie liczymy tego jako 0. Zestaw nie ma liczby, dopóki nie poznamy stanu każdego składnika.",
     "summaryUnnamed": "Nazwę ustawisz w kroku 2",
     "summaryZeroWhy": "Zero, bo {name} jest wyprzedany lub ma za mały stan.",

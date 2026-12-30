@@ -141,6 +141,8 @@ describe('ShipmentController', () => {
     labelService = { fetchLabel: jest.fn() };
     orders = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       updateSyncStatus: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       // Default: order/customer unknown → customerId resolves to null.
@@ -166,6 +168,7 @@ describe('ShipmentController', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),

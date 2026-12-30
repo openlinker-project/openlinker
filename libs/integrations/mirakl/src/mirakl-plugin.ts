@@ -5,14 +5,14 @@
  * Seller API is the same on every Mirakl marketplace, so the plugin is built
  * from an operator profile (`createMiraklPlugin(empikOperatorProfile)`), and
  * each profile becomes its own adapter key, platform type and connection type
- * (ADR-093).
+ * (ADR-094).
  *
  * It registers what every capability depends on (config and credentials
  * validators, the connection tester, the retry and auth-failure classifiers)
  * and advertises `OrderSource` (#4275): the orders poll, which also accepts
  * new orders, and `OfferManager` (#4277): stock and price for offers listed
  * on the operator, offer linking and offer status. A Mirakl connection is a
- * sales channel only, never a catalogue or stock master (ADR-093). Each
+ * sales channel only, never a catalogue or stock master (ADR-094). Each
  * capability is added to `supportedCapabilities` together with the adapter that
  * delivers it, in lockstep with the dispatch table below.
  *

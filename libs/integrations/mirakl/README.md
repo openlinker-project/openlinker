@@ -3,7 +3,7 @@
 Mirakl Seller API plugin for OpenLinker. Every Mirakl marketplace runs the same
 Seller API, so this package holds the shared client and adapters, and each
 marketplace is an **operator profile** (`src/operators/`) that becomes its own
-connection type in OpenLinker. See ADR-093.
+connection type in OpenLinker. See ADR-094.
 
 | Operator | Profile | Adapter key | Platform type |
 |---|---|---|---|
@@ -267,7 +267,7 @@ Not checked live: staging has no orders to refund.
 
 ## Sales channel only
 
-A Mirakl connection never holds `ProductMaster` or `InventoryMaster` (ADR-093,
+A Mirakl connection never holds `ProductMaster` or `InventoryMaster` (ADR-094,
 decision 9). The seller's shop or ERP stays the catalogue and stock source. A
 seller with no such system sets `config.catalogueMode: 'none'`: orders keep the
 lines the operator sent and match no product.

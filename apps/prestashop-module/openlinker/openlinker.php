@@ -34,7 +34,7 @@
  * @see {@link HmacRequestVerifier} for inbound HMAC verification
  *
  * @author OpenLinker Team
- * @version 1.12.0
+ * @version 1.13.1
  */
 
 if (!defined('_PS_VERSION_')) {
@@ -78,6 +78,11 @@ class OpenLinker extends CarrierModule
     // to absorb under concurrent urgent requests.
     const FAST_PATH_BATCH_LIMIT = 5;
 
+    // First PrestaShop version that fires actionValidateOrderAfter. Every
+    // earlier version fires only actionValidateOrder. '8.0' rather than '8.0.0'
+    // so an 8.0.0 pre-release (8.0.0-beta.1) also counts as 8.0.
+    const VALIDATE_ORDER_AFTER_SINCE = '8.0';
+
     // Dynamic shipping carrier — display name shown in PS admin carrier list.
     const DYNAMIC_CARRIER_NAME = 'OpenLinker Dynamic';
     // Configuration key holding the live id_carrier of the OL Dynamic carrier.
@@ -117,11 +122,11 @@ class OpenLinker extends CarrierModule
     {
         $this->name = 'openlinker';
         $this->tab = 'administration';
-        $this->version = '1.12.0';
+        $this->version = '1.13.1';
         $this->author = 'OpenLinker Team';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = [
-            'min' => '8.0',
+            'min' => '1.7.6.0',
             'max' => _PS_VERSION_,
         ];
         $this->bootstrap = true;
@@ -146,6 +151,7 @@ class OpenLinker extends CarrierModule
         $hooks = [
             'actionProductSave',
             'actionProductDelete',
+            'actionValidateOrder',
             'actionValidateOrderAfter',
             'actionOrderHistoryAddAfter',
             'actionUpdateQuantity',
@@ -207,6 +213,7 @@ class OpenLinker extends CarrierModule
         $hooks = [
             'actionProductSave',
             'actionProductDelete',
+            'actionValidateOrder',
             'actionValidateOrderAfter',
             'actionOrderHistoryAddAfter',
             'actionUpdateQuantity',
@@ -1869,6 +1876,26 @@ class OpenLinker extends CarrierModule
     }
 
     /**
+     * Hook: Order validated, on PrestaShop before 8.0
+     *
+     * PrestaShop 8.0 and later fires this hook and actionValidateOrderAfter for
+     * the same order, so there only the later hook reports it. install()
+     * registers both hooks on every version, so a shop that upgrades from 1.7
+     * to 8 keeps reporting each order once without a reinstall.
+     *
+     * @param array $params Hook parameters
+     * @return void
+     */
+    public function hookActionValidateOrder(array $params)
+    {
+        if (version_compare(_PS_VERSION_, self::VALIDATE_ORDER_AFTER_SINCE, '>=')) {
+            return;
+        }
+
+        $this->hookActionValidateOrderAfter($params);
+    }
+
+    /**
      * Hook: Order validated/created
      *
      * Captures order creation events. Fires after order is persisted (actionValidateOrderAfter).
@@ -1884,15 +1911,8 @@ class OpenLinker extends CarrierModule
             return;
         }
 
-        // Extract order ID
-        $orderId = null;
-        if (isset($params['order']) && is_object($params['order'])) {
-            $orderId = (int)$params['order']->id;
-        } elseif (isset($params['id_order'])) {
-            $orderId = (int)$params['id_order'];
-        }
-
-        if (!$orderId) {
+        $orderIds = self::validatedOrderIds($params);
+        if (empty($orderIds)) {
             return;
         }
 
@@ -1915,21 +1935,28 @@ class OpenLinker extends CarrierModule
             }
 
             $repository = new OutboxRepository();
-            $repository->enqueueEvent([
-                'connectionId' => $connectionId,
-                'eventType' => 'order.created',
-                'objectType' => 'order',
-                'externalId' => (string)$orderId,
-                'occurredAt' => date('Y-m-d H:i:s'),
-                'payloadJson' => null, // Minimal payload for MVP
-            ]);
+            foreach ($orderIds as $orderId) {
+                $repository->enqueueEvent([
+                    'connectionId' => $connectionId,
+                    'eventType' => 'order.created',
+                    'objectType' => 'order',
+                    'externalId' => (string)$orderId,
+                    'occurredAt' => date('Y-m-d H:i:s'),
+                    'payloadJson' => null, // Minimal payload for MVP
+                ]);
+
+                // From PrestaShop 8.0 this hook runs after the first status row
+                // of the order. Two events would start two syncs of one new
+                // order.
+                $repository->discardQueuedEvent($connectionId, 'order.status_changed', 'order', (string)$orderId);
+            }
         } catch (Exception $e) {
             PrestaShopLogger::addLog(
                 'OpenLinker:Failed to enqueue order.created event: ' . $e->getMessage() . ' | Trace: ' . $e->getTraceAsString(),
                 3,
                 null,
                 'Order',
-                $orderId
+                $orderIds[0]
             );
         } catch (Throwable $e) {
             PrestaShopLogger::addLog(
@@ -1937,7 +1964,7 @@ class OpenLinker extends CarrierModule
                 3,
                 null,
                 'Order',
-                $orderId
+                $orderIds[0]
             );
         }
 
@@ -1947,14 +1974,32 @@ class OpenLinker extends CarrierModule
     }
 
     /**
-     * Hook: Order status changed
-     *
-     * Captures order status change events. Fires after order history is persisted.
-     * Non-blocking: only enqueues to outbox, no HTTP calls.
+     * Ids of the orders one checkout created. From PrestaShop 8.0 a cart split
+     * into several orders comes as the full list in `orders`, while `order` is
+     * only the last of them.
      *
      * @param array $params Hook parameters
-     * @return void
+     * @return int[]
      */
+    private static function validatedOrderIds(array $params)
+    {
+        $ids = [];
+        if (isset($params['orders']) && is_array($params['orders'])) {
+            foreach ($params['orders'] as $order) {
+                $ids[] = is_object($order) ? (int)$order->id : 0;
+            }
+        }
+        if (isset($params['order']) && is_object($params['order'])) {
+            $ids[] = (int)$params['order']->id;
+        } elseif (isset($params['id_order'])) {
+            $ids[] = (int)$params['id_order'];
+        }
+
+        return array_values(array_unique(array_filter($ids, function ($id) {
+            return $id > 0;
+        })));
+    }
+
     /**
      * A merchandise return was created (by the buyer in My account, or in the
      * back office). Reports it as `return.created` (#4624); OpenLinker then
@@ -2019,6 +2064,16 @@ class OpenLinker extends CarrierModule
         }
     }
 
+    /**
+     * Hook: Order status changed
+     *
+     * Fires for every row added to the order history, also when a status is set
+     * through the webservice. Non-blocking: only enqueues to outbox, no HTTP
+     * calls.
+     *
+     * @param array $params Hook parameters, with the row under `order_history`
+     * @return void
+     */
     public function hookActionOrderHistoryAddAfter(array $params)
     {
         // Check if order events are enabled
@@ -2026,27 +2081,13 @@ class OpenLinker extends CarrierModule
             return;
         }
 
-        // Extract order ID
-        $orderId = null;
-        if (isset($params['orderHistory']) && is_object($params['orderHistory'])) {
-            $orderId = (int)$params['orderHistory']->id_order;
-        } elseif (isset($params['id_order'])) {
-            $orderId = (int)$params['id_order'];
-        }
+        $history = isset($params['order_history']) && is_object($params['order_history'])
+            ? $params['order_history']
+            : null;
+        $orderId = $history !== null ? (int)$history->id_order : 0;
 
-        if (!$orderId) {
+        if ($orderId <= 0) {
             return;
-        }
-
-        // Extract status IDs if available
-        $oldStatusId = null;
-        $newStatusId = null;
-        if (isset($params['orderHistory']) && is_object($params['orderHistory'])) {
-            // Note: PrestaShop doesn't always provide old status in this hook
-            // We can only reliably get the new status
-            $newStatusId = isset($params['orderHistory']->id_order_state) 
-                ? (int)$params['orderHistory']->id_order_state 
-                : null;
         }
 
         // Get connection ID
@@ -2055,15 +2096,8 @@ class OpenLinker extends CarrierModule
             return;
         }
 
-        // Build minimal payload (optional status IDs)
-        $payload = null;
-        if ($newStatusId !== null) {
-            $payloadData = ['newStatusId' => $newStatusId];
-            if ($oldStatusId !== null) {
-                $payloadData['oldStatusId'] = $oldStatusId;
-            }
-            $payload = json_encode($payloadData);
-        }
+        $newStatusId = (int)$history->id_order_state;
+        $payload = $newStatusId > 0 ? json_encode(['newStatusId' => $newStatusId]) : null;
 
         // Enqueue event
         try {
@@ -2078,14 +2112,19 @@ class OpenLinker extends CarrierModule
             }
 
             $repository = new OutboxRepository();
-            $repository->enqueueEvent([
-                'connectionId' => $connectionId,
-                'eventType' => 'order.status_changed',
-                'objectType' => 'order',
-                'externalId' => (string)$orderId,
-                'occurredAt' => date('Y-m-d H:i:s'),
-                'payloadJson' => $payload,
-            ]);
+
+            // Before PrestaShop 8.0, order.created is queued before the first
+            // status row of the order is added.
+            if (!$repository->isEventQueued($connectionId, 'order.created', 'order', (string)$orderId)) {
+                $repository->enqueueEvent([
+                    'connectionId' => $connectionId,
+                    'eventType' => 'order.status_changed',
+                    'objectType' => 'order',
+                    'externalId' => (string)$orderId,
+                    'occurredAt' => date('Y-m-d H:i:s'),
+                    'payloadJson' => $payload,
+                ]);
+            }
         } catch (Exception $e) {
             PrestaShopLogger::addLog(
                 'OpenLinker:Failed to enqueue order.status_changed event: ' . $e->getMessage() . ' | Trace: ' . $e->getTraceAsString(),

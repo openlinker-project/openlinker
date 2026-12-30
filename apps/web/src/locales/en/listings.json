@@ -1717,6 +1717,7 @@
     "loadingTitle": "Loading offer mapping",
     "mappingTitle": "Mapping - {externalId}",
     "notFound": "Offer mapping not found",
+    "notFoundMessage": "Check the address, or open the listing from the list.",
     "offerCreation": "Offer creation",
     "retry": "Retry",
     "skuTag": "SKU {sku}",

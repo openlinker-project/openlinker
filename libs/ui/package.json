@@ -32,7 +32,12 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/**/*.stories.tsx",
+    "!src/test"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/copy-styles.mjs",

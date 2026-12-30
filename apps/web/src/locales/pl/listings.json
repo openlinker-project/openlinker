@@ -1154,7 +1154,7 @@
     "sourceHint": {
       "card": "Dopasowana przez kod kreskowy do produktu z katalogu. Żadne mapowanie kategorii nie obejmuje tego produktu.",
       "cardAgrees": "Dopasowana przez kod kreskowy do produktu z katalogu, który jest w kategorii wskazanej przez Twoje mapowanie.",
-      "firstComponent": "Wzięta z karty produktu pierwszego składnika zestawu. Sklep wymaga, żeby oferta się z nią zgadzała.",
+      "firstComponent": "Wzięta z karty produktu pierwszego składnika zestawu. Marketplace wymaga, żeby oferta się z nią zgadzała.",
       "mapping": "Ustalona na podstawie Twojego mapowania kategorii.",
       "picked": "Ta kategoria została wybrana w tym kreatorze.",
       "shared": "Wszystkie warianty produktu są wystawiane w jednej kategorii, więc ten wariant używa kategorii produktu."
@@ -1570,7 +1570,7 @@
   "bundleOffer": {
     "batchLine": "{contents} · {stock}",
     "cardNoCategory": "Karta katalogowa składnika nie podaje kategorii - wybierz kategorię ręcznie.",
-    "categoryMismatch": "Kategoria różni się od karty produktu pierwszego składnika, a sklep wymaga, żeby były takie same.",
+    "categoryMismatch": "Kategoria różni się od karty produktu pierwszego składnika, a marketplace wymaga, żeby były takie same.",
     "checking": "Sprawdzamy skład zestawu...",
     "checkingBanner": "Sprawdzamy skład zestawów. Przyciski ruszą, gdy skończymy.",
     "collapse": "Ukryj skład zestawu {name}",
@@ -1889,6 +1889,7 @@
     "loadingTitle": "Wczytywanie mapowania oferty",
     "mappingTitle": "Mapowanie - {externalId}",
     "notFound": "Nie znaleziono mapowania oferty",
+    "notFoundMessage": "Sprawdź adres albo otwórz ofertę z listy.",
     "offerCreation": "Tworzenie oferty",
     "retry": "Ponów",
     "skuTag": "SKU {sku}",

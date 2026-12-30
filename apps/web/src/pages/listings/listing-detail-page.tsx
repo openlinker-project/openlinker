@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, TimeDisplay } from '@openlinker/ui';
+import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, TimeDisplay } from '@openlinker/ui';
 import { usePlatform } from '../../shared/plugins';
 import { interpolate, type Messages, type ResolvedCopy, useMessages } from '../../shared/i18n';
 import { useListingQuery } from '../../features/listings/hooks/use-listing-query';
@@ -15,6 +15,7 @@ import {
   KNOWN_MAPPING_ENTITY_TYPES,
   type KnownMappingEntityType,
 } from '../../features/listings/api/listings.types';
+import { ApiError } from '../../shared/api/api-error';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
 /**
@@ -108,12 +109,31 @@ export function ListingDetailPage(): ReactElement {
     );
   }
 
+  // Three answers mean "no such listing": 404, 400 (the id is not a UUID), and a 200
+  // that is not a listing, because `/listings/<id>` hit a sibling API route such as
+  // `/listings/price-changes` (#4619).
+  const isNotFound = query.error
+    ? query.error instanceof ApiError && [400, 404].includes(query.error.status)
+    : !query.data?.connectionId;
+
+  if (isNotFound) {
+    return (
+      <PageLayout
+        backTo={{ to: '/listings', label: copy.eyebrow }}
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+      >
+        <EmptyState liveRegion="off" title={copy.notFound} message={copy.notFoundMessage} />
+      </PageLayout>
+    );
+  }
+
   if (query.error || !query.data) {
     return (
       <PageLayout eyebrow={copy.eyebrow} title={copy.title}>
         <ErrorState
           title={copy.errorTitle}
-          message={query.error ? describeApiError(query.error, 'listings') : copy.notFound}
+          message={describeApiError(query.error, 'listings')}
           action={<Button onClick={() => { void query.refetch(); }}>{copy.retry}</Button>}
         />
       </PageLayout>

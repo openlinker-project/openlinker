@@ -53,6 +53,7 @@ import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
+import { NewVersionBar } from './new-version';
 import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
@@ -67,6 +68,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
+import { FirmTagsProvider, useFirmName } from '../features/firms';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
 interface SidebarNavProps {
@@ -508,10 +510,11 @@ function WorkspaceFooter({
   demoMode,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
+  const firmName = useFirmName();
   return (
     <div className="shell-workspace">
       <div className="shell-workspace__header">
-        <strong className="shell-workspace__name">{copy.shell.organization}</strong>
+        <strong className="shell-workspace__name">{firmName ?? copy.shell.organization}</strong>
       </div>
       {demoMode ? (
         <a
@@ -1143,10 +1146,12 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
             beforeProfile={demoMode && isViewerOnly ? <DemoModePill /> : null}
           />
 
+          <NewVersionBar />
+
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}
           <main key={location.pathname} className="shell-content">
-            {children}
+            <FirmTagsProvider>{children}</FirmTagsProvider>
           </main>
         </div>
       </div>

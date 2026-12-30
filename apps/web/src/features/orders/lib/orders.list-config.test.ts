@@ -21,7 +21,7 @@ function registry() {
 
 /** The names `ListOrdersQueryDto` validates a stored query against (apps/api orders DTO). */
 const DTO_KEYS = new Set([
-  'sourceConnectionId', 'createdFrom', 'createdTo', 'health', 'sort', 'dir', 'slaState', 'fulfillmentState',
+  'firmId', 'sourceConnectionId', 'createdFrom', 'createdTo', 'health', 'sort', 'dir', 'slaState', 'fulfillmentState',
   'hold', 'salesDocumentBlocked', 'destinationRoutingBlocked', 'waitingInOpenLinker', 'onPackBench', 'phase',
   'taxRateConflict', 'attention', 'withGift', 'withBundle', 'giftNotAdded', 'giftShopRejected', 'attentionReason',
   'paymentNotSent', 'packed', 'paymentStatus', 'cancelled', 'hasBuyerNote', 'hidden', 'openReturn', 'tag', 'untagged',

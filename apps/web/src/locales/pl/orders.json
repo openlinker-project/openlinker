@@ -478,7 +478,7 @@
     "impact": {
       "channelBody": "Zamówienie zostanie oznaczone jako anulowane w {channel}. Jeśli kanał nie obsługuje anulowania, OpenLinker tylko przywróci stan magazynowy i poinformuje Cię o tym.",
       "channelFallback": "Kanał sprzedaży",
-      "channelStatus": "Wysłane",
+      "channelStatus": "Prośba wysłana",
       "invoice": "Faktura",
       "invoiceBody": "Wystawionej faktury nie można wycofać. OpenLinker przygotuje propozycję korekty do sprawdzenia i potwierdzenia.",
       "invoiceStatus": "Do sprawdzenia",
@@ -603,6 +603,22 @@
     "offlineDestinations": "Wyłączone sklepy docelowe",
     "partialSyncHint": "Nie dotarto do części wybranych kanałów docelowych",
     "reasons": {
+      "account-without-shop": {
+        "hint": "To konto pracuje bez sklepu, więc zamówienie nigdzie nie jest kopiowane.",
+        "label": "Bez sklepu"
+      },
+      "chosen-shop-other-firm": {
+        "hint": "Sklep wybrany dla tego konta należy do innej firmy. Wybierz dla konta sklep jego firmy w Połączeniach.",
+        "label": "Sklep innej firmy"
+      },
+      "chosen-shop-unavailable": {
+        "hint": "Sklep wybrany dla tego konta jest wyłączony albo wymaga naprawy. Zamówienie trafi do niego samo, gdy znów zadziała.",
+        "label": "Sklep nie działa"
+      },
+      "kept-in-source-shop": {
+        "hint": "Zamówienie złożono w tym sklepie, więc w nim zostaje.",
+        "label": "Zostaje w sklepie"
+      },
       "no-active-destination": {
         "hint": "Sklepy, do których synchronizujemy zamówienia, są wyłączone. Synchronizacja ruszy sama, gdy włączysz któryś z nich:",
         "label": "Brak synchronizacji ze sklepem"
@@ -626,6 +642,10 @@
       "routed-to-source-only": {
         "hint": "Kierowanie realizacji wskazało tylko kanał, z którego przyszło to zamówienie, więc nie było dokąd go wysłać. Sprawdź reguły kierowania dla tego połączenia.",
         "label": "Skierowane z powrotem do własnego kanału"
+      },
+      "source-without-firm": {
+        "hint": "Nie wiadomo, do której firmy należy to konto, więc zamówienie czeka. Przypisz konto do firmy w Połączeniach.",
+        "label": "Konto bez firmy"
       }
     }
   },
@@ -1089,6 +1109,7 @@
   },
   "listFilters": {
     "allFiltersTitle": "Wszystkie filtry",
+    "allFirms": "Wszystkie firmy",
     "allSources": "Wszystkie źródła",
     "anyFulfilment": "Dowolna realizacja",
     "anyHold": "Dowolny powód wstrzymania",
@@ -1207,6 +1228,7 @@
       "createdTo": "do {date}",
       "due": "Termin",
       "dueValue": "≤ 24 godz. lub po terminie",
+      "firm": "Firma",
       "fulfilment": "Realizacja",
       "health": "Status",
       "hidden": "Widoczność",
@@ -1231,6 +1253,7 @@
       "stopped": "Zatrzymane",
       "tag": "Tag",
       "taxRate": "Stawka VAT",
+      "unknownFirm": "Nieznana firma",
       "unknownSource": "Nieznane źródło",
       "unknownTag": "Nieznany tag",
       "waiting": "OpenLinker",
@@ -1245,6 +1268,7 @@
       "createdFromAria": "Utworzono od",
       "createdTo": "Do",
       "createdToAria": "Utworzono do",
+      "firm": "Firma",
       "fulfilment": "Realizacja",
       "hold": "Powód wstrzymania",
       "packing": "Pakowanie",
@@ -1581,10 +1605,10 @@
     "stages": {
       "awaiting_parcel": "czeka na paczkę",
       "declined": "odrzucony",
-      "disposed": "rozliczony",
-      "not_returned": "nie odesłano",
+      "disposed": "rozdysponowany",
+      "not_returned": "niezwrócony",
       "partially_received": "przyjęty częściowo",
-      "received_awaiting_disposition": "czeka na decyzję"
+      "received_awaiting_disposition": "czeka na rozdysponowanie"
     },
     "title": "{label} - {stage}"
   },
@@ -1928,7 +1952,7 @@
         "delivered": "Dostarczone",
         "pending": "Oczekuje",
         "processing": "W realizacji",
-        "refunded": "Zwrócone",
+        "refunded": "Zwrócono pieniądze",
         "shipped": "Wysłane"
       },
       "title": "Podsumowanie",
@@ -2363,8 +2387,26 @@
       "money": "Kwoty",
       "order": "Zamówienie"
     },
+    "columns": {
+      "country": "Kraj",
+      "createdAt": "Otrzymane",
+      "currency": "Waluta",
+      "customerEmail": "E-mail kupującego",
+      "customerName": "Nazwa kupującego",
+      "fulfillmentState": "Realizacja",
+      "internalOrderId": "ID zamówienia",
+      "itemCount": "Pozycje",
+      "orderNumber": "Nr zamówienia",
+      "packed": "Spakowane",
+      "placedAt": "Złożone",
+      "recordStatus": "Status rekordu",
+      "skus": "SKU",
+      "sourceConnectionId": "Połączenie źródłowe",
+      "totalAmount": "Razem"
+    },
     "columnsCount": "{n} z {total}",
     "columnsHead": "Kolumny",
+    "columnsHeadersHint": "Nagłówki kolumn w pliku są po angielsku.",
     "counting": "Liczenie…",
     "description": "Pobierz zamówienia jako plik arkusza kalkulacyjnego. Nic w OpenLinker ani w Twoich kanałach się nie zmienia.",
     "download": "Pobierz plik",
@@ -3158,8 +3200,9 @@
     "wrongItem": "Wysłano niewłaściwy towar"
   },
   "refundStateBadge": {
-    "full": "Zwrócone",
-    "partial": "Częściowo zwrócone",
+    "full": "Zwrócono pieniądze",
+    "partial": "Częściowo zwrócono pieniądze",
+    "partialCompact": "Zwrot części kwoty",
     "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {
@@ -3564,6 +3607,7 @@
     "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
     "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
     "leadAwaitingHandover": "Każdy kanał dostaje numer przesyłki w momencie ze swoich ustawień. Kanał z momentem „gdy paczka zostanie nadana” dostanie go po nadaniu paczki.",
+    "leadAwaitingLabel": "Kanał sprzedaży dostanie powiadomienie o wysyłce, gdy ta paczka będzie miała etykietę.",
     "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
     "leadMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest w porządku.",
     "leadSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest w porządku.",

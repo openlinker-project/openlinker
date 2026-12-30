@@ -170,6 +170,27 @@ If the connection reads orders, the wizard asks where to start: **only new order
 
 ---
 
+## OpenLinker OMS (packing in OpenLinker)
+
+The OpenLinker OMS is not an outside platform and needs no credentials. Turn it on when you want to pack orders at the [pack bench](./10-pack-bench.md) instead of in your shop's panel. You need a connected shop or system that supplies both products and stock, and an admin account.
+
+Click **Add connection** and choose **OpenLinker OMS** (or open `/settings/packing`). The setup has 8 steps, and nothing changes in how your orders are handled until the last one:
+
+1. **Your product master** - confirm where your products and stock come from.
+2. **Sales documents** - which connection issues invoices and receipts, and when.
+3. **Add packers** - a login for each person who packs. You can skip this: admins and operators can pack too.
+4. **Shipping** - which carrier ships each delivery method, and whether labels are bought automatically.
+5. **See what changes** - how orders travel once packing is on. Read it before you go on.
+6. **Automations** - a look at the automations you have.
+7. **Who decides what** - which system decides stock, packing and returns.
+8. **Turn it on** - click **Start packing in OpenLinker**.
+
+From then on, new marketplace orders are packed in OpenLinker and are not created in your shop. Only the stock of the sold products goes down there. See [Orders packed in OpenLinker](./06-orders.md#orders-packed-in-openlinker) for what this means for each order.
+
+To go back, open the same page and click **Turn off fulfilment**. New orders go to your shop again. Parcels already at the pack bench stay there, so finish packing them there.
+
+---
+
 ## Multiple connections
 
 You can add multiple connections of the same platform type — for example, two PrestaShop stores and three Allegro accounts. Each connection has its own credentials, config, and set of scheduled sync jobs. The Insights and Jobs & Logs views aggregate across all connections.

@@ -64,13 +64,18 @@ export interface MasterInventorySyncResult {
    */
   locatedPositionsStaled?: number;
   /**
-   * Set when the sync ended without reading or writing anything because the
-   * master's `InventoryEventTargetResolver` said the event concerns nothing
-   * this connection tracks (another location, an item that is gone). The
-   * numeric fields are then zero and `internalProductId` is empty. Not a
-   * failure: the handler reports `ok`.
+   * Set when the sync ended without reading stock from the master or writing
+   * any. The numeric fields are then zero.
+   *
+   * - `event-not-applicable`: the master's `InventoryEventTargetResolver` said
+   *   the event concerns nothing this connection tracks (another location, an
+   *   item that is gone). `internalProductId` is empty. Not a failure.
+   * - `product-not-synced`: the product is mapped but the catalogue sync has
+   *   not written its row yet, so there is nothing for stock to reference. The
+   *   caller decides whether to try again: a stock event does, a sweep child
+   *   does not, because the next sweep cycle reads the product anyway.
    */
-  skipped?: 'event-not-applicable';
+  skipped?: 'event-not-applicable' | 'product-not-synced';
 }
 
 /** One product the batch could not sync, and why (#2648). */
@@ -91,6 +96,12 @@ export interface MasterInventoryBatchSyncFailure {
 export interface MasterInventoryBatchSyncResult {
   results: readonly MasterInventorySyncResult[];
   failures: readonly MasterInventoryBatchSyncFailure[];
+  /**
+   * Products of the page that have no catalogue row yet, so their stock was not
+   * read. Not failures: they need no re-enqueue, because the next sweep cycle
+   * reads them once the catalogue has written them.
+   */
+  skippedExternalIds: readonly string[];
   /** True when the master's bulk-read rung answered, so the page was warmed. */
   prefetched: boolean;
 }
@@ -125,6 +136,10 @@ export interface IMasterInventorySyncService {
    * master declaring `BulkInventoryReader` can read the whole page's stock
    * before the loop starts and every per-product read is served from that one
    * answer.
+   *
+   * A mapped product without a catalogue row is not read from the master. It is
+   * reported in `skippedExternalIds`, where the single-product call answers
+   * `skipped: 'product-not-synced'`.
    *
    * A master declaring nothing is not penalised - the loop runs exactly as the
    * per-product jobs did.

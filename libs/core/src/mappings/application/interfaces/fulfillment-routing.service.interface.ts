@@ -21,6 +21,9 @@ export interface IFulfillmentRoutingService {
   /** All routing rules scoped to a source connection. */
   getRules(sourceConnectionId: string): Promise<FulfillmentRoutingRule[]>;
 
+  /** The rules of many source connections, in one read. An unknown one has none. */
+  getRulesOf(sourceConnectionIds: readonly string[]): Promise<FulfillmentRoutingRule[]>;
+
   /**
    * The processors a source connection's delivery methods may be routed to,
    * for the routing-config UI (#836). Enumerates active connections and keeps

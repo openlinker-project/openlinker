@@ -22,7 +22,7 @@
   },
   "cancelShipment": {
     "alsoOutstanding": "Ta przesyłka była już oznaczona jako nadana, więc kanał sprzedaży otrzymał informację, że paczka jest w drodze. OpenLinker nie może tego cofnąć - po anulowaniu powiadom kanał samodzielnie.",
-    "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
+    "effect": "Etykieta zostanie unieważniona u {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
   "courierHandover": {
     "atDoor": {
@@ -720,8 +720,8 @@
     "postWaybill": {
       "readOnly": "Ta paczka ma już aktywny list przewozowy, więc nie można jej tu ponownie nadać.",
       "readOnlyWithWaybill": "Ta paczka ma już aktywny list przewozowy ({waybill}), więc nie można jej tu ponownie nadać.",
-      "writable": "Ta paczka ma już aktywny list przewozowy, więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u przewoźnika {carrier}, a potem wygeneruj nowy.",
-      "writableWithWaybill": "Ta paczka ma już aktywny list przewozowy ({waybill}), więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u przewoźnika {carrier}, a potem wygeneruj nowy."
+      "writable": "Ta paczka ma już aktywny list przewozowy, więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u {carrier}, a potem wygeneruj nowy.",
+      "writableWithWaybill": "Ta paczka ma już aktywny list przewozowy ({waybill}), więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u {carrier}, a potem wygeneruj nowy."
     },
     "undeliveredFallback": "Przewoźnik zgłosił tę paczkę jako niedoręczoną lub zwróconą - sprawdź śledzenie przesyłki."
   },

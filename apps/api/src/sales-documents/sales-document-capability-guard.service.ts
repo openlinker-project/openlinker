@@ -19,6 +19,7 @@
  *
  * @module apps/api/src/sales-documents
  */
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { codedHttpError } from '../common/errors/coded-http.exception';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -40,7 +41,25 @@ export class SalesDocumentCapabilityGuardService {
     private readonly integrations: IIntegrationsService,
     @Inject(CONNECTION_SERVICE_TOKEN)
     private readonly connections: IConnectionService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
+
+  /**
+   * Refuse a rule that names a sales channel and an issuer of different firms
+   * (ADR-093). `notIn` names channels the rule is NOT for, so it links nothing.
+   */
+  async assertSameFirm(
+    conditions: readonly SalesDocumentCondition[],
+    issuerConnectionId: string,
+  ): Promise<void> {
+    for (const condition of conditions) {
+      if (condition.field !== 'sourceConnection' || condition.op !== 'in') continue;
+      for (const sourceId of condition.values) {
+        await this.firmScope.assertMayWorkTogether(sourceId, issuerConnectionId);
+      }
+    }
+  }
 
   /**
    * Throws a coded 400 when a `sourceConnection` condition names a connection

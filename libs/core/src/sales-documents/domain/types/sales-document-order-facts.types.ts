@@ -86,6 +86,14 @@ export interface SalesDocumentOrderFacts {
    * like `buyerHasTaxId`: absent = the source did not say, never `false`.
    */
   readonly buyerWantsInvoice?: boolean;
+  /**
+   * Who issues documents for the selling account when no rule matches (ADR-093):
+   * a connection id, or `null` = "we do not issue these". Absent: nobody chose.
+   */
+  readonly accountIssuers?: {
+    readonly invoice?: string | null;
+    readonly receipt?: string | null;
+  };
   /** When the buyer placed the order (#4437); absent when the source did not report it. */
   readonly placedAt?: Date;
 }

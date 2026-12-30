@@ -135,6 +135,22 @@ export function resolveSalesDocumentBlockCopy(
         offerSetPrimary: false,
       };
     }
+    // ADR-093: whose account and whose issuer it is. Said once, in the shared
+    // reason copy, because it does not depend on the kind of document.
+    if (
+      order.salesDocumentUnresolvedReason === 'issuer-of-another-firm' ||
+      order.salesDocumentUnresolvedReason === 'source-without-firm'
+    ) {
+      const words =
+        getMessages('sales-documents').unresolvedReasons[order.salesDocumentUnresolvedReason];
+      return {
+        tone: 'error',
+        title: words.short,
+        body: words.detail,
+        detail: null,
+        offerSetPrimary: false,
+      };
+    }
     if (order.salesDocumentUnresolvedReason === 'threshold-currency-mismatch') {
       return {
         tone: 'error',
