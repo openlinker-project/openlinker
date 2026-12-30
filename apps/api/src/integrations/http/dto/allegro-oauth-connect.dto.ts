@@ -20,6 +20,7 @@ import {
 import { Type } from 'class-transformer';
 import { OrderSyncStartDto } from './order-sync-start.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { FirmTargetDto } from './firm-target.dto';
 
 /**
  * Allegro OAuth Connect DTO
@@ -27,7 +28,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
  * Request to initiate OAuth flow. Returns authorization URL that user
  * should redirect to for OAuth consent.
  */
-export class AllegroOAuthConnectDto {
+export class AllegroOAuthConnectDto extends FirmTargetDto {
   @ApiPropertyOptional({
     description: 'Allegro OAuth client ID. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.',
     example: 'your-client-id',

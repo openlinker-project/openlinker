@@ -8,6 +8,7 @@
  * generateLabel failure, and the exhaustiveness guard.
  */
 
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import {
@@ -29,6 +30,8 @@ import { OrderNotDispatchableHeldException } from '../../domain/exceptions/order
 import { OrderNotDispatchablePaymentStatusException } from '../../domain/exceptions/order-not-dispatchable-payment-status.exception';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { ShipmentDispatchContendedException } from '../../domain/exceptions/shipment-dispatch-contended.exception';
+import { LabelPurchaseUnsettledException } from '../../domain/exceptions/label-purchase-unsettled.exception';
+import { WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE } from '../../domain/types/write-outcome-unknown.types';
 import { FulfillmentWorkDispatchConflictException } from '../../domain/exceptions/fulfillment-work-dispatch-conflict.exception';
 import { AdditionalLabelRefusedException } from '../../domain/exceptions/additional-label-refused.exception';
 import { ReplacementCancelFailedException } from '../../domain/exceptions/replacement-cancel-failed.exception';
@@ -213,6 +216,7 @@ describe('ShipmentDispatchService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      countByView: jest.fn(),
       listConnectionIds: jest.fn(),
       findByIds: jest.fn(),
       findById: jest.fn(),
@@ -229,6 +233,7 @@ describe('ShipmentDispatchService', () => {
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
       claimFulfillmentWorkLink: jest.fn(),
+      findByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       findDeliveredRelayPending: jest.fn(),
       markDeliveredRelayed: jest.fn(),
@@ -236,6 +241,7 @@ describe('ShipmentDispatchService', () => {
     };
     routing = {
       getRules: jest.fn(),
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
@@ -257,6 +263,8 @@ describe('ShipmentDispatchService', () => {
     };
     orders = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       updateSyncStatus: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(null),
@@ -280,6 +288,7 @@ describe('ShipmentDispatchService', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),
@@ -303,6 +312,7 @@ describe('ShipmentDispatchService', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      getDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
     const fulfillmentProjection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
@@ -357,6 +367,7 @@ describe('ShipmentDispatchService', () => {
       jobQueue,
       identifierMapping,
       cancellation,
+      singleFirmScopeService(),
     );
   });
 
@@ -378,6 +389,18 @@ describe('ShipmentDispatchService', () => {
     });
     repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
   }
+
+  // ADR-093: an automatic label reads the kind off the same record, so both reach one carrier.
+  it('should route by the delivery kind of the order itself', async () => {
+    arrangeOlManagedCarrierHappyPath();
+    const record = makeOrderRecord();
+    record.orderSnapshot.pickupPoint = { id: 'POZ01A' };
+    orders.getOrderRecord.mockResolvedValue(record);
+
+    await service.dispatch(makeInput());
+
+    expect(routing.resolve).toHaveBeenCalledWith(expect.objectContaining({ deliveryKind: 'locker' }));
+  });
 
   describe('the carrier service is stored on the shipment (#4337)', () => {
     it('should persist the service the carrier reports', async () => {
@@ -1696,6 +1719,116 @@ describe('ShipmentDispatchService', () => {
         kind: 'dispatched',
         shipment: expect.objectContaining({ providerShipmentId: 'shipx-first' }),
       });
+    });
+
+    describe('an unattended dispatch after a purchase with an unknown outcome', () => {
+      const unattended = (): ShipmentDispatchInput =>
+        makeInput({ unattended: true, fulfillmentWorkId: 'work-1' });
+
+      function arrangeUnknown(
+        prior: Partial<Shipment>,
+        lookup: jest.Mock | null
+      ): jest.Mocked<ShippingProviderManagerPort> {
+        const row = arrangeRetry({ providerCode: WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE, ...prior });
+        repository.findByOrderId.mockResolvedValue([row]);
+        const carrier = lookup ? { ...adapter, findShipmentByReference: lookup } : adapter;
+        integrations.getCapabilityAdapter.mockResolvedValue(carrier);
+        return carrier;
+      }
+
+      it('should adopt the label the carrier already holds and clear the failure', async () => {
+        const carrier = arrangeUnknown(
+          {},
+          jest.fn().mockResolvedValue({ providerShipmentId: 'shipx-first', trackingNumber: null })
+        );
+
+        const result = await service.dispatch(unattended());
+
+        expect(carrier.generateLabel).not.toHaveBeenCalled();
+        expect(repository.claimFulfillmentWorkLink).toHaveBeenCalledWith(
+          'ol_shipment_c7b2',
+          'work-1'
+        );
+        expect(repository.update).toHaveBeenCalledWith(
+          'ol_shipment_c7b2',
+          expect.objectContaining({
+            status: 'generated',
+            providerShipmentId: 'shipx-first',
+            failedAt: null,
+            providerCode: null,
+          })
+        );
+        expect(result).toMatchObject({ kind: 'dispatched' });
+      });
+
+      it.each<[string, Partial<Shipment>, jest.Mock | null, boolean]>([
+        ['the lookup fails', {}, jest.fn().mockRejectedValue(new Error('503')), true],
+        ['the lookup finds nothing', {}, jest.fn().mockResolvedValue(null), false],
+        ['the carrier has no lookup', {}, null, false],
+        ['the parcel now goes elsewhere', { paczkomatId: 'POZ01' }, jest.fn(), false],
+        ['a routing change moved the order', { connectionId: PS, id: 'other' }, jest.fn(), false],
+        [
+          'the attempt died before it recorded anything',
+          { status: 'draft', providerCode: null },
+          jest.fn().mockResolvedValue(null),
+          false,
+        ],
+      ])('should buy nothing when %s', async (_when, prior, lookup, lookupFailed) => {
+        const carrier = arrangeUnknown(prior, lookup);
+        if (prior.connectionId === PS) {
+          repository.findBranchOneByOrderAndConnection.mockResolvedValue(null);
+        }
+
+        const error: unknown = await service.dispatch(unattended()).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(LabelPurchaseUnsettledException);
+        expect(error).toMatchObject({ lookupFailed, writeOutcomeUnknown: true });
+        expect(carrier.generateLabel).not.toHaveBeenCalled();
+        // The row still says "unknown" for the next attempt.
+        expect(repository.update).not.toHaveBeenCalled();
+      });
+
+      it('should not take the label of another work on a split order', async () => {
+        const lookup = jest.fn();
+        const carrier = arrangeUnknown({ fulfillmentWorkId: 'work-2' }, lookup);
+
+        await expect(service.dispatch(unattended())).rejects.toBeInstanceOf(
+          FulfillmentWorkDispatchConflictException
+        );
+        expect(lookup).not.toHaveBeenCalled();
+        expect(carrier.generateLabel).not.toHaveBeenCalled();
+      });
+
+      it('should still buy after an attempt the carrier refused', async () => {
+        const carrier = arrangeUnknown({ providerCode: 'api.http-429' }, null);
+        carrier.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2',
+        });
+
+        await service.dispatch(unattended());
+
+        expect(carrier.generateLabel).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it.each([
+      ['the write may have been applied', null, { writeOutcomeUnknown: true }],
+      ['an earlier unknown purchase was never settled', WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE, {}],
+    ])('should record the outcome as unknown when %s', async (_when, priorCode, marker) => {
+      arrangeRetry({ providerCode: priorCode });
+      adapter.generateLabel.mockRejectedValue(Object.assign(new Error('boom'), marker));
+
+      await expect(service.dispatch(makeInput())).rejects.toThrow('boom');
+
+      expect(repository.update).toHaveBeenLastCalledWith(
+        'ol_shipment_c7b2',
+        expect.objectContaining({
+          status: 'failed',
+          providerCode: WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE,
+        })
+      );
     });
 
     it('should generate a label when the carrier holds nothing under the reference', async () => {

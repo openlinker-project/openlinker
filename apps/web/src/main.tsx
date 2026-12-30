@@ -1,20 +1,32 @@
+// First: it takes `?lang=` out of the address before the router reads it.
+import { openingLocale } from './shared/i18n/opening-locale';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/app';
+import { checkPublishedBuild, installUnloadRelease } from './app/new-version';
 import { appRouter } from './app/router';
 import { installStaleBuildReload } from './app/reload-on-stale-build';
 import { AppProviders } from './app/providers/app-providers';
 import { env } from './shared/config/env';
 import { loadMessages } from './shared/i18n';
-import { resolveInitialLocale } from './shared/i18n/resolve-locale';
 import './index.css';
 import './styles/bundle-ux.css';
 
+// First, before any form can add its own unload guard.
+installUnloadRelease();
+
 // A tab opened before a deploy asks for chunks the new build no longer has.
-installStaleBuildReload(() => {
-  const next = appRouter.state.navigation.location;
-  return next ? `${next.pathname}${next.search}${next.hash}` : null;
+installStaleBuildReload({
+  navigation: () => {
+    const { initialized, navigation } = appRouter.state;
+    if (navigation.location) {
+      const { pathname, search, hash } = navigation.location;
+      return { href: `${pathname}${search}${hash}` };
+    }
+    return initialized ? null : { href: null };
+  },
+  onInPageFailure: () => void checkPublishedBuild(),
 });
 
 function render(): void {
@@ -31,7 +43,6 @@ function render(): void {
 // flashes English while its files are on their way. The provider resolves the
 // same language: a `?lang=` override is saved here and read back from storage.
 // Plugin namespaces are registered by the imports above, before this runs.
-const openingLocale = resolveInitialLocale(env.VITE_DEFAULT_UI_LOCALE);
 function start(): void {
   void loadMessages(openingLocale).then(render, render);
 }

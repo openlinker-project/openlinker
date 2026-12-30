@@ -499,11 +499,14 @@ function isFlaggedLine(item: ParsedOrderItem): boolean {
  * and a disagreement are exceptions and get a badge.
  */
 function TaxRateCell({ item }: { item: ParsedOrderItem }): ReactElement {
-  const copy = useMessages('orders').orderLineItems.taxRate;
+  const { columns, taxRate: copy } = useMessages('orders').orderLineItems;
   const plural = usePlural();
+  // Phone only: the column header is not on screen there (#4286).
+  const phoneLabel = <span className="order-line-item__phone-label">{columns.taxRateShort}</span>;
   if (!item.taxRate) {
     return (
       <span className="order-line-item__product-info" data-line-id={item.id} tabIndex={-1}>
+        {phoneLabel}
         <StatusBadge tone="error" withDot compact>
           {copy.missing}
         </StatusBadge>
@@ -515,6 +518,7 @@ function TaxRateCell({ item }: { item: ParsedOrderItem }): ReactElement {
   if (item.taxRateChannel) {
     return (
       <span className="order-line-item__product-info" data-line-id={item.id} tabIndex={-1}>
+        {phoneLabel}
         <span className="mono-text">{formatTaxRate(item.taxRate)}</span>
         <StatusBadge tone="conflict" withDot compact>
           {copy.conflict}
@@ -531,6 +535,7 @@ function TaxRateCell({ item }: { item: ParsedOrderItem }): ReactElement {
 
   return (
     <span className="order-line-item__product-info">
+      {phoneLabel}
       <span className="mono-text">{formatTaxRate(item.taxRate)}</span>
       <span className="order-line-item__sku text-muted">{provenanceCaption(item, copy, plural)}</span>
     </span>
@@ -620,6 +625,8 @@ function buildCostColumns(
         const fromComponents = bundleLineIds.has(item.id);
         return (
           <span className="order-line-money">
+            {/* Phone only: the column header is not on screen there (#4286). */}
+            <span className="order-line-money__label">{copy.columns.costAndMargin}</span>
             <MarginCell line={line} currency={costs.currency} fromComponents={fromComponents} />
             <span className="order-line-money__sub">
               <CostCell line={line} fromComponents={fromComponents} prefix={copy.cost.costPrefix} />

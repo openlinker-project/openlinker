@@ -43,6 +43,7 @@
  *
  * @module apps/api/src/invoicing/http
  */
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import {
   Controller,
   Get,
@@ -270,6 +271,8 @@ export class InvoicingController {
     private readonly orderBundleDocuments: IOrderBundleDocumentService,
     @Inject(SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN)
     private readonly salesDocumentSettings: ISalesDocumentSettingsService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -628,6 +631,8 @@ export class InvoicingController {
         ? existing.idempotencyKey
         : undefined);
 
+    await this.firmScope.assertMayWorkTogether(record.sourceConnectionId, dto.connectionId);
+
     // #1562: thread the connection's operator-supplied shipping-line label into
     // the mapper (ADR-026 neutral - core forwards an opaque string). Blank/absent
     // defers to the mapper's neutral `SHIPPING_LINE_NAME` default.
@@ -807,6 +812,8 @@ export class InvoicingController {
     }
 
     try {
+      // The issuer may have moved to another firm since the first attempt (ADR-093).
+      await this.firmScope.assertMayWorkTogether(orderRecord.sourceConnectionId, record.connectionId);
       // Use the OrderRecord's own internalOrderId for the rehydration error
       // message, matching the single-issue path's argument (record.orderId is the
       // same value, but this keeps the two call sites consistent).
@@ -984,6 +991,7 @@ export class InvoicingController {
         };
       }
 
+      await this.firmScope.assertMayWorkTogether(record.sourceConnectionId, connectionId);
       const order = this.rehydrateOrder(record.internalOrderId, record);
       // Deterministic per-(connection, order) key — the same key the auto-issue
       // trigger uses. Threading it into the service's exactly-once dedup gate is
@@ -2381,6 +2389,14 @@ export class InvoicingController {
           invoiceId,
           'no-confirmation',
           `Invoice ${invoiceId} provider cannot produce a confirmation document`,
+          { kind: 'confirmation' },
+        );
+      }
+      if (error instanceof RegulatoryDocumentNotReadyError) {
+        throw invoiceDocumentUnavailable(
+          invoiceId,
+          'not-ready',
+          `UPO is not yet available for invoice ${invoiceId}`,
           { kind: 'confirmation' },
         );
       }

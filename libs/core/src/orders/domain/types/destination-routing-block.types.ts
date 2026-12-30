@@ -120,6 +120,25 @@ export const DestinationRoutingBlockReasonValues = [
    * sales document before that throw propagates.
    */
   'no-active-destination',
+  /**
+   * The order was placed in a shop, and that shop names no other as its source
+   * of products, so the order stays in it (ADR-093). A fact, not a fault.
+   */
+  'kept-in-source-shop',
+  /** "Bez sklepu" was chosen for this account (ADR-093). A decision. */
+  'account-without-shop',
+  /**
+   * The shop chosen for this account is switched off or broken. The order waits
+   * and is retried; it never goes to another shop.
+   */
+  'chosen-shop-unavailable',
+  /** The shop chosen for this account belongs to another firm. */
+  'chosen-shop-other-firm',
+  /**
+   * There are several firms and nobody knows whose this account is, so the order
+   * goes nowhere until the account is assigned.
+   */
+  'source-without-firm',
 ] as const;
 
 export type DestinationRoutingBlockReason = (typeof DestinationRoutingBlockReasonValues)[number];
@@ -131,6 +150,8 @@ export type DestinationRoutingBlockReason = (typeof DestinationRoutingBlockReaso
 export const DestinationRoutingNeutralReasonValues: readonly DestinationRoutingBlockReason[] = [
   'routed-to-no-destination',
   'no-destination-configured',
+  'kept-in-source-shop',
+  'account-without-shop',
 ];
 
 /**

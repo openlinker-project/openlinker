@@ -632,6 +632,13 @@ export function createMockApiClient(
       getById: vi.fn().mockResolvedValue(null),
       ...overrides.customers,
     }) as ApiClient['customers'],
+    buyerBlocklist: {
+      list: vi.fn().mockResolvedValue([]),
+      add: vi.fn(),
+      remove: vi.fn().mockResolvedValue(undefined),
+      findBuyerAccount: vi.fn(),
+      ...overrides.buyerBlocklist,
+    } as ApiClient['buyerBlocklist'],
     fiscalization: {
       // #1909 — empty list default: the normal never-registered state, never a
       // 404 (OpenLinker never asserts an order requires a receipt).
@@ -1160,6 +1167,17 @@ export function createMockApiClient(
       deleteAttributeRule: vi.fn().mockResolvedValue(undefined),
       ...overrides.mappings,
     } as ApiClient['mappings'],
+    firms: {
+      getOverview: vi.fn().mockResolvedValue({ firms: [], connections: [], oms: null }),
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      assignConnection: vi.fn().mockResolvedValue(undefined),
+      chooseServices: vi.fn().mockResolvedValue(undefined),
+      shareConnection: vi.fn().mockResolvedValue(undefined),
+      unshareConnection: vi.fn().mockResolvedValue(undefined),
+      ...overrides.firms,
+    } as ApiClient['firms'],
     fulfillmentAuthority: {
       getStatus: vi.fn().mockResolvedValue(null),
       applyPreset: vi.fn().mockResolvedValue(null),
@@ -1505,6 +1523,7 @@ export function createMockApiClient(
       summary: vi.fn().mockResolvedValue({
         total: 0,
         byStatus: { draft: 0, generated: 0, dispatched: 0, 'in-transit': 0, delivered: 0, failed: 0, cancelled: 0 },
+        byView: { held: 0, draft: 0, generated: 0, dispatched: 0, 'in-transit': 0, delivered: 0, failed: 0, cancelled: 0 },
         byProcessor: { omp: 0, carrier: 0 },
         byMethod: { paczkomat: 0, pickup: 0, kurier: 0, omp: 0 },
         byConnection: {},

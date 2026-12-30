@@ -25,7 +25,9 @@ export interface IFulfillmentWorkDispatchRouterService {
   /**
    * Tell the work's order channel that the work shipped, by the most specific
    * path available. Never falls back from a failed shipment-grain notify to the
-   * work-grain relay in the same call — see `WorkDispatchRouteOutcome`.
+   * work-grain relay in the same call — see `WorkDispatchRouteOutcome`. Tells
+   * nobody while the holder still has a label to buy for the closed box
+   * (`awaiting-label`, #4659).
    *
    * Throws only when the work-grain relay's own claim read throws (an
    * infrastructure fault); a failed shipment lookup degrades to the work-grain

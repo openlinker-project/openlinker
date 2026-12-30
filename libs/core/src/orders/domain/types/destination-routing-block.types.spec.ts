@@ -32,6 +32,9 @@ describe('destination-routing block vocabulary', () => {
           'routed-destinations-unavailable',
           'routed-to-source-only',
           'no-active-destination',
+          'chosen-shop-unavailable',
+          'chosen-shop-other-firm',
+          'source-without-firm',
         ].sort()
       );
     });

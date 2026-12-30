@@ -51,6 +51,7 @@
  * @module libs/core/src/sales-documents/domain/domain-services
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
  */
+import type { SalesDocumentUnresolvedReason } from '../types/sales-document-reason.types';
 import type { SalesDocumentDecision } from '../types/sales-document-decision.types';
 import type { SalesDocumentCondition } from '../types/sales-document-condition.types';
 import type {
@@ -280,6 +281,42 @@ function heldTier(decision: SalesDocumentDecision): SalesDocumentTraceTier {
  * per-condition reading. See the module doc comment for the ladder.
  */
 export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): SalesDocumentRoutingTrace {
+  const trace = traceRulesAndDefaults(input);
+  const { decision } = trace;
+  // ADR-093: the account's own choice stands above the last row of a country and
+  // below every rule. What holds an order on purpose or for safety (two rules, a
+  // net price, a country set to hold) keeps holding it.
+  const undecided =
+    decision.kind === 'route'
+      ? decision.ruleId === undefined
+      : decision.kind === 'unresolved' && REASONS_WITHOUT_AN_ANSWER.includes(decision.reason);
+  const chosen = undecided ? readAccountChoice(input.order) : null;
+  return chosen ? { ...trace, decision: chosen, tier: 'account' } : trace;
+}
+
+const REASONS_WITHOUT_AN_ANSWER: readonly SalesDocumentUnresolvedReason[] = [
+  'no-matching-rule',
+  'no-configuration-for-country',
+  'ambiguous-connection-no-primary',
+];
+
+function readAccountChoice({
+  accountIssuers,
+  buyerHasTaxId,
+  buyerWantsInvoice,
+}: SalesDocumentOrderFacts): SalesDocumentDecision | null {
+  const { invoice, receipt } = accountIssuers ?? {};
+  // With both, a company or a buyer who asked gets the invoice.
+  if (invoice && (!receipt || buyerHasTaxId === true || buyerWantsInvoice === true)) {
+    return { kind: 'route', documentKind: 'invoice', connectionId: invoice };
+  }
+  if (receipt) return { kind: 'route', documentKind: 'fiscal-receipt', connectionId: receipt };
+  return invoice === null || receipt === null
+    ? { kind: 'unresolved', reason: 'account-without-documents' }
+    : null;
+}
+
+function traceRulesAndDefaults(input: SalesDocumentRuleEngineInput): SalesDocumentRoutingTrace {
   const { order, restOfWorldDefaults } = input;
   // An order with no delivery country carries `'*'`: its own country IS Rest of
   // world, so the country tier is skipped rather than evaluating `'*'` twice.

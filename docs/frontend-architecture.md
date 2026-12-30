@@ -248,6 +248,17 @@ A screen never shows a loader for a check that takes a moment: the session-check
 
 Every page lets its content rise in: each block of the page (the outermost `.page-section`'s children) and each card of a KPI row (`.status-strip`, `.ds-grid`) rises 8 px while it fades in, 50 ms after the one before. `AppShell` re-keys its content per route (`key={location.pathname}`), so each page plays it once when it mounts, while a filter or search-param change does not. Any container can take `.reveal-stagger` to give its children the same reveal. CSS only, transform and opacity, nothing left behind when it ends, off under reduced motion.
 
+### A new release while a tab is open (#4466)
+
+`apps/web/src/app/new-version/` owns this. Every build has an id (`BUILD_ID`, from `VITE_BUILD_ID`, the git commit, or the build time) and publishes it as `/version.json`. An open tab compares the two every five minutes while it is visible and on return (at most once per 30 seconds), and shows a bar at the next quiet moment.
+
+The answer lives in a module store (`published-build.ts`, read with `useSyncExternalStore`), not in TanStack Query: `main.tsx` asks for a check from its `vite:preloadError` handler, outside React and its query client.
+
+- **Only navigation may reload by itself.** `reload-on-stale-build.ts` reloads once when the chunk of the page being opened is gone. A chunk imported by a page already on screen never reloads: the operator may be in the middle of a parcel or a form.
+- **A form that would lose work registers a `beforeunload` listener.** That is the whole contract: the bar asks those listeners whether anything is unsaved, so a form needs no other wiring. While the bar is shown the listeners run on every click and input, so a listener must only answer that question: no flushing, no requests. Check this before adding an SDK that listens to `beforeunload`.
+- **A page that fails is replaced inside the shell** by `PageLoadError`, the `errorElement` of the pathless route in `root.route.tsx`. Keep new routes under it.
+- **Anything sticky or viewport-high inside `.shell-content` must read `--shell-topbar-height`.** It includes the bar while the bar is shown.
+
 ### Breadcrumb metadata on routes (#610)
 
 Each authenticated route module declares its breadcrumb metadata inline via `route.handle` using the `RouteCrumbHandle` shape from `apps/web/src/app/nav-registry.types.ts`:
@@ -554,14 +565,23 @@ Rules:
 
 ## Runtime Configuration
 
-Vite environment variables are injected at build time, not runtime.
+Vite environment variables are injected at build time, not runtime. Two settings
+can also be given to a finished image when its container starts (#1497), because
+one published image has to work at every installation's address:
 
-This has two implications:
+| Container variable | Overrides |
+|---|---|
+| `OPENLINKER_API_BASE_URL` | `VITE_API_BASE_URL` |
+| `OPENLINKER_DEFAULT_UI_LOCALE` | `VITE_DEFAULT_UI_LOCALE` |
 
-- if each environment builds its own artifact, `VITE_*` variables are sufficient
-- if one artifact must be promoted across environments, OpenLinker will need a runtime config bootstrap strategy later
+nginx answers `/config.js` with them, `index.html` loads that file before the
+application, and `shared/config/env.ts` reads them through `runtimeSetting()`. An
+empty value keeps the built-in one, so an image built per environment works as before.
+The dev server and `vite preview` serve the empty `public/config.js` instead.
 
-Until a deployment model is finalized, keep runtime configuration minimal and explicit. Do not assume same-origin API hosting or hidden runtime mutation of the frontend bundle.
+Read settings from `env`, never from `window.__OPENLINKER_CONFIG__` directly. Keep
+this list short: everything in it is public, and everything else stays a build-time
+`VITE_*` variable. Do not assume same-origin API hosting.
 
 ## Design tokens (`shared/theme/tokens.ts`)
 
@@ -773,9 +793,9 @@ The English sentence stays in the API for developers and logs. The frontend show
 - The KSeF statement (oświadczenie) stays Polish in both languages; it is a legal text.
 - Polish terms follow [docs/i18n-glossary.md](./i18n-glossary.md).
 
-### A partly translated interface is accepted
+### A gap falls back to English
 
-The language switch appears on every page as soon as #3858 lands, while only the shared primitives, the formatters and the shell are translated; page bodies follow feature by feature (the extraction issues). Choosing Polski therefore gives a mostly English page body for a while, and the Beta badge on the language says so. This is accepted rather than gated behind a build flag, because the fallback is per key and never blank, and a visible switch is how operators and reviewers find the gaps. Add a release-note line when the stack ships.
+Polish is complete, but completeness is a warning, not a gate: the fallback is per key and never blank, so a new key without a translation shows its English text until someone translates it.
 
 ### Tests
 
@@ -813,7 +833,7 @@ Every translation lives in a namespace: one `apps/web/src/locales/<lang>/<namesp
 4. `apps/web/src/shared/i18n/messages.ts`: give every core namespace a loader for the language (the `import.meta.glob` of `pl/*.json` is the template). A plugin adds its own loader to its `definePluginMessages` call.
 5. `apps/web/src/shared/i18n/locale.ts`: map the code to its BCP 47 tag in `getBcp47Locale` (for example `fr` to `fr-FR`). The formatters, `Accept-Language` and `<html lang>` all read it.
 6. `apps/web/src/shared/i18n/zod-locale.ts`: choose `z.locales.fr()` for the new code in `applyZodLocale`, so Zod's default messages follow the language.
-7. `apps/web/src/shared/ui/language-switch.tsx`: add the language's native name ("Français") to `LANGUAGE_DETAILS`, with `beta: true` until its translation is complete; `LANGUAGE_OPTIONS` is derived from `LocaleCodeValues`, and the `Record` makes a missing entry a compile error. Add its flag SVG to the `switch` in `apps/web/src/shared/ui/language-flag.tsx`.
+7. `apps/web/src/features/language/hooks/use-language-options.ts`: add the language's native name ("Français") to `LANGUAGE_DETAILS`; `LANGUAGE_OPTIONS` is derived from `LocaleCodeValues`, and the `Record` makes a missing entry a compile error. Add its flag SVG to the `switch` in `libs/ui/src/components/language-flag/language-flag.tsx`.
 8. `scripts/check-locales.mjs`: add the code to `LANGUAGES` (this is also what makes the report list it) and teach the placeholder comparison its plural categories (`PLURAL_KEYS`, `englishCounterpart`). Extend the `--self-check` cases to cover them.
 9. `docs/i18n-glossary.md`: add a column (or a sibling table) with the language's term for every row, and its writing rules (formality, imperative or not).
 10. ADR-081: record the decision to add the language, one line in a new amendment section.
@@ -821,7 +841,7 @@ Every translation lives in a namespace: one `apps/web/src/locales/<lang>/<namesp
 **Part B - the translations**
 
 11. Translate namespace by namespace into `fr/<namespace>.json` files (start with `format`, which holds the formatters' units and relative-time words) and into each plugin's `fr.json`, using the glossary. English stays the fallback per key, so this can land feature by feature.
-12. Translate until `pnpm check:invariants` prints no `is not translated` warning for the language (step 8 is what makes it report the gaps, core and plugins alike); `pnpm i18n:report --missing` lists the same gaps per namespace. The shape stays deep-partial, as Polish does (#3891), so a gap is never a build failure. Then remove `beta: true` from the switch (as #3901 does for Polish).
+12. Translate until `pnpm check:invariants` prints no `is not translated` warning for the language (step 8 is what makes it report the gaps, core and plugins alike); `pnpm i18n:report --missing` lists the same gaps per namespace. The shape stays deep-partial, as Polish does (#3891), so a gap is never a build failure.
 
 Tests keep running in English (pinned in `src/test/setup.ts` and the Vitest config), so add only targeted tests for the new language, for example its plural forms and the `locale.ts` mapping. `src/test/setup.ts` loads every language once before the tests run; add the new code there.
 

@@ -336,7 +336,8 @@
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
-    "title": "{name} - {platform}"
+    "title": "{name} - {platform}",
+    "titleWithFirm": "{title}, {firm}"
   },
   "connectionConfigPanel": {
     "empty": "Nie ustawiono żadnych wartości konfiguracji.",
@@ -671,29 +672,23 @@
     }
   },
   "connectionPricingSyncPage": {
-    "descriptions": {
-      "destination": "Domyślna reguła cenowa i tryb synchronizacji dla tego kanału docelowego oraz ewentualne nadpisania dla poszczególnych źródeł.",
-      "destinationAndSource": "Domyślna reguła cenowa i tryb synchronizacji dla tego kanału docelowego oraz sposób, w jaki każdy zasilany przez to połączenie kanał docelowy dostosowuje cenę.",
-      "source": "Jak każdy zasilany przez to połączenie kanał docelowy dostosowuje cenę."
-    },
+    "asSource": "Ceny produktów stąd w innych kanałach",
+    "back": "Połączenie",
     "error": {
-      "description": "Nie udało się wczytać połączenia.",
       "title": "Nie udało się wczytać połączenia",
       "unknown": "Nieznany błąd"
     },
-    "eyebrow": "Połączenie",
     "loading": {
-      "description": "Wczytywanie połączenia…",
       "message": "Pobieranie szczegółów połączenia.",
       "title": "Wczytywanie"
     },
     "nothing": {
-      "description": "{name} nie ma tu nic do skonfigurowania.",
       "message": "Ceny i synchronizacja dotyczą połączenia, które może wystawiać oferty w marketplace, publikować produkty w sklepie lub dostarczać katalog główny. Najpierw włącz jedną z tych możliwości w tym połączeniu.",
       "title": "Nic tu do skonfigurowania"
     },
-    "title": "Ceny i synchronizacja",
-    "titleWithName": "Ceny i synchronizacja - {name}"
+    "title": "Ceny w kanale",
+    "titleChannel": "Ceny w {name}",
+    "titleSource": "{name}: ceny w kanałach"
   },
   "connectionSyncStatusPanel": {
     "behindMessage": "Praca czeka ponad dobę, a kolejka się nie zmniejsza. Zamówienia i stany tego połączenia są nieaktualne, dopóki nie nadrobi zaległości.",
@@ -871,47 +866,24 @@
     "uncheckedTitle": "Tego nie sprawdzimy z góry"
   },
   "connectionsListPage": {
-    "caption": "Skonfigurowane połączenia",
-    "columns": {
-      "actions": "Akcje",
-      "connection": "Połączenie",
-      "identifier": "Identyfikator",
-      "status": "Status"
-    },
-    "defaultAdapter": "adapter domyślny",
-    "description": "Wszystkie skonfigurowane połączenia integracji - filtruj według platformy lub statusu.",
     "empty": {
-      "addFirst": "Dodaj pierwsze połączenie",
-      "clearFilters": "Wyczyść filtry",
       "filtered": "Żadne połączenie nie pasuje do bieżących filtrów.",
-      "title": "Nie znaleziono połączeń",
-      "unfiltered": "Utwórz pierwsze połączenie, aby zacząć konfigurować integracje."
+      "title": "Nie znaleziono połączeń"
     },
     "error": {
       "title": "Nie udało się wczytać połączeń"
-    },
-    "eyebrow": "Integracje",
-    "filters": {
-      "allPlatforms": "Wszystkie platformy",
-      "allStatuses": "Wszystkie statusy",
-      "platform": "Filtruj według platformy",
-      "searchLabel": "Szukaj połączeń",
-      "searchPlaceholder": "Nazwa, platforma lub ID",
-      "status": "Filtruj według statusu"
     },
     "loading": {
       "message": "Pobieranie aktualnej listy połączeń i podsumowania ich kondycji.",
       "title": "Wczytywanie połączeń"
     },
-    "newConnection": "Nowe połączenie",
     "statusOptions": {
       "active": "Aktywne",
       "archived": "Zarchiwizowane",
       "disabled": "Wyłączone",
       "error": "Błąd",
       "needs_reauth": "Wymaga ponownej autoryzacji"
-    },
-    "title": "Połączenia"
+    }
   },
   "createConnectionForm": {
     "create": "Utwórz połączenie",
@@ -1925,91 +1897,65 @@
     "webserviceEndpoint": "Endpoint webservice"
   },
   "pricingAndSyncSection": {
-    "activity": {
-      "description": "Ostatnie decyzje cenowe w tym połączeniu.",
-      "title": "Ostatnia aktywność",
-      "unavailable": "Historia aktywności nie jest jeszcze dostępna."
-    },
-    "blocked": {
-      "defaultRule": "Nie można jeszcze zapisać. Reguła domyślna: {error}",
-      "sourceOverride": "Nie można jeszcze zapisać. Nadpisanie dla źródła: {error}"
-    },
-    "defaultRule": {
-      "description": "Używana dla każdego źródła poniżej, chyba że któremuś nadasz własną regułę.",
-      "edit": "Edytuj regułę domyślną",
-      "modeLabel": "Domyślny tryb synchronizacji cen",
-      "title": "Domyślna reguła cenowa"
-    },
-    "discard": "Odrzuć",
+    "discard": "Cofnij zmiany",
     "drop": {
-      "confirm": "Odrzuć i zapisz",
-      "description": {
-        "few": "Zapisanie trwale usunie: {items}. Zostaną przywrócone wartości domyślne.",
-        "many": "Zapisanie trwale usunie: {items}. Zostaną przywrócone wartości domyślne.",
-        "one": "Zapisanie trwale usunie: {items}. Zostanie przywrócona wartość domyślna.",
-        "other": "Zapisanie trwale usunie: {items}. Zostaną przywrócone wartości domyślne."
-      },
+      "confirm": "Usuń i zapisz",
+      "description": "Po zapisaniu będą działać reguły kanału: {items}.",
       "item": "{label} ({parts})",
-      "title": "Usunąć własne ustawienia tego źródła?"
+      "title": "Usunąć osobne reguły?"
     },
     "errors": {
-      "marginTooHigh": "Marża musi być mniejsza niż 100%. Aby dodać więcej niż cena katalogowa, użyj narzutu.",
-      "percentInvalid": "Podaj wartość procentową równą 0 lub większą."
+      "marginTooHigh": "Marża musi być mniejsza niż 100%.",
+      "percentInvalid": "Wpisz procent, np. 10."
     },
-    "loadErrorTitle": "Nie udało się wczytać ustawień cen i synchronizacji",
-    "loadingMessage": "Wczytywanie ustawień…",
-    "loadingTitle": "Ceny i synchronizacja",
-    "modeHints": {
-      "automatic": "Nowe ceny zaczynają obowiązywać od razu po zmianie w sklepie - bez weryfikacji i bez czekania.",
-      "manual": "Nowe ceny czekają na Twoją akceptację na stronie Zmiany cen, zanim zaczną obowiązywać."
-    },
+    "loadErrorTitle": "Nie udało się wczytać reguł cenowych",
+    "loadingMessage": "Wczytywanie reguł…",
+    "loadingTitle": "Ceny w kanale",
+    "modeLabel": "Gdy cena w sklepie się zmieni",
     "modes": {
-      "automatic": "Automatycznie",
-      "manual": "Ręczna weryfikacja"
+      "automatic": "Publikuj od razu",
+      "manual": "Zapytaj mnie"
     },
-    "noRule": "Nie ustawiono reguły cenowej - cena ze sklepu jest wysyłana bez zmian.",
     "pending": {
-      "count": {
-        "few": "{n} zmiany czekają",
-        "many": "{n} zmian czeka",
-        "one": "{n} zmiana czeka",
-        "other": "{n} zmiany czeka"
-      },
-      "none": "W tym połączeniu nie czekają żadne zmiany cen.",
-      "review": "przejrzyj je"
+      "few": "{n} zmiany cen czekają na decyzję",
+      "many": "{n} zmian cen czeka na decyzję",
+      "one": "{n} zmiana ceny czeka na decyzję",
+      "other": "{n} zmiany cen czeka na decyzję"
     },
-    "ruleFields": {
+    "readOnly": "Masz dostęp tylko do odczytu. Zmiany zapisuje administrator.",
+    "rule": {
+      "example": "Produkt za {price} kosztuje",
       "percent": "Procent",
-      "rounding": "Zaokrąglenie",
+      "rounding": "Zaokrąglanie",
       "roundings": {
-        "endingIn99": "Zaokrąglij do końcówki ,99",
-        "nearestWhole": "Zaokrąglij do pełnej kwoty",
+        "endingIn99": "Do końcówki ,99",
+        "nearestWhole": "Do pełnych kwot",
         "none": "Bez zaokrąglania"
       },
-      "type": "Reguła cenowa",
+      "type": "Cena w kanale",
       "types": {
-        "margin": "Zachowaj marżę procentową",
-        "markup": "Dodaj procent",
-        "passthrough": "Użyj ceny ze sklepu bez zmian"
+        "inherit": "Według reguł wyżej",
+        "margin": "Z ustaloną marżą",
+        "markup": "Cena w sklepie + narzut",
+        "passthrough": "Taka jak w sklepie"
       }
     },
-    "save": "Zapisz zmiany",
-    "savedDescription": "Zaktualizowano ustawienia cen i synchronizacji.",
-    "savedTitle": "Zapisano",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
     "saving": "Zapisywanie…",
     "sources": {
-      "description": "Użyj tego, gdy jeden dostawca lub magazyn ma mieć inne ceny - np. drugi magazyn z własną marżą.",
-      "inheritedMode": "tryb synchronizacji",
-      "inheritedRule": "reguła",
-      "modeLabel": "Tryb synchronizacji cen dla {source}",
-      "notFound": "Powiązane źródło nie należy do obecnych źródeł tego połączenia, więc nie ma tu nic do pokazania.",
-      "ownMode": "Użyj innego trybu synchronizacji dla tego źródła",
-      "ownRule": "Użyj innej reguły dla tego źródła",
-      "showMore": "Pokaż jeszcze {count} źródeł",
-      "title": "Nadaj źródłu własne ustawienia",
-      "usingDefault": "(domyślnie: {parts})"
-    },
-    "unsaved": "Wprowadzono zmiany, które nie zostały jeszcze zapisane."
+      "inherited": "Według reguł wyżej.",
+      "notFound": "Tego sklepu nie ma już wśród źródeł tego kanału.",
+      "own": "{source}: osobne reguły",
+      "ownOff": "Teraz działają reguły wyżej.",
+      "ownOn": "Reguły wyżej go nie dotyczą.",
+      "showMore": {
+        "few": "Pokaż jeszcze {n} sklepy",
+        "many": "Pokaż jeszcze {n} sklepów",
+        "one": "Pokaż jeszcze {n} sklep",
+        "other": "Pokaż jeszcze {n} sklepu"
+      }
+    }
   },
   "rateLimitSection": {
     "ceiling": {
@@ -2264,6 +2210,11 @@
     "tokenRequired": "Token API jest wymagany"
   },
   "stockAndPricingSection": {
+    "currency": {
+      "auto": "Rozpoznaj automatycznie",
+      "description": "Ustaw ją, gdy przy zmianach cen widzisz, że nie znamy waluty tego kanału.",
+      "label": "Waluta kanału"
+    },
     "intro": "Domyślnie ten kanał docelowy otrzymuje ilość i cenę z katalogu bez zmian. Ceny katalogowe są brutto: to, co płaci kupujący, łącznie z VAT.",
     "location": {
       "assertion": "To jest <strong>deklaracja</strong>, a nie wykrycie: wybierając lokalizację, potwierdzasz, że cały obecnie nieprzypisany do lokalizacji stan tego połączenia fizycznie się w niej znajduje. Używaj tego tylko wtedy, gdy wszystko za tym połączeniem jest wysyłane z jednego miejsca - jeśli za tym połączeniem stoi więcej niż jeden fizyczny magazyn, zostaw to wyłączone, bo ustawienie przypisałoby stan do niewłaściwej lokalizacji przy realizacji.",
@@ -2280,7 +2231,7 @@
     },
     "price": {
       "example": "Cena katalogowa <strong>{price}</strong> zostanie opublikowana jako <strong>{published}</strong>. Cena ustawiona dla pojedynczej pozycji zawsze ma pierwszeństwo i nigdy nie jest tu korygowana.",
-      "managedElsewhere": "Cena publikowana w tym kanale docelowym - reguła domyślna plus ewentualne nadpisania dla źródeł - jest zarządzana na osobnej stronie. <link>Zarządzaj cenami i synchronizacją</link>.",
+      "managedElsewhere": "Ceny w tym kanale mają osobny ekran: <link>reguły cenowe</link>.",
       "percent": {
         "label": "Procent",
         "marginHint": "Musi być mniejszy niż 100. Marża 100 lub większa nie ma rozwiązania, więc zostałaby zignorowana i opublikowana byłaby cena katalogowa.",
@@ -2398,6 +2349,7 @@
     "tokenRequired": "Token mostka jest wymagany - mostek {product} odrzuca każde zapytanie bez niego."
   },
   "testOutcome": {
+    "account-blocked": "Platforma zablokowała to konto. Odblokuj je tam i przetestuj połączenie ponownie.",
     "failed": "Test się nie powiódł.",
     "misconfigured": "Brakuje części ustawień lub danych logowania albo są nieprawidłowe.",
     "missing-permissions": "Dane logowania działają, ale platforma nie nadała uprawnień, których potrzebuje połączenie.",

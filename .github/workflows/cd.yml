@@ -91,6 +91,7 @@ jobs:
             --build-arg VITE_OG_SITE_URL="$VITE_OG_SITE_URL" \
             --build-arg VITE_APP_ENV="$VITE_APP_ENV" \
             --build-arg VITE_OL_SEO_INDEXABLE="$VITE_OL_SEO_INDEXABLE" \
+            --build-arg VITE_BUILD_ID="$GITHUB_SHA" \
             -f apps/web/Dockerfile . --tag openlinker-web
 
       - name: Export openlinker-web as tar

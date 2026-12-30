@@ -1,0 +1,111 @@
+{
+  "add": {
+    "accountFound": "Account {account}, {channel}",
+    "accountFoundHidden": "Account found, {channel}",
+    "added": "Entry added. It applies from the next order.",
+    "cancel": "Cancel",
+    "cityLabel": "City",
+    "countryLabel": "Country",
+    "description": "Only new orders are checked. Orders already in OpenLinker stay as they are.",
+    "hashOnly": "Only a hash of this value is saved. It cannot be read back later.",
+    "hints": {
+      "address": "Orders to pickup points are not checked by address.",
+      "buyer-account": "The account is read from the order. Not every channel shares it.",
+      "email": "Upper and lower case do not matter. The changing part of a masked marketplace address is ignored.",
+      "phone": "Compared without the country prefix.",
+      "tax-id": "Spaces, dashes and the country prefix are ignored."
+    },
+    "postcodeLabel": "Postcode",
+    "reasonHint": "Whoever checks the order will see it. Leave out buyer data.",
+    "reasonLabel": "Reason (optional)",
+    "streetLabel": "Street and number",
+    "submit": "Add entry",
+    "submitting": "Adding...",
+    "title": "Add an entry",
+    "typeLabel": "What to block",
+    "validation": {
+      "addressRequired": "Enter the street and number",
+      "countryInvalid": "Two letters, for example PL",
+      "emailInvalid": "This does not look like an email address",
+      "phoneTooShort": "This number is too short",
+      "valueRequired": "Enter a value"
+    },
+    "valueLabels": {
+      "buyer-account": "Number of this buyer's order",
+      "email": "Email address",
+      "phone": "Phone number",
+      "tax-id": "Tax ID"
+    }
+  },
+  "card": {
+    "adminReleases": "An admin can release the hold.",
+    "message": "The order is on hold. It will not go to a shop or to packing, and its automatic sales document waits, until the hold is released.",
+    "openList": "Blocklist",
+    "release": "Release hold",
+    "title": "This buyer is on the blocklist"
+  },
+  "hash": "hash {hash}",
+  "noReason": "No reason given",
+  "page": {
+    "add": "Add entry",
+    "adminOnly": "An admin manages the blocklist.",
+    "back": "Settings",
+    "caption": "Blocklist entries",
+    "columns": {
+      "actions": "Actions",
+      "added": "Added",
+      "reason": "Reason",
+      "type": "Type",
+      "value": "Value"
+    },
+    "confirm": {
+      "cancel": "Keep",
+      "message": "It will not hold new orders any more. Orders already on hold still wait for your decision.",
+      "submit": "Remove entry",
+      "title": "Remove this entry?"
+    },
+    "description": "A new order from a buyer on the list is put on hold for a check before it goes anywhere.",
+    "empty": {
+      "message": "Add the email, phone, address, tax ID or account of a buyer whose orders you want to check by hand.",
+      "title": "The list is empty"
+    },
+    "error": {
+      "retry": "Try again",
+      "title": "Could not load the blocklist"
+    },
+    "eyebrow": "Settings",
+    "hashOnly": {
+      "message": "Entries are shown as hashes. Matching works the same way.",
+      "title": "This installation does not store buyer data"
+    },
+    "heldOrders": "Orders on hold:",
+    "hint": "Every entry works in all channels, except a buyer account, which works only in its own.",
+    "loading": {
+      "message": "Loading the blocklist.",
+      "title": "Loading"
+    },
+    "remove": "Remove",
+    "removeAria": "Remove entry: {type} {value}",
+    "removed": "Entry removed.",
+    "section": "Entries",
+    "short": "Blocklist",
+    "title": "Buyer blocklist",
+    "unknownChannel": "Removed channel"
+  },
+  "tile": {
+    "count": {
+      "one": "{n} entry",
+      "other": "{n} entries"
+    },
+    "description": "A new order from a buyer on this list waits for a check.",
+    "open": "Open",
+    "title": "Buyer blocklist"
+  },
+  "types": {
+    "address": "Delivery address",
+    "buyer-account": "Buyer account in a channel",
+    "email": "Email",
+    "phone": "Phone",
+    "tax-id": "Tax ID"
+  }
+}

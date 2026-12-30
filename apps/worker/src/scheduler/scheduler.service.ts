@@ -560,6 +560,7 @@ export class SchedulerService implements OnModuleDestroy {
       this.registerFulfillmentRoutingReapSweepTask();
       this.registerSaleDecrementReconcileSweepTask();
       this.registerOrderHoldReconcileTask();
+      this.registerOrdersAwaitingShopResumeTask();
       this.registerSalesDocumentBatchTickTask();
 
       // Drain plugin-contributed tasks — populated at `onModuleInit`, complete
@@ -1343,6 +1344,23 @@ export class SchedulerService implements OnModuleDestroy {
       generatePayload: () => ({ schemaVersion: 1 }),
       generateIdempotencyKey: (_connection, timestamp) =>
         `inventory:sale-decrement:reconcile-sweep:${timestamp}`,
+    });
+  }
+
+  /**
+   * Register the pass that drives again the orders which waited for their
+   * account's shop or firm (#4671, ADR-093). Once for the deployment: which
+   * accounts wait is read from the orders. A quiet tick is one indexed read.
+   */
+  private registerOrdersAwaitingShopResumeTask(): void {
+    const systemConnection = this.buildSystemConnection();
+    this.tasks.push({
+      taskId: 'orders-awaiting-shop-resume',
+      jobType: 'orders.awaitingShop.resume',
+      cronExpression: '*/10 * * * *',
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) => `orders:awaitingShop:resume:${timestamp}`,
     });
   }
 

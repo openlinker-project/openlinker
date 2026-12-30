@@ -16,6 +16,10 @@ verification checklist.
 
 ---
 
+> **Installing for real use?** Ready-made images (`ghcr.io/openlinker-project/app`
+> and `/web`) come with the [production deployment guide](./production-deployment-guide.md).
+> This demo builds its own.
+
 ## Table of Contents
 
 1. [Prerequisites](#1-prerequisites)
@@ -179,6 +183,28 @@ Look for `certificate obtained successfully` per domain in the log output.
 Omitting `-f docker-compose.proxy.yml` reproduces the plain-HTTP localhost
 demo exactly as documented in the [base setup guide](./one-command-demo-setup-guide.md)
 — this overlay changes nothing else.
+
+### Caching rules for your own proxy or CDN
+
+Caddy passes the web image's cache headers through unchanged. If you put
+another proxy or a CDN in front, keep these headers as they are:
+
+| Path | Header sent by the `web` image | Rule |
+|---|---|---|
+| `/version.json` | `Cache-Control: no-store` | Never cache. Open tabs read it to notice a new release |
+| `/` and every app page (`index.html`) | `Cache-Control: no-cache` | Never serve it without asking the `web` container again. A cached copy keeps operators on the old version |
+| `/assets/*` | `Cache-Control: public, immutable` | Cache as long as you like. File names change with the content |
+
+Check the result on the public address:
+
+```bash
+curl -sI https://<WEB_DOMAIN>/version.json | grep -i cache-control   # no-store
+curl -sI https://<WEB_DOMAIN>/ | grep -i cache-control               # no-cache
+```
+
+Pass the commit when you build, so Settings shows which build is running:
+`VITE_BUILD_ID=$(git rev-parse HEAD) docker compose ... up -d --build`. Without
+it, the build time is used.
 
 ## 6. Local verification (no real DNS needed)
 

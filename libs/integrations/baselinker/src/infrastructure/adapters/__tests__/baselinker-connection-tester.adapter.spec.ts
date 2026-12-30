@@ -30,6 +30,17 @@ describe('BaselinkerConnectionTesterAdapter', () => {
     expect(result.message).not.toContain(TOKEN);
   });
 
+  it('should name a blocked account apart from a wrong token and a request limit', async () => {
+    const result = await run({
+      status: 'ERROR',
+      error_code: 'ERROR_USER_ACCOUNT_BLOCKED',
+      error_message: 'The account related to provided token is blocked',
+    });
+
+    expect(result).toMatchObject({ success: false, outcome: 'account-blocked' });
+    expect(result.message).toContain('Unblock it in the Base panel');
+  });
+
   it.each([
     ['a catalogue that is gone', { inventoryId: 1, priceGroupId: 105 }, 'no catalogue with id 1'],
     ['a price group the catalogue does not use', { inventoryId: 307, priceGroupId: 9 }, 'Price group 9'],

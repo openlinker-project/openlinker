@@ -10,6 +10,7 @@
  *
  * @module apps/api/src/integrations
  */
+import { FirmsModule } from '@openlinker/core/firms';
 import { Module } from '@nestjs/common';
 import {
   IntegrationsModule as CoreIntegrationsModule,
@@ -59,6 +60,11 @@ import { ConnectionDiagnosticsService } from './application/services/connection-
 import { CONNECTION_DIAGNOSTICS_SERVICE_TOKEN } from './application/interfaces/connection-diagnostics.service.interface';
 import { ConnectionPricingSyncService } from './application/services/connection-pricing-sync.service';
 import { CONNECTION_PRICING_SYNC_SERVICE_TOKEN } from './application/interfaces/connection-pricing-sync.service.interface';
+import { MappingsModule } from '@openlinker/core/mappings';
+import { OrdersModule } from '@openlinker/core/orders';
+import { SalesDocumentsModule } from '@openlinker/core/sales-documents';
+import { ServiceChoicesService } from './application/services/service-choices.service';
+import { SERVICE_CHOICES_SERVICE_TOKEN } from './application/interfaces/service-choices.service.interface';
 import { DemoModeService } from '../auth/demo-mode.service';
 import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
 
@@ -68,6 +74,11 @@ import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
     CoreListingsModule, // #2084 taxonomy bootstrap on connection create/enable
     CoreInventoryModule, // #2407 routing enablement guard reads the location count
     IdentifierMappingModule,
+    FirmsModule, // #4670 a new connection gets its firm
+    // #4674 the choices of an account: carriers, documents, waiting orders
+    MappingsModule,
+    SalesDocumentsModule,
+    OrdersModule,
     SyncModule, // Required for cursor repository
     CoreFiscalizationModule, // #3179 — FISCAL_REGISTRATION_SERVICE_TOKEN for connection diagnostics
     CoreInvoicingModule, // #3179 — INVOICE_SERVICE_TOKEN for connection diagnostics
@@ -120,6 +131,8 @@ import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
     // two above are: one app-layer service per composed read, controllers thin.
     ConnectionDiagnosticsService,
     { provide: CONNECTION_DIAGNOSTICS_SERVICE_TOKEN, useExisting: ConnectionDiagnosticsService },
+    ServiceChoicesService,
+    { provide: SERVICE_CHOICES_SERVICE_TOKEN, useExisting: ServiceChoicesService },
     ConnectionPricingSyncService,
     { provide: CONNECTION_PRICING_SYNC_SERVICE_TOKEN, useExisting: ConnectionPricingSyncService },
     // Wired locally (mirrors SystemModule) — DemoModeService depends only on
@@ -132,6 +145,11 @@ import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
   // for the infra-connection health rollup, #1619) can inject INTEGRATIONS_SERVICE_TOKEN
   // via this module without re-importing CoreIntegrationsModule directly.
   // (NestJS dedupes the singleton instance, so plugin-registered testers stay intact.)
-  exports: [PluginRegistryModule, CoreIntegrationsModule, CONNECTION_SERVICE_TOKEN],
+  exports: [
+    PluginRegistryModule,
+    CoreIntegrationsModule,
+    CONNECTION_SERVICE_TOKEN,
+    SERVICE_CHOICES_SERVICE_TOKEN,
+  ],
 })
 export class IntegrationsModule {}

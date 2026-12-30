@@ -175,7 +175,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // a re-decision of orders already waiting, whose documents are `fiscal` jobs.
     // `fiscalization.registration.reconcile` is the forty-third: a cron-paced
     // re-check of in-doubt receipts that nobody is waiting on.
-    expect(registry.getJobTypesByLane('bulk')).toHaveLength(43);
+    expect(registry.getJobTypesByLane('bulk')).toHaveLength(44);
     expect(registry.getJobTypesByLane('fiscal')).toHaveLength(5);
     // #4179's `marketplace.notifications.drain` is the eighth: like the orders
     // poll it shortens, one cron-paced read that enqueues `realtime` children.

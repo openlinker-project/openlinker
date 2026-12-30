@@ -34,6 +34,39 @@
     "failedOrders": "Failed",
     "jobs": "Background jobs"
   },
+  "newVersion": {
+    "close": "Close. The bar comes back with the next version",
+    "detail": "Refresh to start using it. A full refresh may be needed.",
+    "failedPage": {
+      "body": "Refresh to try again. If that doesn't help, do a full refresh so the browser downloads the new version.",
+      "build": "build {id}",
+      "goToStart": "Go to the start page",
+      "missingBody": "Check the address or go to the start page.",
+      "missingTitle": "There is no such page",
+      "staleBody": "Refresh to open it.",
+      "staleTitle": "This page now needs the new version",
+      "title": "This page won't open"
+    },
+    "fullRefresh": {
+      "label": "How to do a full refresh",
+      "phone": "Phone",
+      "phoneHint": "The \"Refresh\" button is enough.",
+      "saveFirst": "The page will load again. Save your changes first so you don't lose them.",
+      "summary": "The browser remembers the old version and sometimes shows it even after a refresh. Press these keys together to make it download the new one.",
+      "title": "Full refresh",
+      "windowsAndLinux": "Windows and Linux"
+    },
+    "refresh": "Refresh",
+    "saveFirst": "Save your changes first so you don't lose them.",
+    "title": "A new version of OpenLinker is available",
+    "titleWithVersion": "A new version of OpenLinker is available: {version}",
+    "unsaved": {
+      "back": "Go back",
+      "body": "Refreshing will discard them. Go back to save them.",
+      "refresh": "Refresh anyway",
+      "title": "You have unsaved changes"
+    }
+  },
   "pages": {
     "adapters": "Adapters",
     "advancedSetup": "Advanced setup",
@@ -45,6 +78,7 @@
     "bundleEdit": "Bundle",
     "bundleNew": "New bundle",
     "bundles": "Bundles",
+    "buyerBlocklist": "Buyer blocklist",
     "buyerData": "Buyer data",
     "buyerEmail": "Buyer email",
     "buyerEmails": "Buyer emails",
@@ -84,6 +118,7 @@
     "packBench": "Pack bench",
     "packingRules": "Packing rules",
     "paymentKinds": "Payment kinds",
+    "priceChanges": "Price changes",
     "product": "Product",
     "products": "Products",
     "promotion": "Promotion",
@@ -134,6 +169,7 @@
     "connections": "Connections",
     "development": "Development",
     "diagnostics": "Diagnostics",
+    "listings": "Listings",
     "orders": "Orders",
     "platform": "Platform",
     "products": "Products",

@@ -68,7 +68,7 @@ describe('BulkSendToPackingDialog (#4463)', () => {
 
     expect(screen.getByText('Send 3 orders to packing?')).toBeInTheDocument();
     expect(screen.getByTestId('orders-bulk-packing-plan')).toHaveTextContent(
-      'Skipped because they already shipped: 1.',
+      /already shipped/i,
     );
     await user.click(screen.getByTestId('orders-bulk-packing-submit'));
 

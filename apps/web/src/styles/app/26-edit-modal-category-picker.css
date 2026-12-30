@@ -372,34 +372,6 @@
   color: var(--text-muted);
 }
 
-/* ── Shipments list — failed-rejection hint in the status cell (#1800) ── */
-.shipment-status-cell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-start;
-}
-
-.shipment-status-cell__error {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 32ch;
-}
-
-.shipment-status-cell__error-message {
-  font-size: 0.75rem;
-  color: var(--status-error-fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shipment-status-cell__error-time {
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-}
-
 /* ── Shipments list — row-accordion recovery detail (#1826) ─────────────── */
 .shipment-row-detail {
   display: flex;
@@ -419,8 +391,9 @@
    NO chip/border/dot/background — that styling would read as a second
    clickable control, which an earlier UX pass on this issue's mockup
    specifically flagged and reversed. Color is reinforcement only; the word
-   itself (Fix/Finish/Send/View) is the actual signal. */
+   itself is the actual signal. */
 .shipments-page__severity {
+  overflow-wrap: normal;
   font-weight: 600;
   font-size: 0.8125rem;
 }
@@ -452,28 +425,6 @@
 
 .shipments-page__severity[data-severity='Send'] {
   color: var(--status-info-fg);
-}
-
-.shipments-page__severity[data-severity='View'] {
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-/* #1800 — mobile card view. The dense desktop table row keeps the reason on
-   one truncated line (density budget) with the full text on native `title`
-   hover; a card has vertical room and no hover on touch, so let the reason
-   wrap to full text there — otherwise triage-from-phone can only read a
-   clamped fragment. `overflow-wrap: anywhere` keeps a long unbroken token
-   (e.g. a traceId embedded in the message) from overflowing the card. */
-.data-table__card .shipment-status-cell__error {
-  max-width: 100%;
-}
-
-.data-table__card .shipment-status-cell__error-message {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
 }
 
 /* Loading-state skeleton (avoids CLS on first paint while connections

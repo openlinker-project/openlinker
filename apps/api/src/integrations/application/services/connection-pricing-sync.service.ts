@@ -48,7 +48,13 @@ import {
   readPricingRuleForSource,
   readPriceSyncModeForSource,
 } from '@openlinker/core/identifier-mapping';
-import { PRICE_CHANGES_SERVICE_TOKEN, type IPriceChangesService } from '@openlinker/core/listings';
+import {
+  DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN,
+  PRICE_CHANGES_SERVICE_TOKEN,
+  readConnectionCurrency,
+  type IDestinationCurrencyResolutionService,
+  type IPriceChangesService,
+} from '@openlinker/core/listings';
 import {
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
@@ -98,7 +104,9 @@ export class ConnectionPricingSyncService implements IConnectionPricingSyncServi
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrationsService: IIntegrationsService,
     @Inject(SYNC_LOCK_TOKEN)
-    private readonly lock: SyncLockPort
+    private readonly lock: SyncLockPort,
+    @Inject(DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN)
+    private readonly destinationCurrency: IDestinationCurrencyResolutionService
   ) {}
 
   async getPricingSync(connectionId: string): Promise<ConnectionPricingSyncView> {
@@ -279,6 +287,9 @@ export class ConnectionPricingSyncService implements IConnectionPricingSyncServi
     });
 
     return {
+      currency:
+        readConnectionCurrency(connection.config) ??
+        (await this.destinationCurrency.resolveForConnection(connection.id)),
       default: {
         mode: syncConfig.default,
         rule: pricingConfig.default,

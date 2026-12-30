@@ -113,11 +113,21 @@ export const SalesDocumentUnresolvedReasonValues = [
    */
   'routed-connection-unavailable',
   /**
+   * Routing named an issuer of ANOTHER firm (ADR-093), typically through a
+   * country default, which can name only one. Issuing would put the wrong
+   * seller on the document, so nothing is issued.
+   */
+  'issuer-of-another-firm',
+  /** Several firms exist and nobody knows whose the selling account is. */
+  'source-without-firm',
+  /**
    * No rule matched and the country's last row says `hold` (#4507): the
    * operator chose to issue nothing automatically in this country. A choice,
    * not a gap - the remedy, if any, is a rule or a different last row.
    */
   'country-set-to-hold',
+  /** "We do not issue documents" was chosen for the selling account (ADR-093). A choice, not a gap. */
+  'account-without-documents',
 ] as const;
 
 export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -171,6 +181,10 @@ export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReaso
  * price for the component in the shop / catalogue); the badge clears on the
  * next transition once it is.
  *
+ * ALSO WRITTEN (#3597): `'fraud-review-hold'` - the order waits for a person to
+ * decide whether it is genuine, and a document cannot be taken back. Releasing
+ * the hold re-runs the order, which clears this and issues the document.
+ *
  * DECLARED BUT NEVER WRITTEN, each blocked on a prerequisite ADR-041 names:
  *   - `'missing-required-tax-id'` — needs a buyer tax id on the order contract;
  *     no such field exists on `Order` today.
@@ -189,6 +203,7 @@ export const SalesDocumentGateBlockReasonValues = [
   'tax-rate-conflict',
   'line-total-mismatch',
   'bundle-split-unknown',
+  'fraud-review-hold',
   'trigger-model-manual',
   'trigger-model-batched',
 ] as const;
@@ -415,7 +430,12 @@ export const SalesDocumentAttentionReasonValues: readonly SalesDocumentGateBlock
   SalesDocumentGateBlockReasonValues.filter(
     // #3583: a batched order is waiting for its scheduled run, a configured
     // workflow exactly like manual, not a fault to alarm on.
-    (reason) => reason !== 'trigger-model-manual' && reason !== 'trigger-model-batched',
+    // #3597: an order in fraud review is already counted as held, and the hold is
+    // what needs handling; counting its document too would report it twice.
+    (reason) =>
+      reason !== 'trigger-model-manual' &&
+      reason !== 'trigger-model-batched' &&
+      reason !== 'fraud-review-hold',
   );
 
 /**
@@ -443,7 +463,7 @@ export const SalesDocumentAttentionReasonValues: readonly SalesDocumentGateBlock
  * count and its filter chip skip it.
  */
 export const SalesDocumentUncountedUnresolvedReasonValues: readonly SalesDocumentUnresolvedReason[] =
-  ['no-connection-declares-document-kind'];
+  ['no-connection-declares-document-kind', 'account-without-documents'];
 
 // Emptiness matters here — a consumer builds a SQL `IN (…)` list from this array
 // at class-definition time and `IN ()` is a Postgres syntax error — but the guard

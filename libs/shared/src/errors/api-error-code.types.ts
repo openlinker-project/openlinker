@@ -277,6 +277,18 @@ export const ApiErrorCodeValues = [
   'ORDER_TAG_NOT_FOUND',
   /** The workspace already has the most tags it may hold. params: `limit`. */
   'ORDER_TAG_LIMIT_REACHED',
+  /** The channel does not say which account placed the order. params: `connectionId`. */
+  'BUYER_BLOCKLIST_ACCOUNT_UNKNOWN',
+  /** The value is already on the buyer blocklist. */
+  'BUYER_BLOCKLIST_ENTRY_DUPLICATE',
+  /** No blocklist entry has this id. params: `entryId`. */
+  'BUYER_BLOCKLIST_ENTRY_NOT_FOUND',
+  /** Several shops have an order with this number. params: `orderNumber`. */
+  'BUYER_BLOCKLIST_ORDER_AMBIGUOUS',
+  /** No order has this number. params: `orderNumber`. */
+  'BUYER_BLOCKLIST_ORDER_NOT_FOUND',
+  /** Nothing in the value to compare orders by. params: `type`. */
+  'BUYER_BLOCKLIST_VALUE_INVALID',
   /** The connection's order source sets the payment kind itself and ignores the map. params: `connectionId`. */
   'PAYMENT_METHOD_MAP_UNSUPPORTED',
   /** A refund with this idempotency key already exists for the order. params: `orderId`. */
@@ -329,6 +341,8 @@ export const ApiErrorCodeValues = [
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */
   'BENCH_LABEL_UNAVAILABLE',
+  /** Generating the first label was refused. params: `reason` (a `BenchGenerateLabelRefusalReason`). */
+  'BENCH_LABEL_GENERATE_REFUSED',
   /** Replacing the label was refused. params: `reason` (a `BenchReplaceLabelRefusalReason`). */
   'BENCH_LABEL_REPLACE_REFUSED',
   /** A label replacement must send exactly one parcel shape (template, box, or weight). */
@@ -349,6 +363,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_NOT_FOUND',
   /** The shipment cannot be cancelled in its state. params: `shipmentId`. */
   'SHIPMENT_NOT_CANCELLABLE',
+  /** The order stops this parcel, or a newer label replaced it. params: `shipmentId`, `reason`. */
+  'SHIPMENT_DO_NOT_SEND',
   /** Another dispatch for the order is in progress; nothing was bought, retry. params: `orderId`. */
   'SHIPMENT_DISPATCH_CONTENDED',
   'ADDITIONAL_LABEL_REFUSED',
@@ -676,6 +692,8 @@ export const ApiErrorCodeValues = [
   'ALLEGRO_COMMAND_NOT_FOUND',
   /** Base does not accept the API token. */
   'BASE_TOKEN_REJECTED',
+  /** Base blocked the account the token belongs to. */
+  'BASE_ACCOUNT_BLOCKED',
   /** The catalogues of a Base account could not be read; retry shortly. */
   'BASE_CATALOGUES_UNAVAILABLE',
 
@@ -828,6 +846,22 @@ export const ApiErrorCodeValues = [
   'CONNECTION_DISABLED',
   /** Another connection still points at this one. params: `connectionId`, `reason`; `referrers` lists them. */
   'CONNECTION_IN_USE',
+  /** Two connections of different firms cannot be linked. params: `connectionName`, `otherConnectionName`. */
+  'CONNECTIONS_OF_DIFFERENT_FIRMS',
+  /** Only a carrier can be shared between firms. params: `connectionName`. */
+  'CONNECTION_NOT_SHAREABLE',
+  /** The connection serves the whole install and belongs to no firm. params: `connectionId`. */
+  'CONNECTION_INSTALL_WIDE',
+  /** No firm has this id. params: `firmId`. */
+  'FIRM_NOT_FOUND',
+  /** A firm name needs 1 to 120 characters. */
+  'FIRM_NAME_INVALID',
+  /** Another firm has this name. params: `firmName`. */
+  'FIRM_NAME_TAKEN',
+  /** The firm still owns or uses connections. params: `firmId`. */
+  'FIRM_IN_USE',
+  /** The setup plan has a field that cannot be stored. params: `field`. */
+  'FIRM_SETUP_PLAN_INVALID',
   /** The connection has no category tree to read. params: `connectionId`. */
   'TAXONOMY_SOURCE_UNAVAILABLE',
   /** Available stock could not be read, so nothing was published. params: `connectionId`, `internalVariantId`. */
