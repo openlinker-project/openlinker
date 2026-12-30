@@ -130,6 +130,7 @@ describe('InPost Von Halsky connection (#4689)', () => {
         'ReturnSourceReader',
         'ReturnDecliner',
         'RefundPaymentReader',
+        'ComplaintResponder',
       ],
     });
 
