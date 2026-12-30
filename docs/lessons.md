@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Send a PrestaShop webservice write the whole resource, and check the result in the shop
+
+**Context**: #4727. The PrestaShop product publisher sent only the fields it knew, on a POST and on a PUT.
+
+**Problem**: the webservice stores every field that is left out as empty or 0, on both methods. A published product had `state`, `available_for_order`, `show_price` and `minimal_quantity` at 0, so the storefront showed no price and nobody could buy it. Each update also removed the manufacturer, the dimensions and the short description. The unit tests checked the request body and passed. The same behaviour had already been found three times in the package: the stock row, the visibility write and the bundle create.
+
+**Rule**: for a PUT, read the resource, change your fields and send the rest back. For a POST, state every field whose 0 means something. Then open the product in the storefront: price, buy button, category. `PATCH` changes only the sent fields, but check that the oldest supported version has it before you use it.
+
+**Applies to**: `libs/integrations/prestashop/**` writes through `createResource` / `updateResource`.
+
+**Source**: #4727
+
 ## Check a new adapter call against the HTTP client's own path contract, not against a mock
 
 **Context**: #4624 E2. The WooCommerce refund reader and executor called `orders/{id}/refunds`.

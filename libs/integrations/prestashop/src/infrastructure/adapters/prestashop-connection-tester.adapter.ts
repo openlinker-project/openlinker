@@ -73,6 +73,8 @@ export const PRESTASHOP_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
   permission('currencies', 'GET', []),
   permission('products', 'GET', [PM, IM, OPM, PP]),
   permission('combinations', 'GET', [PM]),
+  // Without it a publish cannot see that a variant in the shop has the same SKU, and warns.
+  permission('combinations', 'GET', [PP], true),
   permission('stock_availables', 'GET', [IM, OPM, PP]),
   permission('categories', 'GET', [PM, PP, CP]),
   permission('product_options', 'GET', [PM]),

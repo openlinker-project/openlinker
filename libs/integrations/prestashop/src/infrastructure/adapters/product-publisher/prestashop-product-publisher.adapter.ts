@@ -13,6 +13,11 @@
  * Stock is set via the auto-created `stock_availables` row after create/upsert —
  * PS WS does not accept `quantity` inline on the product body.
  *
+ * An update reads the product first and writes its own values back under the
+ * published ones, because a webservice PUT stores every field left out as empty
+ * or 0. The OL variant id travels in `supplier_reference`, where a retry finds
+ * a product whose mapping was never saved; `reference` holds the SKU.
+ *
  * `ShopProductVisibilityWriter` (#3962) takes a product deleted at the master
  * off sale by flipping its `active` flag (read-modify-write, see
  * `setShopProductVisibility`).
@@ -45,12 +50,21 @@ import {
   PrestashopApiException,
   PrestashopResourceNotFoundException,
 } from '@openlinker/integrations-prestashop';
+import { PrestashopPermissionDeniedException } from '../../../domain/exceptions/prestashop-permission-denied.exception';
+import {
+  PRESTASHOP_ON_SALE_FIELDS,
+  findReferenceProblem,
+  isSearchableReference,
+  storesGtin14,
+  toPrestashopBarcode,
+} from './prestashop-product-fields.policy';
 import { findAcrossPrestashopResourcePages } from '../../http/prestashop-paged-read';
 
 import type { IPrestashopWebserviceClient } from '../../http/prestashop-webservice.client.interface';
 import type {
   PrestashopCategoryListItem,
   PrestashopCategoryResponse,
+  PrestashopCombinationListItem,
   PrestashopFeatureAssociation,
   PrestashopFeatureListItem,
   PrestashopFeatureResponse,
@@ -60,6 +74,7 @@ import type {
   PrestashopProductListItem,
   PrestashopProductResponse,
   PrestashopProductWriteBody,
+  PrestashopShopProduct,
   PrestashopStockAvailableItem,
 } from './prestashop-product-publish.types';
 
@@ -95,8 +110,26 @@ function isJsonLangField(value: unknown): value is Array<{ id: string | number; 
   );
 }
 
+/** A plain column as trimmed text; the JSON read leaves an empty column out. */
+function readColumn(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+}
+
+/** Whether a read product belongs to any category, in the JSON or the XML read shape. */
+function hasCategory(product: PrestashopShopProduct): boolean {
+  const categories = product.associations?.categories;
+  if (Array.isArray(categories)) return categories.length > 0;
+  return typeof categories === 'object' && categories !== null && 'category' in categories;
+}
+
 function langField(value: string, languageId = '1'): PrestashopLangField {
   return { language: [{ '@_id': languageId, '#text': value }] };
+}
+
+/** An existing shop product and the values the shop has for it. */
+interface PublishTarget {
+  id: string;
+  product: PrestashopShopProduct;
 }
 
 export class PrestashopProductPublisherAdapter
@@ -152,6 +185,16 @@ export class PrestashopProductPublisherAdapter
       cmd.platformParams?.languageId ?? (this.connection.config?.langId as number | undefined) ?? 1
     );
 
+    const warnings: string[] = [];
+    const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
+
+    // The refusals come first, so a refused product leaves no feature behind.
+    const sku = this.readSku(cmd);
+    const pricing = await this.resolveShopPricing(cmd);
+    const target = await this.findPublishTarget(cmd);
+    const reference = await this.resolveReference(cmd, sku, target, languageId, warnings);
+    const barcode = await this.resolveBarcode(cmd.barcode, warnings);
+
     // Provision features hard-fail: associations are structural — a product without
     // its declared features is semantically incomplete, unlike a missing image.
     const featureAssociations =
@@ -159,42 +202,29 @@ export class PrestashopProductPublisherAdapter
         ? await this.provisionFeatures(cmd.parameters, languageId)
         : [];
 
-    const pricing = await this.resolveShopPricing(cmd);
-    const body = this.buildProductBody(cmd, languageId, featureAssociations, pricing);
-    const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
+    const body = this.buildProductBody(cmd, languageId, featureAssociations, pricing, target, {
+      reference,
+      barcode,
+    });
 
     this.logger.debug(
       `Publishing variant=${cmd.internalVariantId} connection=${this.connection.id} ` +
-        `mode=${isUpsert ? 'upsert' : 'create'} status=${cmd.status}`
+        `mode=${target !== null ? 'update' : 'create'} status=${cmd.status}`
     );
 
     let response: PrestashopProductResponse;
     try {
-      if (isUpsert) {
-        response = await this.client.updateResource<PrestashopProductResponse>(
-          'products',
-          String(cmd.externalProductId),
-          { id: String(cmd.externalProductId), ...body }
-        );
-      } else {
-        // Create-idempotency guard (#1107, Piotr review): a prior attempt may have
-        // created the product but died before core persisted the identifier
-        // mapping, leaving an orphan. Because `body.reference` = internalVariantId
-        // is a stable server-side key, look it up first and ADOPT the orphan
-        // (update it) instead of creating a duplicate. A lookup miss → first
-        // publish → create. A lookup error propagates (mapped below) rather than
-        // falling through to create, so a flaky GET can never spawn a duplicate.
-        const orphanId = await this.findExistingByReference(cmd.internalVariantId);
-        response =
-          orphanId != null
-            ? await this.client.updateResource<PrestashopProductResponse>('products', orphanId, {
-                id: orphanId,
-                ...body,
-              })
-            : await this.client.createResource<PrestashopProductResponse>('products', body);
-      }
+      response =
+        target !== null
+          ? await this.client.updateResource<PrestashopProductResponse>('products', target.id, {
+              ...body,
+              id: target.id,
+            })
+          : await this.client.createResource<PrestashopProductResponse>('products', body);
     } catch (err) {
-      throw this.toPublishError(err);
+      throw isUpsert
+        ? this.toTargetError(err, String(cmd.externalProductId))
+        : this.toPublishError(err);
     }
 
     const productId = String(response.id);
@@ -202,7 +232,6 @@ export class PrestashopProductPublisherAdapter
 
     // Upload images best-effort: per-image failures are warned, not fatal.
     // Mirrors the updateStock posture — an unset image heals on the next sync.
-    const warnings: string[] = [];
     if (cmd.content?.imageUrls != null && cmd.content.imageUrls.length > 0) {
       await this.uploadImages(productId, cmd.content.imageUrls, warnings);
     }
@@ -239,7 +268,7 @@ export class PrestashopProductPublisherAdapter
     try {
       product = await this.client.getResource<Record<string, unknown>>('products', productId);
     } catch (err) {
-      throw this.toVisibilityError(err, productId);
+      throw this.toTargetError(err, productId);
     }
 
     const active = cmd.visible ? '1' : '0';
@@ -260,7 +289,7 @@ export class PrestashopProductPublisherAdapter
         active,
       });
     } catch (err) {
-      throw this.toVisibilityError(err, productId);
+      throw this.toTargetError(err, productId);
     }
   }
 
@@ -286,7 +315,7 @@ export class PrestashopProductPublisherAdapter
   }
 
   /** A product gone shop-side is a stale mapping; everything else maps like a publish. */
-  private toVisibilityError(error: unknown, productId: string): unknown {
+  private toTargetError(error: unknown, productId: string): unknown {
     if (
       error instanceof PrestashopResourceNotFoundException ||
       (error instanceof PrestashopApiException && error.statusCode === 404)
@@ -502,22 +531,186 @@ export class PrestashopProductPublisherAdapter
     ]);
   }
 
+  /** The variant's SKU, or `undefined` when it has none. Refuses one PrestaShop cannot store. */
+  private readSku(cmd: PublishProductCommand): string | undefined {
+    const sku = cmd.sku?.trim() ?? '';
+    if (sku === '') return undefined;
+    const problem = findReferenceProblem(sku);
+    if (problem !== null) throw this.refuse(problem.code, problem.message);
+    return sku;
+  }
+
+  /**
+   * The `reference` to write, or `undefined` to leave the one in the shop.
+   *
+   * A SKU another product has is refused on a create. A product already in the
+   * shop is published with a warning instead, so its price and stock keep
+   * following the catalogue. An OL id left in the reference is cleared.
+   */
+  private async resolveReference(
+    cmd: PublishProductCommand,
+    sku: string | undefined,
+    target: PublishTarget | null,
+    languageId: string,
+    warnings: string[]
+  ): Promise<string | undefined> {
+    const shopReference = readColumn(target?.product.reference);
+    const fallback = shopReference === cmd.internalVariantId ? '' : undefined;
+    if (sku === undefined) return fallback;
+    if (sku === shopReference) return sku;
+
+    const holder = await this.findSkuHolder(sku, target?.id, languageId, warnings);
+    if (holder === null) return sku;
+
+    const message =
+      `The SKU "${sku}" is already the reference of ${holder} in this shop. Change the SKU of ` +
+      `this variant in the catalogue, or the reference in PrestaShop, then publish again.`;
+    if (target === null) throw this.refuse('SKU_ALREADY_USED', message);
+    warnings.push(`sku: ${message} The rest of product ${target.id} was updated.`);
+    return fallback;
+  }
+
+  /**
+   * Which other product of the shop has this SKU, on itself or on a
+   * combination, or `null` when none has. PrestaShop itself accepts two
+   * products with one reference.
+   *
+   * The match is decided here: the shop compares without case, and only the
+   * exact code is the same SKU.
+   */
+  private async findSkuHolder(
+    sku: string,
+    ownProductId: string | undefined,
+    languageId: string,
+    warnings: string[]
+  ): Promise<string | null> {
+    if (!isSearchableReference(sku)) {
+      warnings.push(
+        `sku: PrestaShop cannot search for the SKU "${sku}", so OpenLinker did not check ` +
+          `whether another product in the shop has it`
+      );
+      return null;
+    }
+    const context = { connectionId: this.connection.id, detail: `searching for SKU "${sku}"` };
+
+    try {
+      const product = await findAcrossPrestashopResourcePages<PrestashopProductListItem>(
+        this.client,
+        'products',
+        { custom: { reference: sku }, display: '[id,reference,name]' },
+        (row) => readColumn(row.reference) === sku && String(row.id) !== ownProductId,
+        context
+      );
+      if (product !== null) {
+        return this.describeProduct(String(product.id), product.name, languageId);
+      }
+
+      const combination = await findAcrossPrestashopResourcePages<PrestashopCombinationListItem>(
+        this.client,
+        'combinations',
+        { custom: { reference: sku }, display: '[id,id_product,reference]' },
+        (row) => readColumn(row.reference) === sku && String(row.id_product) !== ownProductId,
+        context
+      );
+      if (combination === null) return null;
+      const productId = String(combination.id_product);
+      const parent = await this.client.getResource<PrestashopShopProduct>('products', productId);
+      return `a variant of ${this.describeProduct(productId, parent.name, languageId)}`;
+    } catch (err) {
+      if (err instanceof PrestashopPermissionDeniedException && err.resource === 'combinations') {
+        warnings.push(
+          `sku: the webservice key may not read "combinations", so OpenLinker did not check ` +
+            `whether a variant in the shop has the SKU "${sku}"`
+        );
+        return null;
+      }
+      throw this.toPublishError(err);
+    }
+  }
+
+  private describeProduct(productId: string, name: unknown, languageId: string): string {
+    const text = this.extractLangText(name, languageId);
+    return text === '' ? `product ${productId}` : `product ${productId} "${text}"`;
+  }
+
+  /** The `ean13` to write, or `undefined`, with a warning, when the shop cannot store the value. */
+  private async resolveBarcode(
+    barcode: string | undefined,
+    warnings: string[]
+  ): Promise<string | undefined> {
+    if (barcode === undefined || barcode.trim() === '') return undefined;
+    const digits = toPrestashopBarcode(barcode);
+    if (digits === null) {
+      warnings.push(`barcode: "${barcode}" is not a valid EAN or GTIN, so it was not sent`);
+      return undefined;
+    }
+    if (digits.length === 14 && !storesGtin14(await this.readShopVersion())) {
+      warnings.push(
+        `barcode: "${digits}" has 14 digits, and only PrestaShop 9 or newer stores them, so it was not sent`
+      );
+      return undefined;
+    }
+    return digits;
+  }
+
+  /** The shop's version, or `undefined` when it cannot be read: a barcode never stops a publish. */
+  private async readShopVersion(): Promise<string | undefined> {
+    try {
+      const rows = await this.client.listResources<{ value?: string }>(
+        'configurations',
+        { custom: { name: 'PS_VERSION_DB' } },
+        1,
+        0
+      );
+      return rows[0]?.value;
+    } catch (err) {
+      this.logger.warn(
+        `Could not read the PrestaShop version on connection ${this.connection.id}: ` +
+          (err as Error).message
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * The request body. A field left out is stored as empty or 0, so an update
+   * starts from the product as the shop has it.
+   */
   private buildProductBody(
     cmd: PublishProductCommand,
     languageId: string,
     featureAssociations: PrestashopFeatureAssociation[],
-    pricing: { netPrice: string; taxRulesGroupId?: string }
+    pricing: { netPrice: string; taxRulesGroupId?: string },
+    target: PublishTarget | null,
+    resolved: { reference?: string; barcode?: string }
   ): PrestashopProductWriteBody {
     const title = cmd.content?.title ?? '';
     const slug = (cmd.content?.seo?.slug ?? this.slugify(title)) || 'product';
+    const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
+
+    // Fall back to PS Home category (id 2) when no category is provided — '0' is
+    // not a valid PS parent and may be rejected. Home is the first visible level
+    // in the PS category tree; operators can override via connection.config.rootCategoryId.
+    const defaultCategoryId =
+      cmd.destinationCategoryIds[0] ??
+      (readColumn(target?.product.id_category_default) ||
+        String((this.connection.config?.rootCategoryId as number | string | undefined) ?? 2));
 
     const body: PrestashopProductWriteBody = {
+      ...(target !== null ? this.toWritableProductBody(target.product) : {}),
+      // `state` 0 is an unsaved draft: a product the seller finished has 1, and
+      // keeps the sale settings the seller chose.
+      ...(readColumn(target?.product.state) !== '1' ? PRESTASHOP_ON_SALE_FIELDS : {}),
       ...(cmd.platformParams ?? {}),
+      ...(resolved.reference !== undefined ? { reference: resolved.reference } : {}),
+      ...(resolved.barcode !== undefined ? { ean13: resolved.barcode } : {}),
+      ...(cmd.weight !== undefined && Number.isFinite(cmd.weight) && cmd.weight >= 0
+        ? { weight: cmd.weight.toFixed(6) }
+        : {}),
+      // A linked product is found by its mapping, so its supplier reference stays the shop's.
+      ...(isUpsert ? {} : { supplier_reference: cmd.internalVariantId }),
       name: langField(title, languageId),
       link_rewrite: langField(slug, languageId),
-      // Stable idempotency key — see findExistingByReference (#1107). Explicit so
-      // it always wins over any un-modeled platformParams.reference.
-      reference: cmd.internalVariantId,
       // Net, computed from the gross catalogue price with the group written
       // below (ADR-077) - never the gross figure in PrestaShop's net field.
       price: pricing.netPrice,
@@ -525,26 +718,26 @@ export class PrestashopProductPublisherAdapter
         ? { id_tax_rules_group: pricing.taxRulesGroupId }
         : {}),
       active: cmd.status === 'published' ? '1' : '0',
-      // Fall back to PS Home category (id 2) when no category is provided — '0' is
-      // not a valid PS parent and may be rejected. Home is the first visible level
-      // in the PS category tree; operators can override via connection.config.rootCategoryId.
-      id_category_default:
-        cmd.destinationCategoryIds[0] ??
-        String((this.connection.config?.rootCategoryId as number | string | undefined) ?? 2),
+      id_category_default: defaultCategoryId,
     };
 
     if (cmd.content?.description != null) {
       body.description = langField(cmd.content.description, languageId);
     }
 
-    const hasCategories = cmd.destinationCategoryIds.length > 0;
+    // A product in no category cannot be opened in the storefront.
+    const categoryIds =
+      cmd.destinationCategoryIds.length === 0 && (target === null || !hasCategory(target.product))
+        ? [defaultCategoryId]
+        : cmd.destinationCategoryIds;
+    const hasCategories = categoryIds.length > 0;
     const hasFeatures = featureAssociations.length > 0;
     if (hasCategories || hasFeatures) {
       body.associations = {
         ...(hasCategories
           ? {
               categories: {
-                category: cmd.destinationCategoryIds.map((id) => ({ id: String(id) })),
+                category: categoryIds.map((id) => ({ id: String(id) })),
               },
             }
           : {}),
@@ -563,28 +756,51 @@ export class PrestashopProductPublisherAdapter
   }
 
   /**
-   * Look up an existing product by its stable `reference` (= internalVariantId).
-   * Returns the PS product id of a prior orphaned create, or null on a genuine
-   * miss (first publish). Throws on a transport/API failure — the caller must NOT
-   * treat an ambiguous lookup as "no match" and create, or the duplicate-product
-   * hazard this guard closes would reopen (#1107).
+   * The shop product this publish updates, or `null` to create one: the linked
+   * product, else one an earlier attempt created without its mapping being
+   * saved (#1107).
+   *
+   * A failed lookup throws. Read as "no match" it would create a duplicate.
    */
-  private async findExistingByReference(reference: string): Promise<string | null> {
-    const rows = await this.client.listResources<PrestashopProductListItem>('products', {
-      custom: { reference },
-    });
-    // `reference` is a plain column, so the server filter is exact and this re-check
-    // is a belt-and-braces guard against a partial match, not the thing that decides.
-    // Contrast provisionCategory, where the match itself has to happen locally.
-    const match = rows.find((row) => String(row.reference ?? '') === reference);
-    return match ? String(match.id) : null;
+  private async findPublishTarget(cmd: PublishProductCommand): Promise<PublishTarget | null> {
+    if (cmd.externalProductId != null && cmd.externalProductId !== '') {
+      const id = String(cmd.externalProductId);
+      try {
+        return {
+          id,
+          product: await this.client.getResource<PrestashopShopProduct>('products', id),
+        };
+      } catch (err) {
+        throw this.toTargetError(err, id);
+      }
+    }
+    const orphan =
+      (await this.findProductByColumn('supplier_reference', cmd.internalVariantId)) ??
+      // Products created by older versions carry the id here.
+      (await this.findProductByColumn('reference', cmd.internalVariantId));
+    return orphan === null ? null : { id: String(orphan.id), product: orphan };
+  }
+
+  /** The product whose column is exactly `value`; the re-check covers a filter the shop dropped. */
+  private async findProductByColumn(
+    column: 'supplier_reference' | 'reference',
+    value: string
+  ): Promise<PrestashopShopProduct | null> {
+    try {
+      const rows = await this.client.listResources<PrestashopShopProduct>('products', {
+        custom: { [column]: value },
+      });
+      return rows.find((row) => readColumn(row[column]) === value) ?? null;
+    } catch (err) {
+      throw this.toPublishError(err);
+    }
   }
 
   private async updateStock(productId: string, quantity: number): Promise<void> {
     // Fully best-effort: PS creates the product before returning, so if any step
     // here throws the core service won't persist the identifier mapping. The retry
-    // no longer duplicates — findExistingByReference adopts the orphan by its
-    // stable `reference` (#1107). An unset stock heals on the next inventory sync.
+    // does not duplicate — findPublishTarget finds the product by its retry key
+    // (#1107). An unset stock heals on the next inventory sync.
     try {
       // The id_product filter has to reach the shop. While it was double-wrapped PS
       // ignored it, so rows[0] was the first row of an unfiltered page and this PATCH
@@ -817,12 +1033,18 @@ export class PrestashopProductPublisherAdapter
     );
   }
 
-  private extractLangText(value: string | PrestashopLangField, languageId: string): string {
+  /**
+   * One language of a multi-language field, else the first one. The shop
+   * answers plain text for one language, and for several a list in JSON
+   * (`[{ id, value }]`) or `{ language: ... }` in XML.
+   */
+  private extractLangText(value: unknown, languageId: string): string {
     if (typeof value === 'string') return value;
-    return (
-      value.language.find((l) => l['@_id'] === languageId)?.['#text'] ??
-      value.language[0]?.['#text'] ??
-      ''
-    );
+    const entries: Array<{ id: string; text: string }> = isJsonLangField(value)
+      ? value.map((entry) => ({ id: String(entry.id), text: readColumn(entry.value) }))
+      : [(value as Partial<PrestashopLangField> | null | undefined)?.language ?? []]
+          .flat()
+          .map((entry) => ({ id: entry['@_id'], text: entry['#text'] ?? '' }));
+    return (entries.find((entry) => entry.id === languageId) ?? entries[0])?.text ?? '';
   }
 }
