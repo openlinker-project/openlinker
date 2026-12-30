@@ -31,6 +31,7 @@ const way = (over: Partial<AccountWay> = {}): AccountWay => ({
   invoice: none,
   receipt: none,
   rules: { shipping: false, documents: false },
+  orders: { onlyToShop: true, otherShopIds: [] },
   ...over,
 });
 const by = (connectionId: string): AccountWay['shop'] => ({ connectionId, by: 'choice' });

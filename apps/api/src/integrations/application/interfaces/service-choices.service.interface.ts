@@ -16,6 +16,11 @@ export interface ServiceChoicesInput {
   readonly courier?: string;
   readonly invoice?: string;
   readonly receipt?: string;
+  /**
+   * `true`: orders go only to the shop of the account. `false`: to every shop of
+   * its firm. Absent: picking a shop never takes orders away from another one.
+   */
+  readonly onlyToShop?: boolean;
 }
 
 export interface IServiceChoicesService {

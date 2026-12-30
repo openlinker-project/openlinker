@@ -338,6 +338,20 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    it('should leave a new shop unmarked, so its own orders still reach Subiekt GT', async () => {
+      connectionPort.create.mockResolvedValue(mockConnection);
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        ...(await integrationsService.resolveAdapterMetadata({ platformType: 'prestashop' })),
+        supportedCapabilities: ['ProductMaster', 'OrderSource', 'OrderProcessorManager'],
+      });
+
+      await service.create(payload);
+
+      expect(connectionPort.create).toHaveBeenCalledWith(
+        expect.objectContaining({ config: payload.config })
+      );
+    });
+
     describe('master catalogue default (#4457)', () => {
       const allegro: ConnectionCreateInput = {
         name: 'Allegro',
@@ -367,7 +381,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111', orderDestination: 'one-shop' },
           })
         );
       });
@@ -378,7 +392,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 
@@ -393,7 +407,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222', orderDestination: 'one-shop' },
           })
         );
       });
@@ -408,7 +422,7 @@ describe('ConnectionService', () => {
 
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none', orderDestination: 'one-shop' } })
         );
       });
 
@@ -418,7 +432,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 

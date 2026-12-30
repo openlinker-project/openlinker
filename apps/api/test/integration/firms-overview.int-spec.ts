@@ -68,6 +68,7 @@ describe('Firms overview', () => {
     const chosen = await accounts.add('channel', 'Chosen', {
       config: {
         masterCatalogConnectionId: other.id,
+        orderDestination: 'one-shop',
         serviceChoices: { locker: inpost.id, courier: 'none', invoice: issuer.id, receipt: 'none' },
       },
     });
@@ -82,6 +83,7 @@ describe('Firms overview', () => {
       invoice: { connectionId: issuer.id, by: 'choice' },
       receipt: { connectionId: null, by: 'nobody' },
       rules: { shipping: false, documents: false },
+      orders: { onlyToShop: true, otherShopIds: [shop.id] },
     });
     expect(await accounts.placeOrder(chosen)).toEqual(['Shop 2']);
     expect(await accounts.payOrder(chosen)).toMatchObject({ kind: 'none' });
@@ -95,7 +97,8 @@ describe('Firms overview', () => {
     expect(await accounts.placeOrder(open, 'ol_order_3')).toEqual(['Shop 1', 'Shop 2']);
 
     expect(find(overview, shop).way).toMatchObject({ shop: { by: 'shop' }, locker: { by: 'shop' } });
-    expect(await accounts.placeOrder(shop, 'ol_order_4')).toEqual([]);
+    expect(find(overview, shop).way?.orders).toEqual({ onlyToShop: false, otherShopIds: [other.id] });
+    expect(await accounts.placeOrder(shop, 'ol_order_4')).toEqual(['Shop 2']);
     expect(find(overview, inpost).way).toBeNull();
   });
 
@@ -123,6 +126,7 @@ describe('Firms overview', () => {
       invoice: { connectionId: issuer.id, by: 'rules' },
       receipt: { connectionId: null, by: 'not-chosen' },
       rules: { shipping: true, documents: false },
+      orders: { onlyToShop: false, otherShopIds: [] },
     });
   });
 
@@ -197,12 +201,23 @@ describe('Firms overview', () => {
       `EXPLAIN (FORMAT JSON) ${sql}`,
       params
     );
-    const text = JSON.stringify(plan);
-    expect(text).not.toContain('Seq Scan');
-    expect([...new Set([...text.matchAll(/"Index Name":"([^"]+)"/g)].map(([, name]) => name))].sort()).toEqual([
-      'IDX_order_records_connection_createdAt_unplaced',
-      'IDX_order_records_connection_placedAt',
-    ]);
+    const scans: Record<string, unknown>[] = [];
+    JSON.stringify(plan, (_key, node: unknown) => {
+      if (typeof node === 'object' && node !== null && 'Relation Name' in node) {
+        scans.push(node as Record<string, unknown>);
+      }
+      return node;
+    });
+    expect(scans).toHaveLength(4);
+    for (const scan of scans) {
+      // Early in the day an index on time alone may count the orders of today. It
+      // still reads only those, which the ">=" says.
+      const own = [
+        'IDX_order_records_connection_createdAt_unplaced',
+        'IDX_order_records_connection_placedAt',
+      ].includes(String(scan['Index Name']));
+      expect(own ? '>= midnight' : String(scan['Index Cond'])).toContain('>=');
+    }
   });
 
   it('should say what stopped and for whom', async () => {

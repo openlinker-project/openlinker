@@ -4,7 +4,7 @@
  * @module apps/api/src/firms/http/dto
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 const Choice = (description: string): PropertyDecorator => (target, key) => {
   ApiPropertyOptional({ type: String, description })(target, key);
@@ -26,4 +26,11 @@ export class ServiceChoicesDto {
 
   @Choice('Program that issues receipts: a connection id, or "none"')
   receipt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Orders only to the shop of the account; `false` sends them to every shop',
+  })
+  @IsOptional()
+  @IsBoolean()
+  onlyToShop?: boolean;
 }

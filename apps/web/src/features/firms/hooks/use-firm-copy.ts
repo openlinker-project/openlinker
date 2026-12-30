@@ -23,6 +23,7 @@ import {
   fixedBy,
   isBroken,
   isSharedWith,
+  otherShops,
   type Account,
   type Cell,
   type FirmView,
@@ -49,6 +50,8 @@ export interface FirmCopy {
   names: (accounts: readonly Account[], limit?: number) => string;
   /** The answer that cannot be changed, in words. */
   still: (account: Account, cell: Cell) => string | null;
+  /** The other shops that get the orders of this account, in words. */
+  alsoTo: (list: readonly Account[], account: Account) => string | undefined;
   answer: (list: readonly Account[], account: Account, cell: Cell) => Answer;
   answerLine: (list: readonly Account[], account: Account, cell: Cell) => string;
   issues: (account: Account) => string;
@@ -106,13 +109,20 @@ export function useFirmCopy(): FirmCopy {
         : interpolate(copy.choose.inPanel, { platform: platformName(account.platformType) });
     };
 
+    const alsoTo = (list: readonly Account[], account: Account): string | undefined => {
+      const shops = otherShops(list, account);
+      return shops.length > 0 && account.way?.orders.onlyToShop === false
+        ? interpolate(copy.choose.alsoTo, { names: format.list(shops.map((a) => a.name)) })
+        : undefined;
+    };
+
     const answer = (list: readonly Account[], account: Account, cell: Cell): Answer => {
       const of = (id: string | undefined): Account | undefined => list.find((a) => a.id === id);
       const byRules = { by: [], none: copy.choose.byRules };
       if (cell === 'products') {
         const chosen = answerTo(account, 'shop');
         const shop = of(chosen);
-        if (shop) return { by: [shop], note: copy.choose.productsNote };
+        if (shop) return { by: [shop], note: alsoTo(list, account) ?? copy.choose.productsNote };
         return { by: [], none: chosen === 'none' ? copy.choose.noShop : undefined };
       }
       if (cell === 'shipping') {
@@ -221,6 +231,7 @@ export function useFirmCopy(): FirmCopy {
       count,
       names,
       still,
+      alsoTo,
       answer,
       answerLine,
       issues,

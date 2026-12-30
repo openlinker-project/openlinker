@@ -13,7 +13,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
 import type { ServiceChoice } from '../api/firms.types';
 import { optionNote, useFirmCopy, type FirmCopy } from '../hooks/use-firm-copy';
-import { answerTo, inPlace, type Account, type Cell } from '../lib/firm-view';
+import { answerTo, inPlace, otherShops, type Account, type Cell } from '../lib/firm-view';
 import { PlatformMark } from './bits';
 import { useFirmsPage } from './firms-page-context';
 
@@ -53,7 +53,7 @@ export function choiceGroups(
   if (cell === 'products') {
     const options = [
       ...inPlace(list, 'products').map(option),
-      { id: 'none', label: copy.choose.noShop },
+      { id: 'none', label: copy.choose.noShop, note: copy.choose.noShopNote },
     ];
     return [{ choice: 'shop', title: copy.guide.askProducts, options }];
   }
@@ -209,6 +209,7 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
             );
           })}
         </div>
+        {cell === 'products' && <OneShop accounts={targets} />}
         {exceptions && (
           <Link
             className="c-link"
@@ -236,29 +237,91 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
   );
 }
 
+/** Several shops can take the orders: whether they go to all of them or to the chosen one. */
+function OneShop({ accounts }: { accounts: readonly Account[] }): ReactElement | null {
+  const page = useFirmsPage();
+  const { copy, names } = useFirmCopy();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  // A source of products that takes no orders (Amazon) cannot be the only one to get them.
+  const chosen = accounts.every((a) => {
+    const shop = page.list.find(({ id }) => id === answerTo(a, 'shop'));
+    return shop?.capabilities.includes('OrderProcessorManager') === true;
+  });
+  const others = [...new Set(accounts.flatMap((a) => otherShops(page.list, a)))];
+  if (!chosen || others.length === 0) return null;
+  const save = async (onlyToShop: boolean): Promise<void> => {
+    setSaving(true);
+    setError('');
+    try {
+      await page.actions.choose(
+        accounts.map((a) => a.id),
+        { onlyToShop }
+      );
+    } catch (cause) {
+      setError(describeApiError(cause, 'connections'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="r-pop__one">
+      <label>
+        <input
+          type="checkbox"
+          checked={accounts.every((a) => a.way?.orders.onlyToShop === true)}
+          disabled={saving}
+          onChange={(event) => void save(event.target.checked)}
+        />
+        <span>
+          {copy.choose.oneShop}
+          <small>{interpolate(copy.choose.oneShopNote, { names: names(others) })}</small>
+        </span>
+      </label>
+      {error && (
+        <p role="alert" className="is-bad">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Who serves the account in one place: a field to change it, or plain words when it cannot be. */
 export function AnswerField({ account, cell }: { account: Account; cell: Cell }): ReactElement {
   const page = useFirmsPage();
   const texts = useFirmCopy();
-  const { copy, answer, answerLine, still } = texts;
+  const { copy, alsoTo, answer, answerLine, still } = texts;
   const line = answerLine(page.list, account, cell);
   const fixed = still(account, cell);
-  if (fixed !== null || !page.canWrite) return <span>{fixed ?? line}</span>;
+  const also = cell === 'products' ? alsoTo(page.list, account) : undefined;
+  const note = also && <small className="c-also">{also}</small>;
+  if (fixed !== null || !page.canWrite) {
+    return (
+      <>
+        <span>{fixed ?? line}</span>
+        {note}
+      </>
+    );
+  }
   const { by, none } = answer(page.list, account, cell);
   const chosen = by.length > 0 || none !== undefined;
   return (
-    <Choose accounts={[account]} cell={cell}>
-      <button
-        type="button"
-        className="g-swap"
-        aria-label={interpolate(copy.choose.change, {
-          ask: askOf(texts, cell),
-          answer: chosen ? line : copy.choose.notChosen,
-        })}
-      >
-        {chosen ? line : copy.choose.pick}
-        <i className="c-chev" aria-hidden="true" />
-      </button>
-    </Choose>
+    <>
+      <Choose accounts={[account]} cell={cell}>
+        <button
+          type="button"
+          className="g-swap"
+          aria-label={interpolate(copy.choose.change, {
+            ask: askOf(texts, cell),
+            answer: chosen ? line : copy.choose.notChosen,
+          })}
+        >
+          {chosen ? line : copy.choose.pick}
+          <i className="c-chev" aria-hidden="true" />
+        </button>
+      </Choose>
+      {note}
+    </>
   );
 }
