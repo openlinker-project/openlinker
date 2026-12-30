@@ -13,11 +13,6 @@
 /* Holds its line, so the dialog does not jump when the account arrives. */
 .buyer-blocklist-form__account { margin: 0; min-height: 1.25rem; font-size: 0.8125rem; color: var(--text-secondary); overflow-wrap: anywhere; }
 
-.buyer-blocklist-card.status-card--panel { padding: 0; gap: 0; overflow: hidden; background: var(--bg-surface); }
-.buyer-blocklist-card .status-card__head { padding: var(--space-4) var(--space-5); gap: var(--space-3); flex-wrap: wrap; }
-.buyer-blocklist-card .status-card__ico { width: 40px; height: 40px; background: var(--status-warning-soft); color: var(--status-warning-fg); --settings-glyph-accent: var(--status-warning); }
-.buyer-blocklist-card .status-card__head h3 { min-width: 0; line-height: 1.35; }
-.buyer-blocklist-card__sub { display: block; font-size: 0.875rem; font-weight: 400; color: var(--text-secondary); }
 .buyer-blocklist-card__actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 .buyer-blocklist-card__hits { list-style: none; margin: 0; padding: 0; }
 .buyer-blocklist-card__hits li {
@@ -45,10 +40,8 @@
   .buyer-blocklist__table .button { margin-top: 0; min-height: 44px; }
   .buyer-blocklist-form__row { grid-template-columns: 1fr 1fr; }
   .buyer-blocklist-form__row > :nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
-  .buyer-blocklist-card .status-card__head { padding: var(--space-4); }
-  .buyer-blocklist-card .status-card__head h3 { flex-basis: calc(100% - 40px - var(--space-3)); }
   .buyer-blocklist-card__actions { width: 100%; }
-  .buyer-blocklist-card__actions .button { flex: 1; min-height: 44px; }
+  .buyer-blocklist-card__actions :is(.button, .read-only-lock) { flex: 1; min-height: 44px; }
   .buyer-blocklist-card__hits li { grid-template-columns: minmax(0, 1fr); padding: var(--space-3) var(--space-4); }
   .buyer-blocklist-card__by { grid-row: 3; }
 }

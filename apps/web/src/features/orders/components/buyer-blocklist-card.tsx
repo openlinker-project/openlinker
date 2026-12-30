@@ -8,12 +8,14 @@
  * @module apps/web/src/features/orders/components
  */
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Alert, Button, SettingsGlyph, StatusCard, TimeDisplay } from '@openlinker/ui';
 import { BuyerBlocklistValue } from '../../customers';
 import { useDemoMode } from '../../system';
 import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { renderRich, useMessages } from '../../../shared/i18n';
+import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { OrderHold } from '../api/orders.types';
 import { useLastHold } from '../hooks/use-last-hold';
 import { ReleaseOrderHoldDialog } from './release-order-hold-dialog';
@@ -26,9 +28,9 @@ export function BuyerBlocklistCard({
   const messages = useMessages('buyer-blocklist');
   const copy = messages.card;
   const resumeFailedCopy = useMessages('orders').holds.panel.resumeFailed;
-  const navigate = useNavigate();
   const isAdmin = useIsAdmin();
-  const canRelease = useWriteAccess('orders:write', useDemoMode()).canWrite && isAdmin;
+  const write = useWriteAccess('orders:write', useDemoMode());
+  const canRelease = write.canWrite && isAdmin;
   const [releasing, setReleasing] = useState(false);
   const [resumeFailed, setResumeFailed] = useState(false);
   const lastHold = useLastHold(activeHold);
@@ -48,37 +50,31 @@ export function BuyerBlocklistCard({
         <StatusCard
           className="buyer-blocklist-card"
           data-testid="buyer-blocklist-card"
+          flush
+          iconTone="warn"
           icon={<SettingsGlyph name="blocklist" size={24} />}
-          title={
-            <>
-              {copy.title}
-              <span className="buyer-blocklist-card__sub">
-                {copy.message}
-                {canRelease ? null : ` ${copy.adminReleases}`}
-              </span>
-            </>
-          }
+          title={copy.title}
+          description={canRelease ? copy.message : `${copy.message} ${copy.adminReleases}`}
           aside={
-            canRelease ? (
+            canRelease || write.demoReadOnly ? (
               <span className="buyer-blocklist-card__actions">
-                <Button
-                  tone="ghost"
-                  className="button--sm"
-                  onClick={() => {
-                    void navigate('/settings/buyer-blocklist');
-                  }}
-                >
-                  {copy.openList}
-                </Button>
-                <Button
-                  tone="secondary"
-                  className="button--sm"
-                  onClick={() => {
-                    setReleasing(true);
-                  }}
-                >
-                  {copy.release}
-                </Button>
+                {canRelease ? (
+                  <Link className="button button--ghost button--sm" to="/settings/buyer-blocklist">
+                    {copy.openList}
+                  </Link>
+                ) : null}
+                <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
+                  <Button
+                    tone="secondary"
+                    className="button--sm"
+                    disabled={write.demoReadOnly}
+                    onClick={() => {
+                      setReleasing(true);
+                    }}
+                  >
+                    {copy.release}
+                  </Button>
+                </ReadOnlyLock>
               </span>
             ) : undefined
           }

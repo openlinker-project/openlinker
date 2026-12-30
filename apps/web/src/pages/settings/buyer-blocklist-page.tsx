@@ -84,7 +84,7 @@ export function BuyerBlocklistPage(): ReactElement {
         showToast({ tone: 'success', description: copy.removed });
       },
       onError: (error) => {
-        showToast({ tone: 'error', description: describeApiError(error, 'customers') });
+        showToast({ tone: 'error', description: describeApiError(error, 'buyer-blocklist') });
       },
       onSettled: () => {
         setRemoving(null);
@@ -100,7 +100,7 @@ export function BuyerBlocklistPage(): ReactElement {
       return (
         <ErrorState
           title={copy.error.title}
-          message={describeApiError(query.error, 'customers')}
+          message={describeApiError(query.error, 'buyer-blocklist')}
           action={
             <Button
               tone="secondary"

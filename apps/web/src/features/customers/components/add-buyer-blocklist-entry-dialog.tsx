@@ -53,7 +53,6 @@ function FoundAccount({ orderNumber }: { orderNumber: string }): ReactElement | 
   const { unknownChannel } = messages.page;
   const found = useBuyerAccountQuery(orderNumber);
   const connection = useConnectionQuery(found.data?.connectionId ?? '');
-  if (found.isError) return <span className="field-error">{describeApiError(found.error, 'customers')}</span>;
   // One line, once: without the channel it would read as an unfinished sentence.
   if (!found.data || connection.isPending) return null;
   const channel = connection.data?.name ?? unknownChannel;
@@ -81,6 +80,8 @@ export function AddBuyerBlocklistEntryDialog({
   const schema = useMemo(() => buildAddBlocklistEntrySchema(copy.validation), [copy]);
   const form = useForm<AddBlocklistEntryForm>({ defaultValues: EMPTY, resolver: zodResolver(schema) });
   const [orderNumber, setOrderNumber] = useState('');
+  const lookup = useBuyerAccountQuery(orderNumber);
+  const lookupError = lookup.isError ? describeApiError(lookup.error, 'buyer-blocklist') : undefined;
   const { errors } = form.formState;
   const type = form.watch('type');
   const valueField = form.register('value');
@@ -111,7 +112,7 @@ export function AddBuyerBlocklistEntryDialog({
             void submit(event);
           }}
         >
-          {add.isError ? <Alert tone="error">{describeApiError(add.error, 'customers')}</Alert> : null}
+          {add.isError ? <Alert tone="error">{describeApiError(add.error, 'buyer-blocklist')}</Alert> : null}
           <FormField name="type" label={copy.typeLabel}>
             <Select
               {...form.register('type', {
@@ -157,7 +158,7 @@ export function AddBuyerBlocklistEntryDialog({
               name="value"
               label={copy.valueLabels[type]}
               description={copy.hints[type]}
-              error={errors.value?.message}
+              error={errors.value?.message ?? lookupError}
             >
               <Input
                 autoComplete="off"

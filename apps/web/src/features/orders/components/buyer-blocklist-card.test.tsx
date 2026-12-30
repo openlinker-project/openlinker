@@ -41,15 +41,18 @@ const HOLD: OrderHold = {
   updatedAt: '2026-12-20T10:00:00.000Z',
 };
 
-function renderCard(ui: ReactElement, role: 'admin' | 'operator', releaseHold = vi.fn()) {
+function renderCard(ui: ReactElement, role: 'admin' | 'operator' | 'viewer', releaseHold = vi.fn(), demoMode = false) {
   renderWithProviders(ui, {
-    apiClient: createMockApiClient({ orders: { releaseHold } }),
+    apiClient: createMockApiClient({
+      orders: { releaseHold },
+      system: { getConfig: vi.fn().mockResolvedValue({ demoMode }) },
+    }),
     sessionAdapter: createAuthenticatedSessionAdapter({
       id: 'u1',
       username: role,
       email: null,
       role,
-      permissions: ['orders:read', 'orders:write'],
+      permissions: role === 'viewer' ? ['orders:read'] : ['orders:read', 'orders:write'],
     } as SessionUser),
   });
 }
@@ -62,6 +65,22 @@ describe('BuyerBlocklistCard (#3599)', () => {
     expect(await screen.findByText('Two unpaid parcels')).toBeInTheDocument();
     expect(screen.getByText('hash 8f2a1c9e04b7')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: copy.release })).toBeNull();
+  });
+
+  it('should keep the message out of the heading and link an admin to the list', async () => {
+    renderCard(<BuyerBlocklistCard activeHold={HOLD} />, 'admin');
+    expect(await screen.findByRole('link', { name: copy.openList })).toHaveAttribute(
+      'href',
+      '/settings/buyer-blocklist',
+    );
+    expect(screen.getByRole('heading', { name: copy.title })).toBeInTheDocument();
+    expect(screen.getByText(copy.message)).toBeInTheDocument();
+  });
+
+  it('should show a demo viewer the release, disabled', async () => {
+    renderCard(<BuyerBlocklistCard activeHold={HOLD} />, 'viewer', vi.fn(), true);
+    expect(await screen.findByRole('button', { name: copy.release })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: copy.openList })).toBeNull();
   });
 
   it('should render nothing for a hold the blocklist did not place', () => {
