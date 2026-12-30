@@ -3,7 +3,9 @@
  *
  * Proves the sidebar variant F and the Start page behave as the approved
  * mockup describes, on a real stack:
- *   - fixed group headings and the pinned section;
+ *   - group headings and the pinned section;
+ *   - the sidebar folds to its icon strip, the page takes the freed width, and
+ *     both the fold and a closed group survive a reload (#4725);
  *   - a parent's NAME opens its index page and its submenu, the CHEVRON only
  *     toggles (aria-expanded) and never navigates;
  *   - a pinned entry survives a reload (pins live in localStorage);
@@ -13,7 +15,7 @@
  *   - the mobile drawer slides out (data-closing) before it closes.
  *
  * Read-only against the stack: the only state touched is this browser's own
- * localStorage (open submenus, pins), which every test resets first.
+ * localStorage (open submenus, pins, fold, closed groups), reset by every test.
  *
  * @module tests/navigation
  */
@@ -25,6 +27,8 @@ import { gotoWhenAppMounted } from '../../src/support/navigation';
 // apps/web/src/app/app-shell.tsx.
 const OPEN_KEY = 'ol.nav.open.v1';
 const PINS_KEY = 'ol.nav.pins.v1';
+const CLOSED_GROUPS_KEY = 'ol.nav.groups.closed.v1';
+const COLLAPSED_KEY = 'ol.nav.collapsed.v1';
 
 const primaryNav = (page: Page): Locator =>
   page.getByRole('navigation', { name: 'Primary', exact: true });
@@ -55,17 +59,16 @@ async function attentionSum(scope: Locator): Promise<number> {
 async function openClean(page: Page, path: string): Promise<void> {
   await gotoWhenAppMounted(page, path);
   await page.evaluate(
-    ([open, pins]) => {
-      window.localStorage.setItem(open, '[]');
-      window.localStorage.setItem(pins, '[]');
+    (keys) => {
+      for (const key of keys) window.localStorage.setItem(key, '[]');
     },
-    [OPEN_KEY, PINS_KEY]
+    [OPEN_KEY, PINS_KEY, CLOSED_GROUPS_KEY, COLLAPSED_KEY]
   );
   await gotoWhenAppMounted(page, path);
 }
 
 test.describe('navigation: sidebar', () => {
-  test('shows the top block, the pinned section and the fixed group headings', async ({ page }) => {
+  test('shows the top block, the pinned section and the group headings', async ({ page }) => {
     await openClean(page, '/');
     const nav = primaryNav(page);
     for (const top of ['Start', 'Analytics']) {
@@ -107,6 +110,46 @@ test.describe('navigation: sidebar', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('folds to icons, gives the page the width, and keeps submenus one hover away', async ({
+    page,
+  }) => {
+    await openClean(page, '/orders');
+    const content = page.locator('.shell-main > .shell-content');
+    const box = async (): Promise<{ left: number; right: number }> => {
+      const { x, width } = (await content.boundingBox())!;
+      return { left: x, right: x + width };
+    };
+    const wide = await box();
+
+    await page.getByRole('button', { name: 'Collapse menu' }).click();
+    await expect(page.getByRole('button', { name: 'Expand menu' })).toBeVisible();
+    // The left edge follows the menu, the right edge stays.
+    await expect.poll(async () => (await box()).left).toBeLessThan(wide.left - 150);
+    expect(Math.abs((await box()).right - wide.right)).toBeLessThan(2);
+
+    await primaryNav(page).locator('[data-rail-item="products"] .shell-nav__link').hover();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Products', exact: true })).toBeVisible();
+    await menu.getByRole('menuitemcheckbox', { name: 'Pin: Products' }).click();
+
+    await gotoWhenAppMounted(page, '/orders');
+    await page.getByRole('button', { name: 'Expand menu' }).click();
+    const pinned = page.getByRole('region', { name: 'Pinned' });
+    await expect(pinned.getByRole('link', { name: /^Products/ })).toBeVisible();
+  });
+
+  test('a closed group stays closed after a reload', async ({ page }) => {
+    await openClean(page, '/');
+    const heading = primaryNav(page).getByRole('button', { name: 'Catalog', exact: true });
+    await expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await heading.click();
+    await expect(heading).toHaveAttribute('aria-expanded', 'false');
+
+    await gotoWhenAppMounted(page, '/');
+    await expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await expect(primaryNav(page).getByRole('link', { name: /^Listings/ })).toHaveCount(0);
   });
 
   test('a pinned entry survives a reload', async ({ page }) => {

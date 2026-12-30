@@ -105,7 +105,9 @@ The left navigation is persistent and grouped **by the operator's work** ("varia
 What's new is not in the menu: it lives under the bell in the top bar.
 
 Submenus:
-- At most two levels. Group headings are fixed, never collapsible; submenus expand in place.
+- At most two levels. Submenus expand in place.
+- Group headings fold their group in the desktop sidebar. Every group starts open; the closed ones are kept in `localStorage` (`ol.nav.groups.closed.v1`). A closed group shows its attention count and is tinted when it holds the open page. The phone drawer keeps plain headings.
+- Any row can be pinned with its star, a row with a submenu as a whole (`menu:<id>`). The top block (Start, Analytics) cannot: it is always first and never folds.
 - A submenu with its own page is a split row: the name links to that page and opens the submenu, the chevron (`aria-expanded`, `aria-controls`) only toggles. Its landing page is not repeated inside.
 - The submenu holding the open page opens on navigation. Open state is kept in `localStorage` (`ol.nav.open.v1`).
 - A closed submenu shows the sum of its children's attention counts (failed jobs, failed webhooks, failed orders, dispatch risk) as a warning pill. Totals (orders, customers, listings, connections) never roll up.
@@ -117,7 +119,8 @@ Rules:
 - No CTAs in the nav (`Add connection` belongs on `/connections`, not in the sidebar).
 - Active item: 2px inset accent-primary shadow on the left edge + `--bg-surface-muted` background + semibold weight.
 - Route label, page title, and URL should use the same noun — either "Connections" or "Integrations" throughout, not both.
-- Nav width: `240px`. Group labels are `10px / 600 / 0.11em tracking / uppercase` in `--text-muted`.
+- Nav width: `240px`, or `56px` folded to the icon strip (desktop only, `ol.nav.collapsed.v1`). Rows keep their height in both, so icons never move. On the strip every icon opens a menu beside it in the `DropdownMenu` popover, and only attention counts stay visible. The page widens into the freed space: its right edge never moves.
+- Group labels are `10px / 600 / 0.11em tracking / uppercase` in `--text-muted`.
 
 ### Top Utility Bar
 
@@ -589,7 +592,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 - `Dialog` / `ConfirmDialog` — wraps `@radix-ui/react-dialog`
 - `Select` (enhanced) — wraps `@radix-ui/react-select` when native select's options can't carry rich content
 - `DropdownMenu` — wraps `@radix-ui/react-dropdown-menu`
-- `Tooltip` — wraps `@radix-ui/react-tooltip`
+- `Tooltip` — wraps `@radix-ui/react-tooltip`. `TooltipAnimatedContent` gives it the dropdown menu's box, row and entrance, for controls that sit beside ones that open a menu (the sidebar's fold button).
 - `Popover` — wraps `@radix-ui/react-popover`
 - `Tabs` — wraps `@radix-ui/react-tabs`
 - `Toast` — wraps `@radix-ui/react-toast`
@@ -924,7 +927,7 @@ Parity matrix — what changes across sizes:
 
 | Surface | Mobile (≤ 767) | Tablet (768–1023) | Desktop (≥ 1024) |
 |---|---|---|---|
-| Nav | drawer · hamburger trigger in topbar | drawer *or* persistent rail | persistent 240 px sidebar |
+| Nav | drawer · hamburger trigger in topbar | drawer *or* persistent rail | persistent 240 px sidebar, foldable to a 56 px icon strip |
 | Topbar | logo + hamburger + search icon + user | full minus workspace crumb | full |
 | Tables | **card view** (one card per row, key columns stacked) | full table, scrolled horizontally within its container as needed | full table |
 | Detail pages | single-column stack | 1-col or 60/40 split | 65/35 grid |
