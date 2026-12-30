@@ -11,7 +11,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { FulfillmentRoutingRuleOrmEntity } from '../entities/fulfillment-routing-rule.orm-entity';
 import type { FulfillmentRoutingRepositoryPort } from '../../../domain/ports/fulfillment-routing-repository.port';
 import { FulfillmentRoutingRule } from '../../../domain/entities/fulfillment-routing-rule.entity';
@@ -35,14 +35,14 @@ export class FulfillmentRoutingRepository implements FulfillmentRoutingRepositor
     return entities.map((e) => this.toDomain(e));
   }
 
-  async findRule(
-    sourceConnectionId: string,
-    sourceDeliveryMethodId: string,
-  ): Promise<FulfillmentRoutingRule | null> {
-    const entity = await this.repo.findOne({
-      where: { sourceConnectionId, sourceDeliveryMethodId },
+  async findBySourceConnectionIds(
+    sourceConnectionIds: readonly string[],
+  ): Promise<FulfillmentRoutingRule[]> {
+    if (sourceConnectionIds.length === 0) return [];
+    const entities = await this.repo.find({
+      where: { sourceConnectionId: In([...sourceConnectionIds]) },
     });
-    return entity ? this.toDomain(entity) : null;
+    return entities.map((e) => this.toDomain(e));
   }
 
   async replaceForConnection(

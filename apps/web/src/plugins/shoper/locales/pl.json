@@ -5,6 +5,10 @@
     "setupCard": {
       "badge": "Token API",
       "description": "Połącz sklep Shoper za pomocą jego tokenu API."
+    },
+    "tile": {
+      "orders": "Pobieramy zamówienia ze sklepu, gdy to włączysz.",
+      "products": "Pobieramy produkty i stany. Zamówienia z Allegro i Erli wpiszemy do sklepu, gdy to włączysz."
     }
   },
   "shoperConnectionActions": {

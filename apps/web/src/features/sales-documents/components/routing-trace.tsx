@@ -38,6 +38,7 @@ import {
   traceConditionItems,
   type TraceTextDeps,
 } from '../lib/routing-trace-text';
+import { SALES_DOCUMENT_UNRESOLVED_REASON_COPY } from '../lib/sales-document-reasons';
 import { useCountryPhrase } from '../lib/use-country-phrase';
 import { useRuleCopy } from '../lib/use-rule-copy';
 import { useSalesDocumentConnections, type SalesDocumentConnections } from '../lib/use-sales-document-connections';
@@ -140,7 +141,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
         : lastRowOf(countryDefaults.data ?? []).mode;
   // The country has settings of its own: a rule (any state) or a last row other than "inherit".
   const set = restOfWorldSkipped || act.length > 0 || (countryRules.data?.length ?? 0) > 0 || lastRow !== 'inherit';
-  const usesWorld = !set || lastRow === 'inherit';
+  const usesWorld = tier !== 'account' && (!set || lastRow === 'inherit');
   const heldState = issued ? null : heldStateOf(decision);
   const held = decision.kind === 'unresolved';
   const same =
@@ -188,6 +189,8 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
     ? t.step.skippedNothingSet
     : tier === 'rule'
       ? t.step.defaultSkippedRule
+      : tier === 'account'
+        ? t.step.defaultSkippedAccount
       : tier === 'held-two'
         ? t.step.defaultSkippedTwo
         : lastRow === 'document'
@@ -214,6 +217,8 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
   const heldSentence =
     heldState === 'two-rules'
       ? plural(hit.length, t.heldTwo)
+      : tier === 'account'
+        ? SALES_DOCUMENT_UNRESOLVED_REASON_COPY['account-without-documents'].detail
       : lastRow === 'hold'
         ? interpolate(t.heldCountryHold, { from: ci.from })
         : set
@@ -352,11 +357,19 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
           )}
           {far > 0 && <p className="sd-steps2__far">{plural(far, t.otherChannels)}</p>}
         </li>
+        {tier === 'account' && (
+          <li className="is-used">
+            <p className="sd-steps2__t">
+              {t.step.account}
+              <small>{t.step.accountUsed}</small>
+            </p>
+          </li>
+        )}
         <li
           className={cx(
             tier === 'default' && 'is-used',
             tier === 'held-none' && set && lastRow === 'hold' && 'is-stop',
-            (!set || tier === 'rule' || tier === 'held-two') && 'is-skip'
+            (!set || tier === 'rule' || tier === 'account' || tier === 'held-two') && 'is-skip'
           )}
         >
           <p className="sd-steps2__t">

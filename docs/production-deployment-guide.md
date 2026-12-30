@@ -34,7 +34,7 @@ cp .env.prod.example .env
 chmod 600 .env
 ```
 
-Open `.env` and fill in the three addresses and the five secrets. The file
+Open `.env` and fill in the three addresses and the six secrets. The file
 explains each one and how to generate it. A missing value stops the start, and
 the error names it.
 

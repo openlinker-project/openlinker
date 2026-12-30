@@ -162,7 +162,11 @@ describe('Order packed fact (#2287)', () => {
     const routing = harness
       .getApp()
       .get<IFulfillmentRoutingService>(FULFILLMENT_ROUTING_SERVICE_TOKEN);
-    const query = { sourceConnectionId: sourceId, sourceDeliveryMethodId: null };
+    const query = {
+      sourceConnectionId: sourceId,
+      sourceDeliveryMethodId: null,
+      deliveryKind: null,
+    };
 
     // No rule is configured, so this is the default topology, not a rule hit.
     const before = await routing.resolve(query);
