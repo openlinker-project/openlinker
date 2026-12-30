@@ -1,12 +1,12 @@
 /**
  * Sales space Row
  *
- * One sales space of the connections page. A folded sales space opens on a click; the line of
- * the open one unfolds its colour and name.
+ * One sales space of the connections page. A folded one is a line that opens on a click;
+ * the open one is named by the page.
  *
  * @module features/sales-spaces/components
  */
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { interpolate } from '../../../shared/i18n';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import type { SalesSpaceRowView } from '../hooks/use-sales-space-rows';
@@ -17,24 +17,11 @@ const HITS_SHOWN = 3;
 interface SalesSpaceRowProps {
   row: SalesSpaceRowView;
   open: boolean;
-  /** The only sales space: a new one is then "your company", not "a new" one. */
-  only: boolean;
   onOpen: () => void;
-  /** The colour and the name, for whoever may change them. */
-  settings?: ReactNode;
   children: ReactNode;
 }
 
-export function SalesSpaceRow({
-  row,
-  open,
-  only,
-  onOpen,
-  settings,
-  children,
-}: SalesSpaceRowProps): ReactElement {
-  const [unfolded, setUnfolded] = useState(false);
-  const settingsId = useId();
+export function SalesSpaceRow({ row, open, onOpen, children }: SalesSpaceRowProps): ReactElement {
   const { copy, format, when, salesSpaceName } = useSalesSpaceCopy();
   const { salesSpace, need, activity, hits } = row;
   const found = hits.slice(0, HITS_SHOWN).map((a) => a.name);
@@ -45,15 +32,11 @@ export function SalesSpaceRow({
     <>
       <span className="c-chev" aria-hidden="true" />
       <b>
-        {!salesSpace.draft
-          ? salesSpaceName(salesSpace)
-          : only
-            ? copy.page.yourSalesSpace
-            : copy.page.newSalesSpace}
-        {!salesSpace.draft && <i style={{ background: salesSpace.color }} aria-hidden="true" />}
-        {found.length > 0 && !open && <small>{format.list(found)}</small>}
+        {salesSpaceName(salesSpace)}
+        <i style={{ background: salesSpace.color }} aria-hidden="true" />
+        {found.length > 0 && <small>{format.list(found)}</small>}
       </b>
-      <span className={cx('c-sales_space__s', need.bad && 'is-bad')}>{open ? '' : need.text}</span>
+      <span className={cx('c-sales_space__s', need.bad && 'is-bad')}>{need.text}</span>
       <span className="c-sales_space__n">
         {activity.today > 0 && interpolate(copy.page.nToday, { n: activity.today })}
       </span>
@@ -62,29 +45,15 @@ export function SalesSpaceRow({
       </span>
     </>
   );
-  const showsSettings = open && Boolean(settings) && unfolded;
   return (
     <section className={cx('f-item', open && 'is-open')} data-f={salesSpace.id}>
-      <div className="f-head">
-        {open && !settings ? (
-          <div className="c-sales-space is-still">{line}</div>
-        ) : (
-          <button
-            type="button"
-            className="c-sales-space"
-            aria-expanded={open ? unfolded : false}
-            aria-controls={showsSettings ? settingsId : undefined}
-            onClick={open ? () => setUnfolded(!unfolded) : onOpen}
-          >
+      {!open && (
+        <div className="f-head">
+          <button type="button" className="c-sales-space" aria-expanded={false} onClick={onOpen}>
             {line}
           </button>
-        )}
-        {showsSettings && (
-          <div className="f-settings" id={settingsId}>
-            {settings}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {children}
     </section>
   );

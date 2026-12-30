@@ -1,12 +1,12 @@
 /**
  * Faults
  *
- * What does not work outside the open sales space, each with its repair.
+ * What does not work, one line each, with its repair.
  *
  * @module features/sales-spaces/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
+import { Button, WarningIcon } from '@openlinker/ui';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import type { SalesSpaceView, Trouble } from '../lib/sales-space-view';
 import type { Repair } from './use-repair';
@@ -14,20 +14,31 @@ import type { Repair } from './use-repair';
 interface FaultsProps {
   troubles: readonly Trouble[];
   salesSpaces: readonly SalesSpaceView[];
-  repair: Repair;
+  repair: Pick<Repair, 'repairing' | 'failed' | 'start'>;
   canWrite: boolean;
+  /** Said inside the sales space, so its name is left out. */
+  own?: boolean;
 }
 
-export function Faults({ troubles, salesSpaces, repair, canWrite }: FaultsProps): ReactElement {
+export function Faults({
+  troubles,
+  salesSpaces,
+  repair,
+  canWrite,
+  own = false,
+}: FaultsProps): ReactElement {
   const { copy, fault } = useSalesSpaceCopy();
   return (
     <section className="c-bad" aria-labelledby="sales-spaces-faults">
-      <h3 id="sales-spaces-faults">{copy.faults.title}</h3>
+      <h3 id="sales-spaces-faults" className="c-sr">
+        {copy.faults.title}
+      </h3>
       {troubles.map((trouble) => {
-        const said = fault(trouble, salesSpaces, false);
+        const said = fault(trouble, salesSpaces, own);
         const busy = repair.repairing === trouble.account.id;
         return (
           <div key={trouble.account.id} className="c-bad__row">
+            <WarningIcon />
             <p>
               <b>{said.title}</b>
               <span>

@@ -2,8 +2,8 @@
  * Adapters Catalog Page
  *
  * `/adapters`: what each integration can do. Who sells is compared in a table;
- * what only a few do (shipping, documents, packing) is a sentence and their
- * names. A name opens the rest it can do. Everything comes from the adapters'
+ * what only a few do (shipping, documents, packing) is a line with a sentence
+ * and their names. A name opens the rest it can do. Everything comes from the adapters'
  * own manifests. A phone has no table: every capability is a sentence and names.
  *
  * @module pages/adapters
@@ -98,11 +98,12 @@ export function AdaptersCatalogPage(): ReactElement {
         ) : (
           <>
             {!phone && <Matrix adapters={adapters} copy={copy} />}
-            <div className="ad-services">
+            <section className="ad-panel">
+              {!phone && <h3>{copy.sections.services}</h3>}
               {(phone ? KNOWN : SERVICES).map((capability) => (
                 <WhoCan key={capability} capability={capability} adapters={adapters} copy={copy} />
               ))}
-            </div>
+            </section>
           </>
         )}
       </PageLayout>
@@ -121,43 +122,46 @@ function Matrix({ adapters, copy }: CatalogProps): ReactElement {
     (adapter) => COLUMNS.some((c) => can(adapter, c)) || !SERVICES.some((c) => can(adapter, c))
   );
   return (
-    <div className="ad-wrap" role="region" aria-label={copy.caption} tabIndex={0}>
-      <table className="ad-table">
-        <caption className="sr-only">{copy.caption}</caption>
-        <thead>
-          <tr>
-            <td rowSpan={2} className="ad-name" />
-            {GROUPS.map((group) => (
-              <th key={group.id} scope="colgroup" colSpan={group.capabilities.length}>
-                {copy.groups[group.id]}
-              </th>
-            ))}
-          </tr>
-          <tr>
-            {COLUMNS.map((column) => (
-              <th key={column} scope="col" className={startOf(column)}>
-                <ColumnName column={column} copy={copy} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((adapter) => (
-            <tr key={adapter.adapterKey}>
-              <th scope="row" className="ad-name">
-                <AdapterName adapter={adapter} copy={copy} />
-              </th>
-              {COLUMNS.map((column) => (
-                <td key={column} className={startOf(column)}>
-                  {can(adapter, column) && <CheckIcon />}
-                  <span className="sr-only">{can(adapter, column) ? copy.yes : copy.no}</span>
-                </td>
+    <section className="ad-panel">
+      <h3>{copy.sections.trade}</h3>
+      <div className="ad-wrap" role="region" aria-label={copy.caption} tabIndex={0}>
+        <table className="ad-table">
+          <caption className="sr-only">{copy.caption}</caption>
+          <thead>
+            <tr>
+              <td rowSpan={2} className="ad-name" />
+              {GROUPS.map((group) => (
+                <th key={group.id} scope="colgroup" colSpan={group.capabilities.length}>
+                  {copy.groups[group.id]}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            <tr>
+              {COLUMNS.map((column) => (
+                <th key={column} scope="col" className={startOf(column)}>
+                  <ColumnName column={column} copy={copy} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((adapter) => (
+              <tr key={adapter.adapterKey}>
+                <th scope="row" className="ad-name">
+                  <AdapterName adapter={adapter} copy={copy} />
+                </th>
+                {COLUMNS.map((column) => (
+                  <td key={column} className={startOf(column)}>
+                    {can(adapter, column) && <CheckIcon />}
+                    <span className="sr-only">{can(adapter, column) ? copy.yes : copy.no}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -172,11 +176,13 @@ function WhoCan({
   const members = adapters.filter((adapter) => can(adapter, capability));
   if (members.length === 0) return null;
   return (
-    <section>
-      <h3>{label}</h3>
-      <p>
-        {what} {worksWith}
-      </p>
+    <div className="ad-service">
+      <div>
+        <h4>{label}</h4>
+        <p>
+          {what} {worksWith}
+        </p>
+      </div>
       <ul>
         {members.map((adapter) => (
           <li key={adapter.adapterKey}>
@@ -184,7 +190,7 @@ function WhoCan({
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 
@@ -244,7 +250,6 @@ function ColumnName({ column, copy }: { column: Column; copy: PageCopy }): React
       trigger={(props) => (
         <button type="button" className="button--bare ad-term" {...props}>
           <span>{label}</span>
-          <i aria-hidden="true">?</i>
         </button>
       )}
     >

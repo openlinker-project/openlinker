@@ -2,9 +2,9 @@
  * Account Panel
  *
  * The card a click on an account slides out: the way to its own page, the
- * account in facts, who serves it, and turning it off or on. It only shows who serves the
- * account: that is changed on the map and on the list. Each stop says first what will
- * stop working.
+ * account in facts, who serves it and may be changed here, and turning it off or on.
+ * Each stop says first what will stop working. Closed, it lets go of the account's way
+ * on the map.
  *
  * @module features/sales-spaces/components
  */
@@ -29,13 +29,13 @@ import {
   type Account,
 } from '../lib/sales-space-view';
 import { cx, PlatformMark } from './bits';
+import { AnswerField } from './choose';
 import { useSalesSpacesPage } from './sales-spaces-page-context';
 
 export function AccountPanel({ account }: { account: Account | undefined }): ReactElement {
   const page = useSalesSpacesPage();
   const texts = useSalesSpaceCopy();
-  const { copy, plural, platformName, when, names, fault, salesSpaceName, answerLine, alsoTo } =
-    texts;
+  const { copy, plural, platformName, when, names, fault, salesSpaceName } = texts;
   const { showToast } = useToast();
   const attention = useOmsAttentionQuery();
   const [asking, setAsking] = useState(false);
@@ -60,6 +60,7 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
   const close = (): void => {
     setAsking(false);
     page.showDetails(undefined);
+    page.select(undefined);
   };
   const run = async (work: () => Promise<void>, said: string): Promise<void> => {
     setSaving(true);
@@ -97,13 +98,9 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
         : copy.panel.noOrders;
       facts.push([copy.panel.orders, orders]);
       for (const cell of CELLS) {
-        const also = cell === 'products' ? alsoTo(list, account) : undefined;
         facts.push([
           copy.places[cell].title,
-          <>
-            {answerLine(list, account, cell)}
-            {also && <small className="c-also">{also}</small>}
-          </>,
+          <AnswerField key={account.id} account={account} cell={cell} />,
         ]);
       }
     }

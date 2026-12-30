@@ -41,7 +41,7 @@ function RepairButton({ trouble }: { trouble: Trouble }): ReactElement | null {
   const busy = page.repairing === trouble.account.id;
   return (
     <Button
-      tone="primary"
+      tone="secondary"
       className="button--sm"
       disabled={busy}
       onClick={() => page.repair(trouble)}

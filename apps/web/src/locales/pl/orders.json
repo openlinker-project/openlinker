@@ -607,7 +607,7 @@
         "label": "Bez sklepu"
       },
       "chosen-shop-other-sales-space": {
-        "hint": "Sklep wybrany dla tego konta należy do innej przestrzeni sprzedaży. Wybierz w Połączeniach sklep z tej samej przestrzeni.",
+        "hint": "Sklep wybrany dla tego połączenia należy do innej przestrzeni sprzedaży. Wybierz w Połączeniach sklep z tej samej przestrzeni.",
         "label": "Sklep z innej przestrzeni"
       },
       "chosen-shop-unavailable": {
@@ -643,8 +643,8 @@
         "label": "Skierowane z powrotem do własnego kanału"
       },
       "source-without-sales-space": {
-        "hint": "Nie wiadomo, do której przestrzeni sprzedaży należy to konto, więc zamówienie czeka. Przypisz je w Połączeniach.",
-        "label": "Konto bez przestrzeni"
+        "hint": "Połączenie, z którego przyszło zamówienie, nie należy do żadnej przestrzeni sprzedaży, więc zamówienie czeka. Przypisz je w Połączeniach.",
+        "label": "Połączenie bez przestrzeni"
       }
     }
   },

@@ -2,18 +2,18 @@
  * Sales space Body
  *
  * Everything about one sales space, unfolded in place: the guide, and the map or the
- * list. Its colour and name unfold from the sales space's own line.
+ * list.
  *
  * @module features/sales-spaces/components
  */
 import { useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
-import { Button, Input, SegmentedControl } from '@openlinker/ui';
+import { Button, Input } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import { troublesOf } from '../lib/sales-space-view';
 import { AccountPanel } from './account-panel';
 import { SalesSpaceColor } from './sales-space-color';
-import { useSalesSpacesPage, type SalesSpacesView } from './sales-spaces-page-context';
+import { useSalesSpacesPage } from './sales-spaces-page-context';
 import { cx, reducedMotion, show } from './bits';
 import { Guide, stepOf } from './guide';
 import { WayList } from './way-list';
@@ -21,36 +21,16 @@ import { WayMap } from './way-map';
 
 interface SalesSpaceBodyProps {
   detailsOf: string | undefined;
-  onView: (view: SalesSpacesView) => void;
 }
 
-export function SalesSpaceBody({ detailsOf, onView }: SalesSpaceBodyProps): ReactElement {
+export function SalesSpaceBody({ detailsOf }: SalesSpaceBodyProps): ReactElement {
   const page = useSalesSpacesPage();
-  const { copy } = useSalesSpaceCopy();
-  const [replay, setReplay] = useState(0);
   return (
     <div className="f-body">
-      <Guide onReplay={() => setReplay((n) => n + 1)} />
-      <div className="c-row f-view">
-        <SegmentedControl
-          aria-label={copy.page.view}
-          value={page.view}
-          onChange={onView}
-          options={[
-            { value: 'map', label: copy.page.map, disabled: page.salesSpace.draft },
-            { value: 'list', label: copy.page.list, disabled: page.salesSpace.draft },
-          ]}
-        />
-        {page.list.length > 0 && page.canAdd && (
-          <Button tone="secondary" onClick={() => page.add(null)}>
-            {copy.page.addConnection}
-          </Button>
-        )}
-      </div>
+      <Guide />
       <Lock>
         {page.view === 'map' ? (
           <WayMap
-            replay={replay}
             lead={
               troublesOf(page.list).some(({ account }) => account.since !== null)
                 ? undefined
@@ -67,7 +47,7 @@ export function SalesSpaceBody({ detailsOf, onView }: SalesSpaceBodyProps): Reac
   );
 }
 
-/** The colour and the name of the sales space, unfolded from its line. */
+/** The colour and the name of the sales space, unfolded from the header. */
 export function SalesSpaceSettings(): ReactElement {
   return (
     <div className="c-row f-tools">

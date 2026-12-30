@@ -44,11 +44,11 @@
       },
       "ShippingProviderManager": {
         "what": "Nadaje przesyłki: tworzy etykietę, podaje numer i śledzi paczkę.",
-        "worksWith": "Przewoźnika dla konta sprzedaży wybierasz w Połączeniach."
+        "worksWith": "Przewoźnika dla kanału sprzedaży wybierasz w Połączeniach."
       }
     },
     "caption": "Co potrafi każda integracja",
-    "description": "Kliknij nazwę, żeby zobaczyć szczegóły.",
+    "description": "Zobacz, co potrafi każda integracja. Po kliknięciu nazwy pokażą się szczegóły.",
     "empty": {
       "message": "W tej instalacji nie ma żadnej integracji.",
       "title": "Brak dostępnych integracji"
@@ -93,6 +93,10 @@
     },
     "moreOf": "Dodatkowe możliwości: {name}",
     "no": "nie",
+    "sections": {
+      "services": "Wysyłka, dokumenty i pakowanie",
+      "trade": "Produkty i zamówienia"
+    },
     "title": "Dostępne integracje",
     "version": "wersja {version}",
     "yes": "tak"

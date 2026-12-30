@@ -2,13 +2,11 @@
  * Guide
  *
  * One slot above the map that says one thing at a time: a fault, a choice that
- * is still open, or that everything works. A chosen account takes the slot; on
- * a phone it slides in from the bottom, so the map never moves.
+ * is still open, or that everything works.
  *
  * @module features/sales-spaces/components
  */
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +14,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Button, Input, useMediaQuery } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
@@ -30,12 +27,10 @@ import {
   channelsOf,
   connectedIn,
   fold,
-  isBroken,
   isComplete,
   isDecided,
   itemName,
   missingPlaces,
-  servedBy,
   troublesOf,
   unusedOf,
   waitingItems,
@@ -43,45 +38,16 @@ import {
   type Cell,
   type Place,
 } from '../lib/sales-space-view';
-import { cx, reducedMotion, Tick } from './bits';
-import { AnswerField, choiceGroups } from './choose';
+import { cx, Tick } from './bits';
+import { choiceGroups } from './choose';
 import { Connect } from './connect';
+import { Faults } from './faults';
 import { useSalesSpacesPage, type SalesSpacesPageValue } from './sales-spaces-page-context';
 import { Queue } from './queue';
 import { Tiles } from './tiles';
 
 export const PHONE = '(max-width: 900px)';
 const MOST_ANSWERS = 4;
-
-export function Guide({ onReplay }: { onReplay: () => void }): ReactElement {
-  const page = useSalesSpacesPage();
-  const phone = useMediaQuery(PHONE);
-  const key = page.view === 'map' ? page.selected : undefined;
-  const account = key ? page.list.find((a) => a.id === key.split(':').at(-1)) : undefined;
-
-  // The chosen account must stay in sight above the sheet.
-  useEffect(() => {
-    if (!phone || !key) return;
-    const node = document.querySelector('.m-node.is-on')?.getBoundingClientRect();
-    const map = document.querySelector('.m-map')?.getBoundingClientRect();
-    const sheet = document.querySelector('.g-chosen')?.getBoundingClientRect();
-    if (!node || !map || !sheet) return;
-    const over = Math.min(map.bottom - sheet.top + 8, node.top - 76);
-    if (over > 4 || node.top < 72) {
-      window.scrollBy({ top: over, behavior: reducedMotion() ? 'auto' : 'smooth' });
-    }
-  }, [phone, key]);
-
-  if (!account || !key || asks(page)) return <Say />;
-  const chosen = <Chosen account={account} helper={key.includes(':')} onReplay={onReplay} />;
-  if (!phone) return chosen;
-  return (
-    <>
-      <Say />
-      {createPortal(<div className="c-page g-sheet">{chosen}</div>, document.body)}
-    </>
-  );
-}
 
 /** Opens and closes by height, so what is below slides instead of jumping. */
 function Fold({ children }: { children: ReactNode }): ReactElement {
@@ -112,17 +78,8 @@ export function stepOf(page: SalesSpacesPageValue): Place | undefined {
   return salesSpace.plan.step ?? missingPlaces(salesSpace, page.accounts)[0];
 }
 
-/** Is the guide asking? Then a click on the map lights the way and the question stays. */
-function asks(page: SalesSpacesPageValue): boolean {
-  if (page.adding || page.connecting || page.salesSpace.draft || page.check.running) return true;
-  if (!page.canAdd) return false;
-  const missing = missingPlaces(page.salesSpace, page.accounts).length > 0;
-  const broke = troublesOf(page.list).some(({ account }) => account.since !== null);
-  return page.salesSpace.plan.step !== undefined || (missing && !broke);
-}
-
 /** What the sales space needs now: one thing at a time. */
-function Say(): ReactElement {
+export function Guide(): ReactElement {
   const page = useSalesSpacesPage();
   const texts = useSalesSpaceCopy();
   const { copy, format, names, when, fault, count } = texts;
@@ -447,6 +404,17 @@ function Say(): ReactElement {
           ? interpolate(copy.guide.spare, { names: format.list(spare.map((a) => a.name)) })
           : copy.guide.clickMap;
   }
+  if (tone === 'is-bad' && !plan.guide) {
+    return (
+      <Faults
+        own
+        troubles={troublesOf(list)}
+        salesSpaces={page.salesSpaces}
+        repair={{ repairing: page.repairing, failed: page.repairFailed, start: page.repair }}
+        canWrite={page.canWrite}
+      />
+    );
+  }
   // The tiles are taller than a phone, so what comes next stays under the thumb.
   const foot = phone && picks !== undefined;
   return (
@@ -523,80 +491,5 @@ function NameForm(): ReactElement {
         {copy.guide.next}
       </Button>
     </form>
-  );
-}
-
-interface ChosenProps {
-  account: Account;
-  /** Clicked as something that serves accounts, not as a sales account. */
-  helper: boolean;
-  onReplay: () => void;
-}
-
-function Chosen({ account, helper, onReplay }: ChosenProps): ReactElement {
-  const page = useSalesSpacesPage();
-  const { copy, names } = useSalesSpaceCopy();
-  const { list } = page;
-  const close = (
-    <>
-      <Button tone="ghost" onClick={() => page.showDetails(account.id)}>
-        {copy.map.details}
-      </Button>
-      <Button
-        tone="ghost"
-        className="g-x"
-        aria-label={copy.map.close}
-        onClick={() => page.select(undefined)}
-      >
-        <span aria-hidden="true">×</span>
-      </Button>
-    </>
-  );
-  if (helper) {
-    const from = servedBy(list, account.id);
-    return (
-      <section className="g-bar g-chosen" aria-live="polite">
-        <div className="g-say">
-          <b>{account.name}</b>
-          <span>
-            {account.live === 'off' && `${copy.map.off}. `}
-            {from.length > 0
-              ? interpolate(copy.map.worksFor, { names: names(from) })
-              : copy.map.worksForNobody}
-          </span>
-        </div>
-        <div className="g-act">{close}</div>
-      </section>
-    );
-  }
-  return (
-    <section className="g-bar g-bar--way g-chosen" aria-live="polite">
-      <div className="g-say">
-        <b>{account.name}</b>
-        <span>
-          {isBroken(account)
-            ? copy.map.noOrders
-            : account.live === 'off'
-              ? copy.map.off
-              : copy.map.way}
-        </span>
-      </div>
-      <ol className="g-way">
-        {CELLS.map((cell) => (
-          <li key={cell} data-step={cell}>
-            <small>{copy.places[cell].title}</small>
-            <AnswerField account={account} cell={cell} />
-          </li>
-        ))}
-      </ol>
-      <div className="g-act">
-        {account.live === 'ok' && (
-          <Button tone="ghost" className="g-again" onClick={onReplay}>
-            {copy.map.again}
-          </Button>
-        )}
-        {close}
-      </div>
-    </section>
   );
 }

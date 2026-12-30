@@ -2,7 +2,7 @@
  * Connections Page
  *
  * `/connections`: every sales space with the way its orders go. An open sales space unfolds
- * in place; nothing here opens another page.
+ * in place and gives the page its name; nothing here opens another page.
  *
  * In the address: `space` (the open one, empty when all are folded, `new` while one
  * is being added), `view`, `add` (the platforms are unfolded; a job limits them)
@@ -14,9 +14,17 @@
  *
  * @module pages/connections
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, Input, LoadingState, PageLayout } from '@openlinker/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  PageLayout,
+  SegmentedControl,
+} from '@openlinker/ui';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../shared/i18n';
@@ -100,7 +108,7 @@ export function ConnectionsPage(): ReactElement {
 }
 
 function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElement {
-  const { copy, format, plural, when, platformName } = useSalesSpaceCopy();
+  const { copy, format, plural, when, platformName, salesSpaceName } = useSalesSpaceCopy();
   const listCopy = useMessages('connections').connectionsListPage;
   const location = useLocation();
   const write = useWriteAccess('connections:write', useDemoMode());
@@ -108,6 +116,9 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<string>();
   const [detailsOf, setDetailsOf] = useState<string>();
+  /** The sales space whose name and colour are unfolded. */
+  const [settingsOf, setSettingsOf] = useState<string>();
+  const settingsId = useId();
   const allPlatforms = usePlatforms();
   const platforms = useMemo(() => tilePlatforms(allPlatforms), [allPlatforms]);
 
@@ -213,10 +224,13 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
     (row) => salesSpace === undefined || row.salesSpace.id === salesSpace.id
   );
 
+  const showsSettings = openId !== undefined && settingsOf === openId && write.canWrite;
   const elsewhere = troublesOf(accounts).filter(
     ({ account }) => account.salesSpaceId === null || account.salesSpaceId !== openId
   );
-  const sum = activityOf(accounts);
+  const named = salesSpace !== undefined && !salesSpace.draft;
+  const several = overview.salesSpaces.length > 1;
+  const sum = activityOf(named ? accountsOf(accounts, salesSpace.id) : accounts);
   const orders =
     sum.today > 0 && sum.lastAt
       ? plural(sum.today, copy.page.today, { at: when(sum.lastAt) })
@@ -225,10 +239,12 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
         : accounts.length > 0
           ? copy.page.waiting
           : copy.page.start;
-  const description = interpolate(copy.page.summary, {
-    salesSpaces: plural(salesSpaces.length, copy.page.salesSpaces),
-    orders,
-  });
+  const description = named
+    ? orders
+    : interpolate(copy.page.summary, {
+        salesSpaces: plural(overview.salesSpaces.length, copy.page.salesSpaces),
+        orders,
+      });
 
   const changeSalesSpace = ({ plan, skipped }: SalesSpaceChange): void => {
     if (!salesSpace || salesSpace.draft) return;
@@ -264,6 +280,7 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
         showWay: (id) => {
           go({ view: 'map' });
           setSelected(id);
+          setDetailsOf(id);
         },
         add: (place) => {
           if (!salesSpace.plan.guide) {
@@ -307,21 +324,70 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
             ? { to: ALL_SALES_SPACES, label: copy.page.allSalesSpaces }
             : undefined
         }
-        title={copy.page.title}
-        description={description}
+        title={
+          named && (several || salesSpace.name !== null) ? (
+            <span className="f-title">
+              <i style={{ background: salesSpace.color }} aria-hidden="true" />
+              {salesSpaceName(salesSpace)}
+            </span>
+          ) : drafting && overview.salesSpaces.length > 0 ? (
+            copy.page.newSalesSpace
+          ) : (
+            copy.page.title
+          )
+        }
+        description={overview.salesSpaces.length > 0 ? description : copy.page.start}
         actions={
-          write.canWrite &&
-          !drafting && (
-            <Button
-              tone="secondary"
-              className={salesSpaces.length === 1 ? 'f-add1' : undefined}
-              onClick={() => openSalesSpace(DRAFT.id)}
-            >
-              {copy.page.addSalesSpace}
-            </Button>
+          named && value ? (
+            <div className="f-acts">
+              <SegmentedControl
+                aria-label={copy.page.view}
+                value={view}
+                onChange={(next) => {
+                  setSelected(undefined);
+                  go({ view: next });
+                }}
+                options={[
+                  { value: 'map', label: copy.page.map },
+                  { value: 'list', label: copy.page.list },
+                ]}
+              />
+              {write.canWrite && (
+                <Button
+                  tone="secondary"
+                  aria-expanded={showsSettings}
+                  aria-controls={showsSettings ? settingsId : undefined}
+                  onClick={() => setSettingsOf(showsSettings ? undefined : salesSpace.id)}
+                >
+                  {copy.page.settings}
+                </Button>
+              )}
+              {value.list.length > 0 && value.canAdd && (
+                <Button
+                  tone={salesSpace.plan.guide ? 'secondary' : 'primary'}
+                  onClick={() => value.add(null)}
+                >
+                  {copy.page.addConnection}
+                </Button>
+              )}
+            </div>
+          ) : (
+            write.canWrite &&
+            !drafting && (
+              <Button tone="secondary" onClick={() => openSalesSpace(DRAFT.id)}>
+                {copy.page.addSalesSpace}
+              </Button>
+            )
           )
         }
       >
+        {showsSettings && value && (
+          <div className="f-settings" id={settingsId}>
+            <SalesSpacesPageContext.Provider value={value}>
+              <SalesSpaceSettings />
+            </SalesSpacesPageContext.Provider>
+          </div>
+        )}
         {elsewhere.length > 0 && !params.has('add') && !params.has('connect') && (
           <Faults
             troubles={elsewhere}
@@ -360,28 +426,11 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
                 key={row.salesSpace.id}
                 row={row}
                 open={open}
-                only={salesSpaces.length === 1}
                 onOpen={() => openSalesSpace(row.salesSpace.id)}
-                settings={
-                  open &&
-                  value &&
-                  write.canWrite &&
-                  !row.salesSpace.draft && (
-                    <SalesSpacesPageContext.Provider value={value}>
-                      <SalesSpaceSettings />
-                    </SalesSpacesPageContext.Provider>
-                  )
-                }
               >
                 {open && value && (
                   <SalesSpacesPageContext.Provider value={value}>
-                    <SalesSpaceBody
-                      detailsOf={detailsOf}
-                      onView={(next) => {
-                        setSelected(undefined);
-                        go({ view: next });
-                      }}
-                    />
+                    <SalesSpaceBody detailsOf={detailsOf} />
                   </SalesSpacesPageContext.Provider>
                 )}
               </SalesSpaceRow>

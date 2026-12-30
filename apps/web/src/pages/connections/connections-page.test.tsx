@@ -12,7 +12,12 @@ import {
 } from '../../test/test-utils';
 import type { SalesSpacesOverview } from '../../features/sales-spaces/api/sales-spaces.types';
 import type { SalesSpacesApi } from '../../features/sales-spaces/api/sales-spaces.api';
-import { connection, salesSpace, smallShop, wayTo } from '../../features/sales-spaces/testing/overview';
+import {
+  connection,
+  salesSpace,
+  smallShop,
+  wayTo,
+} from '../../features/sales-spaces/testing/overview';
 import { ConnectionsPage } from './connections-page';
 
 function open(
@@ -22,7 +27,12 @@ function open(
     salesSpaces = {},
     admin = true,
     packing,
-  }: { route?: string; salesSpaces?: Partial<SalesSpacesApi>; admin?: boolean; packing?: string } = {}
+  }: {
+    route?: string;
+    salesSpaces?: Partial<SalesSpacesApi>;
+    admin?: boolean;
+    packing?: string;
+  } = {}
 ): { getOverview: ReturnType<typeof vi.fn> } {
   const getOverview = vi.fn().mockResolvedValue(overview);
   const Address = (): ReactElement => <output data-testid="address">{useLocation().search}</output>;
@@ -63,8 +73,9 @@ describe('ConnectionsPage', () => {
   it('should open an updated install straight on its sales space, with every account and one read', async () => {
     const { getOverview } = open(smallShop(null));
     expect(
-      await screen.findByRole('button', { name: /My space/, expanded: false })
+      await screen.findByRole('button', { name: 'Name and colour', expanded: false })
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     const map = screen.getByRole('region', { name: 'Connections map' });
     for (const name of ['shop.pl', 'market', 'parcels', 'papers']) {
       expect(within(map).getByText(name)).toBeInTheDocument();
@@ -134,9 +145,10 @@ describe('ConnectionsPage', () => {
     expect(await screen.findByText('somewhere else')).toBeInTheDocument();
   });
 
-  it('should unfold the colour and the name from the line of the open company', async () => {
+  it('should unfold the colour and the name from the header, under the name of the open space', async () => {
     open(smallShop());
-    const line = await screen.findByRole('button', { name: /^My shop/, expanded: false });
+    const line = await screen.findByRole('button', { name: 'Name and colour', expanded: false });
+    expect(screen.getByRole('heading', { name: 'My shop' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
     await userEvent.click(line);
     expect(screen.getByRole('button', { name: 'Rename' })).toBeInTheDocument();
@@ -183,9 +195,10 @@ describe('ConnectionsPage', () => {
     expect(within(faults).getByRole('button', { name: 'Log in to Allegro' })).toBeEnabled();
   });
 
-  it('should ask whose an account without a sales space is, and save the answer', async () => {
+  it('should ask which space a stray connection goes to, and save the answer', async () => {
     const assignConnection = vi.fn().mockResolvedValue(undefined);
     const overview = smallShop();
+    overview.salesSpaces.push(salesSpace('f2', 'Second'));
     overview.connections.push(
       connection('stray', 'allegro', ['OrderSource'], {
         salesSpaceId: null,
@@ -194,22 +207,26 @@ describe('ConnectionsPage', () => {
       })
     );
     open(overview, { salesSpaces: { assignConnection } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose space' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Choose a space.')).toBeInTheDocument();
-    expect(assignConnection).not.toHaveBeenCalled();
-    await userEvent.selectOptions(screen.getByLabelText('Whose account is this?'), 'f1');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Assign' }));
+    const question = await screen.findByRole('dialog', { name: 'Which space should stray be in?' });
+    const assign = within(question).getByRole('button', { name: 'Assign' });
+    expect(assign).toBeDisabled();
+    await userEvent.click(within(question).getByRole('radio', { name: 'My shop' }));
+    await userEvent.click(assign);
     await waitFor(() => expect(assignConnection).toHaveBeenCalledWith('stray', 'f1'));
   });
 
   it('should find a sales space by the name of its account when there are many sales spaces', async () => {
     const overview = smallShop();
-    overview.salesSpaces.push(salesSpace('f2', 'Second'), salesSpace('f3', 'Third'), salesSpace('f4', 'Fourth'));
+    overview.salesSpaces.push(
+      salesSpace('f2', 'Second'),
+      salesSpace('f3', 'Third'),
+      salesSpace('f4', 'Fourth')
+    );
     overview.connections.push(connection('Żółw', 'erli', ['OrderSource'], { salesSpaceId: 'f3' }));
     open(overview);
     await userEvent.type(
-      await screen.findByRole('searchbox', { name: 'Search space or account' }),
+      await screen.findByRole('searchbox', { name: 'Search space or connection' }),
       'zolw'
     );
     expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
@@ -219,7 +236,11 @@ describe('ConnectionsPage', () => {
 
   it('should keep the search of the address after a reload', async () => {
     const overview = smallShop();
-    overview.salesSpaces.push(salesSpace('f2', 'Second'), salesSpace('f3', 'Third'), salesSpace('f4', 'Fourth'));
+    overview.salesSpaces.push(
+      salesSpace('f2', 'Second'),
+      salesSpace('f3', 'Third'),
+      salesSpace('f4', 'Fourth')
+    );
     open(overview, { route: '/connections?q=third' });
     expect(await screen.findByRole('searchbox')).toHaveValue('third');
     expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
@@ -229,7 +250,7 @@ describe('ConnectionsPage', () => {
   it('should give the unnamed sales space a name in place', async () => {
     const update = vi.fn().mockResolvedValue(salesSpace('f1', 'Shop Ltd'));
     open(smallShop(null), { salesSpaces: { update } });
-    await userEvent.click(await screen.findByRole('button', { name: /My space/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Name and colour' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Rename' }));
     const field = screen.getByRole('textbox', { name: 'Space name' });
     await userEvent.clear(field);
@@ -243,7 +264,7 @@ describe('ConnectionsPage', () => {
     const update = vi.fn().mockResolvedValue(overview.salesSpaces[0]);
     open(overview, { salesSpaces: { update } });
     await userEvent.click(await screen.findByRole('button', { name: /^My shop/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /^My shop/, expanded: false }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Name and colour' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Colour' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: 'Green' }));
@@ -264,12 +285,17 @@ describe('the map', () => {
     open(smallShop());
     await screen.findByText('Everything works');
     await userEvent.click(card('market'));
-    expect(screen.getByText('The way of a new order')).toBeInTheDocument();
     expect(document.querySelectorAll('.m-frame')).toHaveLength(3);
+    const panel = await screen.findByRole('dialog', { name: /market/ });
+    expect(
+      within(panel).getByRole('button', { name: 'Who issues the documents: papers. Change' })
+    ).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await screen.findByRole('region', { name: 'Connections map' });
+    expect(document.querySelectorAll('.m-frame'), 'closed, nothing stays lit').toHaveLength(0);
     await userEvent.click(card('parcels'));
-    expect(screen.getByText('Works for: market.')).toBeInTheDocument();
+    const carrier = await screen.findByRole('dialog', { name: /parcels/ });
+    expect(within(carrier).getByText('Works for').nextSibling).toHaveTextContent('market');
   });
 
   it('should pile many accounts of one platform but never a broken one', async () => {
@@ -292,9 +318,9 @@ describe('the map', () => {
     const pile = await screen.findByRole('button', { name: 'Allegro: 13 connections, show all' });
     expect(card('broken')).toBeInTheDocument();
     await userEvent.click(pile);
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search account' }), 'm12');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search connection' }), 'm12');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /m12/ }));
-    expect(screen.getByText('The way of a new order')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /m12/ })).toBeInTheDocument();
   });
 });
 
@@ -323,7 +349,9 @@ describe('choosing who serves an account', () => {
     const chooseServices = vi.fn().mockResolvedValue(undefined);
     open(overview, { route: '/connections?view=list', salesSpaces: { chooseServices } });
     expect(await screen.findByText('orders also go to: second.pl')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^Where products come from: shop.pl/ }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Where products come from: shop.pl/ })
+    );
     const oneShop = screen.getByRole('checkbox', { name: /^Orders only to this shop/ });
     expect(oneShop).not.toBeChecked();
     await userEvent.click(oneShop);
@@ -375,7 +403,7 @@ describe('choosing who serves an account', () => {
     await screen.findByText('Everything works');
     await userEvent.click(card('parcels'));
     await userEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
-    expect(screen.getByText(/1 account will have no carrier\./)).toBeInTheDocument();
+    expect(screen.getByText(/1 connection will have no carrier\./)).toBeInTheDocument();
     expect(disable).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     await waitFor(() => expect(disable).toHaveBeenCalledWith('parcels'));
@@ -476,7 +504,9 @@ describe('choosing who serves an account', () => {
     renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
-        salesSpaces: { getOverview: vi.fn(() => Promise.resolve(structuredClone(overview))) } as never,
+        salesSpaces: {
+          getOverview: vi.fn(() => Promise.resolve(structuredClone(overview))),
+        } as never,
         connections: {
           getById: vi.fn().mockResolvedValue(parcels),
           list: vi.fn(() => Promise.resolve(archived)),
@@ -489,8 +519,8 @@ describe('choosing who serves an account', () => {
       '/connections?status=archived'
     );
     await userEvent.click(await screen.findByRole('button', { name: /parcels Turned off/i }));
-    expect(screen.getByText(/^Turned off\. Works for/)).toBeInTheDocument();
     const panel = await screen.findByRole('dialog');
+    expect(within(panel).getByText('Turned off')).toBeInTheDocument();
     await userEvent.click(await within(panel).findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('Archive this connection?')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Type "parcels" to confirm'), 'parcels');

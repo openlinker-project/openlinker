@@ -40,7 +40,7 @@ for (const view of VIEWS) {
       await salesSpaces.nameSalesSpace('Mój sklep');
 
       const top = (): Promise<number> =>
-        page.getByRole('heading', { name: 'Połączenia', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+        page.getByRole('heading', { level: 2 }).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
       const heading = await top();
       const step = async (choose: () => Promise<void>, next: string): Promise<void> => {
         await expect(salesSpaces.button(next)).toBeDisabled();
@@ -77,7 +77,7 @@ for (const view of VIEWS) {
       }
       await salesSpaces.button('Sprawdź połączenia').click();
       await salesSpaces.button('Pokaż drogę zamówienia').click();
-      await expect(page.getByRole('button', { name: 'Szczegóły', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
       salesSpaces.expectNeverLeft();
     });
 
@@ -139,7 +139,7 @@ for (const view of VIEWS) {
       await salesSpaces.pile('PrestaShop').click();
       const accounts = page.getByRole('dialog', { name: /^PrestaShop/ }).getByRole('listitem');
       await expect(accounts).toHaveCount(11);
-      await page.getByLabel('Szukaj konta').fill('10');
+      await page.getByLabel('Szukaj połączenia').fill('10');
       await expect(accounts).toHaveCount(1);
       await accounts.getByRole('button').click();
       await salesSpaces.expectSays('Podłącz: PrestaShop 10');
@@ -224,9 +224,6 @@ for (const view of VIEWS) {
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
       await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
       const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
-      // The card only shows who serves the account; the bar over the map changes it.
-      await expect(page.getByRole('dialog', { name: /Erli Dom/ }).getByRole('button', { name: /Zmień$/ })).toHaveCount(0);
-      await page.keyboard.press('Escape');
       const field = salesSpaces.answer('Paczka').getByRole('button');
       await field.click();
       await lockers.hover();
@@ -239,7 +236,8 @@ for (const view of VIEWS) {
       await expect.poll(carrier).toBe('InPost Sezon');
       await page.keyboard.press('Escape'); // the choice
       await expect(field).toContainText('InPost Sezon');
-      await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
+      await page.keyboard.press('Escape'); // the card
+      await expect(page.getByRole('dialog')).toHaveCount(0);
 
       await salesSpaces.showList();
       const changed = salesSpaces.row('Erli Dom');

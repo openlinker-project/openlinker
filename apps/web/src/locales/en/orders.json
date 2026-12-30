@@ -551,7 +551,7 @@
         "label": "No shop"
       },
       "chosen-shop-other-sales-space": {
-        "hint": "The shop chosen for this account belongs to another sales space. Choose a shop from the same space in Connections.",
+        "hint": "The shop chosen for this connection belongs to another sales space. Choose a shop from the same space in Connections.",
         "label": "Shop from another space"
       },
       "chosen-shop-unavailable": {
@@ -587,8 +587,8 @@
         "label": "Routed back to its own channel"
       },
       "source-without-sales-space": {
-        "hint": "Nobody knows which sales space this account belongs to, so the order is waiting. Assign it in Connections.",
-        "label": "Account without a space"
+        "hint": "The connection this order came from is not in any sales space, so the order is waiting. Assign the connection in Connections.",
+        "label": "Connection without a space"
       }
     }
   },

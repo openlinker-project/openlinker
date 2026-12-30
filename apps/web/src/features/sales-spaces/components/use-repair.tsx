@@ -18,11 +18,15 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
   ErrorState,
   FormField,
   Input,
   LoadingState,
-  Select,
   SidePanel,
 } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -239,14 +243,15 @@ function CredentialsRepair({
       title={account?.name ?? ''}
       description={account ? platformName(account.platformType) : ''}
       width={440}
+      closeIcon
       footer={
         fields && (
-          <div className="c-row">
+          <div className="c-row s-foot">
+            <Button tone="secondary" onClick={onClose}>
+              {copy.faults.cancel}
+            </Button>
             <Button tone="primary" type="submit" form={formId} disabled={saving}>
               {saving ? copy.faults.checking : copy.faults.checkAndSave}
-            </Button>
-            <Button tone="ghost" onClick={onClose}>
-              {copy.faults.cancel}
             </Button>
           </div>
         )
@@ -313,7 +318,7 @@ interface SalesSpacePickerProps {
   onClose: () => void;
 }
 
-/** Whose account is this? */
+/** Puts a connection that is in no sales space into one. A small question, so a small window. */
 function SalesSpacePicker({
   account,
   salesSpaces,
@@ -322,17 +327,16 @@ function SalesSpacePicker({
 }: SalesSpacePickerProps): ReactElement {
   const { copy, salesSpaceName } = useSalesSpaceCopy();
   const { showToast } = useToast();
-  const [salesSpaceId, setSalesSpaceId] = useState('');
+  const choices = salesSpaces.filter((f) => !f.draft);
+  const [picked, setPicked] = useState('');
+  const salesSpaceId = choices.length === 1 ? choices[0].id : picked;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const save = async (event?: FormEvent): Promise<void> => {
-    event?.preventDefault();
-    const salesSpace = salesSpaces.find((f) => f.id === salesSpaceId);
-    if (!account || !salesSpace) {
-      setError(copy.faults.whoseMissing);
-      return;
-    }
+  const save = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    const salesSpace = choices.find((f) => f.id === salesSpaceId);
+    if (!account || !salesSpace || saving) return;
     setSaving(true);
     try {
       await onAssign(account.id, salesSpace.id);
@@ -353,45 +357,49 @@ function SalesSpacePicker({
   };
 
   return (
-    <SidePanel
-      className="c-panel"
+    <Dialog
       open={account !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={account?.name ?? ''}
-      description={copy.faults.noSalesSpaceText}
-      width={440}
-      footer={
-        <div className="c-row">
-          <Button tone="primary" disabled={saving} onClick={() => void save()}>
-            {copy.faults.save}
-          </Button>
-          <Button tone="ghost" onClick={onClose}>
-            {copy.faults.cancel}
-          </Button>
-        </div>
-      }
     >
-      <form className="c-form" onSubmit={(event) => void save(event)}>
-        <p className="c-lead">{copy.faults.whoseHint}</p>
-        <FormField name="sales_space" label={copy.faults.whose} error={error || undefined}>
-          <Select
-            value={salesSpaceId}
-            onChange={(event) => {
-              setSalesSpaceId(event.target.value);
-              setError('');
-            }}
-          >
-            <option value="">{copy.faults.fixSalesSpace}</option>
-            {salesSpaces.map((salesSpace) => (
-              <option key={salesSpace.id} value={salesSpace.id}>
-                {salesSpaceName(salesSpace)}
-              </option>
+      <DialogContent className="c-panel s-assign">
+        <DialogTitle>{interpolate(copy.faults.whose, { name: account?.name ?? '' })}</DialogTitle>
+        <DialogDescription>{copy.faults.whoseHint}</DialogDescription>
+        <form onSubmit={(event) => void save(event)}>
+          <fieldset className="s-list">
+            <legend className="c-sr">{copy.page.allSalesSpaces}</legend>
+            {choices.map((salesSpace) => (
+              <label key={salesSpace.id}>
+                <input
+                  type="radio"
+                  name="sales-space"
+                  checked={salesSpace.id === salesSpaceId}
+                  onChange={() => {
+                    setPicked(salesSpace.id);
+                    setError('');
+                  }}
+                />
+                <i style={{ background: salesSpace.color }} aria-hidden="true" />
+                <span>{salesSpaceName(salesSpace)}</span>
+              </label>
             ))}
-          </Select>
-        </FormField>
-      </form>
-    </SidePanel>
+          </fieldset>
+          {error && (
+            <p role="alert" className="c-warn">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button tone="secondary" onClick={onClose}>
+              {copy.faults.cancel}
+            </Button>
+            <Button tone="primary" type="submit" disabled={saving || salesSpaceId === ''}>
+              {copy.faults.fixSalesSpace}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

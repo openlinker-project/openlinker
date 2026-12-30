@@ -1932,8 +1932,8 @@
       "short": "Connection unavailable"
     },
     "source-without-sales-space": {
-      "detail": "Nobody knows which sales space the selling account belongs to, so nothing was issued. Assign it in Connections.",
-      "short": "Account without a space"
+      "detail": "The connection this order came from is not in any sales space, so nothing was issued. Assign it in Connections.",
+      "short": "Connection without a space"
     },
     "threshold-currency-mismatch": {
       "detail": "A rule sets its limit in a different currency from this order. Amounts are never converted when routing decides, so the order is held.",

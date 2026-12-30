@@ -76,13 +76,11 @@ type Side = 'in' | 'out';
 export interface WayMapProps {
   /** The place the guide is asking about. */
   lead?: Place;
-  /** Grows with every "show again". */
-  replay: number;
   /** The item being connected now. */
   connectingId?: string;
 }
 
-export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElement {
+export function WayMap({ lead, connectingId }: WayMapProps): ReactElement {
   const page = useSalesSpacesPage();
   const { salesSpace, list, selected, platforms } = page;
   const { copy, plural, when, platformName, count, issues } = useSalesSpaceCopy();
@@ -142,7 +140,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
       FIRST_HELPER_MS + NEXT_HELPER_MS * legs.indexOf(key.split(':')[0] as Cell)
     );
   }
-  const run = chosen ? `${chosen.id}|${chosenHelpers.join()}|${replay}` : '';
+  const run = chosen ? `${chosen.id}|${chosenHelpers.join()}` : '';
   const at = (key: string): CSSProperties => ({ '--t': `${turn.get(key)}ms` }) as CSSProperties;
   const frame = (key: string): ReactNode =>
     (turn.get(key) ?? 0) > 0 && (

@@ -97,9 +97,9 @@ export class SalesSpacesPageObject {
     return this.map.getByRole('button', { name: new RegExp(`^${platform}: .*, pokaż wszystkie$`) }).first();
   }
 
-  /** Whose way is shown: the bar of the chosen account, a sheet at the bottom of a phone. */
+  /** Who serves the account whose card is open. */
   answer(place: string): Locator {
-    return this.page.getByRole('listitem').filter({ hasText: new RegExp(`^${place}`) });
+    return this.page.getByRole('dialog').locator('dl > div').filter({ hasText: new RegExp(`^${place}`) });
   }
 
   /** The accounts that cannot work until their data is replaced. */

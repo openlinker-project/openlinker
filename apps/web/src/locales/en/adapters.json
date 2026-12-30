@@ -44,11 +44,11 @@
       },
       "ShippingProviderManager": {
         "what": "Sends parcels: creates the label, gives the number and tracks the parcel.",
-        "worksWith": "You choose the carrier of a sales account in Connections."
+        "worksWith": "You choose the carrier of a sales channel in Connections."
       }
     },
     "caption": "What each integration can do",
-    "description": "Click a name to see the details.",
+    "description": "See what each integration can do. Click a name for the details.",
     "empty": {
       "message": "This installation has no integrations.",
       "title": "No integrations available"
@@ -93,6 +93,10 @@
     },
     "moreOf": "Extra capabilities: {name}",
     "no": "no",
+    "sections": {
+      "services": "Shipping, documents and packing",
+      "trade": "Products and orders"
+    },
     "title": "Available integrations",
     "version": "version {version}",
     "yes": "yes"

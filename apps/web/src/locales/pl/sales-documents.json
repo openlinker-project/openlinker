@@ -2052,8 +2052,8 @@
       "short": "Połączenie niedostępne"
     },
     "source-without-sales-space": {
-      "detail": "Nie wiadomo, do której przestrzeni sprzedaży należy konto, na którym złożono zamówienie, więc nic nie zostało wystawione. Przypisz je w Połączeniach.",
-      "short": "Konto bez przestrzeni"
+      "detail": "Połączenie, z którego przyszło zamówienie, nie należy do żadnej przestrzeni sprzedaży, więc nic nie zostało wystawione. Przypisz je w Połączeniach.",
+      "short": "Połączenie bez przestrzeni"
     },
     "threshold-currency-mismatch": {
       "detail": "Reguła ustawia limit w innej walucie niż waluta tego zamówienia. Przy kierowaniu kwoty nigdy nie są przeliczane, więc zamówienie jest wstrzymane.",
