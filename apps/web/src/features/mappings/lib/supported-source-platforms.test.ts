@@ -28,6 +28,10 @@ describe('isSupportedSourcePlatform', () => {
     expect(isSupportedSourcePlatform('shoper')).toBe(true);
   });
 
+  it('returns true for an allowlisted platform (empik)', () => {
+    expect(isSupportedSourcePlatform('empik')).toBe(true);
+  });
+
   it('returns false for a non-allowlisted platform (shopify)', () => {
     expect(isSupportedSourcePlatform('shopify')).toBe(false);
   });

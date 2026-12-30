@@ -8,6 +8,7 @@ import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { ISyncJobsService } from '@openlinker/core/sync';
 import type { OfferCreationRecordRepositoryPort } from '../../../domain/ports/offer-creation-record-repository.port';
 import type { IBulkListingProgressService } from '../bulk-listing-progress.service.interface';
+import { OFFER_POLL_REVIEW_MAX_ATTEMPTS } from '../../types/offer-status-poll.types';
 import { OfferStatusPollService } from '../offer-status-poll.service';
 import type { IOfferStatusSyncService } from '../offer-status-sync.service.interface';
 
@@ -93,7 +94,10 @@ describe('OfferStatusPollService — snapshot reconcile scheduling (#1760)', () 
   });
 
   it('should schedule a reconcile on POLL_TIMEOUT (attempt over the cap)', async () => {
-    const result = await service.pollOnce({ ...input, pollAttempt: 13 });
+    const result = await service.pollOnce({
+      ...input,
+      pollAttempt: 12 + OFFER_POLL_REVIEW_MAX_ATTEMPTS + 1,
+    });
 
     expect(result.outcome).toBe('business_failure');
     expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();

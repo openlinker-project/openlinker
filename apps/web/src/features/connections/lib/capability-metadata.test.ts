@@ -59,10 +59,36 @@ describe('master and publisher exclusion (#3985)', () => {
   });
 });
 
+describe('catalogue and offer-creating marketplace exclusion (#4182)', () => {
+  const creatingMarketplace = ['ProductMaster', 'OfferManager', 'OfferCreator'];
+
+  it('should block each of ProductMaster and OfferManager while the other is selected', () => {
+    expect(getCapabilityConflict(['OfferManager'], 'ProductMaster', creatingMarketplace)).toBe(
+      'OfferManager'
+    );
+    expect(getCapabilityConflict(['ProductMaster'], 'OfferManager', creatingMarketplace)).toBe(
+      'ProductMaster'
+    );
+  });
+
+  it('should allow the pair when the adapter creates no offers', () => {
+    expect(
+      getCapabilityConflict(['OfferManager'], 'ProductMaster', ['ProductMaster', 'OfferManager'])
+    ).toBeNull();
+  });
+
+  it('should explain it as duplicates, not as a stock write-back conflict', () => {
+    expect(capabilityConflictMessage('OfferManager', 'ProductMaster')).toContain(
+      'Unavailable while Marketplace offers is selected'
+    );
+    expect(capabilityConflictMessage('OfferManager', 'ProductMaster')).toContain('duplicates');
+  });
+});
+
 describe('capabilityConflictMessage', () => {
-  it('should name the conflicting capability', () => {
+  it('should name the conflicting role in operator words, not by its code name', () => {
     expect(capabilityConflictMessage('InventoryMaster')).toContain(
-      'Unavailable while InventoryMaster is selected'
+      'Unavailable while Stock levels is selected'
     );
   });
 });

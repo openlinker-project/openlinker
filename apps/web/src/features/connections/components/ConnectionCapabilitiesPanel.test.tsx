@@ -64,6 +64,20 @@ describe('ConnectionCapabilitiesPanel', () => {
     expect(screen.queryByTestId('capability-legacy-conflict')).not.toBeInTheDocument();
   });
 
+  it('disables the catalogue role while offers are on for a marketplace that creates offers (#4182)', () => {
+    const connection: Connection = {
+      ...sampleConnection,
+      supportedCapabilities: ['ProductMaster', 'OfferManager', 'OfferCreator'],
+      enabledCapabilities: ['OfferManager'],
+    };
+    renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
+
+    expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeDisabled();
+    expect(
+      screen.getByText(/Unavailable while Marketplace offers is selected/)
+    ).toBeInTheDocument();
+  });
+
   it('warns once on a connection that already holds both, and keeps both toggleable (#3985)', () => {
     const connection: Connection = {
       ...sampleConnection,
@@ -248,6 +262,22 @@ describe('ConnectionCapabilitiesPanel', () => {
     expect(screen.queryByText(/no capabilities available to toggle/)).not.toBeInTheDocument();
   });
 
+  it('names the role in operator words in the confirmation toast', async () => {
+    const update = vi.fn().mockResolvedValue({ ...sampleConnection });
+    const connection: Connection = {
+      ...sampleConnection,
+      supportedCapabilities: ['ProductMaster', 'InventoryMaster'],
+      enabledCapabilities: ['InventoryMaster'],
+    };
+    renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />, {
+      apiClient: createMockApiClient({ connections: { update } }),
+    });
+
+    fireEvent.click(screen.getByRole('switch', { name: /^Product catalog$/ }));
+
+    expect(await screen.findByText('Product catalog enabled.')).toBeInTheDocument();
+  });
+
   it('disables OfferManager with an explanation while InventoryMaster is enabled', () => {
     const connection: Connection = {
       ...sampleConnection,
@@ -257,7 +287,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
     expect(screen.getByRole('switch', { name: /^Marketplace offers$/ })).toBeDisabled();
-    expect(screen.getByText(/Unavailable while InventoryMaster is selected/)).toBeInTheDocument();
+    expect(screen.getByText(/Unavailable while Stock levels is selected/)).toBeInTheDocument();
     // The non-conflicting switches stay operable.
     expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeEnabled();
   });
@@ -271,7 +301,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
     expect(screen.getByRole('switch', { name: /^Stock levels$/ })).toBeDisabled();
-    expect(screen.getByText(/Unavailable while OfferManager is selected/)).toBeInTheDocument();
+    expect(screen.getByText(/Unavailable while Marketplace offers is selected/)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /^Marketplace offers$/ })).toBeEnabled();
   });
 
@@ -579,7 +609,9 @@ describe('ConnectionCapabilitiesPanel', () => {
       expect(within(dialog).getByText(/Turn off offers on/)).toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
 
-      expect(await screen.findByText(/Queued jobs removed: 170/)).toBeInTheDocument();
+      expect(
+        await screen.findByText('Marketplace offers disabled. Queued jobs removed: 170.')
+      ).toBeInTheDocument();
     });
 
     it('should keep the dialog open with the error when the save fails', async () => {

@@ -37,12 +37,12 @@ export class CustomerAddressProjectionOrmEntity {
   @Column({ type: 'varchar', length: 2, nullable: true })
   countryIso2!: string | null;
 
-  @Column({ type: 'timestamp' })
+  @Column({ type: 'timestamptz' })
   lastSeenAt!: Date;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

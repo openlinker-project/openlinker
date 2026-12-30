@@ -12,7 +12,9 @@
  *
  * A chunk that fails is a state, not a silence: its variants are reported in
  * `failedVariantIds` rather than left out of the map, because a variant with no
- * entry is indistinguishable from one the rules simply do not cover.
+ * entry is indistinguishable from one the rules simply do not cover. For the
+ * same reason a chunk that has not answered yet reports its variants in
+ * `pendingVariantIds`: "not answered" must never read as "rules fill nothing".
  *
  * @module apps/web/src/features/listings/hooks
  */
@@ -40,6 +42,8 @@ export interface AttributeProjectionPreview {
   byVariant: ReadonlyMap<string, AttributeProjectionPreviewEntry>;
   /** Variants whose chunk failed, or whose own entry reports a failure. */
   failedVariantIds: ReadonlySet<string>;
+  /** Variants whose chunk is asked for and has not answered yet. */
+  pendingVariantIds: ReadonlySet<string>;
   isLoading: boolean;
   /** Re-ask for every chunk that failed. */
   retry: () => void;
@@ -85,7 +89,16 @@ export function useAttributeProjectionPreview(
   return useMemo(() => {
     const byVariant = new Map<string, AttributeProjectionPreviewEntry>();
     const failedVariantIds = new Set<string>();
+    const pendingVariantIds = new Set<string>();
     queries.forEach((query, index) => {
+      if (query.isPending) {
+        // A disabled query (no connection) is pending too, but nothing will
+        // ever answer it, so it holds no variant.
+        if (connectionId) {
+          for (const item of chunks[index] ?? []) pendingVariantIds.add(item.variantId);
+        }
+        return;
+      }
       if (query.isError) {
         for (const item of chunks[index] ?? []) failedVariantIds.add(item.variantId);
         return;
@@ -98,11 +111,12 @@ export function useAttributeProjectionPreview(
     return {
       byVariant,
       failedVariantIds,
+      pendingVariantIds,
       isLoading: queries.some((q) => q.isLoading),
       retry: (): void => {
         for (const q of queries) if (q.isError) void q.refetch();
       },
     };
     // `stamp` stands for `queries`, whose identity changes every render.
-  }, [chunks, stamp]);
+  }, [chunks, stamp, connectionId]);
 }

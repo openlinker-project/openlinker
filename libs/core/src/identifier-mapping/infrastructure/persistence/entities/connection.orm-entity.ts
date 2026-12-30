@@ -54,10 +54,10 @@ export class ConnectionOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   statusChangedAt!: Date | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }
 

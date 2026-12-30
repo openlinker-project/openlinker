@@ -26,9 +26,15 @@ export class InventoryAvailabilityItemDto {
 
   @ApiProperty({
     description:
-      'Number of live inventory positions (rows) for the variant, pooled ones included. 0 means the variant has no position, i.e. its stock was never synced.',
+      'Number of live inventory positions (rows) for the variant, pooled ones included. 0 means the variant has no position, i.e. its stock was never synced - unless composedFromComponents is true.',
   })
   positionCount!: number;
+
+  @ApiProperty({
+    description:
+      'True for a bundle: it has no positions of its own, totalAvailable stays 0 and availableToPromise is computed from its components.',
+  })
+  composedFromComponents!: boolean;
 
   @ApiProperty({
     type: Number,

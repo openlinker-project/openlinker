@@ -36,6 +36,7 @@ import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommer
 import { DhlIntegrationModule } from '@openlinker/integrations-dhl-parcel';
 import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
+import { EmpikIntegrationModule } from '@openlinker/integrations-mirakl';
 import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
 import { SubiektIntegrationModule } from '@openlinker/integrations-subiekt';
 import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openlinker/integrations-subiekt-nexo';
@@ -60,6 +61,7 @@ export const workerPlugins: PluginEntry[] = [
   DpdIntegrationModule,
   DhlIntegrationModule,
   ErliIntegrationModule,
+  EmpikIntegrationModule,
   KsefIntegrationModule,
   // #753: resolve the Subiekt GT 'Invoicing' capability when issuance is
   // driven from the worker (mirrors WooCommerce/InPost dual registration).

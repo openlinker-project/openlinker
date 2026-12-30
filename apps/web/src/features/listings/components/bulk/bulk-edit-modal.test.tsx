@@ -23,11 +23,16 @@ import type { Connection } from '../../../connections';
 
 // Mutable so a test can drive the category-parameters query result (#1367).
 let mockCategoryParameters: unknown[] = [];
+// Set to make that query fail (#4635).
+let mockCategoryParametersError: Error | null = null;
+const mockRefetchCategoryParameters = vi.fn();
 vi.mock('../../hooks/use-category-parameters-query', () => ({
   useCategoryParametersQuery: () => ({
-    data: mockCategoryParameters,
+    data: mockCategoryParametersError ? undefined : mockCategoryParameters,
     isLoading: false,
-    error: null,
+    isError: mockCategoryParametersError !== null,
+    error: mockCategoryParametersError,
+    refetch: mockRefetchCategoryParameters,
   }),
 }));
 // Mutable so a test can drive the schema of a category ONE sibling overrode
@@ -235,6 +240,8 @@ function savedVariantParams(
 describe('BulkEditModal', () => {
   beforeEach(() => {
     mockCategoryParameters = [];
+    mockCategoryParametersError = null;
+    mockRefetchCategoryParameters.mockClear();
     mockVariantSchemas = new Map();
     mockFailedSchemaCategories = new Set();
     mockRetryCategory.mockClear();
@@ -942,6 +949,31 @@ describe('BulkEditModal', () => {
 
   // #4494: Allegro's Review does not count missing parameters (its adapter
   // fills Stan itself), so the editor must not mark them either.
+  it('offers a retry in place when the category parameters did not load (#4635)', async () => {
+    mockCategoryParametersError = new Error('timeout');
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={onOpenChange}
+        row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
+        connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    const alert = screen.getByText(/^Could not load category parameters/).closest('.alert');
+    await userEvent.click(
+      within(alert as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+
+    expect(mockRefetchCategoryParameters).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('marks no missing parameter for a platform whose blocker does not count them (#4494)', () => {
     mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
     renderWithProviders(
@@ -2492,6 +2524,74 @@ describe('BulkEditModal', () => {
         values: ['5900531001130'],
         section: 'product',
       });
+    });
+  });
+
+  // #4631 - Empik's pack quantity is the operator's to fill, except on a
+  // multipack, whose size OpenLinker states itself.
+  describe('pack quantity on Empik (#4631)', () => {
+    const empikConnection: Connection = {
+      ...connection,
+      id: 'conn_empik',
+      name: 'My Empik',
+      platformType: 'empik',
+    };
+    const parameter = (id: string, name: string): Record<string, unknown> => ({
+      id,
+      name,
+      type: 'string',
+      required: false,
+      restrictions: {},
+      section: 'product',
+    });
+
+    beforeEach(() => {
+      mockCategoryParameters = [
+        parameter('2039', 'Liczba sztuk w opakowaniu'),
+        parameter('p_material', 'Material'),
+      ];
+    });
+
+    function renderEditor(row: BulkWizardRow, packs: string[], focusVariantId?: string): void {
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={{ ...row, resolvedCategoryId: 'cat-1' }}
+          connection={empikConnection}
+          canBrowseCategories={true}
+          currency="PLN"
+          defaults={DEFAULTS}
+          onSave={() => undefined}
+          focusVariantId={focusVariantId}
+          packQuantities={new Map(packs.map((id) => [id, 6]))}
+        />,
+      );
+    }
+
+    it('should show the field for a set or a plain product', () => {
+      renderEditor(makeRow(), []);
+      expect(screen.getByTestId('category-parameters-step')).toHaveTextContent(
+        'Liczba sztuk w opakowaniu',
+      );
+    });
+
+    it('should hide the field for a multipack and keep the others', () => {
+      renderEditor(makeRow(), ['var_1']);
+      const step = screen.getByTestId('category-parameters-step');
+      expect(step).toHaveTextContent('Material');
+      expect(step).not.toHaveTextContent('Liczba sztuk w opakowaniu');
+    });
+
+    it('should hide the field only on the sibling that is a multipack', () => {
+      renderEditor(makeMultiRow(), ['var_m'], 'var_m');
+      expect(screen.getByTestId('category-parameters-step')).toHaveTextContent(
+        'Liczba sztuk w opakowaniu',
+      );
+      expect(screen.getByLabelText('Material for Rozmiar: M')).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText('Liczba sztuk w opakowaniu for Rozmiar: M'),
+      ).not.toBeInTheDocument();
     });
   });
 

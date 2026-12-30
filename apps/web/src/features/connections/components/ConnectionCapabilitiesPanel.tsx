@@ -125,6 +125,7 @@ export function ConnectionCapabilitiesPanel({
   omsRoutingOn = false,
 }: ConnectionCapabilitiesPanelProps): ReactElement {
   const copy = useMessages('connections').connectionCapabilitiesPanel;
+  const capabilityLabels = useMessages('connections').capabilityLabel;
   const format = useFormat();
   const mcpConnectionChangeHint = useMcpConnectionChangeHint();
   const updateMutation = useUpdateConnectionMutation();
@@ -238,10 +239,12 @@ export function ConnectionCapabilitiesPanel({
         description:
           !checked && typeof removed === 'number' && removed > 0
             ? interpolate(copy.roleOff.disabledToastWithJobs, {
-                capability,
+                capability: capabilityLabels[capability],
                 count: format.number(removed),
               })
-            : interpolate(checked ? copy.enabledToast : copy.disabledToast, { capability }),
+            : interpolate(checked ? copy.enabledToast : copy.disabledToast, {
+                capability: capabilityLabels[capability],
+              }),
       });
     } catch {
       // mutation.error renders via Alert below
@@ -294,7 +297,11 @@ export function ConnectionCapabilitiesPanel({
             const isChecked = enabled.has(capability);
             // Mutual-exclusion guard: the backend rejects the conflicting
             // pair with a 400, so keep the invalid state unreachable here.
-            const conflict = getCapabilityConflict(enabled, capability);
+            const conflict = getCapabilityConflict(
+              enabled,
+              capability,
+              connection.supportedCapabilities
+            );
             const isBlocked = conflict !== null && !isChecked;
             // #4452 - an unticked catalogue role on a shop that brings in orders
             // is a choice, not a fault: its row says what that means.
@@ -322,7 +329,7 @@ export function ConnectionCapabilitiesPanel({
                     data-testid={catalogueElsewhere ? 'capability-catalogue-elsewhere' : undefined}
                   >
                     {isBlocked && conflict
-                      ? capabilityConflictMessage(conflict)
+                      ? capabilityConflictMessage(conflict, capability)
                       : catalogueElsewhere
                         ? interpolate(copy.catalogueElsewhereHelp, { connection: connection.name })
                         : offHelp ?? CAPABILITY_HELP[capability]}

@@ -188,18 +188,32 @@ export class DestinationTaxonomyService implements IDestinationTaxonomyService {
     // Because expansion is recorded on the row, a node reachable from two
     // parents — or through a cycle — cannot re-enter it on a later page, which
     // is what makes termination inherent rather than guarded.
-    const expandable = await this.repository.findExpandable(scope, runStartedAt, pageLimit);
+    //
+    // The frontier is re-read until the page budget is spent, so nodes found
+    // in this run are expanded in this run too. With one read per run, a tree
+    // gained one level per tick (hours for a fresh connection), and a node not
+    // yet expanded showed in the picker as a branch with no children.
+    let remaining = pageLimit;
+    let completed = false;
 
-    for (const parentId of expandable) {
-      const children = await browse(parentId);
-      upserted += await this.repository.upsertMany(scope, children, runStartedAt);
-      // AFTER the upsert, never before: a crash in between must leave this node
-      // unexpanded (retried next tick) rather than expanded-with-unstamped-
-      // children, whose children the completing sweep would then delete.
-      await this.repository.markExpanded(scope, [parentId], runStartedAt);
+    while (remaining > 0) {
+      const expandable = await this.repository.findExpandable(scope, runStartedAt, remaining);
+      if (expandable.length === 0) {
+        completed = true;
+        break;
+      }
+
+      for (const parentId of expandable) {
+        const children = await browse(parentId);
+        upserted += await this.repository.upsertMany(scope, children, runStartedAt);
+        // AFTER the upsert, never before: a crash in between must leave this node
+        // unexpanded (retried next tick) rather than expanded-with-unstamped-
+        // children, whose children the completing sweep would then delete.
+        await this.repository.markExpanded(scope, [parentId], runStartedAt);
+      }
+      remaining -= expandable.length;
     }
 
-    const completed = expandable.length === 0;
     let removed = 0;
 
     if (completed) {

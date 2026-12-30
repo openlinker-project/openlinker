@@ -223,6 +223,8 @@ export interface BlockerCopyContext {
    * `OfferBlockerDescribeContext.missingParameterNames`.
    */
   missingParameterNames?: readonly string[] | null;
+  /** Searched-list parameters whose value is not on the list (#4616). */
+  unlistedParameterNames?: readonly string[];
 }
 
 export interface BlockerCopy {
@@ -341,7 +343,12 @@ export function describeBlocker(blocker: string, ctx: BlockerCopyContext): Block
         return describeBundleBlocker(bundleKind, ctx);
       }
       const describe = ctx.chips?.[blocker]?.describe;
-      if (describe) return describe({ missingParameterNames: ctx.missingParameterNames });
+      if (describe) {
+        return describe({
+          missingParameterNames: ctx.missingParameterNames,
+          ...(ctx.unlistedParameterNames ? { unlistedParameterNames: ctx.unlistedParameterNames } : {}),
+        });
+      }
       return {
         title: interpolate(copy.fallback.title, { label: blockerLabel(blocker, ctx.chips) }),
         detail: copy.fallback.detail,

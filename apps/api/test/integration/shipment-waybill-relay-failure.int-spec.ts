@@ -60,7 +60,7 @@ describe('shipments waybill-relay failure columns (#2073)', () => {
 
     // The pre-existing claim marker, included so the timestamp-type assertions
     // below are anchored to something this change did not author.
-    expect(byName.get('waybillRelayedAt')?.data_type).toBe('timestamp without time zone');
+    expect(byName.get('waybillRelayedAt')?.data_type).toBe('timestamp with time zone');
 
     // `integer NOT NULL DEFAULT 0`. The DEFAULT is load-bearing on a
     // `synchronize`-built schema, which takes it from the DECORATOR rather
@@ -69,12 +69,9 @@ describe('shipments waybill-relay failure columns (#2073)', () => {
     expect(byName.get('waybillRelayFailureCount')?.is_nullable).toBe('NO');
     expect(byName.get('waybillRelayFailureCount')?.column_default).toBe('0');
 
-    // Plain `timestamp`, matching every other timestamp on this table — NOT
-    // the `timestamptz` the webhook_auth_rejections counter (#1814) uses.
-    expect(byName.get('waybillRelayFirstFailedAt')?.data_type).toBe(
-      'timestamp without time zone',
-    );
-    expect(byName.get('waybillRelayLastFailedAt')?.data_type).toBe('timestamp without time zone');
+    // `timestamptz`, like every timestamp on this table (#4630).
+    expect(byName.get('waybillRelayFirstFailedAt')?.data_type).toBe('timestamp with time zone');
+    expect(byName.get('waybillRelayLastFailedAt')?.data_type).toBe('timestamp with time zone');
     expect(byName.get('waybillRelayFirstFailedAt')?.is_nullable).toBe('YES');
     expect(byName.get('waybillRelayLastFailedAt')?.is_nullable).toBe('YES');
 

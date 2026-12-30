@@ -3,7 +3,8 @@
  *
  * A marketplace's order source is a refund executor only when its connection
  * opted in (Shopify: `config.refundsThroughShopify`; Amazon, Allegro and
- * WooCommerce: `config.refundsEnabled`); otherwise a confirmed refund is just recorded. The
+ * WooCommerce: `config.refundsEnabled`; Empik: `config.refundsThroughMarketplace`,
+ * #4284); otherwise a confirmed refund is just recorded. The
  * copy must follow that, because "OpenLinker does not move money" is false on
  * an opted-in connection and "OpenLinker sends it" is false on every other one.
  * Anything unreadable falls back to the recording-only wording.
@@ -12,7 +13,13 @@
  */
 import { useConnectionQuery, type Connection } from '../../connections';
 
-export const RefundSendTargetValues = ['shopify', 'amazon', 'allegro', 'woocommerce'] as const;
+export const RefundSendTargetValues = [
+  'shopify',
+  'amazon',
+  'allegro',
+  'woocommerce',
+  'empik',
+] as const;
 export type RefundSendTarget = (typeof RefundSendTargetValues)[number];
 
 /**
@@ -27,6 +34,7 @@ const OPT_IN_KEY: Record<RefundSendTarget, string> = {
   amazon: 'refundsEnabled',
   allegro: 'refundsEnabled',
   woocommerce: 'refundsEnabled',
+  empik: 'refundsThroughMarketplace',
 };
 
 export function useRefundSendTarget(

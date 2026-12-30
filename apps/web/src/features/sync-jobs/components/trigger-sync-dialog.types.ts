@@ -35,6 +35,11 @@ export interface TriggerableJob {
    * autocomplete working.
    */
   requiredCapability?: CoreCapability | (string & Record<never, never>);
+  /**
+   * The role that must be switched on for this job to run, when
+   * `requiredCapability` names a sub-capability that is never enabled itself.
+   */
+  requiredEnabledCapability?: CoreCapability;
 }
 
 export interface TriggerSyncDialogProps {

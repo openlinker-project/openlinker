@@ -26,6 +26,7 @@ export type {
   PollOnceResult,
   OfferPollCadenceConfig,
 } from './application/types/offer-status-poll.types';
+export { OFFER_POLL_REVIEW_BUDGET_MS } from './application/types/offer-status-poll.types';
 export type { ICategoryResolutionService } from './application/interfaces/category-resolution.service.interface';
 export type {
   CategoryResolutionInput,
@@ -363,6 +364,11 @@ export type {
 } from './domain/types/resolve-concurrency.types';
 export type { CategoryParametersReader } from './domain/ports/capabilities/category-parameters-reader.capability';
 export { isCategoryParametersReader } from './domain/ports/capabilities/category-parameters-reader.capability';
+export type {
+  CategoryParameterValueSearcher,
+  CategoryParameterValueSearchInput,
+} from './domain/ports/capabilities/category-parameter-value-searcher.capability';
+export { isCategoryParameterValueSearcher } from './domain/ports/capabilities/category-parameter-value-searcher.capability';
 export type { CatalogProductReader } from './domain/ports/capabilities/catalog-product-reader.capability';
 export { isCatalogProductReader } from './domain/ports/capabilities/catalog-product-reader.capability';
 export type {

@@ -9,7 +9,8 @@
  * PrestaShop combinations reference option values by **id only**; the human
  * names live on `/product_options` (groups) + `/product_option_values` (values).
  * Both are a tiny, near-static set, so the resolver fetches the full set **once
- * per connection per TTL** and caches it — not per product. The master sync
+ * per connection per TTL** and caches it — not per product. A combination that
+ * names a value id the cache does not hold reads the set again (rate-limited). The master sync
  * resolves the adapter per product/job, so this resolver must be held on the
  * process-singleton factory for its cache to survive across product jobs.
  *
@@ -42,6 +43,14 @@ interface CacheEntry {
  */
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Shortest gap between two reads caused by a value id the cached map does not
+ * hold (#4622). An operator who adds an attribute value in PrestaShop gets its
+ * name on the next sync, while a value PrestaShop cannot name (no localized
+ * name, unknown group) does not cause a read for each product.
+ */
+const MISS_REFRESH_MIN_INTERVAL_MS = 60 * 1000;
+
 export class PrestashopAttributeResolver {
   private readonly logger = new Logger(PrestashopAttributeResolver.name);
   private readonly cache = new Map<string, CacheEntry>();
@@ -57,16 +66,22 @@ export class PrestashopAttributeResolver {
    * @param client - PrestaShop WebService client for this connection
    * @param localize - Localized-field reader (the product mapper's `localizeField`)
    * @param langId - Preferred language ID (default: 1)
+   * @param requiredValueIds - Value ids the caller is about to resolve. A
+   *   cached map that lacks one of them is read again, at most once per
+   *   `MISS_REFRESH_MIN_INTERVAL_MS`, so a value added in PrestaShop after the
+   *   map was built gets its name without a worker restart (#4622).
    */
   async getOptionValueMap(
     connectionId: string,
     client: IPrestashopWebserviceClient,
     localize: LocalizeFn,
-    langId = 1
+    langId = 1,
+    requiredValueIds: Iterable<string> = []
   ): Promise<Map<string, ResolvedOptionValue>> {
     const cached = this.cache.get(connectionId);
     if (cached !== undefined) {
-      if (Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      const age = Date.now() - cached.timestamp;
+      if (age < CACHE_TTL_MS && !this.mustRefreshForMissingValue(cached, age, requiredValueIds)) {
         return cached.map;
       }
       this.cache.delete(connectionId);
@@ -116,6 +131,22 @@ export class PrestashopAttributeResolver {
       `Built option-value map for connection ${connectionId}: ${map.size} resolvable values`
     );
     return map;
+  }
+
+  private mustRefreshForMissingValue(
+    cached: CacheEntry,
+    age: number,
+    requiredValueIds: Iterable<string>
+  ): boolean {
+    if (age < MISS_REFRESH_MIN_INTERVAL_MS) {
+      return false;
+    }
+    for (const id of requiredValueIds) {
+      if (!cached.map.has(id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Clear the cache for one connection, or all connections when omitted. */

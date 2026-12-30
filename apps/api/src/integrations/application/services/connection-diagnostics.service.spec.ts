@@ -266,6 +266,21 @@ describe('ConnectionDiagnosticsService', () => {
     );
   });
 
+  it('looks up successes for a recurring job that ended as a business failure', async () => {
+    const at = new Date('2026-12-01T10:00:00Z');
+    syncJobRepository.findRecentByConnectionId.mockResolvedValue([
+      new SyncJob('r', 'marketplace.orders.poll', CONNECTION_ID, {}, 'succeeded', 'key-r', 1, 10, at, null, null, null, at, at, 'business_failure'),
+    ]);
+
+    await subject.getDiagnostics(CONNECTION_ID);
+
+    expect(syncJobRepository.findLatestSuccessAtByJobType).toHaveBeenCalledWith(
+      CONNECTION_ID,
+      ['marketplace.orders.poll'],
+      at
+    );
+  });
+
   it('skips the success lookup when nothing on screen could be fixed by a later run (#4530)', async () => {
     syncJobRepository.findRecentByConnectionId.mockResolvedValue([
       syncJob(new Date('2026-12-03T10:00:00Z')),

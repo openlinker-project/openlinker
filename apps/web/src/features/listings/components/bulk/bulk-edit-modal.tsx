@@ -81,6 +81,7 @@ import {
 import type { DescriptionFormat } from '../../../../shared/ui';
 import { useDescriptionFormatQuery } from '../../hooks/use-description-format-query';
 import {
+  getMessages,
   interpolate,
   renderRich,
   useFormat,
@@ -257,6 +258,11 @@ interface BulkEditModalProps {
    */
   bundles?: ReadonlyMap<string, BundleOfferPreviewOk>;
   /**
+   * Multipacks by variant id, with their size (#4631). The destination's
+   * pack-quantity parameter is hidden on them, because OpenLinker states it.
+   */
+  packQuantities?: ReadonlyMap<string, number>;
+  /**
    * What the connection's attribute rules fill, per variant id (#3995). The
    * editor shows those values where nothing the operator set replaces them.
    */
@@ -361,6 +367,7 @@ export function BulkEditModal({
   demoReadOnly = false,
   projectionSummaries,
   bundles,
+  packQuantities,
 }: BulkEditModalProps): ReactElement | null {
   const copy = useMessages('listings').bulkEditModal;
   const [dirty, setDirty] = useState(false);
@@ -447,6 +454,7 @@ export function BulkEditModal({
           ) : (
             <BulkEditModalForm
               bundles={bundles}
+              packQuantities={packQuantities}
               projectionSummaries={projectionSummaries}
               focusField={focusField}
               row={row}
@@ -562,11 +570,12 @@ function withoutAutoFilledParams(
 /**
  * Focus the parameter field labelled `name` inside `root` (#4003). Parameter
  * controls carry their marketplace name as `aria-label` (a range control adds
- * " from"), which is the only handle the blocker list has on them. Returns
- * whether a field was found, so the caller can try another scope.
+ * to it), which is the only handle the blocker list has on them. Returns whether
+ * a field was found, so the caller can try another scope.
  */
 function focusParameterField(root: ParentNode | null, name: string): boolean {
-  const selector = [name, `${name} from`]
+  const copy = getMessages('listings');
+  const selector = [name, interpolate(copy.categoryParametersStep.rangeFrom, { name })]
     .map((label) => `[aria-label="${label.replace(/"/g, '\\"')}"]`)
     .join(', ');
   const field = root?.querySelector<HTMLElement>(selector) ?? null;
@@ -620,6 +629,7 @@ type ScopeStatusKind = 'base' | 'ok' | 'attn' | 'off';
 interface BulkEditModalFormProps {
   projectionSummaries?: ReadonlyMap<string, ProjectionSummary>;
   bundles?: ReadonlyMap<string, BundleOfferPreviewOk>;
+  packQuantities?: ReadonlyMap<string, number>;
   row: BulkWizardRow;
   connection: Connection;
   canBrowseCategories: boolean;
@@ -651,6 +661,7 @@ function BulkEditModalForm({
   demoReadOnly,
   projectionSummaries,
   bundles,
+  packQuantities,
   onDirtyChange,
   onRequestClose,
   onSave,
@@ -725,28 +736,6 @@ function BulkEditModalForm({
   const [scope, setScope] = useState<string>(
     () => (isMultiVariant && focusVariantId ? focusVariantId : isMultiVariant ? 'base' : 'simple'),
   );
-
-  // Land on the field the operator was sent here to fix (#2243). Anchors are
-  // `data-focus-field` wrappers, so a field that moves inside the form keeps
-  // working and a field that does not exist in the open scope simply does
-  // nothing - a chip must never leave the modal in a broken scroll position.
-  useEffect(() => {
-    if (!focusField) return;
-    const frame = requestAnimationFrame(() => {
-      const anchor = document.querySelector(`[data-focus-field="${focusField}"]`);
-      if (!anchor) return;
-      // The first field marked invalid is the one the operator came to fix
-      // (#4456); a section with none marked falls back to its first control.
-      const control =
-        anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-        anchor.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button');
-      (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
-      control?.focus({ preventScroll: true });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [focusField, scope]);
 
   // A missing-parameter token whose field lives on the shared base (#4003)
   // switches scope and asks for the field by name. An effect runs after the
@@ -858,6 +847,14 @@ function BulkEditModalForm({
     () => categoryParameters.filter((p) => !isEanParameterName(p.name)),
     [categoryParameters],
   );
+  // The parameter OpenLinker fills on a multipack (#4631). The shared form hides
+  // it only when no variant is left for the operator to fill it for.
+  const packQuantityParameterId = platform?.offerValidation?.packQuantityParameterId;
+  const hiddenPackParameterId = (variantId: string): string | undefined =>
+    packQuantities?.has(variantId) === true ? packQuantityParameterId : undefined;
+  const baseHiddenParameterId = row.variants.every((v) => packQuantities?.has(v.variantId) === true)
+    ? packQuantityParameterId
+    : undefined;
 
   // Schemas of the categories individual siblings overrode (#1930). Resolved
   // HERE rather than in `VariantScopeForm` because the panel mounts only for the
@@ -878,6 +875,34 @@ function BulkEditModalForm({
     readsCategoryParameters ? connectionId : undefined,
     variantCategoryIds,
   );
+
+  // Land on the field the operator was sent here to fix (#2243). Anchors are
+  // `data-focus-field` wrappers, so a field that moves inside the form keeps
+  // working and a field that does not exist in the open scope simply does
+  // nothing - a chip must never leave the modal in a broken scroll position.
+  useEffect(() => {
+    if (!focusField) return;
+    const frame = requestAnimationFrame(() => {
+      const anchor = document.querySelector(`[data-focus-field="${focusField}"]`);
+      if (!anchor) return;
+      // The first field marked invalid is the one the operator came to fix
+      // (#4456); a section with none marked falls back to its first control.
+      const control =
+        anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        // `[role="button"]` is the image thumbnail. Without it the first match in
+        // the strip is Remove, which is `display: none` until the thumbnail is
+        // hovered or focused, so neither the scroll nor the focus would land.
+        anchor.querySelector<HTMLElement>(
+          'input:not([type="hidden"]), select, textarea, button, [role="button"]',
+        );
+      (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
+      control?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [focusField, scope]);
+
   /**
    * The schema a sibling's parameters must be serialized against: its own
    * category's when it overrode the category, else the shared base's. Returns
@@ -1558,7 +1583,9 @@ function BulkEditModalForm({
             onStockPolicyChange={setStockPolicy}
             onCategoryPicked={setCategoryPathNames}
             categoryParametersQuery={categoryParametersQuery}
-            categoryParameters={renderableCategoryParameters}
+            categoryParameters={renderableCategoryParameters.filter(
+              (p) => p.id !== baseHiddenParameterId,
+            )}
             initialValues={initialBase}
             simpleIncluded={included[row.variants[0].variantId]}
             onSimpleIncludedChange={(next) => setIncluded((prev) => ({ ...prev, [row.variants[0].variantId]: next }))}
@@ -1607,6 +1634,7 @@ function BulkEditModalForm({
                       connection={connection}
                       baseCategoryPathNames={displayPathNames}
                       categoryParameters={renderableCategoryParameters}
+                      hiddenParameterId={hiddenPackParameterId(v.variantId)}
                       ownCategoryParameters={ownVariantSchema(v.variantId)}
                       autoFilledParams={autoFilledParams[v.variantId]}
                       ownCategoryParametersFailed={ownVariantSchemaFailed(v.variantId)}
@@ -2475,6 +2503,7 @@ function BaseScopeForm({
             isBundle={Boolean(bundle)}
             missingReason={missingParameterReason}
             adapterSuppliedIds={adapterSuppliedParameterIds}
+            connectionId={connectionId}
           />
         ) : null}
 
@@ -2633,6 +2662,8 @@ interface BaseParameterSectionProps {
   missingReason?: string;
   /** Parameter ids the destination's adapter writes itself (Erli's "Stan"). */
   adapterSuppliedIds?: readonly string[];
+  /** The destination connection, for a long-list parameter's value search (#4616). */
+  connectionId?: string;
 }
 
 /** Parameters the editor never marks missing: rule-filled or adapter-written. */
@@ -2651,6 +2682,7 @@ function BaseParameterSection({
   isBundle = false,
   missingReason,
   adapterSuppliedIds,
+  connectionId,
 }: BaseParameterSectionProps): ReactElement | null {
   const copy = useMessages('listings').bulkEditModal.parameters;
   if (!watchedCategoryId) return null;
@@ -2659,7 +2691,19 @@ function BaseParameterSection({
   }
   if (parametersQuery.error) {
     return (
-      <Alert tone="warning">
+      <Alert
+        tone="warning"
+        action={
+          <Button
+            tone="secondary"
+            type="button"
+            className="button--sm"
+            onClick={() => void parametersQuery.refetch()}
+          >
+            {copy.retry}
+          </Button>
+        }
+      >
         {copy.loadFailed}
       </Alert>
     );
@@ -2689,6 +2733,9 @@ function BaseParameterSection({
           missingReason === undefined
             ? undefined
             : { exemptIds: exemptParameterIds(ruleHints, adapterSuppliedIds), reason: missingReason }
+        }
+        valueSearchScope={
+          connectionId ? { connectionId, categoryId: watchedCategoryId } : undefined
         }
       />
     </div>
@@ -2749,6 +2796,8 @@ interface VariantScopeFormProps {
   /** Resolved breadcrumb for the shared base's category, already computed once by the parent (#1924) - shown instead of the raw id. Null when unresolved (falls back to the id). */
   baseCategoryPathNames: string[] | null;
   categoryParameters: CategoryParameter[];
+  /** A parameter OpenLinker fills for this variant, not shown (#4631). */
+  hiddenParameterId?: string;
   /**
    * Schema of the category THIS sibling overrode (#1930), resolved by the parent
    * so the rendered fields and the serialized array share one source (#1946).
@@ -2815,6 +2864,7 @@ function VariantScopeForm({
   connection,
   baseCategoryPathNames,
   categoryParameters,
+  hiddenParameterId,
   ownCategoryParameters,
   ownCategoryParametersFailed,
   autoFilledParams,
@@ -2927,12 +2977,19 @@ function VariantScopeForm({
   );
   const effectiveCategoryParameters = useMemo(
     () =>
-      hasOwnCategory
+      (hasOwnCategory
         ? (ownCategoryParameters ?? ownCategoryParametersQuery.data ?? []).filter(
             (p) => !isEanParameterName(p.name),
           )
-        : categoryParameters,
-    [hasOwnCategory, ownCategoryParameters, ownCategoryParametersQuery.data, categoryParameters],
+        : categoryParameters
+      ).filter((p) => p.id !== hiddenParameterId),
+    [
+      hasOwnCategory,
+      ownCategoryParameters,
+      ownCategoryParametersQuery.data,
+      categoryParameters,
+      hiddenParameterId,
+    ],
   );
 
   // Category parameters mirror the base scope: filter through parameter-level

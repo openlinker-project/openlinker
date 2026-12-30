@@ -52,6 +52,23 @@ const CAPABILITY_EXCLUSIVITY_RULES: ReadonlyArray<CapabilityExclusivityRule> = [
   { pair: ['ProductMaster', 'ProductPublisher'], messageKey: 'conflictMasterPublisher' },
 ];
 
+/**
+ * Applies only to an adapter that advertises `OfferCreator` (#4182): the offers
+ * it creates on the marketplace would be read back by its own catalogue sync.
+ */
+const MASTER_OFFER_CREATOR_RULE: CapabilityExclusivityRule = {
+  pair: ['ProductMaster', 'OfferManager'],
+  messageKey: 'conflictMasterPublisher',
+};
+
+function rulesFor(
+  supportedCapabilities: readonly string[] | undefined
+): ReadonlyArray<CapabilityExclusivityRule> {
+  return supportedCapabilities?.includes('OfferCreator')
+    ? [...CAPABILITY_EXCLUSIVITY_RULES, MASTER_OFFER_CREATOR_RULE]
+    : CAPABILITY_EXCLUSIVITY_RULES;
+}
+
 export const CAPABILITY_EXCLUSIVITY_PAIRS: ReadonlyArray<
   readonly [CoreCapability, CoreCapability]
 > = CAPABILITY_EXCLUSIVITY_RULES.map((rule) => rule.pair);
@@ -62,10 +79,13 @@ export const CAPABILITY_EXCLUSIVITY_PAIRS: ReadonlyArray<
  */
 export function getCapabilityConflict(
   selected: ReadonlySet<string> | readonly string[],
-  capability: string
+  capability: string,
+  supportedCapabilities?: readonly string[]
 ): CoreCapability | null {
   const selectedSet = selected instanceof Set ? selected : new Set(selected);
-  for (const [a, b] of CAPABILITY_EXCLUSIVITY_PAIRS) {
+  for (const {
+    pair: [a, b],
+  } of rulesFor(supportedCapabilities)) {
     if (capability === a && selectedSet.has(b)) return b;
     if (capability === b && selectedSet.has(a)) return a;
   }
@@ -88,12 +108,19 @@ export function hasMasterPublisherConflict(capabilities: readonly string[]): boo
  * Operator-facing explanation rendered next to a checkbox disabled by an
  * exclusivity conflict.
  */
-export function capabilityConflictMessage(conflictingCapability: string): string {
-  const copy = getMessages('connections').capabilityMetadata;
-  const rule = CAPABILITY_EXCLUSIVITY_RULES.find(({ pair }) =>
-    (pair as readonly string[]).includes(conflictingCapability)
+export function capabilityConflictMessage(
+  conflictingCapability: string,
+  blockedCapability?: string
+): string {
+  const messages = getMessages('connections');
+  const copy = messages.capabilityMetadata;
+  const labels: Record<string, string | undefined> = messages.capabilityLabel;
+  const rule = [...CAPABILITY_EXCLUSIVITY_RULES, MASTER_OFFER_CREATOR_RULE].find(
+    ({ pair }) =>
+      (pair as readonly string[]).includes(conflictingCapability) &&
+      (blockedCapability === undefined || (pair as readonly string[]).includes(blockedCapability))
   );
   return interpolate(copy[rule?.messageKey ?? 'conflict'], {
-    capability: conflictingCapability,
+    capability: labels[conflictingCapability] ?? conflictingCapability,
   });
 }

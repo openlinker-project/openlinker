@@ -71,6 +71,11 @@ export interface ProductVariantRepositoryPort {
    * Returns a Map<productId, count>; products with zero variants are
    * omitted. Empty input returns an empty Map without a storage round-trip.
    *
+   * A superseded synthetic variant is not counted (#4623): the stale synthetic
+   * variant of a simple product that later got combinations, with no
+   * `ProductVariant`, `Offer` or `ShopProduct` mapping. Both counts apply the
+   * same rule, so the list does not report it as deleted at source.
+   *
    * @param productIds - Internal OpenLinker product IDs
    * @returns Map of productId to variant count
    */
@@ -81,7 +86,8 @@ export interface ProductVariantRepositoryPort {
    * given product IDs (#2447 — list-page "deleted at source" badge). Returns
    * a Map<productId, staleCount>; products with zero stale variants are
    * omitted, matching {@link countByProductIds}. Empty input returns an
-   * empty Map without a storage round-trip.
+   * empty Map without a storage round-trip. A superseded synthetic variant is
+   * not counted (see {@link countByProductIds}).
    *
    * @param productIds - Internal OpenLinker product IDs
    * @returns Map of productId to stale-variant count

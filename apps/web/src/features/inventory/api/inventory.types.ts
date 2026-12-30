@@ -52,8 +52,13 @@ export interface InventoryAvailability {
   totalAvailable: number;
   /** Distinct non-null locations; a pooled position counts 0, so 0 does NOT mean no rows. */
   locationCount: number;
-  /** Live inventory positions, pooled included. 0 means never synced. */
+  /** Live inventory positions, pooled included. 0 means never synced, unless the variant is a bundle. */
   positionCount: number;
+  /**
+   * `true` for a bundle: it has no positions of its own and `availableToPromise`
+   * is computed from its components. Optional so an older API still type-checks.
+   */
+  composedFromComponents?: boolean;
   /**
    * Units OpenLinker will promise (#2323). `null` means availability could not
    * be determined - never a zero. Optional only so an older API (or a fixture

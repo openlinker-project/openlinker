@@ -75,6 +75,35 @@ describe('TriggerSyncDialog', () => {
       expect(labels).toContain('Propagate inventory to marketplaces');
     });
 
+    it('should not offer a job when its role is supported but turned off on the connection', () => {
+      const catalogueOff = {
+        ...sampleConnection,
+        enabledCapabilities: ['OrderSource' as const],
+      };
+      renderWithProviders(
+        <TriggerSyncDialog connection={catalogueOff} open onOpenChange={vi.fn()} />,
+        { apiClient: createMockApiClient() },
+      );
+      const labels = screen.getAllByRole('option').map((o) => o.textContent);
+      expect(labels).not.toContain('Sync all products');
+      expect(labels).not.toContain('Sync all inventory');
+    });
+
+    it('should not offer the offers sync when the offers role is turned off', () => {
+      const offersOff = {
+        ...sampleConnection,
+        platformType: 'allegro' as const,
+        supportedCapabilities: ['OfferManager' as const, 'OfferEventReader' as const, 'OrderSource' as const],
+        enabledCapabilities: ['OrderSource' as const],
+      };
+      renderWithProviders(
+        <TriggerSyncDialog connection={offersOff} open onOpenChange={vi.fn()} />,
+        { apiClient: createMockApiClient() },
+      );
+      const labels = screen.getAllByRole('option').map((o) => o.textContent);
+      expect(labels).not.toContain('Sync marketplace offers');
+    });
+
     it('should render marketplace jobs for Marketplace-capable connections', () => {
       const allegroConnection = {
         ...sampleConnection,

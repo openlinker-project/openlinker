@@ -45,7 +45,15 @@ import { z } from 'zod/v4';
 
 import type { RefundSendTarget } from '../lib/refund-send-target';
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Alert, Button, FormErrorSummary, FormField, Input, Select, Textarea } from '@openlinker/ui';
+import {
+  Alert,
+  Button,
+  FormErrorSummary,
+  FormField,
+  Input,
+  Select,
+  Textarea,
+} from '@openlinker/ui';
 import {
   REFUND_REASON_VALUES,
   describeRefundReason,
@@ -174,7 +182,9 @@ export function RefundConfirmationForm({
               ? copy.preambleAllegro
               : sendTarget === 'woocommerce'
                 ? copy.preambleWooCommerce
-                : copy.preamble}
+                : sendTarget === 'empik'
+                  ? copy.preambleEmpik
+                  : copy.preamble}
       </p>
 
       <FormErrorSummary errors={messages} title={copy.heading} />
@@ -201,11 +211,7 @@ export function RefundConfirmationForm({
           </p>
         ) : null}
 
-        <FormField
-          error={errors.reason?.message}
-          label={copy.reasonLabel}
-          name="reason"
-        >
+        <FormField error={errors.reason?.message} label={copy.reasonLabel} name="reason">
           <Select {...register('reason')}>
             {REFUND_REASON_VALUES.map((reason) => (
               <option key={reason} value={reason}>
@@ -215,20 +221,12 @@ export function RefundConfirmationForm({
           </Select>
         </FormField>
 
-        <FormField
-          error={errors.note?.message}
-          label={copy.noteLabel}
-          name="note"
-        >
+        <FormField error={errors.note?.message} label={copy.noteLabel} name="note">
           <Textarea rows={2} {...register('note')} />
         </FormField>
 
         <div className="refund-confirmation-form__actions">
-          <Button type="submit">
-            {pending
-              ? copy.pending
-              : copy.submit}
-          </Button>
+          <Button type="submit">{pending ? copy.pending : copy.submit}</Button>
           {onCancel !== undefined ? (
             <Button onClick={onCancel} tone="secondary" type="button">
               {copy.cancel}

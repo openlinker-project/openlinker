@@ -14,6 +14,7 @@
  * @module apps/api/src/integrations/application/types
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
+import { isConnectionWideJobType } from '@openlinker/core/sync';
 import type {
   ConnectionJobHistoryPage,
   ConnectionJobHistoryResult,
@@ -72,4 +73,18 @@ export interface ConnectionJobHistory {
   since: Date;
   page: ConnectionJobHistoryPage;
   latestSuccessByJobType: ReadonlyMap<string, Date>;
+}
+
+/**
+ * A recurring job that finished without doing its work: the row reads
+ * `succeeded`, but the connection is not working until a later run succeeds.
+ */
+export function isRecurringBusinessFailure(
+  job: Pick<SyncJob, 'jobType' | 'status' | 'outcome'>
+): boolean {
+  return (
+    job.status === 'succeeded' &&
+    job.outcome === 'business_failure' &&
+    isConnectionWideJobType(job.jobType)
+  );
 }

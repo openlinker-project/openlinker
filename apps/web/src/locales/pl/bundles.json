@@ -369,6 +369,7 @@
     "s4HappensPlain": "To zwykły produkt, bez składników - nie komplet. Skład zestawu zostaje w OpenLinkerze i to on rozdziela składniki przy sprzedaży.",
     "s4HappensSave": "OpenLinker zapisze skład i oznaczenia gratisów.",
     "s4Lead": "Sprawdź, co się zapisze. Zapis nie wystawia oferty - przycisk do wystawienia pojawi się zaraz po zapisie.",
+    "s4LeadSaved": "Zestaw jest zapisany. Poniżej widać, co się zapisało. Żeby coś zmienić, popraw to i kliknij „Zapisz zmiany”.",
     "s4LimitedBy": "najmniej jest: {name}",
     "s4Next": "Co dalej: po zapisie kliknij „Wystaw na {name}”. To osobny, ostatni krok.",
     "s4NextMany": "Co dalej: po zapisie wybierzesz, gdzie wystawić ofertę. To osobny, ostatni krok.",
@@ -416,13 +417,15 @@
       "components": "Składniki i ilości",
       "gifts": "Forma na dokumencie",
       "product": "Nazwa, cena, kody",
-      "review": "Co się stanie po zapisie"
+      "review": "Co się stanie po zapisie",
+      "reviewSaved": "Zapisany, gotowy do wystawienia"
     },
     "stepNames": {
       "components": "Co jest w zestawie",
       "gifts": "Gratis i dokumenty",
       "product": "Zestaw jako produkt",
-      "review": "Sprawdź i zapisz"
+      "review": "Sprawdź i zapisz",
+      "reviewSaved": "Podsumowanie"
     },
     "stepNeedsAttention": "wymaga uzupełnienia",
     "stepOf": "Krok {n} z {total}",

@@ -370,6 +370,14 @@ export interface VariantAvailability extends VariantStockRow {
    * reading `totalAvailable` while believing it honours reservations.
    */
   availableToPromise: number | null;
+  /**
+   * `true` for a bundle (#3931): it has no positions of its own and
+   * `availableToPromise` is computed from its components, while
+   * `totalAvailable` stays `0`. A caller reading `positionCount === 0` as
+   * "stock not synced yet" must check this first. Absent means an ordinary
+   * variant.
+   */
+  composedFromComponents?: boolean;
 }
 
 /**

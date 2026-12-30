@@ -282,6 +282,43 @@ describe('InventoryQueryService', () => {
     });
   });
 
+  describe('getAvailabilityByVariantIds bundle answer (#4273)', () => {
+    it('should mark a bundle as composed from components and carry its computed promise', async () => {
+      inventoryRepository.findAvailabilityByVariantIds.mockResolvedValue([]);
+      availabilityService.getPromisableQuantities.mockResolvedValue([
+        {
+          productVariantId: 'bundle-1',
+          quantity: 12,
+          provenance: 'computed',
+          observedAt: null,
+          stalenessMs: null,
+          olHeldNotReflected: null,
+          composedFromComponents: true,
+        },
+        {
+          productVariantId: 'plain-1',
+          quantity: 0,
+          provenance: 'computed',
+          observedAt: null,
+          stalenessMs: null,
+          olHeldNotReflected: null,
+        },
+      ]);
+
+      const [bundle, plain] = await service.getAvailabilityByVariantIds(['bundle-1', 'plain-1']);
+
+      expect(bundle).toEqual({
+        productVariantId: 'bundle-1',
+        totalAvailable: 0,
+        locationCount: 0,
+        positionCount: 0,
+        availableToPromise: 12,
+        composedFromComponents: true,
+      });
+      expect(plain).not.toHaveProperty('composedFromComponents');
+    });
+  });
+
   describe('findBinCodesByVariantIds (#3402/#3410)', () => {
     it('returns an empty map on empty input without hitting the repository', async () => {
       const result = await service.findBinCodesByVariantIds([]);

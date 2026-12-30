@@ -94,6 +94,13 @@ export class CategoryParameterResponseDto {
   })
   dictionary?: CategoryParameterDictionaryEntryResponseDto[];
 
+  @ApiProperty({
+    required: false,
+    description:
+      'The value list is too long to send (#4616): `dictionary` is absent and the values are searched through `GET .../parameters/:parameterId/values?query=`. The value is sent as the entry label.',
+  })
+  valueSearch?: boolean;
+
   @ApiProperty({ type: CategoryParameterRestrictionsResponseDto })
   restrictions!: CategoryParameterRestrictionsResponseDto;
 
@@ -111,6 +118,11 @@ export class CategoryParameterResponseDto {
       'Wire-shape section the parameter belongs to (#415). `"product"` parameters travel under `body.product.parameters[]` on offer creation; `"offer"` under `body.parameters[]`. Adapters that cannot distinguish always emit `"offer"`.',
   })
   section!: (typeof CategoryParameterSectionValues)[number];
+}
+
+export class CategoryParameterValuesResponseDto {
+  @ApiProperty({ type: [CategoryParameterDictionaryEntryResponseDto] })
+  values!: CategoryParameterDictionaryEntryResponseDto[];
 }
 
 export class CategoryParametersListResponseDto {

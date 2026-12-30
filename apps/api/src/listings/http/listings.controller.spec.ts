@@ -1164,6 +1164,47 @@ describe('ListingsController', () => {
     });
   });
 
+  describe('searchCategoryParameterValues (#4616)', () => {
+    function makeSearcher(search?: jest.Mock): OfferManagerPort {
+      const base = { updateOfferQuantity: jest.fn() } as unknown as OfferManagerPort;
+      return search ? Object.assign(base, { searchParameterValues: search }) : base;
+    }
+
+    it('should return the matching entries, with the default limit', async () => {
+      const search = jest.fn().mockResolvedValue([{ id: 'AAADSZ', value: 'Bosch' }]);
+      integrationsService.getCapabilityAdapter.mockResolvedValue(makeSearcher(search));
+
+      const result = await controller.searchCategoryParameterValues('conn-1', '21-20', '600', {
+        query: 'bos',
+      });
+
+      expect(search).toHaveBeenCalledWith({
+        categoryId: '21-20',
+        parameterId: '600',
+        query: 'bos',
+        limit: 50,
+      });
+      expect(result).toEqual({ values: [{ id: 'AAADSZ', value: 'Bosch' }] });
+    });
+
+    it('should throw 422 when the adapter cannot search values', async () => {
+      integrationsService.getCapabilityAdapter.mockResolvedValue(makeSearcher());
+
+      await expect(
+        controller.searchCategoryParameterValues('conn-1', '21-20', '600', { query: 'bos' })
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
+    it('should answer 502, never an empty list, when the marketplace fails', async () => {
+      const search = jest.fn().mockRejectedValue(new Error('429'));
+      integrationsService.getCapabilityAdapter.mockResolvedValue(makeSearcher(search));
+
+      await expect(
+        controller.searchCategoryParameterValues('conn-1', '21-20', '600', { query: 'bos' })
+      ).rejects.toMatchObject({ response: { statusCode: 502 } });
+    });
+  });
+
   describe('getCategoryPath (#1752)', () => {
     const samplePath = [
       { id: '1', name: 'Electronics' },

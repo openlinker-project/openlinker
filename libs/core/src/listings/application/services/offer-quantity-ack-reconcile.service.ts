@@ -18,7 +18,10 @@
  */
 import { Injectable, Inject } from '@nestjs/common';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
-import type { OfferManagerPort, PendingQuantityAckReconcileResult } from '@openlinker/core/listings';
+import type {
+  OfferManagerPort,
+  PendingQuantityAckReconcileResult,
+} from '@openlinker/core/listings';
 import { isPendingQuantityAckReconciler } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 import type { IOfferQuantityAckReconcileService } from './offer-quantity-ack-reconcile.service.interface';
@@ -32,10 +35,7 @@ export class OfferQuantityAckReconcileService implements IOfferQuantityAckReconc
     private readonly integrationsService: IIntegrationsService
   ) {}
 
-  async reconcile(
-    connectionId: string,
-    limit: number
-  ): Promise<PendingQuantityAckReconcileResult> {
+  async reconcile(connectionId: string, limit: number): Promise<PendingQuantityAckReconcileResult> {
     const adapter = await this.integrationsService.getCapabilityAdapter<OfferManagerPort>(
       connectionId,
       'OfferManager'

@@ -53,6 +53,13 @@ export const listingsQueryKeys = {
       connectionId,
       categoryId,
     ] as const,
+  /** #4616 - one value search of a long-list parameter. */
+  categoryParameterValues: (
+    connectionId: string,
+    categoryId: string,
+    parameterId: string,
+    query: string,
+  ) => ['listings', 'categoryParameterValues', connectionId, categoryId, parameterId, query] as const,
   // #1752 — category breadcrumb resolution for the listing-detail drawer.
   categoryPath: (connectionId: string, categoryId: string) =>
     ['listings', 'categoryPath', connectionId, categoryId] as const,
@@ -102,6 +109,9 @@ export const listingsQueryKeys = {
    * in each item's category and EAN override, because a rule can be scoped to a
    * category and a `place-value` rule can read the EAN.
    */
+  /** #4615 - the card lookup for one barcode typed in the bulk row editor. */
+  typedBarcodeLookup: (connectionId: string, ean: string) =>
+    ['listings', 'typedBarcodeLookup', connectionId, ean] as const,
   bundleOfferPreview: (connectionId: string, signature: string) =>
     ['listings', 'bundleOfferPreview', connectionId, signature] as const,
   attributeProjectionPreview: (connectionId: string, signature: string) =>

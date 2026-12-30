@@ -161,6 +161,33 @@ describe('BulkReviewStep', () => {
       .forEach((btn) => expect(btn).toBeDisabled());
   });
 
+  it('says why Create offers is off while the category parameters load', () => {
+    renderWithProviders(
+      <BulkReviewStep
+        rows={[makeRow('prod_1', [variantRow('v1')])]}
+        {...baseProps()}
+        paramsResolving
+      />,
+    );
+    screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
+    const banner = screen.getByTestId('bulk-review-readiness-banner');
+    expect(banner).toHaveTextContent('Loading the category parameters from Test Marketplace.');
+    expect(banner).not.toHaveTextContent('All included variants are ready.');
+    expect(banner).not.toHaveClass('cx-note--ok');
+    expect(screen.getAllByText('Loading category parameters from Test Marketplace...').length).toBeGreaterThan(0);
+  });
+
+  it('says why Create offers is off when no variant is switched on', () => {
+    renderWithProviders(
+      <BulkReviewStep
+        rows={[makeRow('prod_1', [variantRow('v1', [], { included: false })])]}
+        {...baseProps()}
+      />,
+    );
+    screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
+    expect(screen.getAllByText('No variant is switched on').length).toBeGreaterThan(0);
+  });
+
   it('shows a checking state and holds Create offers while the bundle composition is unknown', () => {
     renderWithProviders(
       <BulkReviewStep
@@ -169,6 +196,8 @@ describe('BulkReviewStep', () => {
         bundles={{
           bundles: new Map(),
           failedVariantIds: new Set(),
+          componentImageCounts: new Map(),
+          packQuantities: new Map(),
           isLoading: true,
           retry: vi.fn(),
         }}
@@ -177,6 +206,25 @@ describe('BulkReviewStep', () => {
     expect(screen.getByTestId('bundle-checking-banner')).toBeInTheDocument();
     expect(screen.getByTestId('bundle-checking-chip')).toBeInTheDocument();
     expect(screen.queryByText('No catalog match')).not.toBeInTheDocument();
+    screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
+  });
+
+  it('shows a checking state and holds Create offers while the rule preview has not answered (#4629)', () => {
+    renderWithProviders(
+      <BulkReviewStep
+        rows={[makeRow('prod_1', [variantRow('v1')])]}
+        {...baseProps()}
+        projection={{
+          byVariant: new Map(),
+          failedVariantIds: new Set(),
+          pendingVariantIds: new Set(['v1']),
+          isLoading: true,
+          retry: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByTestId('rules-checking-chip')).toBeInTheDocument();
+    expect(screen.getAllByText(/Checking what the .* attribute rules fill/).length).toBeGreaterThan(0);
     screen.getAllByRole('button', { name: /Create offers/ }).forEach((btn) => expect(btn).toBeDisabled());
   });
 
@@ -189,6 +237,8 @@ describe('BulkReviewStep', () => {
         bundles={{
           bundles: new Map(),
           failedVariantIds: new Set(['v1']),
+          componentImageCounts: new Map(),
+          packQuantities: new Map(),
           isLoading: false,
           retry,
         }}
@@ -441,6 +491,8 @@ describe('BulkReviewStep for a bundle (#3520)', () => {
   const bundles = {
     bundles: new Map([['v1', preview]]),
     failedVariantIds: new Set<string>(),
+    componentImageCounts: new Map<string, number>(),
+    packQuantities: new Map<string, number>(),
     isLoading: false,
     retry: vi.fn(),
   };

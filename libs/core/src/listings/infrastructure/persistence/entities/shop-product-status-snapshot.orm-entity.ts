@@ -59,9 +59,9 @@ export class ShopProductStatusSnapshotOrmEntity {
   @Column({ type: 'timestamptz' })
   lastStatusSyncedAt!: Date;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

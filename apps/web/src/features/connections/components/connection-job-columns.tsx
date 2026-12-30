@@ -75,6 +75,13 @@ function JobStatus({ job }: { job: RecentJobSummary }): ReactElement {
       </span>
     );
   }
+  if (job.status === 'succeeded' && job.outcome === 'business_failure' && !isFixed(job)) {
+    return (
+      <span title={copy.businessFailureHint}>
+        <StatusBadge tone="warning" compact>{statuses.businessFailure}</StatusBadge>
+      </span>
+    );
+  }
   return (
     <StatusBadge tone={toJobStatusTone(job.status)} compact>
       {statuses[job.status] ?? job.status}

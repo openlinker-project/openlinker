@@ -520,6 +520,50 @@ describe('BundleForm (#3624)', () => {
     });
   });
 
+  it('should read the last step of a saved bundle as its summary, with every valid step done', async () => {
+    const detail: BundleDetail = {
+      variantId: 'set',
+      version: 1,
+      bundle: {
+        name: 'Zestaw poranny',
+        sku: 'ZES-PORANNY',
+        price: 65,
+        currency: 'PLN',
+        imageUrl: null,
+      },
+      openOrdersOnOlderComposition: 0,
+      bundlesAvailable: 1,
+      composedByMaster: null,
+      productId: 'p-set',
+      components: [],
+      componentAvailability: [
+        {
+          variantId: 'mug',
+          productId: 'p-mug',
+          quantity: 2,
+          summary: {
+            name: 'Kubek ceramiczny',
+            sku: 'KUB-350-BI',
+            price: 40,
+            currency: 'PLN',
+            imageUrl: null,
+          },
+          availableToPromise: 78,
+          bundlesSupported: 39,
+        },
+      ],
+    };
+    renderWithProviders(<BundleForm bundleVariantId="set" />, {
+      apiClient: api({ bundles: { get: vi.fn().mockResolvedValue(detail) } }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const stepper = await screen.findByTestId('bundle-form-stepper');
+    expect(stepper).toHaveTextContent('Summary');
+    expect(stepper).toHaveTextContent('Saved, ready to list');
+    expect(stepper).not.toHaveTextContent('Check and save');
+  });
+
   it('should list the history newest first, with the open orders on each version', async () => {
     const detail: BundleDetail = {
       variantId: 'set',

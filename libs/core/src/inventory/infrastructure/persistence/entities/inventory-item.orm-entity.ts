@@ -128,7 +128,7 @@ export class InventoryItemOrmEntity {
   @Column({ type: 'text', nullable: true })
   binCode!: string | null;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }
 

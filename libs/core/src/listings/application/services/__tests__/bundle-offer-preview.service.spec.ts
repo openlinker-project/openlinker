@@ -113,13 +113,33 @@ describe('BundleOfferPreviewService', () => {
   it('should report planning-unsupported when the destination has no planner', async () => {
     destination = {};
     integrations.getCapabilityAdapter.mockResolvedValue(destination);
-    builder.resolveBundleComponents.mockResolvedValue([component('k', 1)]);
+    builder.resolveBundleComponents.mockResolvedValue([
+      component('k', 1),
+      component('c', 1, { imageUrls: [] }),
+    ]);
     const { entries } = await service.preview({ connectionId: 'conn', items: [{ internalVariantId: 'b' }] });
     expect(entries[0]).toEqual({
       internalVariantId: 'b',
       status: 'failed',
       reason: 'planning-unsupported',
+      componentImageCount: 1,
     });
+  });
+
+  it('should state the pack size of a multipack the destination cannot plan (#4631)', async () => {
+    destination = {};
+    integrations.getCapabilityAdapter.mockResolvedValue(destination);
+    builder.resolveBundleComponents.mockResolvedValue([component('k', 6)]);
+    const { entries } = await service.preview({ connectionId: 'conn', items: [{ internalVariantId: 'b' }] });
+    expect(entries[0]).toMatchObject({ reason: 'planning-unsupported', packQuantity: 6 });
+  });
+
+  it('should state no pack size for one component sold singly', async () => {
+    destination = {};
+    integrations.getCapabilityAdapter.mockResolvedValue(destination);
+    builder.resolveBundleComponents.mockResolvedValue([component('k', 1)]);
+    const { entries } = await service.preview({ connectionId: 'conn', items: [{ internalVariantId: 'b' }] });
+    expect(entries[0]).not.toHaveProperty('packQuantity');
   });
 
   it('should leave available sets unknown rather than guess when a component is unknown', async () => {

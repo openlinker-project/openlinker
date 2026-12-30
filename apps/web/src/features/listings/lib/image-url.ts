@@ -52,3 +52,48 @@ export function checkImageUrl(raw: string, existing: readonly string[]): ImageUr
   if (existing.includes(url)) return { ok: false, problem: 'duplicate' };
   return { ok: true, url };
 }
+
+const PRIVATE_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.test'];
+
+/**
+ * True when a marketplace's own servers can download the image: an http(s)
+ * address whose host is reachable from the internet. An image served by a
+ * shop on the operator's machine or network (`http://localhost:8080/...`,
+ * `192.168.x.x`, a bare container name) is refused by a marketplace that
+ * fetches card images itself (Empik) long after the batch was submitted. A
+ * public name that resolves to a private address is not detected here.
+ */
+export function isPublicImageUrl(value: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === '' || host === 'localhost') return false;
+  if (host.includes(':')) {
+    return !(
+      host === '::' ||
+      host === '::1' ||
+      host.startsWith('::ffff:') ||
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe80')
+    );
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split('.').map(Number);
+    return !(
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  return host.includes('.') && !PRIVATE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}

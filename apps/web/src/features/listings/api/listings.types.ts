@@ -779,13 +779,14 @@ export interface CategoryParameterDependsOn {
  * is forced.
  *
  * Bump history:
+ *   - 3 (#4616, 2026-12): `valueSearch` on a parameter whose list is too long to send.
  *   - 2 (#423, 2026-04): post-#417 schema with `section: 'offer' | 'product'`.
  *   - 1 (implicit): pre-#417 schema without `section`.
  *
  * @see {@link CategoryParameter}
  * @see #423 for the original cache-staleness incident.
  */
-export const CATEGORY_PARAMETERS_SCHEMA_VERSION = 2;
+export const CATEGORY_PARAMETERS_SCHEMA_VERSION = 3;
 
 export interface CategoryParameter {
   id: string;
@@ -794,11 +795,21 @@ export interface CategoryParameter {
   required: boolean;
   unit?: string;
   dictionary?: CategoryParameterDictionaryEntry[];
+  /**
+   * The value list is too long to send (#4616): no `dictionary`, and the
+   * wizard searches the list through `searchCategoryParameterValues`. The
+   * value is stored and sent as the entry's label.
+   */
+  valueSearch?: boolean;
   restrictions: CategoryParameterRestrictions;
   /** Parameter-level visibility — see file header. */
   dependsOn?: CategoryParameterDependsOn;
   /** Wire-shape section (#415). Drives the offer/product split at submit time. */
   section: CategoryParameterSection;
+}
+
+export interface CategoryParameterValuesResponse {
+  values: CategoryParameterDictionaryEntry[];
 }
 
 export interface CategoryParametersListResponse {
@@ -1068,7 +1079,15 @@ export type BundleOfferPreviewEntry =
       limitingComponentVariantId: string | null;
     }
   | { variantId: string; status: 'not-a-bundle' }
-  | { variantId: string; status: 'failed'; reason: 'planning-unsupported' | 'preview-failed' };
+  | {
+      variantId: string;
+      status: 'failed';
+      reason: 'planning-unsupported' | 'preview-failed';
+      /** Components with a photo; sent with `planning-unsupported` only. */
+      componentImageCount?: number;
+      /** Units of the one component in a multipack; sent with `planning-unsupported` only. */
+      packQuantity?: number;
+    };
 
 export interface BundleOfferPreviewResponse {
   entries: BundleOfferPreviewEntry[];

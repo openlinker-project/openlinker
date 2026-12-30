@@ -16,7 +16,7 @@ import type {
   SyncJob as SyncJobEntity,
   MarketplaceOfferQuantityReconcilePayloadV1,
 } from '@openlinker/core/sync';
-import { SyncJobExecutionError } from '@openlinker/core/sync';
+import { SYNC_LOCK_TOKEN, SyncJobExecutionError, type SyncLockPort } from '@openlinker/core/sync';
 import {
   IOfferQuantityAckReconcileService,
   OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN,
@@ -26,6 +26,8 @@ import { Logger } from '@openlinker/shared/logging';
 type SyncJob = SyncJobEntity;
 
 const DEFAULT_LIMIT = 100;
+/** Covers one pass: a handful of marketplace calls per import, not a whole cycle. */
+const LOCK_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class MarketplaceOfferQuantityReconcileHandler implements SyncJobHandler {
@@ -33,7 +35,9 @@ export class MarketplaceOfferQuantityReconcileHandler implements SyncJobHandler 
 
   constructor(
     @Inject(OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN)
-    private readonly reconcileService: IOfferQuantityAckReconcileService
+    private readonly reconcileService: IOfferQuantityAckReconcileService,
+    @Inject(SYNC_LOCK_TOKEN)
+    private readonly syncLock: SyncLockPort
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -42,6 +46,17 @@ export class MarketplaceOfferQuantityReconcileHandler implements SyncJobHandler 
     this.logger.log(
       `Executing marketplace.offerQuantity.reconcile job ${job.id} for connection ${job.connectionId} (limit=${payload.limit})`
     );
+
+    // Two overlapping passes would each read, send and settle the same queue
+    // rows, so an older value could land after a newer one.
+    const lockKey = `marketplace:offerQuantity:reconcile:${job.connectionId}`;
+    const lockToken = await this.syncLock.acquire(lockKey, LOCK_TTL_MS);
+    if (lockToken === null) {
+      this.logger.log(
+        `marketplace.offerQuantity.reconcile skipped: ${lockKey} already in progress`
+      );
+      return { outcome: 'ok' };
+    }
 
     try {
       const result = await this.reconcileService.reconcile(job.connectionId, payload.limit);
@@ -60,6 +75,14 @@ export class MarketplaceOfferQuantityReconcileHandler implements SyncJobHandler 
         job.connectionId,
         error instanceof Error ? error : undefined
       );
+    } finally {
+      await this.syncLock.release(lockKey, lockToken).catch((releaseError: unknown) => {
+        this.logger.warn(
+          `Failed to release ${lockKey}: ${
+            releaseError instanceof Error ? releaseError.message : String(releaseError)
+          }`
+        );
+      });
     }
   }
 

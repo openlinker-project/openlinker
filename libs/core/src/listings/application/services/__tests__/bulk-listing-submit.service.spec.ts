@@ -1339,7 +1339,7 @@ describe('BulkListingSubmitService', () => {
     });
     describe('sibling with no inventory position (#3851)', () => {
       const wireFamily = (
-        rows: Array<{ id: string; positionCount: number; atp: number }>
+        rows: Array<{ id: string; positionCount: number; atp: number; bundle?: boolean }>
       ): void => {
         const built = rows.map((r, i) =>
           variant({ id: r.id, productId: 'P', ean: String(111 * (i + 1)) })
@@ -1353,9 +1353,31 @@ describe('BulkListingSubmitService', () => {
             locationCount: r.positionCount,
             positionCount: r.positionCount,
             availableToPromise: r.atp,
+            ...(r.bundle ? { composedFromComponents: true } : {}),
           }))
         );
       };
+
+      it('should list a bundle sibling at the stock computed from its components', async () => {
+        wireFamily([
+          { id: 'v-a', positionCount: 1, atp: 10 },
+          { id: 'v-b', positionCount: 0, atp: 4, bundle: true },
+        ]);
+
+        const result = await service.submit({
+          connectionId,
+          initiatedBy,
+          productIds: ['v-a'],
+          sharedConfig: { stock: 7, publishImmediately: false },
+        });
+
+        expect(enqueueService.enqueueCreation).toHaveBeenCalledTimes(2);
+        expect(enqueueService.enqueueCreation.mock.calls[1][0]).toMatchObject({
+          internalVariantId: 'v-b',
+          stock: 4,
+        });
+        expect(result.skippedAvailabilityUnknownCount).toBe(0);
+      });
 
       it('should leave out an unpositioned sibling and list the rest', async () => {
         wireFamily([

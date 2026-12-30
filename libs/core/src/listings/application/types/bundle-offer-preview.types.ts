@@ -60,7 +60,24 @@ export type BundleOfferPreviewEntry =
       limitingComponentVariantId: string | null;
     }
   | { internalVariantId: string; status: 'not-a-bundle' }
-  | { internalVariantId: string; status: 'failed'; reason: BundleOfferPreviewFailure };
+  | {
+      internalVariantId: string;
+      status: 'failed';
+      reason: BundleOfferPreviewFailure;
+      /**
+       * Components that have a photo. Set with `planning-unsupported` only: the
+       * offer builder lists a bundle with its components' photos, so the wizard
+       * counts them even when the destination cannot plan the set.
+       */
+      componentImageCount?: number;
+      /**
+       * Units of the one component in a multipack. Set with
+       * `planning-unsupported` only, and absent for a set of different products:
+       * a destination may state the pack size itself, so the wizard must know
+       * which rows it applies to.
+       */
+      packQuantity?: number;
+    };
 
 export interface BundleOfferPreviewResult {
   entries: BundleOfferPreviewEntry[];

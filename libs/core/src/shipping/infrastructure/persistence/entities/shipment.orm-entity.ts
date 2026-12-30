@@ -169,16 +169,16 @@ export class ShipmentOrmEntity {
   @Column({ type: 'text', nullable: true })
   labelPdfRef!: string | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   dispatchedAt!: Date | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   deliveredAt!: Date | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   cancelledAt!: Date | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   failedAt!: Date | null;
 
   // The parcel the label was bought with (#4336) - see the domain entity.
@@ -208,7 +208,7 @@ export class ShipmentOrmEntity {
   codCurrency!: string | null;
 
   // A void the carrier did not confirm (#4334) - see the domain entity.
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   voidInDoubtAt!: Date | null;
 
   @Column({ type: 'text', nullable: true })
@@ -227,14 +227,14 @@ export class ShipmentOrmEntity {
   // for why this is a dedicated column and not inferred from `trackingNumber`.
   // Claimed conditionally (`WHERE waybill_relayed_at IS NULL`), so it is the
   // serialization point between the status-sync poll and the carrier webhook.
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   waybillRelayedAt!: Date | null;
 
   // Reservation-consume claim marker (#2347) — see the domain entity for why
   // this is a dedicated column and why the sweep consumes before claiming it.
   // Claimed conditionally (`WHERE reservation_consumed_at IS NULL`); the
   // partial index above serves the sweep's candidate predicate.
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   reservationConsumedAt!: Date | null;
 
   // The `FulfillmentWork` this shipment satisfies (#2402), or `null` — see the
@@ -267,10 +267,10 @@ export class ShipmentOrmEntity {
   // `timestamp` - NOT `timestamptz` - matching every other timestamp on this
   // table including both claim markers above. The repo is mixed on this, so the
   // rule is table consistency, and the migration must agree column for column.
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   waybillRelayFirstFailedAt!: Date | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   waybillRelayLastFailedAt!: Date | null;
 
   // A `WaybillRelayFailureReason` code, coerced on read. Deliberately a closed
@@ -289,16 +289,16 @@ export class ShipmentOrmEntity {
   // Delivered-relay bookkeeping (#3506, G02-7) — see `DeliveredRelayState`.
   // Written only by `markDeliveredRelayed` / `recordDeliveredRelayFailure`; no
   // counterpart on `UpdateShipmentInput`, so the ordinary patch path cannot
-  // stomp these. Plain `timestamp`, matching every other timestamp on this
-  // table. The count's `default` is on the decorator as well as the migration
+  // stomp these. `timestamptz`, like every timestamp on this table (#4630).
+  // The count's `default` is on the decorator as well as the migration
   // for the `synchronize`-built harness, and the insert path assigns 0 anyway.
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   deliveredRelayedAt!: Date | null;
 
   @Column({ type: 'int', default: 0 })
   deliveredRelayFailureCount!: number;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   deliveredRelayLastFailureAt!: Date | null;
 
   // Why this label was added after the order's first one (#4467); NULL for an
@@ -312,13 +312,13 @@ export class ShipmentOrmEntity {
   replacesShipmentId!: string | null;
 
   // When a replacement took over from this label while the carrier refused to
-  // cancel it (#4467). Plain `timestamp`, like every timestamp on this table.
-  @Column({ type: 'timestamp', nullable: true })
+  // cancel it (#4467). `timestamptz`, like every timestamp on this table.
+  @Column({ type: 'timestamptz', nullable: true })
   supersededAt!: Date | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

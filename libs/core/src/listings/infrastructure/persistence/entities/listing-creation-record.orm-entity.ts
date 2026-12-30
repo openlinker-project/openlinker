@@ -81,9 +81,9 @@ export class ListingCreationRecordOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   request!: ShopPublishRequestSnapshot | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

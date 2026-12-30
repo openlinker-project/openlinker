@@ -538,6 +538,48 @@ describe('DestinationTaxonomyService', () => {
       expect(requested).not.toContain('a1');
     });
 
+    it('should walk into nodes found earlier in the same run while the page budget lasts', async () => {
+      const deep: Record<string, Level[]> = {
+        root: [{ id: 'a', name: 'A', parentId: null, leaf: false }],
+        a: [{ id: 'a1', name: 'A1', parentId: 'a', leaf: false }],
+        a1: [{ id: 'a1x', name: 'A1X', parentId: 'a1', leaf: false }],
+        a1x: [{ id: 'a1x1', name: 'A1X1', parentId: 'a1x', leaf: true }],
+      };
+      const { service } = buildService({
+        adaptersByConnection: { [ALLEGRO_CONNECTION]: allegroWithTree(deep) },
+        repository: inMemoryRepository(),
+      });
+
+      const { ticks, completed } = await runToCompletion(service);
+
+      expect(completed).toBe(true);
+      expect(ticks).toBe(1);
+    });
+
+    it('should spend at most the page budget on expansions across levels', async () => {
+      const deep: Record<string, Level[]> = {
+        root: [{ id: 'a', name: 'A', parentId: null, leaf: false }],
+        a: [{ id: 'a1', name: 'A1', parentId: 'a', leaf: false }],
+        a1: [{ id: 'a1x', name: 'A1X', parentId: 'a1', leaf: false }],
+        a1x: [],
+      };
+      const adapters = allegroWithTree(deep);
+      const { service } = buildService({
+        adaptersByConnection: { [ALLEGRO_CONNECTION]: adapters },
+        repository: inMemoryRepository(),
+      });
+
+      const result = await service.syncTaxonomy(ALLEGRO_CONNECTION, {
+        runStartedAt: null,
+        pageLimit: 2,
+      });
+
+      expect(result.completed).toBe(false);
+      const fetchCategories = adapters.OfferManager?.fetchCategories as jest.Mock;
+      // The root browse plus two expansions.
+      expect(fetchCategories).toHaveBeenCalledTimes(3);
+    });
+
     it('should carry the run watermark forward and NOT sweep before it completes', async () => {
       const repository = inMemoryRepository();
       const { service } = buildService({

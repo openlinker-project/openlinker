@@ -170,7 +170,7 @@ export class AvailabilityService implements IAvailabilityService {
         const observed = componentRows
           .map((r) => r?.stockUpdatedAt ?? null)
           .filter((d): d is Date => d !== null);
-        return toPromisableQuantity({
+        const bundleAnswer = toPromisableQuantity({
           productVariantId: id,
           provenance: 'computed',
           atp: applyScopedLedgerSubtraction(
@@ -196,6 +196,7 @@ export class AvailabilityService implements IAvailabilityService {
             observed.length === 0 ? null : new Date(Math.max(...observed.map((d) => d.getTime()))),
           now,
         });
+        return { ...bundleAnswer, composedFromComponents: true };
       }
       const row = byVariantId.get(id);
       return toPromisableQuantity({

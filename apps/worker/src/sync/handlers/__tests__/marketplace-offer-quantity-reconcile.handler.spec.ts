@@ -16,12 +16,20 @@ describe('MarketplaceOfferQuantityReconcileHandler', () => {
   let handler: MarketplaceOfferQuantityReconcileHandler;
   type ReconcileServiceLike = { reconcile: jest.Mock };
   let reconcileService: ReconcileServiceLike;
+  let syncLock: { acquire: jest.Mock; release: jest.Mock };
 
   const baseResult: PendingQuantityAckReconcileResult = { reconciled: 3, stillPending: 1 };
 
   beforeEach(() => {
     reconcileService = { reconcile: jest.fn().mockResolvedValue(baseResult) };
-    handler = new MarketplaceOfferQuantityReconcileHandler(reconcileService as never);
+    syncLock = {
+      acquire: jest.fn().mockResolvedValue('token-1'),
+      release: jest.fn().mockResolvedValue(true),
+    };
+    handler = new MarketplaceOfferQuantityReconcileHandler(
+      reconcileService as never,
+      syncLock as never
+    );
   });
 
   const createJob = (payload: unknown): SyncJob => ({
@@ -78,5 +86,33 @@ describe('MarketplaceOfferQuantityReconcileHandler', () => {
     reconcileService.reconcile.mockRejectedValue(new Error('boom'));
 
     await expect(handler.execute(job)).rejects.toBeInstanceOf(SyncJobExecutionError);
+  });
+
+  it('should skip the pass without reconciling when another pass of the connection holds the lock', async () => {
+    syncLock.acquire.mockResolvedValue(null);
+
+    const result = await handler.execute(createJob({ schemaVersion: 1, limit: 50 }));
+
+    expect(result).toEqual({ outcome: 'ok' });
+    expect(reconcileService.reconcile).not.toHaveBeenCalled();
+    expect(syncLock.release).not.toHaveBeenCalled();
+  });
+
+  it('should lock per connection and release the lock after a successful pass', async () => {
+    await handler.execute(createJob({ schemaVersion: 1, limit: 50 }));
+
+    const [key] = syncLock.acquire.mock.calls[0] as [string, number];
+    expect(key).toContain('connection-1');
+    expect(syncLock.release).toHaveBeenCalledWith(key, 'token-1');
+  });
+
+  it('should release the lock when the pass throws', async () => {
+    reconcileService.reconcile.mockRejectedValue(new Error('boom'));
+
+    await expect(handler.execute(createJob({ schemaVersion: 1, limit: 50 }))).rejects.toBeInstanceOf(
+      SyncJobExecutionError
+    );
+
+    expect(syncLock.release).toHaveBeenCalledTimes(1);
   });
 });

@@ -724,6 +724,36 @@ describe('PrestashopProductMapper', () => {
     });
   });
 
+  describe('extractOptionValueIds (#4622)', () => {
+    it('should read option value ids from the XML shape', () => {
+      const combination: PrestashopCombination = {
+        id: '100',
+        id_product: '1',
+        associations: {
+          product_option_values: { product_option_value: [{ id: '20' }, { id: '30' }] },
+        },
+      };
+
+      expect(mapper.extractOptionValueIds(combination)).toEqual(['20', '30']);
+    });
+
+    it('should read option value ids from the JSON shape', () => {
+      const combination: PrestashopCombination = {
+        id: '100',
+        id_product: '1',
+        associations: { product_option_values: [{ id: 1 }, { id: 8 }] },
+      };
+
+      expect(mapper.extractOptionValueIds(combination)).toEqual(['1', '8']);
+    });
+
+    it('should return an empty list when the combination has no option values', () => {
+      const combination: PrestashopCombination = { id: '100', id_product: '1' };
+
+      expect(mapper.extractOptionValueIds(combination)).toEqual([]);
+    });
+  });
+
   describe('extractFeatureRefs (#1096 F2)', () => {
     it('should parse the JSON association shape (flat array)', () => {
       const product: PrestashopProduct = {

@@ -1088,3 +1088,43 @@
   border-radius: var(--radius-inner);
 }
 
+
+/* #4616 - a parameter whose value list is searched, not sent whole. */
+.parameter-value-search {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+.parameter-value-search__list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-md);
+}
+.parameter-value-search__option {
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.parameter-value-search__option:hover,
+.parameter-value-search__option--active {
+  background: var(--bg-surface-hover);
+}
+.parameter-value-search__status {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.parameter-value-search__status--error {
+  color: var(--status-error-fg);
+}

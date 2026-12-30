@@ -18,6 +18,7 @@ import type {
   CatalogProduct,
   CatalogProductMatchResult,
   CategoryParametersListResponse,
+  CategoryParameterValuesResponse,
   CategoryPathResponse,
   CreateOfferRequest,
   CreateOfferResponse,
@@ -203,6 +204,13 @@ export interface ListingsApi {
     connectionId: string,
     categoryId: string,
   ) => Promise<CategoryParametersListResponse>;
+  /** Entries of a `valueSearch` parameter's list matching `query` (#4616). */
+  searchCategoryParameterValues: (
+    connectionId: string,
+    categoryId: string,
+    parameterId: string,
+    query: string,
+  ) => Promise<CategoryParameterValuesResponse>;
   /**
    * Resolves a marketplace category id to its breadcrumb path (#1752), root ->
    * leaf. Returns 404 if the category is unknown; 422 if the connection's
@@ -695,6 +703,17 @@ export function createListingsApi(
     getCategoryParameters(connectionId, categoryId): Promise<CategoryParametersListResponse> {
       return request<CategoryParametersListResponse>(
         `/listings/connections/${connectionId}/categories/${categoryId}/parameters`,
+      );
+    },
+    searchCategoryParameterValues(
+      connectionId,
+      categoryId,
+      parameterId,
+      query,
+    ): Promise<CategoryParameterValuesResponse> {
+      return request<CategoryParameterValuesResponse>(
+        `/listings/connections/${connectionId}/categories/${encodeURIComponent(categoryId)}` +
+          `/parameters/${encodeURIComponent(parameterId)}/values?query=${encodeURIComponent(query)}`,
       );
     },
     getCategoryPath(connectionId, categoryId): Promise<CategoryPathResponse> {

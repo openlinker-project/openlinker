@@ -1739,13 +1739,13 @@ html[data-theme='dark'] {
   --accent-text: oklch(78% 0.15 55);
   --accent-text-hover: oklch(84% 0.14 55);
 }
-.bulk-review__edit,
+.bulk-review__edit:not(.button--primary),
 .bulk-review__back,
 .bulk-editor__cat-change,
 .s-hero__action {
   color: var(--accent-text);
 }
-.bulk-review__edit:hover,
+.bulk-review__edit:not(.button--primary):hover,
 .bulk-review__back:hover,
 .bulk-editor__cat-change:hover:not(:disabled),
 .s-hero__action:hover {

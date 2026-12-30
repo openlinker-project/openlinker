@@ -193,7 +193,7 @@ describe('WoocommerceSetupForm', () => {
     });
     expect(offerManager).toBeDisabled();
     expect(
-      within(view.container).getByText(/Unavailable while InventoryMaster is selected/),
+      within(view.container).getByText(/Unavailable while Stock levels is selected/),
     ).toBeInTheDocument();
 
     // Deselect InventoryMaster → OfferManager unlocks.
@@ -212,7 +212,7 @@ describe('WoocommerceSetupForm', () => {
       ).toBeDisabled();
     });
     expect(
-      within(view.container).getByText(/Unavailable while OfferManager is selected/),
+      within(view.container).getByText(/Unavailable while Marketplace offers is selected/),
     ).toBeInTheDocument();
   });
 

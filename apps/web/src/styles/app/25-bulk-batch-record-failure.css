@@ -195,11 +195,11 @@
 .bulk-review__cta--mobile { display: none; }
 
 /* Orange accent for the per-row Edit action and the footer back link (#1741) */
-.bulk-review__edit,
+.bulk-review__edit:not(.button--primary),
 .bulk-review__back {
   color: var(--accent-primary);
 }
-.bulk-review__edit:hover,
+.bulk-review__edit:not(.button--primary):hover,
 .bulk-review__back:hover {
   color: var(--accent-primary-hover);
 }
