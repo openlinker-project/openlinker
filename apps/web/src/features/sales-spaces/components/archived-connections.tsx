@@ -7,7 +7,7 @@
  *
  * @module features/sales-spaces/components
  */
-import { useMemo, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Button,
@@ -23,6 +23,7 @@ import {
 } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { useGuide } from '../../../shared/ui/guide-drawer';
 import { usePlatforms } from '../../../shared/plugins';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
@@ -44,6 +45,8 @@ import {
   readArchiveSort,
   type ArchiveSortKey,
 } from '../lib/archive-view';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 export function ArchivedConnections({ canWrite }: { canWrite: boolean }): ReactElement {
   const { copy, plural, platformName } = useSalesSpaceCopy();
@@ -90,8 +93,19 @@ export function ArchivedConnections({ canWrite }: { canWrite: boolean }): ReactE
       },
       { replace: true, preventScrollReset: true }
     );
+  // The list follows what is typed at once; the address follows when the typing stops.
+  const asksFor = params.get('search') ?? '';
+  const [typed, setTyped] = useState(asksFor);
+  const settled = useDebouncedValue(typed, SEARCH_DEBOUNCE_MS);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement !== field.current) setTyped(asksFor);
+  }, [asksFor]);
+  useEffect(() => {
+    if (settled !== asksFor) set({ search: settled });
+  }, [settled]);
   const filter = {
-    search: params.get('search') ?? '',
+    search: typed,
     platformType: params.get('platformType') ?? '',
     salesSpaceId: params.get('salesSpaceId') ?? '',
   };
@@ -128,7 +142,10 @@ export function ArchivedConnections({ canWrite }: { canWrite: boolean }): ReactE
   const platformTypes = [...new Set(query.data.map((c) => c.platformType))].sort((a, b) =>
     platformName(a).localeCompare(platformName(b))
   );
-  const clear = (): void => set({ search: '', platformType: '', salesSpaceId: '' });
+  const clear = (): void => {
+    setTyped('');
+    set({ search: '', platformType: '', salesSpaceId: '' });
+  };
 
   const chip = (c: Connection): ReactElement => (
     <ConnectionChip
@@ -185,11 +202,12 @@ export function ArchivedConnections({ canWrite }: { canWrite: boolean }): ReactE
               ⌕
             </span>
             <Input
+              ref={field}
               type="search"
               aria-label={words.search}
               placeholder={words.search}
               value={filter.search}
-              onChange={(event) => set({ search: event.target.value })}
+              onChange={(event) => setTyped(event.target.value)}
             />
           </div>
         }
