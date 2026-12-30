@@ -392,14 +392,7 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
                   </Button>
                 )}
               </div>
-            ) : (
-              write.canWrite &&
-              !drafting && (
-                <Button tone="secondary" onClick={() => openSalesSpace(DRAFT.id)}>
-                  {copy.page.addSalesSpace}
-                </Button>
-              )
-            )
+            ) : null
           }
         >
           {showsSettings && value && (
@@ -439,7 +432,17 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
               onChange={(event) => find(event.target.value)}
             />
           )}
-          {!salesSpace && rows.length > 0 && <h3 className="f-heading">{copy.page.listTitle}</h3>}
+          {!salesSpace && salesSpaces.length > 0 && (
+            <div className="f-listhead">
+              <h3 className="f-heading">{copy.page.listTitle}</h3>
+              {/* With one space the row under the list offers another. */}
+              {write.canWrite && !drafting && salesSpaces.length > 1 && (
+                <Button tone="secondary" onClick={() => openSalesSpace(DRAFT.id)}>
+                  {copy.page.addSalesSpace}
+                </Button>
+              )}
+            </div>
+          )}
           <div className={salesSpace ? 'f-list' : 'f-list s-table'} data-tour="spaces-list">
             {!salesSpace && rows.length > 0 && <SalesSpaceHead />}
             {rows.map((row) => {
