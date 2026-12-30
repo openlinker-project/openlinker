@@ -100,12 +100,25 @@ describe('useOrderListFilters', () => {
     expect(p.get('untagged')).toBe('true');
   });
 
-  it('should clear the phase when the active phase is selected again', () => {
-    const { result } = setup('?phase=ready');
+  it('should drop the two filters it replaced when a status is chosen (#4666)', () => {
+    const { result } = setup('?phase=ready&fulfillmentState=dispatched&cancelled=false&offset=20&tag=t1');
     act(() => {
-      result.current.api.togglePhase('ready');
+      result.current.api.setOrderStatus('off');
     });
-    expect(params(result.current.search).get('phase')).toBeNull();
+    expect(result.current.search).toBe('?tag=t1&orderStatus=off');
+    expect(result.current.api.filters.orderStatus).toBe('off');
+    act(() => {
+      result.current.api.setOrderStatus(null);
+    });
+    expect(result.current.search).toBe('?tag=t1');
+  });
+
+  it('should drop "Cancelled" when "Hide cancelled" is ticked', () => {
+    const { result } = setup('?orderStatus=off');
+    act(() => {
+      result.current.api.toggle('cancelled');
+    });
+    expect(result.current.search).toBe('?cancelled=false');
   });
 
   it('should keep the offset when paging', () => {

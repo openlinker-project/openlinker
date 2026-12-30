@@ -121,6 +121,7 @@ describe('CourierHandoverService', () => {
   let jobQueue: { enqueue: jest.Mock };
   let pickups: { releaseLeftBehind: jest.Mock };
   let service: CourierHandoverService;
+  let parcelContext: { getForOrders: jest.Mock };
 
   function build(withProtocol = true): void {
     adapter = {} as ShippingProviderManagerPort & { generateProtocol?: jest.Mock };
@@ -140,10 +141,12 @@ describe('CourierHandoverService', () => {
       integrations,
       jobQueue as unknown as SyncJobQueuePort,
       pickups as unknown as CourierPickupRepositoryPort,
+      parcelContext,
     );
   }
 
   beforeEach(() => {
+    parcelContext = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     handovers = new InMemoryHandovers();
     jobQueue = { enqueue: jest.fn().mockResolvedValue('job-1') };
     pickups = { releaseLeftBehind: jest.fn().mockResolvedValue(0) };

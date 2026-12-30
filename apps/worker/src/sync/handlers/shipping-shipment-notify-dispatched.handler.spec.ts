@@ -128,6 +128,18 @@ describe('ShippingShipmentNotifyDispatchedHandler (#3365)', () => {
     },
   );
 
+  it('ends cleanly when the parcel left and the notice is owed (#4661)', async () => {
+    notification.notifyDispatched.mockResolvedValue({
+      shipmentId: 'ol_shipment_1',
+      outcome: 'notified',
+      source: 'failed',
+      noticeOwed: true,
+      destinations: [],
+    });
+
+    await expect(handler.execute(makeJob())).resolves.toEqual({ outcome: 'ok' });
+  });
+
   it('wraps a thrown service error rather than letting it escape raw', async () => {
     notification.notifyDispatched.mockRejectedValue(new Error('redis is gone'));
 

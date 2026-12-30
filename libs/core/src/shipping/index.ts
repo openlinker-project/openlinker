@@ -162,6 +162,7 @@ export type { KnownProviderRejectionCode } from './domain/types/shipping-provide
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';
 export { RETRYABILITY_CLASS_VALUES } from './domain/types/shipping-provider-rejection.types';
+export { carrierRefusalText, toParcelFacts } from './domain/parcel-facts';
 export { deriveRetryabilityClass } from './domain/provider-code-retryability';
 
 export type {
@@ -169,7 +170,9 @@ export type {
   UpdateShipmentInput,
 } from './domain/types/shipment.types';
 
+export { ShipmentViewValues } from './domain/types/shipment-query.types';
 export type {
+  ShipmentView,
   ShipmentFilters,
   ShipmentPagination,
   PaginatedShipments,
