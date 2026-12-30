@@ -183,6 +183,13 @@ switch it on:
 3. Make each package public in the organisation's package settings, otherwise
    nobody outside can pull it.
 
+If a release tag has no images (its run was lost, or the tag push started nothing),
+open **Actions > Publish images > Run workflow** and pick the tag. The switch above
+applies there too. Do this only for the newest release and only while its images are
+missing: the run moves `latest` and `X.Y` to that tag and replaces its `X.Y.Z`.
+
+The same build and check also runs every Monday on `main`, publishing nothing.
+
 The run fails, and nothing is published, when a critical vulnerability with an
 available fix is found. The scan results and the SBOM are attached to the run.
 The same check works on your own machine and publishes nothing:
