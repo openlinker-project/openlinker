@@ -19,11 +19,13 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { useAdaptersQuery } from '../../../features/adapters';
 import {
+  AfterSetup,
   CREDENTIALS_FOCUS_STATE,
   ORDER_SYNC_START_DEFAULT_VALUE,
   OrderSyncStartSection,
   WizardCreatedScreen,
   collectFormErrorMessages,
+  describeConnectionTestFailure,
   readsOrders,
   useCreateConnectionMutation,
   useTestConnectionMutation,
@@ -107,23 +109,26 @@ export function VonHalskySetupForm(): ReactElement {
         connectionName={created.name}
         title={copy.createdTitle}
         showTargetShop
-        extraActions={
-          <Button
-            tone="secondary"
-            type="button"
-            onClick={() => void runTest(created.id)}
-            disabled={testConnection.isPending}
-          >
-            {testConnection.isPending ? copy.test.testing : copy.test.again}
-          </Button>
-        }
       >
-        {testResult ? <TestOutcome connectionId={created.id} result={testResult} /> : null}
-        {testConnection.error ? (
-          <Alert tone="error" title={copy.test.notRun}>
-            {describeApiError(testConnection.error, 'connections')}
-          </Alert>
-        ) : null}
+        {/* The connections page folds this screen away once the connection exists. */}
+        <AfterSetup>
+          {testResult ? <TestOutcome connectionId={created.id} result={testResult} /> : null}
+          {testConnection.error ? (
+            <Alert tone="error" title={copy.test.notRun}>
+              {describeApiError(testConnection.error, 'connections')}
+            </Alert>
+          ) : null}
+          <div className="form-actions">
+            <Button
+              tone="secondary"
+              type="button"
+              onClick={() => void runTest(created.id)}
+              disabled={testConnection.isPending}
+            >
+              {testConnection.isPending ? copy.test.testing : copy.test.again}
+            </Button>
+          </div>
+        </AfterSetup>
         <VonHalskyShippingNotice />
       </WizardCreatedScreen>
     );
@@ -246,8 +251,7 @@ function TestOutcome({
   readonly connectionId: string;
   readonly result: ConnectionTestResult;
 }): ReactElement {
-  const messages = useVonHalskyMessages();
-  const copy = messages.setupForm.test;
+  const copy = useVonHalskyMessages().setupForm.test;
   if (result.success) {
     return (
       <Alert tone="success" title={copy.passed}>
@@ -257,7 +261,7 @@ function TestOutcome({
   }
   return (
     <Alert tone="error" title={copy.failed}>
-      <p>{describeVonHalskyTestFailure(result) ?? messages.testFailure.unknown}</p>
+      <p>{describeVonHalskyTestFailure(result) ?? describeConnectionTestFailure(result)}</p>
       <p>
         <Link
           className="link"

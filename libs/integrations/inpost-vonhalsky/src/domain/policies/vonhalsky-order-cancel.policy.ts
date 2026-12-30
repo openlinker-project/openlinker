@@ -5,8 +5,9 @@
  * order itself does not show the refund. So the refunds decide whether the
  * order may be closed in OpenLinker.
  *
- * Only the payment status counts. A refund case is `ACCEPTED` from the start,
- * before any money moves.
+ * Only the payment status proves that money moved. A refund case is `ACCEPTED`
+ * from the start, so an accepted case without a payment status is a refund that
+ * is still running. Asking for another one could pay the buyer twice.
  *
  * @module libs/integrations/inpost-vonhalsky/src/domain/policies
  */
@@ -39,7 +40,10 @@ export function decideVonHalskyOrderCancel(
   if (settled >= toVonHalskyMinorUnits(order.finalPrice.amount)) {
     return { allowed: true };
   }
-  const running = refunds.some((refund) => refund.paymentStatus === 'NEW');
+  const running = refunds.some(
+    ({ caseStatus, paymentStatus }) =>
+      paymentStatus === 'NEW' || (paymentStatus === null && caseStatus === 'ACCEPTED'),
+  );
   return { allowed: false, reason: running ? 'refund-in-progress' : 'refund-required' };
 }
 

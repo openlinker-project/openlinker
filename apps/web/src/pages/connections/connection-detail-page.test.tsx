@@ -659,6 +659,12 @@ describe('ConnectionDetailPage', () => {
       expect(await screen.findByTestId('edit-state')).toHaveTextContent('{"focusField":"credentials"}');
     });
 
+    it('should name InPost Buy by its short label', async () => {
+      const connection = { ...sampleConnection, platformType: 'inpost-vonhalsky', status: 'needs_reauth' as const };
+      renderReauth(connection, apiClientForBanner(connection, []));
+      expect(await screen.findByText(/can no longer authenticate with InPost Buy - the stored/)).toBeInTheDocument();
+    });
+
     it('does NOT show the re-auth banner when the connection is active', async () => {
       const connection = makeAllegro({ status: 'active' });
       const apiClient = apiClientForBanner(connection, []);
