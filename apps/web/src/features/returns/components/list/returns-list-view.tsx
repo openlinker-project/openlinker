@@ -26,6 +26,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  FilterSection,
   ListPagination,
   ListToolbar,
   PageLayout,
@@ -38,11 +39,8 @@ import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { DataTableSkeleton } from '../../../../shared/ui/data-table-skeleton';
-import {
-  ListFilters,
-  ListSearch,
-  RadioFilterSection,
-} from '../../../../shared/ui/list-filters-panel';
+import { ListFilters, ListSearch } from '../../../../shared/ui/list-filters-panel';
+import { SearchableSelect } from '../../../../shared/ui/searchable-select';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import { useDebouncedValue } from '../../../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../../connections';
@@ -379,23 +377,47 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           filters={
             <ListFilters activeCount={chips.length} onClearAll={clearFilters}>
               {spaces.length > 0 ? (
-                <RadioFilterSection
+                <FilterSection
                   title={copy.salesSpaceLabel}
-                  anyLabel={copy.allSalesSpaces}
-                  value={space}
-                  options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-                  onChange={(value) => setParam('salesSpaceId', value)}
+                  summary={pickedSpace ?? copy.allSalesSpaces}
+                  active={space !== null}
                   defaultOpen
-                />
+                >
+                  <SearchableSelect
+                    aria-label={copy.salesSpaceLabel}
+                    value={space ?? ''}
+                    onChange={(e) => setParam('salesSpaceId', e.target.value)}
+                  >
+                    <option value="">{copy.allSalesSpaces}</option>
+                    {spaces.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                </FilterSection>
               ) : null}
-              <RadioFilterSection
+              <FilterSection
                 title={copy.channelLabel}
-                anyLabel={copy.allChannels}
-                value={channel}
-                options={(space ? channels.filter((c) => c.salesSpaceId === space) : channels).map((c) => ({ value: c.id, label: c.name }))}
-                onChange={(value) => setParam('sourceConnectionId', value)}
+                summary={pickedChannel ?? copy.allChannels}
+                active={channel !== null}
                 defaultOpen
-              />
+              >
+                <SearchableSelect
+                  aria-label={copy.channelLabel}
+                  value={channel ?? ''}
+                  onChange={(e) => setParam('sourceConnectionId', e.target.value)}
+                >
+                  <option value="">{copy.allChannels}</option>
+                  {channels
+                    .filter((c) => space === null || c.salesSpaceId === space)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </SearchableSelect>
+              </FilterSection>
             </ListFilters>
           }
           columns={<ColumnsPanel {...view.columnsPanel} />}
