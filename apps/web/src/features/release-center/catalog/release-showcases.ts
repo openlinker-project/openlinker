@@ -98,6 +98,12 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
     ],
   },
   {
+    id: 'order-status',
+    introducedIn: '0.26.0',
+    appliesWhen: (ctx) => ctx.can('orders:read'),
+    stops: [{ routePattern: 'orders', target: 'orders-table' }],
+  },
+  {
     id: 'sales-spaces',
     introducedIn: '0.26.0',
     appliesWhen: (ctx) => ctx.can('connections:read'),
@@ -115,6 +121,27 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
     // The platforms to tick unfold only for somebody who may add a connection.
     appliesWhen: (ctx) => ctx.can('connections:read') && ctx.can('connections:write'),
     stops: [{ routePattern: 'connections', target: 'space', search: '?add=all' }],
+  },
+  {
+    id: 'packer-view',
+    introducedIn: '0.26.0',
+    // A packer has no tour, so the admin is told what changed on the packer's screen.
+    appliesWhen: (ctx) => ctx.oms === 'on' && ctx.role === 'admin',
+    stops: [{ routePattern: 'fulfillment', target: 'packing-work' }],
+  },
+  {
+    id: 'buyer-blocklist',
+    introducedIn: '0.26.0',
+    // The page is for an admin only.
+    appliesWhen: (ctx) => ctx.role === 'admin',
+    stops: [{ routePattern: 'settings/buyer-blocklist', target: 'buyer-blocklist' }],
+  },
+  {
+    id: 'price-changes',
+    introducedIn: '0.26.0',
+    // The menu shows it to everybody but a packer, as here.
+    appliesWhen: (ctx) => ctx.role !== 'packer' && ctx.can('listings:read'),
+    stops: [{ routePattern: 'listings/price-changes', target: 'price-changes' }],
   },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {

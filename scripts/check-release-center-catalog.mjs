@@ -172,7 +172,14 @@ export function gitHistoryAvailable() {
 }
 
 /** Pure core of the check. Returns a list of error strings. */
-export function validate({
+export /** A nested page is declared in two parts: the parent's path and the child's own. */
+function declaresRoute(pattern, routes) {
+  if (routes.has(pattern)) return true;
+  const parts = pattern.split('/');
+  return parts.some((_, i) => i > 0 && routes.has(parts.slice(0, i).join('/')) && routes.has(parts.slice(i).join('/')));
+}
+
+function validate({
   entries,
   highlights,
   packageVersion,
@@ -211,7 +218,7 @@ export function validate({
       );
     }
     // '' is the index route (`/`), which the root route declares as `path: '/'`.
-    if (e.routePattern == null || !routes.has(e.routePattern)) {
+    if (e.routePattern == null || !declaresRoute(e.routePattern, routes)) {
       errors.push(`step "${e.id}": route "${e.routePattern}" is not declared in the router`);
     }
     if (!e.target || !tourTargets.has(e.target)) {
@@ -335,6 +342,8 @@ function selfCheck() {
     [{ ...base, strict: true, entries: [{ ...base.entries[0], introducedIn: '0.21.0' }] }, 1],
     [{ ...base, entries: [{ ...base.entries[0], introducedIn: '0.22.0' }] }, 1],
     [{ ...base, routes: new Set() }, 1],
+    [{ ...base, routes: new Set(['x', ':id']) }, 0],
+    [{ ...base, routes: new Set(['x']) }, 1],
     [{ ...base, tourTargets: new Set() }, 1],
     [{ ...base, highlights: { map: {}, from: '0.20' } }, 1],
     [{ ...base, highlights: { map: { '0.20': ['deadbee'] }, from: '0.20' } }, 1],

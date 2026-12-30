@@ -143,6 +143,9 @@
   },
   "showcases": {
     "add-connections": {
+      "details": {
+        "0": "Orders placed in a newly added shop stay in that shop. Before, they also went to your other shops."
+      },
       "stops": {
         "0": {
           "body": "In a space, click “Add connection” and tick several platforms at once. Then you connect them in turn.",
@@ -169,6 +172,16 @@
       },
       "title": "Automations",
       "why": "Rules by event, a warning on steps that cannot be undone, and a test on a real order."
+    },
+    "buyer-blocklist": {
+      "stops": {
+        "0": {
+          "body": "Enter the buyer and the reason. Only an administrator sees and changes the list.",
+          "title": "Add a buyer"
+        }
+      },
+      "title": "Buyers to check",
+      "why": "An order from a buyer on this list is put on hold and waits for your decision."
     },
     "first-steps": {
       "stops": {
@@ -200,6 +213,21 @@
       "title": "New Shipping and documents tab",
       "why": "The order's label and sales document in one tab, on the same cards as at the pack bench."
     },
+    "order-status": {
+      "details": {
+        "0": "An order that only has a label is now in “To send”, not in “Sent”. The numbers next to the statuses can change right after the update.",
+        "1": "Such an order can also be overdue until the parcel leaves.",
+        "2": "Check your saved views that filter by status."
+      },
+      "stops": {
+        "0": {
+          "body": "The status says what to do next with an order. Click it to see the reason.",
+          "title": "Statuses on the list"
+        }
+      },
+      "title": "One status for an order",
+      "why": "There are six statuses, the same on the list and on the order page."
+    },
     "pack-bench-setup": {
       "stops": {
         "0": {
@@ -228,6 +256,19 @@
       "title": "The pack bench's new look",
       "why": "The three parts of the packer's screen. A preview that changes nothing."
     },
+    "packer-view": {
+      "details": {
+        "0": "A packer does not see this guide. Tell them about the change if they picked a box or an insert by the shop name."
+      },
+      "stops": {
+        "0": {
+          "body": "With two or more spaces every packer has a “Packs for” field here. Until you choose, they pack for all.",
+          "title": "Whom they pack for"
+        }
+      },
+      "title": "What a packer sees",
+      "why": "A packer no longer sees which shop a parcel comes from. You can also choose whom they pack for."
+    },
     "packing-rules": {
       "details": {
         "0": "Print mode and sound are set on each bench separately."
@@ -240,6 +281,16 @@
       },
       "title": "Packing rules",
       "why": "Label, printing, next parcel and missing products: rules shared by every bench."
+    },
+    "price-changes": {
+      "stops": {
+        "0": {
+          "body": "See the old and the new price, then approve the change or reject it.",
+          "title": "Changes to decide"
+        }
+      },
+      "title": "Price changes in the menu",
+      "why": "Price changes that wait for a decision have their own page, under Listings."
     },
     "release-center-tour": {
       "stops": {
@@ -291,6 +342,9 @@
       "why": "Rules per delivery country and sales channel, a last row for orders no rule matches, and a check of what each order gets."
     },
     "sales-spaces": {
+      "details": {
+        "0": "After the update all your connections are in one space, “My space”. Orders go where they went before. You can change its name and colour."
+      },
       "stops": {
         "0": {
           "body": "A sales space is one shop or brand with its own connections. When something does not work, you see it above the table, under “To fix”.",
@@ -324,6 +378,13 @@
     }
   },
   "steps": {
+    "infakt-bank-account": {
+      "title": "Check the bank account in inFakt",
+      "tourBody": "This account is on every invoice paid by transfer. If it is right, mark the step as done. If not, choose another one and save.",
+      "tourTitle": "This account goes on invoices",
+      "viewBody": "This account is on invoices paid by transfer.",
+      "why": "An invoice paid by transfer now carries the account chosen in OpenLinker. Before, with cash as the default, inFakt printed its own default account."
+    },
     "own-shop-packing": {
       "title": "Say where you pack orders from this shop",
       "tourBody": "Choose where orders from this shop are packed: in OpenLinker or in the shop itself.",
@@ -337,6 +398,13 @@
       "tourTitle": "Who packs the orders?",
       "viewBody": "Here you set who packs orders from this shop: OpenLinker or another system. It only changes what you see in OpenLinker.",
       "why": "If an external warehouse system packs the orders, tick \"This system packs and ships orders itself\". OpenLinker then hides its own \"Mark as packed\" button."
+    },
+    "prestashop-module": {
+      "title": "Update the OpenLinker module in the shop",
+      "tourBody": "Upload module version 1.13.1 in your PrestaShop panel, under Modules. Then mark the step as done. The module reports changes to OpenLinker at this address, so leave it as it is if it worked before.",
+      "tourTitle": "The module in PrestaShop",
+      "viewBody": "The module in the shop reports changes to OpenLinker at this address.",
+      "why": "The new module 1.13.1 reports a changed order status at once. With an older one OpenLinker sees it at the next check, every 10 minutes by default."
     },
     "shipping-routing": {
       "title": "Check who ships each delivery method",

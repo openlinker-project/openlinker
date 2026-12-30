@@ -147,6 +147,9 @@
   },
   "showcases": {
     "add-connections": {
+      "details": {
+        "0": "Zamówienia złożone w nowo dodanym sklepie zostają w tym sklepie. Dawniej trafiały też do pozostałych sklepów."
+      },
       "stops": {
         "0": {
           "body": "W przestrzeni kliknij „Dodaj połączenie” i zaznacz kilka platform naraz. Potem podłączysz je po kolei.",
@@ -173,6 +176,16 @@
       },
       "title": "Automatyzacje",
       "why": "Reguły według zdarzeń, ostrzeżenie przy krokach nie do cofnięcia i test na prawdziwym zamówieniu."
+    },
+    "buyer-blocklist": {
+      "stops": {
+        "0": {
+          "body": "Podaj dane kupującego i powód. Listę widzi i zmienia tylko administrator.",
+          "title": "Dodaj kupującego"
+        }
+      },
+      "title": "Lista kupujących do sprawdzenia",
+      "why": "Zamówienie od kupującego z tej listy zostaje wstrzymane i czeka na Twoją decyzję."
     },
     "first-steps": {
       "stops": {
@@ -204,6 +217,21 @@
       "title": "Nowa zakładka Wysyłka i dokumenty",
       "why": "Etykieta i dokument sprzedaży zamówienia w jednej zakładce, na tych samych kartach co na stanowisku pakowania."
     },
+    "order-status": {
+      "details": {
+        "0": "Zamówienie z samą etykietą jest teraz w „Do wysłania”, a nie w „Wysłane”. Liczby przy statusach mogą się więc zmienić od razu po aktualizacji.",
+        "1": "Takie zamówienie może też być po terminie, dopóki paczka nie wyjedzie.",
+        "2": "Sprawdź zapisane widoki, które filtrują po statusie."
+      },
+      "stops": {
+        "0": {
+          "body": "Status mówi, co dalej zrobić z zamówieniem. Kliknij go, żeby zobaczyć powód.",
+          "title": "Statusy na liście"
+        }
+      },
+      "title": "Jeden status zamówienia",
+      "why": "Jest sześć statusów, takich samych na liście i na karcie zamówienia."
+    },
     "pack-bench-setup": {
       "stops": {
         "0": {
@@ -232,6 +260,19 @@
       "title": "Nowy wygląd stanowiska pakowania",
       "why": "Trzy części ekranu pakowacza. Podgląd, bez zmian w danych."
     },
+    "packer-view": {
+      "details": {
+        "0": "Pakowacz nie widzi tego przewodnika. Powiedz mu o zmianie, jeśli po nazwie sklepu dobierał karton albo wkładkę."
+      },
+      "stops": {
+        "0": {
+          "body": "Przy dwóch i więcej przestrzeniach każdy pakowacz ma tu pole „Pakuje dla”. Dopóki nic nie wybierzesz, pakuje dla wszystkich.",
+          "title": "Dla kogo pakuje"
+        }
+      },
+      "title": "Co widzi pakowacz",
+      "why": "Pakowacz nie widzi już, z którego sklepu jest paczka. Możesz też wybrać, dla kogo pakuje."
+    },
     "packing-rules": {
       "details": {
         "0": "Tryb druku i dźwięk ustawia się na każdym stanowisku osobno."
@@ -244,6 +285,16 @@
       },
       "title": "Zasady pakowania",
       "why": "Etykieta, wydruki, następna paczka i brakujący produkt: zasady wspólne dla wszystkich stanowisk."
+    },
+    "price-changes": {
+      "stops": {
+        "0": {
+          "body": "Zobacz starą i nową cenę, a potem zatwierdź zmianę albo ją odrzuć.",
+          "title": "Zmiany do decyzji"
+        }
+      },
+      "title": "Zmiany cen w menu",
+      "why": "Zmiany cen, które czekają na decyzję, mają własną stronę pod Ofertami."
     },
     "release-center-tour": {
       "stops": {
@@ -295,6 +346,9 @@
       "why": "Reguły dla kraju dostawy i kanału sprzedaży, ostatni wiersz dla zamówień bez pasującej reguły i sprawdzenie, co dostanie każde zamówienie."
     },
     "sales-spaces": {
+      "details": {
+        "0": "Po aktualizacji wszystkie Twoje połączenia są w jednej przestrzeni „Moja przestrzeń”. Zamówienia idą tam, gdzie szły. Nazwę i kolor możesz zmienić."
+      },
       "stops": {
         "0": {
           "body": "Przestrzeń sprzedaży to jeden sklep albo marka z własnymi połączeniami. Gdy coś nie działa, zobaczysz to nad tabelą, pod „Do poprawy”.",
@@ -328,6 +382,13 @@
     }
   },
   "steps": {
+    "infakt-bank-account": {
+      "title": "Sprawdź konto bankowe w inFakcie",
+      "tourBody": "To konto pojawi się na każdej fakturze płaconej przelewem. Jeśli się zgadza, oznacz krok jako zrobiony. Jeśli nie, wybierz inne i zapisz.",
+      "tourTitle": "To konto trafi na faktury",
+      "viewBody": "To konto pojawia się na fakturach płaconych przelewem.",
+      "why": "Faktura płacona przelewem ma teraz konto wybrane w OpenLinkerze. Dawniej, gdy domyślna była gotówka, drukowało się domyślne konto z inFaktu."
+    },
     "own-shop-packing": {
       "title": "Wskaż, gdzie pakujesz zamówienia z tego sklepu",
       "tourBody": "Wybierz, gdzie pakujesz zamówienia z tego sklepu: w OpenLinker czy w samym sklepie.",
@@ -341,6 +402,13 @@
       "tourTitle": "Kto pakuje zamówienia?",
       "viewBody": "Tu wskazuje się, kto pakuje zamówienia z tego sklepu: OpenLinker czy inny system. To zmienia tylko to, co widać w OpenLinkerze.",
       "why": "Jeśli zamówienia pakuje zewnętrzny system magazynowy, zaznacz „Ten system sam pakuje i wysyła zamówienia”. OpenLinker nie pokaże wtedy własnego przycisku „Oznacz jako spakowane”."
+    },
+    "prestashop-module": {
+      "title": "Zaktualizuj moduł OpenLinker w sklepie",
+      "tourBody": "Wgraj moduł w wersji 1.13.1 w panelu PrestaShop, w Modułach. Potem oznacz krok jako zrobiony. Pod tym adresem moduł zgłasza zmiany do OpenLinkera, więc go nie zmieniaj, jeśli dotąd działał.",
+      "tourTitle": "Moduł w sklepie PrestaShop",
+      "viewBody": "Pod tym adresem moduł w sklepie zgłasza zmiany do OpenLinkera.",
+      "why": "Nowy moduł 1.13.1 od razu zgłasza zmianę statusu zamówienia. Ze starszym OpenLinker zobaczy ją dopiero przy następnym sprawdzaniu, domyślnie co 10 minut."
     },
     "shipping-routing": {
       "title": "Sprawdź, kto wysyła każdą metodę dostawy",

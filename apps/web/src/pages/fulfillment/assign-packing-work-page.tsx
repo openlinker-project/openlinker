@@ -414,6 +414,7 @@ function AssignPackingWorkBoard(): ReactElement {
     >
       <div
         className="assign-packing-work-toolbar"
+        data-tour="packing-work"
         role="group"
         aria-label={worklistCopy.filter.groupLabel}
       >
