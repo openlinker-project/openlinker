@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   Tooltip,
+  TooltipAnimatedContent,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
@@ -24,5 +25,22 @@ describe('Tooltip (Radix wrapper)', () => {
 
     await user.tab();
     expect(screen.getAllByText('More info').length).toBeGreaterThan(0);
+  });
+
+  it('should look like a one-row menu but stay a tooltip when the animated content is open', () => {
+    render(
+      <TooltipProvider>
+        <Tooltip open>
+          <TooltipTrigger>Customers</TooltipTrigger>
+          <TooltipAnimatedContent open label="Customers, 342">
+            342
+          </TooltipAnimatedContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Customers, 342');
+    expect(document.querySelector('.dropdown-menu__content .dropdown-menu__item')).toHaveTextContent('342');
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
   });
 });

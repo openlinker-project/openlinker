@@ -248,5 +248,5 @@ export type { SelectProps } from './components/select/select';
 export { SortField, SortStack, StaticSortLabel } from './components/sort-field/sort-field';
 export { Sparkline } from './components/sparkline/sparkline';
 export type { SparklineTone } from './components/sparkline/sparkline';
-export { TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip/tooltip';
+export { TooltipAnimatedContent, TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip/tooltip';
 export { useMediaQuery } from './hooks/use-media-query';

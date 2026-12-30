@@ -186,6 +186,7 @@
     "closeMenu": "Zamknij menu",
     "collapseNav": "Zwiń: {label}",
     "expandNav": "Rozwiń: {label}",
+    "foldMenu": "Zwiń menu",
     "loggedOut": "Wylogowano.",
     "mobileNavigation": "Nawigacja główna (telefon)",
     "navAttention": "{count} do sprawdzenia",
@@ -196,6 +197,8 @@
     "pin": "Przypnij: {label}",
     "pinHint": "Najedź na pozycję i kliknij gwiazdkę, żeby mieć ją tutaj.",
     "pinned": "Przypięte",
+    "sideMenu": "Menu boczne",
+    "unfoldMenu": "Rozwiń menu",
     "unpin": "Odepnij: {label}",
     "viewOnGithub": "Zobacz na GitHubie"
   },

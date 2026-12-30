@@ -44,7 +44,19 @@ import {
   type NavCountKey,
   type NavGroup,
 } from './nav-registry.types';
+import { animateSidebarFold } from './sidebar-fold-motion';
+import {
+  RailItem,
+  RailMenuHead,
+  RailMenuLink,
+  RailMenusProvider,
+  RailTrigger,
+  SidebarFoldButton,
+  useRailMenus,
+  type RailPin,
+} from './sidebar-rail';
 import { NavIcon } from './nav-icons';
+import { useStoredFlag } from './hooks/use-stored-flag';
 import { useStoredList } from './hooks/use-stored-list';
 import { useNavCounts, type NavCounts } from './hooks/use-nav-counts';
 import { useScrollEdges } from './hooks/use-scroll-edges';
@@ -82,11 +94,20 @@ interface SidebarNavProps {
    * `/login`, where no item would otherwise be active.
    */
   activeTo?: string;
+  /**
+   * The desktop sidebar only: true while it is folded to icons. Left out, the
+   * menu stays plain - no foldable groups, no star on a row with a submenu - as
+   * in the phone drawer and on the sign-in backdrop.
+   */
+  rail?: boolean;
 }
 
 // Per browser, not per account: both are layout conveniences, like the theme.
 const OPEN_SUBMENUS_KEY = 'ol.nav.open.v1';
 const PINS_KEY = 'ol.nav.pins.v1';
+// The CLOSED groups are stored, so a new group starts open.
+const CLOSED_GROUPS_KEY = 'ol.nav.groups.closed.v1';
+const COLLAPSED_KEY = 'ol.nav.collapsed.v1';
 const DEFAULT_PINS: readonly string[] = ['/bench', '/orders/failed'];
 
 /**
@@ -108,13 +129,35 @@ export function activeNavTarget(
   return best;
 }
 
+/** What a star stands for: a page, or a whole submenu (`menu:<id>`). */
+type Pinnable = Pick<LiveNavItem, 'to' | 'label' | 'title'>;
+
+const parentPin = (parent: LiveNavParent): Pinnable => ({
+  to: `menu:${parent.id}`,
+  label: parent.label,
+});
+
+// A group a plugin adds has no section key, and its contribution carries no
+// plugin id. Its label is the plugin's own fixed `groupLabel`, not one of the
+// app's translated names. A plugin that translates it itself only finds the
+// group open again after a language switch, which is accepted.
+const groupKey = (group: NavGroup): string =>
+  (group.kind === 'live' ? group.id : undefined) ?? group.label.replace(/\s+/g, '-');
+
 export function SidebarNav({
   ariaLabel,
   counts,
   groups,
   onNavigate,
   activeTo,
+  rail: railProp,
 }: SidebarNavProps): ReactElement {
+  const desktop = railProp !== undefined;
+  const rail = railProp ?? false;
+  const menus = useRailMenus();
+  // A click shows the menu; from the keyboard (detail 0) the focus follows into it.
+  const openRailMenu = (event: ReactMouseEvent, id: string): void =>
+    menus.show(id, event.detail === 0 ? 'keyboard' : 'pointer');
   // i18n seam (#612): nav-item counts follow the active locale instead of
   // being pinned to en-US. `'en'` maps to BCP 47 `'en-GB'` and `'pl'` to
   // `'pl-PL'`, so each language gets its own grouping separators.
@@ -150,6 +193,7 @@ export function SidebarNav({
 
   const [openIds, setOpenIds] = useStoredList(OPEN_SUBMENUS_KEY, []);
   const [pins, setPins] = useStoredList(PINS_KEY, DEFAULT_PINS);
+  const [closedGroups, setClosedGroups] = useStoredList(CLOSED_GROUPS_KEY, []);
   // The submenu holding the open page opens whenever that page changes, so the
   // current row is never hidden behind a closed parent. Held apart from the
   // stored list and merged at render: it is not the user's choice, so a later
@@ -161,8 +205,9 @@ export function SidebarNav({
     setSeenParentId(activeParentId);
     setAutoOpenId(activeParentId);
   }
-  const isOpen = (id: string): boolean => openIds.includes(id) || id === autoOpenId;
-  const openSubmenu = (id: string): void => setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  const isOpen = (id: string): boolean => !rail && (openIds.includes(id) || id === autoOpenId);
+  const openSubmenu = (id: string): void =>
+    setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
   const toggleSubmenu = (id: string): void => {
     if (!isOpen(id)) {
       openSubmenu(id);
@@ -248,7 +293,17 @@ export function SidebarNav({
     </li>
   );
 
-  const pinButton = (item: LiveNavItem): ReactElement => {
+  // The top block never folds and is always first: a pin to it would only repeat
+  // it. The pages inside its submenus still can be pinned.
+  const fixed = new Set(
+    groups.flatMap((group) =>
+      group.kind === 'live' && group.headless
+        ? group.items.map((entry) => (isNavParent(entry) ? `menu:${entry.id}` : entry.to))
+        : []
+    )
+  );
+  const pinButton = (item: Pinnable): ReactElement | null => {
+    if (fixed.has(item.to)) return null;
     const pinned = pins.includes(item.to);
     const label = interpolate(pinned ? shellCopy.unpin : shellCopy.pin, {
       label: item.title ?? item.label,
@@ -267,43 +322,109 @@ export function SidebarNav({
     );
   };
 
+  // The same page as a row of the strip's menu, with the same star.
+  const pinOf = (item: Pinnable): RailPin | undefined => {
+    if (fixed.has(item.to)) return undefined;
+    const on = pins.includes(item.to);
+    return {
+      on,
+      label: interpolate(on ? shellCopy.unpin : shellCopy.pin, { label: item.title ?? item.label }),
+      toggle: () => togglePin(item.to),
+    };
+  };
+  const menuRow = (
+    item: LiveNavItem,
+    label = item.label,
+    star: Pinnable = item,
+    sub = false
+  ): ReactElement =>
+    item.locked !== undefined ? (
+      <DropdownMenuItem key={item.to} disabled className="rail-menu__row">
+        {label}
+      </DropdownMenuItem>
+    ) : (
+      <RailMenuLink
+        key={item.to}
+        to={item.to}
+        state={linkState(item.to)}
+        current={item.to === current}
+        label={label}
+        pin={pinOf(star)}
+        sub={sub}
+      >
+        {countBadge(item.countKey)}
+      </RailMenuLink>
+    );
+
+  // A whole submenu in the strip's menu: under its own icon, and again under the
+  // pins, where its pages are set in.
+  const parentRows = (parent: LiveNavParent, sub = false): ReactElement => {
+    const home = parent.children.find((child) => child.index && child.locked === undefined);
+    return (
+      <Fragment key={`menu:${parent.id}`}>
+        {home ? (
+          menuRow(home, parent.label, parentPin(parent))
+        ) : (
+          <RailMenuHead label={parent.label} pin={pinOf(parentPin(parent))} />
+        )}
+        {parent.children
+          .filter((child) => child !== home)
+          .map((kid) => menuRow(kid, kid.label, kid, sub))}
+      </Fragment>
+    );
+  };
+
   const renderLeaf = (
     item: LiveNavItem,
-    { inSubmenu = false, pinned = false }: { inSubmenu?: boolean; pinned?: boolean } = {}
+    {
+      inSubmenu = false,
+      pinned = false,
+      copy = false,
+    }: { inSubmenu?: boolean; pinned?: boolean; copy?: boolean } = {}
   ): ReactElement => {
     if (item.locked !== undefined) return renderDisabledItem(item.label, item.locked, true);
     const label = pinned ? (item.title ?? item.label) : item.label;
     const icon = pinned ? 'star' : inSubmenu ? undefined : item.icon;
     // A pinned shortcut is a copy: only the row in its own place is current.
-    const isCurrent = !pinned && item.to === current;
+    const isCurrent = !pinned && !copy && item.to === current;
     return (
-      <li key={pinned ? `pin:${item.to}` : item.to} className="shell-nav__item">
-        <Link
-          to={item.to}
-          state={linkState(item.to)}
-          onClick={onNavigate}
-          aria-current={isCurrent ? 'page' : undefined}
-          className={linkClass(isCurrent, inSubmenu ? 'shell-nav__link--sub' : undefined)}
-        >
-          {icon ? <NavIcon name={icon} /> : null}
-          <span className="shell-nav__link-label" title={label}>
-            {label}
-          </span>
-          {countBadge(item.countKey)}
-        </Link>
+      <RailItem
+        key={pinned ? `pin:${item.to}` : item.to}
+        id={item.to}
+        on={rail && !inSubmenu && !pinned}
+        className="shell-nav__item"
+        single
+        menu={rail && !inSubmenu && !pinned ? menuRow(item) : null}
+      >
+        <RailTrigger>
+          <Link
+            to={item.to}
+            state={linkState(item.to)}
+            onClick={onNavigate}
+            aria-current={isCurrent ? 'page' : undefined}
+            className={linkClass(isCurrent, inSubmenu ? 'shell-nav__link--sub' : undefined)}
+          >
+            {icon ? <NavIcon name={icon} /> : null}
+            <span className="shell-nav__link-label" title={label}>
+              {label}
+            </span>
+            {countBadge(item.countKey)}
+          </Link>
+        </RailTrigger>
         {pinButton(item)}
-      </li>
+      </RailItem>
     );
   };
 
   // A submenu with its own page (an `index` child) is a split row: the name
   // opens that page and the submenu, the chevron only opens or closes it.
-  const renderParent = (parent: LiveNavParent): ReactElement => {
-    const open = isOpen(parent.id);
+  const renderParent = (parent: LiveNavParent, copy = false): ReactElement => {
+    const rowId = copy ? `pin:${parent.id}` : parent.id;
+    const open = isOpen(rowId);
     const home = parent.children.find((child) => child.index && child.locked === undefined);
     const kids = parent.children.filter((child) => child !== home);
-    const holdsCurrent = parent.children.some((child) => child.to === current);
-    const bodyId = `${idPrefix}-sub-${parent.id}`;
+    const holdsCurrent = !copy && parent.children.some((child) => child.to === current);
+    const bodyId = `${idPrefix}-sub-${rowId}`;
     // The parent's own page keeps its attention count in sight; the children's
     // join it only while they are hidden. Totals never roll up.
     const attention = attentionOf([...(home ? [home] : []), ...(open ? [] : kids)]);
@@ -311,32 +432,45 @@ export function SidebarNav({
       alertPill(attention) ??
       (home?.countKey && !isAttentionCount(home.countKey) ? totalBadge(counts[home.countKey]) : null);
     const holdsClass = holdsCurrent && !open ? 'shell-nav__link--holds' : undefined;
-    const icon = parent.icon ? <NavIcon name={parent.icon} /> : null;
+    const icon = copy ? (
+      <NavIcon name="star" />
+    ) : parent.icon ? (
+      <NavIcon name={parent.icon} />
+    ) : null;
     const chevron = (
       <span className="shell-nav__chevron" data-open={open ? '' : undefined} aria-hidden="true">
         <ChevronRightIcon size={12} />
       </span>
     );
     return (
-      <li key={parent.id} className="shell-nav__item shell-nav__parent">
+      <RailItem
+        key={rowId}
+        id={rowId}
+        on={rail && !copy}
+        className="shell-nav__item shell-nav__parent"
+        menu={rail && !copy ? parentRows(parent) : null}
+      >
         {home ? (
           <div className="shell-nav__split">
-            <Link
-              to={home.to}
-              state={linkState(home.to)}
-              aria-current={home.to === current ? 'page' : undefined}
-              onClick={() => {
-                openSubmenu(parent.id);
-                onNavigate?.();
-              }}
-              className={linkClass(home.to === current, holdsClass)}
-            >
-              {icon}
-              <span className="shell-nav__link-label" title={parent.label}>
-                {parent.label}
-              </span>
-              {badge}
-            </Link>
+            <RailTrigger>
+              <Link
+                to={home.to}
+                state={linkState(home.to)}
+                aria-current={!copy && home.to === current ? 'page' : undefined}
+                onClick={() => {
+                  if (rail) menus.hide();
+                  else openSubmenu(rowId);
+                  onNavigate?.();
+                }}
+                className={linkClass(!copy && home.to === current, holdsClass)}
+              >
+                {icon}
+                <span className="shell-nav__link-label" title={parent.label}>
+                  {parent.label}
+                </span>
+                {badge}
+              </Link>
+            </RailTrigger>
             <button
               type="button"
               className="shell-nav__toggle"
@@ -345,48 +479,169 @@ export function SidebarNav({
               aria-label={interpolate(open ? shellCopy.collapseNav : shellCopy.expandNav, {
                 label: parent.label,
               })}
-              onClick={() => toggleSubmenu(parent.id)}
+              onClick={() => toggleSubmenu(rowId)}
             >
               {chevron}
             </button>
+            {desktop ? pinButton(parentPin(parent)) : null}
           </div>
         ) : (
-          <button
-            type="button"
-            className={['shell-nav__link', 'shell-nav__subhead', holdsClass].filter(Boolean).join(' ')}
-            aria-expanded={open}
-            aria-controls={bodyId}
-            onClick={() => toggleSubmenu(parent.id)}
-          >
-            {icon}
-            <span className="shell-nav__link-label">{parent.label}</span>
-            {badge}
-            {chevron}
-          </button>
+          <div className="shell-nav__split">
+            <RailTrigger>
+              <button
+                type="button"
+                className={['shell-nav__link', 'shell-nav__subhead', holdsClass]
+                  .filter(Boolean)
+                  .join(' ')}
+                // On the strip these describe the menu, and the trigger sets
+                // them. Passing `undefined` would still replace its values.
+                {...(rail ? {} : { 'aria-expanded': open, 'aria-controls': bodyId })}
+                onClick={(e) => (rail ? openRailMenu(e, parent.id) : toggleSubmenu(rowId))}
+              >
+                {icon}
+                <span className="shell-nav__link-label">{parent.label}</span>
+                {badge}
+                {chevron}
+              </button>
+            </RailTrigger>
+            {desktop ? pinButton(parentPin(parent)) : null}
+          </div>
         )}
         <div className="shell-nav__sub" id={bodyId} data-open={open ? '' : undefined} inert={!open}>
           <ul className="shell-nav__list shell-nav__sublist">
-            {kids.map((kid) => renderLeaf(kid, { inSubmenu: true }))}
+            {kids.map((kid) => renderLeaf(kid, { inSubmenu: true, copy }))}
           </ul>
         </div>
-      </li>
+      </RailItem>
     );
   };
 
   // Pinned shortcuts, in the order they were pinned. Built from what this
   // session can open, so a pin the session may not see is simply not shown.
   const pinnable = new Map(usable.map(({ item }) => [item.to, item] as const));
-  const pinnedRows = pins.flatMap((to) => pinnable.get(to) ?? []);
+  const parents = groups.flatMap((group) =>
+    group.kind === 'live' ? group.items.filter(isNavParent) : []
+  );
+  const pinnedRows = pins
+    .filter((to) => !fixed.has(to))
+    .flatMap((to): (LiveNavItem | LiveNavParent)[] => {
+      const entry = pinnable.get(to) ?? parents.find((parent) => parentPin(parent).to === to);
+      return entry ? [entry] : [];
+    });
+  // The strip has no headings, so it always shows every icon.
+  const groupOpen = (key: string): boolean => !desktop || rail || !closedGroups.includes(key);
+  const foldable = (key: string, body: ReactElement): ReactElement =>
+    desktop ? (
+      <div
+        className="shell-nav__sub shell-nav__groupbody"
+        id={`${idPrefix}-group-${key}`}
+        data-open={groupOpen(key) ? '' : undefined}
+        inert={!groupOpen(key)}
+      >
+        {body}
+      </div>
+    ) : (
+      body
+    );
+  const groupHead = (
+    key: string,
+    label: string,
+    entries: readonly (LiveNavItem | LiveNavParent)[],
+    labelId?: string
+  ): ReactElement => {
+    if (!desktop)
+      return (
+        <p className="shell-nav__label" id={labelId}>
+          <span className="shell-nav__label-text">{label}</span>
+        </p>
+      );
+    const open = groupOpen(key);
+    const items = entries
+      .flatMap((entry) => (isNavParent(entry) ? entry.children : [entry]))
+      .filter((item) => item.locked === undefined);
+    return (
+      <p className="shell-nav__label" id={labelId}>
+        <button
+          type="button"
+          className="shell-nav__grouphead"
+          aria-expanded={open}
+          aria-controls={`${idPrefix}-group-${key}`}
+          inert={rail}
+          data-holds={
+            !open && key !== 'pins' && items.some((item) => item.to === current) ? '' : undefined
+          }
+          onClick={() =>
+            setClosedGroups((list) =>
+              list.includes(key) ? list.filter((x) => x !== key) : [...list, key]
+            )
+          }
+        >
+          <span className="shell-nav__label-text">{label}</span>
+          {open ? null : alertPill(attentionOf(items))}
+          <span className="shell-nav__chevron" data-open={open ? '' : undefined} aria-hidden="true">
+            <ChevronRightIcon size={12} />
+          </span>
+        </button>
+      </p>
+    );
+  };
   const pinsLabelId = `${idPrefix}-pins`;
   const pinsSection = (
-    <section key="pins" className="shell-nav__group shell-nav__group--pins" aria-labelledby={pinsLabelId}>
-      <p className="shell-nav__label" id={pinsLabelId}>
-        <span className="shell-nav__label-text">{shellCopy.pinned}</span>
-      </p>
-      {pinnedRows.length > 0 ? (
-        <ul className="shell-nav__list">{pinnedRows.map((item) => renderLeaf(item, { pinned: true }))}</ul>
+    <section
+      key="pins"
+      className="shell-nav__group shell-nav__group--pins"
+      aria-labelledby={pinsLabelId}
+    >
+      {groupHead('pins', shellCopy.pinned, pinnedRows, pinsLabelId)}
+      {rail ? (
+        pinnedRows.length === 0 ? null : (
+          <ul className="shell-nav__list">
+            <RailItem
+              id="pins"
+              on={rail}
+              className="shell-nav__item"
+              menu={
+                <>
+                  <DropdownMenuLabel className="rail-menu__head">
+                    {shellCopy.pinned}
+                  </DropdownMenuLabel>
+                  {pinnedRows.map((item) =>
+                    isNavParent(item)
+                      ? parentRows(item, true)
+                      : menuRow(item, item.title ?? item.label)
+                  )}
+                </>
+              }
+            >
+              <RailTrigger>
+                <button
+                  type="button"
+                  className="shell-nav__link shell-nav__subhead"
+                  aria-label={shellCopy.pinned}
+                  onClick={(e) => openRailMenu(e, 'pins')}
+                >
+                  <NavIcon name="star" filled />
+                  <span className="shell-nav__link-label" aria-hidden="true">
+                    {shellCopy.pinned}
+                  </span>
+                </button>
+              </RailTrigger>
+            </RailItem>
+          </ul>
+        )
       ) : (
-        <p className="shell-nav__hint">{shellCopy.pinHint}</p>
+        foldable(
+          'pins',
+          pinnedRows.length > 0 ? (
+            <ul className="shell-nav__list">
+              {pinnedRows.map((item) =>
+                isNavParent(item) ? renderParent(item, true) : renderLeaf(item, { pinned: true })
+              )}
+            </ul>
+          ) : (
+            <p className="shell-nav__hint">{shellCopy.pinHint}</p>
+          )
+        )
       )}
     </section>
   );
@@ -424,18 +679,19 @@ export function SidebarNav({
                   : 'shell-nav__group'
               }
             >
-              {group.kind === 'live' && group.headless ? null : (
-                <p className="shell-nav__label">
-                  <span className="shell-nav__label-text">{group.label}</span>
-                </p>
+              {group.kind === 'live' && group.headless
+                ? null
+                : groupHead(groupKey(group), group.label, group.kind === 'live' ? group.items : [])}
+              {foldable(
+                groupKey(group),
+                <ul className="shell-nav__list">
+                  {group.kind === 'live'
+                    ? group.items.map((entry) =>
+                        isNavParent(entry) ? renderParent(entry) : renderLeaf(entry)
+                      )
+                    : group.items.map((item) => renderDisabledItem(item.label, item.reason, false))}
+                </ul>
               )}
-              <ul className="shell-nav__list">
-                {group.kind === 'live'
-                  ? group.items.map((entry) =>
-                      isNavParent(entry) ? renderParent(entry) : renderLeaf(entry)
-                    )
-                  : group.items.map((item) => renderDisabledItem(item.label, item.reason, false))}
-              </ul>
             </section>
             {index === pinsAfter ? pinsSection : null}
           </Fragment>
@@ -501,6 +757,10 @@ interface WorkspaceFooterProps {
   username?: string;
   location: 'sidebar_footer' | 'mobile_drawer_footer';
   demoMode: boolean;
+  /** The sidebar is folded: one icon stands for the whole block. */
+  rail?: boolean;
+  /** Desktop only: the button that folds the sidebar, placed level with the organisation's name. */
+  foldButton?: ReactElement;
 }
 
 function WorkspaceFooter({
@@ -508,35 +768,91 @@ function WorkspaceFooter({
   username,
   location,
   demoMode,
+  rail = false,
+  foldButton,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
   const salesSpaceName = useSalesSpaceName();
-  return (
-    <div className="shell-workspace">
-      <div className="shell-workspace__header">
-        <strong className="shell-workspace__name">{salesSpaceName ?? copy.shell.organization}</strong>
-      </div>
-      {demoMode ? (
-        <a
-          className="shell-workspace__github-link"
-          href="https://github.com/openlinker-project/openlinker"
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => captureDemoEvent('demo_opensource_link_clicked', { location })}
-        >
-          {copy.shell.viewOnGithub} <span aria-hidden="true">↗</span>
-        </a>
-      ) : null}
-      {username ? (
-        <div className="shell-workspace__user">
-          <span className="shell-workspace__username">{username}</span>
-          {onLogout ? (
-            <Button tone="ghost" onClick={onLogout} className="shell-workspace__logout">
-              {copy.userMenu.signOut}
-            </Button>
-          ) : null}
+  const menus = useRailMenus();
+  const organization = salesSpaceName ?? copy.shell.organization;
+  const githubLink = (className: string): ReactElement => (
+    <a
+      className={className}
+      href="https://github.com/openlinker-project/openlinker"
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => captureDemoEvent('demo_opensource_link_clicked', { location })}
+    >
+      {copy.shell.viewOnGithub} <span aria-hidden="true">↗</span>
+    </a>
+  );
+  // The fold button comes first in both returns, so folding keeps its element and its focus.
+  if (!rail || !username) {
+    return (
+      <div className="shell-workspace">
+        {foldButton}
+        <div className="shell-workspace__header">
+          <strong className="shell-workspace__name">{organization}</strong>
         </div>
-      ) : null}
+        {demoMode ? githubLink('shell-workspace__github-link') : null}
+        {username ? (
+          <div className="shell-workspace__user">
+            <span className="shell-workspace__username">{username}</span>
+            {onLogout ? (
+              <Button tone="ghost" onClick={onLogout} className="shell-workspace__logout">
+                {copy.userMenu.signOut}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className={demoMode ? 'shell-workspace shell-workspace--demo' : 'shell-workspace'}>
+      {foldButton}
+      <div className="shell-nav shell-workspace__rail">
+        <RailItem
+          as="div"
+          id="account"
+          on={rail}
+          className="shell-nav__item"
+          menu={
+            <>
+              {/* No avatar: the top bar already shows it. */}
+              <DropdownMenuLabel className="shell-user-chip__view-head">
+                <span className="shell-user-chip__identity">
+                  <span className="shell-user-chip__menu-name">{organization}</span>
+                  <span className="shell-user-chip__menu-email">{username}</span>
+                </span>
+              </DropdownMenuLabel>
+              {demoMode || onLogout ? <DropdownMenuSeparator /> : null}
+              {demoMode ? (
+                <DropdownMenuItem asChild>{githubLink('rail-menu__row')}</DropdownMenuItem>
+              ) : null}
+              {onLogout ? (
+                <DropdownMenuItem className="shell-user-chip__signout" onSelect={onLogout}>
+                  <SignOutIcon />
+                  {copy.userMenu.signOut}
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          }
+        >
+          <RailTrigger>
+            <button
+              type="button"
+              className="shell-nav__link shell-nav__subhead"
+              aria-label={`${organization}, ${username}`}
+              onClick={(event) =>
+                menus.show('account', event.detail === 0 ? 'keyboard' : 'pointer')
+              }
+            >
+              <NavIcon name="company" />
+            </button>
+          </RailTrigger>
+        </RailItem>
+      </div>
     </div>
   );
 }
@@ -980,6 +1296,8 @@ export function ShellTopbar({
 
 export function AppShell({ children }: PropsWithChildren): ReactElement {
   const { isReady, session, clearSession } = useSession();
+  const [collapsed, setCollapsed] = useStoredFlag(COLLAPSED_KEY);
+  const toggleSidebar = (): void => animateSidebarFold(() => setCollapsed(!collapsed));
   const copy = useMessages('app');
   const { showToast } = useToast();
   const systemConfigQuery = useSystemConfigQuery();
@@ -1088,19 +1406,37 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
     <CommandPaletteProvider>
       {settled ? <DashboardGlow /> : null}
       <div
+        data-sidebar={collapsed ? 'strip' : 'wide'}
         className={
           settled ? `shell shell--app${fromBench ? ' shell--handover' : ''}` : 'shell shell--pending'
         }
       >
-        <div className="shell-sidebar">
-          <SidebarBrand />
-          <SidebarNav ariaLabel={copy.shell.navPrimary} counts={counts} groups={groups} />
-          <WorkspaceFooter
-            username={username}
-            onLogout={username ? handleLogout : undefined}
-            location="sidebar_footer"
-            demoMode={demoMode}
-          />
+        <div className="shell-sidebar" id="shell-sidebar">
+          <RailMenusProvider active={collapsed}>
+            <SidebarBrand />
+            <SidebarNav
+              ariaLabel={copy.shell.navPrimary}
+              counts={counts}
+              groups={groups}
+              rail={collapsed}
+            />
+            <WorkspaceFooter
+              username={username}
+              onLogout={username ? handleLogout : undefined}
+              location="sidebar_footer"
+              demoMode={demoMode}
+              rail={collapsed}
+              foldButton={
+                <SidebarFoldButton
+                  collapsed={collapsed}
+                  name={copy.shell.sideMenu}
+                  hint={collapsed ? copy.shell.unfoldMenu : copy.shell.foldMenu}
+                  controls="shell-sidebar"
+                  onToggle={toggleSidebar}
+                />
+              }
+            />
+          </RailMenusProvider>
         </div>
 
         <dialog

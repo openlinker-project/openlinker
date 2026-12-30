@@ -186,6 +186,7 @@
     "closeMenu": "Close menu",
     "collapseNav": "Collapse: {label}",
     "expandNav": "Expand: {label}",
+    "foldMenu": "Collapse menu",
     "loggedOut": "You have been logged out.",
     "mobileNavigation": "Primary navigation (mobile)",
     "navAttention": "{count} to check",
@@ -196,6 +197,8 @@
     "pin": "Pin: {label}",
     "pinHint": "Hover an entry and click the star to keep it here.",
     "pinned": "Pinned",
+    "sideMenu": "Side menu",
+    "unfoldMenu": "Expand menu",
     "unpin": "Unpin: {label}",
     "viewOnGithub": "View on GitHub"
   },
