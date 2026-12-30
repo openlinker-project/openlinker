@@ -1,0 +1,103 @@
+/**
+ * Firms API types
+ *
+ * `GET /firms/overview` and the writes behind the connections page (#4667).
+ *
+ * @module features/firms/api
+ */
+import type { PlatformPlace } from '../../../shared/plugins';
+
+/** The setup steps are the places on the way of an order. */
+export type SetupStep = PlatformPlace;
+
+/** One connection to make. Never holds login data: the server refuses unknown fields. */
+export interface SetupPlanItem {
+  id: string;
+  platformType: string;
+  roles: SetupStep[];
+  connectionId?: string;
+}
+
+export interface SetupPlan {
+  /** The guide of a firm made on this page has not been finished yet. */
+  guide: boolean;
+  /** The open step of the guide. */
+  step?: SetupStep;
+  items: SetupPlanItem[];
+  /** Labels come from the marketplace's own service. */
+  marketplaceLabels: boolean;
+}
+
+export interface Firm {
+  id: string;
+  /** `null`: the firm that got the connections made before firms existed. */
+  name: string | null;
+  /** `#rrggbb`. */
+  color: string;
+  isDefault: boolean;
+  skippedSteps: SetupStep[];
+  setupPlan: SetupPlan | null;
+}
+
+export type ServedBy =
+  | 'choice'
+  | 'only-option'
+  | 'rules'
+  | 'shop'
+  | 'marketplace'
+  | 'nobody'
+  | 'not-chosen'
+  | 'unknown';
+
+export interface Serving {
+  connectionId: string | null;
+  by: ServedBy;
+}
+
+export type ServiceChoice = 'shop' | 'locker' | 'courier' | 'invoice' | 'receipt';
+
+export type AccountWay = Record<ServiceChoice, Serving> & {
+  rules: { shipping: boolean; documents: boolean };
+};
+
+export type TroubleKind = 'login' | 'key' | 'no-firm';
+export type TroubleEffect =
+  | 'orders-not-fetched'
+  | 'offers-not-updated'
+  | 'labels-not-printed'
+  | 'documents-not-issued';
+
+export interface OverviewConnection {
+  id: string;
+  name: string;
+  platformType: string;
+  status: string;
+  statusChangedAt: string | null;
+  enabledCapabilities: string[];
+  firmId: string | null;
+  sharedWithFirmIds: string[];
+  /** `null`: could not be read. */
+  ordersToday: number | null;
+  lastOrderAt: string | null;
+  issues: 'manual' | 'auto-on-paid' | 'auto-on-shipped' | 'batched' | null;
+  /** `null`: not a sales account. */
+  way: AccountWay | null;
+  trouble: { kind: TroubleKind; effects: TroubleEffect[]; firmIds: string[] } | null;
+}
+
+export interface FirmsOverview {
+  firms: Firm[];
+  connections: OverviewConnection[];
+  /** OpenLinker's own order handling. It belongs to no firm. */
+  oms: { id: string; name: string } | null;
+}
+
+export interface FirmPatch {
+  color?: string;
+  name?: string;
+  skippedSteps?: SetupStep[];
+  setupPlan?: SetupPlan | null;
+}
+
+/** A connection id, `none`, or `self` for the labels of the account's own platform. */
+export type ServiceChoices = Partial<Record<ServiceChoice, string>>;

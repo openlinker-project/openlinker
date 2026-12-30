@@ -142,6 +142,7 @@ function toRouteQuery(order: OrderRecord | undefined): BenchRouteQuery | null {
   return {
     sourceConnectionId: order.sourceConnectionId,
     sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
+    deliveryKind: order.deliveryKind ?? null,
     methodLabel: order.sourceDeliveryMethodName ?? null,
   };
 }

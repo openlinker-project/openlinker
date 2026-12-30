@@ -27,6 +27,7 @@ import { AutomationExceptionFilter } from './automation-exception.filter';
 import { AvailabilityUnknownFilter } from './availability-unknown.filter';
 import { CapabilityNotSupportedFilter } from './capability-not-supported.filter';
 import { ConnectionExceptionFilter } from './connection-exception.filter';
+import { FirmsExceptionFilter } from './firms-exception.filter';
 import { InventoryCorrectionExceptionFilter } from './inventory-correction-exception.filter';
 import { InventoryLocationExceptionFilter } from './inventory-location-exception.filter';
 import { PromotionExceptionFilter } from './promotion-exception.filter';
@@ -54,5 +55,6 @@ export function buildGlobalExceptionFilters(): ExceptionFilter[] {
     new AutomationExceptionFilter(),
     new PromotionExceptionFilter(),
     new ReleaseCenterExceptionFilter(),
+    new FirmsExceptionFilter(),
   ];
 }

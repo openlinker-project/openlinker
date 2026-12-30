@@ -20,6 +20,7 @@
  *
  * @module plugins/subiekt-gt
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getSubiektGtMessages, subiektGtMessages } from './messages';
@@ -63,6 +64,33 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
       to: '/connections/new/subiekt-gt',
       get badge(): string {
         return getSubiektGtMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: subiektSetupRoute,
+        code: 'GT',
+        place: 'products',
+        counts: 'accounts',
+        order: 5,
+        loginFields: [
+          {
+            key: 'bridgeToken',
+            get label(): string {
+              return getMessages('connections').subiektSetupForm.fields.bridgeToken.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get products(): string {
+            return getSubiektGtMessages().plugin.tile.products;
+          },
+          get docs(): string {
+            return getSubiektGtMessages().plugin.tile.docs;
+          },
+          get orders(): string {
+            return getSubiektGtMessages().plugin.tile.orders;
+          },
+        },
       },
     },
     capabilityDescriptors: SUBIEKT_CAPABILITY_DESCRIPTORS,

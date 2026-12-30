@@ -211,6 +211,8 @@ export class ShopifyController {
       connectionId: dto.connectionId,
       ...(dto.enabledCapabilities ? { enabledCapabilities: dto.enabledCapabilities } : {}),
       ...(orderSyncStart ? { orderSyncStart } : {}),
+      firmId: dto.firmId,
+      setupItemId: dto.setupItemId,
       // A reauth rotates credentials only, so the config seed is used to reach
       // the store and is not written over the connection's config (#3911).
       initialConfig: storeDomain ? { ...seed, storeDomain } : overrides,

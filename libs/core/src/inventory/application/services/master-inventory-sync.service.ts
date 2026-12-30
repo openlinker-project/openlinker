@@ -128,10 +128,27 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       }
       productExternalId = resolved;
     }
+    const internalProductId = await this.resolveInternalProductId(connectionId, productExternalId);
+    const existing = await this.productsService.getExistingProductIds([internalProductId]);
+    if (!existing.has(internalProductId)) {
+      this.logger.log(
+        `master_inventory_product_not_synced connection=${connectionId} externalId=${productExternalId} internalProductId=${internalProductId}`
+      );
+      return {
+        internalProductId,
+        itemsWritten: 0,
+        availableQuantity: 0,
+        reservedQuantity: 0,
+        masterDeleted: false,
+        pruneSkipped: false,
+        skipped: 'product-not-synced',
+      };
+    }
     const overrideLocationId = await this.resolveStockLocationOverride(connectionId);
     return this.syncOneFromMaster(
       connectionId,
       productExternalId,
+      internalProductId,
       inventoryAdapter,
       overrideLocationId,
       options.syncRunId ?? null
@@ -164,10 +181,12 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
    * it declared nothing. Neither can change the outcome of a single product,
    * only the number of requests spent on it.
    *
-   * The rung takes INTERNAL product ids, so the mappings are resolved before
-   * the warm-up rather than inside it. That resolution is exactly what the
-   * per-product body would have done anyway (`getOrCreateInternalId` is
-   * idempotent), so nothing is spent twice.
+   * The rung takes INTERNAL product ids, so the page's mappings are resolved
+   * first. One query then tells which of those products have a catalogue row,
+   * and only they are read from the master: `inventory_items.productId`
+   * references that row, so stock read for a product without one cannot be
+   * stored. The rest are reported in `skippedExternalIds`. If that query fails,
+   * the whole page fails and the job retries it.
    */
   async syncFromMasterByExternalIds(
     connectionId: string,
@@ -181,22 +200,42 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
       );
     const overrideLocationId = await this.resolveStockLocationOverride(connectionId);
 
-    let prefetched = false;
-    if (isBulkInventoryReader(inventoryAdapter) && externalIds.length > 0) {
+    const results: MasterInventorySyncResult[] = [];
+    const failures: MasterInventoryBatchSyncFailure[] = [];
+
+    const mapped: { externalId: string; internalProductId: string }[] = [];
+    for (const externalId of externalIds) {
       try {
-        const internalProductIds = await this.resolveInternalProductIds(connectionId, externalIds);
-        await inventoryAdapter.prefetchInventory(internalProductIds);
+        mapped.push({
+          externalId,
+          internalProductId: await this.resolveInternalProductId(connectionId, externalId),
+        });
+      } catch (error) {
+        failures.push(this.toBatchFailure(externalId, error));
+      }
+    }
+
+    const existing = await this.productsService.getExistingProductIds(
+      mapped.map((one) => one.internalProductId)
+    );
+    const syncable = mapped.filter((one) => existing.has(one.internalProductId));
+    const skippedExternalIds = mapped
+      .filter((one) => !existing.has(one.internalProductId))
+      .map((one) => one.externalId);
+
+    let prefetched = false;
+    if (isBulkInventoryReader(inventoryAdapter) && syncable.length > 0) {
+      try {
+        await inventoryAdapter.prefetchInventory(syncable.map((one) => one.internalProductId));
         prefetched = true;
       } catch (error) {
         this.logger.warn(
-          `master_inventory_bulk_prefetch_failed connection=${connectionId} products=${String(externalIds.length)} - falling back to per-product reads: ${(error as Error).message}`
+          `master_inventory_bulk_prefetch_failed connection=${connectionId} products=${String(syncable.length)} - falling back to per-product reads: ${(error as Error).message}`
         );
       }
     }
 
-    const results: MasterInventorySyncResult[] = [];
-    const failures: MasterInventoryBatchSyncFailure[] = [];
-    for (const externalId of externalIds) {
+    for (const { externalId, internalProductId } of syncable) {
       // Per product, so one failure costs one product rather than the page. The
       // caller re-enqueues what failed as an ordinary per-product job.
       try {
@@ -204,59 +243,40 @@ export class MasterInventorySyncService implements IMasterInventorySyncService {
           await this.syncOneFromMaster(
             connectionId,
             externalId,
+            internalProductId,
             inventoryAdapter,
             overrideLocationId,
             options.syncRunId ?? null
           )
         );
       } catch (error) {
-        failures.push({
-          externalId,
-          message: error instanceof Error ? error.message : String(error),
-        });
+        failures.push(this.toBatchFailure(externalId, error));
       }
     }
 
-    return { results, failures, prefetched };
+    return { results, failures, skippedExternalIds, prefetched };
   }
 
-  /**
-   * Internal product ids for a page, in the order the page named them.
-   *
-   * An id that cannot be resolved is dropped rather than throwing: the warm-up
-   * is best-effort by contract, and the per-product body resolves the same
-   * mapping again and reports whatever it finds.
-   */
-  private async resolveInternalProductIds(
-    connectionId: string,
-    externalIds: readonly string[]
-  ): Promise<string[]> {
-    const internalProductIds: string[] = [];
-    for (const externalId of externalIds) {
-      internalProductIds.push(
-        await this.identifierMapping.getOrCreateInternalId(
-          CORE_ENTITY_TYPE.Product,
-          externalId,
-          connectionId
-        )
-      );
-    }
-    return internalProductIds;
+  private toBatchFailure(externalId: string, error: unknown): MasterInventoryBatchSyncFailure {
+    return { externalId, message: error instanceof Error ? error.message : String(error) };
+  }
+
+  private resolveInternalProductId(connectionId: string, externalId: string): Promise<string> {
+    return this.identifierMapping.getOrCreateInternalId(
+      CORE_ENTITY_TYPE.Product,
+      externalId,
+      connectionId
+    );
   }
 
   private async syncOneFromMaster(
     connectionId: string,
     externalId: string,
+    internalProductId: string,
     inventoryAdapter: InventoryMasterPort,
     overrideLocationId: string | null,
     syncRunId: string | null
   ): Promise<MasterInventorySyncResult> {
-    const internalProductId = await this.identifierMapping.getOrCreateInternalId(
-      CORE_ENTITY_TYPE.Product,
-      externalId,
-      connectionId
-    );
-
     // One Inventory per variant — per-combination rows for multi-variant
     // products, the synthetic variant for simple products (#823). The sync
     // writes one variant-keyed canonical row per entry. A master-side deletion

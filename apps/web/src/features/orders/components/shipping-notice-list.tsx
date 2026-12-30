@@ -40,12 +40,15 @@ export function ShippingNoticeList({
   entries,
   showErrorDetail,
   title,
+  awaitingLabel = false,
   retry,
 }: {
   entries: readonly ShippingNoticeRow[];
   /** The server sends `errorDetail` to admins only; this is the second lock, for a caller that knows better. */
   showErrorDetail: boolean;
   title?: string;
+  /** The box is closed and has no label: the channel is told once it has one (#4659). */
+  awaitingLabel?: boolean;
   /** Offer "Wyślij numer ponownie" on a refused source row (#4464). */
   retry?: { internalOrderId: string };
 }): ReactElement | null {
@@ -71,7 +74,9 @@ export function ShippingNoticeList({
             ? copy.leadAwaitingHandover
             : stored
               ? copy.leadAfter
-              : copy.leadBefore;
+              : awaitingLabel
+                ? copy.leadAwaitingLabel
+                : copy.leadBefore;
 
   const outcome = (row: ShippingNoticeRow): { tone: Tone; text: string } | null => {
     if (row.state === null) return null;

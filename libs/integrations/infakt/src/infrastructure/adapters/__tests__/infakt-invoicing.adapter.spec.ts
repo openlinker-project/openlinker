@@ -2339,6 +2339,31 @@ describe('InfaktInvoicingAdapter', () => {
       expect(body.invoice.bank_name).toBeUndefined();
     });
 
+    it('should follow the way the order was paid, not the connection default', async () => {
+      const bankAccount = { id: '1', accountNumber: '61 1140 2004', bankName: 'mBank' };
+      const sent = async (
+        defaultPaymentMethod: 'cash' | 'transfer',
+        paymentMethod: IssueInvoiceCommand['paymentMethod']
+      ): Promise<Record<string, unknown>> => {
+        http.calls.length = 0;
+        seedIssueFixtures();
+        await new InfaktInvoicingAdapter('conn-1', http, logger, {
+          defaultPaymentMethod,
+          bankAccount,
+        }).issueInvoice({ ...invoiceCmd, paymentMethod });
+        const call = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+        return (call?.body as { invoice: Record<string, unknown> }).invoice;
+      };
+
+      expect(await sent('cash', 'bank_transfer')).toMatchObject({
+        payment_method: 'transfer',
+        bank_account: '61 1140 2004',
+      });
+      const cod = await sent('transfer', 'cash_on_delivery');
+      expect(cod.payment_method).toBe('cash');
+      expect(cod.bank_account).toBeUndefined();
+    });
+
     it('should omit bank_account/bank_name for cash even when a bank account is configured', async () => {
       const configured = new InfaktInvoicingAdapter('conn-1', http, logger, {
         defaultPaymentMethod: 'cash',

@@ -18,6 +18,7 @@ import {
   ConnectionEntityLabel,
   readCatalogueMode,
   useConnectionsQuery,
+  useFirmTag,
   usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -34,6 +35,7 @@ import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.s
 import { deriveHealthLevel, healthLabel, rollupSyncStatus, type OrderHealthLevel } from '../lib/order-health';
 import { isHandledInOpenLinker } from '../lib/handled-in-openlinker';
 import { OrderPhaseOrWaitingBadge } from './order-phase-or-waiting-badge';
+import { OrderConnectionChip } from './order-connection-chip';
 import { OrderEditedBadge } from './order-edited-badge';
 
 interface OrderDetailHeaderProps {
@@ -98,6 +100,7 @@ export function OrderDetailHeader({
   const format = useFormat();
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
+  const firm = useFirmTag(order.sourceConnectionId);
   const handledCopy = useMessages('orders').handledInOpenLinker;
   // #4531 - a no-catalogue source has no stock to read; say where the stock comes from.
   const handledHere = healthLevel === 'unknown' && isHandledInOpenLinker(order);
@@ -165,7 +168,9 @@ export function OrderDetailHeader({
           }, { number: formatOrderNumber(rawNumber) })}
         </h1>
         <span className="order-header__channel">
-          {channelName ? (
+          {firm ? (
+            <OrderConnectionChip connectionId={order.sourceConnectionId} />
+          ) : channelName ? (
             <>
               <span className="order-header__avatar" aria-hidden="true">
                 {channelName.trim().charAt(0).toUpperCase()}

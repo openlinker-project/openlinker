@@ -113,6 +113,14 @@ export interface IOrderProvisioningResumeService {
   }): Promise<MultipackReleaseResult>;
 
   /**
+   * Re-drive the orders that wait for their account's shop or firm (ADR-093),
+   * for every account whose orders would no longer wait. Same budget, keyset
+   * paging and never-throws contract as {@link resumeMultipackHeldOrders}, per
+   * account.
+   */
+  resumeOrdersAwaitingShop(connectionId?: string): Promise<void>;
+
+  /**
    * Re-drive every `awaiting_mapping` order with a line referencing this offer
    * on its source connection (#4461: the offer was just matched to a product).
    * Same budget, keyset paging and never-throws contract as

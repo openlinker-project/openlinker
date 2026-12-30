@@ -42,6 +42,20 @@
  * SHIPMENT-grain path — and a work that can never be notified that way is
  * escalated by the sweep's stuck bound rather than silently degraded.
  *
+ * ## A label that is still to be bought (#4659)
+ *
+ * A holder with `autoDispatch.trigger = 'on-parcel-closed'` buys the label
+ * BECAUSE the box closed, so at that moment no shipment is linked. The
+ * work-grain relay would tell the channel "sent" with no tracking number and
+ * burn the slot, and would say it even when the label is then refused. Such a
+ * work answers `awaiting-label` instead and its slot stays open. The
+ * `fulfillment.work.autoDispatch` handler routes the work again right after the
+ * purchase, and the reconcile sweep covers a crash in between and a label an
+ * operator adds by hand.
+ *
+ * An order the marketplace ships itself (`omp_fulfilled`) never gets an
+ * OpenLinker label, so it is not withheld.
+ *
  * ## No new shipment-creation path
  *
  * Neither path creates a `Shipment` row; the shipment-grain path only ADVANCES
@@ -53,11 +67,25 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   FULFILLMENT_RELAY_GATE_SERVICE_TOKEN,
+  FULFILLMENT_WORK_QUERY_SERVICE_TOKEN,
   type IFulfillmentRelayGateService,
+  type IFulfillmentWorkQueryService,
 } from '@openlinker/core/fulfillment';
 import {
+  CONNECTION_PORT_TOKEN,
+  readAutoDispatchConfig,
+  type ConnectionPort,
+} from '@openlinker/core/identifier-mapping';
+import {
+  FULFILLMENT_PROCESSOR_KIND,
+  FULFILLMENT_ROUTING_SERVICE_TOKEN,
+  type IFulfillmentRoutingService,
+} from '@openlinker/core/mappings';
+import {
   FULFILLMENT_DISPATCH_RELAY_SERVICE_TOKEN,
+  ORDER_RECORD_SERVICE_TOKEN,
   type IFulfillmentDispatchRelayService,
+  type IOrderRecordService,
 } from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 
@@ -66,11 +94,18 @@ import { IShipmentDispatchNotificationService } from '../interfaces/shipment-dis
 import { IShipmentQueryService } from '../interfaces/shipment-query.service.interface';
 import type { WorkDispatchRouteOutcome } from '../types/fulfillment-work-dispatch-router.types';
 import type { Shipment } from '../../domain/entities/shipment.entity';
-import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
+import { SHIPMENT_STATUS, type ShipmentStatus } from '../../domain/types/shipment-status.types';
 import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
 } from '../../shipping.tokens';
+
+/** Statuses in which a shipment row stands for no label at all. */
+const LABELLESS_STATUSES: readonly ShipmentStatus[] = [
+  SHIPMENT_STATUS.Draft,
+  SHIPMENT_STATUS.Failed,
+  SHIPMENT_STATUS.Cancelled,
+];
 
 @Injectable()
 export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDispatchRouterService {
@@ -84,13 +119,22 @@ export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDis
     @Inject(SHIPMENT_QUERY_SERVICE_TOKEN)
     private readonly shipments: IShipmentQueryService,
     @Inject(SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN)
-    private readonly shipmentDispatchNotification: IShipmentDispatchNotificationService
+    private readonly shipmentDispatchNotification: IShipmentDispatchNotificationService,
+    @Inject(FULFILLMENT_WORK_QUERY_SERVICE_TOKEN)
+    private readonly works: IFulfillmentWorkQueryService,
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN)
+    private readonly orderRecords: IOrderRecordService,
+    @Inject(FULFILLMENT_ROUTING_SERVICE_TOKEN)
+    private readonly routing: IFulfillmentRoutingService
   ) {}
 
   async routeDispatch(workId: string): Promise<WorkDispatchRouteOutcome> {
-    let linked: Shipment | null = null;
+    let outbound: readonly Shipment[] = [];
     try {
-      linked = await this.findSingleLinkedGeneratedShipment(workId);
+      const byWork = await this.shipments.findByFulfillmentWorkIds([workId], 'outbound');
+      outbound = byWork.get(workId) ?? [];
     } catch (error) {
       // Best-effort: a failed lookup falls back to the work-grain relay rather
       // than notifying nobody. The relay's own claim makes a later
@@ -101,8 +145,24 @@ export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDis
       );
     }
 
+    const linked = this.findSingleGeneratedShipment(workId, outbound);
     if (linked !== null) {
       return this.relayViaShipment(workId, linked.id);
+    }
+
+    if (outbound.every((shipment) => LABELLESS_STATUSES.includes(shipment.status))) {
+      try {
+        if (await this.buysLabelAfterClose(workId)) {
+          return { status: 'awaiting-label' };
+        }
+      } catch (error) {
+        // Telling the channel cannot be undone and waiting can, so an unreadable
+        // answer leaves the slot open for the sweep.
+        return {
+          status: 'released',
+          reason: `could not decide whether a label is still to be bought: ${this.message(error)}`,
+        };
+      }
     }
 
     return this.relay.relayDispatch({ kind: 'dispatch', workId });
@@ -112,11 +172,11 @@ export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDis
    * The work's one linked OUTBOUND shipment still `generated`, or `null` when
    * there is none or more than one.
    */
-  private async findSingleLinkedGeneratedShipment(workId: string): Promise<Shipment | null> {
-    const byWork = await this.shipments.findByFulfillmentWorkIds([workId], 'outbound');
-    const generated = (byWork.get(workId) ?? []).filter(
-      (shipment) => shipment.status === SHIPMENT_STATUS.Generated
-    );
+  private findSingleGeneratedShipment(
+    workId: string,
+    outbound: readonly Shipment[]
+  ): Shipment | null {
+    const generated = outbound.filter((shipment) => shipment.status === SHIPMENT_STATUS.Generated);
     if (generated.length === 0) return null;
     if (generated.length > 1) {
       this.logger.warn(
@@ -126,6 +186,28 @@ export class FulfillmentWorkDispatchRouterService implements IFulfillmentWorkDis
       return null;
     }
     return generated[0];
+  }
+
+  /**
+   * Whether this work's holder buys the label once the box closed, and the order
+   * is one OpenLinker buys a label for (#4659).
+   */
+  private async buysLabelAfterClose(workId: string): Promise<boolean> {
+    const work = await this.works.findWorkById(workId);
+    if (work === null || work.assignedConnectionId === null) return false;
+
+    const holder = await this.connections.get(work.assignedConnectionId);
+    const autoDispatch = readAutoDispatchConfig(holder.config);
+    if (!autoDispatch.enabled || autoDispatch.trigger !== 'on-parcel-closed') return false;
+
+    const record = await this.orderRecords.getOrderRecord(work.orderId);
+    if (record === null) return false;
+    const resolution = await this.routing.resolve({
+      sourceConnectionId: record.sourceConnectionId,
+      sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+      deliveryKind: record.deliveryKind,
+    });
+    return resolution.processorKind !== FULFILLMENT_PROCESSOR_KIND.OmpFulfilled;
   }
 
   /**

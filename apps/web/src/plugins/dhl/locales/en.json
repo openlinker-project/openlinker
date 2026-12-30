@@ -164,6 +164,9 @@
     "setupCard": {
       "badge": "DHL24 WebAPI v2",
       "description": "Connect a DHL Parcel Polska courier account via the DHL24 WebAPI."
+    },
+    "tile": {
+      "labels": "Labels for the DHL courier and DHL points, in Poland only."
     }
   }
 }
