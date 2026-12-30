@@ -199,6 +199,7 @@ const returnDetailSchema = z.object({
   declineAvailability: declineAvailabilitySchema.nullish(),
   authorizeAvailability: declineAvailabilitySchema.nullish(),
   commissionClaimSupported: z.boolean().nullish(),
+  refundPaymentSupported: z.boolean().nullish(),
   // Keyed by return-line id (#3498 review) — several `InventoryMaster`
   // connections can resolve a different owner per LINE, so one shared answer
   // for the whole return could not represent that. `z.record` rather than
@@ -395,6 +396,7 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     // Absent or unreadable reads as "no claims", like the decline: no button
     // for a write the channel may not take.
     commissionClaimSupported: parsed.data.commissionClaimSupported === true,
+    refundPaymentSupported: parsed.data.refundPaymentSupported === true,
     // An unreadable or absent array degrades to EMPTY, and that is safe ONLY
     // here: the row flag is what claims "this return has a problem", and it
     // degrades to `null` (not reported) rather than to `false`. If the detail's

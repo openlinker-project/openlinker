@@ -173,9 +173,8 @@ export {
   readBuyerMessagesPanelName,
 } from './domain/ports/capabilities/buyer-messaging.capability';
 
-// The refund WRITE (#2371, ADR-056) — implemented by NOBODY today, deliberately.
-// UNDECLARED rather than advertised-without-dispatch: there is no adapter to
-// advertise. See the capability's docblock.
+// The refund WRITE (#2371, ADR-056). Undeclared in every manifest: an adapter has
+// it only on a connection whose operator turned it on. See the capability's docblock.
 export type { RefundExecutor } from './domain/ports/capabilities/refund-executor.capability';
 export { isRefundExecutor } from './domain/ports/capabilities/refund-executor.capability';
 export type {
@@ -741,6 +740,34 @@ export {
 } from './application/services/order-cancel-preflight.service';
 export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
+// Which orders a source refunded, and the payment behind a refund it accepted (#4695).
+export type { RefundFeedReader } from './domain/ports/capabilities/refund-feed-reader.capability';
+export { isRefundFeedReader } from './domain/ports/capabilities/refund-feed-reader.capability';
+export type {
+  RefundFeedInput,
+  RefundFeedOutput,
+  SourceRefundFeedItem,
+} from './domain/types/source-refund-feed.types';
+export type {
+  IOrderRefundFeedService,
+  RefundFeedPollResult,
+  RefundFeedSkipReason,
+} from './application/interfaces/order-refund-feed.service.interface';
+export type {
+  RefundPaymentReader,
+  RefundPaymentRetrier,
+} from './domain/ports/capabilities/refund-payment.capability';
+export {
+  isRefundPaymentReader,
+  isRefundPaymentRetrier,
+} from './domain/ports/capabilities/refund-payment.capability';
+export { SourceRefundPaymentStateValues } from './domain/types/refund-payment.types';
+export type {
+  SourceRefundPayment,
+  SourceRefundPaymentQuery,
+  SourceRefundPaymentState,
+} from './domain/types/refund-payment.types';
+export { RefundPaymentRetryRefusedError } from './domain/exceptions/refund-payment-retry-refused.error';
 export {
   isRefundObservationEnabled,
   REFUND_OBSERVATION_ENV_VAR,

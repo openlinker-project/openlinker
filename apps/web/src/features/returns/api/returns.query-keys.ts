@@ -24,6 +24,8 @@ export const returnsQueryKeys = {
   // #2646 — keyed by RETURN. A distinct namespace from `orderEvents`: the two
   // reads answer different questions and an orphan has no order key at all.
   returnEvents: (returnId: string) => ['returns', 'return-events', returnId] as const,
+  // #4695 - the payment behind a refund that the channel accepted.
+  refundPayment: (returnId: string) => ['returns', 'refund-payment', returnId] as const,
   // #4624 - the receive screen's parcel queue and one parcel's view, shared with the return page.
   receiveQueue: () => ['returns', 'receive-queue'] as const,
   receiveView: (returnId: string) => ['returns', 'receive-view', returnId] as const,

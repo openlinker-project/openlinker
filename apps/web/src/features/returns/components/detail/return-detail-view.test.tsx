@@ -178,7 +178,8 @@ describe('ReturnDetailView (#4624)', () => {
     });
     render({}, createMockApiClient({ returns: { confirmRefund } }));
     await userEvent.click(screen.getByRole('button', { name: /Allegro/ }));
-    expect(await screen.findByText(/nie jest poprawnym UUID/)).toBeInTheDocument();
+    // The toast and its screen reader announcement can both hold the text.
+    expect((await screen.findAllByText(/nie jest poprawnym UUID/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(copy.settle.done)).toBeNull();
   });
 

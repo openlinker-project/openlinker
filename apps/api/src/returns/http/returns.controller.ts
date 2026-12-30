@@ -491,6 +491,7 @@ export class ReturnsController {
     const declineAvailability = await this.returnsService.getDeclineAvailability(record);
     const authorizeAvailability = await this.returnsService.getAuthorizeAvailability(record);
     const commissionClaimSupported = await this.returnsService.isCommissionClaimSupported(record);
+    const refundPaymentSupported = await this.returnsService.isRefundPaymentReadable(record);
     // The custody reads the detail renders, fanned out together with the
     // per-line restock targets (#3498 review — `getRestockTarget` now takes a
     // `lineId`, so it is one call per line rather than one for the whole
@@ -527,6 +528,7 @@ export class ReturnsController {
       declineAvailability,
       authorizeAvailability,
       commissionClaimSupported,
+      refundPaymentSupported,
       restockTargets: Object.fromEntries(
         restockTargetsByLine.map(
           ([lineId, target]) => [lineId, ReturnsController.toRestockTargetDto(target)] as const

@@ -109,6 +109,13 @@ describe('RefundConfirmationForm preamble (#4091 O25)', () => {
     expect(screen.queryByText(/does not move money/)).not.toBeInTheDocument();
   });
 
+  it('should say that InPost pays real money and cannot take it back', () => {
+    renderForm({ sendTarget: 'inpost-vonhalsky' });
+
+    expect(screen.getByText(/OpenLinker sends this refund to InPost.*real money/)).toBeInTheDocument();
+    expect(screen.getByText(/InPost cannot take a refund back/)).toBeInTheDocument();
+  });
+
   it('should say Amazon takes the refund for processing rather than that the money has moved', () => {
     renderForm({ sendTarget: 'amazon' });
 

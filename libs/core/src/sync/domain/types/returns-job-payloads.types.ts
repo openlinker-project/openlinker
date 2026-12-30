@@ -95,6 +95,16 @@ export interface MarketplaceReturnsStatusSyncPayloadV1 {
 }
 
 /**
+ * Payload for `marketplace.refunds.poll` (#4695, `fan-out` lane): starts an order
+ * sync for each known order that the source refunded since the saved position.
+ */
+export interface MarketplaceRefundsPollPayloadV1 {
+  schemaVersion: 1;
+  /** Connection-cursor key of the position in the source's list of refunds. */
+  cursorKey: string;
+}
+
+/**
  * Payload for `returns.orphan.reconcile` (#2332 — re-attribution, `bulk` lane).
  *
  * Enumerates OL's OWN orphan returns on one connection — those with no

@@ -103,6 +103,7 @@ const RETURN_SOURCE_READER_CAPABILITY = 'ReturnSourceReader';
 const RETURN_DECLINER_CAPABILITY = 'ReturnDecliner';
 const RETURN_AUTHORIZER_CAPABILITY = 'ReturnAuthorizer';
 const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
+const REFUND_PAYMENT_READER_CAPABILITY = 'RefundPaymentReader';
 /**
  * Answer period for a complaint the operator records. 14 days is the Polish
  * consumer-law default (no answer = accepted); shortcut: one value for every
@@ -605,6 +606,15 @@ export class ReturnsService implements IReturnsService {
     try {
       const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
       return adapter.metadata.supportedCapabilities.includes(COMMISSION_CLAIMER_CAPABILITY);
+    } catch {
+      return false;
+    }
+  }
+
+  async isRefundPaymentReadable(record: ReturnRecord): Promise<boolean> {
+    try {
+      const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
+      return adapter.metadata.supportedCapabilities.includes(REFUND_PAYMENT_READER_CAPABILITY);
     } catch {
       return false;
     }

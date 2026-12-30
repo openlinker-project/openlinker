@@ -147,6 +147,10 @@ import {
   readComplaintItemReturn,
   readComplaintRemedy,
 } from '../../../domain/types/return-complaint.types';
+import type {
+  RefundPaymentRetryClaim,
+  ReturnRefundPaymentTrace,
+} from '../../../domain/types/return-refund-payment.types';
 
 @Injectable()
 export class ReturnRepository implements ReturnRepositoryPort {
@@ -1528,6 +1532,55 @@ export class ReturnRepository implements ReturnRepositoryPort {
       [id, decision.decision, decision.message, decision.at]
     );
     return updatedSomething(rows);
+  }
+
+  async recordProviderRefund(returnId: string, providerRefundId: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "refundProviderId" = $2, "updatedAt" = now() WHERE "id" = $1`,
+      [returnId, providerRefundId]
+    );
+  }
+
+  async findRefundPaymentTrace(returnId: string): Promise<ReturnRefundPaymentTrace | null> {
+    const row = await this.returns.findOne({
+      where: { id: returnId },
+      select: {
+        id: true,
+        refundProviderId: true,
+        refundPaymentRetryRef: true,
+        refundPaymentRetryAt: true,
+      },
+    });
+    return row === null
+      ? null
+      : {
+          providerRefundId: row.refundProviderId,
+          retriedDeclineRef: row.refundPaymentRetryRef,
+          retriedAt: row.refundPaymentRetryAt,
+        };
+  }
+
+  async claimRefundPaymentRetry(
+    returnId: string,
+    claim: RefundPaymentRetryClaim
+  ): Promise<boolean> {
+    const rows: unknown = await this.dataSource.query(
+      `UPDATE "returns" SET "refundPaymentRetryRef" = $2, "refundPaymentRetryAt" = $3, "updatedAt" = now()
+       WHERE "id" = $1
+         AND "refundPaymentRetryRef" IS DISTINCT FROM $2
+         AND ("refundPaymentRetryAt" IS NULL OR "refundPaymentRetryAt" <= $4)
+       RETURNING "id"`,
+      [returnId, claim.declineRef, claim.at, claim.notSince]
+    );
+    return updatedSomething(rows);
+  }
+
+  async releaseRefundPaymentRetry(returnId: string, declineRef: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "returns" SET "refundPaymentRetryRef" = NULL, "refundPaymentRetryAt" = NULL, "updatedAt" = now()
+       WHERE "id" = $1 AND "refundPaymentRetryRef" = $2`,
+      [returnId, declineRef]
+    );
   }
 
   async claimExchange(id: string, connectionId: string): Promise<boolean> {

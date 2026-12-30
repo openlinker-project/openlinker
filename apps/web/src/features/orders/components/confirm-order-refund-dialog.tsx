@@ -132,7 +132,8 @@ export function ConfirmOrderRefundDialog({
 
         <RefundConfirmationForm
           currency={currency}
-          sendTarget={sendTarget}
+          // InPost is paid only from a return. This dialog records the refund.
+          sendTarget={sendTarget === 'inpost-vonhalsky' ? null : sendTarget}
           orderTotal={orderTotal}
           pending={mutation.isPending}
           error={

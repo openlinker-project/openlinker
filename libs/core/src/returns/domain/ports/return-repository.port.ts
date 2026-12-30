@@ -41,6 +41,10 @@ import type {
   ReturnListFilter,
   ReturnStageCounts,
 } from '../types/return-query.types';
+import type {
+  RefundPaymentRetryClaim,
+  ReturnRefundPaymentTrace,
+} from '../types/return-refund-payment.types';
 import type { ReturnSegmentCounts } from '../types/return-segment.types';
 import type { ReturnReasonsReport, ReturnTabCounts } from '../types/return-query.types';
 import type { ReturnTimelineEntriesForOrder } from '../types/return-timeline-entry.types';
@@ -805,6 +809,22 @@ export interface ReturnRepositoryPort {
    * {@link ReturnRepositoryPort.claimRefundAttempt}.
    */
   listLineMoneyStates(returnId: string): Promise<ReturnMoneyState[]>;
+
+  /** Keeps the source's id of the refund that OpenLinker sent for this return (#4695). */
+  recordProviderRefund(returnId: string, providerRefundId: string): Promise<void>;
+
+  /** `null` when there is no such return (#4695). */
+  findRefundPaymentTrace(returnId: string): Promise<ReturnRefundPaymentTrace | null>;
+
+  /**
+   * Claims one retry of a declined refund payment (#4695). One conditional
+   * UPDATE, and that is the whole guarantee: it reports `false` when this decline
+   * was claimed before, or when any retry was sent after `notSince`.
+   */
+  claimRefundPaymentRetry(returnId: string, claim: RefundPaymentRetryClaim): Promise<boolean>;
+
+  /** Gives the claim back. Only for a retry that the source certainly did not run. */
+  releaseRefundPaymentRetry(returnId: string, declineRef: string): Promise<void>;
 }
 
 /**

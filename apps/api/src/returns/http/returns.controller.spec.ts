@@ -92,6 +92,7 @@ describe('ReturnsController', () => {
     getDeclineAvailability: jest.Mock;
     getAuthorizeAvailability: jest.Mock;
     isCommissionClaimSupported: jest.Mock;
+    isRefundPaymentReadable: jest.Mock;
   };
 
   beforeEach(() => {
@@ -134,6 +135,7 @@ describe('ReturnsController', () => {
       getDeclineAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
       getAuthorizeAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
       isCommissionClaimSupported: jest.fn().mockResolvedValue(false),
+      isRefundPaymentReadable: jest.fn().mockResolvedValue(false),
     };
 
     custody = {
@@ -402,6 +404,7 @@ describe('ReturnsController', () => {
         'orderCurrency',
         'origin',
         'rawStatus',
+        'refundPaymentSupported',
         'refunds',
         'restockAttestations',
         'restockBlocked',

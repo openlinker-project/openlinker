@@ -166,7 +166,7 @@ implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
 destination still falls back to `Connection.config.currency` (or an
 operator-set value) for the price-change currency-mismatch guard.
 
-### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 28
+### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 31
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -185,6 +185,9 @@ operator-set value) for the price-change currency-mismatch guard.
 | `RefundExecutor` | Ask the source to actually move the buyer's money ([ADR-056](./architecture/adrs/056-refund-and-fiscal-authority-never-leave-ol.md)). A destination may also implement it, only to mirror a refund already paid on the source (#4100). Guard-only and opt-in per connection on the adapters that have it. | `executeRefund` | `isRefundExecutor` |
 | `OrderCancelPreflight` | Answer whether the seller may cancel an order now, for a channel that has a rule about it (a paid order needs a refund first) and no cancel call that could refuse. Core asks before it voids a label; a throw refuses the cancel. Advertised-without-dispatch, and the manifest entry is required: core reads it before it builds the adapter. InPost Von Halsky answers it from the refunds of the order. | `checkOrderCancel` | `isOrderCancelPreflight` |
 | `RefundSourceReader` | Read the settled payment refunds the channel itself made on an order (a seller refunding in the marketplace panel), so OpenLinker records them without executing anything. Advertised-without-dispatch. | `listRefunds` | `isRefundSourceReader` |
+| `RefundFeedReader` | Report which orders the source refunded since a position, for a source where a refund does not change the order. The poll starts the ordinary order sync, which records the refund. Guard-only. | `listRefundFeed` | `isRefundFeedReader` |
+| `RefundPaymentReader` | Read the payment behind a refund that the source accepted and pays later: pending, paid or declined with a reason. Advertised-without-dispatch: core reads the manifest name before it offers the question. | `readRefundPayment` | `isRefundPaymentReader` |
+| `RefundPaymentRetrier` | Ask the source to try a declined refund payment again. **Moves money**, so only an operator's click may start it. Guard-only and opt-in per connection, like `RefundExecutor`. A certain refusal raises `RefundPaymentRetryRefusedError`; every other throw is an unknown result. | `retryRefundPayment` | `isRefundPaymentRetrier` |
 | `OrderBillingDocumentUploader` | Attach an issued sales document (invoice or receipt summary) to the order it came from, on the source marketplace (#3549). Advertised-without-dispatch. | `uploadBillingDocument` | `isOrderBillingDocumentUploader` |
 | `OrderBillingDocumentLinker` | Attach a LINK to a sales document to the source order, for documents a provider offers only as a url; OpenLinker never fetches the url itself (#3549). Advertised-without-dispatch. | `attachBillingDocumentLink` | `isOrderBillingDocumentLinker` |
 | `OrderFulfillmentReadback` | Read the source's own view of an order's fulfilment, so "the marketplace was told" can be checked against the marketplace (complements the fire-and-forget `OrderStatusWriteback`). | `readFulfillment` | `isOrderFulfillmentReadback` |
@@ -197,17 +200,17 @@ operator-set value) for the price-change currency-mismatch guard.
 | `BuyerMessageSender` | Answer a buyer in a thread, within the limits the channel declares (text length, files). Allegro (with files) and PrestaShop (through the OpenLinker module 1.12.0). | `buyerReplyLimits` · `replyToBuyer` | `isBuyerMessageSender` |
 | `OrderMessageTypeSender` | Send one of the message types the channel offers for an order, for a channel that passes no buyer messages (Amazon SP-API Messaging). | `listOrderMessageTypes` · `sendOrderMessageType` | `isOrderMessageTypeSender` |
 | `OrderCustomerNoteWriter` | Read and write the note the buyer sees on the order (WooCommerce customer notes, appended; Shoper public note, replaced). | `getOrderCustomerNotes` · `writeOrderCustomerNote` | `isOrderCustomerNoteWriter` |
-| `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
+| `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli, InPost Von Halsky). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
 
-**Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
+**Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, InPost Von Halsky, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
-`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify. `RefundSourceReader` - Allegro and InPost Von Halsky.
-`OrderCancelPreflight` - InPost Von Halsky.
+`ReturnDecliner` - Allegro, InPost Von Halsky and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify. `RefundSourceReader` - Allegro and InPost Von Halsky.
+`OrderCancelPreflight`, `RefundFeedReader` and `RefundPaymentReader` - InPost Von Halsky. `RefundPaymentRetrier` - InPost Von Halsky (opt-in, with `RefundExecutor`).
 `OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.
 `OrderDeliveryUpdater` - Shopify. `OrderContactRefresher` - Shoper and Shopify.
-`RefundExecutor` - Shopify (opt-in, `config.refundsThroughShopify`) and Amazon
-(opt-in, `refundsEnabled`); on every other connection OpenLinker records a
+`RefundExecutor` - Shopify (opt-in, `config.refundsThroughShopify`), InPost Von Halsky
+(opt-in, `config.refundsThroughInpost`) and Amazon (opt-in, `refundsEnabled`); on every other connection OpenLinker records a
 refund made out of band and moves no money.
 
 There is no OL-owned order-status state machine on these ports. The order

@@ -14,14 +14,19 @@
  * Refunds: the order does not show them, so they come from the refund list. The
  * same list answers whether the seller may cancel an order.
  *
+ * Returns: the readers beside this file do the work. This class never pays a
+ * buyer back. Only `VonHalskyRefundingOrderSourceAdapter` can.
+ *
  * There is no `OrderStatusWriteback`: InPost has no call for a dispatch or for a
  * cancellation.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OrderSourcePort}
  */
+import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import {
   OrderSyncStartUnavailableError,
+  type BuyerReturnCommentReader,
   type IncomingOrder,
   type MappingOption,
   type OrderCancelPreflight,
@@ -35,10 +40,24 @@ import {
   type OrderWindowInput,
   type OrderWindowPage,
   type OrderWindowReader,
+  type RefundFeedInput,
+  type RefundFeedOutput,
+  type RefundFeedReader,
+  type RefundPaymentReader,
   type RefundSourceReader,
+  type ReturnDecliner,
+  type ReturnSourceReader,
   type SourceOptionsReader,
   type SourceRefundObservation,
+  type SourceRefundPayment,
+  type SourceRefundPaymentQuery,
 } from '@openlinker/core/orders';
+import type {
+  IncomingReturn,
+  ReturnDeclineCommand,
+  ReturnDeclineResult,
+  ReturnFeedOutput,
+} from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
@@ -60,12 +79,12 @@ import {
   readVonHalskyWindowStart,
 } from '../../domain/policies/vonhalsky-order-window.policy';
 import { mapVonHalskyRecords, readVonHalskyPageTotal } from '../../domain/policies/vonhalsky-page.policy';
+import { VONHALSKY_RETURN_REJECT_CODES } from '../../domain/policies/vonhalsky-reject-reason.policy';
 import {
   VonHalskyDeliveryTypeValues,
   VonHalskyOrderStatusValues,
   VonHalskyPaymentTypeValues,
   type VonHalskyOrder,
-  type VonHalskyRefund,
 } from '../../domain/types/vonhalsky-order.types';
 import {
   vonHalskyOrganizationPath,
@@ -82,16 +101,18 @@ import {
   readVonHalskyOrderHead,
   type VonHalskyOrderHead,
 } from '../mappers/vonhalsky-order.mapper';
-import { readVonHalskyRefund, toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
+import { toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
+import { VONHALSKY_FINISHED_RETURN_STATUSES } from '../mappers/vonhalsky-return.mapper';
+import { readVonHalskyRefundPayment } from './vonhalsky-refund-payments';
+import { VonHalskyRefundReader } from './vonhalsky-refund-reader';
+import { VonHalskyReturnDecliner } from './vonhalsky-return-decliner';
+import { VonHalskyReturnReader } from './vonhalsky-return-reader';
 
 /** InPost answers 400 above this page size. */
 export const VONHALSKY_MAX_ORDER_PAGE = 30;
 
 /** Bounds one call, so that a window that lies far from the start of the list cannot hold a job for minutes. */
 const MAX_WINDOW_REQUESTS = 40;
-
-/** One order has a handful of refunds. More pages mean that InPost ignores the filter or the offset. */
-const MAX_REFUND_PAGES = 10;
 
 const KNOWN_ORDER_STATUSES: ReadonlySet<string> = new Set(VonHalskyOrderStatusValues);
 
@@ -123,16 +144,29 @@ export class VonHalskyOrderSourceAdapter
     OrderWindowReader,
     SourceOptionsReader,
     RefundSourceReader,
+    RefundFeedReader,
+    RefundPaymentReader,
+    ReturnSourceReader,
+    ReturnDecliner,
+    BuyerReturnCommentReader,
     OrderCancelPreflight
 {
+  readonly terminalRawStatuses = VONHALSKY_FINISHED_RETURN_STATUSES;
+  readonly declineReasonCodes = VONHALSKY_RETURN_REJECT_CODES;
+
+  protected readonly refunds: VonHalskyRefundReader;
+  protected readonly returns: VonHalskyReturnReader;
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 
   constructor(
-    private readonly connectionId: string,
-    private readonly organizationId: string,
-    private readonly client: IVonHalskyHttpClient,
+    protected readonly connectionId: string,
+    protected readonly organizationId: string,
+    protected readonly client: IVonHalskyHttpClient,
     private readonly now: () => Date = (): Date => new Date(),
-  ) {}
+  ) {
+    this.refunds = new VonHalskyRefundReader(connectionId, organizationId, client);
+    this.returns = new VonHalskyReturnReader(connectionId, organizationId, client, this.refunds);
+  }
 
   async listOrderFeed(input: OrderFeedInput): Promise<OrderFeedOutput> {
     let position = readVonHalskyOrderFeedCursor(input.fromCursor);
@@ -298,16 +332,42 @@ export class VonHalskyOrderSourceAdapter
   }
 
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
-    const refunds = await this.readRefunds(input.externalOrderId);
+    const refunds = await this.refunds.listOrderRefunds(input.externalOrderId);
     return refunds.flatMap((refund) => toVonHalskyRefundObservation(refund) ?? []);
   }
 
   async checkOrderCancel(input: { externalOrderId: string }): Promise<OrderCancelPreflightAnswer> {
     const [order, refunds] = await Promise.all([
       this.readOrder(input.externalOrderId),
-      this.readRefunds(input.externalOrderId),
+      this.refunds.listOrderRefunds(input.externalOrderId),
     ]);
     return decideVonHalskyOrderCancel(order, refunds);
+  }
+
+  listRefundFeed(input: RefundFeedInput): Promise<RefundFeedOutput> {
+    return this.refunds.listSettledSince(input.fromCursor);
+  }
+
+  readRefundPayment(query: SourceRefundPaymentQuery): Promise<SourceRefundPayment | null> {
+    return readVonHalskyRefundPayment(query, this.returns, this.refunds);
+  }
+
+  async listReturnFeed(): Promise<ReturnFeedOutput> {
+    return { items: await this.returns.listWaiting(), nextCursor: null };
+  }
+
+  getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    return this.returns.readIncomingReturn(input.externalReturnId);
+  }
+
+  declineReturn(command: ReturnDeclineCommand): Promise<ReturnDeclineResult> {
+    return new VonHalskyReturnDecliner(this.organizationId, this.client, this.returns).declineReturn(
+      command,
+    );
+  }
+
+  getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
+    return this.returns.readComments(input.externalOrderId);
   }
 
   private async readOrder(externalOrderId: string): Promise<VonHalskyOrder> {
@@ -363,27 +423,6 @@ export class VonHalskyOrderSourceAdapter
         },
       ];
     });
-  }
-
-  /** Every refund of the order. A row that cannot be read fails the read, because it could be the one that decides. */
-  private async readRefunds(externalOrderId: string): Promise<VonHalskyRefund[]> {
-    const refunds: VonHalskyRefund[] = [];
-    for (let request = 0; request < MAX_REFUND_PAGES; request += 1) {
-      const offset = request * VONHALSKY_MAX_ORDER_PAGE;
-      const page = await this.client.get(
-        vonHalskyOrganizationPath(this.organizationId, '/refunds', 'v2'),
-        { orderId: externalOrderId, limit: VONHALSKY_MAX_ORDER_PAGE, offset },
-      );
-      const { records, skipped } = mapVonHalskyRecords(page, readVonHalskyRefund);
-      if (skipped.length > 0) {
-        throw new VonHalskyUnreadableAnswerException(`the refund list: ${skipped[0].reason}`);
-      }
-      refunds.push(...records.filter(({ orderId }) => orderId === externalOrderId));
-      if (records.length < VONHALSKY_MAX_ORDER_PAGE) {
-        return refunds;
-      }
-    }
-    throw new VonHalskyUnreadableAnswerException('the refund list does not end');
   }
 
   private unusableDate(date: string): OrderSyncStartUnavailableError {

@@ -29,6 +29,11 @@
       "orders": "We fetch paid orders."
     }
   },
+  "refunds": {
+    "description": "On: when you confirm a refund in OpenLinker, InPost pays the buyer. Off: OpenLinker only records the refund, and you make it in the InPost panel.",
+    "label": "Send refunds to InPost",
+    "warning": "This moves real money, and InPost cannot take a refund back. For a return from InPost, the same click also accepts the return."
+  },
   "schema": {
     "clientIdRequired": "Enter the client ID",
     "clientSecretRequired": "Enter the client secret",

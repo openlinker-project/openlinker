@@ -62,6 +62,7 @@ import { MarketplaceReturnsPollHandler } from './handlers/marketplace-returns-po
 import { MarketplaceBuyerMessagesPollHandler } from './handlers/marketplace-buyer-messages-poll.handler';
 import { MarketplaceReturnSyncHandler } from './handlers/marketplace-return-sync.handler';
 import { ReturnOrderLineResolverService } from './return-order-line-resolver.service';
+import { MarketplaceRefundsPollHandler } from './handlers/marketplace-refunds-poll.handler';
 import { MarketplaceReturnsStatusSyncHandler } from './handlers/marketplace-returns-status-sync.handler';
 import { ReturnsOrphanReconcileHandler } from './handlers/returns-orphan-reconcile.handler';
 import { MarketplaceOfferRefreshSnapshotHandler } from './handlers/marketplace-offer-refresh-snapshot.handler';
@@ -193,6 +194,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     // not take; the rule and the write live in core.
     ReturnOrderLineResolverService,
     MarketplaceReturnsStatusSyncHandler,
+    MarketplaceRefundsPollHandler,
     ReturnsOrphanReconcileHandler,
     MarketplaceOfferRefreshSnapshotHandler,
     MarketplaceOfferStockRestoreHandler,

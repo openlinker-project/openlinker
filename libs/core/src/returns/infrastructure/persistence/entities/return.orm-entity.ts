@@ -235,6 +235,17 @@ export class ReturnOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   exchangeCreatedAt!: Date | null;
 
+  /** #4695: the source's id of the refund that OpenLinker sent for this return. */
+  @Column({ type: 'text', nullable: true })
+  refundProviderId!: string | null;
+
+  /** The declined payment that was retried last. Sole writer `claimRefundPaymentRetry`. */
+  @Column({ type: 'text', nullable: true })
+  refundPaymentRetryRef!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  refundPaymentRetryAt!: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

@@ -2,7 +2,8 @@
  * Where a confirmed refund is sent, if anywhere (#4091 case O25, #4262).
  *
  * A marketplace's order source is a refund executor only when its connection
- * opted in (Shopify: `config.refundsThroughShopify`; Amazon, Allegro and
+ * opted in (Shopify: `config.refundsThroughShopify`; InPost Buy:
+ * `config.refundsThroughInpost`; Amazon, Allegro and
  * WooCommerce: `config.refundsEnabled`); otherwise a confirmed refund is just recorded. The
  * copy must follow that, because "OpenLinker does not move money" is false on
  * an opted-in connection and "OpenLinker sends it" is false on every other one.
@@ -12,7 +13,13 @@
  */
 import { useConnectionQuery, type Connection } from '../../connections';
 
-export const RefundSendTargetValues = ['shopify', 'amazon', 'allegro', 'woocommerce'] as const;
+export const RefundSendTargetValues = [
+  'shopify',
+  'amazon',
+  'allegro',
+  'woocommerce',
+  'inpost-vonhalsky',
+] as const;
 export type RefundSendTarget = (typeof RefundSendTargetValues)[number];
 
 /**
@@ -27,6 +34,7 @@ const OPT_IN_KEY: Record<RefundSendTarget, string> = {
   amazon: 'refundsEnabled',
   allegro: 'refundsEnabled',
   woocommerce: 'refundsEnabled',
+  'inpost-vonhalsky': 'refundsThroughInpost',
 };
 
 export function useRefundSendTarget(

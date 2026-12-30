@@ -76,6 +76,18 @@ const ROWS: readonly CatalogueRow[] = [
     rewind: 'restart-check',
   },
   {
+    match: /^inpost\.returns\.scanOffset$/,
+    family: 'rolling-offset',
+    writerJobType: 'marketplace.returns.statusSync',
+    rewind: 'restart-check',
+  },
+  {
+    match: /^inpost\.refunds\.updatedAtCursor$/,
+    family: 'event-bookmark',
+    writerJobType: 'marketplace.refunds.poll',
+    rewind: null,
+  },
+  {
     match: /\.offerStatus\.scanOffset$/,
     family: 'rolling-offset',
     writerJobType: 'marketplace.offer.statusSync',

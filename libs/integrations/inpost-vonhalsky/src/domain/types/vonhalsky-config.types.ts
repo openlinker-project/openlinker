@@ -16,4 +16,10 @@ export interface VonHalskyConnectionConfig {
   readonly organizationId: string;
   /** The product catalogue offers are built from; null when not chosen. */
   readonly masterCatalogConnectionId: string | null;
+  /**
+   * When true, confirming a refund in OpenLinker pays the buyer through InPost.
+   * Off by default: OpenLinker only records the refund, and the seller makes it
+   * in the Merchant Portal.
+   */
+  readonly refundsThroughInpost: boolean;
 }

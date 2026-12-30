@@ -29,14 +29,14 @@ describe('parseVonHalskyConfig', () => {
       }),
     ).toEqual({
       ok: true,
-      config: { ...valid, masterCatalogConnectionId: CATALOG_ID },
+      config: { ...valid, masterCatalogConnectionId: CATALOG_ID, refundsThroughInpost: false },
     });
   });
 
   it.each([undefined, null, ''])('should read catalog id %p as not chosen', (catalog) => {
     expect(parseVonHalskyConfig({ ...valid, masterCatalogConnectionId: catalog })).toEqual({
       ok: true,
-      config: { ...valid, masterCatalogConnectionId: null },
+      config: { ...valid, masterCatalogConnectionId: null, refundsThroughInpost: false },
     });
   });
 
@@ -46,9 +46,25 @@ describe('parseVonHalskyConfig', () => {
     ['organizationId', { environment: 'production' }],
     ['organizationId', { ...valid, organizationId: 'https://portal.example/organizations/1' }],
     ['masterCatalogConnectionId', { ...valid, masterCatalogConnectionId: 'shop' }],
+    ['refundsThroughInpost', { ...valid, refundsThroughInpost: 'true' }],
   ])('should name %s when it is wrong', (path, config) => {
     const parsed = parseVonHalskyConfig(config);
     expect(parsed.ok ? [] : parsed.issues.map((issue) => issue.path)).toEqual([path]);
+  });
+
+  it('should send refunds only after an explicit true', () => {
+    const read = (value: unknown): unknown => {
+      const parsed = parseVonHalskyConfig({ ...valid, refundsThroughInpost: value });
+      return parsed.ok && parsed.config.refundsThroughInpost;
+    };
+    expect([undefined, null, false, 1, 'true', true].map(read)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('should name every wrong field when the config is not an object', () => {

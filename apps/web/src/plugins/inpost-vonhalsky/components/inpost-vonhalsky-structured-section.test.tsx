@@ -48,6 +48,21 @@ describe('VonHalskyStructuredSection', () => {
     expect(sync).toHaveBeenCalledWith('vonHalskyOrganizationId', 'abc');
   });
 
+  it('should warn about real money while refunds go to InPost, and not before', () => {
+    const sync = vi.fn();
+    renderWithProviders(<Harness sync={sync} />);
+    const refunds = screen.getByRole('checkbox', { name: /Send refunds to InPost/ });
+    expect(refunds).not.toBeChecked();
+    expect(screen.queryByText(/moves real money/)).not.toBeInTheDocument();
+    fireEvent.click(refunds);
+    expect(sync).toHaveBeenCalledWith('vonHalskyRefundsThroughInpost', 'true');
+
+    cleanup();
+    renderWithProviders(<Harness config={{ ...STORED, refundsThroughInpost: true }} />);
+    expect(screen.getByRole('checkbox', { name: /Send refunds to InPost/ })).toBeChecked();
+    expect(screen.getByText(/InPost cannot take a refund back/)).toBeInTheDocument();
+  });
+
   it('should offer "Not set" only when the config has no environment', () => {
     renderWithProviders(<Harness config={{}} />);
     expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();

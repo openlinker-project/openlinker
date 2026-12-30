@@ -445,6 +445,13 @@ export interface IReturnsService {
   isCommissionClaimSupported(record: ReturnRecord): Promise<boolean>;
 
   /**
+   * #4695: whether the return's channel pays a refund later and can be asked about
+   * that payment (`RefundPaymentReader` in its manifest). Read from the manifest,
+   * so no adapter is built; an unreadable connection reports false.
+   */
+  isRefundPaymentReadable(record: ReturnRecord): Promise<boolean>;
+
+  /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the
    * #2332 bucket** (#2372), beside the background re-attribution reconcile.
    *

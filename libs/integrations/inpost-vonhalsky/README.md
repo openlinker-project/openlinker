@@ -7,13 +7,14 @@ Mobile app. This is not the InPost shipping adapter: that one is
 ## Status
 
 The package logs in, tests the connection, links the seller's offers to products, writes their stock and
-price, reads their live status, and reads orders. It does not create offers yet.
+price, reads their live status, and reads orders and returns. It can send refunds when you turn that on. It does
+not create offers yet.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader`, `RefundFeedReader`, `RefundPaymentReader`, `ReturnSourceReader`, `ReturnDecliner`, `BuyerReturnCommentReader` and `OrderCancelPreflight`; with `refundsThroughInpost` also `RefundExecutor` and `RefundPaymentRetrier` |
 
 ## Setup
 
@@ -40,6 +41,7 @@ The form in the OpenLinker UI is `/connections/new/inpost-vonhalsky`. It creates
 | `environment` | `"stage"` \| `"production"` | Selects the API host and the login host. A connection cannot name a host itself. |
 | `organizationId` | UUID | The *Organization ID* from the Merchant Portal. |
 | `masterCatalogConnectionId` | UUID, optional | The connection that owns the product catalog. |
+| `refundsThroughInpost` | `true` \| `false`, optional | Default `false`. `true` sends real money: see [Refunds from OpenLinker](#refunds-from-openlinker). |
 | `rateLimit` | optional | InPost publishes no limits, so the plugin sets no default. |
 
 ## Test connection
@@ -140,6 +142,9 @@ Set a variable to `false` in the worker's environment to turn a task off.
 | Offer link | `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED` |
 | Stock read-back | `OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED` |
 | Offer status | `OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` |
+| New returns, every 15 minutes | `OL_INPOST_VONHALSKY_RETURNS_POLL_SCHEDULER_ENABLED` |
+| State of open returns, every hour | `OL_INPOST_VONHALSKY_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED` |
+| Refunds made in the InPost panel, every 15 minutes | `OL_INPOST_VONHALSKY_REFUNDS_POLL_SCHEDULER_ENABLED` |
 
 ## Orders
 
@@ -182,6 +187,80 @@ the order:
 | Anything else | Refused: refund the order first |
 | InPost does not answer, or a refund cannot be read | Refused, and nothing changes |
 | *Order source* is off, the connection is off, or InPost refuses the keys | Refused: fix the connection first |
+
+## Returns
+
+InPost sends no event for a return, so OpenLinker reads lists.
+
+- **New returns**: each poll reads every return with the status `NEW`. InPost gives this list no date filter.
+  A return that is created and decided in the InPost panel between two polls is not imported.
+- **One return**: the return itself shows its refund but not its reason. The list of the order's returns shows
+  the reason. OpenLinker reads both.
+- **Status**: OpenLinker keeps both words of InPost, for example `ACCEPTED/DECLINED`. An accepted return stays
+  open until `ACCEPTED/REFUNDED`.
+- **Lines**: equal units become one line.
+- **Buyer data**: OpenLinker does not store the name, the email, the phone, the address or a bank account from
+  a return. The order already has the contact data.
+- **Reject**: InPost takes one of its own reasons. Only `RETURN_TIME_EXCEEDED` is known. For another reason
+  OpenLinker looks for one matching code in InPost's list, and then for `OTHER`. The buyer does not see your
+  comment, because InPost has no field for it.
+
+## Refunds from OpenLinker
+
+`refundsThroughInpost` is off by default. Then OpenLinker only records a refund, and you make it in the InPost
+panel. No refund call leaves OpenLinker.
+
+When it is on, a confirmed refund pays the buyer. **This is real money, and InPost cannot take it back.**
+
+| The return | The call |
+|---|---|
+| Came from InPost | `POST /returns/{id}/accept`. It accepts the return and creates the refund. |
+| Was recorded in OpenLinker | `POST /orders/{id}/refund` |
+
+Only a person starts these calls. No poll, test or job does. InPost has no idempotency key, so OpenLinker sends
+each call once. Before the call it reads the order's refunds, and it sends nothing when the new refund is higher
+than what is left.
+
+| InPost answers | OpenLinker shows | What to do |
+|---|---|---|
+| The payment is `REFUNDED` | Refunded | Nothing. |
+| The payment is `NEW` | Sent, not confirmed | Wait. The hourly task reads the result. |
+| The payment of a return is `DECLINED` | Declined, with the reason | See below. |
+| The payment of an order refund is `DECLINED` | Refused, the buyer got no money | Remove the reason and refund again. InPost cannot repeat this payment. |
+| A refusal (4xx) | Refused, nothing was sent | Correct what the message says. |
+| No answer, a 5xx or an unclear answer | **Unknown** | See below. |
+
+**The result of a refund is unknown.** OpenLinker does not send the refund again, because the buyer could get the
+money twice.
+
+1. Open the order in the InPost panel and look at its refunds.
+2. If the refund is there, wait. For a return from InPost, OpenLinker reads the result within an hour.
+3. If the refund is not there, make it in the InPost panel.
+
+**The payment is declined.** The usual reason is a low balance (`MERCHANT_INSUFFICIENT_BALANCE`).
+
+1. Add money to your InPost balance.
+2. Open the return in OpenLinker and select *Try the payment again*.
+
+This is a payment too. OpenLinker first asks InPost for the state, and it sends the retry only when the payment is
+declined at that moment. Each decline is retried once, and there are at least 15 minutes between two retries. When
+the answer to a retry gets lost, OpenLinker does not repeat it. Check the InPost panel.
+
+A refund record that OpenLinker wrote when it sent the refund stays after a declined payment.
+
+### Refunds made in the InPost panel
+
+A refund does not change the order in InPost. The refunds poll reads the newest refunds and starts an order sync
+for each order that OpenLinker has. It needs `OL_REFUND_OBSERVATION_ENABLED=true`, which is off by default. When
+nothing changed, a poll costs one request.
+
+OpenLinker records a refund under InPost's refund id. A refund that OpenLinker sent is therefore not recorded
+again when it is read back.
+
+### Not checked on InPost Stage
+
+The calls follow InPost's specification 1.7.12. Only the full refund of an order was made on Stage. The return
+list, the accept, the reject, the payment retry and a partial refund were not.
 
 ## Tokens
 

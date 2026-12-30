@@ -368,6 +368,8 @@
     "RETURN_REFUND_BLOCKED": "Dla tego zwrotu nie można rozpocząć zwrotu pieniędzy.",
     "RETURN_REFUND_CONTENDED": "Ktoś inny realizuje właśnie zwrot pieniędzy dla tego zwrotu. Spróbuj ponownie za chwilę.",
     "RETURN_REFUND_OBSERVATION_INVALID": "Dane zwrotu pieniędzy są nieprawidłowe.",
+    "RETURN_REFUND_PAYMENT_RETRY_IN_DOUBT": "Nie wiadomo, czy płatność zwrotu została wysłana ponownie. Sprawdź ją w kanale.",
+    "RETURN_REFUND_PAYMENT_RETRY_REFUSED": "Płatność zwrotu nie została wysłana ponownie.",
     "RETURN_RESTOCK_ALREADY_BLOCKED": "Przyjęcie na stan tej pozycji jest już zablokowane. Najpierw rozwiąż problem.",
     "RETURN_RESTOCK_ATTESTATION_INVALID": "Ta pozycja nie ma zablokowanego przyjęcia na stan do potwierdzenia.",
     "ROUTING_DECISION_NOT_FOUND": "Dla tego zamówienia nie podjęto jeszcze decyzji o realizacji.",

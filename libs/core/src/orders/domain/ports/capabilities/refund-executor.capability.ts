@@ -9,27 +9,22 @@
  * money OL owns (ADR-056 amendment). It is a guard-only sub-capability narrowed
  * off the dispatched adapter: for a destination, resolve 'OrderProcessorManager'.
  *
- * ## Source-side execution is implemented by nobody
+ * ## A source adapter has it only when the operator turned it on
  *
- * No SOURCE adapter implements this interface for returns-driven refunds. The seam ships ahead of its first implementer because
- * [ADR-056](../../../../../../docs/architecture/adrs/056-refund-and-fiscal-authority-never-leave-ol.md)
- * requires the attempted-predicate ordering to be **restated, not inherited by
- * analogy** (R1) — the ordering that makes a double refund impossible has to
- * exist *before* a live money path runs through it, not be retrofitted onto one.
- * Until then `ReturnRefundService` confirms to
- * `executedBy: 'operator_out_of_band'`, an honest description of who moves money
- * today.
+ * Core detects this capability by the presence of the method. So an adapter that
+ * can move money puts it on a separate class, which its plugin builds only for a
+ * connection whose operator switched refunds on. On every other connection
+ * `ReturnRefundService` confirms to `executedBy: 'operator_out_of_band'`: the
+ * seller moves the money, and OpenLinker records it.
  *
- * ## UNDECLARED, not "advertised-without-dispatch"
+ * ## Undeclared in every manifest
  *
- * The neighbouring `ReturnDecliner` uses that phrase for a capability that IS
- * listed in an adapter manifest for host-side discovery. This one is not listed
- * anywhere, because there is nothing to advertise: no adapter supports it. The
- * applicable precedent is `ModifiedProductLister` (#2220) — guard-only, absent
- * from every manifest and from `CoreCapabilityValues`.
+ * A manifest describes the adapter, not one connection, so it cannot say whether
+ * this connection may refund. The precedent is `ModifiedProductLister` (#2220):
+ * guard-only, absent from every manifest and from `CoreCapabilityValues`.
  *
- * When a source adapter does implement it, resolve it the way every sibling is
- * resolved: `getCapabilityAdapter<OrderSourcePort>(connectionId, 'OrderSource')`
+ * Resolve it the way every sibling is resolved:
+ * `getCapabilityAdapter<OrderSourcePort>(connectionId, 'OrderSource')`
  * then narrow with {@link isRefundExecutor}. For a destination mirror, resolve
  * `'OrderProcessorManager'` instead. Never
  * `getCapabilityAdapter(connectionId, 'RefundExecutor')` — such a call passes

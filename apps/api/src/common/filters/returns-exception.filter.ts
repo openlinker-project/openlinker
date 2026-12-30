@@ -102,6 +102,7 @@ import {
   ReturnRefundBlockedError,
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
+  ReturnRefundPaymentRetryError,
   ReturnRestockAlreadyBlockedError,
   ReturnRestockAttestationInvalidError,
 } from '@openlinker/core/returns';
@@ -123,6 +124,7 @@ type ReturnRefusal =
   | ReturnRefundBlockedError
   | ReturnRefundContendedError
   | ReturnRefundObservationInvalidError
+  | ReturnRefundPaymentRetryError
   | ReturnBundleRefusedError
   | ComplaintRefusedError
   | ReturnExchangeRefusedError;
@@ -144,6 +146,7 @@ type ReturnRefusal =
   ReturnRefundBlockedError,
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
+  ReturnRefundPaymentRetryError,
   ReturnBundleRefusedError,
   ComplaintRefusedError,
   ReturnExchangeRefusedError
@@ -161,7 +164,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
         ? exception.detail
         : exception instanceof ComplaintRefusedError
           ? exception.channelMessage
-          : exception instanceof ReturnExchangeRefusedError
+          : exception instanceof ReturnExchangeRefusedError ||
+              exception instanceof ReturnRefundPaymentRetryError
             ? exception.providerMessage
             : null;
 
@@ -217,6 +221,11 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (exception instanceof ReturnExchangeRefusedError) {
       return exception.inDoubt ? 'RETURN_EXCHANGE_IN_DOUBT' : 'RETURN_EXCHANGE_REFUSED';
     }
+    if (exception instanceof ReturnRefundPaymentRetryError) {
+      return exception.reason === 'in-doubt'
+        ? 'RETURN_REFUND_PAYMENT_RETRY_IN_DOUBT'
+        : 'RETURN_REFUND_PAYMENT_RETRY_REFUSED';
+    }
     if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
     if (exception instanceof ReturnRecordRefusedError) return 'RETURN_RECORD_REFUSED';
@@ -230,7 +239,8 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (
       exception instanceof ReturnNotFoundError ||
       exception instanceof ReturnRefundContendedError ||
-      exception instanceof ReturnRefundObservationInvalidError
+      exception instanceof ReturnRefundObservationInvalidError ||
+      exception instanceof ReturnRefundPaymentRetryError
     ) {
       return { returnId: exception.returnId };
     }
@@ -292,6 +302,14 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return HttpStatus.CONFLICT;
     }
 
+    // #4695: the channel said no (422, with its words) or never answered (502).
+    // For every other reason nothing was sent.
+    if (exception instanceof ReturnRefundPaymentRetryError) {
+      if (exception.reason === 'refused') return HttpStatus.UNPROCESSABLE_ENTITY;
+      if (exception.reason === 'in-doubt') return HttpStatus.BAD_GATEWAY;
+      return HttpStatus.CONFLICT;
+    }
+
     // #4624: a sixth photo is the line's state; a wrong file is the payload.
     if (exception instanceof ReturnPhotoRefusedError) {
       return exception.reason === 'too-many' ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
@@ -336,6 +354,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       exception instanceof ReturnMatchRefusedError ||
       exception instanceof ReturnRecordRefusedError ||
       exception instanceof ReturnRefundBlockedError ||
+      exception instanceof ReturnRefundPaymentRetryError ||
       exception instanceof ReturnBundleRefusedError ||
       exception instanceof ReturnRestockAlreadyBlockedError ||
       exception instanceof ComplaintRefusedError ||

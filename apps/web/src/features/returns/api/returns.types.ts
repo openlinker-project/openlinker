@@ -528,6 +528,8 @@ export interface ReturnDetail extends ReturnListItem {
   authorizeAvailability: ReturnAuthorizeAvailability;
   /** #4624 E2: whether the channel takes a commission claim. Optional for older fixtures. */
   commissionClaimSupported?: boolean;
+  /** #4695: whether the channel pays a refund later and can be asked about it. */
+  refundPaymentSupported?: boolean;
   /**
    * Where a restock would land, PER LINE (#2380, widened #3486/#3498 review).
    * Keyed by return-line id — never one shared answer for the whole return,

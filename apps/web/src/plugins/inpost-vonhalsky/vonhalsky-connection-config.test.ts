@@ -14,6 +14,7 @@ describe('vonHalskyConnectionConfig', () => {
     expect(vonHalskyConnectionConfig.readConfigToForm(STORED)).toEqual({
       vonHalskyEnvironment: 'stage',
       vonHalskyOrganizationId: ORGANIZATION_ID,
+      vonHalskyRefundsThroughInpost: '',
     });
   });
 
@@ -24,6 +25,19 @@ describe('vonHalskyConnectionConfig', () => {
       vonHalskyConnectionConfig,
     );
     expect(next).toEqual({ ...STORED, environment: 'production' });
+  });
+
+  it('should store the refund switch as a boolean, and read only a real true as on', () => {
+    const { applyToConfig, readConfigToForm } = vonHalskyConnectionConfig;
+    expect(applyToConfig(STORED, { vonHalskyRefundsThroughInpost: 'true' })).toEqual({
+      ...STORED,
+      refundsThroughInpost: true,
+    });
+    expect(
+      applyToConfig({ refundsThroughInpost: true }, { vonHalskyRefundsThroughInpost: '' }),
+    ).toEqual({ refundsThroughInpost: false });
+    expect(readConfigToForm({ refundsThroughInpost: true }).vonHalskyRefundsThroughInpost).toBe('true');
+    expect(readConfigToForm({ refundsThroughInpost: 'true' }).vonHalskyRefundsThroughInpost).toBe('');
   });
 
   it('should trim a pasted organization ID', () => {

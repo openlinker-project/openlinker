@@ -126,8 +126,16 @@ export interface VonHalskyRefund {
   readonly id: string;
   readonly orderId: string;
   readonly paymentStatus: VonHalskyRefundPaymentStatus | null;
+  /** The decision about the refund itself (`NEW`, `ACCEPTED`, `REJECTED`), verbatim. */
+  readonly caseStatus: string | null;
   readonly amount: VonHalskyMoney | null;
   /** ISO instants. */
   readonly submittedAt: string | null;
   readonly updatedAt: string | null;
+}
+
+/** One refund read by its id. The list does not carry the reason. */
+export interface VonHalskyRefundDetail extends VonHalskyRefund {
+  /** Why InPost declined the payment, verbatim. */
+  readonly declineReason: string | null;
 }

@@ -41,6 +41,18 @@ describe('useRefundSendTarget', () => {
     expect(other.result.current).toBeNull();
   });
 
+  it('should name InPost Buy when its connection sends refunds', async () => {
+    const { result } = renderHook(() => useRefundSendTarget('c1'), {
+      wrapper: wrap({
+        ...sampleConnection,
+        platformType: 'inpost-vonhalsky',
+        config: {},
+        publicConfig: { refundsThroughInpost: true },
+      }),
+    });
+    await waitFor(() => expect(result.current).toBe('inpost-vonhalsky'));
+  });
+
   it('should stay false when publicConfig does not report the opt-in', async () => {
     const getById = vi.fn<(connectionId: string) => Promise<Connection>>().mockResolvedValue(shopify({}));
     const { result } = renderHook(() => useRefundSendTarget('c1'), { wrapper: wrapWith(getById) });
