@@ -276,7 +276,8 @@
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
-    "title": "{name} - {platform}"
+    "title": "{name} - {platform}",
+    "titleWithFirm": "{title}, {firm}"
   },
   "connectionConfigPanel": {
     "empty": "Nie ustawiono żadnych wartości konfiguracji.",
@@ -811,47 +812,24 @@
     "uncheckedTitle": "Tego nie sprawdzimy z góry"
   },
   "connectionsListPage": {
-    "caption": "Skonfigurowane połączenia",
-    "columns": {
-      "actions": "Akcje",
-      "connection": "Połączenie",
-      "identifier": "Identyfikator",
-      "status": "Status"
-    },
-    "defaultAdapter": "adapter domyślny",
-    "description": "Wszystkie skonfigurowane połączenia integracji - filtruj według platformy lub statusu.",
     "empty": {
-      "addFirst": "Dodaj pierwsze połączenie",
-      "clearFilters": "Wyczyść filtry",
       "filtered": "Żadne połączenie nie pasuje do bieżących filtrów.",
-      "title": "Nie znaleziono połączeń",
-      "unfiltered": "Utwórz pierwsze połączenie, aby zacząć konfigurować integracje."
+      "title": "Nie znaleziono połączeń"
     },
     "error": {
       "title": "Nie udało się wczytać połączeń"
-    },
-    "eyebrow": "Integracje",
-    "filters": {
-      "allPlatforms": "Wszystkie platformy",
-      "allStatuses": "Wszystkie statusy",
-      "platform": "Filtruj według platformy",
-      "searchLabel": "Szukaj połączeń",
-      "searchPlaceholder": "Nazwa, platforma lub ID",
-      "status": "Filtruj według statusu"
     },
     "loading": {
       "message": "Pobieranie aktualnej listy połączeń i podsumowania ich kondycji.",
       "title": "Wczytywanie połączeń"
     },
-    "newConnection": "Nowe połączenie",
     "statusOptions": {
       "active": "Aktywne",
       "archived": "Zarchiwizowane",
       "disabled": "Wyłączone",
       "error": "Błąd",
       "needs_reauth": "Wymaga ponownej autoryzacji"
-    },
-    "title": "Połączenia"
+    }
   },
   "createConnectionForm": {
     "create": "Utwórz połączenie",

@@ -92,6 +92,8 @@ export interface LowerLineQuantityInput {
 export interface ClosedParcelReport {
   readonly workId: string;
   readonly closedAt: Date;
+  /** The work's holder, whose settings say when its label is bought; `null` when it has none. */
+  readonly connectionId: string | null;
 }
 
 export interface LowerLineQuantityResult {

@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CSSProperties } from 'react';
 import { ConnectionChip } from './ConnectionChip';
+import { firmColorVars } from '../lib/firm-color';
+import { FirmTagsContext } from '../lib/firm-tags';
 import { SYSTEM_CONNECTION_ID } from '../api/connections.types';
 import { createAuthenticatedSessionAdapter, renderWithProviders } from '../../../test/test-utils';
 
@@ -242,5 +245,50 @@ describe('ConnectionChip', () => {
     );
 
     expect(await screen.findByRole('link')).toHaveAttribute('href', `/connections/${CONNECTION_ID}`);
+  });
+
+  describe('with a firm', () => {
+    const TAGS = new Map([
+      [CONNECTION_ID, { name: 'Sklep Ani', style: firmColorVars('#c2416b') as CSSProperties }],
+    ]);
+    const chip = (onNavigate?: () => void): HTMLElement => {
+      renderWithProviders(
+        <FirmTagsContext.Provider value={TAGS}>
+          <ConnectionChip connectionId={CONNECTION_ID} name="Erli Demo" channel={CHANNEL} onNavigate={onNavigate} />
+        </FirmTagsContext.Provider>,
+      );
+      return screen.getByRole('link', { name: 'Sklep Ani, Erli Demo, Erli' });
+    };
+
+    it('should carry the colour and the name of the firm', () => {
+      const link = chip();
+      expect(link.style.getPropertyValue('--firm-hue-light')).toBe('#c2416b');
+      expect(link.querySelector('.connection-chip__tab')).toHaveTextContent('Sklep Ani');
+    });
+
+    it('should show the names on the first tap and follow the link on the second', () => {
+      const onNavigate = vi.fn();
+      const link = chip(onNavigate);
+      const tap = (): void => {
+        fireEvent.pointerDown(link, { pointerType: 'touch' });
+        fireEvent.click(link);
+      };
+      tap();
+      expect(link).toHaveClass('is-open');
+      fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+      expect(link).not.toHaveClass('is-open');
+      tap();
+      expect(onNavigate).not.toHaveBeenCalled();
+      tap();
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should follow the link at once with a mouse', () => {
+      const onNavigate = vi.fn();
+      const link = chip(onNavigate);
+      fireEvent.pointerDown(link, { pointerType: 'mouse' });
+      fireEvent.click(link);
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -790,6 +790,9 @@
     "setupCard": {
       "badge": "e-Faktury",
       "description": "Połącz Krajowy System e-Faktur (KSeF), aby przesyłać do niego faktury. Potrzebny jest token autoryzacyjny KSeF albo kwalifikowana pieczęć elektroniczna."
+    },
+    "tile": {
+      "docs": "Nie masz programu do faktur? Wystawimy je i wyślemy prosto do KSeF. Bez paragonów."
     }
   }
 }

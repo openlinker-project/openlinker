@@ -256,6 +256,8 @@ export const JobTypeValues = [
   // calls and reads only OL's own tables - `inventory.provenance.backfill` is
   // the naming precedent for a core-owned internal pass.
   'orders.holds.reconcile',
+  // Drives again the orders that waited for their account's shop or firm (ADR-093).
+  'orders.awaitingShop.resume',
 
   // Invoicing (core-owned policy; executed by worker — OL #1120)
   'invoicing.issue',
@@ -478,6 +480,7 @@ export const ConnectionWideJobTypeValues = [
   'inventory.reservations.shortfall',
   'inventory.saleDecrement.reconcileSweep',
   'orders.holds.reconcile',
+  'orders.awaitingShop.resume',
   'salesDocument.batch.tick',
   'subiekt.bridge.reachabilitySweep',
 ] as const satisfies readonly JobType[];
@@ -567,6 +570,8 @@ export const JobOutcomeReasonValues = [
   'auto_dispatch_not_enabled',
   'auto_dispatch_no_weight',
   'auto_dispatch_no_dimensions',
+  // The carrier needs a size template (a locker) and none is configured.
+  'auto_dispatch_no_template',
   'auto_dispatch_no_address',
   'auto_dispatch_no_delivery_method',
   'auto_dispatch_work_not_eligible',
@@ -582,6 +587,10 @@ export const JobOutcomeReasonValues = [
   // burned the ladder. Transient carrier errors (5xx, 408, 429) still retry.
   'auto_dispatch_carrier_refused',
   'auto_dispatch_preflight_failed',
+  // The connection dropped or the carrier failed after the purchase was sent, so
+  // the label may exist. Not a refusal, and not retried: a second POST could buy
+  // a second label.
+  'auto_dispatch_outcome_unknown',
   // #4179: a notifications drain on a connection whose adapter has no inbound
   // queue reader (no queue URL or no AWS access key). A configuration fact
   // only an operator edit changes, so the job ends instead of retrying.

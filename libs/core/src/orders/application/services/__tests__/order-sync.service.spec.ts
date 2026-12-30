@@ -6,13 +6,15 @@
  *
  * @module libs/core/src/orders/application/services/__tests__
  */
+import { FirmScope } from '@openlinker/core/firms';
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type {
   IInventorySaleDecrementService,
   IMasterAbsorbedReservationService,
   PostSaleInventoryRefreshService,
 } from '@openlinker/core/inventory';
 import { OrderSyncService } from '../order-sync.service';
-import type { IIntegrationsService } from '@openlinker/core/integrations';
+import { AdapterNotFoundException, type IIntegrationsService } from '@openlinker/core/integrations';
 import type { OrderProcessorManagerPort } from '../../../domain/ports/order-processor-manager.port';
 import type { OrderSyncRequest } from '../../interfaces/order-sync.service.interface';
 import type { Order, OrderItem } from '../../../domain/types/order.types';
@@ -21,12 +23,14 @@ import type { IMappingConfigService } from '@openlinker/core/mappings';
 import { NoOrderDestinationsAvailableException } from '../../../domain/exceptions/no-order-destinations-available.exception';
 import { OrderCreateContendedException } from '../../../domain/exceptions/order-create-contended.exception';
 import type { SyncLockPort } from '@openlinker/core/sync';
-import { UNMATCHED_PRODUCT_ID_PREFIX, type ExternalIdMapping, type IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import { UNMATCHED_PRODUCT_ID_PREFIX, type Connection, type ExternalIdMapping, type IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import type { IOrderRecordService } from '../../interfaces/order-record.service.interface';
 import type { IOrderHoldService } from '../../interfaces/order-hold.service.interface';
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
 import type { OrderHold } from '../../../domain/entities/order-hold.entity';
 import type { IRetryClassifierRegistry } from '@openlinker/core/sync';
+import { RetryClassifierRegistryService } from '@openlinker/core/sync';
+import { RateLimitAbortedError } from '@openlinker/shared/rate-limit';
 import { ORDER_CREATE_LOCK_TTL_MS } from '../order-create-lock';
 import {
   DuplicateIdentifierMappingError,
@@ -203,6 +207,8 @@ describe('OrderSyncService', () => {
       // #2397 tests assert on: three failures that named the warn count and
       // said nothing about the real cause.
       markDestinationRoutingBlock: jest.fn().mockResolvedValue(undefined),
+      markSentToChosenShop: jest.fn().mockResolvedValue(undefined),
+      wasSentToChosenShop: jest.fn().mockResolvedValue(false),
       updateSyncStatus: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
@@ -255,7 +261,8 @@ describe('OrderSyncService', () => {
       postSaleInventoryRefresh,
       masterAbsorbedReservations,
       retryClassifierRegistry,
-      saleDecrements as unknown as IInventorySaleDecrementService
+      saleDecrements as unknown as IInventorySaleDecrementService,
+      singleFirmScopeService()
     );
   });
 
@@ -686,6 +693,50 @@ describe('OrderSyncService', () => {
         })
       ).rejects.toBe(throttled);
       expect(ok.createOrder).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the destination create never left the rate-limit queue (#4608)', () => {
+      const notSent = new RateLimitAbortedError();
+      const deferralBudget = { spentMs: 0, maxMs: 86_400_000 };
+
+      function useRealRegistry(): RetryClassifierRegistryService {
+        const registry = new RetryClassifierRegistryService();
+        retryClassifierRegistry.isNonRetryable.mockImplementation((cause) =>
+          registry.isNonRetryable(cause)
+        );
+        retryClassifierRegistry.resolveRetryDeferral.mockImplementation((cause) =>
+          registry.resolveRetryDeferral(cause)
+        );
+        const adapter = {
+          createOrder: jest.fn().mockRejectedValue(notSent),
+        } as unknown as jest.Mocked<OrderProcessorManagerPort>;
+        registerDestinations([{ connectionId: 'dest-bad', adapter }]);
+        return registry;
+      }
+
+      it('should rethrow so the job is deferred', async () => {
+        useRealRegistry();
+
+        await expect(
+          service.syncOrder({
+            order: createOrder(),
+            sourceConnectionId: 'source-1',
+            deferralBudget,
+          })
+        ).rejects.toBe(notSent);
+      });
+
+      it('should settle as failed when a classifier calls the failure non-retryable', async () => {
+        useRealRegistry().register('terminal', { isNonRetryable: () => true });
+
+        const results = await service.syncOrder({
+          order: createOrder(),
+          sourceConnectionId: 'source-1',
+          deferralBudget,
+        });
+
+        expect(results[0].status).toBe('failed');
+      });
     });
 
     it('should settle a deferrable failure as failed when the caller passes no budget (#3984)', async () => {
@@ -1611,13 +1662,13 @@ describe('OrderSyncService', () => {
   describe('unfiltered fan-out characterisation', () => {
     const FROZEN_NOW = new Date('2026-08-31T12:00:00.000Z');
 
-    it('should resolve destinations with exactly one capability key and nothing else', async () => {
+    it('should list destinations by capability alone, without building their adapters', async () => {
       const adapter = makeAdapter();
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
 
       await service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
 
-      // Exactly one DESTINATION listing call, carrying exactly one key. The
+      // Exactly one DESTINATION listing call, naming only the capability. The
       // filter must be applied to the RESULT, never pushed into the listing
       // argument, or the three conditions behind an empty result stop being
       // distinguishable.
@@ -1636,8 +1687,9 @@ describe('OrderSyncService', () => {
       );
       expect(destinationListings).toHaveLength(1);
       const [listingArg] = destinationListings;
-      expect(Object.keys(listingArg)).toEqual(['capability']);
-      expect(listingArg).toStrictEqual({ capability: 'OrderProcessorManager' });
+      // Lazy since ADR-093: a shop this order does not go to is never built, so
+      // its broken credentials cannot stop the order.
+      expect(listingArg).toStrictEqual({ capability: 'OrderProcessorManager', lazy: true });
     });
 
     it('should hand the destination a byte-identical createOrder payload', async () => {
@@ -1719,6 +1771,273 @@ describe('OrderSyncService', () => {
 
       expect(results.map((r) => r.destinationConnectionId)).toEqual(['dest-a', 'dest-b']);
       expect(self.createOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── One order, one shop (ADR-093) ─────────────────────────────────────────
+  describe('the shop an account names', () => {
+    interface Shop {
+      id: string;
+      status?: string;
+      firmId?: string;
+      takesOrders?: boolean;
+    }
+    interface Case {
+      name: string;
+      source?: { config?: Record<string, unknown>; isShop?: boolean; firmId?: string | null };
+      shops: Shop[];
+      /** Shops the order is already in. */
+      holders?: string[];
+      sentOnce?: boolean;
+      goesTo: string[];
+      reason: string | null;
+      throws?: boolean;
+    }
+    const named = (id: string) => ({ config: { masterCatalogConnectionId: id } });
+
+    const cases: Case[] = [
+      { name: 'every shop when none is named', shops: [{ id: 'a' }, { id: 'b' }], goesTo: ['a', 'b'], reason: null },
+      { name: 'the named shop only', source: named('b'), shops: [{ id: 'a' }, { id: 'b' }], goesTo: ['b'], reason: null },
+      {
+        name: 'nowhere while the named shop is switched off',
+        source: named('b'),
+        shops: [{ id: 'a' }, { id: 'b', status: 'disabled' }],
+        goesTo: [],
+        reason: 'chosen-shop-unavailable',
+      },
+      {
+        name: 'nowhere when the named shop belongs to another firm',
+        source: named('b'),
+        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        goesTo: [],
+        reason: 'chosen-shop-other-firm',
+      },
+      {
+        name: 'every shop when the named one takes no orders',
+        source: named('b'),
+        shops: [{ id: 'a' }, { id: 'b', takesOrders: false }],
+        goesTo: ['a'],
+        reason: null,
+      },
+      {
+        name: 'nowhere when the account works without a shop',
+        source: { config: { orderDestination: 'none' } },
+        shops: [{ id: 'a' }],
+        goesTo: [],
+        reason: 'account-without-shop',
+      },
+      {
+        name: 'nowhere for an order bought in a shop',
+        source: { isShop: true },
+        shops: [{ id: 'a' }],
+        goesTo: [],
+        reason: 'kept-in-source-shop',
+      },
+      {
+        name: 'nowhere, said the older way, for the only shop there is',
+        source: { isShop: true },
+        shops: [],
+        goesTo: [],
+        reason: 'no-destination-configured',
+      },
+      {
+        name: 'nowhere when nobody knows whose the account is',
+        source: { firmId: null },
+        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        goesTo: [],
+        reason: 'source-without-firm',
+      },
+      {
+        name: 'the shop it is already in, whatever is named now',
+        source: named('a'),
+        shops: [{ id: 'a' }, { id: 'b' }],
+        holders: ['b'],
+        goesTo: ['b'],
+        reason: null,
+      },
+      {
+        name: 'the shop a past choice put it in, when no shop is named now',
+        shops: [{ id: 'a' }, { id: 'b' }],
+        holders: ['b'],
+        sentOnce: true,
+        goesTo: ['b'],
+        reason: null,
+      },
+      {
+        name: 'every shop when no choice ever put it in one',
+        shops: [{ id: 'a' }, { id: 'b' }],
+        holders: ['b'],
+        goesTo: ['a', 'b'],
+        reason: null,
+      },
+      {
+        name: 'the named shop when the one it was in is archived',
+        source: named('a'),
+        shops: [{ id: 'a' }, { id: 'b', status: 'archived' }],
+        holders: ['b'],
+        goesTo: ['a'],
+        reason: null,
+      },
+      {
+        name: 'nowhere, to be tried again, while the shop it is in is switched off',
+        source: named('a'),
+        shops: [{ id: 'a' }, { id: 'b', status: 'disabled' }],
+        holders: ['b'],
+        goesTo: [],
+        reason: 'no-active-destination',
+        throws: true,
+      },
+      {
+        name: 'nowhere when the shop it is in stopped taking orders',
+        source: named('a'),
+        shops: [{ id: 'a' }, { id: 'b', takesOrders: false }],
+        holders: ['b'],
+        goesTo: [],
+        reason: 'no-destination-configured',
+      },
+      {
+        name: 'nowhere when the shop it is in moved to another firm',
+        source: named('a'),
+        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        holders: ['b'],
+        goesTo: [],
+        reason: 'kept-in-source-shop',
+      },
+    ];
+
+    it.each(cases)('should send the order to $name', async (row) => {
+      const { source = {}, shops, holders = [], sentOnce = false } = row;
+      const connection = (
+        id: string,
+        rest: { status?: string; firmId?: string | null; config?: Record<string, unknown> },
+        enabledCapabilities: string[]
+      ): Connection =>
+        ({
+          id,
+          name: id,
+          platformType: 'test',
+          status: rest.status ?? 'active',
+          firmId: rest.firmId === undefined ? 'firm-1' : rest.firmId,
+          config: rest.config ?? {},
+          enabledCapabilities,
+        }) as unknown as Connection;
+      const account = connection(
+        'source-1',
+        source,
+        source.isShop ? ['OrderSource', 'ProductMaster'] : ['OrderSource', 'OfferManager']
+      );
+      const connections = shops.map((shop) =>
+        connection(shop.id, shop, shop.takesOrders === false ? [] : ['OrderProcessorManager'])
+      );
+      const severalFirms = connections.some(({ firmId }) => firmId === 'firm-2');
+      const scopeOf = (id: string): FirmScope =>
+        new FirmScope([account, ...connections].find((c) => c.id === id) ?? null, severalFirms, new Set());
+
+      catalogueConnectionIds = shops.map(({ id }) => id);
+      integrationsService.listCapabilityAdapters.mockImplementation(((filters: {
+        capability: string;
+        includeAllStatuses?: boolean;
+      }) =>
+        Promise.resolve(
+          connections
+            .filter((c) => c.enabledCapabilities.includes(filters.capability))
+            .filter((c) =>
+              filters.includeAllStatuses ? c.status !== 'archived' : c.status === 'active'
+            )
+            .map((c) => ({
+              connectionId: c.id,
+              connection: c,
+              adapter: makeAdapter({ orderId: `in-${c.id}` }),
+              metadata: {},
+            }))
+        )) as never);
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        supportedCapabilities: ['ProductMaster', 'OrderProcessorManager'],
+      } as never);
+      identifierMapping.getExternalIds.mockImplementation(
+        withCatalogue(
+          holders.map((connectionId) => ({
+            entityType: 'Order',
+            externalId: `in-${connectionId}`,
+            connectionId,
+            platformType: 'test',
+          }))
+        )
+      );
+      orderRecordService.wasSentToChosenShop.mockResolvedValue(sentOnce);
+      service = new OrderSyncService(
+        integrationsService,
+        mappingConfigService,
+        syncLock,
+        identifierMapping,
+        orderRecordService,
+        orderHoldService,
+        postSaleInventoryRefresh,
+        masterAbsorbedReservations,
+        retryClassifierRegistry,
+        saleDecrements as unknown as IInventorySaleDecrementService,
+        {
+          forConnection: (id) => Promise.resolve(scopeOf(id)),
+          forConnections: (ids) => Promise.resolve(new Map(ids.map((id) => [id, scopeOf(id)]))),
+          assertMayWorkTogether: () => Promise.resolve(),
+        }
+      );
+
+      const sync = service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' });
+
+      if (row.throws) {
+        await expect(sync).rejects.toBeInstanceOf(NoOrderDestinationsAvailableException);
+      } else {
+        expect((await sync).map((result) => result.destinationConnectionId)).toEqual(row.goesTo);
+      }
+      const [, block] = orderRecordService.markDestinationRoutingBlock.mock.calls[0];
+      expect(block?.reason ?? null).toBe(row.reason);
+    });
+  });
+
+  // The listing is lazy, so an adapter that cannot be built fails here and not there.
+  describe('a destination whose adapter cannot be built', () => {
+    const register = (error: Error, ...working: string[]): void => {
+      registerDestinations(
+        working.map((connectionId) => ({ connectionId, adapter: makeAdapter() }))
+      );
+      const list = integrationsService.listCapabilityAdapters.getMockImplementation();
+      integrationsService.listCapabilityAdapters.mockImplementation((async (filters: never) => [
+        ...((await list?.(filters)) ?? []),
+        {
+          connectionId: 'broken',
+          connection: { id: 'broken' },
+          metadata: {},
+          get adapter() {
+            return Promise.reject(error);
+          },
+        },
+      ]) as never);
+    };
+    const sync = (destinationConnectionIds?: string[]) =>
+      service.syncOrder({
+        order: createOrder(),
+        sourceConnectionId: 'source-1',
+        ...(destinationConnectionIds ? { destinationConnectionIds } : {}),
+      });
+
+    it('should skip it and send the order to the other shops when its adapter is not in this build', async () => {
+      register(new AdapterNotFoundException('gone.v1'), 'dest-a');
+      expect((await sync()).map((result) => result.destinationConnectionId)).toEqual(['dest-a']);
+    });
+
+    it('should report it as unreachable when the router named it', async () => {
+      register(new AdapterNotFoundException('gone.v1'), 'dest-a');
+      await expect(sync(['broken'])).rejects.toBeInstanceOf(NoOrderDestinationsAvailableException);
+      expect(orderRecordService.markDestinationRoutingBlock).toHaveBeenCalledWith(
+        'ol_order_123',
+        expect.objectContaining({ reason: 'routed-destinations-unavailable' })
+      );
+    });
+
+    it('should fail the run on any other error, so the order is tried again', async () => {
+      register(new Error('credentials unreadable'), 'dest-a');
+      await expect(sync()).rejects.toThrow('credentials unreadable');
     });
   });
 

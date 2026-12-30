@@ -9,6 +9,7 @@
  *
  * @module plugins/shoper
  */
+import { getMessages } from '../../shared/i18n';
 import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
@@ -42,6 +43,31 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
       to: '/connections/new/shoper',
       get badge(): string {
         return getShoperMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: shoperSetupRoute,
+        code: 'SR',
+        place: 'products',
+        counts: 'shops',
+        order: 3,
+        ordersStartOff: true,
+        loginFields: [
+          {
+            key: 'token',
+            get label(): string {
+              return getMessages('connections').shoperSetupForm.fields.token.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get products(): string {
+            return getShoperMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getShoperMessages().plugin.tile.orders;
+          },
+        },
       },
     },
     // Shoper has no OAuth redirect: re-authenticating means pasting a new token (#4447).

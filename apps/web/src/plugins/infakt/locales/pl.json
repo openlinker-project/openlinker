@@ -262,6 +262,9 @@
     "setupCard": {
       "badge": "Klucz API",
       "description": "Polska platforma księgowa z wbudowaną integracją z KSeF"
+    },
+    "tile": {
+      "docs": "Masz konto w inFakcie? Tam powstaną faktury i korekty. Bez paragonów."
     }
   }
 }

@@ -84,6 +84,13 @@ export type ShipmentDispatchInput = {
    * See `FulfillmentWorkDispatchConflictException`.
    */
   fulfillmentWorkId?: string;
+  /**
+   * No person is watching this dispatch (the auto-dispatch job). An earlier
+   * purchase with an unknown outcome is then only ADOPTED, never followed by a
+   * new one: `LabelPurchaseUnsettledException` instead. An operator who asks
+   * again still gets the best-effort lookup and a fresh label.
+   */
+  unattended?: boolean;
   /** Add one more label instead of returning the order's existing one (#4467). */
   additionalLabel?: AdditionalLabelRequest;
   // `deliveryMethodId` is omitted: the seam resolves the provider delivery

@@ -202,4 +202,11 @@ export interface IOrderSyncService {
    *   case above.
    */
   syncOrder(request: OrderSyncRequest): Promise<OrderSyncResult[]>;
+
+  /**
+   * Whether a new order of this account would wait: nobody knows whose the
+   * account is, or its chosen shop is switched off or belongs to another firm
+   * (ADR-093).
+   */
+  wouldOrdersWait(sourceConnectionId: string): Promise<boolean>;
 }

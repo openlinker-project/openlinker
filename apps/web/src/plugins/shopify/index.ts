@@ -49,6 +49,21 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getShopifyMessages().plugin.setupCardBadge;
       },
+      tile: {
+        wizard: shopifySetupRoute,
+        code: 'SF',
+        place: 'products',
+        counts: 'shops',
+        order: 4,
+        jobs: {
+          get products(): string {
+            return getShopifyMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getShopifyMessages().plugin.tile.orders;
+          },
+        },
+      },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
     // One click from the connection page; the server reuses the stored store and app credentials (#4568, #4569).

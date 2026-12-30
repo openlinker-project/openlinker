@@ -15,6 +15,9 @@ export interface IRetryClassifierRegistry {
   /** True when any registered classifier reports the cause as non-retryable. */
   isNonRetryable(cause: unknown): boolean;
 
-  /** The first usable, coerced deferral a registered classifier reports, else null. */
+  /**
+   * The first usable, coerced deferral a registered classifier reports, else a
+   * fixed one for a rate-limit wait error, else null.
+   */
   resolveRetryDeferral(cause: unknown): RetryDeferral | null;
 }
