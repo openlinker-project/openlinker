@@ -9,6 +9,9 @@ The demo boots, from a clean checkout: PostgreSQL, Redis, MySQL, a seeded
 PrestaShop (with the OpenLinker module pre-mounted), and the full OpenLinker app
 tier — API + Worker + admin UI.
 
+> **Installing for real use?** Follow the
+> [production deployment guide](./production-deployment-guide.md) instead.
+>
 > **Local evaluation only.** Credentials are intentionally not production-safe and
 > the stack is not hardened (no TLS, default passwords). Do not expose it publicly.
 >
