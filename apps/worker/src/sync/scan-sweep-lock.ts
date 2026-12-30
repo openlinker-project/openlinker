@@ -25,6 +25,7 @@
  * @module apps/worker/src/sync
  */
 import type { SyncJobHandlerResult, SyncLockPort } from '@openlinker/core/sync';
+import { ContendedWriteError } from '@openlinker/core/sync';
 import type { Logger } from '@openlinker/shared/logging';
 import { resolveSweepLockTtlMs } from './bounded-sweep';
 
@@ -55,6 +56,11 @@ export function scanSweepLockKey(kind: ScanSweepKind, connectionId: string): str
  * the holder is doing this connection's work, and the cursor has not moved, so
  * the next tick continues from where the holder leaves it. Throwing instead
  * would spend a retry attempt on a healthy condition.
+ *
+ * That holds only while the position is a stored cursor. When it travels in the
+ * job payload, no later tick knows it, so skipping drops the rest of the scan.
+ * Such a caller passes `onContention: 'defer'`, and the runner requeues the same
+ * job without spending an attempt (#2617).
  */
 export async function runExclusiveScanSweep(input: {
   syncLock: SyncLockPort;
@@ -63,11 +69,18 @@ export async function runExclusiveScanSweep(input: {
   lockTtlMs: number;
   jobType: string;
   logger: Logger;
+  onContention?: 'skip' | 'defer';
   run: () => Promise<SyncJobHandlerResult>;
 }): Promise<SyncJobHandlerResult> {
   const lockKey = scanSweepLockKey(input.kind, input.connectionId);
   const lockToken = await input.syncLock.acquire(lockKey, input.lockTtlMs);
   if (lockToken === null) {
+    if (input.onContention === 'defer') {
+      throw new ContendedWriteError(
+        `${input.jobType} deferred for connection ${input.connectionId}: ${lockKey} already in progress`,
+        lockKey
+      );
+    }
     input.logger.log(
       `${input.jobType} skipped for connection ${input.connectionId}: ${lockKey} already in progress`
     );
