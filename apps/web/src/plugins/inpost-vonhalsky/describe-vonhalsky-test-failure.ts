@@ -34,8 +34,15 @@ export function describeVonHalskyTestFailure(result: ConnectionTestFailure): str
     case 'unexpected-status':
       return result.status === undefined
         ? copy.unknown
-        : interpolate(copy.status, { status: String(result.status) });
+        : interpolate(isPermanent(result.status) ? copy.statusRefused : copy.status, {
+            status: String(result.status),
+          });
     default:
       return null;
   }
+}
+
+/** A refusal of the request itself: the same test gets the same answer again. */
+function isPermanent(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 429;
 }
