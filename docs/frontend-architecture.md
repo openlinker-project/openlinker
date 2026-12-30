@@ -577,6 +577,7 @@ one published image has to work at every installation's address:
 nginx answers `/config.js` with them, `index.html` loads that file before the
 application, and `shared/config/env.ts` reads them through `runtimeSetting()`. An
 empty value keeps the built-in one, so an image built per environment works as before.
+The dev server and `vite preview` serve the empty `public/config.js` instead.
 
 Read settings from `env`, never from `window.__OPENLINKER_CONFIG__` directly. Keep
 this list short: everything in it is public, and everything else stays a build-time

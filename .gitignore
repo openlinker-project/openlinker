@@ -28,6 +28,7 @@ apps/**/*.d.ts
 apps/**/*.d.ts.map
 !apps/**/jest.config.js
 !apps/**/.eslintrc.js
+!apps/web/public/config.js
 !libs/**/jest.config.js
 !libs/**/.eslintrc.js
 
