@@ -87,6 +87,28 @@ join across contexts wherever convenient — most cross-context reads still belo
   benefit, since there is no import contract to protect. Same-context joins pass the ORM entity
   class, so a rename stays a compile-time break.
 
+**Amendment (#2886) - more orders per day do not change this decision:**
+- The Alternatives section rejects a materialized view as *"disproportionate to today's data
+  volume"*. #2886 re-examined that after the programme-wide persona change to ~1000 orders/day
+  (`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1). **The decision holds, because the joins it was
+  written for do not read order rows.**
+- `products`, `product_variants` and `inventory_items` grow with the catalogue. A shop selling ten
+  times as much sells the same SKUs.
+- `identifier_mappings` grows with **both**: it holds `Order`, `Customer` and `Shipment` rows beside the
+  catalogue ones, at least 365 000 `Order` rows a year at ~1000 orders/day. The joins stay
+  independent of that because each one fixes `entityType` to `Offer` or `Product`, and `entityType` is
+  the leading column of both indexes on the table (`(entityType, connectionId, internalId)` and
+  `(entityType, platformType, connectionId, externalId)`).
+- This says nothing about a larger **catalogue**. The personas still say 50-1000 SKUs, but the sync work
+  is sized against far more ([ADR-048](./048-incremental-catalog-replication.md) and
+  [ADR-069](./069-operator-settable-sweep-pacing.md) argue from 100 000 products). For that axis the
+  Migration path below applies: revisit with real numbers.
+- Joins added later under this ADR are not covered by this check. Some read order-driven tables, for
+  example the product list's available-to-promise subquery over `reservations`. Each has to state its
+  own growth axis.
+- Written down so that nobody transfers the finding about
+  [ADR-039](./039-order-analytics-read-model-persistence-strategy.md) to this ADR by association.
+
 **Migration path (if applicable):**
 - If join cost becomes a measured performance problem, revisit the "denormalize" alternative above
   with real numbers instead of pre-optimizing now.

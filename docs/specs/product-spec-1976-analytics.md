@@ -48,7 +48,7 @@ The other two pillars are comparatively sound: **per-channel split for the same 
 |---|---|
 | Company size | Solo merchant to small SMB (1–5 people); the person reading this page is often the same person who packs the boxes |
 | Sophistication | Non-technical operator. Comfortable in the OL admin UI. Not a BI or SQL user; will not build a report |
-| Volume | 50–1000 SKUs; 10–100 orders/day; **≥2 selling channels connected to OL** (this is the qualifying condition, not the SKU count) |
+| Volume | 50–1000 SKUs; 10–100 orders/day; **≥2 selling channels connected to OL** (this is the qualifying condition, not the SKU count). The order volume is superseded: the programme now targets ~1000 orders/day (`product-spec-oms-wave3b-scan-pick-pack.md` § 1.1; effect on the read model in ADR-039 § Amendment (#2886)) |
 | Geography | PL-first — Allegro plus a PrestaShop or WooCommerce shop, PLN-denominated |
 
 **Secondary — the agency operator** running several client shops on one OL instance. Same page, different question ("which client account needs attention this week"), and a strong pull toward per-connection scoping. Explicitly *not* being designed for in v1, but noted because it argues against hard-coding a single-tenant framing.
