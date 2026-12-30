@@ -3,11 +3,13 @@
  *
  * Reads offers by id in as few calls as it can. The offer list has no filter by
  * id, but one page returns 30 full offers. So many ids are read from the list
- * when that costs fewer calls, and one by one otherwise.
+ * when that costs fewer calls, and one by one otherwise. An offer that InPost
+ * refuses to show does not stop the others.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  */
 import { VonHalskyApiException } from '../../domain/exceptions/vonhalsky-api.exception';
+import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
 import {
   mapVonHalskyRecords,
   readVonHalskyPageTotal,
@@ -17,6 +19,7 @@ import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
 import {
   vonHalskyOrganizationPath,
   type IVonHalskyHttpClient,
+  type VonHalskyReadOptions,
 } from '../http/vonhalsky-http-client.interface';
 import { readVonHalskyOffer } from '../mappers/vonhalsky-offer.mapper';
 
@@ -26,6 +29,21 @@ export const VONHALSKY_MAX_OFFER_PAGE = 30;
 export interface VonHalskyOfferPage extends VonHalskyRecords<VonHalskyOffer> {
   /** Null when InPost sent no usable total. */
   readonly total: number | null;
+}
+
+export interface VonHalskyOfferLookup {
+  /** Null for an offer that InPost does not have. */
+  readonly found: ReadonlyMap<string, VonHalskyOffer | null>;
+  /** Offers whose own read failed, with the error. */
+  readonly unreadable: ReadonlyMap<string, Error>;
+}
+
+/** The fault is in this one offer or its id, so the next offer can still be read. */
+function isFaultOfOneOffer(error: unknown): error is Error {
+  return (
+    error instanceof VonHalskyUnreadableAnswerException ||
+    (error instanceof VonHalskyApiException && [400, 409, 422].includes(error.statusCode))
+  );
 }
 
 export class VonHalskyOfferReader {
@@ -39,9 +57,9 @@ export class VonHalskyOfferReader {
   }
 
   /** Null when InPost has no such offer. */
-  async read(offerId: string): Promise<VonHalskyOffer | null> {
+  async read(offerId: string, options?: VonHalskyReadOptions): Promise<VonHalskyOffer | null> {
     try {
-      return readVonHalskyOffer(await this.client.get(this.offerPath(offerId)));
+      return readVonHalskyOffer(await this.client.get(this.offerPath(offerId), undefined, options));
     } catch (error) {
       if (error instanceof VonHalskyApiException && error.statusCode === 404) {
         return null;
@@ -64,13 +82,14 @@ export class VonHalskyOfferReader {
   }
 
   /**
-   * Every id of `offerIds`, with null for an offer that InPost does not have.
-   * An id that the list did not show is always read by itself, because a page
-   * can hold a row that the plugin cannot read.
+   * Answers for every id of `offerIds`, in `found` or in `unreadable`. An id that
+   * the list did not show is always read by itself, because a page can hold a
+   * row that the plugin cannot read.
    */
-  async readMany(offerIds: readonly string[]): Promise<Map<string, VonHalskyOffer | null>> {
+  async readMany(offerIds: readonly string[]): Promise<VonHalskyOfferLookup> {
     const missing = new Set(offerIds);
     const found = new Map<string, VonHalskyOffer | null>();
+    const unreadable = new Map<string, Error>();
     if (missing.size > 1) {
       let offset = 0;
       let pagesLeft = 1;
@@ -87,9 +106,16 @@ export class VonHalskyOfferReader {
       }
     }
     for (const offerId of missing) {
-      found.set(offerId, await this.read(offerId));
+      try {
+        found.set(offerId, await this.read(offerId));
+      } catch (error) {
+        if (!isFaultOfOneOffer(error)) {
+          throw error;
+        }
+        unreadable.set(offerId, error);
+      }
     }
-    return found;
+    return { found, unreadable };
   }
 
   /** The whole list, or null when it has more than `maxPages` pages. */

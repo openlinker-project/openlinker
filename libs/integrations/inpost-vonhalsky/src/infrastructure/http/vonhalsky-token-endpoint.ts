@@ -30,8 +30,6 @@ export const VONHALSKY_TOKEN_TIMEOUT_MS = 15_000;
 /** InPost's FAQ promises 5 minutes. Used when the answer names no lifetime. */
 const DEFAULT_LIFETIME_SECONDS = 300;
 
-const REJECTED_KEYS_ERRORS: ReadonlySet<string> = new Set(['invalid_client', 'unauthorized_client']);
-
 export interface VonHalskyIssuedToken {
   readonly token: string;
   readonly lifetimeSeconds: number;
@@ -86,9 +84,17 @@ export async function requestVonHalskyToken(
 function toLoginException(answer: VonHalskyRawAnswer): Error {
   const { code } = parseVonHalskyErrorBody(answer.text);
   const suffix = code === null ? '' : ` (${maskVonHalskyText(code)})`;
-  if (answer.status === 401 || (code !== null && REJECTED_KEYS_ERRORS.has(code))) {
+  // RFC 6749: the keys are known, but the application may not use this login method.
+  if (code === 'unauthorized_client') {
     return new VonHalskyAuthenticationException(
-      `InPost Von Halsky rejected the client id or the client secret${suffix}`,
+      `InPost Von Halsky does not let this application use the login method Client credentials${suffix}. ` +
+        'Create an application with that method in the Merchant Portal, in Integrations -> API',
+    );
+  }
+  if (answer.status === 401 || code === 'invalid_client') {
+    return new VonHalskyAuthenticationException(
+      `InPost Von Halsky rejected the client id or the client secret${suffix}. Check both values. ` +
+        'InPost shows a secret once, so a lost secret needs a new application',
     );
   }
   if (code === 'invalid_scope') {

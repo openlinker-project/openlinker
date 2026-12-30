@@ -55,6 +55,7 @@ import {
   type TaxonomyIdentityProvider,
   type TaxonomyOwner,
   type UpdateOfferFieldsCommand,
+  type UpdateOfferFieldsReport,
   type UpdateOfferQuantitiesBatchCommand,
   type UpdateOfferQuantitiesBatchResult,
   type UpdateOfferQuantityCommand,
@@ -156,7 +157,7 @@ export class VonHalskyOfferManagerAdapter
       new VonHalskyOfferCommandReader(client, organizationId),
       listing.attempts,
     );
-    this.fieldWriter = new VonHalskyOfferFieldWriter(client, this.offers);
+    this.fieldWriter = new VonHalskyOfferFieldWriter(connectionId, client, this.offers);
     this.hints = new VonHalskyProductHints(connectionId, organizationId, client);
     this.stockWriter = new VonHalskyStockWriter(
       client,
@@ -262,7 +263,7 @@ export class VonHalskyOfferManagerAdapter
     );
   }
 
-  updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<void> {
+  updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
     return this.fieldWriter.write(cmd);
   }
 

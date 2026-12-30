@@ -12,13 +12,20 @@
  * InPost refuses a price without the tax rate, so the parts of the price that
  * do not change go back as the offer has them.
  *
+ * Nothing is written to a closed or rejected offer. A price alone is reported as
+ * frozen: the offer stays linked, and a throw would stop core before the other
+ * offers of the same product. Any other change throws, because no caller shows
+ * the operator a frozen title, description or tax rate.
+ *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  */
 import type {
   CreateOfferValidationError,
   OfferFieldUpdate,
   UpdateOfferFieldsCommand,
+  UpdateOfferFieldsReport,
 } from '@openlinker/core/listings';
+import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
@@ -34,22 +41,30 @@ import {
 } from '../../domain/policies/vonhalsky-offer-write.policy';
 import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
 import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
+import { isLinkableVonHalskyOffer } from '../mappers/vonhalsky-offer.mapper';
 import type { VonHalskyOfferReader } from './vonhalsky-offer-reader';
 
 export class VonHalskyOfferFieldWriter {
+  private readonly logger = new Logger(VonHalskyOfferFieldWriter.name);
+
   constructor(
+    private readonly connectionId: string,
     private readonly client: IVonHalskyHttpClient,
     private readonly offers: VonHalskyOfferReader,
   ) {}
 
-  async write({ externalOfferId, fields }: UpdateOfferFieldsCommand): Promise<void> {
+  async write({ externalOfferId, fields }: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
     const product = readContent(fields);
     const amount = fields.price === undefined ? null : readVonHalskyPriceAmount(fields.price);
     const taxRateInfo = fields.taxRate === undefined ? null : requireTaxRate(fields.taxRate);
     if (product === null && amount === null && taxRateInfo === null) {
-      return;
+      return {};
     }
-    const offer = requireWritableVonHalskyOffer(externalOfferId, await this.offers.read(externalOfferId));
+    const found = await this.offers.read(externalOfferId);
+    if (found !== null && !isLinkableVonHalskyOffer(found) && product === null && taxRateInfo === null) {
+      return this.reportFrozenPrice(found);
+    }
+    const offer = requireWritableVonHalskyOffer(externalOfferId, found);
     await this.client.patch(
       this.offers.offerPath(offer.id),
       {
@@ -60,6 +75,18 @@ export class VonHalskyOfferFieldWriter {
       },
       { mergePatch: true, idempotent: true },
     );
+    return {};
+  }
+
+  private reportFrozenPrice(offer: VonHalskyOffer): UpdateOfferFieldsReport {
+    this.logger.warn(
+      `No price written to the ${offer.status} InPost Von Halsky offer ${offer.id} ` +
+        `[connectionId=${this.connectionId}]`,
+    );
+    const currentValue = offer.price?.grossAmount.toFixed(2);
+    return {
+      frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
+    };
   }
 }
 

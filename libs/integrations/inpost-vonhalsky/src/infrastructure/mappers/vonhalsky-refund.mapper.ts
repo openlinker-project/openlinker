@@ -36,6 +36,7 @@ export function readVonHalskyRefund(answer: unknown): VonHalskyRefund {
   return {
     id,
     orderId,
+    caseStatus: readJsonText(source?.status),
     paymentStatus: readPaymentStatus(id, source?.refundPaymentStatus),
     amount: readJsonMoney(source?.refundAmount),
     submittedAt: readJsonInstant(source?.dateSubmitted),
@@ -43,7 +44,7 @@ export function readVonHalskyRefund(answer: unknown): VonHalskyRefund {
   };
 }
 
-/** InPost documents null as a value: no payment was started. */
+/** The specification allows null and does not explain it. */
 function readPaymentStatus(id: string, value: unknown): VonHalskyRefundPaymentStatus | null {
   if (value === null || value === undefined) {
     return null;
