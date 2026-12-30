@@ -23,6 +23,17 @@ describe('inpostVonHalskyPlugin', () => {
     expect(inpostVonHalskyPlugin.platform?.setupCard?.to).toBe('/connections/new/inpost-vonhalsky');
   });
 
+  it('should stand among the sales channels of the connections page', () => {
+    const tile = inpostVonHalskyPlugin.platform?.setupCard?.tile;
+    expect(tile?.place).toBe('sales');
+    expect(tile?.wizard).toBe(inpostVonHalskyPlugin.build?.routes?.[0]);
+    expect(Object.keys(tile?.jobs ?? {})).toEqual(['offers', 'orders']);
+    expect(tile?.loginFields?.map(({ key, secret }) => [key, secret === true])).toEqual([
+      ['clientId', false],
+      ['clientSecret', true],
+    ]);
+  });
+
   it('should contribute config editing, credentials and its own test wording', () => {
     expect(inpostVonHalskyPlugin.platform?.StructuredConfigSection).toBeDefined();
     expect(inpostVonHalskyPlugin.platform?.connectionConfig).toBeDefined();

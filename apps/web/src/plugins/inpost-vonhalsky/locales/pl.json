@@ -23,6 +23,10 @@
     "setupCard": {
       "badge": "Kanał sprzedaży",
       "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
+    },
+    "tile": {
+      "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy opłacone zamówienia."
     }
   },
   "schema": {

@@ -23,6 +23,10 @@
     "setupCard": {
       "badge": "Sales channel",
       "description": "Connect your store on InPost Buy (InPost Von Halsky), the marketplace in the InPost Mobile app. This does not buy shipping labels."
+    },
+    "tile": {
+      "offers": "You list offers in the InPost panel and we keep their stock up to date.",
+      "orders": "We fetch paid orders."
     }
   },
   "schema": {

@@ -363,7 +363,9 @@ describe('choosing who serves an account', () => {
     expect(updateCredentials).not.toHaveBeenCalled();
     await userEvent.type(within(panel).getByLabelText('API token'), 'wrong');
     await userEvent.click(save);
-    expect(await within(panel).findByText(/InPost still refuses this data/)).toBeInTheDocument();
+    expect(
+      await within(panel).findByText(/InPost - shipping labels still refuses this data/)
+    ).toBeInTheDocument();
     await userEvent.click(save);
     expect(await screen.findByText('parcels works again.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
