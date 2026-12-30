@@ -83,6 +83,8 @@ export interface PriceChangeQueueItem {
    * for the ADR-077 net-to-gross wave, which is never auto-applied. `null` otherwise.
    */
   cause: PriceChangeCause | null;
+  /** `true` while an accepted price is on its way to the destination; nothing can be decided then. */
+  publishing: boolean;
   /** `true` when a re-detection landed after this episode was opened. */
   needsRefresh: boolean;
   /** The version token the accept/edit staleness guard compares against. */

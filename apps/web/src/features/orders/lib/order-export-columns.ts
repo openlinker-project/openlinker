@@ -31,7 +31,7 @@ export const ORDER_EXPORT_COLUMN_GROUPS: readonly OrderExportColumnGroup[] = [
     columns: ['orderNumber', 'internalOrderId', 'sourceConnectionId', 'placedAt', 'createdAt', 'recordStatus'],
   },
   { id: 'money', columns: ['currency', 'totalAmount'] },
-  { id: 'delivery', columns: ['fulfillmentState', 'packed'] },
+  { id: 'delivery', columns: ['orderStatus', 'fulfillmentState', 'packed'] },
   { id: 'items', columns: ['itemCount', 'skus'] },
   { id: 'buyer', columns: ['customerName', 'customerEmail', 'country'] },
 ];
@@ -57,7 +57,7 @@ export const ORDER_EXPORT_BUILT_IN_PRESETS: readonly OrderExportBuiltInPreset[] 
   {
     id: 'builtin:warehouse',
     labelKey: 'warehouse',
-    columns: ['orderNumber', 'createdAt', 'fulfillmentState', 'packed', 'itemCount', 'skus'],
+    columns: ['orderNumber', 'createdAt', 'orderStatus', 'fulfillmentState', 'packed', 'itemCount', 'skus'],
   },
   { id: 'builtin:all', labelKey: 'all', columns: ORDER_EXPORT_COLUMN_IDS },
 ];

@@ -19,6 +19,7 @@
  *
  * @module libs/core/src/orders/domain/types
  */
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 
 /**
@@ -63,6 +64,8 @@ export interface PlaceOrderHoldInput {
    * anywhere (adjudicated: a phase fed by `now` is uninvalidatable).
    */
   placedAt: Date;
+  /** The blocklist entries that caused this hold (#3597). */
+  blocklistHits?: readonly BuyerBlocklistHit[];
 }
 
 export interface ReleaseOrderHoldInput {
@@ -91,6 +94,9 @@ export interface ReleaseOrderHoldInput {
  * string, which carries the reason and therefore varies per hold.
  */
 export const WITHHELD_ON_HOLD_ERROR_PREFIX = 'Withheld: order is on hold';
+
+/** The service named on a hold the buyer blocklist placed (#3597). */
+export const BUYER_BLOCKLIST_HOLD_SERVICE = 'buyer-blocklist';
 
 /** The full withheld-row message for one hold reason. Pure. */
 export function withheldOnHoldError(reason: HoldReason): string {

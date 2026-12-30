@@ -53,6 +53,12 @@ export interface IShipmentQueryService {
   getOutboundByOrderId(orderId: string): Promise<readonly Shipment[]>;
 
   /**
+   * {@link getOutboundByOrderId} for a whole page of orders, in ONE query
+   * (#4662). An order with no shipment is absent from the map.
+   */
+  getOutboundByOrderIds(orderIds: readonly string[]): Promise<Map<string, Shipment[]>>;
+
+  /**
    * Outbound shipments for a page of `FulfillmentWork` ids, keyed by work id
    * (#2418) — the first read of the `shipments.fulfillmentWorkId` link #2402
    * persisted. Three pack-bench answers come off it: whether a parcel has

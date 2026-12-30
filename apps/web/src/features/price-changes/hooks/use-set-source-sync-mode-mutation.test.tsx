@@ -22,7 +22,7 @@ const DEFAULT_RULE = { type: 'margin', percent: 22, rounding: 'endingIn99' } as 
 const OWN_RULE = { type: 'markup', percent: 15, rounding: 'none' } as const;
 
 function view(sources: ConnectionPricingSyncView['sources']): ConnectionPricingSyncView {
-  return { default: { mode: 'manual', rule: DEFAULT_RULE }, sources };
+  return { currency: 'PLN', default: { mode: 'manual', rule: DEFAULT_RULE }, sources };
 }
 
 function source(

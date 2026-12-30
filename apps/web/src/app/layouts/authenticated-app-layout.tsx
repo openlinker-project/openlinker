@@ -14,6 +14,7 @@ import {
   ReleaseStepObserver,
   TourProvider,
 } from '../../features/release-center';
+import { PriceChangesBellEntry } from '../../features/price-changes';
 
 /** The /login query string: the original params, plus `next` for a deep link. */
 function loginSearch(location: { pathname: string; search: string }): string {
@@ -121,6 +122,7 @@ export function AuthenticatedAppLayout(): ReactElement {
             <ReleaseStepObserver />
             <ReleaseDialogHost />
             <CatalogueStreamNotifier />
+            <PriceChangesBellEntry />
             <Outlet />
           </AppShell>
         </LastVisitedPathProvider>

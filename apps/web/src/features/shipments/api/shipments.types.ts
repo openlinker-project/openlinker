@@ -10,6 +10,7 @@
 
 import { getMessages } from '../../../shared/i18n';
 import type { OrderSummary } from '../../../shared/types/order-summary.types';
+import type { DisplayStatus, DoNotSendReason } from './display-status.types';
 import { labelGetters } from '../lib/label-getters';
 
 /**
@@ -33,6 +34,10 @@ export const SHIPMENT_STATUS_VALUES = [
   'cancelled',
 ] as const;
 export type ShipmentStatus = (typeof SHIPMENT_STATUS_VALUES)[number];
+
+/** The views of the list (#4664): each shipment is in exactly one, by the status its row shows. */
+export const SHIPMENT_VIEW_VALUES = ['held', ...SHIPMENT_STATUS_VALUES] as const;
+export type ShipmentView = (typeof SHIPMENT_VIEW_VALUES)[number];
 
 /**
  * FE mirror of the BE `ShippingMethodValues`
@@ -151,6 +156,8 @@ export interface Shipment {
    * reported; absent on an older API.
    */
   providerFieldErrors?: Record<string, string[]> | null;
+  /** What the carrier refused, in one line. Null for a viewer. */
+  refusalText?: string | null;
   /**
    * Actual carrier-of-record (#769) — distinct from the dispatcher
    * (`connectionId.platformType`). Lowercase-kebab canonical form (see
@@ -195,6 +202,12 @@ export interface Shipment {
    */
   supersededAt?: string | null;
   errorMessage: string | null;
+  /** The status a row shows (#4661); `null` on an answer to a write, which is not a status read. */
+  displayStatus?: DisplayStatus | null;
+  /** Why this parcel must not be handed over (#4664). */
+  doNotSend?: DoNotSendReason | null;
+  /** Until when the sales channel promised the delivery (#4663). */
+  deliverBy?: string | null;
   createdAt: string;
   updatedAt: string;
   /**
@@ -424,6 +437,8 @@ export interface NotifyDispatchedResult {
     | 'skipped-awaiting-handover'
     | 'shipment-not-found';
   source: 'ok' | 'failed' | 'absent';
+  /** The parcel is marked sent, but its channel is still to be told; the server repeats the notice. */
+  noticeOwed?: boolean;
   destinations: ReadonlyArray<{
     connectionId: string;
     status: 'ok' | 'failed' | 'unsupported';
@@ -432,7 +447,7 @@ export interface NotifyDispatchedResult {
 
 export interface ShipmentFilters {
   orderId?: string;
-  status?: ShipmentStatus;
+  status?: ShipmentView;
   connectionId?: string;
   shippingMethod?: ShippingMethod;
   hasTracking?: boolean;
@@ -493,6 +508,8 @@ export interface ShipmentFailedCauseGroupSummary {
 export interface ShipmentSummary {
   total: number;
   byStatus: Record<ShipmentStatus, number>;
+  /** Count per view of the list; the views add up to `total`. */
+  byView: Record<ShipmentView, number>;
   byProcessor: { omp: number; carrier: number };
   byMethod: Record<ShippingMethod, number>;
   /** Connections with no shipments are left out, not reported as 0. */
@@ -525,6 +542,7 @@ export const HANDOVER_SHIPMENT_OUTCOME_VALUES = [
   'handed-over',
   'already-handed-over',
   'not-eligible',
+  'do-not-send',
   'other-connection',
   'not-found',
 ] as const;
@@ -580,7 +598,9 @@ export interface CreateCourierHandoverInput {
 /** `POST /courier-handovers`. `handover` is null when no parcel was handed over. */
 export interface CourierHandoverResult {
   handover: CourierHandover | null;
-  shipments: Array<{ shipmentId: string; outcome: HandoverShipmentOutcome; relayQueued: boolean }>;
+  shipments: Array<{ shipmentId: string; outcome: HandoverShipmentOutcome;
+  /** Why the parcel must stay, with `do-not-send` only. */
+  doNotSend?: DoNotSendReason; relayQueued: boolean }>;
 }
 
 /** What a connection's carrier lets OpenLinker do with a courier pickup (#831). */

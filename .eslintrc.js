@@ -882,6 +882,7 @@ module.exports = {
         'libs/integrations/erli/**/*.ts',
         'libs/integrations/fx/**/*.ts',
         'libs/integrations/infakt/**/*.ts',
+        'libs/integrations/fakturownia/**/*.ts',
         'libs/integrations/inpost/**/*.ts',
         'libs/integrations/ksef/**/*.ts',
         'libs/integrations/subiekt/**/*.ts',

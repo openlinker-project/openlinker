@@ -57,12 +57,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, QueryFailedError, Repository, type SelectQueryBuilder } from 'typeorm';
 import { PriceChangeEpisodeOrmEntity } from '../entities/price-change-episode.orm-entity';
-import { PriceChangeEpisode } from '../../../domain/entities/price-change-episode.entity';
+import {
+  PRICE_PUBLISH_CLAIM_WINDOW_MS,
+  PriceChangeEpisode,
+} from '../../../domain/entities/price-change-episode.entity';
 import { PriceChangeEpisodePersistenceError } from '../../../domain/exceptions/price-change-episode-persistence.error';
 import { PriceChangeEpisodeSupersededError } from '../../../domain/exceptions/price-change-episode-superseded.error';
 import type { PriceChangeEpisodeRepositoryPort } from '../../../domain/ports/price-change-episode-repository.port';
 import { isPriceChangeCause } from '../../../domain/types/price-change-episode.types';
 import type {
+  PriceChangeBlockReason,
   PriceChangeEpisodeClaimOutcome,
   PriceChangeEpisodeFilters,
   PriceChangeResolution,
@@ -301,8 +305,7 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
 
   /**
    * The review-queue LIST base query — distinct from `buildOpenQuery` (used
-   * by `countOpen`/`countOpenBySource`/`resolve`, which must stay strictly
-   * "open" — a badge counter including a resolved row would over-report).
+   * by `countOpen`, which must stay strictly "open").
    *
    * When `includeRecentlyResolved` is set, widens the predicate to also
    * surface a recently-`ignored` episode so Undo is reachable (see
@@ -396,7 +399,7 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
       // the latest committed state, not this statement's own snapshot).
       const rows = await this.raw<{ id: string }>(
         `UPDATE "price_change_episodes"
-            SET "resolution" = NULL, "resolvedByUserId" = NULL, "resolvedAt" = NULL, "updatedAt" = now()
+            SET "resolution" = NULL, "resolvedByUserId" = NULL, "resolvedAt" = NULL, "claimedAt" = NULL, "updatedAt" = now()
           WHERE "id" = $1
             AND "resolution" = 'ignored'
             AND "resolvedAt" IS NOT NULL
@@ -450,10 +453,9 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
     // `includeRecentlyResolved: true` on its `total` call, so it must count
     // over `buildListQuery` — the SAME predicate `findOpen` reads its page
     // from — or `total` under-counts every recently-ignored row the page
-    // legitimately renders (the Undo affordance, #3162). Every OTHER caller
-    // (badge/tab counters via `PriceChangesService.countOpen`,
-    // `countOpenBySource`) never sets the flag and keeps the strictly-open
-    // count `buildOpenQuery` has always produced.
+    // legitimately renders (the Undo affordance, #3162). It also keeps rows
+    // being published, because the page lists them; "waiting for a decision"
+    // is `countOpenBySource` / `countOpenByDestination`.
     try {
       const qb = filters?.includeRecentlyResolved
         ? this.buildListQuery(filters)
@@ -474,9 +476,9 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
             SET "claimedAt" = $2, "updatedAt" = now()
           WHERE "id" = $1
             AND "resolvedAt" IS NULL
-            AND "claimedAt" IS NULL
+            AND ("claimedAt" IS NULL OR "claimedAt" <= $3)
           RETURNING "id"`,
-        [id, claimedAt]
+        [id, claimedAt, this.expiredClaimCutoff(claimedAt)]
       );
       if (rows.length > 0) {
         return 'claimed';
@@ -508,15 +510,36 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
     }
   }
 
+  async updateBlockReason(id: string, blockReason: PriceChangeBlockReason | null): Promise<void> {
+    try {
+      await this.episodes.update({ id, resolvedAt: IsNull() }, { blockReason });
+    } catch (error) {
+      throw new PriceChangeEpisodePersistenceError('updateBlockReason', error);
+    }
+  }
+
+  /** Open and waiting for a decision: a price on its way out is no longer one. */
+  private waitingQuery(): SelectQueryBuilder<PriceChangeEpisodeOrmEntity> {
+    return this.episodes
+      .createQueryBuilder('e')
+      .where('e.resolvedAt IS NULL')
+      .andWhere('(e.claimedAt IS NULL OR e.claimedAt <= :claimCutoff)', {
+        claimCutoff: this.expiredClaimCutoff(new Date()),
+      });
+  }
+
+  /** The complement of `PriceChangeEpisode.isPublishing`: a claim this old or older has expired. */
+  private expiredClaimCutoff(now: Date): Date {
+    return new Date(now.getTime() - PRICE_PUBLISH_CLAIM_WINDOW_MS);
+  }
+
   async countOpenBySource(
     destinationConnectionId: string
   ): Promise<ReadonlyMap<string, number>> {
     try {
-      const rows = await this.episodes
-        .createQueryBuilder('e')
+      const rows = await this.waitingQuery()
         .select('e.sourceConnectionId', 'sourceConnectionId')
         .addSelect('COUNT(*)', 'count')
-        .where('e.resolvedAt IS NULL')
         .andWhere('e.destinationConnectionId = :destinationConnectionId', {
           destinationConnectionId,
         })
@@ -531,11 +554,9 @@ export class PriceChangeEpisodeRepository implements PriceChangeEpisodeRepositor
 
   async countOpenByDestination(): Promise<ReadonlyMap<string, number>> {
     try {
-      const rows = await this.episodes
-        .createQueryBuilder('e')
+      const rows = await this.waitingQuery()
         .select('e.destinationConnectionId', 'destinationConnectionId')
         .addSelect('COUNT(*)', 'count')
-        .where('e.resolvedAt IS NULL')
         .groupBy('e.destinationConnectionId')
         .getRawMany<{ destinationConnectionId: string; count: string }>();
 

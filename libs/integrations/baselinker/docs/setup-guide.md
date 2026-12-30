@@ -85,5 +85,8 @@ limit of each to 50 per minute or less.
 **The connection asks for a new token.** Base no longer accepts the saved one, for example because it was
 replaced in the panel. Open the connection, choose **Enter a new token** and paste a token of the same account.
 
+**OpenLinker says that Base has blocked the account.** Sign in to the Base panel and unblock the account there. A
+new token does not help. The connection stays on, so the next sync reads the catalogue again by itself.
+
 **The test says that the price group is not enabled.** The price group was turned off for this catalogue in Base.
 Turn it on there, or pick another price group on the edit page of the connection.

@@ -94,11 +94,12 @@ describe('PriceChangeApplyHandler', () => {
     }
   });
 
-  it('threads episodeId / manualPriceOverride / resolvedByUserId / batchId through when present', async () => {
+  it('threads episodeId / claimedAt / manualPriceOverride / resolvedByUserId / batchId through when present', async () => {
     await runHandler(handler, {
       ...validPayload,
       automatic: false,
       episodeId: 'ep-1',
+      claimedAt: '2026-12-01T10:00:00.000Z',
       manualPriceOverride: true,
       resolvedByUserId: 'user-1',
       batchId: 'batch-1',
@@ -107,6 +108,7 @@ describe('PriceChangeApplyHandler', () => {
     expect(priceChangeApply.applyPriceChange).toHaveBeenCalledWith(
       expect.objectContaining({
         episodeId: 'ep-1',
+        claimedAt: '2026-12-01T10:00:00.000Z',
         manualPriceOverride: true,
         resolvedByUserId: 'user-1',
         batchId: 'batch-1',

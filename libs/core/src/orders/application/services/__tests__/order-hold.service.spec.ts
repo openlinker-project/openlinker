@@ -316,6 +316,54 @@ describe('OrderHoldService', () => {
       expect(repository.releaseHeld).not.toHaveBeenCalled();
     });
 
+    describe('a hold carrying blocklist hits (#3597)', () => {
+      const withHits = hold({
+        blocklistHits: [
+          {
+            entryId: 'e1',
+            type: 'email',
+            valueHash: 'abc',
+            connectionId: null,
+            addedByUsername: 'anna',
+            addedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+
+      it('should be a fraud review whatever its reason', () => {
+        expect(withHits.needsFraudReview).toBe(true);
+        expect(hold({ reason: 'fraud-review' }).needsFraudReview).toBe(true);
+        expect(hold().needsFraudReview).toBe(false);
+      });
+
+      it('should not be released by the service that placed it', async () => {
+        repository.findById.mockResolvedValue(withHits);
+
+        await expect(
+          service.release({
+            holdId: 'hold-1',
+            releasedBy: { kind: 'service', service: 'inventory-automation' },
+          })
+        ).rejects.toBeInstanceOf(HoldReleaseNotPermittedError);
+        expect(repository.releaseHeld).not.toHaveBeenCalled();
+      });
+
+      it('should need a note from a person, also when a person placed it', async () => {
+        repository.findById.mockResolvedValue(
+          hold({
+            blocklistHits: withHits.blocklistHits,
+            placedByService: null,
+            placedByUserId: 'user-1',
+          })
+        );
+
+        await expect(
+          service.release({ holdId: 'hold-1', releasedBy: { kind: 'user', userId: 'user-1' } })
+        ).rejects.toBeInstanceOf(HoldReleaseNoteRequiredError);
+        expect(repository.releaseHeld).not.toHaveBeenCalled();
+      });
+    });
+
     it('should refuse a service releasing a USER-placed hold', async () => {
       repository.findById.mockResolvedValue(
         hold({ placedByService: null, placedByUserId: 'user-1' })
