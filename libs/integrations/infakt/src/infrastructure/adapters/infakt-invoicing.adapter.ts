@@ -685,6 +685,7 @@ export class InfaktInvoicingAdapter
     // provider round-trip and cannot leave a freshly-created client behind.
     const currency = toInfaktCurrency(cmd.currency, `invoice for order ${orderId}`);
     const clientId = await this.resolveClientId(cmd);
+    const paymentMethod = this.resolvePaymentMethod(cmd.paymentMethod);
 
     const kind = documentType === 'proforma' ? 'proforma' : 'vat';
     const services = lines.map((l) => ({
@@ -709,13 +710,13 @@ export class InfaktInvoicingAdapter
         // KSeF-cleared) as PLN. See `toInfaktCurrency` / `InfaktInvoice.currency`.
         currency,
         // Per-connection setting (#1303) — see `this.paymentMethod` doc.
-        payment_method: this.resolvePaymentMethod(cmd.paymentMethod),
+        payment_method: paymentMethod,
         // Infakt's invoices.json wants the NUMERIC client id, not the client
         // uuid — verified live (2026-07-01): `client_uuid` is silently
         // ignored and the request 422s with "client_id required".
         client_id: clientId,
         services,
-        ...this.bankAccountFields(),
+        ...this.bankAccountFields(paymentMethod),
         // Per-connection setting (#2177) — see `this.saleType` doc. Omitted
         // entirely when unconfigured so a PL client keeps relying on inFakt's
         // own silent default and a non-PL client keeps 422ing exactly as
@@ -1125,7 +1126,7 @@ export class InfaktInvoicingAdapter
         // original invoice already carries the numeric id, so no extra
         // upsertCustomer round-trip is needed for a correction.
         client_id: original.client_id,
-        ...this.bankAccountFields(),
+        ...this.bankAccountFields(this.paymentMethod),
         // Per-connection setting (#2177) — see `this.saleType` doc. A
         // correction should not disagree with the original invoice's sale
         // classification, so the same conditional-spread pattern applies.
@@ -1450,14 +1451,18 @@ export class InfaktInvoicingAdapter
 
   /**
    * `bank_account`/`bank_name` invoice fields (#1303 follow-up) — only sent
-   * for `'transfer'` invoices with a configured `bankAccount` snapshot.
+   * for `'transfer'` invoices with a configured `bankAccount` snapshot. Decided
+   * by the method THIS document is paid with, not the connection default: left
+   * out, inFakt prints its own default account, which may be another one.
    * `'cash'` invoices never carry these regardless of what's configured, and
    * a `'transfer'` invoice with no configured account omits them too (the
    * pre-existing #1303 behavior: Infakt rejects the invoice, surfacing the
    * missing-prerequisite loudly rather than silently).
    */
-  private bankAccountFields(): { bank_account: string; bank_name: string } | Record<string, never> {
-    if (this.paymentMethod !== 'transfer' || !this.bankAccount) return {};
+  private bankAccountFields(
+    paymentMethod: NonNullable<InfaktConnectionConfig['defaultPaymentMethod']>
+  ): { bank_account: string; bank_name: string } | Record<string, never> {
+    if (paymentMethod !== 'transfer' || !this.bankAccount) return {};
     return { bank_account: this.bankAccount.accountNumber, bank_name: this.bankAccount.bankName };
   }
 

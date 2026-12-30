@@ -15,6 +15,7 @@
  *
  * @module plugins/subiekt-nexo
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getSubiektNexoMessages, subiektNexoMessages } from './messages';
@@ -49,6 +50,27 @@ export const subiektNexoPlugin: OpenLinkerPlugin = definePlugin({
       to: '/connections/new/subiekt-nexo',
       get badge(): string {
         return getSubiektNexoMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: subiektNexoSetupRoute,
+        code: 'NX',
+        place: 'invoices',
+        counts: 'accounts',
+        order: 4,
+        loginFields: [
+          {
+            key: 'bridgeToken',
+            get label(): string {
+              return getMessages('connections').subiektSetupForm.fields.bridgeToken.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get docs(): string {
+            return getSubiektNexoMessages().plugin.tile.docs;
+          },
+        },
       },
     },
     capabilityDescriptors: SUBIEKT_CAPABILITY_DESCRIPTORS,

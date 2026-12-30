@@ -3,6 +3,8 @@
  *
  * @module libs/core/src/orders/application/services
  */
+import { FIRM_SCOPE_SERVICE_TOKEN } from '@openlinker/core/firms';
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import { Test } from '@nestjs/testing';
 import { CONNECTION_PORT_TOKEN } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
@@ -181,6 +183,7 @@ describe('SalesDocumentViewService', () => {
         { provide: CONNECTION_PORT_TOKEN, useValue: connections },
         { provide: SALES_DOCUMENT_RULES_SERVICE_TOKEN, useValue: rules },
         { provide: ORDER_REFUND_SERVICE_TOKEN, useValue: refunds },
+        { provide: FIRM_SCOPE_SERVICE_TOKEN, useValue: singleFirmScopeService() },
       ],
     }).compile();
 

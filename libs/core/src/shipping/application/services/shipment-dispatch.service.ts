@@ -21,6 +21,7 @@
  * @implements {IShipmentDispatchService}
  */
 
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -211,6 +212,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // path, so the in-doubt marker and the projection recompute stay in one place.
     @Inject(SHIPMENT_CANCELLATION_SERVICE_TOKEN)
     private readonly cancellation: IShipmentCancellationService,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   /**
@@ -301,9 +304,13 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
   }
 
   private async dispatchLocked(input: ShipmentDispatchInput): Promise<ShipmentDispatchResult> {
+    const order = await this.orders.getOrderRecord(input.orderId);
     const resolution = await this.routing.resolve({
       sourceConnectionId: input.sourceConnectionId,
       sourceDeliveryMethodId: input.sourceDeliveryMethodId,
+      // The order's own, never the caller's, so a label bought by hand and an
+      // automatic one go to the same carrier.
+      deliveryKind: order?.deliveryKind ?? null,
     });
 
     // Payment-status gate (#938): server-side enforcement of the FE Generate-label
@@ -317,7 +324,6 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // check, so an order that was dispatched while `paid` and later goes
     // `refunded` is refused (422) on a repeat call rather than returning the
     // existing shipment — intended.
-    const order = await this.orders.getOrderRecord(input.orderId);
     const paymentStatus = order?.paymentStatus;
     if (paymentStatus !== undefined && DISPATCH_BLOCKING.has(paymentStatus)) {
       // Audit signal: the FE already disables dispatch for blocked payment, so
@@ -664,6 +670,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         'a label-generating processor resolved without a connection id',
       );
     }
+    await this.firmScope.assertMayWorkTogether(input.sourceConnectionId, processorConnectionId);
 
     // Idempotency: don't issue a second label/fee while a non-terminal shipment
     // for this order is in flight. The cancel + re-issue flow flips the prior
