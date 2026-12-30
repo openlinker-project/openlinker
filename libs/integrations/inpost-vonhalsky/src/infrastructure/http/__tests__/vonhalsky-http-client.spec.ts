@@ -216,6 +216,20 @@ describe('VonHalskyHttpClient', () => {
       expect(isRequestNotSentError(error)).toBe(true);
     });
 
+    it('should not call a write ambiguous when the login before it failed', async () => {
+      const { client, fetchMock, tokens } = setup();
+      const lost = new VonHalskyNetworkException('InPost Von Halsky login did not answer');
+      tokens.get.mockReset().mockRejectedValue(lost);
+      expect(await caught(client.post(OFFERS, {}))).toBe(lost);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should call a write ambiguous when its second try after a new login is lost', async () => {
+      const { client, fetchMock } = setup(STAGE_ERRORS.badToken(), new Error('socket hang up'));
+      expect(await caught(client.post(OFFERS, {}))).toBeInstanceOf(VonHalskyAmbiguousWriteException);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('should pass a rate-limit wait error through unchanged', async () => {
       const waiting = new RateLimitAbortedError();
       const { client, fetchMock } = setup(waiting);
