@@ -19,7 +19,7 @@ import type { RateLimitPriority } from './rate-limiter.types';
 export interface OutboundRequestTrace {
   /** The request got its slot and leaves for the remote. */
   sent(): void;
-  /** The remote answered, with any status. */
+  /** The remote answered, with any status. Fires on the headers, so a failure while the body is read is not covered. */
   answered(): void;
   /**
    * The request is over. Without a `sent()` before it, the request never left

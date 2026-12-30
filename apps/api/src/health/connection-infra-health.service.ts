@@ -102,6 +102,11 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
       message: "Not checked: the probe ran out of time in OpenLinker's own rate-limit queue",
       reason: 'held-in-own-queue',
     };
+    const networkFailure: ConnectionHealthEntry = {
+      ...entry,
+      status: 'error',
+      message: NETWORK_FAILURE_MESSAGE,
+    };
 
     try {
       const result = await this.probe(connection.id, observer);
@@ -112,22 +117,19 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
         return { ...entry, status: 'error', message: result.message };
       }
       // The test can fail on the dropped request first and never see this one fail.
-      return observer.failedAtNetwork()
-        ? { ...entry, status: 'error', message: NETWORK_FAILURE_MESSAGE }
-        : this.notChecked(notChecked);
+      return observer.failedAtNetwork() ? networkFailure : this.notChecked(notChecked);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const timedOut = error instanceof HealthCheckTimeoutError;
-      if (
-        observer.wasHeldInQueue() &&
-        !observer.isAwaitingAnswer() &&
-        !observer.failedAtNetwork()
-      ) {
+      const held = observer.wasHeldInQueue() && !observer.isAwaitingAnswer();
+      if (held && !observer.failedAtNetwork()) {
         return this.notChecked(notChecked);
       }
       this.logger.warn(
         `Infra connection health check ${timedOut ? 'timed out' : 'failed'} for ${connection.id}: ${errorMessage}`
       );
+      // Held, so the error can name the dropped request instead of the network failure.
+      if (held) return networkFailure;
       return { ...entry, status: timedOut ? 'error' : 'warning', message: errorMessage };
     }
   }
@@ -175,25 +177,40 @@ export class ConnectionInfraHealthService implements IConnectionInfraHealthServi
       () => this.connectionService.testConnection(connectionId)
     );
 
-    let result: ConnectionTestResult;
     try {
-      result = await withTimeout(test, TIMEOUT_MESSAGE, CHECK_TIMEOUT_MS);
+      const result = await this.awaitTest(test, observer, limit);
+      if (!result.success) await this.awaitSentRequests(observer);
+      return result;
+    } catch (error) {
+      if (!(error instanceof HealthCheckTimeoutError)) await this.awaitSentRequests(observer);
+      throw error;
+    }
+  }
+
+  private async awaitTest(
+    test: Promise<ConnectionTestResult>,
+    observer: ProbeRequestObserver,
+    limit: AbortController
+  ): Promise<ConnectionTestResult> {
+    try {
+      return await withTimeout(test, TIMEOUT_MESSAGE, CHECK_TIMEOUT_MS);
     } catch (error) {
       if (!(error instanceof HealthCheckTimeoutError)) throw error;
       observer.closeQueue();
       limit.abort();
       const remainingMs = observer.remainingAnswerMs(CHECK_TIMEOUT_MS);
       if (remainingMs === 0) throw error;
-      result = await withTimeout(test, TIMEOUT_MESSAGE, remainingMs);
+      return withTimeout(test, TIMEOUT_MESSAGE, remainingMs);
     }
+  }
 
-    if (!result.success && observer.wasHeldInQueue()) {
-      await withTimeout(
-        observer.sentRequestsEnded(),
-        TIMEOUT_MESSAGE,
-        observer.remainingAnswerMs(CHECK_TIMEOUT_MS)
-      );
-    }
-    return result;
+  /** The test failed, maybe on a dropped request: a sent one still gets its time. */
+  private async awaitSentRequests(observer: ProbeRequestObserver): Promise<void> {
+    if (!observer.wasHeldInQueue()) return;
+    await withTimeout(
+      observer.sentRequestsEnded(),
+      TIMEOUT_MESSAGE,
+      observer.remainingAnswerMs(CHECK_TIMEOUT_MS)
+    );
   }
 }

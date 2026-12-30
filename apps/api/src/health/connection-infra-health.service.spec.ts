@@ -350,7 +350,10 @@ describe('ConnectionInfraHealthService', () => {
         return { success: false, latencyMs: 1, message: 'failed' };
       });
 
-      expect(await checkAfter(5_000)).toMatchObject({ status: 'error' });
+      expect(await checkAfter(5_000)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining('failed at the network') as string,
+      });
     });
 
     describe('and the test sends in parallel and reports the first failure', () => {
@@ -389,6 +392,24 @@ describe('ConnectionInfraHealthService', () => {
       });
 
       it('should report an error when the request that was sent fails at the network later', async () => {
+        shop.mockImplementation(
+          () =>
+            new Promise<Response>((_resolve, reject) => {
+              setTimeout(() => reject(new Error('ECONNRESET')), 3_000);
+            })
+        );
+
+        expect(await checkAfter(7_000)).toMatchObject({
+          status: 'error',
+          message: expect.stringContaining('failed at the network') as string,
+        });
+      });
+
+      it('should report the network failure when the test throws on the dropped request first', async () => {
+        connectionService.testConnection.mockImplementation(async () => {
+          await Promise.all([send('https://shop.example/a'), send('https://shop.example/b')]);
+          return { success: true, latencyMs: 1, message: 'OK' };
+        });
         shop.mockImplementation(
           () =>
             new Promise<Response>((_resolve, reject) => {
