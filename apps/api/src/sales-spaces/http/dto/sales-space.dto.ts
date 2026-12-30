@@ -57,7 +57,7 @@ export class SalesSpaceResponseDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: '`null` = the sales space was never named; shown as "Moja firma" / "My company"',
+    description: '`null` = the sales space was never named; shown as "Moja przestrzeń" / "My space"',
   })
   name!: string | null;
 

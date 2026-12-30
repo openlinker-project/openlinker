@@ -47,7 +47,7 @@ export class ConnectionOrmEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   enabledCapabilities!: string[];
 
-  /** FK to `sales spaces`, declared in the migration only: this context does not name that entity. */
+  /** FK to `sales_spaces`, declared in the migration only: this context does not name that entity. */
   @Column({ type: 'uuid', nullable: true })
   salesSpaceId!: string | null;
 

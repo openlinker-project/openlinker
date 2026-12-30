@@ -11,7 +11,7 @@ import type { SetupPlan, SetupStep } from '../types/sales-space.types';
 export class SalesSpace {
   constructor(
     public readonly id: string,
-    /** `null` = never named by an operator. Shown as "Moja firma" / "My company". */
+    /** `null` = never named by an operator. Shown as "Moja przestrzeń" / "My space". */
     public readonly name: string | null,
     /** `#rrggbb`: what the sales space's connections are marked with. */
     public readonly color: string,

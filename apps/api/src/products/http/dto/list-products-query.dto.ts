@@ -97,7 +97,7 @@ export class ListProductsQueryDto extends PaginatedReadQueryDto {
   connectionId?: string;
 
   @ApiPropertyOptional({
-    description: 'Company filter: products of every shop this company owns or uses.',
+    description: 'Sales space filter: products of every shop this sales space owns or uses.',
   })
   @IsOptional()
   @IsUUID()

@@ -34,13 +34,25 @@ const INDEXES = [
   ['IDX_connections_firm', 'IDX_connections_sales_space'],
 ] as const;
 
-/** Reasons written on orders. [column, before, after] */
+/** Reasons written on orders. [column, [before, after], [before, after]] */
 const REASONS = [
-  ['destinationRoutingBlockReason', 'chosen-shop-other-firm', 'chosen-shop-other-sales-space'],
-  ['destinationRoutingBlockReason', 'source-without-firm', 'source-without-sales-space'],
-  ['salesDocumentUnresolvedReason', 'issuer-of-another-firm', 'issuer-of-another-sales-space'],
-  ['salesDocumentUnresolvedReason', 'source-without-firm', 'source-without-sales-space'],
+  [
+    'destinationRoutingBlockReason',
+    ['chosen-shop-other-firm', 'chosen-shop-other-sales-space'],
+    ['source-without-firm', 'source-without-sales-space'],
+  ],
+  [
+    'salesDocumentUnresolvedReason',
+    ['issuer-of-another-firm', 'issuer-of-another-sales-space'],
+    ['source-without-firm', 'source-without-sales-space'],
+  ],
 ] as const;
+
+/** Both reasons of a column in one pass: the second column has no index. */
+const renameReasons = (column: string): string => `
+  UPDATE "order_records"
+  SET "${column}" = CASE "${column}" WHEN $1 THEN $2 ELSE $4 END
+  WHERE "${column}" IN ($1, $3)`;
 
 /** A saved view keeps its filters as an address query, so the parameter is renamed there too. */
 const renameViewFilter = (before: string, after: string): string => `
@@ -72,22 +84,16 @@ export class RenameFirmsToSalesSpaces1968495000000 implements MigrationInterface
     for (const [before, after] of INDEXES) {
       await queryRunner.query(`ALTER INDEX "${before}" RENAME TO "${after}"`);
     }
-    for (const [column, before, after] of REASONS) {
-      await queryRunner.query(
-        `UPDATE "order_records" SET "${column}" = $2 WHERE "${column}" = $1`,
-        [before, after]
-      );
+    for (const [column, first, second] of REASONS) {
+      await queryRunner.query(renameReasons(column), [...first, ...second]);
     }
     await queryRunner.query(renameViewFilter('firmId', 'salesSpaceId'));
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(renameViewFilter('salesSpaceId', 'firmId'));
-    for (const [column, before, after] of REASONS) {
-      await queryRunner.query(
-        `UPDATE "order_records" SET "${column}" = $1 WHERE "${column}" = $2`,
-        [before, after]
-      );
+    for (const [column, [before, after], [secondBefore, secondAfter]] of REASONS) {
+      await queryRunner.query(renameReasons(column), [after, before, secondAfter, secondBefore]);
     }
     for (const [before, after] of INDEXES) {
       await queryRunner.query(`ALTER INDEX "${after}" RENAME TO "${before}"`);

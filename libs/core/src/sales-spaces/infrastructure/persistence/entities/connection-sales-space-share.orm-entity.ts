@@ -1,5 +1,5 @@
 /**
- * Connection Sales space Share ORM Entity
+ * Connection Sales Space Share ORM Entity
  *
  * A carrier contract that a sales space uses without owning it. The foreign keys live
  * in the migration only, so this context does not name the connections entity.

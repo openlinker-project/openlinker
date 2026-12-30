@@ -21,7 +21,11 @@ import { map, type Observable } from 'rxjs';
 
 import type { AuthenticatedUser } from '../../auth/auth.types';
 
-/** What says the origin, and what a packer gets in its place. */
+/**
+ * What says the origin, and what a packer gets in its place. A document on the
+ * documents route keeps its `connectionId` and `platformType`: they name the
+ * program that issued it, not the shop.
+ */
 const HIDDEN: Readonly<Record<string, null | readonly never[]>> = {
   channel: null,
   channels: [],
