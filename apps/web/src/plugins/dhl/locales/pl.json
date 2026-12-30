@@ -164,6 +164,9 @@
     "setupCard": {
       "badge": "DHL24 WebAPI v2",
       "description": "Połącz konto kurierskie DHL Parcel Polska przez DHL24 WebAPI."
+    },
+    "tile": {
+      "labels": "Etykiety dla kuriera i do punktów DHL, tylko w Polsce."
     }
   }
 }

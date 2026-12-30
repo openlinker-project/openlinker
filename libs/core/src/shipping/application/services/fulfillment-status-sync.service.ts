@@ -51,6 +51,7 @@
  * @see {@link IOrderLifecycleRelayService} for the source writeback path
  */
 
+import type { DeliveryKind } from '@openlinker/core/orders';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { Logger } from '@openlinker/shared/logging';
@@ -306,13 +307,15 @@ export class FulfillmentStatusSyncService implements IFulfillmentStatusSyncServi
     const resolveCached = async (
       sourceConnectionId: string,
       methodId: string | null,
+      deliveryKind: DeliveryKind | null,
     ): Promise<FulfillmentRoutingResolution> => {
-      const key = `${sourceConnectionId}::${methodId ?? '__null__'}`;
+      const key = `${sourceConnectionId}::${methodId ?? '__null__'}::${deliveryKind ?? ''}`;
       const hit = routingCache.get(key);
       if (hit) return hit;
       const resolution = await this.routing.resolve({
         sourceConnectionId,
         sourceDeliveryMethodId: methodId,
+        deliveryKind,
       });
       routingCache.set(key, resolution);
       return resolution;
@@ -330,6 +333,7 @@ export class FulfillmentStatusSyncService implements IFulfillmentStatusSyncServi
         const resolution = await resolveCached(
           record.sourceConnectionId,
           sourceDeliveryMethodId,
+          record.deliveryKind,
         );
 
         // 4. Only branch-1 rows where this connection is the OMP processor.

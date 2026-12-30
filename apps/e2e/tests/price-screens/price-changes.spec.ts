@@ -98,6 +98,8 @@ test.describe('the page', () => {
     await expect(link).toHaveAttribute('href', QUEUE);
     // Six rows, one of them already being published.
     await expect(link).toContainText('5');
+    // The listings page writes its saved view into the address once it loads; a click before that is lost.
+    await expect(page).toHaveURL(/savedView=/);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${QUEUE}$`));
   });

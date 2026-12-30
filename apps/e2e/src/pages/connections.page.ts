@@ -1,8 +1,8 @@
 /**
  * Connections page objects
  *
- * `ConnectionsListPage` covers the `/connections` DataTable (caption
- * "Configured connections"); `ConnectionDetailPage` covers `/connections/:id`
+ * `ConnectionsListPage` covers the firms on `/connections`;
+ * `ConnectionDetailPage` covers `/connections/:id`
  * and its "Trigger sync…" launcher.
  *
  * @module pages
@@ -14,26 +14,17 @@ export class ConnectionsListPage {
 
   async goto(): Promise<void> {
     await this.page.goto('/connections');
-    await expect(this.page.getByRole('heading', { name: 'Connections' })).toBeVisible();
+    await expect(this.page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   }
 
-  /** The connections DataTable (its caption is the accessible name). */
-  get table(): Locator {
-    return this.page.getByRole('table', { name: 'Configured connections' });
+  /** A link that asks for one connection: the page opens the firm that holds it. */
+  async gotoAccount(connectionName: string): Promise<void> {
+    await this.page.goto(`/connections?search=${encodeURIComponent(connectionName)}`);
   }
 
-  get platformFilter(): Locator {
-    return this.page.getByRole('combobox', { name: 'Filter by platform' });
-  }
-
-  /** A row locator identified by the connection's display name. */
-  row(connectionName: string): Locator {
-    return this.table.getByRole('row').filter({ hasText: connectionName });
-  }
-
-  async open(connectionName: string): Promise<void> {
-    await this.row(connectionName).click();
-    await this.page.waitForURL(/\/connections\/[^/]+$/);
+  /** Shown while its firm is open, which `gotoAccount` sees to. */
+  account(connectionName: string): Locator {
+    return this.page.getByRole('main').getByText(connectionName, { exact: true });
   }
 }
 

@@ -56,6 +56,7 @@ describe('OrderRecordService', () => {
       isBuyerDataRedacted: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       findByIds: jest.fn(),
+      findActivityByConnection: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),

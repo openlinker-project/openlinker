@@ -181,6 +181,13 @@
   --channel-amazon: oklch(72% 0.16 75);
   --channel-shopify: oklch(64% 0.16 150);
 
+  /* ── OpenLinker's own bar (#4667) ────────────────────────────────────
+   * The face of the logo tile, where OpenLinker stands in a drawing of the
+   * connections. Like the logo, identical in light and dark. */
+  --brand-bar: #1a1d22;
+  --brand-bar-accent: #ee8c3c;
+  --brand-bar-text: #ffffff;
+
   /* ── Status: review / manual ──────────────────────────────────────── */
   --status-review: oklch(58% 0.16 290);
   --status-review-soft: oklch(96% 0.04 290);

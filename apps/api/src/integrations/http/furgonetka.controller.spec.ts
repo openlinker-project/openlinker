@@ -53,7 +53,7 @@ describe('FurgonetkaController', () => {
       const oauth = oauthServiceMock();
       const controller = new FurgonetkaController(oauth, configOf(APP_ENV));
 
-      await expect(controller.connect({ environment: 'sandbox', companyId: 524123 })).resolves.toEqual({
+      await expect(controller.connect({ environment: 'sandbox', companyId: 524123, firmId: 'f-1', setupItemId: 'i-1' })).resolves.toEqual({
         authorizationUrl: 'https://x/oauth/authorize',
         state: 's1',
       });
@@ -67,6 +67,8 @@ describe('FurgonetkaController', () => {
           redirectUri: 'https://ol.example.com/integrations/furgonetka/connect/callback',
           connectionName: 'Furgonetka sandbox',
           initialConfig: { environment: 'sandbox', companyId: 524123 },
+          firmId: 'f-1',
+          setupItemId: 'i-1',
         }),
       );
     });

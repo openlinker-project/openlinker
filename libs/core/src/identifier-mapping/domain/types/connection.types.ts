@@ -302,6 +302,8 @@ export interface ConnectionCreate {
    * this to the adapter's full supported set (behavior-preserving).
    */
   enabledCapabilities?: string[];
+  /** Owning firm (ADR-093). Resolved by `ConnectionService` when the caller names none. */
+  firmId?: string | null;
 }
 
 /**
@@ -336,6 +338,8 @@ export interface ConnectionUpdate {
    * chosen by a caller.
    */
   credentialsRef?: string;
+  /** Written only by `IFirmsService.assignConnection`, and absent from the HTTP update DTO. */
+  firmId?: string;
 }
 
 /**
@@ -350,6 +354,8 @@ export interface ConnectionFilters {
    * other status is returned. `status: 'archived'` is the only way to list them.
    */
   status?: ConnectionStatus;
+  /** Connections owned by this firm. A contract shared with it is not included. */
+  firmId?: string;
 }
 
 /**

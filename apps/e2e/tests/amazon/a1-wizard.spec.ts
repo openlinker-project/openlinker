@@ -146,7 +146,7 @@ test('P013 a valid connection is created for this region and listed Active', asy
   expect(connectionId).not.toBe('');
   await shot(page, region.region, 13);
   await page.goto('/connections');
-  await expect(page.getByText(NAME)).toBeVisible();
+  await expect(page.getByText(NAME).first()).toBeVisible();
   void COUNTRY_NAMES;
   void createViaWizard;
 });

@@ -44,22 +44,15 @@
  *     `InlineDisclosure` — most operators never touch it, so it reads as an
  *     inline fact ("Payment method for invoice: Cash") rather than a
  *     permanently-open control competing with Base URL for attention.
- *   - Bank account (`config.bankAccount`, #1303 follow-up) — only shown
- *     when Transfer is selected; live-fetched via `useBankAccountsQuery`. No
- *     select at all when inFakt reports zero accounts — Transfer isn't a
- *     viable choice without one. A pick persists `config.bankAccount`
+ *   - Bank account (`config.bankAccount`, #1303 follow-up) — always shown,
+ *     because an order paid by bank transfer uses it whatever the default
+ *     method is; live-fetched via `useBankAccountsQuery`. No select at all
+ *     when inFakt reports zero accounts — Transfer isn't a viable choice
+ *     without one. A pick persists `config.bankAccount`
  *     eagerly (not on Save) and only then flips inFakt's own "default
  *     account" via the shared `usePickBankAccount` choreography — both sides
  *     commit together, so abandoning the edit form (or a failed Save) can
  *     never leave inFakt flipped while OL still stamps the old account.
- *
- * Note: the picker gates on the *unsaved* `infaktPaymentMethod` form value,
- * so an operator who flips Cash→Transfer in the form (without Save) and then
- * picks an account triggers the eager persist + inFakt default flip while the
- * persisted method is still Cash. This is accepted: it is the natural setup
- * order (pick the account you're about to save Transfer for), a Cash adapter
- * ignores `config.bankAccount`, and the pick is persisted server-side anyway,
- * so nothing drifts (#1310 review, finding 8).
  *
  * Credentials (the API key) are NOT edited here — they live in the
  * write-only `InfaktCredentialsPanel`.
@@ -166,7 +159,7 @@ export function InfaktStructuredSection({
     syncStructuredToJson('baseUrl', '');
   }
 
-  const bankAccountsQuery = useBankAccountsQuery(connection.id, { enabled: isTransfer });
+  const bankAccountsQuery = useBankAccountsQuery(connection.id);
   // Shared persist-then-flip choreography (#1310 review) — see the file header
   // for the eager-persist / abandon-safety invariant it enforces.
   const { pickAccount, isPending: bankAccountPickPending } = usePickBankAccount({
@@ -210,7 +203,7 @@ export function InfaktStructuredSection({
           {renderRich(
             copy.legacyOverride.body,
             { code: (text: string) => <code>{text}</code> },
-            { url: legacyBaseUrl },
+            { url: legacyBaseUrl }
           )}{' '}
           {environmentAfterClear === null
             ? copy.legacyOverride.unknownHost
@@ -257,49 +250,46 @@ export function InfaktStructuredSection({
             <option value="transfer">{paymentMethodLabels.transfer}</option>
           </Select>
         </FormField>
-
-        {isTransfer ? (
-          bankAccountsQuery.isLoading ? (
-            <p className="muted-text">{copy.bankAccount.checking}</p>
-          ) : bankAccountsQuery.isError ? (
-            <p className="muted-text">{copy.bankAccount.checkFailed}</p>
-          ) : bankAccountsQuery.data && bankAccountsQuery.data.length > 0 ? (
-            <FormField
-              label={copy.bankAccount.label}
-              name="infaktBankAccount"
-              description={
-                bankAccount && !bankAccountsQuery.data.some((a) => a.id === bankAccount.id)
-                  ? interpolate(copy.bankAccount.stale, { number: bankAccount.accountNumber })
-                  : undefined
-              }
-            >
-              <Select
-                value={bankAccount ? bankAccount.id : ''}
-                onChange={(event) => onBankAccountChange(event.target.value)}
-                disabled={!configIsParseable || bankAccountPickPending}
-              >
-                <option value="" disabled>
-                  {copy.bankAccount.placeholder}
-                </option>
-                {bankAccountsQuery.data.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {interpolate(
-                      account.isDefault ? copy.bankAccount.optionDefault : copy.bankAccount.option,
-                      { bank: account.bankName, number: account.accountNumber },
-                    )}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-          ) : (
-            <p className="muted-text">
-              {renderRich(copy.bankAccount.none, {
-                strong: (text: string) => <strong>{text}</strong>,
-              })}
-            </p>
-          )
-        ) : null}
       </InlineDisclosure>
+      {bankAccountsQuery.isLoading ? (
+        <p className="muted-text">{copy.bankAccount.checking}</p>
+      ) : bankAccountsQuery.isError ? (
+        <p className="muted-text">{copy.bankAccount.checkFailed}</p>
+      ) : bankAccountsQuery.data && bankAccountsQuery.data.length > 0 ? (
+        <FormField
+          label={copy.bankAccount.label}
+          name="infaktBankAccount"
+          description={
+            bankAccount && !bankAccountsQuery.data.some((a) => a.id === bankAccount.id)
+              ? interpolate(copy.bankAccount.stale, { number: bankAccount.accountNumber })
+              : undefined
+          }
+        >
+          <Select
+            value={bankAccount ? bankAccount.id : ''}
+            onChange={(event) => onBankAccountChange(event.target.value)}
+            disabled={!configIsParseable || bankAccountPickPending}
+          >
+            <option value="" disabled>
+              {copy.bankAccount.placeholder}
+            </option>
+            {bankAccountsQuery.data.map((account) => (
+              <option key={account.id} value={account.id}>
+                {interpolate(
+                  account.isDefault ? copy.bankAccount.optionDefault : copy.bankAccount.option,
+                  { bank: account.bankName, number: account.accountNumber }
+                )}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      ) : isTransfer ? (
+        <p className="muted-text">
+          {renderRich(copy.bankAccount.none, {
+            strong: (text: string) => <strong>{text}</strong>,
+          })}
+        </p>
+      ) : null}
     </>
   );
 }

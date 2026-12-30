@@ -8,7 +8,7 @@
  * **A plain table, not the shared `DataTable`** (which #3237 had moved this
  * onto): the product cell spans its channels' rows, and `DataTable` renders one
  * independent `<tr>` per row. The phone layout is the same rows laid out as
- * grids in `75-price-screens.css`, so there is no second card markup to drift.
+ * grids in `76-price-screens.css`, so there is no second card markup to drift.
  *
  * Accept and edit only ENQUEUE a publish. Until the worker is done the row
  * carries `publishing` and offers nothing to decide; a price that comes back

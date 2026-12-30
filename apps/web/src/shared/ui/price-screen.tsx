@@ -4,7 +4,7 @@
  * What the price queue, a channel's price rules and the purchase-cost list
  * share: the "more" menu, a dialog that rises from the bottom edge on a phone,
  * and an amount field with its unit inside. Composed from `@openlinker/ui`;
- * styles live in `75-price-screens.css`.
+ * styles live in `76-price-screens.css`.
  *
  * @module shared/ui
  */
@@ -22,7 +22,7 @@ import {
   MoreIcon,
 } from '@openlinker/ui';
 
-/** Matches the breakpoint of `75-price-screens.css`. */
+/** Matches the breakpoint of `76-price-screens.css`. */
 export const PRICE_SCREEN_PHONE = '(max-width: 720px)';
 
 export interface MoreMenuItem {

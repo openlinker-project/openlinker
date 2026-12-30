@@ -34,7 +34,7 @@ describe('SalesDocumentRulesController', () => {
   let capabilityGuard: jest.Mocked<
     Pick<
       SalesDocumentCapabilityGuardService,
-      'assertConnectionSupportsKind' | 'assertSourceConnectionsExist'
+      'assertConnectionSupportsKind' | 'assertSourceConnectionsExist' | 'assertSameFirm'
     >
   >;
   let controller: SalesDocumentRulesController;
@@ -93,6 +93,7 @@ describe('SalesDocumentRulesController', () => {
     capabilityGuard = {
       assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined),
       assertSourceConnectionsExist: jest.fn().mockResolvedValue(undefined),
+      assertSameFirm: jest.fn().mockResolvedValue(undefined),
     };
     controller = new SalesDocumentRulesController(
       service,

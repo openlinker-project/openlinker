@@ -276,7 +276,8 @@
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
-    "title": "{name} - {platform}"
+    "title": "{name} - {platform}",
+    "titleWithFirm": "{title}, {firm}"
   },
   "connectionConfigPanel": {
     "empty": "No configuration values set.",
@@ -773,47 +774,24 @@
     "uncheckedTitle": "Not checkable up front"
   },
   "connectionsListPage": {
-    "caption": "Configured connections",
-    "columns": {
-      "actions": "Actions",
-      "connection": "Connection",
-      "identifier": "Identifier",
-      "status": "Status"
-    },
-    "defaultAdapter": "default adapter",
-    "description": "All configured integration connections - filter by platform or status.",
     "empty": {
-      "addFirst": "Add the first connection",
-      "clearFilters": "Clear filters",
       "filtered": "No connections match the current filters.",
-      "title": "No connections found",
-      "unfiltered": "Create the first connection to start configuring integrations."
+      "title": "No connections found"
     },
     "error": {
       "title": "Unable to load connections"
-    },
-    "eyebrow": "Integrations",
-    "filters": {
-      "allPlatforms": "All platforms",
-      "allStatuses": "All statuses",
-      "platform": "Filter by platform",
-      "searchLabel": "Search connections",
-      "searchPlaceholder": "Name, platform or ID",
-      "status": "Filter by status"
     },
     "loading": {
       "message": "Fetching the latest connection inventory and health summary.",
       "title": "Loading connections"
     },
-    "newConnection": "New connection",
     "statusOptions": {
       "active": "Active",
       "archived": "Archived",
       "disabled": "Disabled",
       "error": "Error",
       "needs_reauth": "Needs reauthorisation"
-    },
-    "title": "Connections"
+    }
   },
   "createConnectionForm": {
     "create": "Create connection",
