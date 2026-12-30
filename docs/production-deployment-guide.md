@@ -19,6 +19,7 @@ Everything runs from one file, [`docker-compose.prod.yml`](../docker-compose.pro
 ## 1. Before you start
 
 - A Linux server with Docker and the Docker Compose plugin (2.24 or newer), and `git`.
+  No other Docker plugin is needed, `buildx` included.
 - Two host names on the **same domain** pointing at the server, for example
   `panel.example.com` and `api.example.com`.
 - HTTPS. Browsers refuse the login cookies over plain HTTP everywhere except
@@ -72,8 +73,9 @@ cannot get certificates.
 docker compose --profile proxy up -d
 ```
 
-Docker downloads the ready-made images. For a version that has none it builds
-them on this server instead, which is slow and needs several GB of free memory.
+If the version has ready-made images, Docker downloads them. If it has none,
+Docker prints that the pull was denied and builds them on this server instead.
+That works too, but takes several minutes and needs several GB of free memory.
 Then check:
 
 ```bash
@@ -209,4 +211,5 @@ image: [RELEASING.md](../RELEASING.md#published-images).
 | Logged out after refreshing the page | `OL_COOKIE_DOMAIN` is not the shared part of both addresses, or the site is not on HTTPS. |
 | `migrate` ends with `password authentication failed` | `POSTGRES_PASSWORD` changed after the first start, see section 6. |
 | Caddy gets no certificate | The names do not point at this server yet, or port 80 or 443 is closed. See `docker compose logs caddy`. |
+| `failed to parse platform` during the build | Version 0.26.0 needs the `buildx` plugin to build. Use 0.26.1 or newer. |
 | `address already in use` | Another program uses the port. Change `WEB_HOST_PORT` / `API_HOST_PORT`, or use your own proxy instead of Caddy. |

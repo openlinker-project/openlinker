@@ -785,9 +785,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the production compose file
         run: bash scripts/check-prod-compose.sh
+      # DOCKER_BUILDKIT=0: the CD machine has only Docker's old builder, so build
+      # with the same one here. publish-images.yml covers the new one.
       - name: Build base stage (API/worker image)
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build --target base -f Dockerfile .
       - name: Build web image
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build -f apps/web/Dockerfile .
 
   docker-migrate-smoke:
