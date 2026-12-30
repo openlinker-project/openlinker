@@ -241,7 +241,7 @@
     "open": "How it works",
     "packing": {
       "see": {
-        "body": "On the bench and in Fulfilment every parcel shows its shop. The colour belongs to the space. You can narrow the list to one space. A packer does not have this filter.",
+        "body": "On the bench and in Fulfilment every parcel shows its shop. The colour belongs to the space. You can narrow the list to one space. A packer sees neither the shop nor the space, and has no filter.",
         "name": "Where a parcel is from"
       },
       "sum": "Who sees whose parcels",

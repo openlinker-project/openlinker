@@ -803,6 +803,7 @@
         "other": "{n} units · packed by {name} · {time}"
       },
       "tasks": "To do",
+      "theShop": "The shop",
       "titleGift": "Stick the label on, put the packing slip without prices in",
       "toast": "{parcel} is ready.",
       "toastUndo": "Undo",

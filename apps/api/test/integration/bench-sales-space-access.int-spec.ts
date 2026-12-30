@@ -148,17 +148,30 @@ describe('Bench access by sales space (#4667)', () => {
     await call('get', `/v1/bench/work/${other.workId}/parcel`).expect(200);
   });
 
+  it('should tell a packer nothing about where a parcel comes from', async () => {
+    for (const path of ['', `/${mine.workId}/parcel`, `/${mine.workId}/documents`]) {
+      const read = (token: string) => call('get', `/v1/bench/work${path}`, token).expect(200);
+      const [toPacker, toAdmin] = [await read(packer), await read(admin)].map(({ text }) => text);
+      expect(toPacker).not.toMatch(/Shop mine|prestashop/);
+      if (!path.endsWith('documents')) expect(toAdmin).toContain('Shop mine');
+    }
+  });
+
+  it('should tell everybody else the sales space of a parcel', async () => {
+    const { works } = bodyOf(await call('get', '/v1/bench/work', admin).expect(200));
+    expect(works.find(({ workId }) => workId === mine.workId)?.channel.salesSpace).toEqual({
+      id: mine.space,
+      name: 'mine',
+      color: '#123456',
+    });
+  });
+
   it('should leave the other sales space out of the list, its total, the counts and the next parcel', async () => {
     await give([mine.space]);
 
     const body = bodyOf(await call('get', '/v1/bench/work').expect(200));
     expect(body.works.map(({ workId }) => workId)).toEqual([mine.workId]);
     expect(body.total).toBe(1);
-    expect(body.works[0].channel.salesSpace).toEqual({
-      id: mine.space,
-      name: 'mine',
-      color: '#123456',
-    });
     expect(bodyOf(await call('get', '/v1/bench/metrics').expect(200)).toPackAllBenches).toBe(1);
 
     const next = bodyOf(await call('post', '/v1/bench/work/claim-next').expect(201));

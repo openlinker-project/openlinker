@@ -69,6 +69,8 @@ Moving a connection to another sales space is refused while a saved link joins i
 
 **Packers (#4667).** A packer packs for every sales space until an admin gives them a list (`users.pack_sales_space_ids`; `NULL` is all, also the ones added later). An order belongs to the sales space of its source connection. The list filters inside the worklist query, and one guard stands before every bench route that names a parcel. A deleted sales space leaves a packer with less, never with everything. A parcel assigned to the packer stays open to them, so a started one can be finished; the ones nobody has started are handed back when access is taken away. Other roles see everything, and for them a sales space is only a filter.
 
+**A packer is not told the origin (#4667).** `HideOriginInterceptor` on the bench controllers takes the channel, the sales space and the connection names out of every answer to the `packer` role. The order number and the delivery method stay, because the packer needs them, and they can hint at the marketplace.
+
 **Known limits:** no user access per sales space outside the pack bench (a packer's returns screens are not limited), no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
 
 **Migration path:** `connections.salesSpaceId` is nullable. One migration creates the default sales space and assigns every connection except the OMS. An empty install gets no sales space.

@@ -821,6 +821,7 @@
         "other": "{n} szt. · spakował {name} · {time}"
       },
       "tasks": "Do zrobienia",
+      "theShop": "sklep",
       "titleGift": "Naklej etykietę i włóż listę zawartości bez cen",
       "toast": "{parcel} jest gotowa.",
       "toastUndo": "Cofnij",

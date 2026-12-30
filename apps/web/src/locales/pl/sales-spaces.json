@@ -245,7 +245,7 @@
     "open": "Jak to działa",
     "packing": {
       "see": {
-        "body": "Na stanowisku i w Realizacji zamówień przy każdej paczce widać sklep. Kolor należy do przestrzeni. Listę zawęzisz do jednej przestrzeni. Pakowacz nie ma tego filtra.",
+        "body": "Na stanowisku i w Realizacji zamówień przy każdej paczce widać sklep. Kolor należy do przestrzeni. Listę zawęzisz do jednej przestrzeni. Pakowacz nie widzi ani sklepu, ani przestrzeni i nie ma tego filtra.",
         "name": "Skąd jest paczka"
       },
       "sum": "Kto widzi czyje paczki",

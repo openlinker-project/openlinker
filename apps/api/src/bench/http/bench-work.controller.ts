@@ -37,7 +37,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Body, Query, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common';
+import { Body, Query, Controller, Get, Inject, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 
@@ -64,11 +64,13 @@ import { AuthenticatedUser } from '../../auth/auth.types';
 import { benchPackerUnidentified } from './bench-errors';
 import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
 import { BenchAccessGuard } from './bench-access.guard';
+import { HideOriginInterceptor } from './hide-origin.interceptor';
 
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
 @UseGuards(BenchAccessGuard)
+@UseInterceptors(HideOriginInterceptor)
 export class BenchWorkController {
   constructor(
     @Inject(BENCH_WORK_SERVICE_TOKEN)

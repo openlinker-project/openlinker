@@ -56,7 +56,7 @@
  * @module apps/api/src/bench/http
  */
 import {
-  Query, Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus, UseGuards } from '@nestjs/common';
+  Query, Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -118,6 +118,7 @@ import { benchInvoiceNotPrintable, benchParcelNotFound, benchSlipNotAvailable } 
 import { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
 import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
 import { BenchAccessGuard } from './bench-access.guard';
+import { HideOriginInterceptor } from './hide-origin.interceptor';
 
 // The invoice and receipt Content-Type is adapter-declared, ultimately a
 // provider's own value. Only types a browser displays without executing
@@ -136,6 +137,7 @@ const INLINE_SAFE_CONTENT_TYPES: ReadonlySet<string> = new Set([
 @ApiTags('bench')
 @Controller('bench')
 @UseGuards(BenchAccessGuard)
+@UseInterceptors(HideOriginInterceptor)
 export class BenchDocumentsController {
   private readonly logger = new Logger(BenchDocumentsController.name);
 

@@ -41,7 +41,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 
@@ -93,11 +93,13 @@ import {
 } from '../application/services/bench-shortfall.service';
 import { BenchOfficeNoteDto, PlaceBenchHoldDto } from './dto/bench-shortfall.dto';
 import { BenchAccessGuard } from './bench-access.guard';
+import { HideOriginInterceptor } from './hide-origin.interceptor';
 
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench/work')
 @UseGuards(BenchAccessGuard)
+@UseInterceptors(HideOriginInterceptor)
 export class BenchParcelController {
   constructor(
     @Inject(BENCH_PARCEL_SERVICE_TOKEN)
