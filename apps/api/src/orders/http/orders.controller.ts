@@ -38,7 +38,11 @@
  * See `docs/plans/implementation-plan-bench-packer-role-idle-lock-handover.md`
  * § 2.3 and § 2.4.
  */
-import { BUYER_BLOCKLIST_SERVICE_TOKEN, IBuyerBlocklistService } from '@openlinker/core/customers';
+import {
+  BUYER_BLOCKLIST_SERVICE_TOKEN,
+  IBuyerBlocklistService,
+  type BuyerBlocklistEntry,
+} from '@openlinker/core/customers';
 import {
   Controller,
   Get,
@@ -314,6 +318,7 @@ export function toOrderRecordFilters(
 ): OrderRecordFilters {
   return {
     sourceConnectionId: query.sourceConnectionId,
+    firmId: query.firmId,
     syncStatus: query.syncStatus,
     customerId: query.customerId,
     createdFrom: query.createdFrom ? new Date(query.createdFrom) : undefined,
@@ -804,7 +809,7 @@ export class OrdersController {
   async statusSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderHealthSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
     // #4025 - the open-return count reads the same id list the ?openReturn=
     // filter resolves. A failure must not fail the whole summary the list page
     // renders above its rows, and must not report 0 either: the two counts
@@ -837,6 +842,7 @@ export class OrdersController {
     const summary = await this.orderRecordRepository.countByHealth({
       giftNotAddedOrderIds,
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -871,9 +877,10 @@ export class OrdersController {
   })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async slaSummary(@Query() query: OrderSlaSummaryQueryDto): Promise<OrderSlaSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
     return this.orderRecordRepository.countBySla({
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -938,11 +945,12 @@ export class OrdersController {
   async lifecycleSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderLifecyclePhaseSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
     // Deliberately no `cancelled` scope: cancellation is this partition's TOP
     // arm, so scoping by it would re-scope the axis the partition expresses.
     return this.orderRecordRepository.countByLifecyclePhase({
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -1036,6 +1044,7 @@ export class OrdersController {
       const resolution = await this.fulfillmentRouting.resolve({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       });
       dto.deliveryResolution = this.toDeliveryResolutionDto(resolution);
       dto.deliveryRider = this.toDeliveryRiderDto(
@@ -1070,8 +1079,8 @@ export class OrdersController {
       dto.multipackHold = multipackHolds[0];
     }
     const holds = await this.holdService.listHolds(order.internalOrderId);
-    const blocklistValues = await this.loadBlocklistValues(order, holds);
-    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold, blocklistValues));
+    const blocklistEntries = await this.loadBlocklistEntries(order, holds);
+    dto.holdHistory = holds.map((hold) => this.toHoldDto(hold, blocklistEntries));
     dto.activeHold = dto.holdHistory.find((hold) => hold.releasedAt === null) ?? null;
     // Same projection the list carries (#2517) - one shape, so the panel never
     // interprets a field differently from the row it was opened from. This read
@@ -2086,20 +2095,23 @@ export class OrdersController {
     return value instanceof Date ? value.toISOString() : value;
   }
 
-  /** The readable value of each blocklist hit whose entry is still listed (#3597). */
-  private async loadBlocklistValues(
+  /**
+   * The entry behind each blocklist hit that is still listed (#3597): the source
+   * of its value and reason, neither of which is shown once buyer data is gone.
+   */
+  private async loadBlocklistEntries(
     order: OrderRecord,
     holds: readonly OrderHold[]
-  ): Promise<ReadonlyMap<string, string | null>> {
+  ): Promise<ReadonlyMap<string, BuyerBlocklistEntry>> {
     const entryIds = holds.flatMap((hold) => hold.blocklistHits.map((hit) => hit.entryId));
     if (entryIds.length === 0 || order.isBuyerDataGone) return new Map();
     const entries = await this.buyerBlocklist.findByIds(entryIds);
-    return new Map(entries.map((entry) => [entry.id, entry.value]));
+    return new Map(entries.map((entry) => [entry.id, entry]));
   }
 
   private toHoldDto(
     hold: OrderHold,
-    blocklistValues: ReadonlyMap<string, string | null> = new Map()
+    blocklistEntries: ReadonlyMap<string, BuyerBlocklistEntry> = new Map()
   ): OrderHoldDto {
     return {
       id: hold.id,
@@ -2117,7 +2129,8 @@ export class OrdersController {
       releaseNote: hold.releaseNote,
       blocklistHits: hold.blocklistHits.map((hit) => ({
         ...hit,
-        value: blocklistValues.get(hit.entryId) ?? null,
+        value: blocklistEntries.get(hit.entryId)?.value ?? null,
+        reason: blocklistEntries.get(hit.entryId)?.reason ?? null,
       })),
       createdAt: this.toIsoOrPassThrough(hold.createdAt),
       updatedAt: this.toIsoOrPassThrough(hold.updatedAt),
@@ -2572,6 +2585,7 @@ export class OrdersController {
       ordersWithMethod.map((order) => ({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       }))
     );
     // Rider inputs carry each order's resolution `source` (#1791) — the rider

@@ -43,6 +43,7 @@ describe('BuyerBlocklistService', () => {
         entries.push(saved);
         return Promise.resolve(saved);
       }),
+      clearReadableBefore: jest.fn().mockResolvedValue(0),
       delete: jest.fn().mockResolvedValue(false),
     };
     const normalizers = new EmailNormalizerRegistryService();
@@ -85,7 +86,9 @@ describe('BuyerBlocklistService', () => {
     });
 
     expect(hits.map((hit) => hit.type).sort()).toEqual(['address', 'buyer-account', 'email', 'phone', 'tax-id']);
-    expect(hits[0]).toMatchObject({ reason: 'Unpaid parcels', addedByUsername: 'anna' });
+    expect(hits[0]).toMatchObject({ addedByUsername: 'anna' });
+    expect(hits[0]).not.toHaveProperty('reason');
+    expect(entries[0].reason).toBe('Unpaid parcels');
     expect(entries.map((entry) => entry.value)).toEqual([
       'a1@masked.pl', '600 100 222', '1112223344', 'Polna 4, 00-625, PL', '104482913',
     ]);

@@ -31,7 +31,10 @@ describe('sales-document reason vocabularies (ADR-041 decision 11)', () => {
       'threshold-currency-mismatch',
       'no-connection-declares-document-kind',
       'routed-connection-unavailable',
+      'issuer-of-another-firm',
+      'source-without-firm',
       'country-set-to-hold',
+      'account-without-documents',
     ]);
   });
 
@@ -86,6 +89,7 @@ describe('sales-document reason vocabularies (ADR-041 decision 11)', () => {
     // no rule to point anywhere - so it counts, unlike the unconfigured state.
     expect(SalesDocumentUncountedUnresolvedReasonValues).toEqual([
       'no-connection-declares-document-kind',
+      'account-without-documents',
     ]);
     expect(SalesDocumentUncountedUnresolvedReasonValues).not.toContain(
       'routed-connection-unavailable',

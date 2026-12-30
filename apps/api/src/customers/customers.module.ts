@@ -13,6 +13,7 @@ import { CustomersController } from './http/customers.controller';
 
 @Module({
   // CoreOrdersModule: a blocklisted buyer account is looked up by order number (#3597).
+  // One way only: the API orders module takes the CORE customers module, never this one.
   imports: [CoreCustomersModule, CoreOrdersModule],
   controllers: [CustomersController, BuyerBlocklistController],
 })

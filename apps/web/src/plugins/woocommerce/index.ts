@@ -8,6 +8,7 @@
  * @module plugins/woocommerce
  */
 import { WoocommercePublishWizard } from '../../features/listings';
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getWoocommerceMessages, woocommerceMessages } from './messages';
@@ -46,6 +47,37 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
       to: '/connections/new/woocommerce',
       get badge(): string {
         return getWoocommerceMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: woocommerceSetupRoute,
+        code: 'WC',
+        place: 'products',
+        counts: 'shops',
+        order: 2,
+        loginFields: [
+          {
+            key: 'consumerKey',
+            get label(): string {
+              return getMessages('connections').woocommerceSetupForm.fields.consumerKey.label;
+            },
+            secret: true,
+          },
+          {
+            key: 'consumerSecret',
+            get label(): string {
+              return getMessages('connections').woocommerceSetupForm.fields.consumerSecret.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get products(): string {
+            return getWoocommerceMessages().plugin.tile.products;
+          },
+          get orders(): string {
+            return getWoocommerceMessages().plugin.tile.orders;
+          },
+        },
       },
     },
     StructuredConfigSection: WoocommerceStructuredSection,

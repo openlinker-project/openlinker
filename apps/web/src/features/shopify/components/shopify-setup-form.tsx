@@ -17,8 +17,10 @@ import {
   ORDER_SYNC_START_DEFAULT_VALUE,
   OrderSyncStartSection,
   collectFormErrorMessages,
+  fitToRoles,
   toOrderSyncStart,
   useCreateConnectionMutation,
+  useEmbeddedSetup,
   useTestConnectionMutation,
   type ConnectionTestResult,
 } from '../../connections';
@@ -47,6 +49,7 @@ export function ShopifySetupForm(): ReactElement {
   const startOAuth = useStartShopifyOAuthMutation();
   const createConnection = useCreateConnectionMutation();
   const testConnection = useTestConnectionMutation();
+  const setup = useEmbeddedSetup();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [createdConnectionId, setCreatedConnectionId] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function ShopifySetupForm(): ReactElement {
           clientSecret: values.clientSecret,
           redirectUri,
           connectionName: values.name,
-          enabledCapabilities: SHOPIFY_ROLE_CAPABILITIES[values.role],
+          enabledCapabilities: fitToRoles(setup, SHOPIFY_ROLE_CAPABILITIES[values.role]),
           ...(values.locationId ? { locationId: values.locationId } : {}),
           // Carried through the redirect and stored when the callback creates the connection.
           ...(orderSyncStart ? { orderSyncStart } : {}),
@@ -103,7 +106,11 @@ export function ShopifySetupForm(): ReactElement {
       return;
     }
     try {
-      const created = await createConnection.mutateAsync(toCreateConnectionInput(values));
+      const input = toCreateConnectionInput(values);
+      const created = await createConnection.mutateAsync({
+        ...input,
+        enabledCapabilities: fitToRoles(setup, input.enabledCapabilities ?? []),
+      });
       form.reset(values);
       setCreatedConnectionId(created.id);
       showToast({ tone: 'success', title: copy.createdTitle, description: created.name });

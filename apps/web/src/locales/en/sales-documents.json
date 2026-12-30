@@ -1670,9 +1670,12 @@
       },
       "ruleMatched": "A rule matches: {conditions}.",
       "step": {
+        "account": "Program chosen for this account",
+        "accountUsed": "decided on the Connections page",
         "default": "The rest of the orders {from}",
         "defaultHold": "holds, because it is set to",
         "defaultInherit": "hands over to the rest of the world",
+        "defaultSkippedAccount": "skipped, because this account has its own program",
         "defaultSkippedRule": "skipped, because a rule matches",
         "defaultSkippedTwo": "skipped, because the rules overlap",
         "defaultUsed": "used, because no rule matches",
@@ -1892,6 +1895,10 @@
     "title": "Sales documents routing"
   },
   "unresolvedReasons": {
+    "account-without-documents": {
+      "detail": "This account is set to issue no documents. You can change it on the Connections page.",
+      "short": "Account without documents"
+    },
     "ambiguous-connection-no-primary": {
       "detail": "This country has both an invoice default and a receipt default, and no rule chooses between them. Keep one default, or add a rule that decides.",
       "short": "Two setups apply"
@@ -1903,6 +1910,10 @@
     "country-set-to-hold": {
       "detail": "No rule matched, and this country is set to hold orders that no rule covers. Nothing is issued until you add a rule or change what happens to the remaining orders.",
       "short": "Held by country setting"
+    },
+    "issuer-of-another-firm": {
+      "detail": "Your settings send this order to the program of another company, so nothing was issued. Set a program of the same company for this channel.",
+      "short": "Issuer of another company"
     },
     "net-priced-order": {
       "detail": "A rule compares the order total, but this order is priced net. The comparison cannot be made, so the order is held.",
@@ -1923,6 +1934,10 @@
     "routed-connection-unavailable": {
       "detail": "Your routing sends this order to a connection that is turned off, has been removed, or can no longer issue this document, so nothing was issued. Turn that connection back on, or point the rule at another connection.",
       "short": "Connection unavailable"
+    },
+    "source-without-firm": {
+      "detail": "Nobody knows which company the selling account belongs to, so nothing was issued. Assign the account to a company in Connections.",
+      "short": "Account without a company"
     },
     "threshold-currency-mismatch": {
       "detail": "A rule sets its limit in a different currency from this order. Amounts are never converted when routing decides, so the order is held.",

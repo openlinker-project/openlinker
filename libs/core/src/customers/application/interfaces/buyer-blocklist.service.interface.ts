@@ -44,6 +44,12 @@ export interface IBuyerBlocklistService {
   remove(id: string): Promise<void>;
 
   /**
+   * Drop the readable value and the reason of entries added before this moment
+   * (buyer-data retention). The entry stays and keeps matching by its hash.
+   */
+  clearReadableBefore(addedBefore: Date): Promise<number>;
+
+  /**
    * Which entries an incoming order matches; empty when none. A read failure
    * PROPAGATES: letting an unchecked order through is the worse outcome.
    */

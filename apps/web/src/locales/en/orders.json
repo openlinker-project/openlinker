@@ -547,6 +547,22 @@
     "offlineDestinations": "Switched-off destination shops",
     "partialSyncHint": "Some routed destinations were not reached",
     "reasons": {
+      "account-without-shop": {
+        "hint": "This account works without a shop, so the order is not copied anywhere.",
+        "label": "No shop"
+      },
+      "chosen-shop-other-firm": {
+        "hint": "The shop chosen for this account belongs to another company. Choose a shop of the same company in Connections.",
+        "label": "Shop of another company"
+      },
+      "chosen-shop-unavailable": {
+        "hint": "The shop chosen for this account is turned off or needs fixing. The order will reach it by itself once it works again.",
+        "label": "Shop not working"
+      },
+      "kept-in-source-shop": {
+        "hint": "The order was placed in this shop, so it stays there.",
+        "label": "Stays in the shop"
+      },
       "no-active-destination": {
         "hint": "The shops that receive your orders are switched off. Syncing resumes on its own once you switch one on:",
         "label": "Not synced to a shop"
@@ -570,6 +586,10 @@
       "routed-to-source-only": {
         "hint": "Fulfilment routing named only the channel this order came from, so there was no destination to send it to. Check the routing rules for this connection.",
         "label": "Routed back to its own channel"
+      },
+      "source-without-firm": {
+        "hint": "Nobody knows which company this account belongs to, so the order is waiting. Assign the account to a company in Connections.",
+        "label": "Account without a company"
       }
     }
   },
@@ -1026,6 +1046,7 @@
   },
   "listFilters": {
     "allFiltersTitle": "All filters",
+    "allFirms": "All companies",
     "allSources": "All sources",
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
@@ -1140,6 +1161,7 @@
       "createdTo": "until {date}",
       "due": "Due",
       "dueValue": "≤ 24h or overdue",
+      "firm": "Company",
       "fulfilment": "Fulfilment",
       "health": "Status",
       "hidden": "Visibility",
@@ -1164,6 +1186,7 @@
       "stopped": "Stopped",
       "tag": "Tag",
       "taxRate": "Tax rate",
+      "unknownFirm": "Unknown company",
       "unknownSource": "Unknown source",
       "unknownTag": "Unknown tag",
       "waiting": "OpenLinker",
@@ -1178,6 +1201,7 @@
       "createdFromAria": "Created from",
       "createdTo": "To",
       "createdToAria": "Created to",
+      "firm": "Company",
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",

@@ -79,6 +79,10 @@ export class ConnectionRepository implements ConnectionPort {
       queryBuilder.andWhere('connection.status <> :archived', { archived: 'archived' });
     }
 
+    if (filters?.firmId) {
+      queryBuilder.andWhere('connection.firmId = :firmId', { firmId: filters.firmId });
+    }
+
     const entities = await queryBuilder.getMany();
     return entities.map((entity) => this.toDomain(entity));
   }
@@ -139,6 +143,7 @@ export class ConnectionRepository implements ConnectionPort {
       existing.name = patch.name;
     }
     if (patch.status !== undefined) {
+      if (patch.status !== existing.status) existing.statusChangedAt = new Date();
       existing.status = patch.status;
     }
     if (patch.config !== undefined) {
@@ -156,6 +161,9 @@ export class ConnectionRepository implements ConnectionPort {
     if (patch.credentialsRef !== undefined) {
       existing.credentialsRef = patch.credentialsRef;
     }
+    if (patch.firmId !== undefined) {
+      existing.firmId = patch.firmId;
+    }
     return existing;
   }
 
@@ -170,7 +178,9 @@ export class ConnectionRepository implements ConnectionPort {
       entity.createdAt,
       entity.updatedAt,
       entity.adapterKey,
-      entity.enabledCapabilities ?? []
+      entity.enabledCapabilities ?? [],
+      entity.firmId ?? null,
+      entity.statusChangedAt ?? null
     );
   }
 
@@ -189,6 +199,8 @@ export class ConnectionRepository implements ConnectionPort {
       entity.enabledCapabilities = payload.enabledCapabilities;
       entity.createdAt = payload.createdAt;
       entity.updatedAt = payload.updatedAt;
+      entity.firmId = payload.firmId;
+      entity.statusChangedAt = payload.statusChangedAt;
     } else {
       // New entity from ConnectionCreate
       entity.platformType = payload.platformType;
@@ -203,6 +215,7 @@ export class ConnectionRepository implements ConnectionPort {
         );
       }
       entity.enabledCapabilities = payload.enabledCapabilities;
+      entity.firmId = payload.firmId ?? null;
     }
 
     return entity;

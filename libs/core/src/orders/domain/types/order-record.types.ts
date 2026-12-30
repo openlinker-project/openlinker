@@ -295,6 +295,8 @@ export interface OrderHealthSummaryFilters {
   /** #4289: same default as the list - hidden orders are excluded unless `true`. */
   hidden?: boolean;
   sourceConnectionId?: string;
+  /** Orders of every account of this firm (ADR-093). */
+  firmId?: string;
   customerId?: string;
   createdFrom?: Date;
   createdTo?: Date;
@@ -364,6 +366,8 @@ export interface OrderLifecyclePhaseSummary {
  */
 export interface OrderRecordFilters {
   sourceConnectionId?: string;
+  /** Orders of every account of this firm (ADR-093). */
+  firmId?: string;
   syncStatus?: OrderSyncStatusFilter;
   customerId?: string;
   createdFrom?: Date;

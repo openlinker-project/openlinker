@@ -81,7 +81,11 @@
     "setupCardBadge": "Admin API",
     "setupCardDescription": "Połącz sklep Shopify danymi aplikacji, tokenem dostępu albo instalacją przez OAuth.",
     "setupCrumb": "Połącz Shopify",
-    "shippingNoticeEffect": "Zamówienie zrealizowane, z numerem przesyłki"
+    "shippingNoticeEffect": "Zamówienie zrealizowane, z numerem przesyłki",
+    "tile": {
+      "orders": "Pobieramy zamówienia złożone w sklepie.",
+      "products": "Pobieramy produkty i stany. Zamówienia z Allegro i Erli wpisujemy do sklepu."
+    }
   },
   "setup": {
     "accessToken": "Token dostępu Admin API",

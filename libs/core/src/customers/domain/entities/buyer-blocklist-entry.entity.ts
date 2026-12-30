@@ -3,7 +3,8 @@
  *
  * One value whose orders are held for a person to check. `valueHash` is what
  * orders are compared with; `value` exists only so an operator can read the
- * list, and is `null` on an installation that does not store buyer data.
+ * list, and is `null` on an installation that does not store buyer data. Value
+ * and reason are both cleared once the buyer-data erase period passes.
  *
  * @module libs/core/src/customers/domain/entities
  */

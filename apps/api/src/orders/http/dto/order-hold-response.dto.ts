@@ -57,7 +57,12 @@ export class OrderHoldBlocklistHitDto {
   @ApiProperty({ nullable: true })
   connectionId!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Read from the live entry, so null in the same cases as `value`, except that it does not ' +
+      'depend on whether buyer data is stored.',
+  })
   reason!: string | null;
 
   @ApiProperty()
@@ -103,7 +108,10 @@ export class OrderHoldDto {
 
   @ApiProperty({
     type: [OrderHoldBlocklistHitDto],
-    description: 'Why the buyer blocklist held the order (#3597). Empty for every other hold.',
+    description: 
+      'The buyer blocklist entries the order matched (#3597). Usually on a `fraud-review` hold; ' +
+      'on a hold of another reason when that one was already open. Releasing a hold with hits ' +
+      'always needs a note. Empty for every other hold.',
   })
   blocklistHits!: OrderHoldBlocklistHitDto[];
 

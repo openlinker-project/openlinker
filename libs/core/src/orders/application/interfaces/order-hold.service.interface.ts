@@ -108,9 +108,20 @@ export interface IOrderHoldService {
   place(request: PlaceHoldRequest): Promise<OrderHoldTransition>;
 
   /**
+   * Record blocklist hits on the order's open hold (#3597), for a match found
+   * when the slot was already taken. `false` when no hold is open any more.
+   */
+  attachBlocklistHits(
+    internalOrderId: string,
+    hits: readonly BuyerBlocklistHit[]
+  ): Promise<boolean>;
+
+  /**
    * Release an open hold, stamping `releasedAt`, and emit `released`.
    *
    * §6.4's policy, enforced here and nowhere else:
+   * - a hold carrying blocklist hits (#3597) may be released only by a USER
+   *   **with a note**, whoever placed it: releasing it is the fraud decision;
    * - a USER-placed hold may be released by anyone, with or without a note;
    * - a SERVICE-placed hold may be released by THAT service (no note needed),
    *   or by a USER **with a note**;

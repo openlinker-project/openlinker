@@ -113,11 +113,21 @@ export const SalesDocumentUnresolvedReasonValues = [
    */
   'routed-connection-unavailable',
   /**
+   * Routing named an issuer of ANOTHER firm (ADR-093), typically through a
+   * country default, which can name only one. Issuing would put the wrong
+   * seller on the document, so nothing is issued.
+   */
+  'issuer-of-another-firm',
+  /** Several firms exist and nobody knows whose the selling account is. */
+  'source-without-firm',
+  /**
    * No rule matched and the country's last row says `hold` (#4507): the
    * operator chose to issue nothing automatically in this country. A choice,
    * not a gap - the remedy, if any, is a rule or a different last row.
    */
   'country-set-to-hold',
+  /** "We do not issue documents" was chosen for the selling account (ADR-093). A choice, not a gap. */
+  'account-without-documents',
 ] as const;
 
 export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -453,7 +463,7 @@ export const SalesDocumentAttentionReasonValues: readonly SalesDocumentGateBlock
  * count and its filter chip skip it.
  */
 export const SalesDocumentUncountedUnresolvedReasonValues: readonly SalesDocumentUnresolvedReason[] =
-  ['no-connection-declares-document-kind'];
+  ['no-connection-declares-document-kind', 'account-without-documents'];
 
 // Emptiness matters here — a consumer builds a SQL `IN (…)` list from this array
 // at class-definition time and `IN ()` is a Postgres syntax error — but the guard

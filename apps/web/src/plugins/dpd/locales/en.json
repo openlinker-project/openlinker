@@ -29,6 +29,9 @@
     "setupCard": {
       "badge": "DPDServices REST",
       "description": "Connect a DPD Polska courier account via the DPDServices REST API."
+    },
+    "tile": {
+      "labels": "Labels for the DPD courier and DPD Pickup points."
     }
   }
 }

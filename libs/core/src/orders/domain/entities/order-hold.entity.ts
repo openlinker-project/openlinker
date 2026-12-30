@@ -57,9 +57,9 @@ export class OrderHold {
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
     /**
-     * The blocklist entries that caused this hold (#3597), stored in the same
-     * insert, so a hold can never exist without the reason for it. Empty for
-     * every other hold.
+     * The blocklist entries this order matched (#3597): stored in the same
+     * insert as the hold they caused, or added to a hold that was already open.
+     * Empty for every other hold.
      */
     public readonly blocklistHits: readonly BuyerBlocklistHit[] = []
   ) {}
@@ -72,5 +72,13 @@ export class OrderHold {
    */
   isOpen(): boolean {
     return this.releasedAt === null;
+  }
+
+  /**
+   * Whether releasing this hold is a fraud decision (#3597). A blocklist match
+   * found while another hold was open lives on that hold, whatever its reason.
+   */
+  get needsFraudReview(): boolean {
+    return this.reason === 'fraud-review' || this.blocklistHits.length > 0;
   }
 }

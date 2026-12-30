@@ -17,6 +17,8 @@ export interface BuyerBlocklistRepositoryPort {
   findUsedTypes(): Promise<BuyerBlocklistEntryType[]>;
   /** @throws {DuplicateBuyerBlocklistEntryError} the value is already listed. */
   insert(entry: NewBuyerBlocklistEntry): Promise<BuyerBlocklistEntry>;
+  /** Null `value` and `reason` of older entries; returns how many changed. */
+  clearReadableBefore(addedBefore: Date): Promise<number>;
   /** `false` when there was nothing to delete. */
   delete(id: string): Promise<boolean>;
 }

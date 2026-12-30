@@ -11,6 +11,9 @@
  *
  * @module libs/core/src/orders/application/services
  */
+import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
+import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTO_ISSUE_TRIGGER_SERVICE_TOKEN, IAutoIssueTriggerService } from '@openlinker/core/invoicing';
 import {
@@ -20,7 +23,6 @@ import {
   type ISalesDocumentRulesService,
   type SalesDocumentCountryDefault,
   type SalesDocumentDecision,
-  type SalesDocumentOrderFacts,
   type SalesDocumentRule,
   type SalesDocumentPreviewCandidate,
   type SalesDocumentRulePreviewCandidate,
@@ -108,6 +110,10 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
     private readonly autoIssueTrigger: IAutoIssueTriggerService,
     @Inject(JOB_ENQUEUE_TOKEN)
     private readonly jobEnqueue: JobEnqueuePort,
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
 
   async previewRule(
@@ -201,6 +207,14 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
       change === 'set'
         ? `sd-reeval:default:${countryDefault.country}:${countryDefault.documentKind ?? countryDefault.mode}:${countryDefault.updatedAt.toISOString()}`
         : `sd-reeval:default-deleted:${countryDefault.id}`,
+    );
+  }
+
+  async requestAccountReevaluation(connectionId: string): Promise<void> {
+    await this.enqueue(
+      { schemaVersion: 1, country: '*' },
+      connectionId,
+      `sd-reeval:account:${connectionId}:${new Date().toISOString()}`,
     );
   }
 
@@ -338,11 +352,24 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
         return facts === null ? [] : [{ record, facts }];
       });
       const decisions = await this.rules.resolveRoutingBatch(
-        withFacts.map((entry): SalesDocumentOrderFacts => entry.facts),
+        await withChosenIssuers(
+          this.firmScope,
+          withFacts.map(({ record, facts }) => ({
+            sourceConnectionId: record.sourceConnectionId,
+            facts,
+          })),
+        ),
         now,
         candidate,
       );
-      yield withFacts.map((entry, index) => ({ record: entry.record, decision: decisions[index] }));
+      const kept = await keepDecisionsWithinFirms(
+        { firmScope: this.firmScope, connections: this.connections },
+        withFacts.map(({ record }, index) => ({
+          sourceConnectionId: record.sourceConnectionId,
+          decision: decisions[index],
+        })),
+      );
+      yield withFacts.map((entry, index) => ({ record: entry.record, decision: kept[index] }));
       if (page.length < SALES_DOCUMENT_REEVALUATION_PAGE_SIZE) return;
     }
   }

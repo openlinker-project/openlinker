@@ -38,6 +38,7 @@ import deliveryOnDocuments from './delivery-on-documents.json';
 import demo from './demo.json';
 import devUi from './dev-ui.json';
 import errors from './errors.json';
+import firms from './firms.json';
 import fiscalization from './fiscalization.json';
 import format from './format.json';
 import fulfillment from './fulfillment.json';
@@ -102,6 +103,7 @@ const polish: PolishCopy<Messages> = {
   demo,
   'dev-ui': devUi,
   errors,
+  firms,
   fiscalization,
   format,
   fulfillment,

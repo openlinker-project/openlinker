@@ -11,6 +11,7 @@
  *
  * @module libs/core/src/invoicing/application/services
  */
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { ModuleRef } from '@nestjs/core';
 import {
   AutoIssueTriggerService,
@@ -229,6 +230,7 @@ describe('AutoIssueTriggerService', () => {
         getGiftDocumentForm: jest.fn().mockResolvedValue({ form: 'technical-cent', source: 'default' }),
       } as unknown as ISalesDocumentSettingsService,
       moduleRef as unknown as ModuleRef,
+      singleFirmScopeService(),
     );
     // Silence + capture the PII-safe envelope log.
     warnSpy = jest
@@ -269,13 +271,13 @@ describe('AutoIssueTriggerService', () => {
     });
 
     it('should issue nothing and report the hold while the review is open', async () => {
-      holds.getOpenHold.mockResolvedValue({ reason: 'fraud-review' });
+      holds.getOpenHold.mockResolvedValue({ needsFraudReview: true });
       const outcome = await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
       expect(outcome).toMatchObject({ kind: 'blocked', block: { reason: 'fraud-review-hold' } });
       expect(syncJobs.schedule).not.toHaveBeenCalled();
     });
 
-    it.each([null, { reason: 'stock-shortfall' }])('should issue as usual for the hold %p', async (hold) => {
+    it.each([null, { needsFraudReview: false }])('should issue as usual for the hold %p', async (hold) => {
       holds.getOpenHold.mockResolvedValue(hold);
       await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
       expect(syncJobs.schedule).toHaveBeenCalledTimes(1);

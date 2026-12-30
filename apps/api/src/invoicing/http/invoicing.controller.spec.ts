@@ -7,6 +7,8 @@
  *
  * @module apps/api/src/invoicing/http
  */
+import { FIRM_SCOPE_SERVICE_TOKEN } from '@openlinker/core/firms';
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import { Test } from '@nestjs/testing';
 import {
   ConflictException,
@@ -351,6 +353,7 @@ describe('InvoicingController', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [InvoicingController],
       providers: [
+        { provide: FIRM_SCOPE_SERVICE_TOKEN, useValue: singleFirmScopeService() },
         { provide: INVOICE_SERVICE_TOKEN, useValue: invoiceService },
         { provide: ORDER_RECORD_SERVICE_TOKEN, useValue: orders },
         {

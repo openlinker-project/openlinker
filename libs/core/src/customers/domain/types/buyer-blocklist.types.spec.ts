@@ -43,6 +43,8 @@ describe('buyer blocklist keys', () => {
   it('should keep different addresses apart', () => {
     const key = addressBlocklistKey(POLNA);
     expect(addressBlocklistKey({ ...POLNA, address1: 'Polna 5/12' })).not.toBe(key);
+    expect(addressBlocklistKey({ ...POLNA, address1: 'Polna 41/2' })).not.toBe(key);
+    expect(addressBlocklistKey({ ...POLNA, address1: 'Polna 412' })).not.toBe(key);
     expect(addressBlocklistKey({ ...POLNA, postcode: '00-626' })).not.toBe(key);
     expect(addressBlocklistKey({ ...POLNA, countryIso2: 'CZ' })).not.toBe(key);
   });
@@ -64,10 +66,13 @@ describe('readBuyerBlocklistHits', () => {
     type: 'email',
     valueHash: 'abc',
     connectionId: null,
-    reason: null,
     addedByUsername: 'anna',
     addedAt: '2026-01-01T00:00:00.000Z',
   };
+
+  it('should drop a stored reason: it is free text an erase cannot reach', () => {
+    expect(readBuyerBlocklistHits([{ ...hit, reason: 'Jan K.' }])).toEqual([hit]);
+  });
 
   it('should keep readable hits and drop the rest', () => {
     expect(readBuyerBlocklistHits([hit, { ...hit, type: 'ip' }, null, 'x'])).toEqual([hit]);

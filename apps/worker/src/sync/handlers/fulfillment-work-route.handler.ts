@@ -170,7 +170,7 @@ export class FulfillmentWorkRouteHandler implements SyncJobHandler {
 
     // #3597: a re-route must not send out an order waiting for a fraud review.
     // Releasing the hold re-runs the order's ingestion, which routes it.
-    if ((await this.orderHolds.getOpenHold(payload.orderId))?.reason === 'fraud-review') {
+    if ((await this.orderHolds.getOpenHold(payload.orderId))?.needsFraudReview) {
       this.logger.log(`Order ${payload.orderId} is held for a fraud review; not routing it`);
       return { outcome: 'ok' };
     }

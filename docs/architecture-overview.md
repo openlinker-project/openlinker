@@ -265,7 +265,7 @@ The system is organized into the following core bounded contexts:
   - `email_fallback`: Use email hash fallback if external mapping not found (may merge customers with shared emails)
 - **Provisioning Model**: Destination-owned (Model A) - customers created in destination platform (e.g., PrestaShop)
 - **Projection Model**: Lightweight internal storage (Model C) - non-authoritative projections for debugging
-- **Buyer blocklist (#3597)**: `buyer_blocklist_entries` holds the values an admin blocks buyers by - email, phone, delivery address, tax id, or a buyer account in one channel (`GET`/`POST`/`DELETE /buyer-blocklist`; an account is given as an order number). Entries and orders are compared by salted hash through ONE set of pure key rules (`buyer-blocklist.types.ts`), so matching works the same under `OL_STORE_PII=false`, where the readable value is neither stored nor returned. `OrderIngestionService` checks an order once, right after `persistOrder` and before anything acts on it, and a match places a `fraud-review` hold that carries its `blocklistHits` in the same insert - so there is no hold without its reason, and the reason outlives the entry. A failed check fails the job rather than letting the order through. The existing hold gates already keep a held order out of destinations and off labels; #3597 adds the two that did not look: fulfilment routing (the ingestion intercept, `sendOrderToPacking` and `fulfillment.work.route`) and automatic sales documents, which `AutoIssueTriggerService` reports as `'fraud-review-hold'` until the release re-runs the ingestion. That reason is left out of the attention count, because the order is already counted as held (`byHoldReason` on the orders summary).
+- **Buyer blocklist (#3597)**: `buyer_blocklist_entries` holds the values an admin blocks buyers by - email, phone, delivery address, tax id, or a buyer account in one channel (`GET`/`POST`/`DELETE /buyer-blocklist`; an account is given as an order number). Entries and orders are compared by salted hash through ONE set of pure key rules (`buyer-blocklist.types.ts`), so matching works the same under `OL_STORE_PII=false`, where the readable value is neither stored nor returned. `OrderIngestionService` checks an order once, right after `persistOrder` and before anything acts on it, and a match places a `fraud-review` hold that carries its `blocklistHits` in the same insert, so there is no hold without what matched. An order has one open hold, so when another one is already open the hits are added to THAT hold: `OrderHold.needsFraudReview` (the reason, or any hits) is what every gate reads, and a hold with hits can be released only by a person with a note, never by an automation - so releasing the other hold is the fraud decision and cannot bypass it. A failed check fails the job rather than letting the order through. The existing hold gates already keep a held order out of destinations and off labels; #3597 adds the two that did not look: fulfilment routing (the ingestion intercept, `sendOrderToPacking` and `fulfillment.work.route`) and automatic sales documents, which `AutoIssueTriggerService` reports as `'fraud-review-hold'` until the release re-runs the ingestion. That reason is left out of the attention count, because the order is already counted as held (`byHoldReason` on the orders summary). The address key is deliberately looser than `hashAddress` of the address projections (which is case- and punctuation-sensitive), so do not swap one for the other. **Retention decision**: an entry is kept until an admin removes it, on the basis of the seller's legitimate interest in preventing fraud (GDPR art. 6(1)(f); each seller confirms that basis for itself). Its readable `value` and its free-text `reason` are kept only until the entry is older than the SHORTEST active buyer-data erase period (#4289, any connection); the retention sweep then clears both, and the entry keeps matching by its salted hash. With no erase period set they stay until the entry is removed. The hold stores neither: the order detail reads both from the live entry, and shows neither once the order's buyer data is gone. A buyer's own erasure request is not covered by the sweep - an admin removes the entry, or records why it is kept. The fixed platform period of #4178 (Amazon) does not reach entries either, because an entry does not record which channel a typed value came from.
 
 ### 6. Listings (Offers)
 - **Responsibility**: Marketplace offer/listing management, offer lifecycle, offer-to-product mapping
@@ -948,6 +948,19 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 - **Unread per order**: `order_records.unreadBuyerMessages`, written only by the buyer-messages service through `IOrderRecordService.setUnreadBuyerMessages`; `?hasUnreadBuyerMessages=` on `GET /orders` and a summary count, ANDed with the health partition, never a health bucket (D22).
 - **Errors**: a refused reply answers 422 `BUYER_MESSAGE_REFUSED` with a coded `params.reason` (the frontend's copy), and the channel's own words in `providerMessage` only for `channel-refused`; missing access 409 `BUYER_MESSAGES_ACCESS_MISSING`; unknown order 404 `BUYER_MESSAGE_ORDER_NOT_FOUND`; unreachable channel 409 `BUYER_MESSAGE_ORDER_UNREACHABLE`; an action the channel does not offer 409 `CAPABILITY_NOT_SUPPORTED`; a reply file outside the PDF/image allowlist 400 `BUYER_MESSAGE_FILE_TYPE_NOT_ALLOWED`. Only a gone, disabled or non-`OrderSource` connection counts as "no reader"; any other adapter failure propagates and fails the poll.
 - **Limits, stated**: an Allegro claim is decided in Allegro (D26); checkout notes stay on the order page, not in the inbox (D27); PrestaShop replies need the OpenLinker module 1.12.0 (`controller=buyermessage`), which writes as a shop employee and sends the shop's `reply_msg` email; Amazon types that need a file are sent in Seller Central.
+
+### 34. Firms
+
+*See [ADR-093](./architecture/adrs/093-firms-own-connections.md) for the decision rationale.*
+
+- **Responsibility**: who owns a connection ("firma" / "company" on screen), which connections may work together, and to which shop an order goes.
+- **Key Entities**: Firm, connection share (a carrier contract used by several firms)
+- **Location**: `libs/core/src/firms/`
+- A connection belongs to at most one firm. Orders, products, labels and documents never pass between firms, except through a shared carrier. With one firm there is nothing to separate.
+- Two or more firms and a connection with no firm: nothing is guessed. Its orders get no destination and no document until somebody assigns it.
+- **One order, one shop**: an account that names a shop (`config.masterCatalogConnectionId`) sends its orders only there. An account with no choice reaches every shop of its firm, as before. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
+- The OMS connection (`platformType: 'openlinker'`) is install-wide and belongs to no firm.
+- Known limits: no user access per firm, no analytics per firm, and `email_fallback` still joins one buyer across firms.
 
 ---
 
@@ -2027,6 +2040,12 @@ graph LR
   returns --> automation
   returns --> inventory
   fulfillment --> fulfillment-authority
+  firms --> identifier-mapping
+  orders --> firms
+  invoicing --> firms
+  mappings --> firms
+  returns --> firms
+  shipping --> firms
 ```
 
 `identifier-mapping`, `integrations`, and `events` form the most-depended-upon "infrastructure spine" (each used by 5+ siblings). The `sync --> events` edge was removed in #2163: `SyncJobBulkRetryService` was the context's only consumer of `EVENT_PUBLISHER_TOKEN`, and deleting the write-only `events.sync.jobs` publish left `SyncModule` importing `EventsModule` to satisfy an injection that no longer existed. `users`, `webhooks`, and `mappings` have minimal outbound coupling. `operational-settings` (#2651) has none either, and no inbound core edge at all - both host apps consume it directly (the api for the admin surface, the worker for its sweep handlers and scheduler). `currency` has **none**: it is a leaf with a single inbound edge from `orders` (ADR-040 § Decision 7), which is why `ICurrencyRateService` takes an already-resolved rate date and source rather than reading `placedAt` back out of an order.

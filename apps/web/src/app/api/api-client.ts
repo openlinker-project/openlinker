@@ -148,6 +148,7 @@ import {
   createPosthogSettingsApi,
   type PosthogSettingsApi,
 } from '../../features/posthog-settings/api/posthog-settings.api';
+import { createFirmsApi, type FirmsApi } from '../../features/firms/api/firms.api';
 import { createBundlesApi, type BundlesApi } from '../../features/bundles/api/bundles.api';
 import { createGiftsApi, type GiftsApi } from '../../features/gifts/api/gifts.api';
 import { createPromotionsApi, type PromotionsApi } from '../../features/promotions/api/promotions.api';
@@ -305,6 +306,7 @@ export interface CoreApiClient {
   posthogSettings: PosthogSettingsApi;
   products: ProductsApi;
   bundles: BundlesApi;
+  firms: FirmsApi;
   gifts: GiftsApi;
   promotions: PromotionsApi;
   promptTemplates: PromptTemplatesApi;
@@ -577,6 +579,7 @@ export function createApiClient({
     posthogSettings: createPosthogSettingsApi(request),
     products: createProductsApi(request),
     bundles: createBundlesApi(request),
+    firms: createFirmsApi(request),
     gifts: createGiftsApi(request),
     promotions: createPromotionsApi(request),
     promptTemplates: createPromptTemplatesApi(request),

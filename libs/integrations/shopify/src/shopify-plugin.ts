@@ -106,6 +106,7 @@ export const shopifyAdapterManifest: AdapterMetadata = {
   defaultEnabledCapabilities: ['ProductMaster', 'InventoryMaster'],
   // The orders search takes a date filter, so a start date is honourable (OrderFeedDateBootstrap, #4265).
   orderSyncStartModes: ['now', 'from', 'all'],
+  carrierChoice: true,
   // Orders can be read by placement date window, in either direction (OrderWindowReader, #4265).
   orderWindowImport: true,
   // Shopify signs every webhook with the app client secret, which OpenLinker
