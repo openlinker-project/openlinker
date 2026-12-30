@@ -14,7 +14,9 @@
  * is the confirmation. InPost refuses a price without the tax rate, so the
  * offer's own tax rate and container deposits go back unchanged.
  *
- * Stock and price are never written to a closed or rejected offer.
+ * Stock and price are never written to a closed or rejected offer. A price for
+ * one is reported as frozen and not thrown: the offer stays linked, and a throw
+ * would stop core before the other offers of the same product.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OfferManagerPort}
@@ -36,6 +38,7 @@ import {
   type PendingQuantityAckReconcileResult,
   type PendingQuantityAckReconciler,
   type UpdateOfferFieldsCommand,
+  type UpdateOfferFieldsReport,
   type UpdateOfferQuantitiesBatchCommand,
   type UpdateOfferQuantitiesBatchResult,
   type UpdateOfferQuantityCommand,
@@ -60,6 +63,7 @@ import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interfa
 import { VonHalskyOfferCommandReader } from '../http/vonhalsky-offer-command.reader';
 import { isLinkableVonHalskyOffer, toVonHalskyOfferFeedItem } from '../mappers/vonhalsky-offer.mapper';
 import { VONHALSKY_MAX_OFFER_PAGE, VonHalskyOfferReader } from './vonhalsky-offer-reader';
+import { VonHalskyRetryClassifierAdapter } from './vonhalsky-retry-classifier.adapter';
 import { VonHalskyStockReconciler } from './vonhalsky-stock-reconciler';
 import { VonHalskyStockWriter } from './vonhalsky-stock-writer';
 
@@ -154,17 +158,29 @@ export class VonHalskyOfferManagerAdapter
     return this.stockReconciler.reconcile(limit);
   }
 
-  /** A failure of one offer does not stop the others. The first one is thrown at the end. */
+  /**
+   * A failure of one offer does not stop the others. The thrown error names every
+   * failed offer. Its cause is a failure that a retry can fix when there is one, so
+   * a closed offer never ends the job for the offer beside it.
+   */
   async restoreStockOnCancellation(targets: readonly OfferStockRestoreTarget[]): Promise<void> {
     const { failed } = await this.stockWriter.writeMany({
       items: targets.map(({ externalOfferId, quantity }) => ({ offerId: externalOfferId, quantity })),
     });
-    if (failed.length > 0) {
-      throw failed[0].cause ?? new Error(failed[0].message);
+    if (failed.length === 0) {
+      return;
     }
+    const classifier = new VonHalskyRetryClassifierAdapter();
+    const causes = failed.map(({ cause, message }) => cause ?? new Error(message));
+    const cause = causes.find((candidate) => !classifier.isNonRetryable(candidate)) ?? causes[0];
+    throw new Error(
+      `The stock of ${failed.length} of ${targets.length} InPost Von Halsky offers was not restored: ` +
+        failed.map(({ offerId, message }) => `${offerId}: ${message}`).join('; '),
+      { cause },
+    );
   }
 
-  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<void> {
+  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
     const { price, ...others } = cmd.fields;
     const unsupported = Object.entries(others)
       .filter(([, value]) => value !== undefined)
@@ -177,13 +193,21 @@ export class VonHalskyOfferManagerAdapter
       );
     }
     if (price === undefined) {
-      return;
+      return {};
     }
     const amount = readVonHalskyPriceAmount(price);
-    const offer = requireWritableVonHalskyOffer(
-      cmd.externalOfferId,
-      await this.offers.read(cmd.externalOfferId),
-    );
+    const found = await this.offers.read(cmd.externalOfferId);
+    if (found !== null && !isLinkableVonHalskyOffer(found)) {
+      this.logger.warn(
+        `No price written to the ${found.status} InPost Von Halsky offer ${found.id} ` +
+          `[connectionId=${this.connectionId}]`,
+      );
+      const currentValue = found.price?.grossAmount.toFixed(2);
+      return {
+        frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
+      };
+    }
+    const offer = requireWritableVonHalskyOffer(cmd.externalOfferId, found);
     if (offer.taxRateInfo === null) {
       throw new VonHalskyUnreadableAnswerException(`the offer ${offer.id} has no tax rate`);
     }
@@ -198,6 +222,7 @@ export class VonHalskyOfferManagerAdapter
       },
       { mergePatch: true, idempotent: true },
     );
+    return {};
   }
 
   getDescriptionFormat(): DescriptionFormat {

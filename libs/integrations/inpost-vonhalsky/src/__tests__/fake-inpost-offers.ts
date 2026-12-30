@@ -33,6 +33,8 @@ export class FakeInPostOffers {
   readonly ignored = new Set<string>();
   /** Batch items that InPost calls invalid. */
   readonly invalid = new Set<string>();
+  /** InPost refuses to show these offers. */
+  readonly unreadable = new Set<string>();
   commandStatus = 'SUCCESS';
   /** InPost refuses every read of a command. */
   brokenCommands = false;
@@ -95,7 +97,11 @@ export class FakeInPostOffers {
           : answer(200, { status: this.commandStatus, errors: [{ message: 'Not allowed' }] }),
       );
     }
-    const offer = this.offers.get(path.slice('/offers/'.length));
+    const id = path.slice('/offers/'.length);
+    if (this.unreadable.has(id)) {
+      return Promise.resolve(answer(400, { errorCode: 'BAD_REQUEST' }));
+    }
+    const offer = this.offers.get(id);
     return Promise.resolve(offer ? answer(200, toRow(offer)) : answer(404, { errorCode: 'NOT_FOUND' }));
   };
 

@@ -8,6 +8,8 @@
  *
  * The order start is asked only when the adapter metadata lists `OrderSource`,
  * and only then sent: the API refuses it for an adapter that reads no orders.
+ * The submit waits for that metadata, so nobody creates a connection before the
+ * choice could appear.
  *
  * @module plugins/inpost-vonhalsky/components
  */
@@ -17,11 +19,13 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { useAdaptersQuery } from '../../../features/adapters';
 import {
+  AfterSetup,
   CREDENTIALS_FOCUS_STATE,
   ORDER_SYNC_START_DEFAULT_VALUE,
   OrderSyncStartSection,
   WizardCreatedScreen,
   collectFormErrorMessages,
+  describeConnectionTestFailure,
   readsOrders,
   useCreateConnectionMutation,
   useTestConnectionMutation,
@@ -90,6 +94,8 @@ export function VonHalskySetupForm(): ReactElement {
         toCreateConnectionInput(values, adapterReadsOrders),
       );
       setCreated({ id: connection.id, name: connection.name });
+      // The form object outlives its fields, so the secret is dropped by hand.
+      form.resetField('clientSecret', { defaultValue: '' });
       void runTest(connection.id);
     } catch {
       // Shown through createConnection.error.
@@ -103,23 +109,26 @@ export function VonHalskySetupForm(): ReactElement {
         connectionName={created.name}
         title={copy.createdTitle}
         showTargetShop
-        extraActions={
-          <Button
-            tone="secondary"
-            type="button"
-            onClick={() => void runTest(created.id)}
-            disabled={testConnection.isPending}
-          >
-            {testConnection.isPending ? copy.test.testing : copy.test.again}
-          </Button>
-        }
       >
-        {testResult ? <TestOutcome connectionId={created.id} result={testResult} /> : null}
-        {testConnection.error ? (
-          <Alert tone="error" title={copy.test.notRun}>
-            {describeApiError(testConnection.error, 'connections')}
-          </Alert>
-        ) : null}
+        {/* The connections page folds this screen away once the connection exists. */}
+        <AfterSetup>
+          {testResult ? <TestOutcome connectionId={created.id} result={testResult} /> : null}
+          {testConnection.error ? (
+            <Alert tone="error" title={copy.test.notRun}>
+              {describeApiError(testConnection.error, 'connections')}
+            </Alert>
+          ) : null}
+          <div className="form-actions">
+            <Button
+              tone="secondary"
+              type="button"
+              onClick={() => void runTest(created.id)}
+              disabled={testConnection.isPending}
+            >
+              {testConnection.isPending ? copy.test.testing : copy.test.again}
+            </Button>
+          </div>
+        </AfterSetup>
         <VonHalskyShippingNotice />
       </WizardCreatedScreen>
     );
@@ -211,7 +220,8 @@ export function VonHalskySetupForm(): ReactElement {
         />
       </FormField>
 
-      {adapterReadsOrders ? (
+      {/* While the metadata loads or after it fails, the section says so itself. */}
+      {adapterReadsOrders || !adapters.isSuccess ? (
         <OrderSyncStartSection
           adapterKey={VONHALSKY_ADAPTER_KEY}
           value={form.watch('orderSyncStart') ?? ORDER_SYNC_START_DEFAULT_VALUE}
@@ -226,7 +236,7 @@ export function VonHalskySetupForm(): ReactElement {
       <VonHalskyShippingNotice opensNewTab />
 
       <div className="form-actions">
-        <Button type="submit" disabled={createConnection.isPending}>
+        <Button type="submit" disabled={createConnection.isPending || adapters.isPending}>
           {createConnection.isPending ? copy.submitting : copy.submit}
         </Button>
       </div>
@@ -241,8 +251,7 @@ function TestOutcome({
   readonly connectionId: string;
   readonly result: ConnectionTestResult;
 }): ReactElement {
-  const messages = useVonHalskyMessages();
-  const copy = messages.setupForm.test;
+  const copy = useVonHalskyMessages().setupForm.test;
   if (result.success) {
     return (
       <Alert tone="success" title={copy.passed}>
@@ -252,7 +261,7 @@ function TestOutcome({
   }
   return (
     <Alert tone="error" title={copy.failed}>
-      <p>{describeVonHalskyTestFailure(result) ?? messages.testFailure.unknown}</p>
+      <p>{describeVonHalskyTestFailure(result) ?? describeConnectionTestFailure(result)}</p>
       <p>
         <Link
           className="link"

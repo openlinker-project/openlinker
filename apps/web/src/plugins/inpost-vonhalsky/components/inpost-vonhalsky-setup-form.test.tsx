@@ -3,9 +3,13 @@
  * start that depends on the adapter, the test after the create and the
  * shipping hint.
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { ConnectionTestResult } from '../../../features/connections';
+import {
+  EmbeddedSetupContext,
+  type ConnectionTestResult,
+  type EmbeddedSetup,
+} from '../../../features/connections';
 import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
 import { VonHalskySetupForm } from './inpost-vonhalsky-setup-form';
 
@@ -25,7 +29,6 @@ const adapter = (supportedCapabilities: string[]): unknown => ({
   platformType: 'inpost-vonhalsky',
   supportedCapabilities,
   orderSyncStartModes: ['now', 'from', 'all'],
-  orderWindowImport: true,
 });
 
 interface Setup {
@@ -37,10 +40,14 @@ function setup({
   capabilities = ['OfferManager'],
   testResult = PASSED,
   shipping = [],
+  embedded = null,
+  adapters = (): Promise<unknown> => Promise.resolve([adapter(capabilities)]),
 }: {
   capabilities?: string[];
   testResult?: ConnectionTestResult;
   shipping?: unknown[] | Error;
+  embedded?: EmbeddedSetup | null;
+  adapters?: () => Promise<unknown>;
 } = {}): Setup {
   const create = vi.fn().mockResolvedValue({ ...sampleConnection, id: 'conn-vh', name: 'My store' });
   const test = vi.fn().mockResolvedValue(testResult);
@@ -48,10 +55,15 @@ function setup({
     if (filters?.platformType !== 'inpost') return Promise.resolve([]);
     return shipping instanceof Error ? Promise.reject(shipping) : Promise.resolve(shipping);
   });
-  renderWithProviders(<VonHalskySetupForm />, {
+  const form = (
+    <EmbeddedSetupContext.Provider value={embedded}>
+      <VonHalskySetupForm />
+    </EmbeddedSetupContext.Provider>
+  );
+  renderWithProviders(form, {
     apiClient: createMockApiClient({
       connections: { create, test, list: list as never },
-      adapters: { list: vi.fn().mockResolvedValue([adapter(capabilities)]) },
+      adapters: { list: vi.fn(adapters) as never },
     }),
   });
   return { create, test };
@@ -69,8 +81,11 @@ function fill(): void {
   type('Organization ID', ` ${ORGANIZATION_ID} `);
 }
 
-const submit = (): void => {
-  fireEvent.click(screen.getByRole('button', { name: 'Connect and test' }));
+/** The submit waits for the adapter metadata. */
+const submit = async (): Promise<void> => {
+  const button = screen.getByRole('button', { name: 'Connect and test' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
 };
 
 afterEach(cleanup);
@@ -86,7 +101,7 @@ describe('VonHalskySetupForm', () => {
   it('should refuse an incomplete form without calling the API', async () => {
     const { create } = setup();
     type('Organization ID', '12345');
-    submit();
+    await submit();
     expect((await screen.findAllByText('Enter the client secret')).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Enter the whole Organization ID/).length).toBeGreaterThan(0);
     expect(create).not.toHaveBeenCalled();
@@ -95,7 +110,7 @@ describe('VonHalskySetupForm', () => {
   it('should create the connection without naming capabilities, then test it', async () => {
     const { create, test } = setup();
     fill();
-    submit();
+    await submit();
     expect(await screen.findByText('The connection works')).toBeInTheDocument();
     expect(create).toHaveBeenCalledWith(PAYLOAD);
     expect(create.mock.calls[0][0]).not.toHaveProperty('enabledCapabilities');
@@ -115,31 +130,21 @@ describe('VonHalskySetupForm', () => {
       const choices = await screen.findAllByRole('radio');
       fill();
       fireEvent.click(choices.find((choice) => (choice as HTMLInputElement).value === 'all') ?? choices[2]);
-      submit();
+      await submit();
       await waitFor(() => expect(create).toHaveBeenCalledWith({ ...PAYLOAD, orderSyncStart: { mode: 'all' } }));
     });
 
-    const REAL_CAPABILITIES = ['OfferManager', 'OrderSource', 'OrderCancelPreflight'];
-
-    it('should offer every start mode that the adapter declares', async () => {
-      setup({ capabilities: REAL_CAPABILITIES });
-      const choices = await screen.findAllByRole('radio');
-      expect(choices).toHaveLength(3);
-      for (const choice of choices) expect(choice).not.toHaveAttribute('aria-disabled');
+    it('should hold the submit until the adapter metadata answers', () => {
+      setup({ adapters: () => new Promise(() => undefined) });
+      expect(screen.getByRole('button', { name: 'Connect and test' })).toBeDisabled();
     });
 
-    it('should send the newest orders first when the operator picks that', async () => {
-      const { create } = setup({ capabilities: REAL_CAPABILITIES });
-      fireEvent.click(await screen.findByRole('radio', { name: /Every order the shop has/ }));
-      fireEvent.click(screen.getByRole('radio', { name: /Newest first/ }));
+    it('should say how orders start and still connect when the metadata cannot be read', async () => {
+      const { create } = setup({ adapters: () => Promise.reject(new Error('boom')) });
+      expect(await screen.findByText(/it will start with new orders only/)).toBeInTheDocument();
       fill();
-      submit();
-      await waitFor(() =>
-        expect(create).toHaveBeenCalledWith({
-          ...PAYLOAD,
-          orderSyncStart: { mode: 'all', order: 'newest-first' },
-        }),
-      );
+      await submit();
+      await waitFor(() => expect(create).toHaveBeenCalledWith(PAYLOAD));
     });
   });
 
@@ -170,7 +175,7 @@ describe('VonHalskySetupForm', () => {
     ])('should say what to fix after %s and link to the settings', async (_name, testResult, advice) => {
       setup({ testResult });
       fill();
-      submit();
+      await submit();
       expect(await screen.findByText(advice)).toBeInTheDocument();
       expect(screen.queryByText(/raw provider text/)).toBeNull();
       expect(screen.getByRole('link', { name: 'Open the connection settings' })).toHaveAttribute(
@@ -179,10 +184,38 @@ describe('VonHalskySetupForm', () => {
       );
     });
 
+    it('should show the technical detail of a fault inside OpenLinker', async () => {
+      setup({ testResult: failure({ outcome: 'failed' }) });
+      fill();
+      await submit();
+      expect(await screen.findByText(/raw provider text/)).toBeInTheDocument();
+    });
+
+    it('should show the result where the connections page keeps it after it folds the wizard', async () => {
+      const afterwards = document.body.appendChild(document.createElement('div'));
+      setup({
+        testResult: failure({ outcome: 'misconfigured', status: 403 }),
+        embedded: {
+          firmId: 'firm-1',
+          shared: false,
+          setupItemId: 'item-1',
+          roles: ['sales'],
+          place: 'sales',
+          onCreated: vi.fn(),
+          afterwards,
+        },
+      });
+      fill();
+      await submit();
+      expect(await within(afterwards).findByText(/no access to this organization/)).toBeInTheDocument();
+      expect(within(afterwards).getByRole('button', { name: 'Test again' })).toBeInTheDocument();
+      afterwards.remove();
+    });
+
     it('should test again on request', async () => {
       const { test } = setup({ testResult: failure({ outcome: 'timeout' }) });
       fill();
-      submit();
+      await submit();
       await screen.findByText(/did not answer/);
       test.mockResolvedValue(PASSED);
       fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
@@ -204,7 +237,7 @@ describe('VonHalskySetupForm', () => {
     it('should show no link when an InPost shipping connection exists', async () => {
       const { create } = setup({ shipping: [{ ...sampleConnection, id: 'shipx', platformType: 'inpost' }] });
       fill();
-      submit();
+      await submit();
       await waitFor(() => expect(create).toHaveBeenCalled());
       await screen.findByText('The connection works');
       expect(link()).toBeNull();
@@ -213,7 +246,7 @@ describe('VonHalskySetupForm', () => {
     it('should claim nothing about shipping connections when the list cannot be read', async () => {
       setup({ shipping: new Error('boom') });
       fill();
-      submit();
+      await submit();
       await screen.findByText('The connection works');
       expect(screen.queryByText(/You do not have a connection for InPost labels/)).toBeNull();
     });

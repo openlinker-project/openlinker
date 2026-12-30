@@ -13,7 +13,7 @@ export const VONHALSKY_PLATFORM_TYPE = 'inpost-vonhalsky';
 export const VONHALSKY_BRAND = 'InPost Von Halsky';
 
 export interface VonHalskyEndpoints {
-  /** API root. It carries a path prefix, so join paths with `buildVonHalskyUrl`. */
+  /** API root. It carries a path prefix, so `new URL(path, apiBaseUrl)` would drop it. */
   readonly apiBaseUrl: string;
   readonly tokenUrl: string;
 }

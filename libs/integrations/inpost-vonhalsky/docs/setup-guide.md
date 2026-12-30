@@ -78,7 +78,8 @@ OpenLinker must know which product an offer sells before the first order for it 
 
 1. Make sure that each product in your catalog has its EAN.
 2. Wait for the offer scan. It runs every 30 minutes.
-3. Open the listings page and make sure that your InPost offers are there.
+3. Open the listings page and make sure that your InPost offers are there. An offer whose status OpenLinker
+   has not read yet is on the *Unsynced* tab.
 
 A new connection reads orders at once. To wait for the offers, turn off *Order source* right after you create
 the connection, and turn it on again when the offers are there. Then open the *Orders* tab. If orders from the
@@ -146,6 +147,9 @@ InPost does not allow anyone to cancel a paid order. Refund it instead.
 OpenLinker then releases the reserved stock and cancels the packing work. If you cancel before the refund,
 OpenLinker refuses, and a label that you already bought stays valid. If the refund is still in progress, wait.
 Do not refund the order again.
+
+OpenLinker asks InPost through this connection. If it says that the connection is not ready, open the connection
+and make sure that it is on, that *Order source* is on and that the connection test passes. Then cancel again.
 
 An InPost refund does not cancel the order in OpenLinker by itself.
 

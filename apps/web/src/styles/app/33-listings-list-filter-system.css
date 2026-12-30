@@ -487,6 +487,7 @@ legend.analytics-settings-dialog__label {
 .trust-header__dot[data-channel='woocommerce'] { background: var(--channel-woocommerce); }
 .trust-header__dot[data-channel='amazon'] { background: var(--channel-amazon); }
 .trust-header__dot[data-channel='shopify'] { background: var(--channel-shopify); }
+.trust-header__dot[data-channel='inpost-vonhalsky'] { background: var(--channel-inpost-vonhalsky); }
 
 .trust-header__facts {
   display: inline-flex;

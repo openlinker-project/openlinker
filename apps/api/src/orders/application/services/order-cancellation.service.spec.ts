@@ -203,6 +203,7 @@ describe('OrderCancellationService (#3540)', () => {
         'CHANNEL_REFUND_NOT_SETTLED',
       ],
       [{ status: 'unknown', channelName: CHANNEL }, 'CHANNEL_CANCEL_CHECK_FAILED'],
+      [{ status: 'not-ready', channelName: CHANNEL }, 'CHANNEL_CONNECTION_NOT_READY'],
     ] as const)('should refuse and change nothing when it answers %j', async (verdict, code) => {
       preflight.check.mockResolvedValue(verdict);
 
@@ -217,6 +218,18 @@ describe('OrderCancellationService (#3540)', () => {
       expect(relay.relay).not.toHaveBeenCalled();
       expect(orderRecords.markCancelled).not.toHaveBeenCalled();
       expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should refuse with a code and change nothing when the check itself fails', async () => {
+      preflight.check.mockRejectedValue(new Error('database is down'));
+
+      const error = await service.cancelOrder(input).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderCancellationRefusedError);
+      expect((error as OrderCancellationRefusedError).code).toBe('CHANNEL_CANCEL_CHECK_FAILED');
+      expect((error as OrderCancellationRefusedError).params).toBeUndefined();
+      expect(shipmentCancellation.cancel).not.toHaveBeenCalled();
+      expect(orderRecords.markCancelled).not.toHaveBeenCalled();
     });
 
     it('should ask the source before the label is voided and then cancel in full', async () => {

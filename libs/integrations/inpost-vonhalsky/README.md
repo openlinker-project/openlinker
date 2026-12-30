@@ -113,7 +113,8 @@ OpenLinker writes the current quantity to the offer.
 ## Price
 
 A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
-rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN.
+rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN. A `CLOSED` or
+`REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers of the product.
 
 A change of the title, the description or the tax rate is refused with a message, and nothing is written.
 
@@ -151,8 +152,9 @@ turns it off.
   `ACCEPTED` orders. `REFUSED`, `REJECTED` and `CANCELED` cancel the order in OpenLinker. An order with
   another status is not imported.
 - **Paging**: the list has only `limit` (at most 30) and `offset`. After each page the time window moves to
-  the newest order of that page. The next poll starts 15 minutes before the last complete one. A repeated
-  order has the same event key, so it is not imported again.
+  the newest order of that page. The next poll starts 15 minutes before the last complete one, by
+  the worker's own clock. A worker clock that runs more than 15 minutes ahead loses orders without an error, so
+  keep it synchronized. A repeated order has the same event key, so it is not imported again.
 - **Lines**: InPost sends one line for each unit, without a line id. OpenLinker counts equal units and builds
   the line id from the offer and the final price: `{offerId}:{price in grosze}`.
 - **Email**: `delivery.email` is a hash, and it is new for every order. InPost links the parcel to the order
@@ -166,6 +168,9 @@ turns it off.
 - **SKU**: the line shows the offer's `externalId`. InPost's own `sku` can belong to another seller.
 - **Cash on delivery**: not seen on Stage yet. If InPost hides such an order as unpaid, OpenLinker does not
   import it.
+- **Closed orders**: not confirmed on Stage yet. OpenLinker expects that the default list still returns an
+  order after it becomes `REFUSED`, `REJECTED` or `CANCELED`. If InPost drops it, a cancellation in InPost is
+  not seen and a page of the order import can skip an order. The statuses must then be requested explicitly.
 - **No ship-by date**: the API returns only the delivery date for the buyer.
 - **Refunds**: the order does not show a refund. OpenLinker reads the refund list. Only `refundPaymentStatus`
   `REFUNDED` proves that the money went back.
@@ -178,7 +183,8 @@ the order:
 | Settled refunds cover the whole order | Allowed |
 | A refund is still `NEW` | Refused: wait for the refund |
 | Anything else | Refused: refund the order first |
-| InPost does not answer | Refused, and nothing changes |
+| InPost does not answer, or a refund cannot be read | Refused, and nothing changes |
+| *Order source* is off, the connection is off, or InPost refuses the keys | Refused: fix the connection first |
 
 ## Tokens
 

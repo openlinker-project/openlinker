@@ -235,6 +235,8 @@ describe('toVonHalskyIncomingOrder', () => {
 
     it.each([
       ['PL', '5260001246', '5260001246'],
+      ['PL', 'PL5260001246', '5260001246'],
+      [null, 'pl 5260001246', '5260001246'],
       ['DE', '123456789', 'DE123456789'],
       ['de', 'DE123456789', 'DE123456789'],
       [null, '5260001246', '5260001246'],
@@ -367,5 +369,12 @@ describe('toVonHalskyIncomingOrder', () => {
     ['offer id on a line', { orderLines: [{}] }],
   ])('should refuse an order without %s', (what, overrides) => {
     expect(() => map(lockerOrder(overrides))).toThrow(what);
+  });
+
+  it.each([
+    ['a line', lockerOrder({ orderLines: [unitLine(1, { finalPrice: { amount: 1, currency: 'EUR' } })] })],
+    ['the delivery', withDelivery(lockerOrder(), { price: { amount: 1, currency: 'EUR' } })],
+  ])('should refuse an order with %s in another currency than its total', (_name, order) => {
+    expect(() => map(order)).toThrow('prices in PLN and EUR');
   });
 });

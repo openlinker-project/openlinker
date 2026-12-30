@@ -221,8 +221,9 @@ export class VonHalskyOrderSourceAdapter
    * filter by it. `updatedAtGte` still narrows the start, because an order never
    * changes before it is placed. The end of the window is found here.
    *
-   * An offset is safe in this list: an order never leaves it, so a new one can
-   * only repeat a row, and the repeat has the same event key.
+   * An offset is safe in this list while an order never leaves it: a new one can
+   * then only repeat a row, and the repeat has the same event key. Not confirmed on
+   * Stage for an order that InPost closes (see the README, "Closed orders").
    *
    * A page can be shorter than `limit` before the walk is done, when the window
    * lies more than `MAX_WINDOW_REQUESTS` pages from the start of the list.
@@ -371,9 +372,13 @@ export class VonHalskyOrderSourceAdapter
     });
   }
 
-  /** Every refund of the order. A row that cannot be read fails the read, because it could be the one that decides. */
+  /**
+   * Every refund of the order, each one once: a refund that changes between two
+   * page reads can show up on both. A row that cannot be read, or that names no
+   * order, fails the read, because it could be the one that decides.
+   */
   private async readRefunds(externalOrderId: string): Promise<VonHalskyRefund[]> {
-    const refunds: VonHalskyRefund[] = [];
+    const refunds = new Map<string, VonHalskyRefund>();
     for (let request = 0; request < MAX_REFUND_PAGES; request += 1) {
       const offset = request * VONHALSKY_MAX_ORDER_PAGE;
       const page = await this.client.get(
@@ -384,11 +389,13 @@ export class VonHalskyOrderSourceAdapter
       if (skipped.length > 0) {
         throw new VonHalskyUnreadableAnswerException(`the refund list: ${skipped[0].reason}`);
       }
-      refunds.push(
-        ...records.filter(({ orderId }) => orderId === null || orderId === externalOrderId),
-      );
+      for (const refund of records) {
+        if (refund.orderId === externalOrderId) {
+          refunds.set(refund.id, refund);
+        }
+      }
       if (records.length < VONHALSKY_MAX_ORDER_PAGE) {
-        return refunds;
+        return [...refunds.values()];
       }
     }
     throw new VonHalskyUnreadableAnswerException('the refund list does not end');

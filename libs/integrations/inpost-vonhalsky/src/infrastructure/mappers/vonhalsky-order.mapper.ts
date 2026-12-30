@@ -60,13 +60,23 @@ export function readVonHalskyOrder(answer: unknown): VonHalskyOrder {
   if (units.length === 0) {
     throw new VonHalskyUnreadableAnswerException('an order has no lines');
   }
+  const delivery = readDelivery(source.delivery);
+  const finalPrice = required(readJsonMoney(source.finalPrice), 'final price');
+  // The amounts are added up later, so they must be in one currency.
+  for (const price of [...units.map((unit) => unit.price), delivery?.price]) {
+    if (price && price.currency !== finalPrice.currency) {
+      throw new VonHalskyUnreadableAnswerException(
+        `the order ${head.id} has prices in ${finalPrice.currency} and ${price.currency}`,
+      );
+    }
+  }
   return {
     ...head,
     customer: readCustomer(source.customer),
-    delivery: readDelivery(source.delivery),
+    delivery,
     invoice: readInvoice(source.invoice),
     units,
-    finalPrice: required(readJsonMoney(source.finalPrice), 'final price'),
+    finalPrice,
     paymentTypes: readPaymentTypes(payment?.payments),
     selectedPaymentType: readJsonText(payment?.selectedPaymentType),
     comment: readJsonText(source.comment),

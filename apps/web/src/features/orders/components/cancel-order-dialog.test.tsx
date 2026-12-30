@@ -266,6 +266,11 @@ describe('CancelOrderDialog (#3541)', () => {
       'OpenLinker could not check with Test Channel whether this order can be cancelled',
       'The sales channel could not be checked',
     ],
+    [
+      'CHANNEL_CONNECTION_NOT_READY',
+      'OpenLinker cannot ask Test Channel whether this order can be cancelled, because its connection is not ready.',
+      'The connection is not ready',
+    ],
   ] as const)('should name the channel and the remedy for %s', async (code, sentence, title) => {
     const error = new ApiError('server words', 409, {
       statusCode: 409,

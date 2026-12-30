@@ -30,7 +30,7 @@
 .connection-chip[data-channel='amazon']      { --chip-hue: var(--channel-amazon); }
 .connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
 .connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
-.connection-chip[data-channel='inpost-vonhalsky'] { --chip-hue: oklch(62% 0.17 355); }
+.connection-chip[data-channel='inpost-vonhalsky'] { --chip-hue: var(--channel-inpost-vonhalsky); }
 .connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
 .connection-chip[data-channel='dhl']           { --chip-hue: oklch(84% 0.17 95); }
 .connection-chip[data-channel='furgonetka']    { --chip-hue: oklch(62% 0.17 45); }

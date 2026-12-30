@@ -22,6 +22,7 @@ import type {
   UpdateOfferQuantitiesBatchFailure,
   UpdateOfferQuantitiesBatchResult,
 } from '@openlinker/core/listings';
+import { Logger } from '@openlinker/shared/logging';
 
 import type { VonHalskyStockWrite } from '../../domain/entities/vonhalsky-stock-write.entity';
 import { VonHalskyApiException } from '../../domain/exceptions/vonhalsky-api.exception';
@@ -39,10 +40,13 @@ import {
   type IVonHalskyHttpClient,
 } from '../http/vonhalsky-http-client.interface';
 import { readVonHalskyOffer } from '../mappers/vonhalsky-offer.mapper';
-import type { VonHalskyOfferReader } from './vonhalsky-offer-reader';
+import type { VonHalskyOfferLookup, VonHalskyOfferReader } from './vonhalsky-offer-reader';
 
 /** InPost publishes no limit. Stage accepted 101 items in one call. */
 export const VONHALSKY_MAX_STOCK_BATCH = 100;
+
+/** The largest quantity in the InPost specification. A higher one is written as this. */
+export const VONHALSKY_MAX_STOCK_QUANTITY = 999_999;
 
 /** InPost refuses the whole call with these when one item is invalid. */
 const REFUSED_DATA_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
@@ -55,6 +59,8 @@ interface PreparedWrite {
 }
 
 export class VonHalskyStockWriter {
+  private readonly logger = new Logger(VonHalskyStockWriter.name);
+
   constructor(
     private readonly client: IVonHalskyHttpClient,
     private readonly organizationId: string,
@@ -64,29 +70,43 @@ export class VonHalskyStockWriter {
   ) {}
 
   async writeOne(offerId: string, quantity: number): Promise<void> {
-    const offer = requireWritableVonHalskyOffer(offerId, await this.offers.read(offerId));
-    const [prepared] = await this.prepare([{ offer, quantity, unit: requireVonHalskyStockUnit(offer) }]);
+    // Core holds its write lock for one short call, so this read is not repeated.
+    const found = await this.offers.read(offerId, { retry: false });
+    const offer = requireWritableVonHalskyOffer(offerId, found);
+    const [prepared] = await this.prepare([
+      { offer, quantity: capQuantity(quantity), unit: requireVonHalskyStockUnit(offer) },
+    ]);
     await this.send(prepared);
   }
 
-  /** Never throws for InPost: every offer ends in `succeeded` or `failed`. */
+  /**
+   * Never throws: every offer ends in `succeeded` or `failed`. A database error
+   * fails only the offers of its own call, and their writes are safe to repeat.
+   */
   async writeMany(cmd: UpdateOfferQuantitiesBatchCommand): Promise<UpdateOfferQuantitiesBatchResult> {
     // The last quantity of an offer wins, as it would in separate writes.
-    const quantities = new Map(cmd.items.map(({ offerId, quantity }) => [offerId, quantity]));
+    const quantities = new Map(
+      cmd.items.map(({ offerId, quantity }) => [offerId, capQuantity(quantity)]),
+    );
     const succeeded: string[] = [];
     const failed: UpdateOfferQuantitiesBatchFailure[] = [];
 
-    let found: Map<string, VonHalskyOffer | null>;
+    let lookup: VonHalskyOfferLookup;
     try {
-      found = await this.offers.readMany([...quantities.keys()]);
+      lookup = await this.offers.readMany([...quantities.keys()]);
     } catch (error) {
       return { succeeded, failed: [...quantities.keys()].map((offerId) => toFailure(offerId, error)) };
     }
 
     const writable: Array<{ offer: VonHalskyOffer; quantity: number; unit: string }> = [];
     for (const [offerId, quantity] of quantities) {
+      const unreadable = lookup.unreadable.get(offerId);
+      if (unreadable !== undefined) {
+        failed.push(toFailure(offerId, unreadable));
+        continue;
+      }
       try {
-        const offer = requireWritableVonHalskyOffer(offerId, found.get(offerId) ?? null);
+        const offer = requireWritableVonHalskyOffer(offerId, lookup.found.get(offerId) ?? null);
         writable.push({ offer, quantity, unit: requireVonHalskyStockUnit(offer) });
       } catch (error) {
         failed.push(toFailure(offerId, error));
@@ -94,10 +114,14 @@ export class VonHalskyStockWriter {
     }
 
     for (let start = 0; start < writable.length; start += VONHALSKY_MAX_STOCK_BATCH) {
-      const prepared = await this.prepare(writable.slice(start, start + VONHALSKY_MAX_STOCK_BATCH));
-      const result = await this.sendBatch(prepared);
-      succeeded.push(...result.succeeded);
-      failed.push(...result.failed);
+      const chunk = writable.slice(start, start + VONHALSKY_MAX_STOCK_BATCH);
+      try {
+        const result = await this.sendBatch(await this.prepare(chunk));
+        succeeded.push(...result.succeeded);
+        failed.push(...result.failed);
+      } catch (error) {
+        failed.push(...chunk.map(({ offer }) => toFailure(offer.id, error)));
+      }
     }
     return { succeeded, failed };
   }
@@ -133,6 +157,10 @@ export class VonHalskyStockWriter {
       );
     } catch (error) {
       if (error instanceof VonHalskyApiException && REFUSED_DATA_STATUSES.has(error.statusCode)) {
+        this.logger.warn(
+          `InPost Von Halsky refused a stock call, so its offers are sent one by one ` +
+            `[connectionId=${this.connectionId}, status=${error.statusCode}, offers=${items.length}]`,
+        );
         return this.sendOneByOne(items);
       }
       await this.settleIfRefused(items, error);
@@ -203,6 +231,10 @@ export class VonHalskyStockWriter {
       })),
     );
   }
+}
+
+function capQuantity(quantity: number): number {
+  return Math.min(quantity, VONHALSKY_MAX_STOCK_QUANTITY);
 }
 
 function mayHaveBeenApplied(error: unknown): boolean {

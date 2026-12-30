@@ -172,6 +172,32 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
       expect(writes.row('bad')).toMatchObject({ status: 'failed' });
     });
 
+    it('should write the others when InPost refuses to show one offer', async () => {
+      inpost.add('a').add('b');
+      inpost.unreadable.add('bad');
+      const { succeeded, failed } = await write(['a', 7], ['bad', 1], ['b', 8]);
+      expect(succeeded).toEqual(['a', 'b']);
+      expect(failed).toMatchObject([{ offerId: 'bad', errorCode: 'refused_by_inpost' }]);
+    });
+
+    it('should settle the others when one offer cannot be read back', async () => {
+      inpost.add('a').add('b');
+      await write(['a', 7], ['b', 8]);
+      inpost.offers.delete('a');
+      inpost.unreadable.add('a');
+      writes.age(VONHALSKY_READ_LAG_MS);
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 1, stillPending: 1 });
+      expect(writes.row('b')).toMatchObject({ status: 'confirmed' });
+    });
+
+    it('should write no more units than InPost accepts', async () => {
+      inpost.add('a').add('b');
+      await adapter.updateOfferQuantity({ offerId: 'a', quantity: 5_000_000 });
+      await write(['b', 5_000_000]);
+      expect(inpost.offer('a').stock.quantity).toBe(999_999);
+      expect(inpost.offer('b').stock.quantity).toBe(999_999);
+    });
+
     it('should not write to a closed or rejected offer', async () => {
       inpost.add('closed', { status: 'CLOSED' }).add('rejected', { status: 'REJECTED' });
       const { succeeded, failed } = await write(['closed', 7], ['rejected', 8]);
@@ -193,6 +219,38 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
       writes.age(VONHALSKY_UNANSWERED_WRITE_WAIT_MS);
       await adapter.reconcilePendingQuantityAcks(50);
       expect(writes.row('a')).toMatchObject({ status: 'lower', quantityRead: 5 });
+    });
+
+    it.each([
+      ['a server error', (): Response | Error => answer(503)],
+      ['a network error', (): Response | Error => new Error('socket hang up')],
+    ])('should fail every item but keep the rows pending after %s', async (_name, broken) => {
+      inpost.add('a').add('b');
+      inpost.nextWrite = broken();
+      const { succeeded, failed } = await write(['a', 7], ['b', 8]);
+      expect(succeeded).toEqual([]);
+      expect(failed).toMatchObject([
+        { offerId: 'a', errorCode: 'write_failed' },
+        { offerId: 'b', errorCode: 'write_failed' },
+      ]);
+      expect(inpost.callsTo('PATCH')).toHaveLength(1);
+      expect(writes.row('a')).toMatchObject({ status: 'pending' });
+      expect(writes.row('b')).toMatchObject({ status: 'pending' });
+    });
+
+    it('should keep the results of the other calls when the database fails in one', async () => {
+      const ids = Array.from({ length: 101 }, (_, index) => `offer-${index}`);
+      ids.forEach((id) => inpost.add(id));
+      const expectWrites = writes.expect.bind(writes);
+      jest
+        .spyOn(writes, 'expect')
+        .mockImplementationOnce(expectWrites)
+        .mockRejectedValueOnce(new Error('database is down'));
+      const { succeeded, failed } = await write(...ids.map((id): [string, number] => [id, 1]));
+      expect(succeeded).toHaveLength(100);
+      expect(failed).toMatchObject([
+        { offerId: 'offer-100', errorCode: 'write_failed', message: 'database is down' },
+      ]);
     });
 
     it('should let a single write replace the quantity that a batch expects', async () => {
@@ -262,7 +320,25 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
           { externalOfferId: 'a', quantity: 6 },
         ]),
       );
-      expect(error).toMatchObject({ refusal: 'offer_not_found' });
+      expect(error).toMatchObject({ cause: { refusal: 'offer_not_found' } });
+      expect((error as Error).message).toContain('ghost');
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(true);
+      expect(inpost.offer('a').stock.quantity).toBe(6);
+    });
+
+    it('should stay retryable when a temporary failure is beside a closed offer', async () => {
+      inpost.add('closed', { status: 'CLOSED' }).add('a');
+      inpost.nextWrite = answer(503);
+      const restore = (): Promise<void> =>
+        adapter.restoreStockOnCancellation([
+          { externalOfferId: 'closed', quantity: 2 },
+          { externalOfferId: 'a', quantity: 6 },
+        ]);
+      const error = await caught(restore());
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(false);
+      expect((error as Error).message).toMatch(/2 of 2 .*closed: .*; a: /);
+
+      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(await caught(restore()))).toBe(true);
       expect(inpost.offer('a').stock.quantity).toBe(6);
     });
   });
@@ -319,6 +395,7 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
       { amount: '0', currency: 'PLN' },
       { amount: '', currency: 'PLN' },
       { amount: 'abc', currency: 'PLN' },
+      { amount: '1.005', currency: 'PLN' },
       { amount: '1000000', currency: 'PLN' },
       { amount: '10', currency: 'EUR' },
     ])('should refuse the price $amount $currency before any call', async (wrong) => {
@@ -329,11 +406,17 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
       expect(inpost.calls).toEqual([]);
     });
 
-    it.each(['CLOSED', 'REJECTED'])('should not write a price to a %s offer', async (status) => {
+    it.each(['CLOSED', 'REJECTED'])('should report the price of a %s offer as frozen', async (status) => {
       inpost.add('a', { status });
-      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } }));
-      expect(error).toMatchObject({ name: 'VonHalskyOfferWriteRefusedException' });
+      expect(await adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } })).toEqual({
+        frozenFields: [{ field: 'price', currentValue: '10.00' }],
+      });
       expect(inpost.callsTo('PATCH')).toEqual([]);
+    });
+
+    it('should fail a price for an offer that does not exist', async () => {
+      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'ghost', fields: { price } }));
+      expect(error).toMatchObject({ refusal: 'offer_not_found' });
     });
   });
 
