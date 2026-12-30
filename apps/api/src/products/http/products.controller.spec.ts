@@ -279,6 +279,7 @@ describe('ProductsController', () => {
           stock: undefined,
           unlistedOnConnectionIds: undefined,
           sourceConnectionId: undefined,
+          firmId: undefined,
         },
         { limit: 10, offset: 5 },
         undefined
@@ -311,6 +312,7 @@ describe('ProductsController', () => {
           stock: 'low',
           unlistedOnConnectionIds: undefined,
           sourceConnectionId: '11111111-1111-4111-8111-111111111111',
+          firmId: undefined,
         },
         { limit: 20, offset: 0 },
         { field: 'stock', dir: 'asc' }
@@ -1129,6 +1131,7 @@ describe('ProductsController', () => {
       // the field it was written for.
       expect(countFilters).toStrictEqual({
         sourceConnectionId: '11111111-1111-4111-8111-111111111111',
+          firmId: undefined,
         search: 'widget',
         stock: 'low',
         taxRateState: 'missing',

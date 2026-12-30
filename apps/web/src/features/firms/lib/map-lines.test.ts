@@ -28,6 +28,13 @@ describe('mapLines', () => {
     expect(Math.max(...ends)).toBeLessThan(hub.y + hub.h);
   });
 
+  it('should join what stands over the hub straight down to it', () => {
+    const up = { id: 'packing', box: box(480, 60, 652, 60) };
+    expect(mapLines({ width: 1100, hub, ins: [], outs: [], up })).toEqual([
+      { id: 'packing', d: 'M566.0 200.0 L566.0 120.0' },
+    ]);
+  });
+
   it('should give each account its own lane when the hub is a bar across a phone', () => {
     const bar = box(12, 300, 348, 48);
     expect(isUpright({ width: 360, hub: bar })).toBe(true);

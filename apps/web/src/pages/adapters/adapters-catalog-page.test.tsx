@@ -1,4 +1,5 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
 import { AdaptersCatalogPage } from './adapters-catalog-page';
@@ -8,7 +9,10 @@ import type * as DemoModule from '../../features/demo';
 const captureDemoEvent = vi.fn();
 vi.mock('../../features/demo', async (importOriginal): Promise<typeof DemoModule> => {
   const actual = await importOriginal<typeof DemoModule>();
-  return { ...actual, captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args) };
+  return {
+    ...actual,
+    captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+  };
 });
 
 const sampleAdapter: AdapterSummary = {
@@ -31,7 +35,7 @@ describe('AdaptersCatalogPage', () => {
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
 
-    await screen.findByText('PrestaShop WebService v1');
+    await screen.findByText('PrestaShop');
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_adapters_catalog_viewed', {
       adapterCountBucket: '1-10',
@@ -41,19 +45,37 @@ describe('AdaptersCatalogPage', () => {
 
   it('renders the page heading', () => {
     renderWithProviders(<AdaptersCatalogPage />);
-    expect(screen.getByRole('heading', { name: 'Adapter catalogue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Available integrations' })).toBeInTheDocument();
   });
 
-  it('displays adapters returned by the API', async () => {
+  it('ticks what the manifest declares and explains a capability', async () => {
     const apiClient = createMockApiClient({
       adapters: { list: vi.fn().mockResolvedValue([sampleAdapter]) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    expect(await screen.findByText('PrestaShop WebService v1')).toBeInTheDocument();
-    expect(screen.getByText('prestashop')).toBeInTheDocument();
-    expect(screen.getByText('ProductMaster')).toBeInTheDocument();
-    expect(screen.getByText('InventoryMaster')).toBeInTheDocument();
-    expect(screen.getByText('1.0.0')).toBeInTheDocument();
+    const row = await screen.findByRole('row', { name: /PrestaShop/ });
+    expect(within(row).getAllByRole('img', { name: 'yes' })).toHaveLength(2);
+    expect(within(row).getAllByRole('img', { name: 'no' })).toHaveLength(9);
+    expect(within(row).getByText('1.0.0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'What this means: Order source' }));
+    expect(await screen.findByText('Fetches new and changed orders.')).toBeInTheDocument();
+  });
+
+  it('puts shops first and names a capability it has no words for by its code', async () => {
+    const carrier: AdapterSummary = {
+      adapterKey: 'inpost.shipx.v1',
+      platformType: 'inpost',
+      supportedCapabilities: ['ShippingProviderManager', 'ReturnSourceReader', 'BrandNewThing'],
+    };
+    const apiClient = createMockApiClient({
+      adapters: { list: vi.fn().mockResolvedValue([carrier, sampleAdapter]) },
+    });
+    renderWithProviders(<AdaptersCatalogPage />, { apiClient });
+    const names = (await screen.findAllByRole('rowheader')).map((el) => el.textContent);
+    expect(names[0]).toContain('PrestaShop');
+    await userEvent.click(screen.getByRole('button', { name: /^Extra capabilities/ }));
+    expect(await screen.findByText('Fetching returns')).toBeInTheDocument();
+    expect(screen.getByText('BrandNewThing')).toBeInTheDocument();
   });
 
   it('shows loading state while fetching', () => {
@@ -61,7 +83,7 @@ describe('AdaptersCatalogPage', () => {
       adapters: { list: vi.fn().mockReturnValue(new Promise(() => {})) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    expect(screen.getByRole('heading', { name: 'Loading adapters' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Loading integrations' })).toBeInTheDocument();
   });
 
   it('shows error state when fetch fails', async () => {
@@ -69,7 +91,9 @@ describe('AdaptersCatalogPage', () => {
       adapters: { list: vi.fn().mockRejectedValue(new Error('Network error')) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    expect(await screen.findByRole('heading', { name: 'Unable to load adapters' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Unable to load integrations' })
+    ).toBeInTheDocument();
   });
 
   it('shows empty state when no adapters exist', async () => {
@@ -77,21 +101,23 @@ describe('AdaptersCatalogPage', () => {
       adapters: { list: vi.fn().mockResolvedValue([]) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    expect(await screen.findByRole('heading', { name: 'No adapters available' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'No integrations available' })
+    ).toBeInTheDocument();
   });
 
-  it('shows adapter key when no display name is provided', async () => {
-    const noDisplayName: AdapterSummary = {
+  it('falls back to the adapter key for an unknown platform without a name', async () => {
+    const unknown = {
       ...sampleAdapter,
+      platformType: 'plugin-x',
+      adapterKey: 'x.v1',
       displayName: undefined,
     };
     const apiClient = createMockApiClient({
-      adapters: { list: vi.fn().mockResolvedValue([noDisplayName]) },
+      adapters: { list: vi.fn().mockResolvedValue([unknown]) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    // Fallback renders the adapter key in both the strong label and the
-    // mono-text subtitle row — assert the strong label specifically.
-    const matches = await screen.findAllByText('prestashop.webservice.v1');
+    const matches = await screen.findAllByText('x.v1');
     expect(matches.some((el) => el.tagName === 'STRONG')).toBe(true);
   });
 });

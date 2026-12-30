@@ -406,7 +406,7 @@ export function WayList(): ReactElement {
                 {items.length > 1
                   ? interpolate(copy.map.pileTitle, {
                       platform: platformName(platformType),
-                      count: count(items.length, platformType),
+                      count: count(items.length),
                     })
                   : itemName(firm, items[0], page.platforms)}
               </b>

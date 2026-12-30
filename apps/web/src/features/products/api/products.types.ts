@@ -186,6 +186,8 @@ export interface ProductFilters {
   unlistedOn?: string[];
   /** Source filter: product has a Product identifier mapping for this connection. */
   connectionId?: string;
+  /** Products of every shop of this firm. */
+  firmId?: string;
   /**
    * Tax-rate read state (#2255). `missing` is the population that holds
    * documents; `not-checked` needs a product sync rather than a catalogue edit,

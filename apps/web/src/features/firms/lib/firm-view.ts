@@ -311,6 +311,24 @@ export const JOB_OF: Record<Place, PlatformJob> = {
   invoices: 'docs',
 };
 
+/**
+ * What each capability gives the operator, in the order it is read. A shop also
+ * publishes products and gets stock written back; those are not offers.
+ */
+const ABILITIES = [
+  ['ProductMaster', 'products'],
+  ['InventoryMaster', 'stock'],
+  ['OfferCreator', 'offers'],
+  ['OrderSource', 'orders'],
+  ['ShippingProviderManager', 'shipping'],
+  ['Invoicing', 'invoices'],
+  ['Fiscalization', 'receipts'],
+] as const;
+export type Ability = (typeof ABILITIES)[number][1];
+
+export const abilitiesOf = (capabilities: readonly string[]): Ability[] =>
+  ABILITIES.filter(([capability]) => capabilities.includes(capability)).map(([, does]) => does);
+
 /** A platform that does not say comes after those that do. */
 const turnOf = ({ tile }: TilePlatform): number => tile.order ?? PLACES.length * 100;
 

@@ -1,4 +1,22 @@
 {
+  "archive": {
+    "allPlatforms": "All platforms",
+    "archivedAt": "Archived on",
+    "connection": "Connection",
+    "count": {
+      "one": "{n} connection in the archive",
+      "other": "{n} connections in the archive"
+    },
+    "createdAt": "Added on",
+    "empty": "The archive is empty",
+    "emptyHint": "Connections you archive are kept here and can be restored.",
+    "firm": "Company",
+    "noDate": "not recorded",
+    "noFirm": "No company",
+    "platform": "Platform",
+    "search": "Search by name",
+    "title": "Archived connections"
+  },
   "choose": {
     "askInvoices": "Who issues the documents",
     "askProducts": "Where products come from",
@@ -21,7 +39,7 @@
     "lockersAndCourier": "lockers and courier",
     "lockersInOrder": "in order: lockers, courier",
     "noDocuments": "We do not issue",
-    "noLabels": "has not printed labels since {since}",
+    "noLabels": "shipping not working since {since}",
     "noShop": "No shop",
     "notChosen": "not chosen",
     "nothingYet": "Nothing yet",
@@ -68,14 +86,8 @@
     "wrongCode": "Type a code, for example #3A6FD0"
   },
   "counts": {
-    "accounts": {
-      "one": "{n} account",
-      "other": "{n} accounts"
-    },
-    "shops": {
-      "one": "{n} shop",
-      "other": "{n} shops"
-    }
+    "one": "{n} connection",
+    "other": "{n} connections"
   },
   "faults": {
     "assigned": "{name} now belongs to: {firm}.",
@@ -183,14 +195,14 @@
     "details": "Details",
     "fixData": "Fix login data",
     "label": "Connections map",
-    "labels": "labels",
+    "labels": "shipping",
     "later": "Later",
     "loginAgain": "Log in again",
     "noMatch": "No account \"{q}\".",
     "noOrders": "Orders are not coming in now",
     "off": "Turned off",
     "ownLabels": "Ship with {platform}",
-    "ownLabelsNote": "labels in {platform}",
+    "ownLabelsNote": "shipping through {platform}",
     "pileTitle": "{platform}: {count}",
     "pileToConnect": "{platform}: to connect",
     "products": "products and stock",
@@ -209,6 +221,23 @@
     "whenShipped": "when shipped",
     "worksFor": "Works for: {names}.",
     "worksForNobody": "It does not work for any account yet. Click an account on the left and choose it there."
+  },
+  "packing": {
+    "long": {
+      "off": "You pack your orders somewhere else, not in OpenLinker.",
+      "on": "You pack your orders in OpenLinker.",
+      "unknown": "Checking where you pack…",
+      "unreadable": "We could not check where you pack."
+    },
+    "settings": "Packing settings",
+    "short": {
+      "off": "somewhere else",
+      "on": "in OpenLinker",
+      "unknown": "checking…",
+      "unreadable": "could not check"
+    },
+    "title": "Packing",
+    "turnOn": "Pack in OpenLinker"
   },
   "page": {
     "addAnother": "Add another company",
@@ -328,10 +357,10 @@
       "next": "Next: shipping",
       "pick": "Add carrier",
       "skip": "Skip shipping",
-      "skipped": "You make labels elsewhere.",
+      "skipped": "You ship parcels elsewhere.",
       "step": "Shipping",
       "title": "Parcel",
-      "why": "You make labels elsewhere, for example in the carrier panel."
+      "why": "You ship parcels elsewhere, for example from the carrier panel."
     }
   },
   "queue": {
@@ -364,7 +393,7 @@
     "have": "you have {count}",
     "jobs": {
       "docs": "Invoices and receipts",
-      "labels": "Labels",
+      "labels": "Shipping",
       "offers": "Offers",
       "orders": "Orders",
       "products": "Products and stock"
@@ -373,15 +402,17 @@
     "more": "{count} more",
     "ours": "Our contract, already working. No wizard.",
     "oursBroken": "Our contract, not working now: the carrier refuses the data.",
-    "ownLabels": "Labels from {platform}, only for {platform} orders. No wizard.",
+    "ownLabels": "Shipping through {platform}, only for {platform} orders. No wizard.",
     "platforms": "Platforms",
     "plus": "{platform}: one more",
     "short": {
-      "docs": "invoices",
-      "labels": "labels",
+      "invoices": "invoices",
       "offers": "offers",
       "orders": "orders",
-      "products": "products and stock"
+      "products": "products",
+      "receipts": "receipts",
+      "shipping": "shipping",
+      "stock": "stock"
     }
   }
 }

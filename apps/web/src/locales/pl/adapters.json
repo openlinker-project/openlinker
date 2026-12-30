@@ -1,26 +1,104 @@
 {
   "adaptersCatalogPage": {
-    "caption": "Dostępne adaptery",
-    "columns": {
-      "adapter": "Adapter",
-      "capabilities": "Możliwości",
-      "platform": "Platforma",
-      "version": "Wersja"
+    "capabilities": {
+      "CategoryProvisioner": {
+        "what": "Zakłada w sklepie brakujące kategorie.",
+        "worksWith": "Działa razem z ofertami sklepowymi."
+      },
+      "Fiscalization": {
+        "what": "Przekazuje sprzedaż do rejestracji fiskalnej, z której powstaje paragon.",
+        "worksWith": "Zamówienie dostaje paragon albo fakturę, nigdy oba."
+      },
+      "FulfillmentExecutor": {
+        "what": "Kompletuje, pakuje i wysyła zamówienia, które przekaże OpenLinker.",
+        "worksWith": "Jednym zamówieniem do spakowania zajmuje się naraz jedno połączenie."
+      },
+      "InventoryMaster": {
+        "what": "Czyta stany magazynowe.",
+        "worksWith": "OpenLinker wysyła je do Twoich ofert. Nie działa na jednym połączeniu razem z ofertami na marketplace."
+      },
+      "Invoicing": {
+        "what": "Wystawia faktury.",
+        "worksWith": "Kto wystawia dokument, ustalasz w Dokumentach sprzedaży."
+      },
+      "OfferManager": {
+        "what": "Pracuje na ofertach: zmienia ich stan, a na marketplace także je wystawia.",
+        "worksWith": "Bierze produkty z katalogu, a ilości ze stanów magazynowych."
+      },
+      "OrderProcessorManager": {
+        "what": "Zakłada zamówienie w sklepie albo programie.",
+        "worksWith": "Dostaje zamówienia ze źródeł zamówień."
+      },
+      "OrderSource": {
+        "what": "Pobiera nowe i zmienione zamówienia.",
+        "worksWith": "OpenLinker przekazuje je do odbiorcy zamówień."
+      },
+      "ProductMaster": {
+        "what": "Czyta produkty, warianty i kategorie. Stąd OpenLinker wie, co sprzedajesz.",
+        "worksWith": "Nie działa na jednym połączeniu razem z ofertami sklepowymi."
+      },
+      "ProductPublisher": {
+        "what": "Publikuje produkty w sklepie.",
+        "worksWith": "Nie działa na jednym połączeniu razem z katalogiem produktów. Dodaj do tego osobne połączenie."
+      },
+      "ShippingProviderManager": {
+        "what": "Nadaje przesyłki: tworzy etykietę, podaje numer i śledzi paczkę.",
+        "worksWith": "Przewoźnika dla konta sprzedaży wybierasz w Połączeniach."
+      }
     },
-    "description": "Dostępne adaptery integracji i obsługiwane przez nie możliwości.",
+    "caption": "Co potrafi każda integracja",
+    "columns": {
+      "adapter": "Integracja"
+    },
+    "description": "Co potrafi każda integracja. Znak zapytania mówi, co dana możliwość robi i z czym współpracuje.",
     "empty": {
-      "message": "W systemie nie zarejestrowano żadnych adapterów integracji.",
-      "title": "Brak dostępnych adapterów"
+      "message": "W tej instalacji nie ma żadnej integracji.",
+      "title": "Brak dostępnych integracji"
     },
     "error": {
-      "title": "Nie udało się wczytać adapterów"
+      "title": "Nie udało się wczytać integracji"
     },
-    "eyebrow": "Platforma",
+    "explain": "Co to znaczy: {capability}",
+    "extraCount": "Dodatkowe: {n}",
+    "extras": {
+      "CategoryBrowser": "Drzewo kategorii",
+      "CategoryPathReader": "Ścieżka kategorii",
+      "CommissionRefundClaimer": "Wnioski o zwrot prowizji",
+      "ComplaintResponder": "Odpowiedzi na reklamacje",
+      "CorrectionIssuer": "Korekty faktur",
+      "DeliveryPriceListReader": "Cenniki dostawy",
+      "EanCategoryMatcher": "Kategoria po kodzie EAN",
+      "EanCategoryMatcherStreaming": "Kategoria po kodzie EAN dla wielu produktów",
+      "FiscalRegistrationLocator": "Szukanie paragonu",
+      "OfferCreator": "Wystawianie nowych ofert",
+      "OfferEventReader": "Zmiany w ofertach",
+      "OfflineResubmitter": "Ponowna wysyłka faktury po awarii",
+      "RefundSourceReader": "Pobieranie zwrotów pieniędzy",
+      "RegulatoryRecordLocator": "Szukanie faktury w urzędzie skarbowym",
+      "RegulatoryStatusReader": "Status faktury w urzędzie skarbowym",
+      "ResponsibleProducerReader": "Producent odpowiedzialny (GPSR)",
+      "ReturnAuthorizer": "Zatwierdzanie zwrotów",
+      "ReturnDecliner": "Odrzucanie zwrotów",
+      "ReturnSourceReader": "Pobieranie zwrotów",
+      "ShopAttributeReader": "Atrybuty sklepu",
+      "ShopCategoryBrowser": "Kategorie sklepu",
+      "ShopProductStatusReader": "Status produktu w sklepie",
+      "ShopProductVisibilityWriter": "Ukrywanie produktu w sklepie"
+    },
+    "groups": {
+      "catalogue": "Katalog i stany",
+      "delivery": "Dostawa",
+      "documents": "Dokumenty",
+      "orders": "Zamówienia",
+      "selling": "Sprzedaż"
+    },
     "loading": {
-      "message": "Pobieranie rejestru adapterów…",
-      "title": "Wczytywanie adapterów"
+      "message": "Pobieranie listy integracji…",
+      "title": "Wczytywanie integracji"
     },
-    "noVersion": "-",
-    "title": "Katalog adapterów"
+    "moreOf": "Dodatkowe możliwości: {name}",
+    "no": "nie",
+    "title": "Dostępne integracje",
+    "yes": "tak"
   }
 }

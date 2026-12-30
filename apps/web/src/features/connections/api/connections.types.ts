@@ -162,6 +162,8 @@ export interface Connection {
    * second connection on the same seller tax number sharing a rate limit.
    */
   warnings?: string[];
+  /** When the status last changed; `null` when that was never recorded. */
+  statusChangedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

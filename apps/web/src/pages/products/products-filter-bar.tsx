@@ -34,6 +34,10 @@ export interface ProductsFilterBarProps {
   searchInput: string;
   onSearchChange: (value: string) => void;
 
+  firms: readonly { id: string; name: string }[];
+  firmId: string | undefined;
+  onFirmChange: (id: string | null) => void;
+
   sources: readonly { id: string; name: string }[];
   sourceConnectionId: string | undefined;
   onSourceChange: (id: string | null) => void;
@@ -82,6 +86,9 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   const {
     searchInput,
     onSearchChange,
+    firms,
+    firmId,
+    onFirmChange,
     sources,
     sourceConnectionId,
     onSourceChange,
@@ -129,6 +136,8 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   }, []);
 
   const sourceName = (id: string): string => sources.find((s) => s.id === id)?.name ?? id;
+  const firmName = (id: string): string =>
+    firms.find((f) => f.id === id)?.name ?? COPY.unknownFirm;
   const gapName = (value: string): string =>
     value === allGapsValue
       ? COPY.pills.anyMarketplace
@@ -146,6 +155,10 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   if (stock) {
     const text = page.filters.stockChips[stock];
     chips.push({ key: 'stock', label: COPY.groups.stock, value: text, valueText: text, onRemove: () => { onStockChange(null); } });
+  }
+  if (firmId) {
+    const text = firmName(firmId);
+    chips.push({ key: 'firm', label: COPY.pills.firm, value: text, valueText: text, onRemove: () => { onFirmChange(null); } });
   }
   if (sourceConnectionId) {
     const text = sourceName(sourceConnectionId);
@@ -169,7 +182,7 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     });
   }
   // Every filter the panel holds counts on its button; search has its own box.
-  const filtersCount = [stock, sourceConnectionId, unlistedOn, taxValue, hideStale].filter(Boolean).length;
+  const filtersCount = [stock, firmId, sourceConnectionId, unlistedOn, taxValue, hideStale].filter(Boolean).length;
 
   const summary = (value: string | null, none: string = COPY.sectionAny): { text: string; active: boolean } =>
     value ? { text: value, active: true } : { text: none, active: false };
@@ -204,6 +217,31 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
         </FilterChecks>
       ),
     },
+    ...(firms.length > 0
+      ? [
+          {
+            id: 'firm',
+            title: COPY.groups.firm,
+            summary: summary(firmId ? firmName(firmId) : null),
+            body: (
+              <SearchableSelect
+                aria-label={COPY.groups.firm}
+                value={firmId ?? ''}
+                onChange={(e) => {
+                  onFirmChange(e.target.value || null);
+                }}
+              >
+                <option value="">{COPY.allFirms}</option>
+                {firms.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </SearchableSelect>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'source',
       title: COPY.groups.source,

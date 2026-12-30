@@ -9,11 +9,13 @@
 import type { ReactElement } from 'react';
 import { Chip } from '@openlinker/ui';
 import { interpolate } from '../../../shared/i18n';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import { useInBackground } from '../hooks/use-in-background';
 import {
   JOB_OF,
   JOBS,
+  abilitiesOf,
   accountsOf,
   connectedIn,
   isProductsOnly,
@@ -74,6 +76,8 @@ function Tile({
 }
 
 const MINUS = '\u2212';
+/** Holds the line of a text that is still being read, so the tile does not jump. */
+const BLANK = '\u00a0';
 
 /** Unique within one plan; `crypto.randomUUID` is missing on an install without https. */
 const newId = (): string => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
@@ -86,6 +90,7 @@ export interface TilesProps {
 export function Tiles({ step }: TilesProps): ReactElement {
   const page = useFirmsPage();
   const inBackground = useInBackground();
+  const { data: adapters } = useAdaptersQuery();
   const { copy, count, format, platformName } = useFirmCopy();
   const { firm, platforms, actions, accounts } = page;
   const mine = accountsOf(accounts, firm.id);
@@ -126,9 +131,9 @@ export function Tiles({ step }: TilesProps): ReactElement {
       );
   };
   const does = (p: TilePlatform): string => {
-    const all = JOBS.filter((j) => p.tile.jobs[j] !== undefined).map((j) => copy.tiles.short[j]);
-    const text = format.list(all);
-    return text.charAt(0).toUpperCase() + text.slice(1);
+    const able = findPlatformAdapter(adapters, p.platformType)?.supportedCapabilities ?? [];
+    const text = format.list(abilitiesOf(able).map((ability) => copy.tiles.short[ability]));
+    return text === '' ? BLANK : text.charAt(0).toUpperCase() + text.slice(1);
   };
 
   return (
@@ -223,7 +228,6 @@ export function Tiles({ step }: TilesProps): ReactElement {
           ).length;
           const setCount = (next: number): void =>
             save(tick(firm, p, next, step, platforms, newId));
-          const amount = count(n, p.platformType);
           return (
             <Tile
               key={p.platformType}
@@ -233,7 +237,7 @@ export function Tiles({ step }: TilesProps): ReactElement {
               text={job ? p.tile.jobs[job] : does(p)}
               tag={
                 have > 0
-                  ? interpolate(copy.tiles.have, { count: count(have, p.platformType) })
+                  ? interpolate(copy.tiles.have, { count: count(have) })
                   : undefined
               }
               onFlip={() => setCount(n > 0 ? 0 : 1)}
@@ -250,7 +254,7 @@ export function Tiles({ step }: TilesProps): ReactElement {
                     {MINUS}
                   </button>
                   <span aria-live="polite">
-                    {have > 0 ? interpolate(copy.tiles.more, { count: amount }) : amount}
+                    {have > 0 ? interpolate(copy.tiles.more, { count: n }) : count(n)}
                   </span>
                   <button
                     type="button"

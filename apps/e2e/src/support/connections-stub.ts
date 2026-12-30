@@ -71,6 +71,14 @@ const CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   'subiekt-nexo': ['Invoicing'],
   eparagony: ['Fiscalization'],
 };
+/** What a platform can do and a new connection does not start with; the tiles say it. */
+const ALSO_SUPPORTS: Readonly<Record<string, readonly string[]>> = {
+  allegro: ['OfferCreator'],
+  erli: ['OfferCreator'],
+  amazon: ['OfferCreator', 'ProductMaster', 'InventoryMaster'],
+  shoper: ['OrderSource'],
+  eparagony: ['Invoicing'],
+};
 const CHOOSES_CARRIER = new Set(['allegro', 'erli', 'shoper', 'shopify']);
 const ADAPTER_KEYS: Readonly<Record<string, string>> = {
   'subiekt-gt': 'subiekt.gt.v1',
@@ -348,13 +356,13 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
     if (path === '/connections' && method === 'GET') return archived ? [] : install.connections.map(full);
     if (path === '/connections') return full(create(body));
     if (path === '/adapters') {
-      return Object.entries(CAPABILITIES).map(([platformType, supportedCapabilities]) => ({
+      return Object.entries(CAPABILITIES).map(([platformType, enabled]) => ({
         adapterKey: ADAPTER_KEYS[platformType] ?? platformType,
         platformType,
         displayName: platformType,
         version: '1',
         isDefault: true,
-        supportedCapabilities,
+        supportedCapabilities: [...enabled, ...(ALSO_SUPPORTS[platformType] ?? [])],
       }));
     }
     if (path.endsWith('/bank-accounts')) {

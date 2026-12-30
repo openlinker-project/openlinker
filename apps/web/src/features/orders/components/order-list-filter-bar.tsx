@@ -216,26 +216,24 @@ export function OrderListFilterBar({
       : tags;
 
   // ── The "More" panel's controls (the old panel's, unchanged) ──
+  const firmBody = (
+    <SearchableSelect
+      aria-label={COPY.fields.firm}
+      value={state.firmId ?? ''}
+      onChange={(e) => {
+        filtersApi.setFilter('firmId', e.target.value);
+      }}
+    >
+      <option value="">{COPY.allFirms}</option>
+      {firms.map((firm) => (
+        <option key={firm.id} value={firm.id}>
+          {firm.name}
+        </option>
+      ))}
+    </SearchableSelect>
+  );
   const sourceBody = (
     <>
-      {firms.length > 1 && (
-        <FilterField label={COPY.fields.firm}>
-          <SearchableSelect
-            aria-label={COPY.fields.firm}
-            value={state.firmId ?? ''}
-            onChange={(e) => {
-              filtersApi.setFilter('firmId', e.target.value);
-            }}
-          >
-            <option value="">{COPY.allFirms}</option>
-            {firms.map((firm) => (
-              <option key={firm.id} value={firm.id}>
-                {firm.name}
-              </option>
-            ))}
-          </SearchableSelect>
-        </FilterField>
-      )}
       <FilterField label={COPY.fields.source}>
         <SearchableSelect
           aria-label={COPY.fields.source}
@@ -620,6 +618,9 @@ export function OrderListFilterBar({
   // as JSX, so a group key between them would count as visible text.
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
     { group: ORDER_FILTER_DESCRIPTORS.phase.group, title: COPY.groups.phase, body: stageBody },
+    ...(firms.length > 0
+      ? [{ group: ORDER_FILTER_DESCRIPTORS.firmId.group, title: COPY.fields.firm, body: firmBody }]
+      : []),
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
     { group: ORDER_FILTER_DESCRIPTORS.fulfillmentState.group, title: COPY.groups.shipment, body: shipmentBody },
     { group: ORDER_FILTER_DESCRIPTORS.withGift.group, title: COPY.groups.gifts, body: giftsBody },

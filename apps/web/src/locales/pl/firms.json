@@ -1,4 +1,24 @@
 {
+  "archive": {
+    "allPlatforms": "Wszystkie platformy",
+    "archivedAt": "W archiwum od",
+    "connection": "Połączenie",
+    "count": {
+      "few": "{n} połączenia w archiwum",
+      "many": "{n} połączeń w archiwum",
+      "one": "{n} połączenie w archiwum",
+      "other": "{n} połączenia w archiwum"
+    },
+    "createdAt": "Dodane",
+    "empty": "Archiwum jest puste",
+    "emptyHint": "Trafiają tu połączenia, które zarchiwizujesz. Możesz je stąd przywrócić.",
+    "firm": "Firma",
+    "noDate": "nie zapisano",
+    "noFirm": "Bez firmy",
+    "platform": "Platforma",
+    "search": "Szukaj po nazwie",
+    "title": "Zarchiwizowane połączenia"
+  },
   "choose": {
     "askInvoices": "Kto wystawia dokumenty",
     "askProducts": "Skąd produkty",
@@ -21,7 +41,7 @@
     "lockersAndCourier": "Paczkomaty i kurier",
     "lockersInOrder": "po kolei: Paczkomaty, kurier",
     "noDocuments": "Nie wystawiamy",
-    "noLabels": "nie drukuje etykiet od {since}",
+    "noLabels": "wysyłka nie działa od {since}",
     "noShop": "Bez sklepu",
     "notChosen": "nie wybrano",
     "nothingYet": "Jeszcze nic",
@@ -68,18 +88,10 @@
     "wrongCode": "Wpisz kod, na przykład #3A6FD0"
   },
   "counts": {
-    "accounts": {
-      "few": "{n} konta",
-      "many": "{n} kont",
-      "one": "{n} konto",
-      "other": "{n} konta"
-    },
-    "shops": {
-      "few": "{n} sklepy",
-      "many": "{n} sklepów",
-      "one": "{n} sklep",
-      "other": "{n} sklepy"
-    }
+    "few": "{n} połączenia",
+    "many": "{n} połączeń",
+    "one": "{n} połączenie",
+    "other": "{n} połączenia"
   },
   "faults": {
     "assigned": "{name} należy teraz do: {firm}.",
@@ -189,14 +201,14 @@
     "details": "Szczegóły",
     "fixData": "Popraw dane",
     "label": "Mapa połączeń",
-    "labels": "etykiety",
+    "labels": "wysyłka",
     "later": "Później",
     "loginAgain": "Zaloguj się ponownie",
     "noMatch": "Nie ma konta „{q}”.",
     "noOrders": "Zamówienia teraz nie przychodzą",
     "off": "Wyłączone",
     "ownLabels": "Wysyłam z {platform}",
-    "ownLabelsNote": "etykiety w {platform}",
+    "ownLabelsNote": "wysyłka przez {platform}",
     "pileTitle": "{platform}: {count}",
     "pileToConnect": "{platform}: do podłączenia",
     "products": "produkty i stany",
@@ -215,6 +227,23 @@
     "whenShipped": "po wysłaniu",
     "worksFor": "Pracuje dla: {names}.",
     "worksForNobody": "Nie pracuje jeszcze dla żadnego konta. Kliknij konto po lewej i wybierz je tam."
+  },
+  "packing": {
+    "long": {
+      "off": "Pakujesz zamówienia gdzie indziej, nie w OpenLinkerze.",
+      "on": "Pakujesz zamówienia w OpenLinkerze.",
+      "unknown": "Sprawdzamy, gdzie pakujesz…",
+      "unreadable": "Nie udało się sprawdzić, gdzie pakujesz."
+    },
+    "settings": "Ustawienia pakowania",
+    "short": {
+      "off": "gdzie indziej",
+      "on": "w OpenLinkerze",
+      "unknown": "sprawdzamy…",
+      "unreadable": "nie udało się sprawdzić"
+    },
+    "title": "Pakowanie",
+    "turnOn": "Pakuj w OpenLinkerze"
   },
   "page": {
     "addAnother": "Dodaj kolejną firmę",
@@ -342,10 +371,10 @@
       "next": "Dalej: wysyłka",
       "pick": "Dodaj przewoźnika",
       "skip": "Pomiń wysyłkę",
-      "skipped": "Etykiety robisz gdzie indziej.",
+      "skipped": "Paczki wysyłasz gdzie indziej.",
       "step": "Wysyłka",
       "title": "Paczka",
-      "why": "Etykiety robisz gdzie indziej, na przykład w panelu przewoźnika."
+      "why": "Paczki wysyłasz gdzie indziej, na przykład z panelu przewoźnika."
     }
   },
   "queue": {
@@ -378,7 +407,7 @@
     "have": "masz {count}",
     "jobs": {
       "docs": "Faktury i paragony",
-      "labels": "Etykiety",
+      "labels": "Wysyłka",
       "offers": "Oferty",
       "orders": "Zamówienia",
       "products": "Produkty i stany"
@@ -387,15 +416,17 @@
     "more": "jeszcze {count}",
     "ours": "Nasza umowa, już działa. Bez kreatora.",
     "oursBroken": "Nasza umowa, teraz nie działa: przewoźnik odrzuca dane.",
-    "ownLabels": "Etykiety z {platform}, tylko do zamówień z {platform}. Bez kreatora.",
+    "ownLabels": "Wysyłka przez {platform}, tylko dla zamówień z {platform}. Bez kreatora.",
     "platforms": "Platformy",
     "plus": "{platform}: o jedno więcej",
     "short": {
-      "docs": "faktury",
-      "labels": "etykiety",
+      "invoices": "faktury",
       "offers": "oferty",
       "orders": "zamówienia",
-      "products": "produkty i stany"
+      "products": "produkty",
+      "receipts": "paragony",
+      "shipping": "wysyłka",
+      "stock": "stany"
     }
   }
 }

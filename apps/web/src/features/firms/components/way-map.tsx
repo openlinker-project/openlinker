@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 import { interpolate } from '../../../shared/i18n';
+import { useOmsRoutingState } from '../../fulfillment-authority';
 import type { SetupPlanItem } from '../api/firms.types';
 import { useFirmCopy } from '../hooks/use-firm-copy';
 import type { CheckAnswer } from '../hooks/use-connection-check';
@@ -38,9 +39,12 @@ import {
 import { mapLines, type Box, type MapLine } from '../lib/map-lines';
 import { cx, OpenLinkerSign, PlatformMark } from './bits';
 import { useFirmsPage } from './firms-page-context';
+import { PackingCard } from './packing';
 import { Pile } from './pile';
 
 /** The first line runs at once; each helper after it, in turn. */
+const PACKING = 'packing';
+const PACKING_MS = 300;
 const FIRST_HELPER_MS = 500;
 const NEXT_HELPER_MS = 420;
 
@@ -121,6 +125,8 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
     for (const [id, keys] of helpers) if (keys.includes(focus)) lit.add(id);
     for (const key of [...lit]) lit.add(laneOf(key));
   }
+  const packsHere = useOmsRoutingState() === 'on';
+  if (packsHere && focus) lit.add(PACKING);
   const isDim = (key: string): boolean => selected !== undefined && !lit.has(key);
 
   // The way of one order: the account first, then each helper in turn.
@@ -129,6 +135,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
   const legs = CELLS.filter((cell) => chosenHelpers.some((key) => key.startsWith(`${cell}:`)));
   const turn = new Map<string, number>();
   if (chosen) turn.set(laneOf(chosen.id), 0);
+  if (chosen && packsHere) turn.set(PACKING, PACKING_MS);
   for (const key of chosenHelpers) {
     turn.set(
       laneOf(key),
@@ -162,11 +169,13 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
         id: el.dataset[side] ?? '',
         box: spot(el),
       }));
+    const up = root.querySelector('[data-up]');
     const next = mapLines({
       width: root.offsetWidth,
       hub: spot(hub),
       ins: cards('in'),
       outs: cards('out'),
+      up: up ? { id: PACKING, box: spot(up) } : undefined,
     });
     setLines((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     setSize((old) =>
@@ -186,6 +195,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
 
   /** How a line looks, from the card it leads to. */
   const looks = new Map<string, { cut?: boolean; soft?: boolean; platformType?: string }>();
+  looks.set(PACKING, { soft: !packsHere });
 
   /* What the check says about an account, in place of its usual line. */
   const checking = page.check.firmId === firm.id && firm.plan.guide;
@@ -276,7 +286,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
         key={key}
         title={interpolate(copy.map.pileTitle, {
           platform: platformName(platformType),
-          count: count(group.length, platformType),
+          count: count(group.length),
         })}
         rows={group.map((a) => ({
           id: a.id,
@@ -525,6 +535,7 @@ export function WayMap({ lead, replay, connectingId }: WayMapProps): ReactElemen
       </svg>
       <div className="m-side">{left}</div>
       <div className="m-mid">
+        <PackingCard frame={frame(PACKING)} />
         <div className="m-hub">
           <OpenLinkerSign />
         </div>

@@ -73,6 +73,7 @@ import {
   productImagePath,
   VariantThumbnail,
 } from '../../features/products';
+import { useFirmNames } from '../../features/firms';
 import {
   interpolate,
   useFormat,
@@ -123,6 +124,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const platforms = usePlatforms();
+  const firms = useFirmNames();
   const copy = useMessages('products').productsListPage;
   const plural = usePlural();
   const format = useFormat();
@@ -133,6 +135,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     taxRateState,
     unlistedOnParam,
     sourceConnectionId,
+    firmId,
     hideFullyStale,
     sortField,
     sortDir,
@@ -935,6 +938,11 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
       <ProductsFilterBar
         searchInput={searchInput}
         onSearchChange={handleSearchChange}
+        firms={firms}
+        firmId={firmId}
+        onFirmChange={(id) => {
+          setFilterParam('firmId', id ?? '');
+        }}
         sources={activeConnections}
         sourceConnectionId={sourceConnectionId}
         onSourceChange={(id) => {

@@ -13,6 +13,7 @@ function productFilterKey(filters?: ProductFilters): readonly unknown[] {
     filters?.unlistedOn?.join(',') ?? '',
     filters?.taxRateState ?? '',
     filters?.connectionId ?? 'all',
+    filters?.firmId ?? 'all',
     filters?.hideFullyStale ?? false,
     filters?.bundles ?? 'any',
     filters?.productId ?? '',

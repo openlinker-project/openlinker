@@ -44,8 +44,8 @@ export interface FirmCopy {
   when: (iso: string) => string;
   firmName: (firm: FirmView) => string;
   platformName: (platformType: string) => string;
-  /** "3 accounts", or "3 shops" for a platform that is counted so. */
-  count: (n: number, platformType?: string) => string;
+  /** "3 connections". */
+  count: (n: number) => string;
   names: (accounts: readonly Account[], limit?: number) => string;
   /** The answer that cannot be changed, in words. */
   still: (account: Account, cell: Cell) => string | null;
@@ -81,13 +81,7 @@ export function useFirmCopy(): FirmCopy {
         : format.date(iso);
     };
     const firmName = (firm: FirmView): string => firm.name ?? copy.page.myFirm;
-    const count = (n: number, type?: string): string =>
-      plural(
-        n,
-        type !== undefined && platform(type)?.setupCard?.tile?.counts === 'shops'
-          ? copy.counts.shops
-          : copy.counts.accounts
-      );
+    const count = (n: number): string => plural(n, copy.counts);
     const names = (accounts: readonly Account[], limit = 5): string =>
       accounts.length > limit ? count(accounts.length) : format.list(accounts.map((a) => a.name));
     const issues = (account: Account): string =>

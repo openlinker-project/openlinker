@@ -64,6 +64,7 @@ export interface UseProductsListFiltersResult {
   unlistedOnParam: string;
   unlistedOn: string[] | undefined;
   sourceConnectionId: string | undefined;
+  firmId: string | undefined;
   hideFullyStale: boolean;
   sortField: ProductListSortField;
   sortDir: ProductListSortDir;
@@ -100,6 +101,7 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     [unlistedOnParam],
   );
   const sourceConnectionId = searchParams.get('connectionId') ?? undefined;
+  const firmId = searchParams.get('firmId') ?? undefined;
   // #2447 - opt-in: hides only a product whose variants are ALL deleted at
   // the master (a "phantom" row, #1689). Default off so an install's
   // existing view is unchanged until the operator asks for it.
@@ -131,6 +133,7 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     taxRateState,
     unlistedOn,
     connectionId: sourceConnectionId,
+    firmId,
     hideFullyStale: hideFullyStale || undefined,
   };
 
@@ -200,6 +203,7 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
       stock ||
       unlistedOnParam ||
       sourceConnectionId ||
+      firmId ||
       hideFullyStale ||
       taxRateState,
   );
@@ -213,6 +217,7 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
         if (!keepStock) next.delete('stock');
         next.delete('unlistedOn');
         next.delete('connectionId');
+        next.delete('firmId');
         next.delete('hideStale');
         next.delete('taxRateState');
         next.delete('offset');
@@ -228,6 +233,7 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     unlistedOnParam,
     unlistedOn,
     sourceConnectionId,
+    firmId,
     hideFullyStale,
     sortField,
     sortDir,

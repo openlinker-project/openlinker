@@ -21,7 +21,8 @@ function open(
     route = '/connections',
     firms = {},
     admin = true,
-  }: { route?: string; firms?: Partial<FirmsApi>; admin?: boolean } = {}
+    packing,
+  }: { route?: string; firms?: Partial<FirmsApi>; admin?: boolean; packing?: string } = {}
 ): { getOverview: ReturnType<typeof vi.fn> } {
   const getOverview = vi.fn().mockResolvedValue(overview);
   const Address = (): ReactElement => <output data-testid="address">{useLocation().search}</output>;
@@ -32,7 +33,19 @@ function open(
     </>,
     {
       route,
-      apiClient: createMockApiClient({ firms: { getOverview, ...firms } as never }),
+      apiClient: createMockApiClient({
+        firms: { getOverview, ...firms } as never,
+        ...(packing && {
+          fulfillmentAuthority: {
+            getStatus: vi.fn().mockResolvedValue({
+              rows: [{ question: 'sourcing', state: packing }],
+              attention: { items: [], routine: [], orders: 0 },
+              presets: [],
+              applied: null,
+            }),
+          } as never,
+        }),
+      }),
       ...(admin ? { sessionAdapter: createAuthenticatedSessionAdapter() } : {}),
     }
   );
@@ -50,7 +63,7 @@ describe('ConnectionsPage', () => {
   it('should open an updated install straight on its firm, with every account and one read', async () => {
     const { getOverview } = open(smallShop(null));
     expect(
-      await screen.findByRole('button', { name: /My company/, expanded: true })
+      await screen.findByRole('button', { name: /My company/, expanded: false })
     ).toBeInTheDocument();
     const map = screen.getByRole('region', { name: 'Connections map' });
     for (const name of ['shop.pl', 'market', 'parcels', 'papers']) {
@@ -104,17 +117,43 @@ describe('ConnectionsPage', () => {
       }),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
-    expect(await screen.findByRole('link', { name: 'Old shop' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Old shop/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ status: 'archived' }));
   });
 
-  it('should keep a link to the order handling of OpenLinker', async () => {
-    open({ ...smallShop(), oms: { id: 'oms-1', name: 'OpenLinker OMS' } });
-    expect(await screen.findByRole('link', { name: 'OpenLinker OMS' })).toHaveAttribute(
+  it('should say where orders are packed, on the map and in a row with a button', async () => {
+    open(smallShop(), { packing: 'assigned' });
+    expect(await screen.findByText('in OpenLinker')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Packing settings' })).toHaveAttribute(
       'href',
-      '/connections/oms-1'
+      '/settings/packing'
     );
+    cleanup();
+    open(smallShop(), { packing: 'default' });
+    expect(await screen.findByText('somewhere else')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pack in OpenLinker' })).toBeInTheDocument();
+  });
+
+  it('should unfold the colour and the name from the line of the open company', async () => {
+    open(smallShop());
+    const line = await screen.findByRole('button', { name: /^My shop/, expanded: false });
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+    await userEvent.click(line);
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeInTheDocument();
+    await userEvent.click(line);
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+  });
+
+  it('should leave the open company alone on the page, with an arrow back to all', async () => {
+    const overview = smallShop();
+    overview.firms.push(firm('f2', 'Second'));
+    open(overview, { route: '/connections?firm=f1' });
+    const back = await screen.findByRole('link', { name: /All companies/ });
+    expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
+    await userEvent.click(back);
+    expect(await screen.findByRole('button', { name: /Second/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /All companies/ })).not.toBeInTheDocument();
   });
 
   it('should show a viewer every answer and no way to change one', async () => {
@@ -191,6 +230,7 @@ describe('ConnectionsPage', () => {
   it('should give the unnamed firm a name in place', async () => {
     const update = vi.fn().mockResolvedValue(firm('f1', 'Shop Ltd'));
     open(smallShop(null), { firms: { update } });
+    await userEvent.click(await screen.findByRole('button', { name: /My company/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Rename' }));
     const field = screen.getByRole('textbox', { name: 'Company name' });
     await userEvent.clear(field);
@@ -203,6 +243,7 @@ describe('ConnectionsPage', () => {
     overview.firms.push({ ...firm('f2', 'Second'), color: '#3f8f5b' });
     const update = vi.fn().mockResolvedValue(overview.firms[0]);
     open(overview, { firms: { update } });
+    await userEvent.click(await screen.findByRole('button', { name: /^My shop/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^My shop/, expanded: false }));
     await userEvent.click(await screen.findByRole('button', { name: 'Colour' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -249,7 +290,7 @@ describe('the map', () => {
       })
     );
     open(overview);
-    const pile = await screen.findByRole('button', { name: 'Allegro: 13 accounts, show all' });
+    const pile = await screen.findByRole('button', { name: 'Allegro: 13 connections, show all' });
     expect(card('broken')).toBeInTheDocument();
     await userEvent.click(pile);
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search account' }), 'm12');
@@ -371,6 +412,36 @@ describe('choosing who serves an account', () => {
     expect(updateCredentials).toHaveBeenCalledWith('parcels', { apiToken: 'wrong' });
   });
 
+  it('should say on a tile what the platform can do and how many connections there are', async () => {
+    renderWithProviders(<ConnectionsPage />, {
+      route: '/connections?add=all',
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+      apiClient: createMockApiClient({
+        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        adapters: {
+          list: vi.fn().mockResolvedValue([
+            {
+              adapterKey: 'e',
+              platformType: 'eparagony',
+              supportedCapabilities: ['Fiscalization', 'Invoicing'],
+            },
+            {
+              adapterKey: 'i',
+              platformType: 'inpost',
+              supportedCapabilities: ['ShippingProviderManager'],
+            },
+          ]),
+        },
+      }),
+    });
+    expect(
+      await screen.findByRole('checkbox', { name: /^eparagony\.pl\s*Invoices and receipts$/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: /^InPost\s*Shipping\s*you have 1 connection$/ })
+    ).toBeInTheDocument();
+  });
+
   it('should lead to the archive when something is in it, and archive what is turned off', async () => {
     const overview = smallShop();
     const off = overview.connections.find((c) => c.id === 'parcels');
@@ -382,13 +453,20 @@ describe('choosing who serves an account', () => {
       platformType: 'inpost',
       status: 'disabled' as const,
     };
+    let archived = [{ ...parcels, id: 'old', status: 'archived' }];
+    const archive = vi.fn(() => {
+      archived = [...archived, { ...parcels, status: 'archived' }];
+      overview.connections = overview.connections.filter((c) => c.id !== 'parcels');
+      return Promise.resolve({ ...parcels, status: 'archived' });
+    });
     renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
+        firms: { getOverview: vi.fn(() => Promise.resolve(structuredClone(overview))) } as never,
         connections: {
           getById: vi.fn().mockResolvedValue(parcels),
-          list: vi.fn().mockResolvedValue([{ ...parcels, id: 'old', status: 'archived' }]),
+          list: vi.fn(() => Promise.resolve(archived)),
+          archive,
         } as never,
       }),
     });
@@ -401,5 +479,15 @@ describe('choosing who serves an account', () => {
     const panel = await screen.findByRole('dialog');
     await userEvent.click(await within(panel).findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('Archive this connection?')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Type "parcels" to confirm'), 'parcels');
+    await userEvent.click(screen.getByRole('button', { name: 'Archive connection' }));
+    // The map and the way to the archive say it without a reload.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /parcels Turned off/i })).not.toBeInTheDocument()
+    );
+    expect(archive).toHaveBeenCalledWith('parcels');
+    expect(
+      await screen.findByRole('link', { name: 'Archived connections: 2' })
+    ).toBeInTheDocument();
   });
 });

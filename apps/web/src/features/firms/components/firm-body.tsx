@@ -1,8 +1,8 @@
 /**
  * Firm Body
  *
- * Everything about one firm, unfolded in place: its tools, the guide, and the
- * map or the list.
+ * Everything about one firm, unfolded in place: the guide, and the map or the
+ * list. Its colour and name unfold from the firm's own line.
  *
  * @module features/firms/components
  */
@@ -30,12 +30,6 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
   const [replay, setReplay] = useState(0);
   return (
     <div className="f-body">
-      {page.canWrite && !page.firm.draft && (
-        <div className="c-row f-tools">
-          <FirmColor key={`${page.firm.id}-color`} />
-          <RenameFirm key={page.firm.id} />
-        </div>
-      )}
       <Guide onReplay={() => setReplay((n) => n + 1)} />
       <div className="c-row f-view">
         <SegmentedControl
@@ -69,6 +63,16 @@ export function FirmBody({ detailsOf, onView }: FirmBodyProps): ReactElement {
         )}
       </Lock>
       <AccountPanel account={page.list.find((a) => a.id === detailsOf)} />
+    </div>
+  );
+}
+
+/** The colour and the name of the firm, unfolded from its line. */
+export function FirmSettings(): ReactElement {
+  return (
+    <div className="c-row f-tools">
+      <FirmColor />
+      <RenameFirm />
     </div>
   );
 }

@@ -56,7 +56,7 @@ export class FirmsPageObject {
 
   /** The firms are there; each one is a line that unfolds. */
   async expectShown(): Promise<void> {
-    await expect(this.main.locator('button[aria-expanded]').first()).toBeVisible({ timeout: 30_000 });
+    await expect(this.main.locator('[data-f]').first()).toBeVisible({ timeout: 30_000 });
   }
 
   private get main(): Locator {

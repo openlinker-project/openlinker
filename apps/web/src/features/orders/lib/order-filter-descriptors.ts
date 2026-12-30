@@ -74,6 +74,7 @@ export type OrderFilterGroup =
   | 'search'
   | 'health'
   | 'phase'
+  | 'firm'
   | 'source'
   | 'shipment'
   | 'exceptions'
@@ -202,7 +203,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
   },
   firmId: {
     param: 'firmId',
-    group: 'source',
+    group: 'firm',
     analyticsName: 'firm',
     isActive: (s) => Boolean(s.firmId),
     chip: (s, ctx) =>

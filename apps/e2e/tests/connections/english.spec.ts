@@ -151,7 +151,7 @@ for (const [name, state] of Object.entries(STATES)) {
       await stubApi(context, state.install);
       const page = await context.newPage();
       await page.goto(`${WEB}/connections${state.query ?? ''}`);
-      await expect(page.getByRole('main').locator('button[aria-expanded]').first()).toBeVisible({
+      await expect(page.getByRole('main').locator('[data-f]').first()).toBeVisible({
         timeout: 30_000,
       });
       await state.act?.(page);

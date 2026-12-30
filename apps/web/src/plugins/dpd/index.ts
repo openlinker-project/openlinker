@@ -48,7 +48,6 @@ export const dpdPlugin: OpenLinkerPlugin = definePlugin({
         wizard: dpdSetupRoute,
         code: 'DPD',
         place: 'shipping',
-        counts: 'accounts',
         order: 2,
         loginFields: [
           {

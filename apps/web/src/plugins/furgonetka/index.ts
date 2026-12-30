@@ -56,7 +56,6 @@ export const furgonetkaPlugin: OpenLinkerPlugin = definePlugin({
         wizard: furgonetkaSetupRoute,
         code: 'FG',
         place: 'shipping',
-        counts: 'accounts',
         order: 4,
         jobs: {
           get labels(): string {

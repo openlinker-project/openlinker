@@ -3,6 +3,7 @@ import type { PlatformTile } from '../../../shared/plugins';
 import type { AccountWay, OverviewConnection } from '../api/firms.types';
 import {
   EMPTY_PLAN,
+  abilitiesOf,
   accountsOf,
   answerTo,
   fixedBy,
@@ -179,6 +180,25 @@ describe('firm view', () => {
   });
 });
 
+describe('what a platform does', () => {
+  it('should list the abilities in reading order, whatever the order of the manifest', () => {
+    expect(
+      abilitiesOf(['OrderSource', 'OfferManager', 'ShippingProviderManager', 'OfferCreator'])
+    ).toEqual(['offers', 'orders', 'shipping']);
+  });
+
+  it('should tell invoices and receipts apart', () => {
+    expect(abilitiesOf(['Fiscalization', 'Invoicing'])).toEqual(['invoices', 'receipts']);
+    expect(abilitiesOf(['Invoicing'])).toEqual(['invoices']);
+  });
+
+  it('should not call it offers when a shop only publishes products and takes stock', () => {
+    expect(
+      abilitiesOf(['ProductMaster', 'InventoryMaster', 'ProductPublisher', 'OfferManager'])
+    ).toEqual(['products', 'stock']);
+  });
+});
+
 describe('ticking platforms', () => {
   const tile = (
     place: PlatformTile['place'],
@@ -188,7 +208,6 @@ describe('ticking platforms', () => {
     wizard: {},
   code: 'X',
     place,
-    counts: 'accounts',
     jobs,
     ...over,
   });

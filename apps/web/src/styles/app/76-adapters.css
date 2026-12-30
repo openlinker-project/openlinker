@@ -1,0 +1,36 @@
+/* /adapters: what each integration can do. The platform marks come with .c-page (75). */
+.c-page .ad-wrap { max-width: 100%; overflow-x: auto; border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-2); }
+.c-page .ad-wrap:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.ad-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+.ad-table th, .ad-table td { padding: 8px 2px; border-bottom: 1px solid var(--border-subtle); text-align: center; vertical-align: middle; }
+.ad-table tbody tr:last-child > * { border-bottom: 0; }
+.ad-table thead th { color: var(--text-secondary); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ad-table .ad-groups th[scope='colgroup'] { font-weight: 600; color: var(--text-primary); }
+.ad-table .ad-name { position: sticky; left: 0; z-index: 1; padding-inline: var(--space-3) var(--space-2); background: var(--bg-surface); font-weight: 400; text-align: left; }
+.ad-table tbody tr:hover > * { background: var(--bg-surface-hover); }
+.ad-table .ad-cap { vertical-align: top; }
+.ad-label { display: inline-grid; justify-items: center; gap: 4px; line-height: 1.25; }
+.ad-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.ad-who > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
+.ad-who strong { font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.ad-who small { white-space: nowrap; font-size: 0.6875rem; color: var(--text-secondary); }
+.ad-q { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--border-strong); border-radius: 50%; font-size: 0.75rem; font-weight: 600; line-height: 1; }
+.ad-yes { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-control); background: var(--status-success-soft); color: var(--status-success-strong); }
+.ad-yes svg { width: 15px; height: 15px; }
+.ad-no { display: inline-block; width: 9px; height: 2px; border-radius: 1px; background: var(--border-strong); vertical-align: middle; }
+.ad-foot { display: flex; align-items: center; gap: var(--space-2); }
+.ad-foot .ad-tip.button--bare.button--bare { width: auto; min-width: 0; padding: 0 2px; }
+.ad-more { white-space: nowrap; color: var(--text-secondary); font-size: 0.75rem; text-decoration: underline; text-underline-offset: 3px; }
+.ad-help { display: grid; gap: var(--space-2); margin: 0; font-size: 0.875rem; line-height: 1.45; text-align: left; }
+.ad-help p { margin: 0; }
+.ad-help code, .ad-help dd { margin: 0; color: var(--text-secondary); font-size: 0.75rem; }
+.ad-extras { gap: 0; max-height: 50vh; overflow-y: auto; }
+.ad-extras dt { margin-top: var(--space-2); font-weight: 500; }
+.ad-extras dt:first-child { margin-top: 0; }
+
+.ad-cards, .ad-cards ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ad-cards > li { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-1); }
+.ad-cards ul { justify-self: stretch; gap: 0; }
+.ad-cards ul li { border-top: 1px solid var(--border-subtle); }
+.ad-cards .ad-label { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ad-cards strong { white-space: normal; }

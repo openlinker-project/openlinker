@@ -213,6 +213,9 @@ export interface ProductListFilters {
    */
   sourceConnectionId?: string;
 
+  /** Products of every shop this firm owns or uses, archived ones too (ADR-093). */
+  firmId?: string;
+
   /**
    * Tax-rate read state (#2255, ADR-063 § 4).
    *

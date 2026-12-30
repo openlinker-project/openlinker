@@ -100,6 +100,7 @@ function buildQuery(
     params.set('unlistedOn', filters.unlistedOn.join(','));
   }
   if (filters?.connectionId) params.set('connectionId', filters.connectionId);
+  if (filters?.firmId) params.set('firmId', filters.firmId);
   if (filters?.hideFullyStale) params.set('hideFullyStale', 'true');
   if (filters?.bundles) params.set('bundles', filters.bundles);
   if (filters?.productId) params.set('productId', filters.productId);

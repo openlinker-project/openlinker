@@ -434,6 +434,7 @@
     "listFilters": {
       "allConnections": "Wszystkie połączenia",
       "allFiltersTitle": "Wszystkie filtry",
+      "allFirms": "Wszystkie firmy",
       "allProducts": "Wszystkie produkty",
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
@@ -445,6 +446,7 @@
       "filtersTitle": "Wszystkie filtry (F)",
       "groups": {
         "deleted": "Usunięte w źródle",
+        "firm": "Firma",
         "listings": "Oferty",
         "source": "Źródło",
         "stock": "Stan magazynowy",
@@ -455,6 +457,7 @@
       "pills": {
         "anyMarketplace": "dowolny marketplace",
         "deleted": "Usunięte w źródle",
+        "firm": "Firma",
         "hidden": "Ukryte",
         "search": "Szukaj",
         "source": "Źródło",
@@ -490,6 +493,7 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
+      "unknownFirm": "Nieznana firma",
       "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",

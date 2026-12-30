@@ -15,13 +15,12 @@
  * @module pages/connections
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, Input, LoadingState, PageLayout } from '@openlinker/ui';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
-import { OmsAttentionBadges, useOmsAttentionQuery } from '../../features/fulfillment-authority';
 import { readSetupReturn } from '../../features/connections';
 import { useDemoMode } from '../../features/system';
 import type { FirmsOverview } from '../../features/firms/api/firms.types';
@@ -45,12 +44,13 @@ import {
 } from '../../features/firms/lib/firm-view';
 import {
   ArchivedConnections,
-  ArchivedLink,
+  ConnectionLinks,
 } from '../../features/firms/components/archived-connections';
 import { reducedMotion, show } from '../../features/firms/components/bits';
 import { Faults } from '../../features/firms/components/faults';
-import { FirmBody } from '../../features/firms/components/firm-body';
+import { FirmBody, FirmSettings } from '../../features/firms/components/firm-body';
 import { FirmRow } from '../../features/firms/components/firm-row';
+import { PackingRow } from '../../features/firms/components/packing';
 import {
   FirmsPageContext,
   type FirmChange,
@@ -60,6 +60,8 @@ import {
 import { useRepair } from '../../features/firms/components/use-repair';
 
 const SEARCH_FROM = 4;
+/** Every firm folded. */
+const ALL_FIRMS = '/connections?firm=';
 /** A firm being added. It does not exist until it gets a name. */
 const DRAFT: FirmView = {
   id: 'new',
@@ -101,7 +103,6 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<string>();
   const [detailsOf, setDetailsOf] = useState<string>();
-  const attention = useOmsAttentionQuery();
   const allPlatforms = usePlatforms();
   const platforms = useMemo(() => tilePlatforms(allPlatforms), [allPlatforms]);
 
@@ -202,7 +203,10 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
     setTyped(text);
     go({ q: text || null });
   };
-  const rows = useFirmRows(firms, accounts, query, openId);
+  // An open firm stands alone; the arrow on top leads back to all of them.
+  const rows = useFirmRows(firms, accounts, query, openId).filter(
+    (row) => firm === undefined || row.firm.id === firm.id
+  );
 
   const elsewhere = troublesOf(accounts).filter(
     ({ account }) => account.firmId === null || account.firmId !== openId
@@ -288,15 +292,21 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
     search,
   ].filter((name): name is string => Boolean(name));
 
+  if (archived) return <ArchivedConnections canWrite={write.canWrite} />;
+
   return (
     <div className="c-page">
       <PageLayout
+        backTo={
+          firm && overview.firms.length > 0
+            ? { to: ALL_FIRMS, label: copy.page.allFirms }
+            : undefined
+        }
         title={copy.page.title}
         description={description}
         actions={
           write.canWrite &&
-          !drafting &&
-          !archived && (
+          !drafting && (
             <Button
               tone="secondary"
               className={firms.length === 1 ? 'f-add1' : undefined}
@@ -307,7 +317,7 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
           )
         }
       >
-        {elsewhere.length > 0 && !archived && !params.has('add') && !params.has('connect') && (
+        {elsewhere.length > 0 && !params.has('add') && !params.has('connect') && (
           <Faults troubles={elsewhere} firms={firms} repair={repair} canWrite={write.canWrite} />
         )}
         {filtered && (
@@ -318,79 +328,75 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
             </button>
           </p>
         )}
-        {archived ? (
-          <ArchivedConnections platformType={platformType || undefined} canWrite={write.canWrite} />
-        ) : (
-          <>
-            {matches?.size === 0 && (
-              <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
-            )}
-            {canSearch && (
-              <Input
-                ref={field}
-                className="f-find"
-                type="search"
-                aria-label={copy.page.search}
-                placeholder={copy.page.search}
-                value={query}
-                onChange={(event) => find(event.target.value)}
-              />
-            )}
-            <div className="f-list">
-              {rows.map((row) => {
-                const open = row.firm.id === openId;
-                return (
-                  <FirmRow
-                    key={row.firm.id}
-                    row={row}
-                    open={open}
-                    only={firms.length === 1}
-                    onToggle={() => openFirm(open ? '' : row.firm.id)}
-                  >
-                    {open && value && (
-                      <FirmsPageContext.Provider value={value}>
-                        <FirmBody
-                          detailsOf={detailsOf}
-                          onView={(next) => {
-                            setSelected(undefined);
-                            go({ view: next });
-                          }}
-                        />
-                      </FirmsPageContext.Provider>
-                    )}
-                  </FirmRow>
-                );
-              })}
-            </div>
-            {firms.length === 1 && !drafting && write.canWrite && (
-              <button type="button" className="f-more" onClick={() => openFirm(DRAFT.id)}>
-                <i aria-hidden="true">+</i>
-                <span>
-                  <b>{copy.page.addAnother}</b>
-                  <small>{copy.page.addAnotherHint}</small>
-                </span>
-              </button>
-            )}
-            {rows.length === 0 && query.trim() && (
-              <p className="c-lead">
-                {interpolate(copy.page.noMatch, { q: query })}{' '}
-                <button type="button" className="c-link" onClick={() => find('')}>
-                  {copy.page.clear}
-                </button>
-              </p>
-            )}
-            {overview.oms && (
-              <p className="r-idle">
-                <Link to={`/connections/${overview.oms.id}`}>{overview.oms.name}</Link>
-                <OmsAttentionBadges
-                  entries={attention.byConnectionId.get(overview.oms.id) ?? []}
-                  compact
-                />
-              </p>
-            )}
-            {!drafting && <ArchivedLink />}
-          </>
+        {matches?.size === 0 && (
+          <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
         )}
+        {canSearch && !firm && (
+          <Input
+            ref={field}
+            className="f-find"
+            type="search"
+            aria-label={copy.page.search}
+            placeholder={copy.page.search}
+            value={query}
+            onChange={(event) => find(event.target.value)}
+          />
+        )}
+        <div className="f-list">
+          {rows.map((row) => {
+            const open = row.firm.id === openId;
+            return (
+              <FirmRow
+                key={row.firm.id}
+                row={row}
+                open={open}
+                only={firms.length === 1}
+                onOpen={() => openFirm(row.firm.id)}
+                settings={
+                  open &&
+                  value &&
+                  write.canWrite &&
+                  !row.firm.draft && (
+                    <FirmsPageContext.Provider value={value}>
+                      <FirmSettings />
+                    </FirmsPageContext.Provider>
+                  )
+                }
+              >
+                {open && value && (
+                  <FirmsPageContext.Provider value={value}>
+                    <FirmBody
+                      detailsOf={detailsOf}
+                      onView={(next) => {
+                        setSelected(undefined);
+                        go({ view: next });
+                      }}
+                    />
+                  </FirmsPageContext.Provider>
+                )}
+              </FirmRow>
+            );
+          })}
+        </div>
+        {firms.length === 1 && !drafting && write.canWrite && (
+          <button type="button" className="f-more" onClick={() => openFirm(DRAFT.id)}>
+            <i aria-hidden="true">+</i>
+            <span>
+              <b>{copy.page.addAnother}</b>
+              <small>{copy.page.addAnotherHint}</small>
+            </span>
+          </button>
+        )}
+        {rows.length === 0 && query.trim() && (
+          <p className="c-lead">
+            {interpolate(copy.page.noMatch, { q: query })}{' '}
+            <button type="button" className="c-link" onClick={() => find('')}>
+              {copy.page.clear}
+            </button>
+          </p>
+        )}
+        {!drafting && <PackingRow oms={overview.oms} />}
+        {!drafting && <ConnectionLinks />}
       </PageLayout>
       {repair.panel}
     </div>

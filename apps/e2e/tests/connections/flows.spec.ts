@@ -224,9 +224,11 @@ for (const view of VIEWS) {
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
       await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
       const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
-      const field = page.getByRole('dialog', { name: /Erli Dom/ }).getByRole('button', { name: /Zmień$/ }).nth(1);
+      // The card only shows who serves the account; the bar over the map changes it.
+      await expect(page.getByRole('dialog', { name: /Erli Dom/ }).getByRole('button', { name: /Zmień$/ })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      const field = firms.answer('Paczka').getByRole('button');
       await field.click();
-      // The card locks the page's scroll; the list opened from it must scroll all the same.
       await lockers.hover();
       if (view === '1440') {
         await page.mouse.wheel(0, 600);
@@ -237,8 +239,6 @@ for (const view of VIEWS) {
       await expect.poll(carrier).toBe('InPost Sezon');
       await page.keyboard.press('Escape'); // the choice
       await expect(field).toContainText('InPost Sezon');
-      await page.keyboard.press('Escape'); // the card
-      await expect(firms.answer('Paczka')).toContainText('InPost Sezon');
       await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
 
       await firms.showList();

@@ -68,7 +68,7 @@
     }
   },
   "pages": {
-    "adapters": "Adapters",
+    "adapters": "Available integrations",
     "advancedSetup": "Advanced setup",
     "analytics": "Analytics",
     "automationRules": "Automation rules",

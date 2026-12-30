@@ -21,6 +21,8 @@ export interface MapBoxes {
   ins: ReadonlyArray<{ id: string; box: Box }>;
   /** What serves them, top to bottom (side by side on a phone). */
   outs: ReadonlyArray<{ id: string; box: Box }>;
+  /** What stands over OpenLinker. */
+  up?: { id: string; box: Box };
 }
 export interface MapLine {
   id: string;
@@ -39,6 +41,14 @@ function curve(x1: number, y1: number, x2: number, y2: number): string {
 }
 
 export function mapLines(boxes: MapBoxes): MapLine[] {
+  const { up, hub } = boxes;
+  const sides = sideLines(boxes);
+  if (!up) return sides;
+  const x = n((up.box.x + up.box.r) / 2);
+  return [...sides, { id: up.id, d: `M${x} ${n(hub.y)} L${x} ${n(up.box.y + up.box.h)}` }];
+}
+
+function sideLines(boxes: MapBoxes): MapLine[] {
   const { hub, ins, outs } = boxes;
   if (isUpright(boxes)) {
     // Each account has its own lane in the left margin; each column below has one trunk.
