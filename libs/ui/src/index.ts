@@ -36,7 +36,7 @@ export type { SwitchProps } from './components/switch/switch';
 export { Combobox } from './components/combobox/combobox';
 export type { ComboboxOption, ComboboxValue } from './components/combobox/combobox';
 export { SegmentedControl } from './components/segmented-control/segmented-control';
-export type { SegmentedControlOption, SegmentedControlProps } from './components/segmented-control/segmented-control';
+export type { SegmentedControlOption, SegmentedControlProps, SegmentedControlTone } from './components/segmented-control/segmented-control';
 
 // ── Filters (#3507 — the style guide's FilterBar, as composable parts) ──
 export { Chip } from './components/chip/chip';

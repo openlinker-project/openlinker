@@ -614,7 +614,8 @@
   margin: 0;
 }
 
-/* On a phone what a packer packs for takes its own line (#4667). */
+/* On a phone what a packer packs for takes its own line (#4667). At 599.98px,
+   where the task rows of this board wrap too; a tablet lane has room for it. */
 @media (max-width: 599.98px) {
   .assign-packing-work-lane__head { flex-wrap: wrap; }
   .assign-packing-work-lane__head > .pack-spaces-field { order: 1; flex: 1 1 100%; }
