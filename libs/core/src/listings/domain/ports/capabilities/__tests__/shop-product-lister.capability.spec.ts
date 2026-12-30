@@ -19,9 +19,7 @@ function makeAdapter(extra: Record<string, unknown> = {}): ShopProductManagerPor
 
 describe('isShopProductLister', () => {
   it('should return true when the adapter has listShopProducts', () => {
-    expect(
-      isShopProductLister(makeAdapter({ listShopProducts: jest.fn() }))
-    ).toBe(true);
+    expect(isShopProductLister(makeAdapter({ listShopProducts: jest.fn() }))).toBe(true);
   });
 
   it('should return false when the adapter does not have it', () => {

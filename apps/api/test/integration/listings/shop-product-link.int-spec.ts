@@ -310,10 +310,9 @@ describe('Shop Product Link Integration (#4729)', () => {
     expect(
       await harness
         .getApp()
-        .get<{ tryResolve(shopId: string, ref: { type: string; externalId: string }): unknown }>(
-          ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN,
-          { strict: false }
-        )
+        .get<{
+          tryResolve(shopId: string, ref: { type: string; externalId: string }): unknown;
+        }>(ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN, { strict: false })
         .tryResolve(shop, { type: 'variant', externalId: '51' })
     ).toMatchObject({ resolved: true, internalProductId: 'p1', internalVariantId: 'V1' });
 

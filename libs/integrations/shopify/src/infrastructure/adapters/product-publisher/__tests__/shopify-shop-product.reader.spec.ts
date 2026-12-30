@@ -70,7 +70,7 @@ describe('ShopifyShopProductReader', () => {
 
     expect(page.nextCursor).toBe('p1');
     expect(page.items).toEqual(
-      ['11', '12'].map((externalProductId) =>
+      ['11', '12'].map((externalProductId): unknown =>
         expect.objectContaining({
           externalProductId,
           externalParentProductId: '1',
@@ -79,7 +79,7 @@ describe('ShopifyShopProductReader', () => {
         })
       )
     );
-    expect(query.mock.calls[0][1]).toEqual({ first: 10, after: 'p0' });
+    expect(query).toHaveBeenNthCalledWith(1, expect.anything(), { first: 10, after: 'p0' });
   });
 
   it('should leave out gift cards', async () => {
