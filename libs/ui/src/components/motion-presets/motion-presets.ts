@@ -8,7 +8,7 @@
  */
 import type { TargetAndTransition } from 'motion/react';
 
-/** Popovers, list rows, chevrons: quick and firm, no visible overshoot. */
+/** Popovers, list rows, chevrons: quick and sales space, no visible overshoot. */
 export const SNAPPY_SPRING = { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 } as const;
 
 /** A selection thumb sliding to its option: a touch of bounce. */

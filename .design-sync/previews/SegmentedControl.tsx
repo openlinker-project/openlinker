@@ -67,7 +67,24 @@ const UnselectedRender = () => {
   );
 };
 
+const QuietRender = () => {
+  const [value, setValue] = useState<'map' | 'list'>('map');
+  return (
+    <SegmentedControl
+      aria-label="View"
+      tone="quiet"
+      value={value}
+      onChange={setValue}
+      options={[
+        { value: 'map', label: 'Map' },
+        { value: 'list', label: 'List' },
+      ]}
+    />
+  );
+};
+
 export const Default = () => <DefaultRender />;
 export const WithHints = () => <HintsRender />;
 export const DisabledOption = () => <DisabledRender />;
 export const Unselected = () => <UnselectedRender />;
+export const Quiet = () => <QuietRender />;

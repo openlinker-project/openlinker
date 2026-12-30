@@ -97,6 +97,16 @@ export class UserRepository implements UserRepositoryPort {
     await this.ormRepository.update({ id: userId }, { packStationLabel });
   }
 
+  async updatePackSalesSpaces(
+    userId: string,
+    salesSpaceIds: readonly string[] | null
+  ): Promise<void> {
+    await this.ormRepository.update(
+      { id: userId },
+      { packSalesSpaceIds: salesSpaceIds === null ? null : [...salesSpaceIds] }
+    );
+  }
+
   async touchLastActive(userId: string): Promise<void> {
     // `NOW()` rather than `new Date()`: see the port's own note. A raw
     // fragment because TypeORM's typed `update` takes values, not expressions.
@@ -225,7 +235,8 @@ export class UserRepository implements UserRepositoryPort {
       entity.packStationLabel ?? null,
       entity.lastActiveAt ?? null,
       entity.displayName ?? null,
-      entity.mustChangePassword ?? false
+      entity.mustChangePassword ?? false,
+      entity.packSalesSpaceIds ?? null
     );
   }
 }

@@ -45,6 +45,7 @@ const makeRepo = (): jest.Mocked<UserRepositoryPort> => ({
   findStaleViewerAccounts: jest.fn(),
   updatePackStationLabel: jest.fn(),
   touchLastActive: jest.fn(),
+  updatePackSalesSpaces: jest.fn(),
 });
 
 describe('UserManagementService', () => {

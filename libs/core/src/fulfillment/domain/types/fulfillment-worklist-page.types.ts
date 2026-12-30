@@ -114,6 +114,15 @@ export interface FulfillmentWorkListFilter {
   /** Only parcels this user packed (#4372): the "Twoje dziś" count. */
   readonly packedByUserId?: string;
   /**
+   * Restrict to orders that came in through one of these connections (#4667).
+   * As above, an EMPTY list matches nothing. `orAssignedToUserId` lets through
+   * the work already handed to that person as well.
+   */
+  readonly orderSource?: {
+    readonly connectionIds: readonly string[];
+    readonly orAssignedToUserId?: string;
+  };
+  /**
    * Which end of the creation order the page is taken from (#2416).
    *
    * The default is `'createdAt_DESC'`, which is what `listWorks` has always

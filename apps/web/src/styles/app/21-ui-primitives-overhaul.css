@@ -1160,7 +1160,8 @@
 @media (min-width: 641px) {
   .filters-panel .filter-section .control,
   .filters-panel .filter-section select { min-height: var(--control-h); }
-  .filters-panel .filter-section .filter-check { min-height: 0; }
+  /* FilterCheck's own height again, not 0: a scrolling list squeezed rows without one. */
+  .filters-panel .filter-section .filter-check { min-height: 28px; }
   .filters-panel .filter-section .segmented-control__option { min-height: 0; }
 }
 /* The app's `.eyebrow` is the accent; the peek's field labels are the quiet

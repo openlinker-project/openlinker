@@ -68,7 +68,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
-import { FirmTagsProvider, useFirmName } from '../features/firms';
+import { SalesSpaceTagsProvider, useSalesSpaceName } from '../features/sales-spaces';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
 interface SidebarNavProps {
@@ -510,11 +510,11 @@ function WorkspaceFooter({
   demoMode,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
-  const firmName = useFirmName();
+  const salesSpaceName = useSalesSpaceName();
   return (
     <div className="shell-workspace">
       <div className="shell-workspace__header">
-        <strong className="shell-workspace__name">{firmName ?? copy.shell.organization}</strong>
+        <strong className="shell-workspace__name">{salesSpaceName ?? copy.shell.organization}</strong>
       </div>
       {demoMode ? (
         <a
@@ -1151,7 +1151,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}
           <main key={location.pathname} className="shell-content">
-            <FirmTagsProvider>{children}</FirmTagsProvider>
+            <SalesSpaceTagsProvider>{children}</SalesSpaceTagsProvider>
           </main>
         </div>
       </div>

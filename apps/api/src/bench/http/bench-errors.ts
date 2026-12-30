@@ -25,6 +25,15 @@ export function benchParcelNotFound(): HttpException {
   );
 }
 
+/** The order belongs to a sales space this packer was not given (#4667). */
+export function benchParcelOfOtherSalesSpace(): HttpException {
+  return codedHttpError(
+    HttpStatus.FORBIDDEN,
+    'BENCH_PARCEL_OTHER_SALES_SPACE',
+    'This parcel belongs to another sales space'
+  );
+}
+
 /** A packing-step tick was turned down; `reason` says why (#4371). */
 export function benchStepRefused(reason: string): HttpException {
   return codedHttpError(

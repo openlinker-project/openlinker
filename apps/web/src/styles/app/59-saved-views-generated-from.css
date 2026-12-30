@@ -231,7 +231,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(30rem, calc(100vw - 48px));
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100 * var(--ui-vh) - 48px);
   padding: 0;
   overflow: hidden;
   background: var(--bg-surface);
@@ -352,6 +352,7 @@
 .release-dialog__hash { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
 .release-dialog__more { margin: 0; max-width: 52ch; color: var(--text-secondary); font-size: 0.75rem; }
 .release-dialog__skip { display: flex; align-items: flex-start; gap: 10px; font-size: 0.8125rem; cursor: pointer; }
+.release-dialog__news { margin: 0; padding: 0 0 0 1.1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 4px 16px; font-size: 0.875rem; }
 .release-dialog__steplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .release-dialog__step {
   display: grid;

@@ -102,4 +102,44 @@ export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
         changedConfigKey(variables, before, 'ownShopOrdersBypassRouting'),
     },
   },
+  {
+    // #4699: an order paid by transfer now prints the account chosen in OpenLinker. With transfer as the
+    // default it always did, so only an install with cash as the default and an account chosen is asked.
+    id: 'infakt-bank-account',
+    viewable: false,
+    scope: 'connection',
+    introducedIn: '0.26.0',
+    importance: () => 'optional',
+    requires: 'connections:write',
+    routePattern: 'connections/:connectionId/edit',
+    routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
+    target: 'infakt-bank-account',
+    appliesWhen: (ctx) =>
+      ctx.connection !== null &&
+      ctx.connection.platformType === 'infakt' &&
+      ctx.connection.config.defaultPaymentMethod !== 'transfer' &&
+      Boolean(ctx.connection.config.bankAccount),
+    completeOn: {
+      mutationKey: CONNECTION_UPDATE_KEY,
+      when: (variables, before) => changedConfigKey(variables, before, 'bankAccount'),
+    },
+  },
+  {
+    // #4652: the module is replaced in the shop, and OpenLinker does not read its version, so the
+    // operator marks the step as done.
+    id: 'prestashop-module',
+    viewable: false,
+    scope: 'connection',
+    introducedIn: '0.26.0',
+    importance: () => 'optional',
+    requires: 'connections:write',
+    routePattern: 'connections/:connectionId/edit',
+    routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
+    target: 'prestashop-module',
+    appliesWhen: (ctx) =>
+      ctx.connection !== null &&
+      ctx.connection.platformType === 'prestashop' &&
+      ctx.connection.capabilities.includes('OrderSource'),
+    completeOn: { mutationKey: CONNECTION_UPDATE_KEY, when: () => false },
+  },
 ];

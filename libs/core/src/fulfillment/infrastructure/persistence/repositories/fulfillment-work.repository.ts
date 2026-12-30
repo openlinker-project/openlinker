@@ -17,9 +17,9 @@
  * | `id` / `orderId` | `create` | insert-only; `text NOT NULL`, no DB default |
  * | `locationId` / `deliveryMethod` | `create` | **insert-only** — the router is the single producer. If re-routing mints a NEW row these are never updated; if it ever updates in place, a round-trip from a stale read would silently revert the re-route. Insert-only forces #2395 to choose explicitly |
  * | `assignedConnectionId` | `create`, `assignHolder`, `clearHolder` | settable at insert (ADR-054 R1 creates work ALREADY ASSIGNED, in one transaction); afterwards only the two narrow claims move it |
- * | `assignedToUserId` | `create` (always `null`), `assignToPacker`, `clearAssignment` (#3336, ADR-074), `claimAssignment` (#3340 follow-up) | a distinct PERSON axis from `assignedConnectionId`'s HOLDER connection; unlike that pair, `assignToPacker` is not claim-once — a supervisor may reassign, so its guard is existence-only, not `IS NULL`. `claimAssignment` is the FOURTH named writer (the `status` / `requestStatus` convention): the exclusive unassigned -> assigned-to-me transition a packer's own self-claim needs, guarded `IS NULL`, so two concurrent claims on one unassigned parcel cannot both report success. `clearAssignment` ALSO resets `selfServeEligible` to `true`, in the same statement — see that column's row |
- * | `unassignedSince` | `create` (always `NOW()`), `assignToPacker`, `claimAssignment`, `clearAssignment` (#3424) | never its own write. It moves in the SAME guarded statement as `assignedToUserId`, in lock-step with it: cleared when the column gains a value, re-stamped `NOW()` when it loses one. A separate UPDATE could land after a concurrent transition re-stamped it, leaving a parcel that is assigned and still counted as waiting. `NOW()` is Postgres's clock, not the worker's (the #2071 rule) - the board renders an AGE from it, so a process running ahead would render a negative one |
- * | `selfServeEligible` | `create` (always `true`), `setSelfServeEligible`, `clearAssignment` (always `true`, #3336, ADR-074) | advisory by default; enforcement of `false` lives in `BenchParcelService.verifyUnit` (#3337) — a human-packer guard, not `FulfillmentHandshakeService`, which negotiates with holder connections (ADR-054's executor axis, #2399) and has no concept of an acting user. **`clearAssignment` resets it to `true`** — review round 2 on #3360 found the alternative (leaving it untouched) left a residual: `assignToPacker(A) -> setSelfServeEligible(false) -> clearAssignment -> assignToPacker(B)` would lock B to an exclusivity decision nobody made about them. `#3337`'s guard testing `assignedToUserId !== null` before refusing only covers the parcel while it sits unassigned; it says nothing once B is assigned, which is exactly the window this reset closes |
+ * | `assignedToUserId` | `create` (always `null`), `assignToPacker`, `clearAssignment` (#3336, ADR-074), `claimAssignment` (#3340 follow-up), `releaseUnstarted` (#4667) | a distinct PERSON axis from `assignedConnectionId`'s HOLDER connection; unlike that pair, `assignToPacker` is not claim-once — a supervisor may reassign, so its guard is existence-only, not `IS NULL`. `claimAssignment` is the FOURTH named writer (the `status` / `requestStatus` convention): the exclusive unassigned -> assigned-to-me transition a packer's own self-claim needs, guarded `IS NULL`, so two concurrent claims on one unassigned parcel cannot both report success. `clearAssignment` ALSO resets `selfServeEligible` to `true`, in the same statement — see that column's row. `releaseUnstarted` is the one BULK writer: every parcel of a packer that nobody has started and that is no longer in their sales spaces, in one raw statement and with no `expectedVersion`, because no caller holds a token for a set. A packer in the middle of an action gets a version conflict on the next call, as after `clearAssignment` |
+ * | `unassignedSince` | `create` (always `NOW()`), `assignToPacker`, `claimAssignment`, `clearAssignment` (#3424), `releaseUnstarted` (#4667) | never its own write. It moves in the SAME guarded statement as `assignedToUserId`, in lock-step with it: cleared when the column gains a value, re-stamped `NOW()` when it loses one. A separate UPDATE could land after a concurrent transition re-stamped it, leaving a parcel that is assigned and still counted as waiting. `NOW()` is Postgres's clock, not the worker's (the #2071 rule) - the board renders an AGE from it, so a process running ahead would render a negative one |
+ * | `selfServeEligible` | `create` (always `true`), `setSelfServeEligible`, `clearAssignment` (always `true`, #3336, ADR-074), `releaseUnstarted` (always `true`, #4667) | advisory by default; enforcement of `false` lives in `BenchParcelService.verifyUnit` (#3337) — a human-packer guard, not `FulfillmentHandshakeService`, which negotiates with holder connections (ADR-054's executor axis, #2399) and has no concept of an acting user. **`clearAssignment` resets it to `true`** — review round 2 on #3360 found the alternative (leaving it untouched) left a residual: `assignToPacker(A) -> setSelfServeEligible(false) -> clearAssignment -> assignToPacker(B)` would lock B to an exclusivity decision nobody made about them. `#3337`'s guard testing `assignedToUserId !== null` before refusing only covers the parcel while it sits unassigned; it says nothing once B is assigned, which is exactly the window this reset closes |
  * | `status` | `create`, `transitionStatus`, `cancel` | |
  * | `requestStatus` | `create`, `transitionRequestStatus`, `claimDispatchAttempt`, `recordAcceptance`, `recordRejection` | the handshake (#2399) owns it; the router holds a stale copy by construction. A NAMED additional writer is this table's convention (`status` and `assignedConnectionId` each already list three); an UNNAMED one is the defect it guards against. **#2712's timeout sweep adds NO writer here** — it reaps THROUGH `recordRejection`, deliberately, so the guarded `submitted -> rejected` transition and the rejection row stay one statement pair with one owner |
  * | `assignmentAttempt` | `claimDispatchAttempt` (#2399) | monotonic; a round-trip would reset the idempotency key's stability. #2392's `incrementAssignmentAttempt` is REPLACED, not supplemented: its `WHERE` was `"id" = :id` alone, so any caller could bump the counter out from under a live `submitted` dispatch and invalidate an in-flight key |
@@ -28,7 +28,7 @@
  * | `cancelledAt` / `cancellationReason` | `cancel` | the `order_records.cancelledAt` precedent |
  * | `expeditedAt` | `setExpedited` (#2416) | one writer, both directions — the instant expedites and `null` releases, guarded `IS NULL` / `IS NOT NULL` so a replay cannot re-stamp a fresh instant and silently reorder two already-expedited parcels against each other |
  * | `parcelClosedAt` / `packedByUserId` | `claimParcelClose`, `reopenParcel` (#2418) | one pair, one statement each way. The close is guarded `IS NULL` and the reopen `IS NOT NULL`, so neither can double-apply and the loser of a race never rewrites the attribution. `packedByService` is cleared by the reopen and written by neither — a bench close always has a user, and `CHK_fulfillment_works_packed_actor` makes the two mutually exclusive while `CHK_fulfillment_works_closed_parcel_actor` (#2890) refuses a close that names neither |
- * | `version` | every applied HEADER transition | computed in SQL (`version + 1`), never from a caller's read. This includes `assignToPacker` / `clearAssignment` / `setSelfServeEligible` (#3336) — a supervisor's staffing decision therefore invalidates the token of a packer mid-parcel, whose next action bounces via #2406's `expectedVersion` and must re-fetch |
+ * | `version` | every applied HEADER transition | computed in SQL (`version + 1`), never from a caller's read. This includes `assignToPacker` / `clearAssignment` / `setSelfServeEligible` (#3336) and the bulk `releaseUnstarted` (#4667) — a supervisor's staffing decision therefore invalidates the token of a packer mid-parcel, whose next action bounces via #2406's `expectedVersion` and must re-fetch |
  * | `fulfilledQuantity` / `cancelledQuantity` | `recordLineProgress` (#2400) | a create carries zeros and would erase real progress |
  * | `updatedAt` | every applied transition | written IMPLICITLY by TypeORM's `@UpdateDateColumn` injection, and explicitly by `recordLineProgress`. Named here because it has a real downstream consumer — `IDX_fulfillment_works_request_status` and ADR-054's timeout sweep both read it — and a column whose writer is a framework default is exactly the one a writer table must not omit |
  * | `invoicePrintedAt` | `markInvoicePrinted` (pack-bench completion) | fill-in-when-NULL, `WHERE "invoicePrintedAt" IS NULL`; DOES NOT bump `version` — a display-only fact, the `fulfilledQuantity` reading above |
@@ -577,6 +577,34 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
         expectedVersion
       )
     );
+  }
+
+  async releaseUnstarted(userId: string, keepSources: readonly string[]): Promise<number> {
+    try {
+      const [, released] = (await this.works.query(
+        `UPDATE "fulfillment_works" w
+            SET "assignedToUserId" = NULL,
+                "unassignedSince" = NOW(),
+                "selfServeEligible" = true,
+                "version" = w."version" + 1,
+                "updatedAt" = NOW()
+          WHERE w."assignedToUserId" = $1
+            AND w."parcelClosedAt" IS NULL
+            AND w."status" <> ALL($3)
+            AND NOT EXISTS (
+              SELECT 1 FROM "fulfillment_work_verifications" v
+               WHERE v."fulfillmentWorkId" = w."id" AND v."voidedAt" IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM "order_records" o
+               WHERE o."internalOrderId" = w."orderId" AND o."sourceConnectionId" = ANY($2)
+            )`,
+        [userId, [...keepSources], [...TERMINAL_FULFILLMENT_WORK_STATUSES]]
+      )) as [unknown[], number];
+      return released;
+    } catch (error) {
+      throw new FulfillmentPersistenceError('releaseUnstarted', error);
+    }
   }
 
   async setSelfServeEligible(
@@ -1401,6 +1429,19 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
             assignedConnectionId: [...filter.assignedConnectionId],
           });
         }
+      }
+      if (filter.orderSource !== undefined) {
+        // `order_records` is another context's table, read by name as a predicate (ADR-036).
+        qb.andWhere(
+          `(EXISTS (SELECT 1 FROM "order_records" o
+              WHERE o."internalOrderId" = work."orderId"
+                AND o."sourceConnectionId" = ANY(:orderSources))
+            OR work."assignedToUserId" = :orAssignedToUserId)`,
+          {
+            orderSources: [...filter.orderSource.connectionIds],
+            orAssignedToUserId: filter.orderSource.orAssignedToUserId ?? null,
+          }
+        );
       }
       if (filter.parcelClosed !== undefined) {
         // Three-state: absent selects both. `true` is the bench's
