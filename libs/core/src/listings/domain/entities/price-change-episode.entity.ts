@@ -30,9 +30,11 @@ import type {
 
 /**
  * How long a claim reads as "being published". Longer than the publish job's
- * whole retry ladder (about two days), so a claim older than this belongs to a
- * job that died, and the row must become decidable again instead of reading
- * "publishing" for ever (#3152).
+ * retry ladder plus its default deferral budget (about 28 hours, pinned by
+ * `price-publish-claim-window.spec.ts` in the worker), so an older claim belongs
+ * to a job that died: the row is decidable again and `claimForResolution` takes
+ * the claim over. A job that still runs later is refused by the claim it carries
+ * (`PriceChangeApplyInput.claimedAt`), so it can never publish a second price.
  */
 export const PRICE_PUBLISH_CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000;
 

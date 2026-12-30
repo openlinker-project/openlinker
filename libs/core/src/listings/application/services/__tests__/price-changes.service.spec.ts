@@ -238,6 +238,16 @@ describe('PriceChangesService', () => {
       }
     });
 
+    it('should send the claim with the job, so a job from an older claim can be told apart', async () => {
+      await service.accept('ep-1', { resolvedByUserId: 'user-1', expectedVersion: VALID_VERSION });
+      const claimedAt = (episodes.claimForResolution.mock.calls[0] as [string, Date])[1];
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ claimedAt: claimedAt.toISOString() }) as unknown,
+        })
+      );
+    });
+
     it('refuses with PriceChangeEpisodeInFlightException when a peer already holds the claim', async () => {
       episodes.claimForResolution.mockResolvedValue('in-flight');
 
@@ -424,7 +434,7 @@ describe('PriceChangesService', () => {
         buildEpisode({ claimedAt: new Date(Date.now() - 72 * 60 * 60 * 1000) })
       );
       await service.ignore('ep-1', 'user-1');
-      expect(episodes.claimForResolution).not.toHaveBeenCalled();
+      expect(episodes.claimForResolution).toHaveBeenCalledWith('ep-1', expect.any(Date));
       expect(episodes.resolve).toHaveBeenCalled();
     });
 
