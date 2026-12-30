@@ -7,6 +7,7 @@
  *
  * @module apps/web/src/features/orders/api
  */
+import type { BuyerBlocklistEntry } from '../../customers';
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
 import type { PaymentMethod } from '../../../shared/types/payment-method.types';
@@ -1023,6 +1024,14 @@ export interface OrderOmsAttentionEntry {
   since?: string | null;
 }
 
+/** One blocklist entry a held order matched, as it was when the hold was placed (#3599). */
+export interface OrderHoldBlocklistHit
+  extends Omit<BuyerBlocklistEntry, 'id' | 'createdAt'> {
+  entryId: string;
+  /** ISO 8601. */
+  addedAt: string;
+}
+
 /**
  * One `order_holds` row (#2341). Every column is projected: all of it is
  * operator-facing audit data and none of it is a secret — `note` and
@@ -1043,6 +1052,8 @@ export interface OrderHold {
   releasedAt: string | null;
   releasedByUserId: string | null;
   releaseNote: string | null;
+  /** Why the buyer blocklist held the order (#3599). Absent on an older API. */
+  blocklistHits?: OrderHoldBlocklistHit[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1218,6 +1229,8 @@ export interface OrderHealthSummary {
   giftNotAdded?: number;
   giftShopRejected?: number;
   dueWithin24h?: number;
+  /** Held orders per hold reason (#3599). Absent reason = none held for it. */
+  byHoldReason?: Partial<Record<string, number>>;
   /** Order count per source connection id, with the source scope itself removed. Absent id = no orders. */
   bySource?: Record<string, number>;
   /** "Needs a look" group totals - each a UNION, never the sum of its members' counts. */

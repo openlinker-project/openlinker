@@ -1011,6 +1011,7 @@
       "submitting": "Wstrzymywanie...",
       "title": "Wstrzymaj to zamówienie"
     },
+    "placedByBlocklist": "czarną listę",
     "reasons": {
       "address-invalid": {
         "hint": "Adres dostawy nie przeszedł weryfikacji, więc nie można wysłać tego zamówienia.",
@@ -1291,6 +1292,7 @@
     "groups": {
       "exceptions": "Wyjątki",
       "gifts": "Gratisy",
+      "holds": "Wstrzymane",
       "shipment": "Przesyłka",
       "source": "Źródło i daty",
       "status": "Status",
