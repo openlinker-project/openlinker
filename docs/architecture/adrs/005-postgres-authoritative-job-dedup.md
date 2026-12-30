@@ -66,11 +66,19 @@ has measured the per-order event fan-out on a real install, and this amendment d
 
 The replay window for a routed event is therefore set today by `sync_jobs` retention, not by this
 table. A re-run job is meant to pull current state from the platform, because a webhook is a trigger and not
-the source of truth, and the timestamp check still rejects a captured request that is replayed as is. What
-is left is a source that signs and sends an old event again.
+the source of truth. How far that has to carry depends on the source, because the replay window is checked
+only when the decoder returns a timestamp (`verifyResult.timestampMs` in `webhook.service.ts`):
+
+- **With a timestamp**: the default OpenLinker decoder (the PrestaShop module) and InPost, when it sends
+  its timestamp header. A captured request that is replayed as is gets rejected. What is left is a source
+  that signs and sends an old event again.
+- **Without one**: Shopify, WooCommerce, Shoper, Erli, inFakt and Furgonetka. A captured request that is
+  replayed as is after its job row was pruned passes authentication, is acknowledged as a duplicate, and
+  runs the job again.
 
 **What a compaction policy has to argue.** A horizon must come from how late the sources redeliver,
-not from table size, and it must be chosen together with the `sync_jobs` window. "No safe horizon
+not from table size, and it must be chosen together with the `sync_jobs` window. For the sources without a
+timestamp it must also accept that a captured request can be replayed at any later date. "No safe horizon
 exists, keep the table" is an acceptable answer.
 
 **Status: not on `main`.** A proposed design exists only on the unmerged `perf-programme-2840` branch
