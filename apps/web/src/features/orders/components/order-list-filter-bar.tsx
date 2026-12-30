@@ -89,7 +89,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export interface OrderListFilterBarProps {
   filtersApi: UseOrderListFiltersResult;
   /** Asked about only when there are several. */
-  firms: readonly { id: string; name: string }[];
+  salesSpaces: readonly { id: string; name: string }[];
   sources: readonly { id: string; name: string }[];
   tags: readonly OrderTag[];
   tagById: (id: string) => OrderTag | undefined;
@@ -111,7 +111,7 @@ export interface OrderListFilterBarProps {
 
 export function OrderListFilterBar({
   filtersApi,
-  firms,
+  salesSpaces,
   sources,
   tags,
   tagById,
@@ -137,13 +137,13 @@ export function OrderListFilterBar({
 
   const chipCtx: OrderFilterChipContext = useMemo(
     () => ({
-      firmName: (id) => firms.find((f) => f.id === id)?.name,
+      salesSpaceName: (id) => salesSpaces.find((f) => f.id === id)?.name,
       connectionName: (id) => sources.find((s) => s.id === id)?.name,
       tagById,
       formatDay,
       copy: orders,
     }),
-    [firms, sources, tagById, formatDay, orders],
+    [salesSpaces, sources, tagById, formatDay, orders],
   );
   // Every applied value is a pill — search and stage included — except the
   // status tab, which is the selected tab and needs no second rendering.
@@ -216,18 +216,18 @@ export function OrderListFilterBar({
       : tags;
 
   // ── The "More" panel's controls (the old panel's, unchanged) ──
-  const firmBody = (
+  const salesSpaceBody = (
     <SearchableSelect
-      aria-label={COPY.fields.firm}
-      value={state.firmId ?? ''}
+      aria-label={COPY.fields.salesSpace}
+      value={state.salesSpaceId ?? ''}
       onChange={(e) => {
-        filtersApi.setFilter('firmId', e.target.value);
+        filtersApi.setFilter('salesSpaceId', e.target.value);
       }}
     >
-      <option value="">{COPY.allFirms}</option>
-      {firms.map((firm) => (
-        <option key={firm.id} value={firm.id}>
-          {firm.name}
+      <option value="">{COPY.allSalesSpaces}</option>
+      {salesSpaces.map((salesSpace) => (
+        <option key={salesSpace.id} value={salesSpace.id}>
+          {salesSpace.name}
         </option>
       ))}
     </SearchableSelect>
@@ -618,8 +618,8 @@ export function OrderListFilterBar({
   // as JSX, so a group key between them would count as visible text.
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
     { group: ORDER_FILTER_DESCRIPTORS.phase.group, title: COPY.groups.phase, body: stageBody },
-    ...(firms.length > 0
-      ? [{ group: ORDER_FILTER_DESCRIPTORS.firmId.group, title: COPY.fields.firm, body: firmBody }]
+    ...(salesSpaces.length > 0
+      ? [{ group: ORDER_FILTER_DESCRIPTORS.salesSpaceId.group, title: COPY.fields.salesSpace, body: salesSpaceBody }]
       : []),
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
     { group: ORDER_FILTER_DESCRIPTORS.fulfillmentState.group, title: COPY.groups.shipment, body: shipmentBody },

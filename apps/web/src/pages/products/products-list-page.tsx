@@ -73,7 +73,7 @@ import {
   productImagePath,
   VariantThumbnail,
 } from '../../features/products';
-import { useFirmNames } from '../../features/firms';
+import { useSalesSpaceNames } from '../../features/sales-spaces';
 import {
   interpolate,
   useFormat,
@@ -124,7 +124,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const platforms = usePlatforms();
-  const firms = useFirmNames();
+  const salesSpaces = useSalesSpaceNames();
   const copy = useMessages('products').productsListPage;
   const plural = usePlural();
   const format = useFormat();
@@ -135,7 +135,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     taxRateState,
     unlistedOnParam,
     sourceConnectionId,
-    firmId,
+    salesSpaceId,
     hideFullyStale,
     sortField,
     sortDir,
@@ -938,10 +938,10 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
       <ProductsFilterBar
         searchInput={searchInput}
         onSearchChange={handleSearchChange}
-        firms={firms}
-        firmId={firmId}
-        onFirmChange={(id) => {
-          setFilterParam('firmId', id ?? '');
+        salesSpaces={salesSpaces}
+        salesSpaceId={salesSpaceId}
+        onSalesSpaceChange={(id) => {
+          setFilterParam('salesSpaceId', id ?? '');
         }}
         sources={activeConnections}
         sourceConnectionId={sourceConnectionId}

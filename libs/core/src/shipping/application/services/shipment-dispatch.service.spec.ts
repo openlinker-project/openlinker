@@ -8,7 +8,7 @@
  * generateLabel failure, and the exhaustiveness guard.
  */
 
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import {
@@ -364,7 +364,7 @@ describe('ShipmentDispatchService', () => {
       jobQueue,
       identifierMapping,
       cancellation,
-      singleFirmScopeService(),
+      singleSalesSpaceScopeService(),
     );
   });
 

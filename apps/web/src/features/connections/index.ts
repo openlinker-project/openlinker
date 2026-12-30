@@ -65,7 +65,7 @@ export {
   AfterSetup,
   EmbeddedSetupContext,
   clearSetupReturn,
-  firmTarget,
+  salesSpaceTarget,
   fitToRoles,
   readSetupReturn,
   rememberSetupReturn,
@@ -171,16 +171,20 @@ export type { SubiektProductIdentity } from './components/subiekt-setup.schema';
 export { ConnectionEntityLabel } from './components/ConnectionEntityLabel';
 export { ConnectionCell } from './components/ConnectionCell';
 export { ConnectionFold } from './components/ConnectionFold';
-export { FirmTagsContext, useFirmTag, type FirmTag } from './lib/firm-tags';
 export {
-  FIRM_PRESETS,
-  firmColorVars,
+  SalesSpaceTagsContext,
+  useSalesSpaceTag,
+  type SalesSpaceTag,
+} from './lib/sales-space-tags';
+export {
+  SALES_SPACE_PRESETS,
+  salesSpaceColorVars,
   fromHsv,
   inkOn,
   looksAlike,
   readHex,
   toHsv,
-} from './lib/firm-color';
+} from './lib/sales-space-color';
 export { ConnectionChip } from './components/ConnectionChip';
 export type { ConnectionChipChannel, ConnectionChipProps } from './components/ConnectionChip';
 export { readConnectionEnvironment } from './lib/connection-environment';

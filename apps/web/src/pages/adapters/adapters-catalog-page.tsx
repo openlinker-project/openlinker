@@ -22,7 +22,7 @@ import {
   useMediaQuery,
 } from '@openlinker/ui';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
-import { PlatformMark } from '../../features/firms/components/bits';
+import { PlatformMark } from '../../features/sales-spaces/components/bits';
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { usePlatforms } from '../../shared/plugins';

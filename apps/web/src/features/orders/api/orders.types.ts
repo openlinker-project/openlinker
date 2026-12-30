@@ -175,8 +175,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
-  'issuer-of-another-firm',
-  'source-without-firm',
+  'issuer-of-another-sales-space',
+  'source-without-sales-space',
   // #4507: no rule matched and the country's last row holds on purpose.
   'country-set-to-hold',
   // #4674: "we do not issue documents" was chosen for the account.
@@ -207,8 +207,8 @@ export const DestinationRoutingBlockReasonValues = [
   'kept-in-source-shop',
   'account-without-shop',
   'chosen-shop-unavailable',
-  'chosen-shop-other-firm',
-  'source-without-firm',
+  'chosen-shop-other-sales-space',
+  'source-without-sales-space',
 ] as const;
 export type DestinationRoutingBlockReasonValue =
   (typeof DestinationRoutingBlockReasonValues)[number];
@@ -1221,8 +1221,8 @@ export interface OrderAttentionSummary {
 }
 
 export interface OrderFilters {
-  /** Orders of every account of this firm. */
-  firmId?: string;
+  /** Orders of every account of this sales space. */
+  salesSpaceId?: string;
   sourceConnectionId?: string;
   syncStatus?: OrderSyncStatusValue;
   customerId?: string;
@@ -1396,8 +1396,8 @@ export interface OrderPipelineSummary {
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
  */
 export interface OrderHealthSummaryFilters {
-  /** Orders of every account of this firm. */
-  firmId?: string;
+  /** Orders of every account of this sales space. */
+  salesSpaceId?: string;
   sourceConnectionId?: string;
   customerId?: string;
   createdFrom?: string;

@@ -1,9 +1,9 @@
 /**
  * Which connection a flow picks (#4671)
  *
- * What an install does before firms existed, with several shops, carriers and
+ * What an install does before sales spaces existed, with several shops, carriers and
  * invoicing programs connected at once. Written against the code before the
- * change, so an existing user keeps exactly this behaviour with one firm.
+ * change, so an existing user keeps exactly this behaviour with one sales space.
  *
  * @module apps/api/test/integration
  */

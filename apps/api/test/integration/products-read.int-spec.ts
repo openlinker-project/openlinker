@@ -315,7 +315,7 @@ describe('Products Read API Integration — currency persistence', () => {
     const getRepo = (): ProductRepositoryPort =>
       harness.getApp().get<ProductRepositoryPort>(PRODUCT_REPOSITORY_TOKEN);
 
-    it('should show the products of the shops a firm owns or uses, and of no other', async () => {
+    it('should show the products of the shops a sales space owns or uses, and of no other', async () => {
       const dataSource = harness.getDataSource();
       const repo = harness.getApp().get<ProductRepositoryPort>(PRODUCT_REPOSITORY_TOKEN);
       const [own, shared, foreign] = await Promise.all([
@@ -323,15 +323,15 @@ describe('Products Read API Integration — currency persistence', () => {
         seedProduct(dataSource),
         seedProduct(dataSource),
       ]);
-      const firms: { id: string }[] = await dataSource.query(
-        `INSERT INTO "firms" ("name", "nameKey") VALUES ('A', 'a'), ('B', 'b') RETURNING "id"`
+      const salesSpaces: { id: string }[] = await dataSource.query(
+        `INSERT INTO "sales_spaces" ("name", "nameKey") VALUES ('A', 'a'), ('B', 'b') RETURNING "id"`
       );
-      const [a, b] = firms.map((firm) => firm.id);
-      const shopOf = async (firmId: string, productId: string): Promise<string> => {
+      const [a, b] = salesSpaces.map((salesSpace) => salesSpace.id);
+      const shopOf = async (salesSpaceId: string, productId: string): Promise<string> => {
         const [{ id }]: { id: string }[] = await dataSource.query(
-          `INSERT INTO "connections" ("platformType", "name", "status", "config", "credentialsRef", "firmId")
+          `INSERT INTO "connections" ("platformType", "name", "status", "config", "credentialsRef", "salesSpaceId")
            VALUES ('prestashop', $1, 'active', '{}', '', $2) RETURNING "id"`,
-          [productId, firmId]
+          [productId, salesSpaceId]
         );
         await dataSource.query(
           `INSERT INTO "identifier_mappings" ("entityType", "internalId", "externalId", "platformType", "connectionId")
@@ -344,15 +344,15 @@ describe('Products Read API Integration — currency persistence', () => {
       const sharedShop = await shopOf(b, shared.id);
       await shopOf(b, foreign.id);
       await dataSource.query(
-        `INSERT INTO "connection_firm_shares" ("connectionId", "firmId") VALUES ($1, $2)`,
+        `INSERT INTO "connection_sales_space_shares" ("connectionId", "salesSpaceId") VALUES ($1, $2)`,
         [sharedShop, a]
       );
 
       const page = { limit: 10, offset: 0 };
-      const rows = await repo.findManyRows({ firmId: a }, page);
+      const rows = await repo.findManyRows({ salesSpaceId: a }, page);
       expect(rows.map((p) => p.id).sort()).toEqual([own.id, shared.id].sort());
-      expect(await repo.countMany({ firmId: a })).toBe(2);
-      expect(await repo.countMany({ firmId: b })).toBe(2);
+      expect(await repo.countMany({ salesSpaceId: a })).toBe(2);
+      expect(await repo.countMany({ salesSpaceId: b })).toBe(2);
     });
 
     it('should scope rows and countMany to the one product when combined with search and pagination', async () => {

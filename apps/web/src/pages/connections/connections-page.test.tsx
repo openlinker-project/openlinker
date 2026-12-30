@@ -10,19 +10,19 @@ import {
   renderWithProviders,
   sampleConnection,
 } from '../../test/test-utils';
-import type { FirmsOverview } from '../../features/firms/api/firms.types';
-import type { FirmsApi } from '../../features/firms/api/firms.api';
-import { connection, firm, smallShop, wayTo } from '../../features/firms/testing/overview';
+import type { SalesSpacesOverview } from '../../features/sales-spaces/api/sales-spaces.types';
+import type { SalesSpacesApi } from '../../features/sales-spaces/api/sales-spaces.api';
+import { connection, salesSpace, smallShop, wayTo } from '../../features/sales-spaces/testing/overview';
 import { ConnectionsPage } from './connections-page';
 
 function open(
-  overview: FirmsOverview,
+  overview: SalesSpacesOverview,
   {
     route = '/connections',
-    firms = {},
+    salesSpaces = {},
     admin = true,
     packing,
-  }: { route?: string; firms?: Partial<FirmsApi>; admin?: boolean; packing?: string } = {}
+  }: { route?: string; salesSpaces?: Partial<SalesSpacesApi>; admin?: boolean; packing?: string } = {}
 ): { getOverview: ReturnType<typeof vi.fn> } {
   const getOverview = vi.fn().mockResolvedValue(overview);
   const Address = (): ReactElement => <output data-testid="address">{useLocation().search}</output>;
@@ -34,7 +34,7 @@ function open(
     {
       route,
       apiClient: createMockApiClient({
-        firms: { getOverview, ...firms } as never,
+        salesSpaces: { getOverview, ...salesSpaces } as never,
         ...(packing && {
           fulfillmentAuthority: {
             getStatus: vi.fn().mockResolvedValue({
@@ -60,10 +60,10 @@ const card = (name: string): HTMLElement =>
 describe('ConnectionsPage', () => {
   afterEach(cleanup);
 
-  it('should open an updated install straight on its firm, with every account and one read', async () => {
+  it('should open an updated install straight on its sales space, with every account and one read', async () => {
     const { getOverview } = open(smallShop(null));
     expect(
-      await screen.findByRole('button', { name: /My company/, expanded: false })
+      await screen.findByRole('button', { name: /My space/, expanded: false })
     ).toBeInTheDocument();
     const map = screen.getByRole('region', { name: 'Connections map' });
     for (const name of ['shop.pl', 'market', 'parcels', 'papers']) {
@@ -88,7 +88,7 @@ describe('ConnectionsPage', () => {
       .fn()
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValue(smallShop());
-    open(smallShop(), { firms: { getOverview } });
+    open(smallShop(), { salesSpaces: { getOverview } });
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Everything works')).toBeInTheDocument();
   });
@@ -112,7 +112,7 @@ describe('ConnectionsPage', () => {
     renderWithProviders(<ConnectionsPage />, {
       route: '/connections?status=archived',
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
         connections: { list } as never,
       }),
       sessionAdapter: createAuthenticatedSessionAdapter(),
@@ -146,13 +146,13 @@ describe('ConnectionsPage', () => {
 
   it('should leave the open company alone on the page, with an arrow back to all', async () => {
     const overview = smallShop();
-    overview.firms.push(firm('f2', 'Second'));
-    open(overview, { route: '/connections?firm=f1' });
-    const back = await screen.findByRole('link', { name: /All companies/ });
+    overview.salesSpaces.push(salesSpace('f2', 'Second'));
+    open(overview, { route: '/connections?space=f1' });
+    const back = await screen.findByRole('link', { name: /All spaces/ });
     expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
     await userEvent.click(back);
     expect(await screen.findByRole('button', { name: /Second/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /All companies/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /All spaces/ })).not.toBeInTheDocument();
   });
 
   it('should show a viewer every answer and no way to change one', async () => {
@@ -163,19 +163,19 @@ describe('ConnectionsPage', () => {
     }
   });
 
-  it('should put a fault of another firm on top and offer its repair', async () => {
+  it('should put a fault of another sales space on top and offer its repair', async () => {
     const overview = smallShop();
-    overview.firms.push(firm('f2', 'Second'));
+    overview.salesSpaces.push(salesSpace('f2', 'Second'));
     overview.connections.push(
       connection('other', 'allegro', ['OrderSource'], {
-        firmId: 'f2',
+        salesSpaceId: 'f2',
         status: 'needs_reauth',
         statusChangedAt: '2026-01-02T08:00:00.000Z',
         way: wayTo('x', 'y', 'z'),
-        trouble: { kind: 'login', effects: ['orders-not-fetched'], firmIds: ['f2'] },
+        trouble: { kind: 'login', effects: ['orders-not-fetched'], salesSpaceIds: ['f2'] },
       })
     );
-    open(overview, { route: '/connections?firm=f1' });
+    open(overview, { route: '/connections?space=f1' });
     const faults = await screen.findByRole('region', { name: 'To fix' });
     expect(
       within(faults).getByText('Second, other: Allegro asks you to log in again')
@@ -183,33 +183,33 @@ describe('ConnectionsPage', () => {
     expect(within(faults).getByRole('button', { name: 'Log in to Allegro' })).toBeEnabled();
   });
 
-  it('should ask whose an account without a firm is, and save the answer', async () => {
+  it('should ask whose an account without a sales space is, and save the answer', async () => {
     const assignConnection = vi.fn().mockResolvedValue(undefined);
     const overview = smallShop();
     overview.connections.push(
       connection('stray', 'allegro', ['OrderSource'], {
-        firmId: null,
+        salesSpaceId: null,
         way: wayTo('x', 'y', 'z'),
-        trouble: { kind: 'no-firm', effects: [], firmIds: [] },
+        trouble: { kind: 'no-sales-space', effects: [], salesSpaceIds: [] },
       })
     );
-    open(overview, { firms: { assignConnection } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose company' }));
+    open(overview, { salesSpaces: { assignConnection } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose space' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Choose a company.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose a space.')).toBeInTheDocument();
     expect(assignConnection).not.toHaveBeenCalled();
     await userEvent.selectOptions(screen.getByLabelText('Whose account is this?'), 'f1');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(assignConnection).toHaveBeenCalledWith('stray', 'f1'));
   });
 
-  it('should find a firm by the name of its account when there are many firms', async () => {
+  it('should find a sales space by the name of its account when there are many sales spaces', async () => {
     const overview = smallShop();
-    overview.firms.push(firm('f2', 'Second'), firm('f3', 'Third'), firm('f4', 'Fourth'));
-    overview.connections.push(connection('Żółw', 'erli', ['OrderSource'], { firmId: 'f3' }));
+    overview.salesSpaces.push(salesSpace('f2', 'Second'), salesSpace('f3', 'Third'), salesSpace('f4', 'Fourth'));
+    overview.connections.push(connection('Żółw', 'erli', ['OrderSource'], { salesSpaceId: 'f3' }));
     open(overview);
     await userEvent.type(
-      await screen.findByRole('searchbox', { name: 'Search company or account' }),
+      await screen.findByRole('searchbox', { name: 'Search space or account' }),
       'zolw'
     );
     expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
@@ -219,19 +219,19 @@ describe('ConnectionsPage', () => {
 
   it('should keep the search of the address after a reload', async () => {
     const overview = smallShop();
-    overview.firms.push(firm('f2', 'Second'), firm('f3', 'Third'), firm('f4', 'Fourth'));
+    overview.salesSpaces.push(salesSpace('f2', 'Second'), salesSpace('f3', 'Third'), salesSpace('f4', 'Fourth'));
     open(overview, { route: '/connections?q=third' });
     expect(await screen.findByRole('searchbox')).toHaveValue('third');
     expect(screen.getByRole('button', { name: /Third/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Second/ })).not.toBeInTheDocument();
   });
 
-  it('should give the unnamed firm a name in place', async () => {
-    const update = vi.fn().mockResolvedValue(firm('f1', 'Shop Ltd'));
-    open(smallShop(null), { firms: { update } });
-    await userEvent.click(await screen.findByRole('button', { name: /My company/ }));
+  it('should give the unnamed sales space a name in place', async () => {
+    const update = vi.fn().mockResolvedValue(salesSpace('f1', 'Shop Ltd'));
+    open(smallShop(null), { salesSpaces: { update } });
+    await userEvent.click(await screen.findByRole('button', { name: /My space/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Rename' }));
-    const field = screen.getByRole('textbox', { name: 'Company name' });
+    const field = screen.getByRole('textbox', { name: 'Space name' });
     await userEvent.clear(field);
     await userEvent.type(field, 'Shop Ltd{Enter}');
     await waitFor(() => expect(update).toHaveBeenCalledWith('f1', { name: 'Shop Ltd' }));
@@ -239,9 +239,9 @@ describe('ConnectionsPage', () => {
 
   it('should save a ready-made colour or a typed one, and warn about a twin', async () => {
     const overview = smallShop();
-    overview.firms.push({ ...firm('f2', 'Second'), color: '#3f8f5b' });
-    const update = vi.fn().mockResolvedValue(overview.firms[0]);
-    open(overview, { firms: { update } });
+    overview.salesSpaces.push({ ...salesSpace('f2', 'Second'), color: '#3f8f5b' });
+    const update = vi.fn().mockResolvedValue(overview.salesSpaces[0]);
+    open(overview, { salesSpaces: { update } });
     await userEvent.click(await screen.findByRole('button', { name: /^My shop/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^My shop/, expanded: false }));
     await userEvent.click(await screen.findByRole('button', { name: 'Colour' }));
@@ -285,7 +285,7 @@ describe('the map', () => {
       connection('broken', 'allegro', ['OrderSource'], {
         status: 'needs_reauth',
         way: wayTo('shop.pl', 'parcels', 'papers'),
-        trouble: { kind: 'login', effects: ['orders-not-fetched'], firmIds: ['f1'] },
+        trouble: { kind: 'login', effects: ['orders-not-fetched'], salesSpaceIds: ['f1'] },
       })
     );
     open(overview);
@@ -305,7 +305,7 @@ describe('choosing who serves an account', () => {
     const chooseServices = vi.fn().mockResolvedValue(undefined);
     const { getOverview } = open(smallShop(), {
       route: '/connections?view=list',
-      firms: { chooseServices },
+      salesSpaces: { chooseServices },
     });
     await userEvent.click(
       await screen.findByRole('button', { name: 'Where products come from: shop.pl. Change' })
@@ -321,7 +321,7 @@ describe('choosing who serves an account', () => {
     const way = overview.connections.find((c) => c.id === 'market')?.way;
     if (way) way.orders = { onlyToShop: false, otherShopIds: ['second.pl'] };
     const chooseServices = vi.fn().mockResolvedValue(undefined);
-    open(overview, { route: '/connections?view=list', firms: { chooseServices } });
+    open(overview, { route: '/connections?view=list', salesSpaces: { chooseServices } });
     expect(await screen.findByText('orders also go to: second.pl')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Where products come from: shop.pl/ }));
     const oneShop = screen.getByRole('checkbox', { name: /^Orders only to this shop/ });
@@ -332,7 +332,7 @@ describe('choosing who serves an account', () => {
 
   it('should keep the old value and say why when the choice is refused', async () => {
     const chooseServices = vi.fn().mockRejectedValue(new ApiError('Turned off', 409, undefined));
-    open(smallShop(), { route: '/connections?view=list', firms: { chooseServices } });
+    open(smallShop(), { route: '/connections?view=list', salesSpaces: { chooseServices } });
     await userEvent.click(await screen.findByRole('button', { name: /Who issues the documents/ }));
     await userEvent.click(screen.getByRole('radio', { name: 'We do not issue' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
@@ -343,7 +343,7 @@ describe('choosing who serves an account', () => {
     renderWithProviders(<ConnectionsPage />, {
       route: '/connections',
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
       }),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
@@ -367,7 +367,7 @@ describe('choosing who serves an account', () => {
     renderWithProviders(<ConnectionsPage />, {
       route: '/connections',
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
         connections: { disable } as never,
       }),
       sessionAdapter: createAuthenticatedSessionAdapter(),
@@ -387,7 +387,7 @@ describe('choosing who serves an account', () => {
       ...overview.connections[2],
       status: 'needs_reauth',
       statusChangedAt: '2026-01-02T08:00:00.000Z',
-      trouble: { kind: 'key', effects: ['labels-not-printed'], firmIds: ['f1'] },
+      trouble: { kind: 'key', effects: ['labels-not-printed'], salesSpaceIds: ['f1'] },
     };
     const updateCredentials = vi.fn().mockResolvedValue(undefined);
     const test = vi
@@ -397,7 +397,7 @@ describe('choosing who serves an account', () => {
     renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(overview) } as never,
         connections: {
           updateCredentials,
           test,
@@ -431,7 +431,7 @@ describe('choosing who serves an account', () => {
       route: '/connections?add=all',
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
         adapters: {
           list: vi.fn().mockResolvedValue([
             {
@@ -476,7 +476,7 @@ describe('choosing who serves an account', () => {
     renderWithProviders(<ConnectionsPage />, {
       sessionAdapter: createAuthenticatedSessionAdapter(),
       apiClient: createMockApiClient({
-        firms: { getOverview: vi.fn(() => Promise.resolve(structuredClone(overview))) } as never,
+        salesSpaces: { getOverview: vi.fn(() => Promise.resolve(structuredClone(overview))) } as never,
         connections: {
           getById: vi.fn().mockResolvedValue(parcels),
           list: vi.fn(() => Promise.resolve(archived)),

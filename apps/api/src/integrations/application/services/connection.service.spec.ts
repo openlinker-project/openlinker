@@ -54,7 +54,7 @@ import {
   ConnectionCredentialsRewriteException,
 } from '@openlinker/core/integrations';
 import type { ConnectionCredentialsRewriterPort } from '@openlinker/core/integrations';
-import { FIRMS_SERVICE_TOKEN } from '@openlinker/core/firms';
+import { SALES_SPACES_SERVICE_TOKEN } from '@openlinker/core/sales-spaces';
 import { SERVICE_CHOICES_SERVICE_TOKEN } from '../interfaces/service-choices.service.interface';
 import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
 import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_JOBS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
@@ -294,10 +294,10 @@ describe('ConnectionService', () => {
           useValue: { choose: jest.fn(), settleOnlyCandidates: jest.fn() },
         },
         {
-          provide: FIRMS_SERVICE_TOKEN,
+          provide: SALES_SPACES_SERVICE_TOKEN,
           useValue: {
-            resolveFirmForNewConnection: jest.fn().mockResolvedValue('firm-1'),
-            list: jest.fn().mockResolvedValue([{ id: 'firm-1' }]),
+            resolveSalesSpaceForNewConnection: jest.fn().mockResolvedValue('sales-space-1'),
+            list: jest.fn().mockResolvedValue([{ id: 'sales-space-1' }]),
           },
         },
       ],

@@ -60,8 +60,8 @@ export const DESTINATION_ROUTING_REASON_TONE = {
   'kept-in-source-shop': 'decision',
   'account-without-shop': 'decision',
   'chosen-shop-unavailable': 'attention',
-  'chosen-shop-other-firm': 'attention',
-  'source-without-firm': 'attention',
+  'chosen-shop-other-sales-space': 'attention',
+  'source-without-sales-space': 'attention',
 } as const satisfies Record<DestinationRoutingBlockReasonValue, DestinationRoutingTone>;
 
 /**

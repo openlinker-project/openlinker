@@ -400,8 +400,8 @@
     "listFilters": {
       "allConnections": "All connections",
       "allFiltersTitle": "All filters",
-      "allFirms": "All companies",
       "allProducts": "All products",
+      "allSalesSpaces": "All spaces",
       "anyListing": "Any listing state",
       "anyStock": "Any stock",
       "anyTax": "Any",
@@ -412,8 +412,8 @@
       "filtersTitle": "All filters (F)",
       "groups": {
         "deleted": "Deleted at source",
-        "firm": "Company",
         "listings": "Listings",
+        "salesSpace": "Space",
         "source": "Source",
         "stock": "Stock",
         "taxRate": "Tax rate"
@@ -423,8 +423,8 @@
       "pills": {
         "anyMarketplace": "any marketplace",
         "deleted": "Deleted at source",
-        "firm": "Company",
         "hidden": "Hidden",
+        "salesSpace": "Space",
         "search": "Search",
         "source": "Source",
         "taxRate": "Tax rate",
@@ -455,7 +455,7 @@
         "missing": "Missing",
         "notChecked": "Never checked"
       },
-      "unknownFirm": "Unknown company",
+      "unknownSalesSpace": "Unknown space",
       "unlistedAnyMarketplace": "Unlisted on any marketplace"
     },
     "loading": "Loading products…",

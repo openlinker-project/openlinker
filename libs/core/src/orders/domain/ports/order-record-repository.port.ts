@@ -344,7 +344,7 @@ export interface OrderRecordRepositoryPort {
 
   /**
    * One keyset page of the orders of a connection that wait for its shop or its
-   * firm (ADR-093), or had no document because it belonged to no firm. Orders
+   * sales space (ADR-093), or had no document because it belonged to no sales space. Orders
    * cancelled meanwhile are left out. Same paging as {@link findHeldByReasonCode}.
    */
   findAwaitingShop(

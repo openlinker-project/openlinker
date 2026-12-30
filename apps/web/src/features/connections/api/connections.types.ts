@@ -109,8 +109,8 @@ export interface ConnectionRateLimit {
 }
 
 export interface Connection {
-  /** The firm it belongs to; `null` for a contract shared by firms and for the OMS. */
-  firmId?: string | null;
+  /** The sales space it belongs to; `null` for a contract shared by sales spaces and for the OMS. */
+  salesSpaceId?: string | null;
   id: string;
   /**
    * Update responses only (#4460): queued scheduled jobs discarded because the
@@ -206,9 +206,9 @@ export interface CreateConnectionInput {
    * what the backend does with no value.
    */
   orderSyncStart?: OrderSyncStart;
-  /** The firm it belongs to. Absent: the only firm there is. */
-  firmId?: string;
-  /** Item of that firm's setup plan that this connection completes. */
+  /** The sales space it belongs to. Absent: the only sales space there is. */
+  salesSpaceId?: string;
+  /** Item of that sales space's setup plan that this connection completes. */
   setupItemId?: string;
 }
 

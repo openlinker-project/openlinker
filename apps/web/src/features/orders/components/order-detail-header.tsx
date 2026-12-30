@@ -18,7 +18,7 @@ import {
   ConnectionEntityLabel,
   readCatalogueMode,
   useConnectionsQuery,
-  useFirmTag,
+  useSalesSpaceTag,
   usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -100,7 +100,7 @@ export function OrderDetailHeader({
   const format = useFormat();
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
-  const firm = useFirmTag(order.sourceConnectionId);
+  const salesSpace = useSalesSpaceTag(order.sourceConnectionId);
   const handledCopy = useMessages('orders').handledInOpenLinker;
   // #4531 - a no-catalogue source has no stock to read; say where the stock comes from.
   const handledHere = healthLevel === 'unknown' && isHandledInOpenLinker(order);
@@ -168,7 +168,7 @@ export function OrderDetailHeader({
           }, { number: formatOrderNumber(rawNumber) })}
         </h1>
         <span className="order-header__channel">
-          {firm ? (
+          {salesSpace ? (
             <OrderConnectionChip connectionId={order.sourceConnectionId} />
           ) : channelName ? (
             <>

@@ -948,18 +948,18 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 - **Errors**: a refused reply answers 422 `BUYER_MESSAGE_REFUSED` with a coded `params.reason` (the frontend's copy), and the channel's own words in `providerMessage` only for `channel-refused`; missing access 409 `BUYER_MESSAGES_ACCESS_MISSING`; unknown order 404 `BUYER_MESSAGE_ORDER_NOT_FOUND`; unreachable channel 409 `BUYER_MESSAGE_ORDER_UNREACHABLE`; an action the channel does not offer 409 `CAPABILITY_NOT_SUPPORTED`; a reply file outside the PDF/image allowlist 400 `BUYER_MESSAGE_FILE_TYPE_NOT_ALLOWED`. Only a gone, disabled or non-`OrderSource` connection counts as "no reader"; any other adapter failure propagates and fails the poll.
 - **Limits, stated**: an Allegro claim is decided in Allegro (D26); checkout notes stay on the order page, not in the inbox (D27); PrestaShop replies need the OpenLinker module 1.12.0 (`controller=buyermessage`), which writes as a shop employee and sends the shop's `reply_msg` email; Amazon types that need a file are sent in Seller Central.
 
-### 34. Firms
+### 34. Sales spaces
 
-*See [ADR-093](./architecture/adrs/093-firms-own-connections.md) for the decision rationale.*
+*See [ADR-093](./architecture/adrs/093-sales-spaces-own-connections.md) for the decision rationale.*
 
-- **Responsibility**: who owns a connection ("firma" / "company" on screen), which connections may work together, and to which shop an order goes.
-- **Key Entities**: Firm, connection share (a carrier contract used by several firms)
-- **Location**: `libs/core/src/firms/`
-- A connection belongs to at most one firm. Orders, products, labels and documents never pass between firms, except through a shared carrier. With one firm there is nothing to separate.
-- Two or more firms and a connection with no firm: nothing is guessed. Its orders get no destination and no document until somebody assigns it.
-- **One order, one shop, only where asked for**: `config.orderDestination: 'one-shop'` sends the orders of an account only to the shop it names (`config.masterCatalogConnectionId`), and keeps a shop's own orders in it. Without that mark every shop of the firm gets them, as before. New sales accounts are created with it; an account that was there before gets it only when an operator ticks "Orders only to this shop", so an update takes no orders away from anybody. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
-- The OMS connection (`platformType: 'openlinker'`) is install-wide and belongs to no firm.
-- Known limits: no user access per firm, no analytics per firm, and `email_fallback` still joins one buyer across firms.
+- **Responsibility**: who owns a connection ("przestrzeń sprzedaży" / "sales space" on screen), which connections may work together, and to which shop an order goes.
+- **Key Entities**: Sales space, connection share (a carrier contract used by several sales spaces)
+- **Location**: `libs/core/src/sales-spaces/`
+- A connection belongs to at most one sales space. Orders, products, labels and documents never pass between sales spaces, except through a shared carrier. With one sales space there is nothing to separate.
+- Two or more sales spaces and a connection with no sales space: nothing is guessed. Its orders get no destination and no document until somebody assigns it.
+- **One order, one shop, only where asked for**: `config.orderDestination: 'one-shop'` sends the orders of an account only to the shop it names (`config.masterCatalogConnectionId`), and keeps a shop's own orders in it. Without that mark every shop of the sales space gets them, as before. New sales accounts are created with it; an account that was there before gets it only when an operator ticks "Orders only to this shop", so an update takes no orders away from anybody. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
+- The OMS connection (`platformType: 'openlinker'`) is install-wide and belongs to no sales space.
+- Known limits: no user access per sales space, no analytics per sales space, and `email_fallback` still joins one buyer across sales spaces.
 
 ---
 
@@ -2039,12 +2039,12 @@ graph LR
   returns --> automation
   returns --> inventory
   fulfillment --> fulfillment-authority
-  firms --> identifier-mapping
-  orders --> firms
-  invoicing --> firms
-  mappings --> firms
-  returns --> firms
-  shipping --> firms
+  sales spaces --> identifier-mapping
+  orders --> sales spaces
+  invoicing --> sales spaces
+  mappings --> sales spaces
+  returns --> sales spaces
+  shipping --> sales spaces
 ```
 
 `identifier-mapping`, `integrations`, and `events` form the most-depended-upon "infrastructure spine" (each used by 5+ siblings). The `sync --> events` edge was removed in #2163: `SyncJobBulkRetryService` was the context's only consumer of `EVENT_PUBLISHER_TOKEN`, and deleting the write-only `events.sync.jobs` publish left `SyncModule` importing `EventsModule` to satisfy an injection that no longer existed. `users`, `webhooks`, and `mappings` have minimal outbound coupling. `operational-settings` (#2651) has none either, and no inbound core edge at all - both host apps consume it directly (the api for the admin surface, the worker for its sweep handlers and scheduler). `currency` has **none**: it is a leaf with a single inbound edge from `orders` (ADR-040 § Decision 7), which is why `ICurrencyRateService` takes an already-resolved rate date and source rather than reading `placedAt` back out of an order.

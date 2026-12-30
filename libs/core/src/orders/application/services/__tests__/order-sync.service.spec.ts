@@ -6,8 +6,8 @@
  *
  * @module libs/core/src/orders/application/services/__tests__
  */
-import { FirmScope } from '@openlinker/core/firms';
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { SalesSpaceScope } from '@openlinker/core/sales-spaces';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import type {
   IInventorySaleDecrementService,
   IMasterAbsorbedReservationService,
@@ -262,7 +262,7 @@ describe('OrderSyncService', () => {
       masterAbsorbedReservations,
       retryClassifierRegistry,
       saleDecrements as unknown as IInventorySaleDecrementService,
-      singleFirmScopeService()
+      singleSalesSpaceScopeService()
     );
   });
 
@@ -1779,12 +1779,12 @@ describe('OrderSyncService', () => {
     interface Shop {
       id: string;
       status?: string;
-      firmId?: string;
+      salesSpaceId?: string;
       takesOrders?: boolean;
     }
     interface Case {
       name: string;
-      source?: { config?: Record<string, unknown>; isShop?: boolean; firmId?: string | null };
+      source?: { config?: Record<string, unknown>; isShop?: boolean; salesSpaceId?: string | null };
       shops: Shop[];
       /** Shops the order is already in. */
       holders?: string[];
@@ -1830,11 +1830,11 @@ describe('OrderSyncService', () => {
         reason: 'chosen-shop-unavailable',
       },
       {
-        name: 'nowhere when the named shop belongs to another firm',
+        name: 'nowhere when the named shop belongs to another sales space',
         source: named('b'),
-        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        shops: [{ id: 'a' }, { id: 'b', salesSpaceId: 'sales-space-2' }],
         goesTo: [],
-        reason: 'chosen-shop-other-firm',
+        reason: 'chosen-shop-other-sales-space',
       },
       {
         name: 'every shop when the named one takes no orders',
@@ -1866,10 +1866,10 @@ describe('OrderSyncService', () => {
       },
       {
         name: 'nowhere when nobody knows whose the account is',
-        source: { firmId: null },
-        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        source: { salesSpaceId: null },
+        shops: [{ id: 'a' }, { id: 'b', salesSpaceId: 'sales-space-2' }],
         goesTo: [],
-        reason: 'source-without-firm',
+        reason: 'source-without-sales-space',
       },
       {
         name: 'the shop it is already in, whatever is named now',
@@ -1920,9 +1920,9 @@ describe('OrderSyncService', () => {
         reason: 'no-destination-configured',
       },
       {
-        name: 'nowhere when the shop it is in moved to another firm',
+        name: 'nowhere when the shop it is in moved to another sales space',
         source: named('a'),
-        shops: [{ id: 'a' }, { id: 'b', firmId: 'firm-2' }],
+        shops: [{ id: 'a' }, { id: 'b', salesSpaceId: 'sales-space-2' }],
         holders: ['b'],
         goesTo: [],
         reason: 'kept-in-source-shop',
@@ -1933,7 +1933,7 @@ describe('OrderSyncService', () => {
       const { source = {}, shops, holders = [], sentOnce = false } = row;
       const connection = (
         id: string,
-        rest: { status?: string; firmId?: string | null; config?: Record<string, unknown> },
+        rest: { status?: string; salesSpaceId?: string | null; config?: Record<string, unknown> },
         enabledCapabilities: string[]
       ): Connection =>
         ({
@@ -1941,7 +1941,7 @@ describe('OrderSyncService', () => {
           name: id,
           platformType: 'test',
           status: rest.status ?? 'active',
-          firmId: rest.firmId === undefined ? 'firm-1' : rest.firmId,
+          salesSpaceId: rest.salesSpaceId === undefined ? 'sales-space-1' : rest.salesSpaceId,
           config: rest.config ?? {},
           enabledCapabilities,
         }) as unknown as Connection;
@@ -1953,9 +1953,9 @@ describe('OrderSyncService', () => {
       const connections = shops.map((shop) =>
         connection(shop.id, shop, shop.takesOrders === false ? [] : ['OrderProcessorManager'])
       );
-      const severalFirms = connections.some(({ firmId }) => firmId === 'firm-2');
-      const scopeOf = (id: string): FirmScope =>
-        new FirmScope([account, ...connections].find((c) => c.id === id) ?? null, severalFirms, new Set());
+      const severalSalesSpaces = connections.some(({ salesSpaceId }) => salesSpaceId === 'sales-space-2');
+      const scopeOf = (id: string): SalesSpaceScope =>
+        new SalesSpaceScope([account, ...connections].find((c) => c.id === id) ?? null, severalSalesSpaces, new Set());
 
       catalogueConnectionIds = shops.map(({ id }) => id);
       integrationsService.listCapabilityAdapters.mockImplementation(((filters: {

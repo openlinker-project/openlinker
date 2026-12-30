@@ -308,13 +308,13 @@
   }
 }
 
-/* A firm's connection (#4667): the dot has the firm's colour, and the firm's
+/* A sales-space's connection (#4667): the dot has the sales-space's colour, and the sales-space's
    name is a tab that slides up from behind the chip. */
-.connection-chip.connection-chip--firm { --chip-hue: var(--firm-hue-light); }
-[data-theme='dark'] .connection-chip.connection-chip--firm { --chip-hue: var(--firm-hue-dark); }
-.connection-chip--firm .connection-chip__dot { width: 8px; height: 8px; }
-.connection-chip--firm .connection-chip__face { z-index: 1; }
-.connection-chip--firm:is(:hover, :focus-visible, .is-open) { z-index: 3; }
+.connection-chip.connection-chip--sales-space { --chip-hue: var(--sales-space-hue-light); }
+[data-theme='dark'] .connection-chip.connection-chip--sales-space { --chip-hue: var(--sales-space-hue-dark); }
+.connection-chip--sales-space .connection-chip__dot { width: 8px; height: 8px; }
+.connection-chip--sales-space .connection-chip__face { z-index: 1; }
+.connection-chip--sales-space:is(:hover, :focus-visible, .is-open) { z-index: 3; }
 .connection-chip--expanded:has(> .connection-chip__tab) { margin-top: 18px; }
 .connection-chip__tab { position: absolute; z-index: 0; left: 11px; bottom: calc(100% - 9px); overflow: hidden; max-width: 11rem; pointer-events: none; }
 .connection-chip__tab > span { display: block; height: 27px; padding: 0 8px; border: 1px solid var(--chip-edge); border-bottom: 0; border-radius: var(--radius-control) var(--radius-control) 0 0; background: linear-gradient(var(--chip-tint-strong), var(--chip-tint-strong)), var(--bg-surface); color: var(--text-primary); font-size: 0.6875rem; font-weight: 600; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateY(101%); transition: transform var(--duration-slow) var(--ease-out); }
@@ -323,11 +323,11 @@
 /* Touch: closed until the first tap, which does what hover does. The
    floating slide-out is placed by the component and already opens on a tap. */
 @media (hover: none) {
-  .connection-chip--firm.connection-chip--link:not(.connection-chip--float) .connection-chip__reveal { position: absolute; left: calc(100% - var(--chip-overlap)); margin-left: 0; border-color: var(--chip-edge); background: var(--chip-tint); clip-path: inset(-12px 100% -12px 0); transition: clip-path var(--duration-slow) var(--ease-out); }
-  .connection-chip--firm.connection-chip--link:not(.is-open) .connection-chip__tab > span { transform: translateY(101%); }
-  .connection-chip--firm.is-open .connection-chip__face { border-color: var(--chip-edge); background: var(--chip-tint); }
-  .connection-chip--firm.is-open:not(.connection-chip--float) .connection-chip__reveal { clip-path: inset(-12px -12px -12px 0); }
-  .connection-chip--firm.connection-chip--link.is-below:not(.connection-chip--float) .connection-chip__reveal { top: calc(100% - 9px); left: 11px; height: 28px; padding: 9px 8px 0; border-radius: 0 0 var(--radius-control) var(--radius-control); clip-path: inset(0 -12px -12px -12px); }
-  .connection-chip--firm.is-open .connection-chip__tab > span { transform: none; }
+  .connection-chip--sales-space.connection-chip--link:not(.connection-chip--float) .connection-chip__reveal { position: absolute; left: calc(100% - var(--chip-overlap)); margin-left: 0; border-color: var(--chip-edge); background: var(--chip-tint); clip-path: inset(-12px 100% -12px 0); transition: clip-path var(--duration-slow) var(--ease-out); }
+  .connection-chip--sales-space.connection-chip--link:not(.is-open) .connection-chip__tab > span { transform: translateY(101%); }
+  .connection-chip--sales-space.is-open .connection-chip__face { border-color: var(--chip-edge); background: var(--chip-tint); }
+  .connection-chip--sales-space.is-open:not(.connection-chip--float) .connection-chip__reveal { clip-path: inset(-12px -12px -12px 0); }
+  .connection-chip--sales-space.connection-chip--link.is-below:not(.connection-chip--float) .connection-chip__reveal { top: calc(100% - 9px); left: 11px; height: 28px; padding: 9px 8px 0; border-radius: 0 0 var(--radius-control) var(--radius-control); clip-path: inset(0 -12px -12px -12px); }
+  .connection-chip--sales-space.is-open .connection-chip__tab > span { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .connection-chip__tab > span { transition: none; } }

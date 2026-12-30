@@ -74,7 +74,7 @@ export type OrderFilterGroup =
   | 'search'
   | 'health'
   | 'phase'
-  | 'firm'
+  | 'sales-space'
   | 'source'
   | 'shipment'
   | 'exceptions'
@@ -86,8 +86,8 @@ const UNCOUNTED_GROUPS: ReadonlySet<OrderFilterGroup> = new Set(['search', 'heal
 /** The parsed, URL-level filter state — calendar dates stay `YYYY-MM-DD`. */
 export interface OrderListFilterState {
   health?: OrderHealthValue;
-  /** `?firmId=` - orders of every account of one firm (#4667). */
-  firmId?: string;
+  /** `?salesSpaceId=` - orders of every account of one sales space (#4667). */
+  salesSpaceId?: string;
   sourceConnectionId?: string;
   createdFrom?: string;
   createdTo?: string;
@@ -139,7 +139,7 @@ export interface OrderListFilterState {
 
 /** What a chip needs from outside this module to name a value. */
 export interface OrderFilterChipContext {
-  firmName: (firmId: string) => string | undefined;
+  salesSpaceName: (salesSpaceId: string) => string | undefined;
   connectionName: (connectionId: string) => string | undefined;
   tagById: (tagId: string) => OrderTag | undefined;
   /** `YYYY-MM-DD` → a short human date in the active locale. */
@@ -201,17 +201,17 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     chip: (s, ctx) =>
       single('phase', ctx.copy.listFilters.chips.phase, s.phase ? ctx.copy.lifecyclePhase.labels[s.phase] : null),
   },
-  firmId: {
-    param: 'firmId',
-    group: 'firm',
-    analyticsName: 'firm',
-    isActive: (s) => Boolean(s.firmId),
+  salesSpaceId: {
+    param: 'salesSpaceId',
+    group: 'sales-space',
+    analyticsName: 'sales-space',
+    isActive: (s) => Boolean(s.salesSpaceId),
     chip: (s, ctx) =>
-      s.firmId
+      s.salesSpaceId
         ? single(
-            'firmId',
-            ctx.copy.listFilters.chips.firm,
-            ctx.firmName(s.firmId) ?? ctx.copy.listFilters.chips.unknownFirm,
+            'salesSpaceId',
+            ctx.copy.listFilters.chips.salesSpace,
+            ctx.salesSpaceName(s.salesSpaceId) ?? ctx.copy.listFilters.chips.unknownSalesSpace,
           )
         : null,
   },
@@ -539,7 +539,7 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
   const rawPacked = params.get('packed');
   return {
     health: pick(OrderHealthValues, params.get('health')),
-    firmId: params.get('firmId') || undefined,
+    salesSpaceId: params.get('salesSpaceId') || undefined,
     sourceConnectionId: params.get('sourceConnectionId') || undefined,
     createdFrom: params.get('createdFrom') || undefined,
     createdTo: params.get('createdTo') || undefined,
@@ -608,7 +608,7 @@ export function toOrderQueryFilters(
 ): Omit<OrderFilters, 'sort' | 'dir'> {
   return {
     health: state.health,
-    firmId: state.firmId,
+    salesSpaceId: state.salesSpaceId,
     sourceConnectionId: state.sourceConnectionId,
     // Calendar days in the URL widen to start/end-of-day UTC instants only
     // here, so the `createdTo` bound is inclusive of that day.

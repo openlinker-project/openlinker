@@ -9,11 +9,11 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  FIRM_SCOPE_SERVICE_TOKEN,
-  FIRMS_SERVICE_TOKEN,
-  IFirmScopeService,
-  IFirmsService,
-} from '@openlinker/core/firms';
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  SALES_SPACES_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+  ISalesSpacesService,
+} from '@openlinker/core/sales-spaces';
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
@@ -78,10 +78,10 @@ export class ServiceChoicesService implements IServiceChoicesService {
     private readonly connections: ConnectionPort,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
-    @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACES_SERVICE_TOKEN)
+    private readonly salesSpaces: ISalesSpacesService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
     @Inject(FULFILLMENT_ROUTING_SERVICE_TOKEN)
     private readonly routing: IFulfillmentRoutingService,
     @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
@@ -129,7 +129,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
       ) {
         throw this.refuse(choice, `Connection ${value} cannot be chosen here`);
       }
-      await this.firmScope.assertMayWorkTogether(account.id, chosen.id);
+      await this.salesSpaceScope.assertMayWorkTogether(account.id, chosen.id);
     }
     await this.save(account, {
       ...input,
@@ -145,7 +145,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
   ): Promise<true | undefined> {
     if (shop === undefined || shop === NO_SERVICE) return undefined;
     if (account.config[ORDER_DESTINATION_CONFIG_KEY] === NO_ORDER_DESTINATION) return true;
-    const scope = await this.firmScope.forConnection(account.id);
+    const scope = await this.salesSpaceScope.forConnection(account.id);
     const others = all.some(
       (c) =>
         c.id !== account.id &&
@@ -157,9 +157,9 @@ export class ServiceChoicesService implements IServiceChoicesService {
     return others ? undefined : true;
   }
 
-  async settleOnlyCandidates(connectionId: string, firmId?: string): Promise<void> {
+  async settleOnlyCandidates(connectionId: string, salesSpaceId?: string): Promise<void> {
     try {
-      await this.settle(connectionId, firmId);
+      await this.settle(connectionId, salesSpaceId);
     } catch (error) {
       // The connection itself is saved; the page shows what is still undecided.
       this.logger.warn(
@@ -168,15 +168,15 @@ export class ServiceChoicesService implements IServiceChoicesService {
     }
   }
 
-  private async settle(connectionId: string, firmId: string | undefined): Promise<void> {
+  private async settle(connectionId: string, salesSpaceId: string | undefined): Promise<void> {
     const active = await this.connections.list({ status: 'active' });
     if (!active.some((connection) => connection.id === connectionId)) return;
     const accounts = active.filter(
-      (c) => isSalesAccount(c.enabledCapabilities) && (firmId === undefined || c.firmId === firmId)
+      (c) => isSalesAccount(c.enabledCapabilities) && (salesSpaceId === undefined || c.salesSpaceId === salesSpaceId)
     );
     if (accounts.length === 0) return;
     const [scopes, documentsConfigured] = await Promise.all([
-      this.firmScope.forConnections(accounts.map((account) => account.id)),
+      this.salesSpaceScope.forConnections(accounts.map((account) => account.id)),
       // Countries that already say who issues must not be overruled by a guess.
       this.documentRules.listConfiguredCountries().then((countries) => countries.length > 0),
     ]);
@@ -199,7 +199,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
         if (
           account.id === connectionId &&
           !active.some((c) => c.id !== account.id && SERVES.shop(c) && scope.allows(c)) &&
-          (await this.skipsProducts(account.firmId))
+          (await this.skipsProducts(account.salesSpaceId))
         ) {
           await this.connections.update(account.id, {
             configPatch: { [CATALOGUE_MODE_CONFIG_KEY]: 'none' },
@@ -245,13 +245,13 @@ export class ServiceChoicesService implements IServiceChoicesService {
   /** "Wysyłam z Allegro" was ticked in the guide before this account was connected. */
   private async ownLabelsPlanned(account: Connection, connectionId: string): Promise<boolean> {
     if (account.id !== connectionId || !has(account, 'ShippingProviderManager')) return false;
-    const firm = (await this.firms.list()).find(({ id }) => id === account.firmId);
-    return firm?.setupPlan?.marketplaceLabels === true;
+    const salesSpace = (await this.salesSpaces.list()).find(({ id }) => id === account.salesSpaceId);
+    return salesSpace?.setupPlan?.marketplaceLabels === true;
   }
 
-  private async skipsProducts(firmId: string | null | undefined): Promise<boolean> {
-    const firm = (await this.firms.list()).find(({ id }) => id === firmId);
-    return firm?.skippedSteps.includes('products') === true;
+  private async skipsProducts(salesSpaceId: string | null | undefined): Promise<boolean> {
+    const salesSpace = (await this.salesSpaces.list()).find(({ id }) => id === salesSpaceId);
+    return salesSpace?.skippedSteps.includes('products') === true;
   }
 
   private async choosesCarrier(account: Connection): Promise<boolean> {

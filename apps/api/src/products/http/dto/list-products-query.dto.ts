@@ -101,7 +101,7 @@ export class ListProductsQueryDto extends PaginatedReadQueryDto {
   })
   @IsOptional()
   @IsUUID()
-  firmId?: string;
+  salesSpaceId?: string;
 
   @ApiPropertyOptional({
     type: Boolean,

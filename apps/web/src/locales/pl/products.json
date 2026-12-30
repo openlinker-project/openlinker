@@ -434,8 +434,8 @@
     "listFilters": {
       "allConnections": "Wszystkie połączenia",
       "allFiltersTitle": "Wszystkie filtry",
-      "allFirms": "Wszystkie firmy",
       "allProducts": "Wszystkie produkty",
+      "allSalesSpaces": "Wszystkie przestrzenie",
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
       "anyTax": "Dowolna",
@@ -446,8 +446,8 @@
       "filtersTitle": "Wszystkie filtry (F)",
       "groups": {
         "deleted": "Usunięte w źródle",
-        "firm": "Firma",
         "listings": "Oferty",
+        "salesSpace": "Przestrzeń",
         "source": "Źródło",
         "stock": "Stan magazynowy",
         "taxRate": "Stawka VAT"
@@ -457,8 +457,8 @@
       "pills": {
         "anyMarketplace": "dowolny marketplace",
         "deleted": "Usunięte w źródle",
-        "firm": "Firma",
         "hidden": "Ukryte",
+        "salesSpace": "Przestrzeń",
         "search": "Szukaj",
         "source": "Źródło",
         "taxRate": "Stawka VAT",
@@ -493,7 +493,7 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
-      "unknownFirm": "Nieznana firma",
+      "unknownSalesSpace": "Nieznana przestrzeń",
       "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",

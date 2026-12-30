@@ -1,15 +1,15 @@
 /**
  * Connections Page
  *
- * `/connections`: every firm with the way its orders go. An open firm unfolds
+ * `/connections`: every sales space with the way its orders go. An open sales space unfolds
  * in place; nothing here opens another page.
  *
- * In the address: `firm` (the open one, empty when all are folded, `new` while one
+ * In the address: `space` (the open one, empty when all are folded, `new` while one
  * is being added), `view`, `add` (the platforms are unfolded; a job limits them)
  * and `connect` (the item of the setup plan whose wizard is open).
  * `platformType`, `status` and `search` come from links on other pages and limit
  * the list to the matching accounts; `q` is what is typed into the search over the
- * firms. The parts come from their own files, not from the barrel of the feature:
+ * sales spaces. The parts come from their own files, not from the barrel of the feature:
  * the shell reads that one, and the map must stay out of the first download.
  *
  * @module pages/connections
@@ -23,46 +23,52 @@ import { interpolate, useMessages } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
 import { readSetupReturn } from '../../features/connections';
 import { useDemoMode } from '../../features/system';
-import type { FirmsOverview } from '../../features/firms/api/firms.types';
-import { useFirmCopy } from '../../features/firms/hooks/use-firm-copy';
-import { useFirmRows } from '../../features/firms/hooks/use-firm-rows';
-import { useFirmActions, useFirmsOverview } from '../../features/firms/hooks/use-firms-overview';
-import { useConnectionCheck } from '../../features/firms/hooks/use-connection-check';
+import type { SalesSpacesOverview } from '../../features/sales-spaces/api/sales-spaces.types';
+import { useSalesSpaceCopy } from '../../features/sales-spaces/hooks/use-sales-space-copy';
+import { useSalesSpaceRows } from '../../features/sales-spaces/hooks/use-sales-space-rows';
+import {
+  useSalesSpaceActions,
+  useSalesSpacesOverview,
+} from '../../features/sales-spaces/hooks/use-sales-spaces-overview';
+import { useConnectionCheck } from '../../features/sales-spaces/hooks/use-connection-check';
 import {
   EMPTY_PLAN,
   JOB_OF,
   JOBS,
-  NEW_FIRM_PLAN,
+  NEW_SALES_SPACE_PLAN,
   accountsOf,
   activityOf,
   fold,
   tilePlatforms,
   toAccount,
-  toFirmView,
+  toSalesSpaceView,
   troublesOf,
-  type FirmView,
-} from '../../features/firms/lib/firm-view';
+  type SalesSpaceView,
+} from '../../features/sales-spaces/lib/sales-space-view';
 import {
   ArchivedConnections,
   ConnectionLinks,
-} from '../../features/firms/components/archived-connections';
-import { reducedMotion, show } from '../../features/firms/components/bits';
-import { Faults } from '../../features/firms/components/faults';
-import { FirmBody, FirmSettings } from '../../features/firms/components/firm-body';
-import { FirmRow } from '../../features/firms/components/firm-row';
+} from '../../features/sales-spaces/components/archived-connections';
+import { reducedMotion, show } from '../../features/sales-spaces/components/bits';
+import { Faults } from '../../features/sales-spaces/components/faults';
 import {
-  FirmsPageContext,
-  type FirmChange,
-  type FirmsPageValue,
-  type FirmsView,
-} from '../../features/firms/components/firms-page-context';
-import { useRepair } from '../../features/firms/components/use-repair';
+  SalesSpaceBody,
+  SalesSpaceSettings,
+} from '../../features/sales-spaces/components/sales-space-body';
+import { SalesSpaceRow } from '../../features/sales-spaces/components/sales-space-row';
+import {
+  SalesSpacesPageContext,
+  type SalesSpaceChange,
+  type SalesSpacesPageValue,
+  type SalesSpacesView,
+} from '../../features/sales-spaces/components/sales-spaces-page-context';
+import { useRepair } from '../../features/sales-spaces/components/use-repair';
 
 const SEARCH_FROM = 4;
-/** Every firm folded. */
-const ALL_FIRMS = '/connections?firm=';
-/** A firm being added. It does not exist until it gets a name. */
-const DRAFT: FirmView = {
+/** Every sales space folded. */
+const ALL_SALES_SPACES = '/connections?space=';
+/** A sales space being added. It does not exist until it gets a name. */
+const DRAFT: SalesSpaceView = {
   id: 'new',
   name: null,
   color: '',
@@ -73,8 +79,8 @@ const DRAFT: FirmView = {
 const FILTERS = ['platformType', 'status', 'search'] as const;
 
 export function ConnectionsPage(): ReactElement {
-  const overview = useFirmsOverview();
-  const { page } = useMessages('firms');
+  const overview = useSalesSpacesOverview();
+  const { page } = useMessages('sales-spaces');
   const list = useMessages('connections').connectionsListPage;
   const { common } = useMessages('ui');
   if (overview.data) return <Connections overview={overview.data} />;
@@ -93,12 +99,12 @@ export function ConnectionsPage(): ReactElement {
   );
 }
 
-function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
-  const { copy, format, plural, when, platformName } = useFirmCopy();
+function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElement {
+  const { copy, format, plural, when, platformName } = useSalesSpaceCopy();
   const listCopy = useMessages('connections').connectionsListPage;
   const location = useLocation();
   const write = useWriteAccess('connections:write', useDemoMode());
-  const actions = useFirmActions();
+  const actions = useSalesSpaceActions();
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<string>();
   const [detailsOf, setDetailsOf] = useState<string>();
@@ -106,14 +112,14 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
   const platforms = useMemo(() => tilePlatforms(allPlatforms), [allPlatforms]);
 
   const drafting =
-    overview.firms.length === 0 || (params.get('firm') === DRAFT.id && write.canWrite);
-  const firms = useMemo(
-    () => [...overview.firms.map(toFirmView), ...(drafting ? [DRAFT] : [])],
+    overview.salesSpaces.length === 0 || (params.get('space') === DRAFT.id && write.canWrite);
+  const salesSpaces = useMemo(
+    () => [...overview.salesSpaces.map(toSalesSpaceView), ...(drafting ? [DRAFT] : [])],
     [overview, drafting]
   );
   const accounts = useMemo(() => overview.connections.map(toAccount), [overview]);
   const check = useConnectionCheck(actions.refresh);
-  const repair = useRepair({ firms, actions, check });
+  const repair = useRepair({ salesSpaces, actions, check });
   const [born, setBorn] = useState<string>();
 
   /* ---------------------------------------- a link that asks for some accounts */
@@ -141,17 +147,17 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
       return next;
     });
 
-  /* ---------------------------------------- which firm is open */
-  const asked = params.get('firm');
+  /* ---------------------------------------- which sales space is open */
+  const asked = params.get('space');
   const openId =
     asked ??
     (matches
-      ? firms.find((f) => accountsOf(accounts, f.id).some((a) => matches.has(a.id)))?.id
-      : firms.length === 1
-        ? firms[0].id
+      ? salesSpaces.find((f) => accountsOf(accounts, f.id).some((a) => matches.has(a.id)))?.id
+      : salesSpaces.length === 1
+        ? salesSpaces[0].id
         : undefined);
-  const firm = firms.find((f) => f.id === openId);
-  const view: FirmsView =
+  const salesSpace = salesSpaces.find((f) => f.id === openId);
+  const view: SalesSpacesView =
     (params.get('view') ?? (matches ? 'list' : 'map')) === 'list' ? 'list' : 'map';
   const go = (change: Record<string, string | null>, replace = true): void =>
     setParams(
@@ -171,14 +177,14 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
     go({ add: null, connect: null, ...change }, replace);
     requestAnimationFrame(() => show());
   };
-  const openFirm = (id: string): void => {
+  const openSalesSpace = (id: string): void => {
     setSelected(undefined);
     setDetailsOf(undefined);
     setBorn(undefined);
-    go({ firm: id, add: null, connect: null });
+    go({ space: id, add: null, connect: null });
     scrollTo.current = id;
   };
-  // Once the firm has unfolded: before that there may be nothing to scroll to.
+  // Once the sales space has unfolded: before that there may be nothing to scroll to.
   const scrollTo = useRef('');
   useEffect(() => {
     if (!openId || scrollTo.current !== openId) return;
@@ -188,8 +194,8 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
       ?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }, [openId]);
 
-  /* ---------------------------------------- the search over the firms */
-  const canSearch = firms.length >= SEARCH_FROM;
+  /* ---------------------------------------- the search over the sales spaces */
+  const canSearch = salesSpaces.length >= SEARCH_FROM;
   const asksFor = params.get('q') ?? '';
   // The router commits an address in a transition, too late for a field that is being typed in.
   const [typed, setTyped] = useState(asksFor);
@@ -202,13 +208,13 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
     setTyped(text);
     go({ q: text || null });
   };
-  // An open firm stands alone; the arrow on top leads back to all of them.
-  const rows = useFirmRows(firms, accounts, query, openId).filter(
-    (row) => firm === undefined || row.firm.id === firm.id
+  // An open sales space stands alone; the arrow on top leads back to all of them.
+  const rows = useSalesSpaceRows(salesSpaces, accounts, query, openId).filter(
+    (row) => salesSpace === undefined || row.salesSpace.id === salesSpace.id
   );
 
   const elsewhere = troublesOf(accounts).filter(
-    ({ account }) => account.firmId === null || account.firmId !== openId
+    ({ account }) => account.salesSpaceId === null || account.salesSpaceId !== openId
   );
   const sum = activityOf(accounts);
   const orders =
@@ -220,25 +226,25 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
           ? copy.page.waiting
           : copy.page.start;
   const description = interpolate(copy.page.summary, {
-    firms: plural(firms.length, copy.page.firms),
+    salesSpaces: plural(salesSpaces.length, copy.page.salesSpaces),
     orders,
   });
 
-  const changeFirm = ({ plan, skipped }: FirmChange): void => {
-    if (!firm || firm.draft) return;
+  const changeSalesSpace = ({ plan, skipped }: SalesSpaceChange): void => {
+    if (!salesSpace || salesSpace.draft) return;
     const edit = {
-      skippedSteps: [...(skipped ?? firm.skipped)],
-      setupPlan: { ...firm.plan, ...plan },
+      skippedSteps: [...(skipped ?? salesSpace.skipped)],
+      setupPlan: { ...salesSpace.plan, ...plan },
     };
-    actions.editFirm(firm.id, edit, write.canWrite);
+    actions.editSalesSpace(salesSpace.id, edit, write.canWrite);
   };
 
-  const value: FirmsPageValue | null = firm
+  const value: SalesSpacesPageValue | null = salesSpace
     ? {
         accounts,
-        firms,
-        firm,
-        list: accountsOf(accounts, firm.id),
+        salesSpaces,
+        salesSpace,
+        list: accountsOf(accounts, salesSpace.id),
         platforms,
         view,
         selected,
@@ -248,10 +254,10 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
         actions,
         repairing: repair.repairing,
         repairFailed: repair.failed,
-        adding: params.has('add') && !firm.draft,
+        adding: params.has('add') && !salesSpace.draft,
         job: JOBS.find((job) => job === params.get('add')) ?? null,
         setJob: (job) => go({ add: job ?? 'all' }),
-        connecting: firm.plan.items.find((item) => item.id === params.get('connect')),
+        connecting: salesSpace.plan.items.find((item) => item.id === params.get('connect')),
         loginReturn: readSetupReturn(location.state),
         select: setSelected,
         showDetails: setDetailsOf,
@@ -260,22 +266,22 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
           setSelected(id);
         },
         add: (place) => {
-          if (!firm.plan.guide) {
+          if (!salesSpace.plan.guide) {
             unfold({ add: place ? JOB_OF[place] : 'all' });
             return;
           }
-          changeFirm({ plan: { step: place ?? 'sales' } });
+          changeSalesSpace({ plan: { step: place ?? 'sales' } });
           unfold({});
         },
         connect: (item) => unfold({ connect: item.id }),
         fold: () => unfold({}, true),
-        changeFirm,
-        nameFirm: async (name) => {
-          const { id } = await actions.createFirm({
+        changeSalesSpace,
+        nameSalesSpace: async (name) => {
+          const { id } = await actions.createSalesSpace({
             name,
-            setupPlan: { ...NEW_FIRM_PLAN, step: 'sales' },
+            setupPlan: { ...NEW_SALES_SPACE_PLAN, step: 'sales' },
           });
-          unfold({ firm: id }, true);
+          unfold({ space: id }, true);
         },
         check,
         born,
@@ -297,8 +303,8 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
     <div className="c-page">
       <PageLayout
         backTo={
-          firm && overview.firms.length > 0
-            ? { to: ALL_FIRMS, label: copy.page.allFirms }
+          salesSpace && overview.salesSpaces.length > 0
+            ? { to: ALL_SALES_SPACES, label: copy.page.allSalesSpaces }
             : undefined
         }
         title={copy.page.title}
@@ -308,16 +314,21 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
           !drafting && (
             <Button
               tone="secondary"
-              className={firms.length === 1 ? 'f-add1' : undefined}
-              onClick={() => openFirm(DRAFT.id)}
+              className={salesSpaces.length === 1 ? 'f-add1' : undefined}
+              onClick={() => openSalesSpace(DRAFT.id)}
             >
-              {copy.page.addFirm}
+              {copy.page.addSalesSpace}
             </Button>
           )
         }
       >
         {elsewhere.length > 0 && !params.has('add') && !params.has('connect') && (
-          <Faults troubles={elsewhere} firms={firms} repair={repair} canWrite={write.canWrite} />
+          <Faults
+            troubles={elsewhere}
+            salesSpaces={salesSpaces}
+            repair={repair}
+            canWrite={write.canWrite}
+          />
         )}
         {filtered && (
           <p className="c-lead">
@@ -330,7 +341,7 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
         {matches?.size === 0 && (
           <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
         )}
-        {canSearch && !firm && (
+        {canSearch && !salesSpace && (
           <Input
             ref={field}
             className="f-find"
@@ -343,42 +354,42 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
         )}
         <div className="f-list">
           {rows.map((row) => {
-            const open = row.firm.id === openId;
+            const open = row.salesSpace.id === openId;
             return (
-              <FirmRow
-                key={row.firm.id}
+              <SalesSpaceRow
+                key={row.salesSpace.id}
                 row={row}
                 open={open}
-                only={firms.length === 1}
-                onOpen={() => openFirm(row.firm.id)}
+                only={salesSpaces.length === 1}
+                onOpen={() => openSalesSpace(row.salesSpace.id)}
                 settings={
                   open &&
                   value &&
                   write.canWrite &&
-                  !row.firm.draft && (
-                    <FirmsPageContext.Provider value={value}>
-                      <FirmSettings />
-                    </FirmsPageContext.Provider>
+                  !row.salesSpace.draft && (
+                    <SalesSpacesPageContext.Provider value={value}>
+                      <SalesSpaceSettings />
+                    </SalesSpacesPageContext.Provider>
                   )
                 }
               >
                 {open && value && (
-                  <FirmsPageContext.Provider value={value}>
-                    <FirmBody
+                  <SalesSpacesPageContext.Provider value={value}>
+                    <SalesSpaceBody
                       detailsOf={detailsOf}
                       onView={(next) => {
                         setSelected(undefined);
                         go({ view: next });
                       }}
                     />
-                  </FirmsPageContext.Provider>
+                  </SalesSpacesPageContext.Provider>
                 )}
-              </FirmRow>
+              </SalesSpaceRow>
             );
           })}
         </div>
-        {firms.length === 1 && !drafting && write.canWrite && (
-          <button type="button" className="f-more" onClick={() => openFirm(DRAFT.id)}>
+        {salesSpaces.length === 1 && !drafting && write.canWrite && (
+          <button type="button" className="f-more" onClick={() => openSalesSpace(DRAFT.id)}>
             <i aria-hidden="true">+</i>
             <span>
               <b>{copy.page.addAnother}</b>
