@@ -40,7 +40,16 @@ describe('VonHalskyCredentialsPanel', () => {
         clientSecret: 'new-secret',
       }),
     );
-    expect(await screen.findByRole('button', { name: 'Replace the keys' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Replace the keys' })).toHaveFocus();
+  });
+
+  it('should give focus back to the button on cancel, and take none on load', () => {
+    renderWithProviders(<VonHalskyCredentialsPanel connection={connection()} />);
+    const replace = (): HTMLElement => screen.getByRole('button', { name: 'Replace the keys' });
+    expect(replace()).not.toHaveFocus();
+    fireEvent.click(replace());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(replace()).toHaveFocus();
   });
 
   it('should keep the typed keys when the save fails', async () => {

@@ -21,8 +21,9 @@ export type OrderCancelPreflightAnswer =
   | { readonly allowed: false; readonly reason: OrderCancelBlockReason };
 
 /**
- * Core's conclusion. `unknown` is never read as `allowed`: the channel has a
- * rule and OpenLinker does not know what it says.
+ * Core's conclusion. `unknown` and `not-ready` are never read as `allowed`: the
+ * channel has a rule and OpenLinker does not know what it says. `not-ready` means
+ * that asking again cannot help until somebody fixes the connection.
  */
 export type OrderCancelPreflightVerdict =
   | { readonly status: 'allowed' }
@@ -31,7 +32,8 @@ export type OrderCancelPreflightVerdict =
       readonly reason: OrderCancelBlockReason;
       readonly channelName: string;
     }
-  | { readonly status: 'unknown'; readonly channelName: string };
+  | { readonly status: 'unknown'; readonly channelName: string }
+  | { readonly status: 'not-ready'; readonly channelName: string };
 
 /**
  * Narrows what an adapter returned, or `null` for a shape this build does not

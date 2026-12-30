@@ -79,8 +79,9 @@
     }
   },
   "apiErrors": {
-    "CHANNEL_CANCEL_CHECK_FAILED": "Nie udało się sprawdzić w {channel}, czy to zamówienie można anulować, więc nic się nie zmieniło. Spróbuj ponownie za chwilę.",
+    "CHANNEL_CANCEL_CHECK_FAILED": "Nie udało się sprawdzić w {channel}, czy to zamówienie można anulować, więc nic się nie zmieniło. Spróbuj ponownie za chwilę. Jeśli to się powtórzy, przetestuj połączenie.",
     "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "{channel} nie pozwala anulować opłaconego zamówienia. Zwróć pieniądze w panelu {channel}, a potem anuluj je tutaj.",
+    "CHANNEL_CONNECTION_NOT_READY": "OpenLinker nie może sprawdzić w {channel}, czy to zamówienie można anulować, bo połączenie nie jest gotowe. Nic się nie zmieniło. Otwórz połączenie i upewnij się, że jest włączone, że Źródło zamówień jest włączone i że test połączenia działa. Potem anuluj zamówienie jeszcze raz.",
     "CHANNEL_REFUND_NOT_SETTLED": "Zwrot pieniędzy za to zamówienie jest jeszcze w toku w {channel}. Poczekaj, aż się zakończy, a potem anuluj zamówienie tutaj. Nie zwracaj pieniędzy drugi raz."
   },
   "automationTimeline": {
@@ -1646,6 +1647,7 @@
     "inlineTitles": {
       "CHANNEL_CANCEL_CHECK_FAILED": "Nie udało się sprawdzić kanału sprzedaży",
       "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "Najpierw zwróć pieniądze",
+      "CHANNEL_CONNECTION_NOT_READY": "Połączenie nie jest gotowe",
       "CHANNEL_REFUND_NOT_SETTLED": "Zwrot pieniędzy jest jeszcze w toku",
       "CHANNEL_REFUSED_CANCEL": "Kanał sprzedaży odmówił anulowania",
       "INVOICE_NOT_SETTLED": "Faktura nie została jeszcze w pełni wystawiona",

@@ -180,6 +180,7 @@
   --channel-woocommerce: oklch(64% 0.16 150);
   --channel-amazon: oklch(72% 0.16 75);
   --channel-shopify: oklch(64% 0.16 150);
+  --channel-inpost-vonhalsky: oklch(62% 0.17 355);
 
   /* ── OpenLinker's own bar (#4667) ────────────────────────────────────
    * The face of the logo tile, where OpenLinker stands in a drawing of the

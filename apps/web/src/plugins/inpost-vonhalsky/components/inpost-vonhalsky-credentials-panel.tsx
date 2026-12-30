@@ -31,9 +31,14 @@ export function VonHalskyCredentialsPanel({ connection }: { connection: Connecti
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const firstField = useRef<HTMLInputElement | null>(null);
+  const replaceButton = useRef<HTMLButtonElement | null>(null);
+  const wasEditing = useRef(false);
 
   useEffect(() => {
     if (editing) firstField.current?.focus();
+    // Closing removes the focused control, so focus goes back to the button.
+    else if (wasEditing.current) replaceButton.current?.focus();
+    wasEditing.current = editing;
   }, [editing]);
 
   if (!connection.credentialsBacked) {
@@ -50,7 +55,12 @@ export function VonHalskyCredentialsPanel({ connection }: { connection: Connecti
       <div className="form-field">
         <span className="form-field__label">{copy.label}</span>
         <div>
-          <Button tone="secondary" type="button" onClick={() => setEditing(true)}>
+          <Button
+            ref={replaceButton}
+            tone="secondary"
+            type="button"
+            onClick={() => setEditing(true)}
+          >
             {copy.replace}
           </Button>
         </div>
