@@ -42,6 +42,8 @@ export interface AccountWay {
   readonly receipt: Serving;
   /** Detailed rules that win over the choices above. */
   readonly rules: { readonly shipping: boolean; readonly documents: boolean };
+  /** Whether orders go to `shop` alone, and which other shops of the firm could get them too. */
+  readonly orders: { readonly onlyToShop: boolean; readonly otherShopIds: readonly string[] };
 }
 
 export const TroubleKindValues = ['login', 'key', 'no-firm'] as const;

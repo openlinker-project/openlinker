@@ -1,4 +1,4 @@
-# ADR-093: A firm owns connections, and one order goes to one shop
+# ADR-093: A firm owns connections, and an account can send its orders to one shop
 
 - **Status**: Proposed
 - **Date**: 2026-12-28
@@ -28,13 +28,16 @@ The connections page (#4667) shows, per sales account, one shop, one carrier and
 |---|---|
 | The OMS router named destinations | those, within the firm |
 | "Bez sklepu" was chosen on the connections page | none |
-| The account names a shop (`config.masterCatalogConnectionId`) that takes orders | only that shop |
+| Nobody asked for one shop (no `config.orderDestination: 'one-shop'`) | every shop, as before this ADR, within the firm |
+| One shop, and the account names it (`config.masterCatalogConnectionId`) | only that shop |
 | That shop is switched off or broken | none; the order waits with a visible reason and goes by itself once the shop works (`orders.awaitingShop.resume`), never elsewhere |
 | The named source of products cannot take orders (for example Amazon) | as before this ADR, within the firm |
-| The order was placed in a shop that is its own source of products | none, it stays there |
+| One shop, and the order was placed in a shop that is its own source of products | none, it stays there |
 | No choice (also the old `''` and `catalogueMode: 'none'`) | as before this ADR, within the firm |
 
-Subiekt GT is a shop here like any other: it receives orders (ZK) when it is the named shop, not because it issues the documents.
+**An update takes no orders away.** `masterCatalogConnectionId` is older than this rule and only said where products come from. Reading it as "orders go there and nowhere else" would stop the orders of a second shop, or the ZK in Subiekt GT, on the day of an update. So "one shop" is its own mark. New sales accounts get it when they are created. An account that was there before gets it only when an operator ticks "Orders only to this shop" (`PUT /connections/:id/service-choices`, `onlyToShop`), and can untick it. Picking a shop sets the mark by itself only when no other shop of the firm would lose the orders. The page names the other shops that get the orders of an account.
+
+Subiekt GT is a shop here like any other: with the one-shop mark it receives orders (ZK) only when it is the named shop, not because it issues the documents.
 
 The map and the order sync call the same function.
 
@@ -42,7 +45,8 @@ The map and the order sync call the same function.
 
 - **One install per company**: rejected. A shared carrier contract, one bench and one operator login are the reason warehouses ask for this.
 - **A `tenantId` on every table**: rejected. Orders, documents and shipments already name their connection, so the firm follows from it. A second copy could disagree.
-- **Keep sending each order to every shop of the firm**: rejected by the owner. The map shows one shop, and two copies of a sale mean stock taken twice.
+- **Keep sending each order to every shop of the firm**: rejected for new accounts. Two copies of a sale mean stock taken twice.
+- **Turn one shop on for existing accounts too**: rejected by the owner. A shop would stop getting orders without anybody deciding it.
 - **Hold orders of accounts with no choice**: rejected. Orders would stop on the day of the update.
 
 ## Consequences
@@ -51,10 +55,9 @@ The map and the order sync call the same function.
 - Companies can share one install without mixing data.
 - What the page shows is what happens.
 
-**Cons / trade-offs, deliberate changes for existing installs:**
-- With two shops and a chosen one, the other shop stops receiving orders.
-- A shop plus Subiekt GT used only for documents gets no ZK, so the bridge creates no WZ from it unless Subiekt releases the goods by itself.
-- A shop no longer copies its own orders to another shop.
+**Cons / trade-offs:**
+- An existing account and a new one in the same firm can work differently: the old one sends to every shop, the new one to its own. The page says which.
+- A new account in a firm with a shop and Subiekt GT gets no ZK, so the bridge creates no WZ from it unless Subiekt releases the goods by itself. Unticking "Orders only to this shop" brings the ZK back.
 
 Orders already sent to several shops stay there and keep getting status updates. An order that a choice put in one shop stays in it for good (`order_records.sentToChosenShop`), also after the choice is changed or cleared. A failed entry of a shop that no longer gets the order is removed at the next sync of that order.
 

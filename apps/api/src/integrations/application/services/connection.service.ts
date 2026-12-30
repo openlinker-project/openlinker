@@ -25,6 +25,8 @@ import {
   findPaymentMethodMapKeyCollisions,
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
+  ONE_SHOP_ORDER_DESTINATION,
+  ORDER_DESTINATION_CONFIG_KEY,
 } from '@openlinker/core/orders';
 import {
   BadRequestException,
@@ -95,6 +97,7 @@ import {
   isSingleEmailAddress,
   readBuyerEmailsConfig,
   findBuyerDataRetentionConfigIssue,
+  isSalesAccount,
 } from '@openlinker/core/identifier-mapping';
 import type {
   AdapterMetadata,
@@ -1812,7 +1815,10 @@ export class ConnectionService implements IConnectionService {
         platformType: rest.platformType,
         firmId: rest.firmId ?? undefined,
       });
-      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, firmId);
+      const config = this.withOneShop(
+        await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, firmId),
+        enabledCapabilities
+      );
 
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
@@ -1950,6 +1956,20 @@ export class ConnectionService implements IConnectionService {
     if ((shop.firmId ?? null) !== (connection.firmId ?? null)) {
       throw new ConnectionsOfDifferentFirmsError(connection, shop);
     }
+  }
+
+  /**
+   * A new account sends its orders to one shop (ADR-093). Accounts made before
+   * that rule carry no such mark, so their orders go where they always went.
+   */
+  private withOneShop(
+    config: ConnectionConfig,
+    enabledCapabilities: readonly string[]
+  ): ConnectionConfig {
+    const present: unknown = config?.[ORDER_DESTINATION_CONFIG_KEY];
+    return isSalesAccount(enabledCapabilities) && (present === undefined || present === null)
+      ? { ...config, [ORDER_DESTINATION_CONFIG_KEY]: ONE_SHOP_ORDER_DESTINATION }
+      : config;
   }
 
   /**

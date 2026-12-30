@@ -90,6 +90,9 @@ describe('Who serves an account', () => {
       receipt: 'none',
     });
     expect(saved.status).toBe(204);
+    // Picking where products come from takes no orders away from the other shop.
+    expect(await accounts.placeOrder(allegro, 'ol_order_0')).toEqual(['Shop 1', 'Shop 2']);
+    expect((await choose(allegro, { onlyToShop: true })).status).toBe(204);
 
     expect(await accounts.placeOrder(allegro)).toEqual(['Shop 2']);
     expect(await carrierOf(allegro)).toBe(inpost.id);
@@ -190,10 +193,7 @@ describe('Who serves an account', () => {
       await accounts.add('carrier', 'InPost');
       await accounts.add('issuer', 'inFakt');
       await connect('test-shop');
-      expect(Object.keys(await configOf(allegro))).toEqual([
-        'orderDestination',
-        'masterCatalogConnectionId',
-      ]);
+      expect(Object.keys(await configOf(allegro))).toEqual(['masterCatalogConnectionId']);
       expect(await carrierOf(allegro)).toBeNull();
     });
 

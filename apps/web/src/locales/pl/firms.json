@@ -20,6 +20,7 @@
     "title": "Zarchiwizowane połączenia"
   },
   "choose": {
+    "alsoTo": "zamówienia dostaje też: {names}",
     "askInvoices": "Kto wystawia dokumenty",
     "askProducts": "Skąd produkty",
     "askShipping": "Kto wozi paczki",
@@ -43,9 +44,12 @@
     "noDocuments": "Nie wystawiamy",
     "noLabels": "wysyłka nie działa od {since}",
     "noShop": "Bez sklepu",
+    "noShopNote": "zamówienia nie trafią do żadnego sklepu",
     "notChosen": "nie wybrano",
     "nothingYet": "Jeszcze nic",
     "off": "wyłączone",
+    "oneShop": "Zamówienia tylko do tego sklepu",
+    "oneShopNote": "Inaczej dostaje je też: {names}",
     "only": "Tylko {name}",
     "onlyCourier": "tylko kurier",
     "onlyLockers": "tylko Paczkomaty",

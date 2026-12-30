@@ -16,6 +16,7 @@ type Trouble = { kind: 'login' | 'key' | 'no-firm'; effects: string[]; firmIds: 
 type Serving = { connectionId: string | null; by: string };
 type Way = Record<'shop' | 'locker' | 'courier' | 'invoice' | 'receipt', Serving> & {
   rules: { shipping: boolean; documents: boolean };
+  orders: { onlyToShop: boolean; otherShopIds: string[] };
 };
 export interface StubConnection {
   id: string;
@@ -150,6 +151,7 @@ function wayOf(c: StubConnection, chosen: Chosen = {}): Way {
     invoice: by(chosen.invoice),
     receipt: by(chosen.receipt),
     rules: { shipping: false, documents: false },
+    orders: { onlyToShop: true, otherShopIds: [] },
   };
 }
 function breakDown(c: StubConnection, kind: Trouble['kind'], firmIds: string[]): void {

@@ -957,7 +957,7 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 - **Location**: `libs/core/src/firms/`
 - A connection belongs to at most one firm. Orders, products, labels and documents never pass between firms, except through a shared carrier. With one firm there is nothing to separate.
 - Two or more firms and a connection with no firm: nothing is guessed. Its orders get no destination and no document until somebody assigns it.
-- **One order, one shop**: an account that names a shop (`config.masterCatalogConnectionId`) sends its orders only there. An account with no choice reaches every shop of its firm, as before. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
+- **One order, one shop, only where asked for**: `config.orderDestination: 'one-shop'` sends the orders of an account only to the shop it names (`config.masterCatalogConnectionId`), and keeps a shop's own orders in it. Without that mark every shop of the firm gets them, as before. New sales accounts are created with it; an account that was there before gets it only when an operator ticks "Orders only to this shop", so an update takes no orders away from anybody. The connections page and `OrderSyncService` call the same function, so the map cannot show a way the system does not take.
 - The OMS connection (`platformType: 'openlinker'`) is install-wide and belongs to no firm.
 - Known limits: no user access per firm, no analytics per firm, and `email_fallback` still joins one buyer across firms.
 

@@ -34,7 +34,7 @@ import { useFirmsPage } from './firms-page-context';
 export function AccountPanel({ account }: { account: Account | undefined }): ReactElement {
   const page = useFirmsPage();
   const texts = useFirmCopy();
-  const { copy, plural, platformName, when, names, fault, firmName, answerLine } = texts;
+  const { copy, plural, platformName, when, names, fault, firmName, answerLine, alsoTo } = texts;
   const { showToast } = useToast();
   const attention = useOmsAttentionQuery();
   const [asking, setAsking] = useState(false);
@@ -95,8 +95,16 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
           : interpolate(copy.page.lastAt, { at: when(account.lastOrderAt) })
         : copy.panel.noOrders;
       facts.push([copy.panel.orders, orders]);
-      for (const cell of CELLS)
-        facts.push([copy.places[cell].title, answerLine(list, account, cell)]);
+      for (const cell of CELLS) {
+        const also = cell === 'products' ? alsoTo(list, account) : undefined;
+        facts.push([
+          copy.places[cell].title,
+          <>
+            {answerLine(list, account, cell)}
+            {also && <small className="c-also">{also}</small>}
+          </>,
+        ]);
+      }
     }
     if (!account.way || from.length > 0) {
       facts.push([copy.panel.worksFor, from.length > 0 ? names(from) : copy.panel.nobody]);

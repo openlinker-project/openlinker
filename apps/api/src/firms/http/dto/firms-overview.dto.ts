@@ -34,6 +34,17 @@ export class WayRulesDto {
   documents!: boolean;
 }
 
+export class WayOrdersDto {
+  @ApiProperty({ description: 'Orders go to the shop of the account and to no other' })
+  onlyToShop!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Other shops of the firm; unless `onlyToShop`, they get the orders as well',
+  })
+  otherShopIds!: readonly string[];
+}
+
 export class AccountWayDto {
   @ApiProperty({ type: ServingDto })
   shop!: ServingDto;
@@ -52,6 +63,9 @@ export class AccountWayDto {
 
   @ApiProperty({ type: WayRulesDto, description: 'Detailed rules that win over the choices' })
   rules!: WayRulesDto;
+
+  @ApiProperty({ type: WayOrdersDto })
+  orders!: WayOrdersDto;
 }
 
 export class ConnectionTroubleDto {

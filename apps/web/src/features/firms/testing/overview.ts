@@ -43,6 +43,7 @@ export const wayTo = (shop: string, carrier: string, program: string): AccountWa
   invoice: by(program),
   receipt: { connectionId: null, by: 'not-chosen' },
   rules: { shipping: false, documents: false },
+  orders: { onlyToShop: true, otherShopIds: [] },
 });
 
 export function smallShop(name: string | null = 'My shop'): FirmsOverview {

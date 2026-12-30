@@ -37,6 +37,7 @@ import {
   IOrderProvisioningResumeService,
   ISalesDocumentRuleReevaluationService,
   NO_ORDER_DESTINATION,
+  ONE_SHOP_ORDER_DESTINATION,
   ORDER_DESTINATION_CONFIG_KEY,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
@@ -52,7 +53,7 @@ import type {
 } from '../interfaces/service-choices.service.interface';
 import { connectionConfigInvalid, connectionNotFound } from './connection-errors';
 
-type Choice = keyof ServiceChoicesInput;
+type Choice = Exclude<keyof ServiceChoicesInput, 'onlyToShop'>;
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 const has = (connection: Connection, capability: string): boolean =>
@@ -130,7 +131,30 @@ export class ServiceChoicesService implements IServiceChoicesService {
       }
       await this.firmScope.assertMayWorkTogether(account.id, chosen.id);
     }
-    await this.save(account, input);
+    await this.save(account, {
+      ...input,
+      onlyToShop: input.onlyToShop ?? (await this.mayGoToOneShop(account, input.shop, all)),
+    });
+  }
+
+  /** One shop is the rule once no other shop would lose the orders by it. */
+  private async mayGoToOneShop(
+    account: Connection,
+    shop: string | undefined,
+    all: readonly Connection[]
+  ): Promise<true | undefined> {
+    if (shop === undefined || shop === NO_SERVICE) return undefined;
+    if (account.config[ORDER_DESTINATION_CONFIG_KEY] === NO_ORDER_DESTINATION) return true;
+    const scope = await this.firmScope.forConnection(account.id);
+    const others = all.some(
+      (c) =>
+        c.id !== account.id &&
+        c.id !== shop &&
+        c.status !== 'archived' &&
+        has(c, 'OrderProcessorManager') &&
+        scope.allows(c)
+    );
+    return others ? undefined : true;
   }
 
   async settleOnlyCandidates(connectionId: string, firmId?: string): Promise<void> {
@@ -240,7 +264,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
 
   private async save(
     account: Connection,
-    { shop, locker, courier, invoice, receipt }: ServiceChoicesInput
+    { shop, locker, courier, invoice, receipt, onlyToShop }: ServiceChoicesInput
   ): Promise<void> {
     const services = Object.entries({ locker, courier, invoice, receipt }).filter(
       ([, value]) => value !== undefined
@@ -255,17 +279,21 @@ export class ServiceChoicesService implements IServiceChoicesService {
     if (shop === NO_SERVICE) {
       configPatch['masterCatalogConnectionId'] = '';
       configPatch[ORDER_DESTINATION_CONFIG_KEY] = NO_ORDER_DESTINATION;
-    } else if (shop !== undefined) {
-      configPatch['masterCatalogConnectionId'] = shop;
-      configPatch[ORDER_DESTINATION_CONFIG_KEY] = null;
-      if (readCatalogueMode(account.config) === 'none') configPatch['catalogueMode'] = 'linked';
+    } else {
+      if (shop !== undefined) {
+        configPatch['masterCatalogConnectionId'] = shop;
+        if (readCatalogueMode(account.config) === 'none') configPatch['catalogueMode'] = 'linked';
+      }
+      if (onlyToShop !== undefined) {
+        configPatch[ORDER_DESTINATION_CONFIG_KEY] = onlyToShop ? ONE_SHOP_ORDER_DESTINATION : null;
+      }
     }
     if (Object.keys(configPatch).length === 0) return;
     await this.connections.update(account.id, { configPatch });
 
     // The choice is saved. What waited for it also moves on its own later.
     try {
-      if (shop !== undefined) await this.orders.resumeOrdersAwaitingShop(account.id);
+      if (shop !== undefined || onlyToShop !== undefined) await this.orders.resumeOrdersAwaitingShop(account.id);
       if (invoice !== undefined || receipt !== undefined) {
         await this.documents.requestAccountReevaluation(account.id);
       }
