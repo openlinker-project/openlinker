@@ -623,6 +623,13 @@ export function createMockApiClient(
       getById: vi.fn().mockResolvedValue(null),
       ...overrides.customers,
     }) as ApiClient['customers'],
+    buyerBlocklist: {
+      list: vi.fn().mockResolvedValue([]),
+      add: vi.fn(),
+      remove: vi.fn().mockResolvedValue(undefined),
+      findBuyerAccount: vi.fn(),
+      ...overrides.buyerBlocklist,
+    } as ApiClient['buyerBlocklist'],
     fiscalization: {
       // #1909 — empty list default: the normal never-registered state, never a
       // 404 (OpenLinker never asserts an order requires a receipt).

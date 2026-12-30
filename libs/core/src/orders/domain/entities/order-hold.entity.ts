@@ -22,6 +22,7 @@
  *
  * @module libs/core/src/orders/domain/entities
  */
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 
 export class OrderHold {
@@ -54,7 +55,13 @@ export class OrderHold {
     public readonly releasedByUserId: string | null,
     public readonly releaseNote: string | null,
     public readonly createdAt: Date,
-    public readonly updatedAt: Date
+    public readonly updatedAt: Date,
+    /**
+     * The blocklist entries this order matched (#3597): stored in the same
+     * insert as the hold they caused, or added to a hold that was already open.
+     * Empty for every other hold.
+     */
+    public readonly blocklistHits: readonly BuyerBlocklistHit[] = []
   ) {}
 
   /**
@@ -65,5 +72,13 @@ export class OrderHold {
    */
   isOpen(): boolean {
     return this.releasedAt === null;
+  }
+
+  /**
+   * Whether releasing this hold is a fraud decision (#3597). A blocklist match
+   * found while another hold was open lives on that hold, whatever its reason.
+   */
+  get needsFraudReview(): boolean {
+    return this.reason === 'fraud-review' || this.blocklistHits.length > 0;
   }
 }

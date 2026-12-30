@@ -52,7 +52,7 @@ export class SendOrderToPackingResultDto {
       'non-cancelled work, nothing changed. `held`: routing ran and holds the order (`reason` is the ' +
       'fulfilment block, e.g. `routing-refused` when a line has no stock). `skipped`: OpenLinker ' +
       'deliberately leaves the order on today\'s path (`reason` is the routing skip reason). ' +
-      '`refused`: not attempted (`reason`: order-cancelled, order-shipped, order-not-ready, ' +
+      '`refused`: not attempted (`reason`: order-cancelled, order-shipped, order-not-ready, order-in-fraud-review, ' +
       'no-router, routing-unknown).',
   })
   outcome!: SendOrderToPackingOutcome;

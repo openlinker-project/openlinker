@@ -104,6 +104,10 @@ export class OrderHoldOrmEntity {
   @Column({ type: 'text', nullable: true })
   releaseNote!: string | null;
 
+  /** `BuyerBlocklistHit[]` (#3597): hashes and audit data, never a buyer's value. */
+  @Column({ type: 'jsonb', nullable: true })
+  blocklistHits!: unknown[] | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

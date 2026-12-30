@@ -22,6 +22,7 @@ import automation from './automation.json';
 import bench from './bench.json';
 import bundleReturns from './bundle-returns.json';
 import bundles from './bundles.json';
+import buyerBlocklist from './buyer-blocklist.json';
 import buyerData from './buyer-data.json';
 import buyerEmails from './buyer-emails.json';
 import buyerMessages from './buyer-messages.json';
@@ -86,6 +87,7 @@ export const en = {
   bench,
   'bundle-returns': bundleReturns,
   bundles,
+  'buyer-blocklist': buyerBlocklist,
   'buyer-data': buyerData,
   'buyer-emails': buyerEmails,
   'buyer-messages': buyerMessages,

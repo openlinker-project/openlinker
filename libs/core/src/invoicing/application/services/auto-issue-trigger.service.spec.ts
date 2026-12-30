@@ -251,6 +251,46 @@ describe('AutoIssueTriggerService', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  /** The order-hold service (#3597) stays absent, as in a process without orders. */
+  const registerOnlyFiscalService = (fiscal: unknown): void => {
+    moduleRef.get.mockImplementation((token: symbol) => {
+      if (token.description === 'IOrderHoldService') throw new Error('not registered in this process');
+      return fiscal;
+    });
+  };
+
+  describe('order held for a fraud review (#3597)', () => {
+    const holds = { getOpenHold: jest.fn() };
+
+    beforeEach(() => {
+      connectionPort.list.mockResolvedValue([makeConnection('auto-on-paid')]);
+      moduleRef.get.mockImplementation((token: symbol) => {
+        if (token.description === 'IOrderHoldService') return holds;
+        throw new Error('not registered in this process');
+      });
+    });
+
+    it('should issue nothing and report the hold while the review is open', async () => {
+      holds.getOpenHold.mockResolvedValue({ needsFraudReview: true });
+      const outcome = await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+      expect(outcome).toMatchObject({ kind: 'blocked', block: { reason: 'fraud-review-hold' } });
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+    });
+
+    it.each([null, { needsFraudReview: false }])('should issue as usual for the hold %p', async (hold) => {
+      holds.getOpenHold.mockResolvedValue(hold);
+      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+    });
+
+    it('should issue nothing when the hold cannot be read', async () => {
+      holds.getOpenHold.mockRejectedValue(new Error('db down'));
+      const outcome = await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+      expect(outcome).toEqual({ kind: 'indeterminate' });
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+    });
+  });
+
   describe('gift form reaches the invoice mapper (#3930)', () => {
     const giftOrder = (): Order =>
       makeOrder({
@@ -579,7 +619,7 @@ describe('AutoIssueTriggerService', () => {
       connectionPort.list.mockResolvedValue([makeFiscalConnection('manual')]);
       const order = makeOrder({ paymentStatus: 'paid' });
       const getByOrderId = jest.fn().mockResolvedValue([{ blocksFurtherRegistration: false }]);
-      moduleRef.get.mockReturnValue({ getByOrderId });
+      registerOnlyFiscalService({ getByOrderId });
 
       await explicit(order);
       expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
@@ -1645,7 +1685,7 @@ describe('AutoIssueTriggerService', () => {
           ),
         ]),
       };
-      moduleRef.get.mockReturnValueOnce(fiscalRegistrations);
+      registerOnlyFiscalService(fiscalRegistrations);
 
       const outcome = await service.onOrderTransition(
         makeOrder({ paymentStatus: 'paid' }),

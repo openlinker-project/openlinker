@@ -677,6 +677,7 @@ describe('HttpTransportFactory', () => {
         events.push('queued');
         return {
           sent: () => events.push('sent'),
+          answered: () => events.push('answered'),
           ended: (cancelled: boolean) => events.push(`ended cancelled=${String(cancelled)}`),
         };
       },
@@ -696,7 +697,7 @@ describe('HttpTransportFactory', () => {
         factory.forConnection({ id: 'conn-1' })('https://example.com')
       );
 
-      expect(events).toEqual(['queued', 'sent', 'fetch', 'ended cancelled=false']);
+      expect(events).toEqual(['queued', 'sent', 'fetch', 'answered', 'ended cancelled=false']);
     });
 
     it('should report no send when the request is cancelled in the queue', async () => {
@@ -716,7 +717,7 @@ describe('HttpTransportFactory', () => {
       expect(events).toEqual(['queued', 'ended cancelled=true']);
     });
 
-    it('should report a sent request that failed at the network as not cancelled', async () => {
+    it('should report a sent request that failed at the network as not cancelled and not answered', async () => {
       const events: string[] = [];
       const send = new HttpTransportFactory({
         registry,

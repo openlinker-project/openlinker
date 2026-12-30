@@ -11,7 +11,7 @@
 export type PricingRuleType = 'passthrough' | 'markup' | 'margin';
 export type PriceRoundingMode = 'none' | 'nearestWhole' | 'endingIn99';
 export type PriceSyncMode = 'manual' | 'automatic';
-export type PriceChangeBlockReason = 'currency-mismatch';
+export type PriceChangeBlockReason = 'currency-mismatch' | 'destination-currency-unknown';
 /**
  * `'tax-basis-correction'`: the one-off move of a master price from net to gross
  * (ADR-077). Shown on the row so the operator knows why many prices rose at once;
@@ -35,7 +35,7 @@ export interface PriceChangeItem {
 
   sourceConnectionId: string;
   sourceLabel: string;
-  sourceOldAmount: number;
+  sourceOldAmount: number | null;
   sourceNewAmount: number;
   sourceCurrency: string;
 
@@ -55,6 +55,8 @@ export interface PriceChangeItem {
 
   blockReason: PriceChangeBlockReason | null;
   cause: PriceChangeCause | null;
+  /** An accepted price is on its way out; nothing can be decided until it finishes. */
+  publishing: boolean;
   needsRefresh: boolean;
   version: string;
 
@@ -70,6 +72,8 @@ export interface PriceChangeListResponse {
   hiddenStaleCount: number;
   /** Total open episodes matching the same filters — the real count behind pagination (#3162). */
   total: number;
+  /** A further page may still hold rows, whatever this page shows. */
+  hasMore?: boolean;
 }
 
 /**
