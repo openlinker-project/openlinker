@@ -365,7 +365,7 @@ export OPENLINKER_WEBHOOK_SECRET__PRESTASHOP=test-secret-key-12345
    LIMIT 1;
    ```
 
-3. **Change Order Status**:
+3. **Change Order Status** (deliver `order.created` first, because a status change is not queued while that event waits):
    - Go to: **Orders → Orders**
    - Open the test order
    - Change order status

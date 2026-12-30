@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useConnectionsQuery } from './use-connections-query';
+import { useEmbeddedSetup } from '../lib/embedded-setup';
 import type { Connection } from '../api/connections.types';
 
 export interface ProductMasterConnectionsResult {
@@ -14,9 +15,14 @@ export interface ProductMasterConnectionsResult {
  */
 export function useProductMasterConnections(): ProductMasterConnectionsResult {
   const connectionsQuery = useConnectionsQuery();
+  // Inside a firm's setup only that firm's shops can be the source of products.
+  const firmId = useEmbeddedSetup()?.firmId;
 
   const productMasterConnections = (connectionsQuery.data ?? []).filter(
-    (c) => c.status === 'active' && c.enabledCapabilities.includes('ProductMaster'),
+    (c) => 
+      c.status === 'active' &&
+      c.enabledCapabilities.includes('ProductMaster') &&
+      (firmId === undefined || c.firmId === firmId),
   );
 
   const autoSelectedConnectionId =

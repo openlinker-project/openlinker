@@ -22,6 +22,6 @@
     "noImplicitReturns": true,
     "baseUrl": "."
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "playwright.config.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "playwright.config.ts", "playwright.connections.config.ts"],
   "exclude": ["node_modules", "playwright-report", "test-results", ".auth"]
 }

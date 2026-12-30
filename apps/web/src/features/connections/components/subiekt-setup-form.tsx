@@ -32,9 +32,14 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { fitToRoles, useEmbeddedSetup } from '../lib/embedded-setup';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
-import type { ConnectionTestResult } from '../api/connections.types';
+import {
+  CORE_CAPABILITY_VALUES,
+  type ConnectionTestResult,
+  type CoreCapability,
+} from '../api/connections.types';
 import {
   SUBIEKT_GT_IDENTITY,
   SUBIEKT_SETUP_DEFAULT_VALUES,
@@ -83,7 +88,14 @@ export function SubiektSetupForm({
   // reads orders, nexo is invoicing only. Unknown until the registry answers.
   // nexo reads no orders: its pending/error states must never show the start note.
   const isGtIdentity = identity.adapterKey === SUBIEKT_GT_IDENTITY.adapterKey;
-  const willReadOrders = readsOrders(adapterMetadata?.supportedCapabilities);
+  const setup = useEmbeddedSetup();
+  const supported = adapterMetadata?.supportedCapabilities.filter(
+    (capability): capability is CoreCapability =>
+      (CORE_CAPABILITY_VALUES as readonly string[]).includes(capability)
+  );
+  const willReadOrders = readsOrders(
+    setup && supported ? fitToRoles(setup, supported) : adapterMetadata?.supportedCapabilities
+  );
   const [createdConnectionId, setCreatedConnectionId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
 
@@ -112,7 +124,11 @@ export function SubiektSetupForm({
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const created = await createConnection.mutateAsync(toCreateConnectionInput(values, identity, willReadOrders));
+      const created = await createConnection.mutateAsync({
+        ...toCreateConnectionInput(values, identity, willReadOrders),
+        // Not asked here: the page this wizard runs in already knows what it was ticked for.
+        ...(setup && supported ? { enabledCapabilities: fitToRoles(setup, supported) } : {}),
+      });
       form.reset(values, { keepValues: true, keepDirty: false });
       setCreatedConnectionId(created.id);
       showToast({

@@ -8,6 +8,7 @@ import { ShippingNextStep } from '../../features/connections/components/shipping
 import { useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { usePlatform } from '../../shared/plugins';
+import { useSetupReturn } from '../../features/connections/hooks/use-setup-return';
 import {
   useOAuthReauthReturn,
   type OAuthCallbackResult,
@@ -49,9 +50,10 @@ export function AllegroConnectCallbackPage(): ReactElement {
           ? { status: 'error', message: copy.invalid.message }
           : { status: 'pending' };
   const isReauth = useOAuthReauthReturn('allegro', platformLabel, state, reauthResult);
+  const isSetup = useSetupReturn(state, reauthResult);
 
   function renderContent(): ReactElement {
-    if (isReauth) {
+    if (isReauth || isSetup) {
       return <LoadingState title={copy.pending.title} message={copy.pending.message} />;
     }
     if (oauthError) {

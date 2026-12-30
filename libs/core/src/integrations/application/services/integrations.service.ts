@@ -210,7 +210,9 @@ export class IntegrationsService implements IIntegrationsService {
           // (the scheduler `connectionFilter` fan-out) never trigger any adapter
           // construction; a caller that reads `.adapter` gets the same instance
           // the eager path builds (returned as the memoized construction
-          // Promise). No current lazy caller reads `.adapter`.
+          // Promise). `OrderSyncService` and `ReturnCustodyService` do that
+          // once they know which connections they need, so they await it and
+          // handle `AdapterNotFoundException` themselves.
           if (filters.lazy) {
             results.push(
               this.buildLazyCapabilityEntry<T>(connection, metadata, adapterKey, filters.capability)
@@ -272,8 +274,9 @@ export class IntegrationsService implements IIntegrationsService {
    * result; subsequent reads return the same construction Promise. Callers that
    * read only `.connection` never construct anything. (Construction is async, so
    * the getter yields the in-flight `Promise<T>`; the field is typed `T` to keep
-   * the result shape identical to the eager path — no current lazy caller awaits
-   * `.adapter`, and the eager path remains the default for those that do.)
+   * the result shape identical to the eager path. `OrderSyncService` and
+   * `ReturnCustodyService` await it; a construction failure, including
+   * `AdapterNotFoundException`, reaches them and not the listing.)
    */
   private buildLazyCapabilityEntry<T>(
     connection: Connection,

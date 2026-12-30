@@ -428,6 +428,8 @@ export interface ListUnrelayedShippedDispatchesInput {
    */
   readonly shippedBefore: Date;
   readonly limit: number;
+  /** Works this run already examined, so one that has to wait does not fill every page (#4659). */
+  readonly excludeWorkIds?: readonly string[];
 }
 
 /**

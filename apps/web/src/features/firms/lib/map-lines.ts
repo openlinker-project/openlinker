@@ -1,0 +1,77 @@
+/**
+ * Map Lines
+ *
+ * The lines of the connections map, from the boxes on the screen. Pure, so both
+ * layouts are tested without a browser.
+ *
+ * @module features/firms/lib
+ */
+export interface Box {
+  /** Left edge. */
+  x: number;
+  y: number;
+  /** Right edge. */
+  r: number;
+  h: number;
+}
+export interface MapBoxes {
+  width: number;
+  hub: Box;
+  /** Accounts, top to bottom. */
+  ins: ReadonlyArray<{ id: string; box: Box }>;
+  /** What serves them, top to bottom (side by side on a phone). */
+  outs: ReadonlyArray<{ id: string; box: Box }>;
+}
+export interface MapLine {
+  id: string;
+  d: string;
+}
+
+/** On a phone OpenLinker is a bar across the page. */
+export const isUpright = ({ width, hub }: Pick<MapBoxes, 'width' | 'hub'>): boolean =>
+  hub.r - hub.x > width * 0.7;
+
+const n = (value: number): string => value.toFixed(1);
+
+function curve(x1: number, y1: number, x2: number, y2: number): string {
+  const bend = (x2 - x1) * 0.55;
+  return `M${n(x1)} ${n(y1)} C${n(x1 + bend)} ${n(y1)} ${n(x2 - bend)} ${n(y2)} ${n(x2)} ${n(y2)}`;
+}
+
+export function mapLines(boxes: MapBoxes): MapLine[] {
+  const { hub, ins, outs } = boxes;
+  if (isUpright(boxes)) {
+    // Each account has its own lane in the left margin; each column below has one trunk.
+    const gap = Math.min(7, 26 / Math.max(1, ins.length - 1));
+    return [
+      ...ins.map(({ id, box }, i) => {
+        const x = hub.x + 6 + i * gap;
+        const y = box.y + box.h / 2;
+        return {
+          id,
+          d: `M${n(box.x)} ${n(y)} L${n(x + 8)} ${n(y)} Q${n(x)} ${n(y)} ${n(x)} ${n(y + 8)} L${n(x)} ${n(hub.y)}`,
+        };
+      }),
+      ...outs.map(({ id, box }) => {
+        const x = box.x - 9;
+        const y = box.y + Math.min(box.h / 2, 28);
+        return {
+          id,
+          d: `M${n(x)} ${n(hub.y + hub.h)} L${n(x)} ${n(y - 7)} Q${n(x)} ${n(y)} ${n(x + 7)} ${n(y)} L${n(box.x)} ${n(y)}`,
+        };
+      }),
+    ];
+  }
+  const slot = (i: number, count: number): number =>
+    hub.y + hub.h * (count === 1 ? 0.5 : 0.18 + (0.64 * i) / (count - 1));
+  return [
+    ...ins.map(({ id, box }, i) => ({
+      id,
+      d: curve(box.r, box.y + box.h / 2, hub.x, slot(i, ins.length)),
+    })),
+    ...outs.map(({ id, box }, i) => ({
+      id,
+      d: curve(hub.r, slot(i, outs.length), box.x, box.y + box.h / 2),
+    })),
+  ];
+}

@@ -248,8 +248,14 @@ export interface ConnectionConfig {
    */
   autoDispatch?: {
     enabled?: boolean;
+    /** When the label is bought (#2729, D1): `'on-accept'` (default) or `'on-parcel-closed'`. */
+    trigger?: string;
     parcelTemplate?: string;
     defaultWeightGrams?: number;
+    /** Default parcel box in mm (#3571); set all three or none. */
+    lengthMm?: number;
+    widthMm?: number;
+    heightMm?: number;
   };
   /**
    * How the delivery line reads on sales documents, per buyer country (#3905,
@@ -296,6 +302,8 @@ export interface ConnectionCreate {
    * this to the adapter's full supported set (behavior-preserving).
    */
   enabledCapabilities?: string[];
+  /** Owning firm (ADR-093). Resolved by `ConnectionService` when the caller names none. */
+  firmId?: string | null;
 }
 
 /**
@@ -330,6 +338,8 @@ export interface ConnectionUpdate {
    * chosen by a caller.
    */
   credentialsRef?: string;
+  /** Written only by `IFirmsService.assignConnection`, and absent from the HTTP update DTO. */
+  firmId?: string;
 }
 
 /**
@@ -344,6 +354,8 @@ export interface ConnectionFilters {
    * other status is returned. `status: 'archived'` is the only way to list them.
    */
   status?: ConnectionStatus;
+  /** Connections owned by this firm. A contract shared with it is not included. */
+  firmId?: string;
 }
 
 /**

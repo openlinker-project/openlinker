@@ -871,6 +871,7 @@
       },
       "connectedSystems": "Connected systems",
       "coreServices": "Core services",
+      "heldInOwnQueue": "Not checked - this connection's rate limit left no room for the test in time.",
       "legend": {
         "failing": {
           "one": "{n} failing",

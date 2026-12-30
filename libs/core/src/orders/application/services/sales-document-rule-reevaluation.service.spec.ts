@@ -7,6 +7,8 @@
  * trigger model's) decision, asserted in its own spec. One preview case runs
  * the real rule engine, so the candidate threading is proved end to end.
  */
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { IAutoIssueTriggerService } from '@openlinker/core/invoicing';
 import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
@@ -139,6 +141,8 @@ describe('SalesDocumentRuleReevaluationService', () => {
       rules as unknown as ISalesDocumentRulesService,
       autoIssueTrigger as unknown as IAutoIssueTriggerService,
       jobEnqueue as unknown as JobEnqueuePort,
+      { list: () => Promise.resolve([]) } as unknown as ConnectionPort,
+      singleFirmScopeService(),
     );
   });
 

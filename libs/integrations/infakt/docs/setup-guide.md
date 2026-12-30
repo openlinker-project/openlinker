@@ -97,8 +97,9 @@ permissions and the KSeF lane as unchecked: a KSeF problem shows only at the fir
 
 Both payment fields stay editable after creation. On the connection **Edit** form,
 the **Payment method for invoice** disclosure exposes the same **Default payment
-method** select plus a **Bank account for Transfer invoices** picker populated live
-from inFakt. Picking a different account persists it eagerly and syncs it back as the
+method** select. The **Bank account for Transfer invoices** picker below it is
+populated live from inFakt and is there for `Cash` too: an order the buyer paid by
+bank transfer gets a transfer invoice with that account. Picking a different account persists it eagerly and syncs it back as the
 default account in inFakt, so the connection config and the inFakt account never
 drift apart.
 

@@ -88,6 +88,9 @@
     "setupCard": {
       "badge": "OAuth 2.0",
       "description": "Kupuj etykiety DPD, UPS, InPost i innych przewoźników przez jedno konto Furgonetka."
+    },
+    "tile": {
+      "labels": "Jedno konto, wielu przewoźników, na przykład DPD, InPost i ORLEN Paczka."
     }
   },
   "settings": {

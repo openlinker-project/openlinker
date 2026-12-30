@@ -8,22 +8,18 @@
  * opens upward in the sidebar footer and downward in a top bar (`placement`);
  * inside the mobile drawer's `<dialog>` it renders into that dialog.
  *
- * A language not fully translated yet carries a Beta badge whose hint opens on
- * hover; screen readers get the same sentence as the option's description.
- *
  * The list itself (`LanguageOptionList`) is shared with the account menu
  * (`LanguageMenuList`, #4021), so the language rows look and behave the same
  * in both places.
  *
  * @module features/language/components
  */
-import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useId, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useId, type KeyboardEvent, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import type { SupportedLocale } from '../../../shared/i18n/i18n.types';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { useOptionalLocale } from '../../../shared/i18n/use-locale';
-import { LanguageFlag, MotionPopover, OptionList, PeekButton, SNAPPY_SPRING, useAnchoredPopover } from '@openlinker/ui';
+import { LanguageFlag, MotionPopover, OptionList, PeekButton, useAnchoredPopover } from '@openlinker/ui';
 import type { OptionListItem } from '@openlinker/ui';
 import { LANGUAGE_OPTIONS } from '../hooks/use-language-options';
 
@@ -56,28 +52,6 @@ export function restoreFocusAfterLanguageChange(element: HTMLElement | null): vo
   }
   element?.focus();
   if (element !== null && document.activeElement === element) refocusRequestedAt = null;
-}
-
-/**
- * Narrows a wrapped text box to its widest line. CSS cannot: once text wraps,
- * the box keeps its full max width and leaves empty space beside a centred
- * line. Measured in the box's own (unscaled) pixels, since Motion may be
- * mid-scale when this runs.
- */
-function shrinkToText(el: HTMLElement | null): void {
-  if (!el) return;
-  el.style.width = '';
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const widest = Math.max(0, ...Array.from(range.getClientRects(), (rect) => rect.width));
-  const scale = el.getBoundingClientRect().width / el.offsetWidth || 1;
-  const style = getComputedStyle(el);
-  const chrome =
-    parseFloat(style.paddingLeft) +
-    parseFloat(style.paddingRight) +
-    parseFloat(style.borderLeftWidth) +
-    parseFloat(style.borderRightWidth);
-  if (widest > 0) el.style.width = `${Math.ceil(widest / scale + chrome) + 1}px`;
 }
 
 export interface LanguageSwitchProps {
@@ -179,8 +153,7 @@ interface LanguageOptionListProps {
 }
 
 /**
- * Every shipped language as an `OptionList` row: flag, native name, code and,
- * for a language not fully translated yet, the Beta badge with its hover hint.
+ * Every shipped language as an `OptionList` row: flag, native name and code.
  * The one list both the popover and the account menu render.
  */
 function LanguageOptionList({
@@ -192,79 +165,25 @@ function LanguageOptionList({
   id,
   ...aria
 }: LanguageOptionListProps): ReactElement {
-  const copy = useMessages('ui').languageSwitch;
-  const [betaHint, setBetaHint] = useState(false);
-  const betaHintId = useId();
-
   const options: OptionListItem<SupportedLocale>[] = LANGUAGE_OPTIONS.map((option) => ({
     value: option.code,
     label: option.name,
     icon: <LanguageFlag code={option.code} />,
     meta: option.code.toUpperCase(),
     lang: option.code,
-    'aria-describedby': option.beta ? betaHintId : undefined,
-    badge: option.beta ? (
-      <span
-        className="language-switch__beta"
-        onPointerEnter={() => setBetaHint(true)}
-        onPointerLeave={() => setBetaHint(false)}
-      >
-        {copy.beta}
-      </span>
-    ) : undefined,
-    // A hover popover in the list's own motion language: the same spring,
-    // scale and blur, centred over the row. Decorative; screen readers get the
-    // same sentence through the option's description.
-    extra: option.beta ? (
-      <AnimatePresence>
-        {betaHint ? (
-          <motion.span
-            ref={shrinkToText}
-            className="language-switch__hint"
-            aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.92, x: '-50%', y: 4, filter: 'blur(4px)' }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              x: '-50%',
-              y: 0,
-              filter: 'blur(0px)',
-              transition: { ...SNAPPY_SPRING, delay: 0.12 },
-            }}
-            exit={{
-              opacity: 0,
-              scale: 0.96,
-              x: '-50%',
-              y: 2,
-              filter: 'blur(2px)',
-              transition: { duration: 0.12 },
-            }}
-          >
-            {copy.betaHint}
-          </motion.span>
-        ) : null}
-      </AnimatePresence>
-    ) : undefined,
   }));
 
   return (
-    <>
-      {/* The Beta option's description for screen readers. Kept outside the
-          rows: a row's grid would otherwise give it a cell of its own. */}
-      <span id={betaHintId} className="sr-only">
-        {copy.betaHint}
-      </span>
-      <OptionList
-        id={id}
-        options={options}
-        value={value}
-        onSelect={onSelect}
-        onDismiss={onDismiss}
-        autoFocus={autoFocus}
-        entrance={entrance}
-        {...aria}
-      />
-    </>
+    <OptionList
+      id={id}
+      options={options}
+      value={value}
+      onSelect={onSelect}
+      onDismiss={onDismiss}
+      autoFocus={autoFocus}
+      entrance={entrance}
+      {...aria}
+    />
   );
 }
 

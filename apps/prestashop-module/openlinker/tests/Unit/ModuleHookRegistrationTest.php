@@ -124,4 +124,49 @@ class ModuleHookRegistrationTest extends TestCase
     {
         self::assertMatchesRegularExpression("/'min' => '1\\.7\\.6\\.0'/", self::$source);
     }
+
+    /**
+     * PrestaShop passes the row as `order_history` on every version. Any other
+     * key makes the handler return with no event and no log entry (#4645).
+     */
+    public function testStatusHandlerReadsTheKeyPrestaShopPasses(): void
+    {
+        $body = $this->methodBody('hookActionOrderHistoryAddAfter');
+
+        self::assertStringContainsString("\$params['order_history']", $body);
+        self::assertStringNotContainsString('orderHistory', $body);
+        self::assertStringContainsString("'eventType' => 'order.status_changed'", $body);
+    }
+
+    /**
+     * PrestaShop adds the first status row while it creates the order. The two
+     * hooks run in either order depending on the version, so each handler has
+     * to look for the other one's event.
+     */
+    public function testNewOrderReportsOnlyOrderCreated(): void
+    {
+        $status = $this->methodBody('hookActionOrderHistoryAddAfter');
+        $check = strpos($status, "isEventQueued(\$connectionId, 'order.created', 'order',");
+        $enqueue = strpos($status, 'enqueueEvent(');
+        self::assertNotFalse($check);
+        self::assertNotFalse($enqueue);
+        self::assertLessThan($enqueue, $check);
+
+        $created = $this->methodBody('hookActionValidateOrderAfter');
+        $discard = strpos($created, "discardQueuedEvent(\$connectionId, 'order.status_changed', 'order',");
+        $enqueue = strpos($created, 'enqueueEvent(');
+        self::assertNotFalse($discard);
+        self::assertNotFalse($enqueue);
+        self::assertLessThan($discard, $enqueue, 'order.created must be stored before the status event is removed');
+    }
+
+    private function methodBody(string $method): string
+    {
+        $start = strpos(self::$source, 'public function ' . $method . '(');
+        self::assertNotFalse($start);
+        $end = strpos(self::$source, "\n    }\n", $start);
+        self::assertNotFalse($end);
+
+        return substr(self::$source, $start, $end - $start);
+    }
 }

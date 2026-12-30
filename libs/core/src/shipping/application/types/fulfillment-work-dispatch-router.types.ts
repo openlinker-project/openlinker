@@ -8,8 +8,8 @@
  *
  * The four work-grain arms mirror `FulfillmentDispatchRelayOutcome` one for one
  * (`@openlinker/core/orders`), so a caller that only ever saw the work-grain
- * relay reads them unchanged. The two shipment-grain arms are what the router
- * adds.
+ * relay reads them unchanged. The two shipment-grain arms and `awaiting-label`
+ * are what the router adds.
  *
  * @module libs/core/src/shipping/application/types
  */
@@ -31,9 +31,16 @@ export type WorkDispatchRouteOutcome =
    * shipment-grain path. `reason` is log text only, never persisted.
    */
   | { readonly status: 'shipment-failed'; readonly shipmentId: string; readonly reason: string }
+  /**
+   * The holder buys the label when the box closes and this work has no label yet
+   * (#4659). Nothing was relayed and the slot stays UNCLAIMED: the channel is
+   * told through the shipment once the label exists, so the tracking number
+   * follows. A work whose label is refused stays here until somebody adds one.
+   */
+  | { readonly status: 'awaiting-label' }
   /** Work-grain relay ran and its claim is kept (see `FulfillmentDispatchRelayOutcome`). */
   | { readonly status: 'relayed' }
-  /** Work-grain relay failed transiently everywhere; its claim was released. */
+  /** Nothing landed for a transient reason and the slot is open; a later pass retries. */
   | { readonly status: 'released'; readonly reason: string }
   /** A peer holds the work-grain slot. Nothing was relayed. */
   | { readonly status: 'already-relayed' }
