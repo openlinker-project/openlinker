@@ -7,7 +7,7 @@
  * `showcases.<id>.{title,why,stops.<n>.{title,body}}`, never here.
  * `scripts/check-release-center-catalog.mjs` reads this file textually, so keep
  * each entry's `id` and `introducedIn` as plain string literals and write every
- * stop as one `{ routePattern: '...', target: '...' }` object on its own line.
+ * stop as one `{ routePattern: '...', target: '...' }` object on its own line (`search` and `follow` go after).
  * Array order is the order on the release card and in "Start the guide".
  *
  * @module features/release-center
@@ -96,6 +96,25 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
       { routePattern: 'returns', target: 'returns-views' },
       { routePattern: 'returns', target: 'returns-actions' },
     ],
+  },
+  {
+    id: 'sales-spaces',
+    introducedIn: '0.26.0',
+    appliesWhen: (ctx) => ctx.can('connections:read'),
+    // `?space=` folds every space and no query opens the only one, so both views show with one space or many.
+    // Each target is on a folded space as well as on an open one: the ring moves on when the operator opens it.
+    stops: [
+      { routePattern: 'connections', target: 'spaces-list', search: '?space=' },
+      { routePattern: 'connections', target: 'space', search: '' },
+      { routePattern: 'connections', target: 'space-connection' },
+    ],
+  },
+  {
+    id: 'add-connections',
+    introducedIn: '0.26.0',
+    // The platforms to tick unfold only for somebody who may add a connection.
+    appliesWhen: (ctx) => ctx.can('connections:read') && ctx.can('connections:write'),
+    stops: [{ routePattern: 'connections', target: 'space', search: '?add=all' }],
   },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {

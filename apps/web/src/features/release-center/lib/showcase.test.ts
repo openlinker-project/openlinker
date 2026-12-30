@@ -108,3 +108,20 @@ describe('v0.23.0 showcases per session', () => {
     expect(ids(['bench:read'])).toEqual([]);
   });
 });
+
+describe('v0.26.0 showcases per session', () => {
+  const ids = (permissions: readonly string[]): string[] =>
+    buildShowcaseInstances(RELEASE_SHOWCASES, '0.26.0', {
+      oms: 'off',
+      role: 'viewer',
+      can: (permission) => permissions.includes(permission),
+    })
+      .filter((instance) => instance.showcase.introducedIn === '0.26.0')
+      .map((instance) => instance.showcase.id);
+
+  it('should show the sales spaces to a reader and how to add connections only to somebody who may', () => {
+    expect(ids(['connections:read'])).toEqual(['sales-spaces']);
+    expect(ids(['connections:read', 'connections:write'])).toEqual(['sales-spaces', 'add-connections']);
+    expect(ids(['bench:read'])).toEqual([]);
+  });
+});

@@ -94,9 +94,9 @@ export function parseShowcaseEntries(source) {
     const block = source.slice(match.index, starts[i + 1]?.index ?? source.length);
     const introducedIn = new RegExp("introducedIn: '([^']*)'").exec(block)?.[1] ?? null;
     const standalone = introducedIn === null;
-    // A stop may carry a one-line `follow: { pathPrefix: '...', target: '...' }` after its target.
+    // A stop may carry a `search: '...'` and then a one-line `follow: { pathPrefix: '...', target: '...' }` after its target.
     const stops = [
-      ...block.matchAll(/\{\s*routePattern: '([^']*)',\s*target: '([^']*)'(?:,\s*follow: \{[^}]*\})?\s*\}/g),
+      ...block.matchAll(/\{\s*routePattern: '([^']*)',\s*target: '([^']*)'(?:,\s*search: '[^']*')?(?:,\s*follow: \{[^}]*\})?\s*\}/g),
     ];
     if (stops.length < 1 || stops.length > 3) {
       out.push({ id: `${match[1]}`, introducedIn, standalone, routePattern: null, target: null, stopCountError: stops.length });
@@ -350,7 +350,7 @@ function selfCheck() {
     process.exit(1);
   }
   const withFollow = parseShowcaseEntries(
-    "    id: 'two',\n    stops: [\n      { routePattern: 'orders', target: 'a', follow: { pathPrefix: 'orders', target: 'b' } },\n    ],\n"
+    "    id: 'two',\n    stops: [\n      { routePattern: 'orders', target: 'a', search: '?x=', follow: { pathPrefix: 'orders', target: 'b' } },\n    ],\n"
   );
   if (withFollow.length !== 1 || withFollow[0].target !== 'a') {
     console.error('check-release-center-catalog --self-check FAILED: parseShowcaseEntries with follow');

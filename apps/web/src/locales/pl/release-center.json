@@ -146,6 +146,16 @@
     }
   },
   "showcases": {
+    "add-connections": {
+      "stops": {
+        "0": {
+          "body": "W przestrzeni kliknij „Dodaj połączenie” i zaznacz kilka platform naraz. Potem podłączysz je po kolei.",
+          "title": "Dodaj połączenie"
+        }
+      },
+      "title": "Kilka połączeń naraz",
+      "why": "Zaznacz wszystkie platformy, których używasz, i podłącz je po kolei."
+    },
     "automations-index": {
       "stops": {
         "0": {
@@ -283,6 +293,24 @@
       },
       "title": "Dokumenty sprzedaży według kanału",
       "why": "Reguły dla kraju dostawy i kanału sprzedaży, ostatni wiersz dla zamówień bez pasującej reguły i sprawdzenie, co dostanie każde zamówienie."
+    },
+    "sales-spaces": {
+      "stops": {
+        "0": {
+          "body": "Przestrzeń sprzedaży to jeden sklep albo marka z własnymi połączeniami. Gdy coś nie działa, zobaczysz to nad tabelą, pod „Do poprawy”.",
+          "title": "Wszystkie przestrzenie"
+        },
+        "1": {
+          "body": "Kliknięcie przestrzeni otwiera jej mapę. Widać na niej, skąd są zamówienia i produkty, kto wozi paczki i kto wystawia faktury.",
+          "title": "Mapa przestrzeni"
+        },
+        "2": {
+          "body": "W otwartej przestrzeni kliknij połączenie. Na jego karcie jest wybór: skąd produkty, kto wozi paczki i kto wystawia faktury.",
+          "title": "Karta połączenia"
+        }
+      },
+      "title": "Przestrzenie sprzedaży",
+      "why": "Każdy sklep albo marka ma własne połączenia, a mapa pokazuje drogę zamówienia."
     },
     "sidebar-and-start": {
       "stops": {

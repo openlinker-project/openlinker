@@ -142,6 +142,16 @@
     }
   },
   "showcases": {
+    "add-connections": {
+      "stops": {
+        "0": {
+          "body": "In a space, click “Add connection” and tick several platforms at once. Then you connect them in turn.",
+          "title": "Add connection"
+        }
+      },
+      "title": "Several connections at once",
+      "why": "Tick every platform you use and connect them in turn."
+    },
     "automations-index": {
       "stops": {
         "0": {
@@ -279,6 +289,24 @@
       },
       "title": "Sales documents per sales channel",
       "why": "Rules per delivery country and sales channel, a last row for orders no rule matches, and a check of what each order gets."
+    },
+    "sales-spaces": {
+      "stops": {
+        "0": {
+          "body": "A sales space is one shop or brand with its own connections. When something does not work, you see it above the table, under “To fix”.",
+          "title": "All spaces"
+        },
+        "1": {
+          "body": "Clicking a space opens its map. It shows where orders and products come from, who delivers the parcels and who issues the invoices.",
+          "title": "The map of a space"
+        },
+        "2": {
+          "body": "In an open space, click a connection. Its card has the choices: where products come from, who delivers the parcels and who issues the invoices.",
+          "title": "The card of a connection"
+        }
+      },
+      "title": "Sales spaces",
+      "why": "Every shop or brand has its own connections, and the map shows the way of an order."
     },
     "sidebar-and-start": {
       "stops": {
