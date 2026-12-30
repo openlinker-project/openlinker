@@ -18,6 +18,65 @@
       "title": "New keys saved"
     }
   },
+  "offerValidation": {
+    "descriptionTooLong": {
+      "detail": "Shorten the description of this offer.",
+      "title": "InPost allows 100 000 characters in a description."
+    },
+    "descriptionTooShort": {
+      "detail": "Write a longer description here, or in your shop. Formatting does not count.",
+      "title": "InPost needs a description in Polish with at least 100 characters."
+    },
+    "labels": {
+      "descriptionTooLong": "description too long",
+      "descriptionTooShort": "description too short",
+      "missingAttributes": "missing attributes",
+      "noBrand": "no brand",
+      "noEanOrMpn": "no EAN or MPN",
+      "noImage": "no image",
+      "noTaxRate": "no tax rate",
+      "privateImage": "image not public",
+      "taxRateNotSupported": "tax rate not accepted",
+      "titleTooLong": "title too long"
+    },
+    "missingAttributes": {
+      "detail": "Fill them in the parameters section. If the list does not show, choose the category again.",
+      "listDetail": "Select one to go to its field.",
+      "listTitle": {
+        "one": "InPost needs {n} more attribute of this category:",
+        "other": "InPost needs {n} more attributes of this category:"
+      },
+      "title": "InPost needs the required attributes of this category."
+    },
+    "noBrand": {
+      "detail": "Fill in the parameter \"Marka\", or add an attribute rule that fills it for every product.",
+      "title": "InPost needs the brand of the product."
+    },
+    "noEanOrMpn": {
+      "detail": "Enter the EAN, or fill in the parameter \"Numer producenta (MPN)\".",
+      "title": "InPost needs an EAN or a manufacturer number."
+    },
+    "noImage": {
+      "detail": "Add an image in the images section.",
+      "title": "InPost needs at least one image."
+    },
+    "noTaxRate": {
+      "detail": "Set the tax rate in your shop and wait for the product sync.",
+      "title": "InPost needs a tax rate, and this product has none."
+    },
+    "privateImage": {
+      "detail": "Each image needs a public address that starts with https. Remove the image, or add it from a public address.",
+      "title": "InPost cannot download one of the images."
+    },
+    "taxRateNotSupported": {
+      "detail": "A product without VAT or exempt from it can be listed only in the InPost Merchant Portal.",
+      "title": "InPost accepts only tax rates in percent."
+    },
+    "titleTooLong": {
+      "detail": "Shorten the title of this offer.",
+      "title": "InPost allows 150 characters in a title."
+    }
+  },
   "plugin": {
     "name": "InPost Buy - sales in the InPost app",
     "setupCard": {
@@ -25,7 +84,7 @@
       "description": "Connect your store on InPost Buy (InPost Von Halsky), the marketplace in the InPost Mobile app. This does not buy shipping labels."
     },
     "tile": {
-      "offers": "You list offers in the InPost panel and we keep their stock up to date.",
+      "offers": "Create offers here, or link the ones from the InPost panel. We keep their stock up to date.",
       "orders": "We fetch paid orders."
     }
   },
@@ -84,7 +143,7 @@
     }
   },
   "setupPage": {
-    "description": "OpenLinker links your InPost Buy offers to your products, keeps their stock up to date and imports your orders.",
+    "description": "OpenLinker creates and links your InPost Buy offers, keeps their stock up to date and imports your orders.",
     "eyebrow": "Integrations",
     "title": "Connect InPost Buy"
   },

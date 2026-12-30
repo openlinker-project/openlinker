@@ -739,6 +739,8 @@ function BulkEditModalForm({
       // (#4456); a section with none marked falls back to its first control.
       const control =
         anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        // A rich-text field starts with its toolbar, so its text area goes first.
+        anchor.querySelector<HTMLElement>('[contenteditable="true"]') ??
         anchor.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button');
       (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
       control?.focus({ preventScroll: true });
@@ -2559,7 +2561,7 @@ function BaseDescriptionField({
   const form = useFormContext<BulkEditModalValues>();
   const error = form.formState.errors.description?.message;
   return (
-    <div className="bulk-editor__field">
+    <div className="bulk-editor__field" data-focus-field="description">
       <label>
         {copy.description.label}
         {productId !== '' ? (

@@ -2,9 +2,10 @@
  * InPost Von Halsky plugin (#4690)
  *
  * Front for the InPost Von Halsky (InPost Buy) sales channel: the guided setup
- * route and card, the edit section, the credentials panel and the wording of a
- * failed connection test. The `inpost` plugin is a different product, the ShipX
- * account that buys shipping labels, so both names say what the product does.
+ * route and card, the edit section, the credentials panel, the wording of a
+ * failed connection test and the checks of the offer wizard. The `inpost` plugin
+ * is a different product, the ShipX account that buys shipping labels, so both
+ * names say what the product does.
  *
  * @module plugins/inpost-vonhalsky
  */
@@ -15,6 +16,7 @@ import { VonHalskyStructuredSection } from './components/inpost-vonhalsky-struct
 import { describeVonHalskyTestFailure } from './describe-vonhalsky-test-failure';
 import { getVonHalskyMessages, vonHalskyMessages } from './messages';
 import { vonHalskyConnectionConfig } from './vonhalsky-connection-config';
+import { vonHalskyOfferValidation } from './vonhalsky-offer-validation';
 import { vonHalskySetupRoute } from './vonhalsky-setup.route';
 import { VONHALSKY_PLATFORM_TYPE } from './vonhalsky-setup.schema';
 
@@ -81,5 +83,7 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
     connectionConfig: vonHalskyConnectionConfig,
     CredentialsPanel: VonHalskyCredentialsPanel,
     describeTestFailure: describeVonHalskyTestFailure,
+    offerValidation: vonHalskyOfferValidation,
+    supportsListingEdit: true,
   },
 });

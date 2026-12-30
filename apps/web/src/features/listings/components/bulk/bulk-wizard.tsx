@@ -1127,6 +1127,7 @@ export function BulkWizard({
                 currency={config.currency}
                 platformValidate={platformValidate}
                 destinationResolvesCategoryAtSubmit={destinationResolvesCategoryFromManifest}
+                generatesDescription={config.generateDescription}
                 onBack={() => {
                   setStep('config');
                 }}
