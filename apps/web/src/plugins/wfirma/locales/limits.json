@@ -1,0 +1,16 @@
+{
+  "correction.cancel": 10,
+  "correction.submit": 18,
+  "credentials.cancel": 10,
+  "credentials.rotate": 20,
+  "credentials.save": 22,
+  "invoiceDetail.notSentBadge": 22,
+  "invoiceDetail.pdf": 16,
+  "invoiceDetail.waitingBadge": 22,
+  "plugin.setupCard.badge": 11,
+  "setupForm.connect": 22,
+  "setupForm.done": 24,
+  "setupForm.test.run": 18,
+  "setupPage.chips.guided": 19,
+  "setupPage.chips.keys": 11
+}

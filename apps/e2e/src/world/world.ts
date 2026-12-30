@@ -21,6 +21,7 @@ export const PlatformType = {
   ksef: 'ksef',
   infakt: 'infakt',
   fakturownia: 'fakturownia',
+  wfirma: 'wfirma',
   // Subiekt GT and Subiekt nexo are two different InsERT products behind two
   // different bridges (#3464) - a connection created under the wrong identity
   // points at an adapter that cannot talk to it, so they are never one value.

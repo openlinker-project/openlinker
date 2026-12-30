@@ -39,6 +39,7 @@ import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
 import { SubiektIntegrationModule } from '@openlinker/integrations-subiekt';
 import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openlinker/integrations-subiekt-nexo';
 import { FakturowniaIntegrationModule } from '@openlinker/integrations-fakturownia';
+import { WfirmaIntegrationModule } from '@openlinker/integrations-wfirma';
 import { InfaktIntegrationModule } from '@openlinker/integrations-infakt';
 import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
 import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
@@ -73,6 +74,8 @@ export const apiPlugins: PluginEntry[] = [
   InfaktIntegrationModule,
   // #4702: Fakturownia invoicing adapter (KSeF sent by Fakturownia).
   FakturowniaIntegrationModule,
+  // #4745: wFirma invoicing adapter (KSeF sent by wFirma).
+  WfirmaIntegrationModule,
   // #1908 / ADR-042: eparagony.pl fiscalization adapter - resolves the
   // 'Fiscalization' capability so an operator can register a completed sale
   // as a Polish fiscal e-receipt.

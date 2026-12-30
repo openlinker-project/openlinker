@@ -883,6 +883,7 @@ module.exports = {
         'libs/integrations/fx/**/*.ts',
         'libs/integrations/infakt/**/*.ts',
         'libs/integrations/fakturownia/**/*.ts',
+        'libs/integrations/wfirma/**/*.ts',
         'libs/integrations/inpost/**/*.ts',
         'libs/integrations/ksef/**/*.ts',
         'libs/integrations/subiekt/**/*.ts',

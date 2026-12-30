@@ -59,6 +59,7 @@ const SCAN_ROOTS = [
   'libs/integrations/fx',
   'libs/integrations/infakt',
   'libs/integrations/fakturownia',
+  'libs/integrations/wfirma',
   'libs/integrations/inpost',
   'libs/integrations/ksef',
   'libs/integrations/subiekt',

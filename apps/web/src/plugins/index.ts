@@ -48,6 +48,7 @@ import { dpdPlugin } from './dpd';
 import { eparagonyPlugin } from './eparagony';
 import { erliPlugin } from './erli';
 import { fakturowniaPlugin } from './fakturownia';
+import { wfirmaPlugin } from './wfirma';
 import { furgonetkaPlugin } from './furgonetka';
 import { infaktPlugin } from './infakt';
 import { inpostPlugin } from './inpost';
@@ -76,6 +77,7 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   ksefPlugin,
   infaktPlugin,
   fakturowniaPlugin,
+  wfirmaPlugin,
   eparagonyPlugin,
   shoperPlugin,
   shopifyPlugin,

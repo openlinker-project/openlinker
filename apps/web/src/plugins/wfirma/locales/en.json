@@ -1,0 +1,135 @@
+{
+  "bankAccount": {
+    "checkFailed": "Couldn't read bank accounts from wFirma. Transfer invoices keep using the account saved before.",
+    "checking": "Reading bank accounts from wFirma…",
+    "companyChanged": "Save the new company ID first, then choose its bank account.",
+    "description": "Printed on invoices paid by transfer. Without a choice, wFirma uses its own default account.",
+    "gone": "This account is no longer in wFirma. Pick another one, or wFirma may refuse transfer invoices.",
+    "label": "Bank account for transfer invoices",
+    "none": "There is no bank account in wFirma yet. Add one there to print it on transfer invoices.",
+    "option": "{bank} - {number}",
+    "unset": "Not chosen"
+  },
+  "correction": {
+    "cancel": "Cancel",
+    "correcting": "Correcting <strong>{reference}</strong>",
+    "failed": "Correction not issued",
+    "issued": "Correction issued",
+    "issuedBody": "The correction is in wFirma. Its KSeF status will appear on the document.",
+    "linesRequired": "Change the quantity or price of at least one line.",
+    "linesUnavailable": "OpenLinker could not load the lines of this invoice, so it cannot be corrected here. Reload the page, or correct it in wFirma.",
+    "loadingLines": "Loading invoice lines…",
+    "providerTag": "Issued in wFirma",
+    "submit": "Issue correction",
+    "submitting": "Issuing…",
+    "title": "Issue a correction"
+  },
+  "credentials": {
+    "cancel": "Cancel",
+    "description": "Stored securely on the server and never shown again. Enter all three keys.",
+    "envBacked": "Environment variable (not editable here)",
+    "label": "wFirma keys",
+    "rotate": "Change keys",
+    "rotating": "Saving…",
+    "save": "Save new keys",
+    "toast": {
+      "description": "The new wFirma keys are now in use.",
+      "title": "Keys changed"
+    }
+  },
+  "errors": {
+    "accessKeyRequired": "Enter the access key.",
+    "appKeyRequired": "Enter the application key.",
+    "companyId": "Enter the company ID, digits only.",
+    "nameRequired": "Enter a connection name.",
+    "secretKeyRequired": "Enter the secret key."
+  },
+  "fields": {
+    "companyId": {
+      "description": "The number of the company that issues the invoices. One wFirma account can have several companies.",
+      "label": "Company ID in wFirma"
+    },
+    "paymentMethod": {
+      "description": "Used when the order does not say how the buyer pays.",
+      "label": "Default payment method",
+      "options": {
+        "cash": "Cash",
+        "payment_card": "Card",
+        "transfer": "Bank transfer"
+      }
+    }
+  },
+  "invoiceDetail": {
+    "fixInApp": "Open the document in wFirma and check it there. OpenLinker does not send it to KSeF.",
+    "notSent": "wFirma has not sent this document to KSeF. Check in wFirma that KSeF is switched on for this company.",
+    "notSentBadge": "Not sent to KSeF",
+    "numberPending": "KSeF number pending",
+    "pdf": "Download PDF",
+    "pdfFailed": "PDF not downloaded",
+    "pdfFailedBody": "wFirma did not return the file. Try again in a moment.",
+    "rejected": "KSeF did not accept this document.",
+    "title": "KSeF (via wFirma)",
+    "waiting": "wFirma sends documents to KSeF by itself, a few minutes after issuing. The KSeF number and the PDF will appear here.",
+    "waitingBadge": "Waiting for KSeF"
+  },
+  "keys": {
+    "accessKey": {
+      "description": "In wFirma: Settings, Security, Applications, API keys.",
+      "label": "Access key (accessKey)"
+    },
+    "appKey": {
+      "description": "You get it from wFirma support, not from the panel.",
+      "label": "Application key (appKey)"
+    },
+    "secretKey": {
+      "description": "wFirma shows it once, when the API key is created.",
+      "label": "Secret key (secretKey)"
+    }
+  },
+  "plugin": {
+    "documentRouteNote": "Invoice in wFirma, wFirma sends it to KSeF",
+    "setupCard": {
+      "badge": "API keys",
+      "description": "Polish online accounting that sends invoices to KSeF"
+    }
+  },
+  "setupForm": {
+    "back": "Connections",
+    "bankAccountFailed": "Bank account not saved",
+    "beforeYouStart": {
+      "body": "You need <strong>three keys</strong> and the <strong>company ID</strong>. wFirma sends invoices to KSeF by itself if KSeF is switched on for the company and for the user who created the keys. The first 1000 documents a month created through the API are free.",
+      "title": "Before you start"
+    },
+    "connect": "Connect wFirma",
+    "connecting": "Connecting…",
+    "createError": "Connection not created",
+    "created": {
+      "description": "wFirma connection \"{name}\" was created.",
+      "title": "Connection created"
+    },
+    "done": "Go to connection",
+    "name": {
+      "description": "How this account is called in OpenLinker.",
+      "label": "Connection name",
+      "placeholder": "My wFirma"
+    },
+    "test": {
+      "failed": "Connection test failed",
+      "fixHint": "Correct the keys or the company ID on the connection page.",
+      "ksefNote": "OpenLinker cannot check whether wFirma is connected to KSeF. You will see it on the first invoice.",
+      "passed": "Connection works",
+      "run": "Test again",
+      "running": "Testing…",
+      "unable": "Connection could not be tested"
+    }
+  },
+  "setupPage": {
+    "chips": {
+      "guided": "Guided setup",
+      "keys": "API keys"
+    },
+    "description": "OpenLinker issues invoices and corrections in your wFirma account. wFirma sends them to KSeF.",
+    "eyebrow": "Integrations",
+    "title": "Connect wFirma"
+  }
+}

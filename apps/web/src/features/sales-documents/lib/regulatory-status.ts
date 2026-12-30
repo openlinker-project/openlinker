@@ -23,7 +23,7 @@ export function toRegulatoryStatus(value: string | null | undefined): SalesDocum
 }
 
 /** Platforms whose invoices reach KSeF, whichever of them sends the document. */
-const KSEF_PLATFORMS: readonly string[] = ['ksef', 'infakt', 'fakturownia', 'subiekt-gt', 'subiekt-nexo'];
+const KSEF_PLATFORMS: readonly string[] = ['ksef', 'infakt', 'fakturownia', 'wfirma', 'subiekt-gt', 'subiekt-nexo'];
 
 export function isKsefPlatform(platformType: string | null | undefined): boolean {
   return platformType !== null && platformType !== undefined && KSEF_PLATFORMS.includes(platformType);
