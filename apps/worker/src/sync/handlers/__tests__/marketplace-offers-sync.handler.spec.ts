@@ -7,7 +7,7 @@
  */
 import { MarketplaceOffersSyncHandler } from '../marketplace-offers-sync.handler';
 import type { ConnectionCursorRepositoryPort } from '@openlinker/core/sync';
-import { SyncJobExecutionError } from '@openlinker/core/sync';
+import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
 import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import type { JobEnqueuePort } from '@openlinker/core/sync';
 
@@ -89,9 +89,10 @@ describe('MarketplaceOffersSyncHandler', () => {
       expect.objectContaining({
         jobType: 'marketplace.offers.sync',
         connectionId: 'connection-1',
-        idempotencyKey: 'marketplace.offers.sync:offers:connection-1:50',
+        idempotencyKey: 'marketplace.offers.sync:offers:connection-1:job-id:50',
         payload: expect.objectContaining({
           schemaVersion: 1,
+          runId: 'job-id',
           limit: 50,
           cursor: '50',
           feedType: 'offers',
@@ -99,6 +100,72 @@ describe('MarketplaceOffersSyncHandler', () => {
         }),
       })
     );
+  });
+
+  describe('follow-up key of a full scan', () => {
+    const followUpOf = async (
+      job: SyncJob,
+      nextCursor: string
+    ): Promise<{ key: string; payload: Record<string, unknown> }> => {
+      jobEnqueue.enqueueJob.mockClear();
+      offerMappingSync.sync.mockResolvedValue({ scanned: 1, linked: 0, skipped: 1, nextCursor });
+      await handler.execute(job);
+      const [request] = jobEnqueue.enqueueJob.mock.calls[0];
+      return { key: request.idempotencyKey, payload: request.payload };
+    };
+    const firstPage = { schemaVersion: 1, limit: 50, cursor: null, feedType: 'offers' };
+
+    it('should differ between two scans that reach the same offset', async () => {
+      const first = await followUpOf({ ...createJob(firstPage), id: 'scan-a' }, '50');
+      const second = await followUpOf({ ...createJob(firstPage), id: 'scan-b' }, '50');
+
+      expect(second.key).not.toBe(first.key);
+    });
+
+    it('should stay the same when a page is retried', async () => {
+      const first = await followUpOf({ ...createJob(firstPage), id: 'scan-a' }, '50');
+      const retried = await followUpOf({ ...createJob(firstPage), id: 'scan-a', attempts: 1 }, '50');
+
+      expect(retried.key).toBe(first.key);
+    });
+
+    it('should keep the run of the first page through the whole scan', async () => {
+      const second = await followUpOf({ ...createJob(firstPage), id: 'scan-a' }, '50');
+      const third = await followUpOf({ ...createJob(second.payload), id: 'page-2' }, '100');
+
+      expect(third.payload).toMatchObject({ runId: 'scan-a', cursor: '100' });
+      expect(third.key).toBe('marketplace.offers.sync:offers:connection-1:scan-a:100');
+    });
+
+    it('should accept a cursor that already names its scan', async () => {
+      const second = await followUpOf({ ...createJob(firstPage), id: 'scan-a' }, 'mfx1:50');
+
+      expect(second.payload).toMatchObject({ cursor: 'mfx1:50' });
+      expect(second.key).toBe('marketplace.offers.sync:offers:connection-1:scan-a:mfx1:50');
+    });
+  });
+
+  describe('when another run holds the connection', () => {
+    beforeEach(() => syncLock.acquire.mockResolvedValue(null));
+
+    it('should defer a page of a full scan, because its position is only in the job', async () => {
+      const job = createJob({ schemaVersion: 1, limit: 50, cursor: '50', feedType: 'offers' });
+
+      await expect(handler.execute(job)).rejects.toBeInstanceOf(ContendedWriteError);
+      expect(offerMappingSync.sync).not.toHaveBeenCalled();
+    });
+
+    it('should skip an events run, because the next tick reads the stored cursor', async () => {
+      const job = createJob({
+        schemaVersion: 1,
+        limit: 25,
+        cursorKey: 'allegro.offers.lastEventId',
+        feedType: 'events',
+      });
+
+      await expect(handler.execute(job)).resolves.toEqual({ outcome: 'ok' });
+      expect(offerMappingSync.sync).not.toHaveBeenCalled();
+    });
   });
 
   it('does not enqueue follow-up job when nextCursor is null', async () => {

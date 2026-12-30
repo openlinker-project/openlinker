@@ -54,8 +54,12 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
    * The page below reads the scan cursor and writes it back, so two runs for
    * one connection would race it and skip a whole cycle of rows. The `bulk`
    * lane used to serialise them at `perScope: 1`; it no longer does.
+   *
+   * Without a `cursorKey` the position lives only in this job, so a busy
+   * connection defers the page instead of dropping the rest of the scan.
    */
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
+    const payload = this.getPayload(job);
     return runExclusiveScanSweep({
       syncLock: this.syncLock,
       kind: 'offer-mapping',
@@ -65,13 +69,15 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       ),
       jobType: 'marketplace.offers.sync',
       logger: this.logger,
-      run: () => this.syncPage(job),
+      onContention: payload.cursorKey ? 'skip' : 'defer',
+      run: () => this.syncPage(job, payload),
     });
   }
 
-  private async syncPage(job: SyncJob): Promise<SyncJobHandlerResult> {
-    const payload = this.getPayload(job);
-
+  private async syncPage(
+    job: SyncJob,
+    payload: MarketplaceOffersSyncPayloadV1
+  ): Promise<SyncJobHandlerResult> {
     const feedType = payload.feedType ?? (payload.cursorKey ? 'events' : 'offers');
     if (feedType === 'events' && (!payload.cursorKey || typeof payload.cursorKey !== 'string')) {
       throw new SyncJobExecutionError(
@@ -110,6 +116,9 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       }
 
       if (cursorAdvanced) {
+        // An event id never repeats, an offset repeats in every scan. The first
+        // page's job id is the same on a retry and new for each scan.
+        const runId = feedType === 'offers' ? (payload.runId ?? job.id) : undefined;
         const followUpPayload: MarketplaceOffersSyncPayloadV1 = {
           schemaVersion: 1,
           limit: payload.limit,
@@ -117,9 +126,12 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
           cursorKey: payload.cursorKey,
           feedType,
           masterConnectionId: payload.masterConnectionId ?? null,
+          ...(runId === undefined ? {} : { runId }),
         };
 
-        const idempotencyKey = `marketplace.offers.sync:${feedType}:${job.connectionId}:${nextCursor}`;
+        const idempotencyKey = ['marketplace.offers.sync', feedType, job.connectionId, runId, nextCursor]
+          .filter((part) => part !== undefined)
+          .join(':');
 
         const followUpRequest: SyncJobRequest = {
           jobType: 'marketplace.offers.sync',
@@ -166,6 +178,7 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       cursorKey: payload.cursorKey,
       feedType: payload.feedType,
       masterConnectionId: payload.masterConnectionId ?? null,
+      ...(typeof payload.runId === 'string' ? { runId: payload.runId } : {}),
     };
   }
 }
