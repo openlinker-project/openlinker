@@ -1908,7 +1908,8 @@ export class OrdersController {
       'ORDER_ALREADY_CANCELLED | ORDER_ALREADY_SHIPPED | ORDER_HAS_FISCAL_RECEIPT | INVOICE_NOT_SETTLED | ' +
       'ORDER_CANCEL_IN_FLIGHT | ORDER_WORK_ACCEPTED_NEEDS_ACK | ORDER_CANCEL_CONTENDED | ' +
       'LABEL_NOT_VOIDABLE | CHANNEL_REFUSED_CANCEL | CHANNEL_CANNOT_CANCEL_PAID_ORDER | ' +
-      'CHANNEL_REFUND_NOT_SETTLED | CHANNEL_CANCEL_CHECK_FAILED (the last three carry `params.channel`)',
+      'CHANNEL_REFUND_NOT_SETTLED | CHANNEL_CANCEL_CHECK_FAILED | CHANNEL_CONNECTION_NOT_READY ' +
+      '(the last four carry `params.channel`; CHANNEL_CANCEL_CHECK_FAILED leaves it out when the connection cannot be read)',
   })
   async cancelOrder(
     @Param('internalOrderId') internalOrderId: string,

@@ -17,6 +17,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   CONNECTION_PORT_TOKEN,
+  ConnectionDisabledException,
   ConnectionNotFoundException,
   CORE_ENTITY_TYPE,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
@@ -25,9 +26,16 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import {
   AdapterNotFoundException,
+  CapabilityNotEnabledException,
+  CredentialNotFoundException,
+  CredentialUnreadableException,
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
+import {
+  AUTH_FAILURE_CLASSIFIER_REGISTRY_TOKEN,
+  type AuthFailureClassifierRegistryService,
+} from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
 
 import {
@@ -61,7 +69,9 @@ export class OrderCancelPreflightService implements IOrderCancelPreflightService
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
     @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
-    private readonly identifierMapping: IIdentifierMappingService
+    private readonly identifierMapping: IIdentifierMappingService,
+    @Inject(AUTH_FAILURE_CLASSIFIER_REGISTRY_TOKEN)
+    private readonly authFailures: Pick<AuthFailureClassifierRegistryService, 'isCredentialRejected'>
   ) {}
 
   async check(input: OrderCancelPreflightInput): Promise<OrderCancelPreflightVerdict> {
@@ -79,8 +89,19 @@ export class OrderCancelPreflightService implements IOrderCancelPreflightService
           error instanceof Error ? error.message : String(error)
         }`
       );
-      return { status: 'unknown', channelName };
+      return { status: this.needsConnectionFix(error) ? 'not-ready' : 'unknown', channelName };
     }
+  }
+
+  /** Whether the failure stays until somebody changes the connection. */
+  private needsConnectionFix(error: unknown): boolean {
+    return (
+      error instanceof ConnectionDisabledException ||
+      error instanceof CapabilityNotEnabledException ||
+      error instanceof CredentialNotFoundException ||
+      error instanceof CredentialUnreadableException ||
+      this.authFailures.isCredentialRejected(error)
+    );
   }
 
   /**

@@ -368,4 +368,11 @@ describe('toVonHalskyIncomingOrder', () => {
   ])('should refuse an order without %s', (what, overrides) => {
     expect(() => map(lockerOrder(overrides))).toThrow(what);
   });
+
+  it.each([
+    ['a line', lockerOrder({ orderLines: [unitLine(1, { finalPrice: { amount: 1, currency: 'EUR' } })] })],
+    ['the delivery', withDelivery(lockerOrder(), { price: { amount: 1, currency: 'EUR' } })],
+  ])('should refuse an order with %s in another currency than its total', (_name, order) => {
+    expect(() => map(order)).toThrow('prices in PLN and EUR');
+  });
 });
