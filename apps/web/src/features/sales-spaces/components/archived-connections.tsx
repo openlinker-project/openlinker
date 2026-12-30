@@ -23,6 +23,7 @@ import {
 } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { useGuide } from '../../../shared/ui/guide-drawer';
 import { usePlatforms } from '../../../shared/plugins';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import {
@@ -272,21 +273,25 @@ export function ArchivedConnections({ canWrite }: { canWrite: boolean }): ReactE
   );
 }
 
-/** Under the sales spaces: the archive, when something is in it, and what can be connected at all. */
+/** Under the sales spaces: the archive, when something is in it, what can be connected at all, and how it works. */
 export function ConnectionLinks(): ReactElement {
-  const { archived } = useMessages('sales-spaces').page;
+  const { page, help } = useMessages('sales-spaces');
+  const openGuide = useGuide();
   const integrations = useMessages('adapters').adaptersCatalogPage.title;
   const count = useConnectionsQuery({ status: 'archived' }).data?.length ?? 0;
   return (
     <p className="a-link">
       {count > 0 && (
         <Link className="c-link" to="/connections?status=archived">
-          {interpolate(archived, { n: count })}
+          {interpolate(page.archived, { n: count })}
         </Link>
       )}
       <Link className="c-link" to="/adapters">
         {integrations}
       </Link>
+      <button type="button" className="c-link" onClick={() => openGuide?.(null)}>
+        {help.open}
+      </button>
     </p>
   );
 }

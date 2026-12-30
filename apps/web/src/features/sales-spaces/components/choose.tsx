@@ -157,6 +157,15 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
           {askOf(texts, cell)}
           {accounts.length === 1 && `: ${accounts[0].name}`}
         </b>
+        <p className="r-pop__why">
+          {
+            {
+              products: copy.choose.hintProducts,
+              shipping: copy.choose.hintShipping,
+              invoices: copy.choose.hintInvoices,
+            }[cell]
+          }
+        </p>
         {accounts.length > 1 && (
           <Select
             aria-label={copy.choose.forWhom}

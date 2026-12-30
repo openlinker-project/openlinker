@@ -32,6 +32,9 @@
     "forAll": "For all: {count}",
     "forWhom": "For which connection",
     "fromShop": "From this shop",
+    "hintInvoices": "This program will issue the document for the order. Document rules win over this choice.",
+    "hintProducts": "OpenLinker takes products and stock for your offers from here. It also sends orders to this shop.",
+    "hintShipping": "This carrier will make the label. Shipping rules win over this choice.",
     "inOrder": "in order: points, courier",
     "inPanel": "In the {platform} panel",
     "inShopPanel": "In the shop panel",
@@ -170,6 +173,111 @@
     "untested": "{names}: cannot be checked",
     "what": "What do you want to connect?",
     "whatHint": "Tick everything you use. Then you will connect it in turn."
+  },
+  "help": {
+    "basics": {
+      "connection": {
+        "body": "A connected shop, marketplace, carrier or invoicing program. Two Allegro logins are two connections.",
+        "name": "Connection"
+      },
+      "second": {
+        "body": "When you have a separate brand or serve another seller and nothing may get mixed up. One space is enough for one shop and several marketplaces.",
+        "name": "When to add a second one"
+      },
+      "shared": {
+        "body": "You can share one carrier contract with several spaces. Other connections cannot be shared.",
+        "name": "Shared carrier"
+      },
+      "space": {
+        "body": "Connections that work together, for example for one brand or one seller. Orders, products and documents do not pass from one space to another.",
+        "name": "Sales space"
+      },
+      "stray": {
+        "body": "When you have several spaces, such a connection does not work. You will find it under \"To fix\". Click \"Assign\" there.",
+        "name": "Connection without a space"
+      },
+      "sum": "What is what",
+      "title": "Connection and space"
+    },
+    "changes": {
+      "archive": {
+        "body": "For connections you no longer use. Turn the connection off first, then archive it. You can restore it from there.",
+        "name": "Archive"
+      },
+      "detach": {
+        "body": "For a shared carrier. This space stops shipping through it and nothing changes in the others.",
+        "name": "Detach from this space"
+      },
+      "off": {
+        "body": "The connection stops working at once. Its settings stay, so you can turn it on later.",
+        "name": "Turn off"
+      },
+      "sum": "What happens then",
+      "title": "Turning off and the archive"
+    },
+    "lede": "Where orders and products come from, where they go, and what each choice changes.",
+    "map": {
+      "broken": {
+        "body": "The platform refuses the login data. Click the connection and fix it.",
+        "name": "Red dashed line"
+      },
+      "click": {
+        "body": "Lights up the way of its orders and opens its card. On the card you can change the shop, the carrier and the invoicing program.",
+        "name": "Clicking a connection"
+      },
+      "faint": {
+        "body": "The connection is turned off or nobody has chosen it.",
+        "name": "Faint dotted line"
+      },
+      "solid": {
+        "body": "The connection works and is in use.",
+        "name": "Solid line"
+      },
+      "sum": "Lines and colours",
+      "title": "Reading the map"
+    },
+    "open": "How it works",
+    "shop": {
+      "down": {
+        "body": "If orders go only to that shop, they wait in OpenLinker. They are sent by themselves once the shop works again. They do not go to another shop.",
+        "name": "When the chosen shop is down"
+      },
+      "none": {
+        "body": "Orders stay in OpenLinker and go to no shop. You cannot create new offers from such a connection.",
+        "name": "No shop"
+      },
+      "one": {
+        "body": "From one connection you can create offers only for products of the chosen shop. OpenLinker does not support several product sources at once yet.",
+        "name": "One shop per connection"
+      },
+      "only": {
+        "body": "Ticked: only the chosen shop gets the order. Not ticked: every shop in this space gets it. Connections from before this change send orders as they used to until you tick it.",
+        "name": "Orders only to this shop"
+      },
+      "sum": "Changes the most",
+      "title": "Choosing the shop"
+    },
+    "title": "How spaces and connections work",
+    "way": {
+      "invoice": {
+        "body": "The program that issues the invoice or receipt. Rules in \"Sales documents\" win over this choice.",
+        "name": "Invoice"
+      },
+      "orders": {
+        "body": "This is where customers buy: a marketplace or a shop. OpenLinker fetches orders from here.",
+        "name": "Orders from"
+      },
+      "parcel": {
+        "body": "The carrier that makes the label. You choose it separately for pickup points and for courier delivery. If you have a rule for a delivery method, the rule wins.",
+        "name": "Parcel"
+      },
+      "products": {
+        "body": "The shop OpenLinker takes products and stock from for your offers. It also sends orders to this shop.",
+        "name": "Products from"
+      },
+      "sum": "Four places on the map",
+      "title": "The way of an order"
+    }
   },
   "list": {
     "collapse": "Collapse",

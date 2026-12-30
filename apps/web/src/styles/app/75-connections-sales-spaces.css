@@ -97,7 +97,8 @@
   &.r-pop > b { font-weight: 600; overflow-wrap: anywhere; }
   .r-pop__g { display: grid; gap: var(--space-3); min-height: 0; max-height: min(360px, 33vh); overflow-y: auto; }
   &.r-pop > :not(.r-pop__g) { flex: none; }
-  .r-pop__g { overscroll-behavior: contain; }
+  .r-pop__g { margin-inline: -8px; padding-inline: 8px; overscroll-behavior: contain; }
+  .r-pop__why { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
   .r-pop__one { padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
   &.r-pop fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   &.r-pop legend { padding: 0 0 4px; color: var(--text-secondary); }

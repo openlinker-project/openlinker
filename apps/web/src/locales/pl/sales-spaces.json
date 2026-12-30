@@ -34,6 +34,9 @@
     "forAll": "Dla wszystkich: {count}",
     "forWhom": "Dla którego połączenia",
     "fromShop": "Z tego sklepu",
+    "hintInvoices": "Ten program wystawi dokument do zamówienia. Reguły dokumentów mają pierwszeństwo.",
+    "hintProducts": "Stąd OpenLinker bierze produkty i stany do ofert. Do tego sklepu wysyła też zamówienia.",
+    "hintShipping": "U tego przewoźnika powstanie etykieta. Reguły wysyłki mają pierwszeństwo.",
     "inOrder": "po kolei: punkty, kurier",
     "inPanel": "W panelu {platform}",
     "inShopPanel": "W panelu sklepu",
@@ -174,6 +177,111 @@
     "untested": "{names}: nie da się sprawdzić",
     "what": "Co chcesz podłączyć?",
     "whatHint": "Zaznacz wszystko, czego używasz. Potem podłączysz to po kolei."
+  },
+  "help": {
+    "basics": {
+      "connection": {
+        "body": "Podłączony sklep, marketplace, przewoźnik albo program do faktur. Dwa loginy do Allegro to dwa połączenia.",
+        "name": "Połączenie"
+      },
+      "second": {
+        "body": "Gdy masz osobną markę albo obsługujesz innego sprzedawcę i nic nie może się pomieszać. Na jeden sklep i kilka marketplace'ów wystarczy jedna.",
+        "name": "Kiedy dodać drugą"
+      },
+      "shared": {
+        "body": "Jedną umowę z przewoźnikiem możesz udostępnić kilku przestrzeniom. Innych połączeń dzielić się nie da.",
+        "name": "Wspólny przewoźnik"
+      },
+      "space": {
+        "body": "Połączenia, które pracują razem, na przykład dla jednej marki albo jednego sprzedawcy. Zamówienia, produkty i dokumenty nie przechodzą z jednej przestrzeni do drugiej.",
+        "name": "Przestrzeń sprzedaży"
+      },
+      "stray": {
+        "body": "Gdy masz kilka przestrzeni, takie połączenie nie działa. Znajdziesz je w „Do poprawy”, tam kliknij „Przypisz”.",
+        "name": "Połączenie bez przestrzeni"
+      },
+      "sum": "Co jest czym",
+      "title": "Połączenie i przestrzeń"
+    },
+    "changes": {
+      "archive": {
+        "body": "Dla połączeń, których już nie używasz. Najpierw wyłącz połączenie, potem przenieś je do archiwum. Możesz je stamtąd przywrócić.",
+        "name": "Archiwum"
+      },
+      "detach": {
+        "body": "Dotyczy wspólnego przewoźnika. Ta przestrzeń przestaje przez niego wysyłać, a w innych nic się nie zmienia.",
+        "name": "Odłącz od tej przestrzeni"
+      },
+      "off": {
+        "body": "Połączenie od razu przestaje działać. Ustawienia zostają, więc możesz je później włączyć.",
+        "name": "Wyłącz"
+      },
+      "sum": "Co się wtedy dzieje",
+      "title": "Wyłączanie i archiwum"
+    },
+    "lede": "Skąd biorą się zamówienia i produkty, dokąd trafiają i co zmienia każdy wybór.",
+    "map": {
+      "broken": {
+        "body": "Platforma odrzuca dane logowania. Kliknij połączenie i popraw dane.",
+        "name": "Czerwona przerywana"
+      },
+      "click": {
+        "body": "Podświetla drogę jego zamówienia i otwiera kartę. Na karcie zmienisz sklep, przewoźnika i program do faktur.",
+        "name": "Kliknięcie w połączenie"
+      },
+      "faint": {
+        "body": "Połączenie jest wyłączone albo nikt go nie wybrał.",
+        "name": "Blada, kropkowana"
+      },
+      "solid": {
+        "body": "Połączenie działa i jest używane.",
+        "name": "Ciągła linia"
+      },
+      "sum": "Linie i kolory",
+      "title": "Jak czytać mapę"
+    },
+    "open": "Jak to działa",
+    "shop": {
+      "down": {
+        "body": "Jeśli zamówienia idą tylko do niego, czekają w OpenLinkerze. Wyślą się same, gdy sklep znowu zadziała. Nie trafią do innego.",
+        "name": "Gdy wybrany sklep nie działa"
+      },
+      "none": {
+        "body": "Zamówienia zostają w OpenLinkerze i nie trafiają do żadnego sklepu. Z takiego połączenia nie wystawisz nowych ofert.",
+        "name": "Bez sklepu"
+      },
+      "one": {
+        "body": "Z jednego połączenia wystawisz oferty tylko na produkty wybranego sklepu. Kilku źródeł produktów naraz OpenLinker jeszcze nie obsługuje.",
+        "name": "Jeden sklep na połączenie"
+      },
+      "only": {
+        "body": "Zaznaczone: zamówienie dostaje tylko wybrany sklep. Odznaczone: dostają je wszystkie sklepy w tej przestrzeni. Połączenia sprzed zmiany wysyłają jak dawniej, dopóki tego nie zaznaczysz.",
+        "name": "Zamówienia tylko do tego sklepu"
+      },
+      "sum": "Najwięcej zmienia",
+      "title": "Wybór sklepu"
+    },
+    "title": "Jak działają przestrzenie i połączenia",
+    "way": {
+      "invoice": {
+        "body": "Program, który wystawia fakturę lub paragon. Reguły z „Dokumentów sprzedaży” mają pierwszeństwo przed tym wyborem.",
+        "name": "Faktura"
+      },
+      "orders": {
+        "body": "Tu kupują klienci: marketplace albo sklep. OpenLinker pobiera stąd zamówienia.",
+        "name": "Zamówienia z"
+      },
+      "parcel": {
+        "body": "Przewoźnik, u którego powstaje etykieta. Osobno wybierasz go dla punktów odbioru i dla kuriera. Jeśli masz regułę dla danej metody dostawy, wygrywa reguła.",
+        "name": "Paczka"
+      },
+      "products": {
+        "body": "Sklep, z którego OpenLinker bierze produkty i stany do ofert. Do niego wysyła też zamówienia.",
+        "name": "Produkty z"
+      },
+      "sum": "Cztery miejsca na mapie",
+      "title": "Droga zamówienia"
+    }
   },
   "list": {
     "collapse": "Zwiń",

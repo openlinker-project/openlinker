@@ -219,7 +219,7 @@ for (const view of VIEWS) {
         const id = stub.install.connections.find(({ name }) => name === 'Erli Dom')?.way?.locker.connectionId;
         return stub.install.connections.find((c) => c.id === id)?.name;
       };
-      await page.getByRole('main').getByRole('button', { name: /Kowalski/, expanded: false }).first().click();
+      await page.getByRole('main').locator('[data-f]').getByRole('button', { name: /Kowalski/ }).first().click();
       await salesSpaces.pile('Erli').click();
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
       await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();

@@ -34,6 +34,8 @@ import { readSetupReturn } from '../../features/connections';
 import { useDemoMode } from '../../features/system';
 import type { SalesSpacesOverview } from '../../features/sales-spaces/api/sales-spaces.types';
 import { useSalesSpaceCopy } from '../../features/sales-spaces/hooks/use-sales-space-copy';
+import { useSalesSpacesGuide } from '../../features/sales-spaces/hooks/use-sales-spaces-guide';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import { useSalesSpaceRows } from '../../features/sales-spaces/hooks/use-sales-space-rows';
 import {
   useSalesSpaceActions,
@@ -114,6 +116,7 @@ export function ConnectionsPage(): ReactElement {
 function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElement {
   const { copy, format, plural, when, platformName, salesSpaceName } = useSalesSpaceCopy();
   const listCopy = useMessages('connections').connectionsListPage;
+  const guide = useSalesSpacesGuide();
   const location = useLocation();
   const write = useWriteAccess('connections:write', useDemoMode());
   const actions = useSalesSpaceActions();
@@ -327,150 +330,152 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
   if (archived) return <ArchivedConnections canWrite={write.canWrite} />;
 
   return (
-    <div className="c-page">
-      <PageLayout
-        backTo={
-          salesSpace && overview.salesSpaces.length > 0
-            ? { to: ALL_SALES_SPACES, label: copy.page.allSalesSpaces }
-            : undefined
-        }
-        title={
-          named && (several || salesSpace.name !== null) ? (
-            <span className="f-title">
-              <i style={{ background: salesSpace.color }} aria-hidden="true" />
-              {salesSpaceName(salesSpace)}
-            </span>
-          ) : drafting && overview.salesSpaces.length > 0 ? (
-            copy.page.newSalesSpace
-          ) : (
-            copy.page.title
-          )
-        }
-        description={overview.salesSpaces.length > 0 ? description : copy.page.start}
-        actions={
-          named && value ? (
-            <div className="f-acts">
-              <SegmentedControl
-                aria-label={copy.page.view}
-                value={view}
-                onChange={(next) => {
-                  setSelected(undefined);
-                  go({ view: next });
-                }}
-                options={[
-                  { value: 'map', label: copy.page.map },
-                  { value: 'list', label: copy.page.list },
-                ]}
-              />
-              {write.canWrite && (
-                <Button
-                  tone="secondary"
-                  className="f-edit"
-                  aria-expanded={showsSettings}
-                  aria-controls={showsSettings ? settingsId : undefined}
-                  onClick={() => setSettingsOf(showsSettings ? undefined : salesSpace.id)}
-                >
-                  <EditIcon />
-                  <span>{copy.page.settings}</span>
-                </Button>
-              )}
-              {value.list.length > 0 && value.canAdd && (
-                <Button
-                  tone={salesSpace.plan.guide ? 'secondary' : 'primary'}
-                  onClick={() => value.add(null)}
-                >
-                  {copy.page.addConnection}
-                </Button>
-              )}
-            </div>
-          ) : (
-            write.canWrite &&
-            !drafting && (
-              <Button tone="secondary" onClick={() => openSalesSpace(DRAFT.id)}>
-                {copy.page.addSalesSpace}
-              </Button>
+    <PageGuide {...guide}>
+      <div className="c-page">
+        <PageLayout
+          backTo={
+            salesSpace && overview.salesSpaces.length > 0
+              ? { to: ALL_SALES_SPACES, label: copy.page.allSalesSpaces }
+              : undefined
+          }
+          title={
+            named && (several || salesSpace.name !== null) ? (
+              <span className="f-title">
+                <i style={{ background: salesSpace.color }} aria-hidden="true" />
+                {salesSpaceName(salesSpace)}
+              </span>
+            ) : drafting && overview.salesSpaces.length > 0 ? (
+              copy.page.newSalesSpace
+            ) : (
+              copy.page.title
             )
-          )
-        }
-      >
-        {showsSettings && value && (
-          <div className="f-settings" id={settingsId}>
-            <SalesSpacesPageContext.Provider value={value}>
-              <SalesSpaceSettings />
-            </SalesSpacesPageContext.Provider>
-          </div>
-        )}
-        {faults.length > 0 && !params.has('add') && (
-          <Faults
-            troubles={faults}
-            salesSpaces={salesSpaces}
-            repair={repair}
-            canWrite={write.canWrite}
-          />
-        )}
-        {filtered && (
-          <p className="c-lead">
-            {format.list(filterNames)}{' '}
-            <button type="button" className="c-link" onClick={clearFilters}>
-              {copy.page.clear}
-            </button>
-          </p>
-        )}
-        {matches?.size === 0 && (
-          <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
-        )}
-        {canSearch && !salesSpace && (
-          <Input
-            ref={field}
-            className="f-find"
-            type="search"
-            aria-label={copy.page.search}
-            placeholder={copy.page.search}
-            value={query}
-            onChange={(event) => find(event.target.value)}
-          />
-        )}
-        {!salesSpace && rows.length > 0 && <h3 className="f-heading">{copy.page.listTitle}</h3>}
-        <div className={salesSpace ? 'f-list' : 'f-list s-table'}>
-          {!salesSpace && rows.length > 0 && <SalesSpaceHead />}
-          {rows.map((row) => {
-            const open = row.salesSpace.id === openId;
-            return (
-              <SalesSpaceRow
-                key={row.salesSpace.id}
-                row={row}
-                open={open}
-                onOpen={() => openSalesSpace(row.salesSpace.id)}
-              >
-                {open && value && (
-                  <SalesSpacesPageContext.Provider value={value}>
-                    <SalesSpaceBody detailsOf={detailsOf} />
-                  </SalesSpacesPageContext.Provider>
+          }
+          description={overview.salesSpaces.length > 0 ? description : copy.page.start}
+          actions={
+            named && value ? (
+              <div className="f-acts">
+                <SegmentedControl
+                  aria-label={copy.page.view}
+                  value={view}
+                  onChange={(next) => {
+                    setSelected(undefined);
+                    go({ view: next });
+                  }}
+                  options={[
+                    { value: 'map', label: copy.page.map },
+                    { value: 'list', label: copy.page.list },
+                  ]}
+                />
+                {write.canWrite && (
+                  <Button
+                    tone="secondary"
+                    className="f-edit"
+                    aria-expanded={showsSettings}
+                    aria-controls={showsSettings ? settingsId : undefined}
+                    onClick={() => setSettingsOf(showsSettings ? undefined : salesSpace.id)}
+                  >
+                    <EditIcon />
+                    <span>{copy.page.settings}</span>
+                  </Button>
                 )}
-              </SalesSpaceRow>
-            );
-          })}
-        </div>
-        {salesSpaces.length === 1 && !drafting && write.canWrite && (
-          <button type="button" className="f-more" onClick={() => openSalesSpace(DRAFT.id)}>
-            <i aria-hidden="true">+</i>
-            <span>
-              <b>{copy.page.addAnother}</b>
-              <small>{copy.page.addAnotherHint}</small>
-            </span>
-          </button>
-        )}
-        {rows.length === 0 && query.trim() && (
-          <p className="c-lead">
-            {interpolate(copy.page.noMatch, { q: query })}{' '}
-            <button type="button" className="c-link" onClick={() => find('')}>
-              {copy.page.clear}
+                {value.list.length > 0 && value.canAdd && (
+                  <Button
+                    tone={salesSpace.plan.guide ? 'secondary' : 'primary'}
+                    onClick={() => value.add(null)}
+                  >
+                    {copy.page.addConnection}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              write.canWrite &&
+              !drafting && (
+                <Button tone="secondary" onClick={() => openSalesSpace(DRAFT.id)}>
+                  {copy.page.addSalesSpace}
+                </Button>
+              )
+            )
+          }
+        >
+          {showsSettings && value && (
+            <div className="f-settings" id={settingsId}>
+              <SalesSpacesPageContext.Provider value={value}>
+                <SalesSpaceSettings />
+              </SalesSpacesPageContext.Provider>
+            </div>
+          )}
+          {faults.length > 0 && !params.has('add') && (
+            <Faults
+              troubles={faults}
+              salesSpaces={salesSpaces}
+              repair={repair}
+              canWrite={write.canWrite}
+            />
+          )}
+          {filtered && (
+            <p className="c-lead">
+              {format.list(filterNames)}{' '}
+              <button type="button" className="c-link" onClick={clearFilters}>
+                {copy.page.clear}
+              </button>
+            </p>
+          )}
+          {matches?.size === 0 && (
+            <EmptyState title={listCopy.empty.title} message={listCopy.empty.filtered} />
+          )}
+          {canSearch && !salesSpace && (
+            <Input
+              ref={field}
+              className="f-find"
+              type="search"
+              aria-label={copy.page.search}
+              placeholder={copy.page.search}
+              value={query}
+              onChange={(event) => find(event.target.value)}
+            />
+          )}
+          {!salesSpace && rows.length > 0 && <h3 className="f-heading">{copy.page.listTitle}</h3>}
+          <div className={salesSpace ? 'f-list' : 'f-list s-table'} data-tour="spaces-list">
+            {!salesSpace && rows.length > 0 && <SalesSpaceHead />}
+            {rows.map((row) => {
+              const open = row.salesSpace.id === openId;
+              return (
+                <SalesSpaceRow
+                  key={row.salesSpace.id}
+                  row={row}
+                  open={open}
+                  onOpen={() => openSalesSpace(row.salesSpace.id)}
+                >
+                  {open && value && (
+                    <SalesSpacesPageContext.Provider value={value}>
+                      <SalesSpaceBody detailsOf={detailsOf} />
+                    </SalesSpacesPageContext.Provider>
+                  )}
+                </SalesSpaceRow>
+              );
+            })}
+          </div>
+          {salesSpaces.length === 1 && !drafting && write.canWrite && (
+            <button type="button" className="f-more" onClick={() => openSalesSpace(DRAFT.id)}>
+              <i aria-hidden="true">+</i>
+              <span>
+                <b>{copy.page.addAnother}</b>
+                <small>{copy.page.addAnotherHint}</small>
+              </span>
             </button>
-          </p>
-        )}
-        {!drafting && <ConnectionLinks />}
-      </PageLayout>
-      {repair.panel}
-    </div>
+          )}
+          {rows.length === 0 && query.trim() && (
+            <p className="c-lead">
+              {interpolate(copy.page.noMatch, { q: query })}{' '}
+              <button type="button" className="c-link" onClick={() => find('')}>
+                {copy.page.clear}
+              </button>
+            </p>
+          )}
+          {!drafting && <ConnectionLinks />}
+        </PageLayout>
+        {repair.panel}
+      </div>
+    </PageGuide>
   );
 }

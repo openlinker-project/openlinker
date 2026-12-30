@@ -20,7 +20,7 @@ const salesSpace =
   (page) =>
     page
       .getByRole('main')
-      .getByRole('button', { name: new RegExp(name), expanded: false })
+      .getByRole('button', { name: new RegExp(name) })
       .first()
       .click();
 

@@ -541,7 +541,9 @@ export function WayMap({ lead, connectingId }: WayMapProps): ReactElement {
             <path key={run + id} className="is-run" d={d} pathLength={1} style={at(id)} />
           ))}
       </svg>
-      <div className="m-side">{left}</div>
+      <div className="m-side" data-tour="space-connection">
+        {left}
+      </div>
       <div className="m-mid">
         <PackingCard frame={frame(PACKING)} />
         <div className="m-hub">

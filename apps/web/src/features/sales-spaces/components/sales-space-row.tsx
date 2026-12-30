@@ -25,7 +25,7 @@ interface SalesSpaceRowProps {
 
 export function SalesSpaceRow({ row, open, onOpen, children }: SalesSpaceRowProps): ReactElement {
   return (
-    <section className="f-item" data-f={row.salesSpace.id}>
+    <section className="f-item" data-f={row.salesSpace.id} data-tour="space">
       {!open && <SalesSpaceLine row={row} onOpen={onOpen} />}
       {children}
     </section>
@@ -62,7 +62,7 @@ function SalesSpaceLine({ row, onOpen }: Pick<SalesSpaceRowProps, 'row' | 'onOpe
           ? copy.map.waiting
           : list.length > 0 && copy.map.off;
   return (
-    <button type="button" className="s-row" onClick={onOpen}>
+    <button type="button" className="s-row" onClick={onOpen} data-tour="space-connection">
       <span className="s-name">
         <i style={{ background: salesSpace.color }} aria-hidden="true" />
         <span>
