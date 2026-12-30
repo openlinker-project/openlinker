@@ -62,6 +62,9 @@
     "setupCard": {
       "badge": "ShipX API",
       "description": "Connect an InPost ShipX courier account. You will need a ShipX API token and your organization id."
+    },
+    "tile": {
+      "labels": "Labels for InPost lockers and the InPost courier."
     }
   },
   "settings": {

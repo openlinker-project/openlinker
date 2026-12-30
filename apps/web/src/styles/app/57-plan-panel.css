@@ -771,6 +771,12 @@ button.followers-count:focus-visible {
 /* header details per the mockup */
 .order-header__avatar { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-primary); color: #fff; font-size: 0.6875rem; font-weight: 700; margin-right: 6px; }
 .order-header__channel { padding: 3px 10px 3px 4px; }
+.order-header__channel:has(.connection-chip--firm) { min-width: 0; max-width: 100%; padding: 0; border: 0; }
+/* On a phone the chip may not push the card wider than the screen. */
+@media (max-width: 767.98px) {
+  .orders-card-sub:has(.connection-chip--firm) { display: flex; min-width: 0; max-width: 100%; }
+  .data-table__card *:has(> .orders-card-sub) { min-width: 0; }
+}
 .order-header__icon { width: 15px; height: 15px; flex: none; }
 .order-header__fact { display: inline-flex; align-items: center; gap: 6px; }
 .order-header__tags-label, .order-header__tags .text-muted { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

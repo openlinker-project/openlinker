@@ -175,8 +175,12 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
+  'issuer-of-another-firm',
+  'source-without-firm',
   // #4507: no rule matched and the country's last row holds on purpose.
   'country-set-to-hold',
+  // #4674: "we do not issue documents" was chosen for the account.
+  'account-without-documents',
 ] as const;
 export type SalesDocumentUnresolvedReasonValue =
   (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -200,6 +204,11 @@ export const DestinationRoutingBlockReasonValues = [
   'routed-to-source-only',
   'no-destination-configured',
   'no-active-destination',
+  'kept-in-source-shop',
+  'account-without-shop',
+  'chosen-shop-unavailable',
+  'chosen-shop-other-firm',
+  'source-without-firm',
 ] as const;
 export type DestinationRoutingBlockReasonValue =
   (typeof DestinationRoutingBlockReasonValues)[number];
@@ -1212,6 +1221,8 @@ export interface OrderAttentionSummary {
 }
 
 export interface OrderFilters {
+  /** Orders of every account of this firm. */
+  firmId?: string;
   sourceConnectionId?: string;
   syncStatus?: OrderSyncStatusValue;
   customerId?: string;
@@ -1385,6 +1396,8 @@ export interface OrderPipelineSummary {
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
  */
 export interface OrderHealthSummaryFilters {
+  /** Orders of every account of this firm. */
+  firmId?: string;
   sourceConnectionId?: string;
   customerId?: string;
   createdFrom?: string;
@@ -1583,7 +1596,7 @@ export interface BulkAssignOrderTagResult {
 
 /**
  * The export's own closed column vocabulary (#3534). Mirrors
- * `ORDER_EXPORT_COLUMN_IDS`/`ORDER_EXPORT_COLUMN_LABELS` in
+ * `ORDER_EXPORT_COLUMN_IDS` in
  * `@openlinker/core/orders` (the FE-001 contract strategy, #591) — a column
  * preset's `columns` array is free-form on the wire (#3530's own docblock),
  * but a preset built from THIS list is guaranteed to survive
@@ -1607,24 +1620,6 @@ export const ORDER_EXPORT_COLUMN_IDS = [
   'fulfillmentState',
 ] as const;
 export type OrderExportColumnIdValue = (typeof ORDER_EXPORT_COLUMN_IDS)[number];
-
-export const ORDER_EXPORT_COLUMN_LABELS: Record<OrderExportColumnIdValue, string> = {
-  internalOrderId: 'Order ID',
-  orderNumber: 'Order #',
-  sourceConnectionId: 'Source connection',
-  customerName: 'Buyer name',
-  customerEmail: 'Buyer email',
-  country: 'Country',
-  placedAt: 'Placed',
-  createdAt: 'Received',
-  recordStatus: 'Record status',
-  currency: 'Currency',
-  totalAmount: 'Total',
-  itemCount: 'Items',
-  skus: 'SKUs',
-  packed: 'Packed',
-  fulfillmentState: 'Fulfillment',
-};
 
 /**
  * Mirrors core's `ORDER_EXPORT_DEFAULT_COLUMNS` — what the export job writes

@@ -4,7 +4,11 @@
       "badge": "REST API",
       "description": "Connect a WooCommerce store via the REST API. You will need the site URL and a Consumer Key / Secret pair."
     },
-    "shippingNoticeEffect": "Status \"Completed\". The number goes into a note for the customer"
+    "shippingNoticeEffect": "Status \"Completed\". The number goes into a note for the customer",
+    "tile": {
+      "orders": "We fetch orders placed in the shop.",
+      "products": "We fetch products and stock. We enter Allegro and Erli orders in the shop, API keys are enough."
+    }
   },
   "woocommerceCredentialsPanel": {
     "cancel": "Cancel",

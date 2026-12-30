@@ -19,6 +19,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
+import { useEmbeddedSetup } from '../../../features/connections';
 import { useCreateConnectionMutation } from '../../../features/connections';
 import {
   KSEF_AUTH_TYPE_VALUES,
@@ -43,6 +44,7 @@ export function KsefSetupForm(): ReactElement {
   const createConnection = useCreateConnectionMutation();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const setup = useEmbeddedSetup();
   // DEF-21: a second connection on the same seller NIP shares KSeF's rate
   // limit; the create response says so, and the notice stays until read.
   const [createdWithWarnings, setCreatedWithWarnings] = useState<{ id: string; warnings: string[] } | null>(
@@ -83,7 +85,7 @@ export function KsefSetupForm(): ReactElement {
         setCreatedWithWarnings({ id: created.id, warnings: created.warnings });
         return;
       }
-      void navigate('/connections');
+      if (!setup) void navigate('/connections');
     } catch {
       return;
     }

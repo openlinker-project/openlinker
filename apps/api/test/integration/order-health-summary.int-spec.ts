@@ -18,6 +18,7 @@
 import type { IntegrationTestHarness } from './setup';
 import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
 import { createTestOrderRecord } from './fixtures/order.fixtures';
+import { createTestConnection } from './helpers/test-connection.helper';
 import type { OrderRecordRepositoryPort } from '@openlinker/core/orders';
 import { ORDER_RECORD_REPOSITORY_TOKEN } from '@openlinker/core/orders';
 
@@ -154,6 +155,22 @@ describe('Order health summary (integration)', () => {
     const scoped = await repository.countByHealth({ sourceConnectionId: SOURCE_A });
     expect(scoped.total).toBe(7);
     expect(scoped.needsAttention).toBe(3);
+  });
+
+  it('scopes the list and the counts to the accounts of one firm (#4667)', async () => {
+    const db = harness.getDataSource();
+    const [{ id: firmId }] = await db.query<{ id: string }[]>(
+      `INSERT INTO "firms" ("name", "nameKey") VALUES ('A', 'a') RETURNING "id"`
+    );
+    const mine = await createTestConnection(db, { platformType: 'allegro', status: 'archived' });
+    await db.query(`UPDATE "connections" SET "firmId" = $1 WHERE "id" = $2`, [firmId, mine.id]);
+    await createTestOrderRecord(db, { sourceConnectionId: mine.id, recordStatus: 'ready' });
+    await createTestOrderRecord(db, { sourceConnectionId: SOURCE_B, recordStatus: 'ready' });
+
+    const page = await repository.findMany({ firmId }, { limit: 10, offset: 0 });
+    expect(page.items.map((order) => order.sourceConnectionId)).toEqual([mine.id]);
+    expect((await repository.countByHealth({ firmId })).total).toBe(1);
+    expect(await repository.countMany({ firmId: SOURCE_A })).toBe(0);
   });
 
   it('treats an unknown recordStatus as the residual awaiting_dispatch bucket (structural partition)', async () => {

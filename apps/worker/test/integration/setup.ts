@@ -126,6 +126,8 @@ export class WorkerIntegrationTestHarness {
       'identifier_mappings',
       'connection_cursors',
       'connections',
+      'connection_firm_shares',
+      'firms',
     ]);
 
     // Clear Redis cache and streams — but only if there's anything to clear.

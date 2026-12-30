@@ -77,6 +77,19 @@
  * and a shipment-grain failure is counted `released`: the slot stays open, so
  * the work stays here for the next tick and, past the stuck bound, escalates.
  *
+ * ## A box that waits for its label (#4659)
+ *
+ * A holder that buys labels when the box closes leaves a refused label's work
+ * here on purpose: the channel must not hear "sent" for a parcel with no label.
+ * That wait ends only when somebody adds a label, so such works would fill an
+ * oldest-first page and starve every other one. They therefore do not count
+ * against the budget: the run reads another page without them, up to
+ * {@link FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX}. A run that stops at that
+ * cap with works still unread logs `fulfillment_relay_reconcile_awaiting_label_cap`,
+ * because everything behind them starves until those labels are bought. A waiting
+ * work is not counted or logged as stuck: it waits on purpose, and its refusal is
+ * already listed for the operator.
+ *
  * ## Finding the stuck works by hand
  *
  * The escalation is a count plus a log rather than a persisted operator fact
@@ -142,6 +155,12 @@ export const FULFILLMENT_RELAY_SWEEP_PAGE_LIMIT_DEFAULT = 25;
 const FULFILLMENT_RELAY_SWEEP_PAGE_LIMIT_MAX = 500;
 
 /**
+ * How many label-waiting works one run steps over. Each costs a few local reads
+ * and no platform call.
+ */
+export const FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX = 500;
+
+/**
  * This pass's own lock namespace.
  *
  * Deliberately NOT `sweepLockKey`, which renders `master:{kind}:sweep:{id}` and
@@ -154,7 +173,13 @@ export function fulfillmentRelaySweepLockKey(scopeId: string): string {
 }
 
 /** What one candidate's re-drive did. */
-type RelayOutcome = 'relayed' | 'released' | 'already-relayed' | 'unknown-work' | 'failed';
+type RelayOutcome =
+  | 'relayed'
+  | 'released'
+  | 'already-relayed'
+  | 'unknown-work'
+  | 'failed'
+  | 'awaiting-label';
 
 @Injectable()
 export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
@@ -197,37 +222,70 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
     }
 
     try {
-      const page = await this.reconcile.listUnrelayedDispatches({
-        limit,
-        graceMs,
-        stuckAfterMs,
-        now: new Date(),
-      });
-
+      const now = new Date();
       const tally: Record<RelayOutcome, number> = {
         relayed: 0,
         released: 0,
         'already-relayed': 0,
         'unknown-work': 0,
         failed: 0,
+        'awaiting-label': 0,
       };
+      const examined: string[] = [];
+      let stuckCount = 0;
 
       // Sequential rather than concurrent, deliberately: each iteration fans a
       // lifecycle relay out to N participant adapters, and a page of 25 issued at
       // once would spike a source's rate limit for a recovery nobody is waiting on.
-      for (const candidate of page.candidates) {
-        const outcome = await this.redriveOne(candidate, page.stuckDetail);
-        tally[outcome] += 1;
-      }
+      let waitingOnPage: boolean;
+      let pageFull: boolean;
+      do {
+        const pageLimit = limit - (examined.length - tally['awaiting-label']);
+        const page = await this.reconcile.listUnrelayedDispatches({
+          limit: pageLimit,
+          graceMs,
+          stuckAfterMs,
+          now,
+          ...(examined.length === 0 ? {} : { excludeWorkIds: examined.slice() }),
+        });
+        pageFull = page.candidates.length >= pageLimit;
+        waitingOnPage = false;
+        for (const candidate of page.candidates) {
+          const outcome = await this.redriveOne(candidate);
+          if (candidate.stuck && outcome !== 'awaiting-label') {
+            stuckCount += 1;
+            this.reportStuck(candidate, page.stuckDetail);
+          }
+          tally[outcome] += 1;
+          examined.push(candidate.intent.workId);
+          waitingOnPage ||= outcome === 'awaiting-label';
+        }
+      } while (
+        waitingOnPage &&
+        examined.length - tally['awaiting-label'] < limit &&
+        tally['awaiting-label'] < FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX
+      );
 
-      this.reportStalledPage(page.candidates.length, tally);
+      if (
+        pageFull &&
+        waitingOnPage &&
+        tally['awaiting-label'] >= FULFILLMENT_RELAY_SWEEP_AWAITING_LABEL_MAX
+      ) {
+        this.logger.error(
+          `fulfillment_relay_reconcile_awaiting_label_cap: stopped after ` +
+            `${String(tally['awaiting-label'])} work(s) that wait for a label; newer works were ` +
+            `not read and stay untold until those labels are bought`
+        );
+      }
+      this.reportStalledPage(examined.length - tally['awaiting-label'], tally);
 
       this.logger.log(
-        `fulfillment.work.relaySweep: examined=${String(page.candidates.length)}, ` +
+        `fulfillment.work.relaySweep: examined=${String(examined.length)}, ` +
           `relayed=${String(tally.relayed)}, released=${String(tally.released)}, ` +
           `alreadyRelayed=${String(tally['already-relayed'])}, ` +
           `unknownWork=${String(tally['unknown-work'])}, failed=${String(tally.failed)}, ` +
-          `stuck=${String(page.stuckCount)}, stuckAfterMs=${String(page.stuckAfterMs)}`
+          `awaitingLabel=${String(tally['awaiting-label'])}, ` +
+          `stuck=${String(stuckCount)}, stuckAfterMs=${String(stuckAfterMs)}`
       );
 
       return { outcome: 'ok' };
@@ -274,24 +332,16 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
    * re-driven again. Only a TRANSIENT failure releases and stays, which is exactly
    * the set worth re-driving.
    */
-  private async redriveOne(
-    candidate: UnrelayedDispatchCandidate,
-    stuckDetail: string
-  ): Promise<RelayOutcome> {
-    if (candidate.stuck) {
-      // AC4: a work that cannot be relayed is observable rather than silently
-      // recycled. It is still re-driven below — #1947 classifies
-      // `adapter-unresolved` as transient precisely because a re-auth clears it,
-      // so withholding the attempt would make a recoverable condition permanent.
-      this.logger.error(
-        `fulfillment_relay_reconcile_stuck: work ${candidate.intent.workId} ` +
-          `(order ${candidate.orderId}, shipped ${candidate.shippedAt.toISOString()}): ${stuckDetail}`
-      );
-    }
-
+  private async redriveOne(candidate: UnrelayedDispatchCandidate): Promise<RelayOutcome> {
     try {
       const outcome = await this.router.routeDispatch(candidate.intent.workId);
 
+      if (outcome.status === 'awaiting-label') {
+        this.logger.debug(
+          `Work ${candidate.intent.workId} still waits for its label; its channel is not told yet`
+        );
+        return 'awaiting-label';
+      }
       if (outcome.status === 'via-shipment') {
         this.logger.log(
           `Dispatch relay for work ${candidate.intent.workId} recovered through shipment ` +
@@ -337,6 +387,20 @@ export class FulfillmentWorkRelaySweepHandler implements SyncJobHandler {
       );
       return 'failed';
     }
+  }
+
+  /**
+   * AC4: a work that cannot be relayed is observable rather than silently
+   * recycled. It was still re-driven — #1947 classifies `adapter-unresolved` as
+   * transient precisely because a re-auth clears it, so withholding the attempt
+   * would make a recoverable condition permanent. Logged after the re-drive,
+   * because only its outcome tells a stuck work from one waiting for its label.
+   */
+  private reportStuck(candidate: UnrelayedDispatchCandidate, stuckDetail: string): void {
+    this.logger.error(
+      `fulfillment_relay_reconcile_stuck: work ${candidate.intent.workId} ` +
+        `(order ${candidate.orderId}, shipped ${candidate.shippedAt.toISOString()}): ${stuckDetail}`
+    );
   }
 
   /**

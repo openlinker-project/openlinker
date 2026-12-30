@@ -37,5 +37,10 @@ export {
   runWithPriority,
   getCurrentPriority,
   getCurrentRateLimitSignal,
+  getCurrentRequestObserver,
 } from './priority-context';
-export type { RateLimitPriorityContext } from './priority-context';
+export type {
+  OutboundRequestObserver,
+  OutboundRequestTrace,
+  RateLimitPriorityContext,
+} from './priority-context';

@@ -26,6 +26,7 @@ import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rule
 import { useSalesDocumentRulesQuery } from '../hooks/use-sales-document-rules-query';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { heldStateOf } from '../lib/routing-trace-text';
+import { SALES_DOCUMENT_UNRESOLVED_REASON_COPY } from '../lib/sales-document-reasons';
 import { useCountryPhrase } from '../lib/use-country-phrase';
 import { useRuleCopy } from '../lib/use-rule-copy';
 import { useSalesDocumentConnections } from '../lib/use-sales-document-connections';
@@ -73,6 +74,11 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
   const clash = heldState === 'two-rules' ? matched.flatMap((r) => ruleById.get(r.ruleId) ?? []) : [];
   // The country's own last row holds; otherwise the rest of the world does (or nothing is set).
   const countryHolds = d.kind === 'unresolved' && d.reason === 'country-set-to-hold' && trace.restOfWorldSkipped;
+  // Chosen for the account, on the connections page (#4674): no country setting to fix.
+  const accountIssuesNone =
+    d.kind === 'unresolved' && d.reason === 'account-without-documents'
+      ? SALES_DOCUMENT_UNRESOLVED_REASON_COPY[d.reason]
+      : null;
   const fixLink = (params: Record<string, string>): string =>
     `${salesDocumentsPaths.market(country || undefined)}${country ? '&' : '?'}${new URLSearchParams(params).toString()}`;
 
@@ -115,7 +121,9 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
           <header className="sd-card__head">
             <h2>{o.heldTitle}</h2>
             <SalesDocumentTag tone="err">
-              {heldState === 'two-rules' ? pc.common.heldTwoRules : pc.common.heldNoSetting}
+              {heldState === 'two-rules'
+                ? pc.common.heldTwoRules
+                : (accountIssuesNone?.short ?? pc.common.heldNoSetting)}
             </SalesDocumentTag>
           </header>
           {heldState === 'two-rules' ? (
@@ -137,6 +145,8 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
                 </Link>
               ) : null}
             </>
+          ) : accountIssuesNone ? (
+            <p className="sd-doccard__lead">{accountIssuesNone.detail}</p>
           ) : (
             <>
               <p className="sd-doccard__lead">

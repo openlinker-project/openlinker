@@ -62,6 +62,9 @@
     "setupCard": {
       "badge": "ShipX API",
       "description": "Połącz konto kurierskie InPost ShipX. Potrzebny będzie token API ShipX i ID organizacji."
+    },
+    "tile": {
+      "labels": "Etykiety do Paczkomatów i dla kuriera InPost."
     }
   },
   "settings": {

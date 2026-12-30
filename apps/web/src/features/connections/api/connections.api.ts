@@ -60,7 +60,11 @@ export interface ConnectionsApi {
   getSyncStatus: (connectionId: string) => Promise<ConnectionSyncStatus>;
   list: (filters?: ConnectionFilters) => Promise<Connection[]>;
   setDefaultBankAccount: (connectionId: string, accountId: string) => Promise<void>;
-  test: (connectionId: string) => Promise<ConnectionTestResult>;
+  /** `recordLogin`: also save whether the platform accepted the login. */
+  test: (
+    connectionId: string,
+    options?: { recordLogin?: boolean }
+  ) => Promise<ConnectionTestResult>;
   update: (connectionId: string, input: UpdateConnectionInput) => Promise<Connection>;
   updateCredentials: (
     connectionId: string,
@@ -203,8 +207,9 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     list(filters): Promise<Connection[]> {
       return request<Connection[]>(`/connections${buildQuery(filters)}`);
     },
-    test(connectionId): Promise<ConnectionTestResult> {
-      return request<ConnectionTestResult>(`/connections/${connectionId}/test`, {
+    test(connectionId, options): Promise<ConnectionTestResult> {
+      const query = options?.recordLogin ? '?recordLogin=true' : '';
+      return request<ConnectionTestResult>(`/connections/${connectionId}/test${query}`, {
         method: 'POST',
       });
     },

@@ -288,6 +288,7 @@
     "description": "Every area you can configure, grouped by what it does.",
     "environment": {
       "apiBaseUrl": "API base URL",
+      "build": "build {id}",
       "environment": "Environment",
       "title": "Environment",
       "version": "App version"
