@@ -378,21 +378,23 @@ describe('UsersPage', () => {
       return updatePackSalesSpaces;
     };
 
-    it('should save the chosen ones, and all of them as null', async () => {
+    it('should save the ticked ones, and all of them as null', async () => {
       const save = mount(spaces);
       const user = userEvent.setup();
-      // Only a packer can be limited, so only one button.
-      await user.click(await screen.findByRole('button', { name: 'Sales spaces ola packs for' }));
-      await user.click(screen.getByRole('radio', { name: 'Only these' }));
+      // Only a packer can be limited, so only one field.
+      const field = await screen.findByRole('button', { name: 'Sales spaces ola packs for: All' });
+      await user.click(field);
+      await user.click(screen.getByRole('checkbox', { name: /^All/ }));
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
       await user.click(screen.getByRole('checkbox', { name: 'Flowers' }));
+      await user.click(screen.getByRole('checkbox', { name: 'My space' }));
       await user.click(screen.getByRole('button', { name: 'Save' }));
-      expect(save).toHaveBeenLastCalledWith('p1', ['s2']);
+      expect(save).toHaveBeenLastCalledWith('p1', ['s2', 's1']);
 
-      await user.click(await screen.findByRole('button', { name: 'Sales spaces ola packs for' }));
+      await user.click(field);
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(save).toHaveBeenLastCalledWith('p1', null);
-      expect(screen.queryByRole('button', { name: 'Sales spaces jan packs for' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Sales spaces jan packs for/ })).not.toBeInTheDocument();
     });
 
     it('should not appear with one sales space', async () => {

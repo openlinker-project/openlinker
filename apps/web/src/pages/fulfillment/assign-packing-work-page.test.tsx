@@ -1048,8 +1048,8 @@ describe('the merged screen - sales spaces (#4667)', () => {
     });
     renderPage({ salesSpaces, connections, listPackers });
     const lane = await screen.findByRole('region', { name: 'packer-a' });
-    expect(await within(lane).findByText('Packs for: Flowers')).toBeInTheDocument();
-    expect(within(lane).queryByRole('button', { name: 'Sales spaces packer-a packs for' })).not.toBeInTheDocument();
+    expect(await within(lane).findByText('Flowers')).toBeInTheDocument();
+    expect(within(lane).queryByRole('button', { name: /^Sales spaces packer-a packs for/ })).not.toBeInTheDocument();
     cleanup();
 
     renderPage({
@@ -1058,7 +1058,7 @@ describe('the merged screen - sales spaces (#4667)', () => {
       listPackers,
       user: { ...OPERATOR, role: 'admin', permissions: [...OPERATOR.permissions, 'users:write'] },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Sales spaces packer-a packs for' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Sales spaces packer-a packs for/ }));
     expect(screen.getByRole('checkbox', { name: 'Flowers' })).toBeChecked();
   });
 

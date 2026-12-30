@@ -617,7 +617,7 @@
 /* On a phone what a packer packs for takes its own line (#4667). */
 @media (max-width: 599.98px) {
   .assign-packing-work-lane__head { flex-wrap: wrap; }
-  .assign-packing-work-lane__head > .table-actions { order: 1; flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
+  .assign-packing-work-lane__head > .pack-spaces-field { order: 1; flex: 1 1 100%; }
 }
 
 .assign-packing-work-lane__load {

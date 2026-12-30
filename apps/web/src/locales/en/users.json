@@ -33,13 +33,7 @@
   "packSalesSpaces": {
     "all": "All",
     "allHint": "Also the ones you add later.",
-    "cancel": "Cancel",
-    "change": "Change",
-    "chosen": "Only these",
-    "description": "On the bench a packer sees only the parcels of these spaces.",
-    "legend": "Sales spaces",
     "none": "None",
-    "saveFailed": "The sales spaces were not saved",
     "saved": "{username} now packs for the chosen spaces.",
     "savedTitle": "Sales spaces saved",
     "submit": "Save",
