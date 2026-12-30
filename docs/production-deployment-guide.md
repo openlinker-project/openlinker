@@ -2,7 +2,8 @@
 
 Install OpenLinker on your own server: one host, Docker, your own shop. For a
 quick look with ready-made demo shops use the
-[one-command demo](./one-command-demo-setup-guide.md) instead.
+[one-command demo](./one-command-demo-setup-guide.md) instead. On Windows follow
+[Install on Windows](./windows-installation-guide.md).
 
 Everything runs from one file, [`docker-compose.prod.yml`](../docker-compose.prod.yml):
 
@@ -31,38 +32,28 @@ Everything runs from one file, [`docker-compose.prod.yml`](../docker-compose.pro
 git clone https://github.com/openlinker-project/openlinker.git
 cd openlinker
 git checkout vX.Y.Z        # a version from the Releases page, not `main`
-cp .env.prod.example .env
-chmod 600 .env
+docker run --rm -v "${PWD}:/w" -w /w alpine:3.24 sh scripts/init-env.sh
 ```
 
-Open `.env` and fill in the three addresses and the six secrets. The file
-explains each one and how to generate it. A missing value stops the start, and
-the error names it.
+The last command creates `.env` with all six secrets generated and prints the
+password of the `admin` user. Open `.env` and set the three addresses. A missing
+value stops the start, and the error names it.
 
 > **Keep a copy of `.env` in a password manager, not only on this server.** The
 > database backup does not contain it. Without
 > `OPENLINKER_CREDENTIALS_ENCRYPTION_KEY` nobody can read the shop and account
 > access data in a restored database, and it has to be entered again.
 
-Every command below uses the production file. Set it once per terminal:
-
-```bash
-export COMPOSE_FILE=docker-compose.prod.yml
-```
-
-Without it Docker Compose picks up `docker-compose.yml`, the development stack.
+`COMPOSE_FILE` in `.env` makes every command below use the production file. If
+your `.env` is older and has no such line, add
+`COMPOSE_FILE=docker-compose.prod.yml`. Without it Docker Compose picks up
+`docker-compose.yml`, the development stack.
 
 ## 3. Try it on your own computer (optional)
 
-No domain needed. In `.env`:
-
-```dotenv
-WEB_URL=http://localhost:8090
-API_URL=http://localhost:3000
-OL_COOKIE_DOMAIN=
-```
-
-Then `docker compose up -d` and open <http://localhost:8090>.
+No domain needed. Add `local` at the end of the command that creates `.env`, and
+it fills in the addresses too. Then run `docker compose up -d` and open
+<http://localhost:8090>.
 
 ## 4. First start, with the built-in HTTPS
 
@@ -160,8 +151,7 @@ something is wrong.
 docker compose stop api worker
 # 2. create an empty database and load the chosen copy
 docker compose exec postgres createdb -U postgres openlinker_restored
-docker compose exec backup bash /scripts/pg-restore.sh \
-  /backups/daily/openlinker-YYYYMMDD-HHMMSS.dump openlinker_restored
+docker compose exec backup bash /scripts/pg-restore.sh /backups/daily/openlinker-YYYYMMDD-HHMMSS.dump openlinker_restored
 ```
 
 3. Add `DB_DATABASE=openlinker_restored` to `.env`.

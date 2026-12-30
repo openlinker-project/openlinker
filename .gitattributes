@@ -2,3 +2,6 @@
 # their diffs by default and excludes them from language statistics. They
 # are still tracked normally — this only changes the review surface.
 libs/integrations/allegro/src/infrastructure/adapters/__fixtures__/*.json linguist-generated=true
+
+# These run inside Linux containers, also when Windows checked them out.
+*.sh text eol=lf
