@@ -237,6 +237,7 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
         const throttleStreak = this.throttleStreakFor(limiterKey);
         const marker = throttleStreak.beginRequest();
         const response = await this.baseFetch(input, init);
+        trace?.answered();
         if (response.status === 429 || response.status === 503) {
           const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
           if (retryAfterMs !== null) {

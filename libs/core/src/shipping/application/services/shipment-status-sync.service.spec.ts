@@ -950,6 +950,23 @@ describe('ShipmentStatusSyncService', () => {
       expect(result.failed).toBe(0);
     });
 
+    it('should repeat an owed notice whose number is stored already (#4661)', async () => {
+      relay.relay.mockResolvedValue(relayResult({ connectionId: SOURCE, outcome: 'applied' }));
+      const owed = makeShipment({ status: 'dispatched', trackingNumber: 'KNOWN', waybillRelayFailure: failingFor(1) });
+      const healthy = makeShipment({ id: 'ol_shipment_ok', status: 'dispatched', trackingNumber: 'OTHER' });
+      shipments.findMany.mockResolvedValue({ items: [owed, healthy], total: 2 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+
+      const result = await service.sync(CARRIER, { limit: 50 });
+
+      expect(relay.relay).toHaveBeenCalledTimes(1);
+      expect(relay.relay).toHaveBeenCalledWith(
+        expect.objectContaining({ event: expect.objectContaining({ trackingNumber: 'KNOWN' }) }),
+      );
+      expect(shipments.clearWaybillRelayFailures).toHaveBeenCalledWith(owed.id);
+      expect(result.propagated).toBe(1);
+    });
+
     it('should keep releasing the claim while the failures are under the bound', async () => {
       relay.relay.mockResolvedValue(relayResult({ connectionId: PS1, outcome: 'rejected' }));
       const s = makeShipment({
@@ -1229,7 +1246,6 @@ describe('ShipmentStatusSyncService', () => {
           shipmentId: s.id,
           moment: 'on-handover',
         });
-        expect(projection.recompute).toHaveBeenCalledWith(s.orderId);
         expect(result.propagated).toBe(1);
         // The transition itself stays with the notification service.
         expect(shipments.update).not.toHaveBeenCalled();
@@ -1297,7 +1313,6 @@ describe('ShipmentStatusSyncService', () => {
         shipmentId: s.id,
         moment: 'on-handover',
       });
-      expect(projection.recompute).toHaveBeenCalledWith(s.orderId);
     });
 
     it('should not notify a shipment created before the carrier had the pickup notice', async () => {

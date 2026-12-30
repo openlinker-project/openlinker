@@ -33,3 +33,9 @@ export type {
   ContractCaseResult,
   ContractRunResult,
 } from '../../fulfillment/testing/contract-result.types';
+export {
+  DISPLAY_STATUS_FIXTURES,
+  DISPLAY_STATUS_NOW,
+  DISPLAY_STATUS_ORDER_TOTAL,
+} from './display-status.fixtures';
+export type { DisplayStatusFixture } from './display-status.fixtures';

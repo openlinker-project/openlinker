@@ -11,7 +11,7 @@
  *
  * @module libs/core/src/orders/domain
  */
-import type { OrderExportCellValue, OrderExportColumnId } from './order-export-columns';
+import type { OrderExportCellValue, OrderExportColumnId, OrderExportStatuses } from './order-export-columns';
 import { ORDER_EXPORT_COLUMN_LABELS, resolveOrderExportCell } from './order-export-columns';
 import type { OrderRecord } from './entities/order-record.entity';
 
@@ -41,11 +41,12 @@ export function buildOrderExportCsv(
   orders: readonly OrderRecord[],
   columns: readonly OrderExportColumnId[],
   storePii = true,
+  statuses?: OrderExportStatuses,
 ): string {
   const lines = [columns.map((c) => csvCell(ORDER_EXPORT_COLUMN_LABELS[c])).join(';')];
   for (const order of orders) {
     lines.push(
-      columns.map((c) => csvCell(resolveOrderExportCell(order, c, storePii))).join(';'),
+      columns.map((c) => csvCell(resolveOrderExportCell(order, c, storePii, statuses))).join(';'),
     );
   }
   return UTF8_BOM + lines.join('\r\n');

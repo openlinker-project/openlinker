@@ -57,14 +57,6 @@
       "loading": {
         "message": "Pobieranie zamówień złożonych przez tego klienta…",
         "title": "Wczytywanie zamówień"
-      },
-      "syncStatus": {
-        "failed": "Błąd",
-        "pending": "Oczekuje",
-        "skipped_cancelled": "Pominięto - anulowane",
-        "skipped_unmapped": "Nie dotyczy",
-        "synced": "Zsynchronizowano",
-        "syncing": "Synchronizacja"
       }
     },
     "retry": "Ponów"
