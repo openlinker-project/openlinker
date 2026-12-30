@@ -255,7 +255,7 @@
       },
       "title": "Pakowanie",
       "who": {
-        "body": "Na początku pakowacz pakuje dla wszystkich przestrzeni. Administrator może to zmienić w Użytkownikach, w kolumnie „Pakuje dla”. Paczek z innych przestrzeni pakowacz nie zobaczy ani nie otworzy, także po zeskanowaniu.",
+        "body": "Na początku pakowacz pakuje dla wszystkich przestrzeni. Administrator może to zmienić w Użytkownikach albo w Realizacji zamówień, przy „Pakuje dla”. Paczek z innych przestrzeni pakowacz nie zobaczy ani nie otworzy, także po zeskanowaniu.",
         "name": "Pakowacz i jego przestrzenie"
       }
     },

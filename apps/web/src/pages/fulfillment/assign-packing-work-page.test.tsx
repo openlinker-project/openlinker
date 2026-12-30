@@ -1042,6 +1042,26 @@ describe('the merged screen - sales spaces (#4667)', () => {
     expect(screen.getByRole('menuitem', { name: /packer-b/ })).not.toHaveAttribute('aria-disabled');
   });
 
+  it('should say on the lane which sales spaces a packer packs for, and let only an admin change them', async () => {
+    const listPackers = vi.fn().mockResolvedValue({
+      packers: [{ id: 'u_a', username: 'packer-a', packSalesSpaceIds: ['s2'] }],
+    });
+    renderPage({ salesSpaces, connections, listPackers });
+    const lane = await screen.findByRole('region', { name: 'packer-a' });
+    expect(await within(lane).findByText('Packs for: Flowers')).toBeInTheDocument();
+    expect(within(lane).queryByRole('button', { name: 'Sales spaces packer-a packs for' })).not.toBeInTheDocument();
+    cleanup();
+
+    renderPage({
+      salesSpaces,
+      connections,
+      listPackers,
+      user: { ...OPERATOR, role: 'admin', permissions: [...OPERATOR.permissions, 'users:write'] },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sales spaces packer-a packs for' }));
+    expect(screen.getByRole('checkbox', { name: 'Flowers' })).toBeChecked();
+  });
+
   it('should have no such filter with one sales space', async () => {
     renderPage({ salesSpaces: salesSpaces.slice(0, 1) });
     await screen.findByRole('button', { name: ASSIGN_MENU });

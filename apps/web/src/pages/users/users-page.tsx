@@ -27,7 +27,7 @@ import { useRejectUserMutation } from '../../features/users/hooks/use-reject-use
 import { useUpdateRoleMutation } from '../../features/users/hooks/use-update-role-mutation';
 import { useDeactivateUserMutation } from '../../features/users/hooks/use-deactivate-user-mutation';
 import { useSalesSpaceNames } from '../../features/sales-spaces';
-import { PackSalesSpacesDialog } from '../../features/users/components/pack-sales-spaces-dialog';
+import { PackSalesSpaces } from '../../features/users/components/pack-sales-spaces';
 import { PackStationLabelDialog } from '../../features/users/components/pack-station-label-dialog';
 import { useReactivateUserMutation } from '../../features/users/hooks/use-reactivate-user-mutation';
 import { useDeleteUserMutation } from '../../features/users/hooks/use-delete-user-mutation';
@@ -61,7 +61,6 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
   const [pendingRoles, setPendingRoles] = useState<Record<string, UserRole>>({});
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const salesSpaces = useSalesSpaceNames();
-  const [spacesDialogTarget, setSpacesDialogTarget] = useState<UserSummary | null>(null);
   const [labelDialogTarget, setLabelDialogTarget] = useState<UserSummary | null>(null);
   const { showToast } = useToast();
   const copy = useMessages('users');
@@ -357,33 +356,13 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
           {
             id: 'salesSpaces',
             header: copy.columns.salesSpaces,
-            cell: (row: UserSummary) => (
-              <div className="table-actions">
-                <span className={row.role === 'packer' && row.packSalesSpaceIds !== null ? 'cell-meta' : 'text-muted'}>
-                  {row.role === 'packer' && row.packSalesSpaceIds !== null
-                    ? salesSpaces
-                        .filter(({ id }) => row.packSalesSpaceIds?.includes(id))
-                        .map(({ name }) => name)
-                        .join(', ') || copy.packSalesSpaces.none
-                    : copy.packSalesSpaces.all}
-                </span>
-                {row.role === 'packer' && packStationWrite.visible ? (
-                  <ReadOnlyLock active={packStationWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
-                    <Button
-                      tone="ghost"
-                      className="button--sm"
-                      disabled={packStationWrite.demoReadOnly}
-                      aria-label={interpolate(copy.packSalesSpaces.title, { username: row.username })}
-                      onClick={() => {
-                        setSpacesDialogTarget(row);
-                      }}
-                    >
-                      {copy.packSalesSpaces.change}
-                    </Button>
-                  </ReadOnlyLock>
-                ) : null}
-              </div>
-            ),
+            cell: (row: UserSummary) =>
+              // Only a packer can be limited; everybody else sees all of them.
+              row.role === 'packer' ? (
+                <PackSalesSpaces packer={row} />
+              ) : (
+                <span className="text-muted">{copy.packSalesSpaces.all}</span>
+              ),
           },
         ]),
     {
@@ -427,7 +406,7 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
         );
       },
     },
-  ], [currentUserId, updateRoleMutation.isPending, deactivateMutation.isPending, reactivateMutation.isPending, copy, format, salesSpaces, packStationWrite]);
+  ], [currentUserId, updateRoleMutation.isPending, deactivateMutation.isPending, reactivateMutation.isPending, copy, format, salesSpaces]);
 
   function renderPagination(page: number, setPage: (next: number) => void, total: number): ReactElement | null {
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -565,17 +544,6 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
           setLabelDialogTarget(null);
         }}
       />
-
-      {spacesDialogTarget === null ? null : (
-        <PackSalesSpacesDialog
-          key={spacesDialogTarget.id}
-          target={spacesDialogTarget}
-          salesSpaces={salesSpaces}
-          onClose={() => {
-            setSpacesDialogTarget(null);
-          }}
-        />
-      )}
 
       <ConfirmDialog
         open={pendingDeleteId !== null}

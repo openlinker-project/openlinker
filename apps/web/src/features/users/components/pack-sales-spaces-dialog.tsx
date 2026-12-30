@@ -26,8 +26,13 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { usersQueryKeys } from '../api/users.query-keys';
 import type { UserSummary } from '../api/users.types';
 
+/** The packer, from the user list or from the roster. */
+export type PackSalesSpacesOf = Pick<UserSummary, 'id' | 'username'> & {
+  readonly packSalesSpaceIds?: readonly string[] | null;
+};
+
 export interface PackSalesSpacesDialogProps {
-  readonly target: UserSummary;
+  readonly target: PackSalesSpacesOf;
   readonly salesSpaces: readonly { id: string; name: string }[];
   readonly onClose: () => void;
 }
@@ -45,6 +50,8 @@ export function PackSalesSpacesDialog({ target, salesSpaces, onClose }: PackSale
     mutationFn: () => api.users.updatePackSalesSpaces(target.id, all ? null : [...chosen]),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
+      // Parcels nobody has started went back to unassigned.
+      void queryClient.invalidateQueries({ queryKey: ['fulfillment'] });
       showToast({ tone: 'success', title: copy.savedTitle, description: interpolate(copy.saved, { username: target.username }) });
       onClose();
     },

@@ -251,7 +251,7 @@
       },
       "title": "Packing",
       "who": {
-        "body": "At first a packer packs for every space. An administrator can change that in Users, in the column \"Packs for\". A packer does not see or open the parcels of other spaces, also after a scan.",
+        "body": "At first a packer packs for every space. An administrator can change that in Users or in Fulfilment, next to \"Packs for\". A packer does not see or open the parcels of other spaces, also after a scan.",
         "name": "A packer and their spaces"
       }
     },
