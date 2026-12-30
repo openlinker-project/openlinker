@@ -27,8 +27,9 @@
     "byRules": "By rules",
     "change": "{ask}: {answer}. Change",
     "courier": "Courier",
-    "elsewhere": "Elsewhere",
-    "exceptions": "Has exceptions",
+    "documentRules": "See the document rules",
+    "elsewhere": "Outside OpenLinker",
+    "elsewhereNote": "you make the label somewhere else",
     "forAll": "For all: {count}",
     "forWhom": "For which connection",
     "fromShop": "From this shop",
@@ -60,7 +61,8 @@
     "pick": "Choose",
     "pointsAndCourier": "points and courier",
     "productsNote": "products and stock",
-    "receipts": "Receipts"
+    "receipts": "Receipts",
+    "shippingRules": "See the shipping rules"
   },
   "color": {
     "alike": "{name} has almost the same colour.",
@@ -415,11 +417,8 @@
     "detachTitle": "Disconnect {name} from this space?",
     "detached": "Disconnected from this space: {name}.",
     "fullPage": "Open the connection page",
-    "noOrders": "None yet",
     "nobody": "No connection",
     "notChosen": "Not chosen",
-    "orders": "Orders",
-    "platform": "Platform",
     "turnOff": "Turn off",
     "turnOffText": "This connection stops working at once. Its settings stay, so you can turn it on later.",
     "turnOffTextLeft": "This connection stops working at once. Its settings stay, so you can turn it on later. {left}",
@@ -427,7 +426,7 @@
     "turnOn": "Turn on",
     "turnedOff": "Turned off: {name}.",
     "turnedOn": "Turned on: {name}.",
-    "worksFor": "Works for"
+    "worksFor": "Who uses it"
   },
   "places": {
     "invoices": {
@@ -500,6 +499,20 @@
     "untested": "cannot be checked",
     "whose": "Whose contract is this?",
     "works": "Works"
+  },
+  "story": {
+    "courier": "Label for a courier",
+    "invoice": "Invoice",
+    "label": "Label",
+    "locker": "Label for a locker",
+    "noOrders": "No orders yet.",
+    "off": "turned off, so it will not do this",
+    "ownProducts": "products and stock are from this shop too",
+    "receipt": "Receipt",
+    "shop": "The order goes to",
+    "shopProducts": "products and stock come from there too",
+    "stays": "Stays in this shop",
+    "title": "What happens to an order from here"
   },
   "tiles": {
     "all": "All",

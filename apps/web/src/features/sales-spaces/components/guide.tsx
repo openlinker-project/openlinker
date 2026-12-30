@@ -94,7 +94,7 @@ export function Guide(): ReactElement {
   const open = (cell: Cell): Account[] => channels.filter((a) => !isDecided(salesSpace, a, cell));
   const answers = (cell: Cell): { id: string; label: string }[] =>
     (choiceGroups(texts, list, open(cell), cell, salesSpace.id)[0]?.options ?? [])
-      .filter((o) => o.id !== 'none' && o.id !== 'self' && !o.disabled)
+      .filter((o) => o.id !== 'none' && o.id !== 'self')
       .slice(0, MOST_ANSWERS);
   const cell = page.canWrite
     ? CELLS.find((c) => open(c).length > 0 && answers(c).length > 0)

@@ -524,7 +524,13 @@ button.bench-qtab[aria-selected='true'] { color: var(--text-primary); box-shadow
 .bench-chan { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; max-width: 100%; }
 .bench-chan > .connection-chip { flex: 0 1 auto; }
 .bench-chan__space { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
-.bench-qr .bench-chan { flex-wrap: nowrap; }
+/* In the queue the channel is a quiet note: the dot and grey words, no pill. */
+.bench-qr .bench-chan { flex-wrap: nowrap; gap: 0; font-size: 12px; line-height: 1.4; }
+.bench-qr .connection-chip__face { height: auto; padding: 0; border: 0; background: none; }
+.bench-qr .connection-chip__label { font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--text-muted); }
+.bench-qr .connection-chip__dot { width: 6px; height: 6px; }
+.bench-qr .bench-chan__space { color: var(--text-muted); white-space: pre; }
+.bench-qr .bench-chan__space::before { content: ', '; }
 .bench-pf__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sales-space-hue-light); }
 [data-theme='dark'] .bench-pf__dot { background: var(--sales-space-hue-dark); }
 .bench-qr__open { font-weight: 600; color: var(--text-primary); }

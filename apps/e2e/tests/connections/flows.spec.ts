@@ -224,12 +224,12 @@ for (const view of VIEWS) {
       await page.getByRole('dialog').getByRole('button', { name: /^Erli Dom/ }).click();
       await expect(page.getByRole('link', { name: 'Otwórz stronę połączenia' })).toBeVisible();
       const lockers = page.getByRole('group', { name: 'Paczkomaty i punkty' });
-      const field = salesSpaces.answer('Paczka').getByRole('button');
+      const field = salesSpaces.answer('Etykieta do paczkomatu').getByRole('button');
       await field.click();
       await lockers.hover();
       if (view === '1440') {
         await page.mouse.wheel(0, 600);
-        await expect(page.getByRole('group', { name: 'Kurier' }).getByRole('radio').last()).toBeInViewport();
+        await expect(lockers.getByRole('radio').last()).toBeInViewport();
         await page.mouse.wheel(0, -600);
       }
       await lockers.getByText('InPost Sezon').click();

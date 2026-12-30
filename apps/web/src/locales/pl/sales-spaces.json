@@ -29,8 +29,9 @@
     "byRules": "Według reguł",
     "change": "{ask}: {answer}. Zmień",
     "courier": "Kurier",
-    "elsewhere": "Gdzie indziej",
-    "exceptions": "Są wyjątki",
+    "documentRules": "Zobacz reguły dokumentów",
+    "elsewhere": "Poza OpenLinkerem",
+    "elsewhereNote": "etykietę robisz w innym miejscu",
     "forAll": "Dla wszystkich: {count}",
     "forWhom": "Dla którego połączenia",
     "fromShop": "Z tego sklepu",
@@ -62,7 +63,8 @@
     "pick": "Wybierz",
     "pointsAndCourier": "punkty i kurier",
     "productsNote": "produkty i stany",
-    "receipts": "Paragony"
+    "receipts": "Paragony",
+    "shippingRules": "Zobacz reguły wysyłki"
   },
   "color": {
     "alike": "Prawie taki sam kolor ma {name}.",
@@ -429,11 +431,8 @@
     "detachTitle": "Odłączyć od tej przestrzeni: {name}?",
     "detached": "Odłączone od tej przestrzeni: {name}.",
     "fullPage": "Otwórz stronę połączenia",
-    "noOrders": "Jeszcze żadnego",
     "nobody": "Żadnego połączenia",
     "notChosen": "Nie wybrano",
-    "orders": "Zamówienia",
-    "platform": "Platforma",
     "turnOff": "Wyłącz",
     "turnOffText": "To połączenie od razu przestanie działać. Ustawienia zostaną, więc możesz je później włączyć.",
     "turnOffTextLeft": "To połączenie od razu przestanie działać. Ustawienia zostaną, więc możesz je później włączyć. {left}",
@@ -441,7 +440,7 @@
     "turnOn": "Włącz",
     "turnedOff": "Wyłączone: {name}.",
     "turnedOn": "Włączone: {name}.",
-    "worksFor": "Pracuje dla"
+    "worksFor": "Kto z tego korzysta"
   },
   "places": {
     "invoices": {
@@ -514,6 +513,20 @@
     "untested": "nie da się sprawdzić",
     "whose": "Czyja to umowa?",
     "works": "Działa"
+  },
+  "story": {
+    "courier": "Etykieta dla kuriera",
+    "invoice": "Faktura",
+    "label": "Etykieta",
+    "locker": "Etykieta do paczkomatu",
+    "noOrders": "Jeszcze żadnego zamówienia.",
+    "off": "wyłączone, więc tego nie zrobi",
+    "ownProducts": "produkty i stany też są z tego sklepu",
+    "receipt": "Paragon",
+    "shop": "Zamówienie trafia do",
+    "shopProducts": "stąd są też produkty i stany",
+    "stays": "Zostaje w tym sklepie",
+    "title": "Co się dzieje z zamówieniem stąd"
   },
   "tiles": {
     "all": "Wszystko",

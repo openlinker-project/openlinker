@@ -301,15 +301,20 @@ describe('the map', () => {
     await userEvent.click(card('market'));
     expect(document.querySelectorAll('.m-frame')).toHaveLength(3);
     const panel = await screen.findByRole('dialog', { name: /market/ });
-    expect(
-      within(panel).getByRole('button', { name: 'Who issues the documents: papers. Change' })
-    ).toBeInTheDocument();
+    // One row for each step of an order, in the order it happens.
+    expect([...panel.querySelectorAll('dt')].map((step) => step.textContent)).toEqual([
+      'The order goes to',
+      'Label for a locker',
+      'Label for a courier',
+      'Invoice',
+    ]);
+    expect(within(panel).getByRole('button', { name: 'Invoice: papers. Change' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await screen.findByRole('region', { name: 'Connections map' });
     expect(document.querySelectorAll('.m-frame'), 'closed, nothing stays lit').toHaveLength(0);
     await userEvent.click(card('parcels'));
     const carrier = await screen.findByRole('dialog', { name: /parcels/ });
-    expect(within(carrier).getByText('Works for').nextSibling).toHaveTextContent('market');
+    expect(within(carrier).getByText('Who uses it').nextSibling).toHaveTextContent('market');
   });
 
   it('should pile many accounts of one platform but never a broken one', async () => {
@@ -353,6 +358,22 @@ describe('choosing who serves an account', () => {
     await userEvent.click(screen.getByRole('radio', { name: /^No shop/ }));
     expect(chooseServices).toHaveBeenCalledWith('market', { shop: 'none' });
     await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+  });
+
+  it('should offer one choice per step and no connection that is turned off', async () => {
+    const overview = smallShop();
+    overview.connections.push(
+      connection('sleeping', 'dpd', ['ShippingProviderManager'], { status: 'disabled' })
+    );
+    const chooseServices = vi.fn().mockResolvedValue(undefined);
+    open(overview, { salesSpaces: { chooseServices } });
+    await screen.findByText('Everything works');
+    await userEvent.click(card('market'));
+    await userEvent.click(await screen.findByRole('button', { name: /^Label for a courier/ }));
+    expect(screen.queryByRole('radio', { name: /sleeping/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio', { name: /^Outside OpenLinker/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('radio', { name: /^Outside OpenLinker/ }));
+    expect(chooseServices).toHaveBeenCalledWith('market', { courier: 'none' });
   });
 
   it('should say which other shop gets the orders, and stop it only when asked to', async () => {

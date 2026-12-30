@@ -13,7 +13,16 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
 import type { ServiceChoice } from '../api/sales-spaces.types';
 import { optionNote, useSalesSpaceCopy, type SalesSpaceCopy } from '../hooks/use-sales-space-copy';
-import { answerTo, inPlace, otherShops, type Account, type Cell } from '../lib/sales-space-view';
+import {
+  answerTo,
+  CHOICES_OF,
+  fixedBy,
+  inPlace,
+  isBroken,
+  otherShops,
+  type Account,
+  type Cell,
+} from '../lib/sales-space-view';
 import { PlatformMark } from './bits';
 import { useSalesSpacesPage } from './sales-spaces-page-context';
 
@@ -22,7 +31,6 @@ export interface ChoiceOption {
   label: string;
   platformType?: string;
   note?: string;
-  disabled?: boolean;
 }
 interface ChoiceGroup {
   choice: ServiceChoice;
@@ -48,11 +56,17 @@ export function choiceGroups(
     label: a.name,
     platformType: a.platformType,
     note: optionNote(copy, a, salesSpaceId),
-    disabled: a.live === 'off',
   });
+  // A connection that is turned off is no choice, unless it is the one chosen now.
+  const offered = (place: Cell): Account[] =>
+    inPlace(list, place).filter(
+      (a) =>
+        a.live !== 'off' ||
+        accounts.some((of) => CHOICES_OF[cell].some((choice) => answerTo(of, choice) === a.id))
+    );
   if (cell === 'products') {
     const options = [
-      ...inPlace(list, 'products').map(option),
+      ...offered('products').map(option),
       { id: 'none', label: copy.choose.noShop, note: copy.choose.noShopNote },
     ];
     return [{ choice: 'shop', title: copy.guide.askProducts, options }];
@@ -65,7 +79,7 @@ export function choiceGroups(
     );
     const platform = first ? texts.platformName(first.platformType) : '';
     const options: ChoiceOption[] = [
-      ...inPlace(list, 'shipping').map(option),
+      ...offered('shipping').map(option),
       ...(ownLabels && first
         ? [
             {
@@ -76,14 +90,14 @@ export function choiceGroups(
             },
           ]
         : []),
-      { id: 'none', label: copy.choose.elsewhere },
+      { id: 'none', label: copy.choose.elsewhere, note: copy.choose.elsewhereNote },
     ];
     return [
       { choice: 'locker', title: copy.choose.lockers, options },
       { choice: 'courier', title: copy.choose.courier, options },
     ];
   }
-  const programs = inPlace(list, 'invoices');
+  const programs = offered('invoices');
   const none = { id: 'none', label: copy.choose.noDocuments };
   const issues = (a: Account): boolean => a.capabilities.includes('Invoicing');
   // A program that issues invoices makes its receipts by itself.
@@ -105,10 +119,12 @@ interface ChooseProps {
   /** The accounts of the row; the list can answer for all of them at once. */
   accounts: readonly Account[];
   cell: Cell;
+  /** Only this one of the cell's choices; without it, all of them. */
+  choice?: ServiceChoice;
   children: ReactNode;
 }
 
-export function Choose({ accounts, cell, children }: ChooseProps): ReactElement {
+export function Choose({ accounts, cell, choice: only, children }: ChooseProps): ReactElement {
   const page = useSalesSpacesPage();
   const texts = useSalesSpaceCopy();
   const { copy } = texts;
@@ -117,7 +133,10 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
   const [error, setError] = useState<{ choice: ServiceChoice; text: string } | null>(null);
   const targets = who ? accounts.filter((a) => a.id === who) : accounts;
   const first = targets[0] ?? accounts[0];
-  const groups = choiceGroups(texts, page.list, targets, cell, page.salesSpace.id);
+  const ask = only ? copy.story[only] : askOf(texts, cell);
+  const groups = choiceGroups(texts, page.list, targets, cell, page.salesSpace.id).filter(
+    ({ choice }) => only === undefined || choice === only
+  );
   const exceptions =
     cell === 'shipping'
       ? first.way?.rules.shipping
@@ -151,10 +170,10 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
         align="start"
         sideOffset={6}
         className="r-pop"
-        aria-label={askOf(texts, cell)}
+        aria-label={ask}
       >
         <b>
-          {askOf(texts, cell)}
+          {ask}
           {accounts.length === 1 && `: ${accounts[0].name}`}
         </b>
         <p className="r-pop__why">
@@ -199,7 +218,6 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
                       type="radio"
                       name={`${first.id}-${choice}`}
                       checked={chosen === o.id}
-                      disabled={o.disabled}
                       onChange={() => void save(choice, o.id)}
                     />
                     <span>
@@ -228,7 +246,7 @@ export function Choose({ accounts, cell, children }: ChooseProps): ReactElement 
                 : '/settings/sales-documents'
             }
           >
-            {copy.choose.exceptions}
+            {cell === 'shipping' ? copy.choose.shippingRules : copy.choose.documentRules}
           </Link>
         )}
         <button
@@ -292,37 +310,85 @@ function OneShop({ accounts }: { accounts: readonly Account[] }): ReactElement |
   );
 }
 
-/** Who serves the account in one place: a field to change it, or plain words when it cannot be. */
-export function AnswerField({ account, cell }: { account: Account; cell: Cell }): ReactElement {
+/** The steps of the card: one row for each thing somebody can choose. */
+export function storyOf(
+  texts: SalesSpaceCopy,
+  list: readonly Account[],
+  account: Account,
+  salesSpaceId: string
+): { cell: Cell; choice: ServiceChoice; title: string }[] {
+  const { story } = texts.copy;
+  const row = (cell: Cell, choice: ServiceChoice, title = story[choice]) => ({ cell, choice, title });
+  const papers = choiceGroups(texts, list, [account], 'invoices', salesSpaceId).map((g) => g.choice);
+  const documents = CHOICES_OF.invoices.filter(
+    (choice) => papers.includes(choice) || answerTo(account, choice) !== undefined
+  );
+  return [
+    row('products', 'shop'),
+    ...(fixedBy(account, 'shipping') === null
+      ? CHOICES_OF.shipping.map((choice) => row('shipping', choice))
+      : [row('shipping', 'locker', story.label)]),
+    ...(documents.length > 0 ? documents : (['invoice'] as const)).map((choice) =>
+      row('invoices', choice)
+    ),
+  ];
+}
+
+interface AnswerFieldProps {
+  account: Account;
+  cell: Cell;
+  choice: ServiceChoice;
+}
+
+/** Who does one step for the account: a field to change it, or plain words when it cannot be. */
+export function AnswerField({ account, cell, choice }: AnswerFieldProps): ReactElement {
   const page = useSalesSpacesPage();
   const texts = useSalesSpaceCopy();
-  const { copy, alsoTo, answer, answerLine, still } = texts;
-  const line = answerLine(page.list, account, cell);
-  const fixed = still(account, cell);
-  const also = cell === 'products' ? alsoTo(page.list, account) : undefined;
-  const note = also && <small className="c-also">{also}</small>;
+  const { copy, alsoTo, platformName, still } = texts;
+  const id = answerTo(account, choice);
+  const by = page.list.find((a) => a.id === id);
+  const words: Record<string, string> = {
+    none: {
+      products: copy.choose.noShop,
+      shipping: copy.choose.elsewhere,
+      invoices: copy.choose.noDocuments,
+    }[cell],
+    self: interpolate(copy.map.ownLabels, { platform: platformName(account.platformType) }),
+    rules: copy.choose.byRules,
+  };
+  const line = by?.name ?? (id === undefined ? undefined : words[id]);
+  const fixed = cell === 'products' && fixedBy(account, cell) ? copy.story.stays : still(account, cell);
+  const notes =
+    cell === 'products'
+      ? [by || fixed ? (fixed ? copy.story.ownProducts : copy.story.shopProducts) : undefined, alsoTo(page.list, account)]
+      : [];
+  const note = (
+    <>
+      {isBroken(by) && <small className="c-also is-bad">{copy.choose.broken}</small>}
+      {by?.live === 'off' && <small className="c-also is-bad">{copy.story.off}</small>}
+      {notes.map((text) => text && <small key={text} className="c-also">{text}</small>)}
+    </>
+  );
   if (fixed !== null || !page.canWrite) {
     return (
       <>
-        <span>{fixed ?? line}</span>
+        <span>{fixed ?? line ?? copy.panel.notChosen}</span>
         {note}
       </>
     );
   }
-  const { by, none } = answer(page.list, account, cell);
-  const chosen = by.length > 0 || none !== undefined;
   return (
     <>
-      <Choose accounts={[account]} cell={cell}>
+      <Choose accounts={[account]} cell={cell} choice={choice}>
         <button
           type="button"
           className="g-swap"
           aria-label={interpolate(copy.choose.change, {
-            ask: askOf(texts, cell),
-            answer: chosen ? line : copy.choose.notChosen,
+            ask: copy.story[choice],
+            answer: line ?? copy.choose.notChosen,
           })}
         >
-          {chosen ? line : copy.choose.pick}
+          {line ?? copy.choose.pick}
           <i className="c-chev" aria-hidden="true" />
         </button>
       </Choose>

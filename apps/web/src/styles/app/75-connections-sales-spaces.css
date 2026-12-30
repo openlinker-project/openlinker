@@ -115,8 +115,11 @@
   &.c-panel .c-mark--big { flex: none; }
   .c-also { display: block; margin-top: 4px; color: var(--text-secondary); font-size: 0.875rem; font-weight: 400; }
   &.c-panel .c-facts div { align-items: center; }
+  &.c-panel .c-lead { margin: 0; font-size: 0.875rem; }
+  &.c-panel section > h3 { margin: 0 0 var(--space-1); font-size: 0.9375rem; font-weight: 600; }
+  &.c-panel section > p { margin: 0; font-size: 0.875rem; line-height: 1.5; }
   .c-facts { margin: 0; display: grid; }
-  .c-facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+  .c-facts div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
   .c-facts div:first-child { border-top: 0; }
   &.c-panel .c-facts { font-size: 0.875rem; }
   &.c-panel .g-swap { width: 100%; }

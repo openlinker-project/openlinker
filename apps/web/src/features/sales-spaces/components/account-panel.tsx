@@ -8,7 +8,7 @@
  *
  * @module features/sales-spaces/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ConfirmDialog } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -19,7 +19,6 @@ import { OmsAttentionBadges, useOmsAttentionQuery } from '../../fulfillment-auth
 import { ArchiveConnectionButton, canArchive, useConnectionQuery } from '../../connections';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import {
-  CELLS,
   channelsOf,
   helpersOf,
   isSharedWith,
@@ -29,7 +28,7 @@ import {
   type Account,
 } from '../lib/sales-space-view';
 import { cx, PlatformMark } from './bits';
-import { AnswerField } from './choose';
+import { AnswerField, storyOf } from './choose';
 import { useSalesSpacesPage } from './sales-spaces-page-context';
 
 export function AccountPanel({ account }: { account: Account | undefined }): ReactElement {
@@ -84,30 +83,11 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
     }
   };
 
-  const facts: [string, ReactNode][] = [];
-  if (account) {
-    facts.push([copy.panel.platform, platformName(account.platformType)]);
-    if (account.way) {
-      const orders = account.lastOrderAt
-        ? account.ordersToday > 0
-          ? interpolate(copy.map.todayLast, {
-              n: account.ordersToday,
-              at: when(account.lastOrderAt),
-            })
-          : interpolate(copy.page.lastAt, { at: when(account.lastOrderAt) })
-        : copy.panel.noOrders;
-      facts.push([copy.panel.orders, orders]);
-      for (const cell of CELLS) {
-        facts.push([
-          copy.places[cell].title,
-          <AnswerField key={account.id} account={account} cell={cell} />,
-        ]);
-      }
-    }
-    if (!account.way || from.length > 0) {
-      facts.push([copy.panel.worksFor, from.length > 0 ? names(from) : copy.panel.nobody]);
-    }
-  }
+  const lastOrder = !account?.way
+    ? undefined
+    : account.lastOrderAt === null
+      ? copy.story.noOrders
+      : interpolate(copy.page.lastOrder, { at: when(account.lastOrderAt) });
   const badges = account ? attention.byConnectionId.get(account.id) ?? [] : [];
 
   return (
@@ -194,14 +174,28 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
             {account.live === 'off' && <p className="c-lead">{copy.map.off}</p>}
             {trouble && <p className="c-warn">{fault(trouble, page.salesSpaces, true).text}</p>}
             {badges.length > 0 && <OmsAttentionBadges entries={badges} />}
-            <dl className="c-facts">
-              {facts.map(([term, value]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            {lastOrder && <p className="c-lead">{lastOrder}</p>}
+            {account.way && (
+              <section aria-labelledby="c-story">
+                <h3 id="c-story">{copy.story.title}</h3>
+                <dl className="c-facts">
+                  {storyOf(texts, list, account, salesSpace.id).map(({ cell, choice, title }) => (
+                    <div key={choice}>
+                      <dt>{title}</dt>
+                      <dd>
+                        <AnswerField key={account.id} account={account} cell={cell} choice={choice} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            {(!account.way || from.length > 0) && (
+              <section aria-labelledby="c-serves">
+                <h3 id="c-serves">{copy.panel.worksFor}</h3>
+                <p>{from.length > 0 ? names(from) : copy.panel.nobody}</p>
+              </section>
+            )}
           </>
         )}
       </PeekPanel>
