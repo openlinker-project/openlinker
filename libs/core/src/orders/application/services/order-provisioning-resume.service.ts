@@ -37,10 +37,12 @@ import { IOrderRecordService } from '../interfaces/order-record.service.interfac
 import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
 import type { HeldOrdersFilter } from '../../domain/ports/order-record-repository.port';
 import { isWithheldOnHoldError } from '../../domain/types/order-hold.types';
+import { IOrderSyncService } from '../interfaces/order-sync.service.interface';
 import { MULTIPACK_WITHOUT_BUNDLE_REASON_CODE } from './multipack-hold';
 import {
   ORDER_RECORD_REPOSITORY_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
+  ORDER_SYNC_SERVICE_TOKEN,
 } from '../../orders.tokens';
 
 @Injectable()
@@ -60,7 +62,9 @@ export class OrderProvisioningResumeService
     // re-enqueue left owed. No new module edge: `OrdersModule` provides both
     // this service and `ORDER_RECORD_SERVICE_TOKEN`.
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
-    private readonly orderRecordService: IOrderRecordService
+    private readonly orderRecordService: IOrderRecordService,
+    @Inject(ORDER_SYNC_SERVICE_TOKEN)
+    private readonly orderSync: IOrderSyncService
   ) {}
 
   async resumeMultipackHeldOrders(scope: {
@@ -93,9 +97,50 @@ export class OrderProvisioningResumeService
     );
   }
 
+  async resumeOrdersAwaitingShop(connectionId?: string): Promise<void> {
+    const waiting =
+      connectionId === undefined
+        ? await this.orderRecordRepository.listConnectionsAwaitingShop()
+        : [connectionId];
+    for (const id of waiting) {
+      if (await this.orderSync.wouldOrdersWait(id)) continue;
+      const result = await this.resumePages(
+        `Shop of connection ${id}`,
+        () => Promise.resolve((page) => this.orderRecordRepository.findAwaitingShop(id, page)),
+        // An order that cannot be read again keeps its reason, so without a key
+        // that repeats it would be driven on every tick for ever.
+        (order) => {
+          const now = new Date().toISOString();
+          const fresh = Date.now() - order.createdAt.getTime() < 3 * 24 * 60 * 60 * 1000;
+          return `awaiting-shop:${now.slice(0, fresh ? 13 : 10)}`;
+        }
+      );
+      this.logger.log(`Orders of ${id} resumed: ${result.enqueued} of ${result.held}`);
+    }
+  }
+
   private async resumeHeld(
     label: string,
     buildFilter: () => Promise<HeldOrdersFilter>,
+    excludeOrderId?: string
+  ): Promise<MultipackReleaseResult> {
+    return this.resumePages(
+      label,
+      async () => {
+        const filter = await buildFilter();
+        return (page) => this.orderRecordRepository.findHeldByReasonCode(filter, page);
+      },
+      undefined,
+      excludeOrderId
+    );
+  }
+
+  private async resumePages(
+    label: string,
+    buildRead: () => Promise<
+      (page: { afterId: string | null; limit: number }) => Promise<OrderRecord[]>
+    >,
+    wave?: (order: OrderRecord) => string,
     excludeOrderId?: string
   ): Promise<MultipackReleaseResult> {
     const result: MultipackReleaseResult = {
@@ -108,20 +153,17 @@ export class OrderProvisioningResumeService
     const pageSize = 100;
     const maxPages = 50;
     try {
-      const filter = await buildFilter();
+      const read = await buildRead();
       let afterId: string | null = null;
       for (let page = 0; page < maxPages; page += 1) {
         // Keyset, not offset: re-driving an order does not clear its hold until
         // ingestion runs, but the set still moves under us, and an offset over
         // a moving set steps over rows.
-        const items = await this.orderRecordRepository.findHeldByReasonCode(filter, {
-          afterId,
-          limit: pageSize,
-        });
+        const items = await read({ afterId, limit: pageSize });
         for (const order of items) {
           if (order.internalOrderId === excludeOrderId) continue;
           result.held += 1;
-          const outcome = await this.resume(order.internalOrderId);
+          const outcome = await this.resume(order.internalOrderId, wave?.(order));
           if (outcome.status === 'enqueued') {
             result.enqueued += 1;
           } else {
@@ -149,7 +191,8 @@ export class OrderProvisioningResumeService
   }
 
   async resume(
-    internalOrderId: string
+    internalOrderId: string,
+    wave = `hold-release:${Date.now()}`
   ): Promise<OrderProvisioningResumeResult> {
     const order = await this.orderRecordRepository.findById(internalOrderId);
     if (!order) {
@@ -175,7 +218,7 @@ export class OrderProvisioningResumeService
     // and an operator retry legible apart in `sync_jobs`.
     const idempotencyKey = `marketplace:${order.sourceConnectionId}:order:${
       order.sourceEventId ?? internalOrderId
-    }:hold-release:${Date.now()}`;
+    }:${wave}`;
 
     const jobRequest: SyncJobRequest = {
       jobType: 'marketplace.order.sync',

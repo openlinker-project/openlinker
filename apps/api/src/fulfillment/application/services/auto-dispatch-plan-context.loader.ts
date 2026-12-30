@@ -75,6 +75,7 @@ export class AutoDispatchPlanContextLoader implements IAutoDispatchPlanContextLo
     const resolution = await this.routing.resolve({
       sourceConnectionId: record.sourceConnectionId,
       sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+      deliveryKind: record.deliveryKind,
     });
 
     const variantIds = Array.from(new Set(work.lines.map((line) => line.productVariantId)));

@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
+  AfterSetup,
   useCreateConnectionMutation,
   useTestConnectionMutation,
   useUpdateConnectionMutation,
@@ -38,7 +39,20 @@ import {
   type InfaktSetupFormSubmission,
   type InfaktSetupFormValues,
 } from './infakt-setup.schema';
-import { Alert, BackLink, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormErrorSummary, FormField, Input, Select } from '@openlinker/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  FormErrorSummary,
+  FormField,
+  Input,
+  Select,
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { InfaktWebhookConfigDialog } from './infakt-webhook-config';
 import { interpolate, renderRich } from '../../../shared/i18n';
@@ -109,7 +123,7 @@ export function InfaktSetupForm(): ReactElement {
   }, [form.formState.isDirty, createdConnectionId]);
 
   const validationMessages = Object.values(form.formState.errors).flatMap((fieldError) =>
-    fieldError?.message ? [String(fieldError.message)] : [],
+    fieldError?.message ? [String(fieldError.message)] : []
   );
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -178,7 +192,7 @@ export function InfaktSetupForm(): ReactElement {
               }),
             });
           },
-        },
+        }
       );
     }
   }, [
@@ -297,44 +311,46 @@ export function InfaktSetupForm(): ReactElement {
 
       {createdConnection ? (
         <>
-          {/* Bank-account picker — gated on Transfer, mirroring the edit
+          <AfterSetup>
+            {/* Bank-account picker — gated on Transfer, mirroring the edit
               screen (a bank account is only stamped on Transfer invoices). */}
-          {paymentMethodIsTransfer ? (
-            bankAccountsQuery.isLoading ? (
-              <p className="muted-text">{copy.bankAccount.checking}</p>
-            ) : bankAccountsQuery.isError ? (
-              <p className="muted-text">{renderRich(copy.bankAccount.unreachable, strong)}</p>
-            ) : bankAccountsQuery.data && bankAccountsQuery.data.length > 0 ? (
-              <FormField label={copy.bankAccount.label} name="bankAccount">
-                <Select
-                  value={selectedBankAccountId ?? ''}
-                  onChange={(event) => onBankAccountChange(event.target.value)}
-                  disabled={bankAccountPickPending}
-                >
-                  <option value="" disabled>
-                    {copy.bankAccount.placeholder}
-                  </option>
-                  {bankAccountsQuery.data.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {interpolate(
-                        account.isDefault
-                          ? copy.bankAccount.optionDefault
-                          : copy.bankAccount.option,
-                        { bank: account.bankName, number: account.accountNumber },
-                      )}
+            {paymentMethodIsTransfer ? (
+              bankAccountsQuery.isLoading ? (
+                <p className="muted-text">{copy.bankAccount.checking}</p>
+              ) : bankAccountsQuery.isError ? (
+                <p className="muted-text">{renderRich(copy.bankAccount.unreachable, strong)}</p>
+              ) : bankAccountsQuery.data && bankAccountsQuery.data.length > 0 ? (
+                <FormField label={copy.bankAccount.label} name="bankAccount">
+                  <Select
+                    value={selectedBankAccountId ?? ''}
+                    onChange={(event) => onBankAccountChange(event.target.value)}
+                    disabled={bankAccountPickPending}
+                  >
+                    <option value="" disabled>
+                      {copy.bankAccount.placeholder}
                     </option>
-                  ))}
-                </Select>
-              </FormField>
-            ) : null
-          ) : null}
+                    {bankAccountsQuery.data.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {interpolate(
+                          account.isDefault
+                            ? copy.bankAccount.optionDefault
+                            : copy.bankAccount.option,
+                          { bank: account.bankName, number: account.accountNumber }
+                        )}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              ) : null
+            ) : null}
 
-          {/* Rendered outside the Transfer gate: the zero-accounts fallback
+            {/* Rendered outside the Transfer gate: the zero-accounts fallback
               flips the form's own payment method to Cash, which unmounts the
               gated section above — the explanation must survive that. */}
-          {forcedCashNoAccounts ? (
-            <p className="muted-text">{renderRich(copy.forcedCash, strong)}</p>
-          ) : null}
+            {forcedCashNoAccounts ? (
+              <p className="muted-text">{renderRich(copy.forcedCash, strong)}</p>
+            ) : null}
+          </AfterSetup>
 
           {testResult ? (
             <Alert

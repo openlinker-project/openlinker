@@ -13,6 +13,7 @@
  * @see {@link ISyncCursorsService} for the cross-context cursor seam (#718)
  */
 
+import { readDeliveryKind } from '../../domain/types/delivery-kind.types';
 import { Injectable, Inject } from '@nestjs/common';
 import {
   CapabilityNotSupportedException,
@@ -3629,6 +3630,11 @@ export class OrderIngestionService implements IOrderIngestionService {
         .resolve({
           sourceConnectionId: connectionId,
           sourceDeliveryMethodId: order.shipping?.methodId ?? null,
+          deliveryKind: readDeliveryKind({
+            methodId: order.shipping?.methodId ?? null,
+            methodName: order.shipping?.methodName ?? null,
+            hasPickupPoint: order.pickupPoint !== undefined,
+          }),
         })
         .catch((error: unknown) => {
           this.logger.warn(

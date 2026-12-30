@@ -24,13 +24,27 @@
  * renders as the static face whatever the host asked for (#4340): no link, no
  * slide-out, nothing focusable. Decided here once so no host can forget it.
  *
+ * The dot carries the colour of the firm the connection belongs to (#4667), and
+ * the firm's name slides up from behind the chip. A touch screen has no hover, so
+ * there the first tap slides the names out and the second one follows the link.
+ *
  * @module features/connections/components
  */
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { useContext, type FocusEvent, type PointerEvent, type ReactElement } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactElement,
+} from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { resolveSessionSurface } from '../../../shared/auth/session-surface';
 import { SessionContext } from '../../../shared/auth/session-provider';
+import { useFirmTag } from '../lib/firm-tags';
 import { resolveConnectionLinkTarget } from '../lib/connection-link-target';
 
 export interface ConnectionChipChannel {
@@ -128,6 +142,18 @@ export function ConnectionChip({
   floatReveal = false,
 }: ConnectionChipProps): ReactElement {
   const copy = useMessages('connections').connectionChip;
+  const firm = useFirmTag(connectionId);
+  const [names, setNames] = useState<'shut' | 'beside' | 'below'>('shut');
+  const touched = useRef(false);
+  const root = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (names === 'shut') return undefined;
+    const away = (event: Event): void => {
+      if (!root.current?.contains(event.target as Node)) setNames('shut');
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [names]);
   // Read without `useSession` so a host rendered outside a provider (a unit test) keeps today's chip.
   const sessionContext = useContext(SessionContext);
   const staticFace =
@@ -176,6 +202,9 @@ export function ConnectionChip({
     staticFace && !expanded ? 'connection-chip--static' : null,
     expanded && nameFirst ? 'connection-chip--expanded' : null,
     floatReveal ? 'connection-chip--float' : null,
+    firm ? 'connection-chip--firm' : null,
+    names !== 'shut' ? 'is-open' : null,
+    names === 'below' ? 'is-below' : null,
     className,
   ]
     .filter(Boolean)
@@ -241,17 +270,40 @@ export function ConnectionChip({
 
   if (!linked) {
     return (
-      <span className={classes} data-channel={channel.platformType ?? undefined} title={title}>
+      <span
+        className={classes}
+        style={firm?.style}
+        data-channel={channel.platformType ?? undefined}
+        title={firm && title ? interpolate(copy.titleWithFirm, { title, firm: firm.name }) : title}
+      >
         {body}
       </span>
     );
   }
 
+  const onTap = (event: MouseEvent): void => {
+    if (firm && hasReveal && touched.current && names === 'shut') {
+      event.preventDefault();
+      event.stopPropagation();
+      const reveal = root.current?.querySelector('.connection-chip__reveal');
+      const right = reveal?.getBoundingClientRect().right ?? 0;
+      setNames(right > window.innerWidth - 8 ? 'below' : 'beside');
+      return;
+    }
+    onNavigate?.();
+  };
+  const spokenName = firm ? `${firm.name}, ${nameText}` : nameText;
+
   return (
     <Link
+      ref={root}
       to={to ?? target.targetPath}
-      onClick={onNavigate}
+      onPointerDown={(event) => {
+        touched.current = event.pointerType === 'touch';
+      }}
+      onClick={onTap}
       className={classes}
+      style={firm?.style}
       data-channel={channel.platformType ?? undefined}
       title={nativeTitle}
       onPointerEnter={floatReveal ? onFloatEnter : undefined}
@@ -261,9 +313,14 @@ export function ConnectionChip({
       // apart.
       aria-label={
         linkLabel ??
-        (label ? interpolate(copy.ariaLabel, { name: nameText, platform: label }) : undefined)
+        (label ? interpolate(copy.ariaLabel, { name: spokenName, platform: label }) : undefined)
       }
     >
+      {firm && hasReveal && (
+        <span className="connection-chip__tab" aria-hidden="true">
+          <span>{firm.name}</span>
+        </span>
+      )}
       {body}
     </Link>
   );

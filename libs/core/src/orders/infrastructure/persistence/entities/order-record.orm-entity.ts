@@ -94,6 +94,12 @@ export interface SyncAttemptJson {
 // schema's index is therefore ASCENDING under this name: a migration-parity spec
 // on `order_records` must compare this index by name, not by definition.
 @Index('IDX_order_records_placedAt_desc', ['placedAt'])
+// #4667: orders of today and the last order of each connection. The second one is
+// for sources that report no placement time.
+@Index('IDX_order_records_connection_placedAt', ['sourceConnectionId', 'placedAt'])
+@Index('IDX_order_records_connection_createdAt_unplaced', ['sourceConnectionId', 'createdAt'], {
+  where: '"placedAt" IS NULL',
+})
 // Batch issuing queue (#3583): the orders waiting for one connection's next
 // batch run, keyset-paged by order id. Partial on the one reason that means
 // "queued", so it holds only queued orders. Declared here AND in the migration
@@ -858,6 +864,14 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'text', nullable: true })
   destinationRoutingBlockReason!: string | null;
+
+  /**
+   * The account's own choice of shop decided where this order goes (ADR-093), so
+   * it is never created in another one, even after the choice is cleared.
+   * Written by `markSentToChosenShop` only, and omitted from `toOrm`.
+   */
+  @Column({ type: 'boolean', default: false })
+  sentToChosenShop!: boolean;
 
   /**
    * PII-free elaboration of the reason above — connection ids and counts only,

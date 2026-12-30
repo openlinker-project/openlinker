@@ -35,6 +35,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
+  AfterSetup,
   useCreateConnectionMutation,
   useTestConnectionMutation,
   type ConnectionTestResult,
@@ -54,7 +55,17 @@ import {
   type EparagonySetupFormSubmission,
   type EparagonySetupFormValues,
 } from './eparagony-setup.schema';
-import { Alert, BackLink, Button, FieldError, FormErrorSummary, FormField, Input, Select, StatusBadge } from '@openlinker/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  FieldError,
+  FormErrorSummary,
+  FormField,
+  Input,
+  Select,
+  StatusBadge,
+} from '@openlinker/ui';
 import { interpolate, renderRich } from '../../../shared/i18n';
 import { useEparagonyMessages } from '../messages';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -118,9 +129,7 @@ export function EparagonySetupForm({
   const navigate = useNavigate();
   const [createdConnectionId, setCreatedConnectionId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
-  const [createdCapabilities, setCreatedCapabilities] = useState<EparagonyDocumentCapability[]>(
-    [],
-  );
+  const [createdCapabilities, setCreatedCapabilities] = useState<EparagonyDocumentCapability[]>([]);
 
   const form = useForm<EparagonySetupFormValues, undefined, EparagonySetupFormSubmission>({
     defaultValues: EPARAGONY_SETUP_DEFAULT_VALUES,
@@ -152,12 +161,14 @@ export function EparagonySetupForm({
   // nothing in a summary at the top of the page - so they collapse into one
   // sentence there, naming the whole address.
   const hasAddressError = EPARAGONY_SELLER_ADDRESS_REQUIRED_FIELDS.some(
-    (field) => errors[field] !== undefined,
+    (field) => errors[field] !== undefined
   );
   const addressPartRequired = eparagonySetupMessage('addressPartRequired');
   const validationMessages = [
     ...Object.values(errors).flatMap((fieldError) =>
-      fieldError?.message && fieldError.message !== addressPartRequired ? [String(fieldError.message)] : [],
+      fieldError?.message && fieldError.message !== addressPartRequired
+        ? [String(fieldError.message)]
+        : []
     ),
     // One summary line for the whole address, rather than one "Required." per empty part.
     ...(hasAddressError ? [copy.addressSummary] : []),
@@ -167,7 +178,7 @@ export function EparagonySetupForm({
   // WHICH field or precondition is the problem rather than a generic failure.
   const fieldErrors = useMemo(
     () => resolveFieldErrors(createConnection.error),
-    [createConnection.error],
+    [createConnection.error]
   );
   const unmatchedServerErrors = useMemo(() => {
     if (!(createConnection.error instanceof ApiError)) return [];
@@ -200,7 +211,6 @@ export function EparagonySetupForm({
     }
   };
 
-
   const serverError = (field: string): string | undefined => fieldErrors[field];
 
   if (createdConnectionId) {
@@ -221,22 +231,24 @@ export function EparagonySetupForm({
           the setup flow (#3769).
         */}
         {createdInvoices ? (
-          <Alert tone="warning" title={copy.nextSteps.title}>
-            <ul className="next-steps">
-              <li>
-                <span>{copy.nextSteps.numbering}</span>
-                <Link to={`/connections/${createdConnectionId}/numbering`}>
-                  {copy.nextSteps.numberingLink}
-                </Link>
-              </li>
-              {createdBoth ? (
+          <AfterSetup>
+            <Alert tone="warning" title={copy.nextSteps.title}>
+              <ul className="next-steps">
                 <li>
-                  <span>{copy.nextSteps.rule}</span>
-                  <Link to="/settings/sales-documents">{copy.nextSteps.ruleLink}</Link>
+                  <span>{copy.nextSteps.numbering}</span>
+                  <Link to={`/connections/${createdConnectionId}/numbering`}>
+                    {copy.nextSteps.numberingLink}
+                  </Link>
                 </li>
-              ) : null}
-            </ul>
-          </Alert>
+                {createdBoth ? (
+                  <li>
+                    <span>{copy.nextSteps.rule}</span>
+                    <Link to="/settings/sales-documents">{copy.nextSteps.ruleLink}</Link>
+                  </li>
+                ) : null}
+              </ul>
+            </Alert>
+          </AfterSetup>
         ) : null}
 
         {testResult ? (
@@ -295,7 +307,9 @@ export function EparagonySetupForm({
           .filter(Boolean)
           .join(' ')}
         aria-describedby={
-          choiceError ? 'eparagony-document-choice-help eparagony-document-choice-error' : 'eparagony-document-choice-help'
+          choiceError
+            ? 'eparagony-document-choice-help eparagony-document-choice-error'
+            : 'eparagony-document-choice-help'
         }
       >
         <legend className="capability-fieldset__legend">{copy.documentChoice.legend}</legend>
