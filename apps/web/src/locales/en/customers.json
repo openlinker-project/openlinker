@@ -57,14 +57,6 @@
       "loading": {
         "message": "Fetching orders placed by this customer…",
         "title": "Loading orders"
-      },
-      "syncStatus": {
-        "failed": "Failed",
-        "pending": "Pending",
-        "skipped_cancelled": "Skipped - cancelled",
-        "skipped_unmapped": "Not applicable",
-        "synced": "Synced",
-        "syncing": "Syncing"
       }
     },
     "retry": "Retry"

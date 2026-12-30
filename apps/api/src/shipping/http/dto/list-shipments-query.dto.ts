@@ -16,10 +16,10 @@ import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, M
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
-  ShipmentStatusValues,
+  ShipmentViewValues,
   ShippingMethodValues,
   type ShipmentDirection,
-  type ShipmentStatus,
+  type ShipmentView,
   type ShippingMethod,
 } from '@openlinker/core/shipping';
 
@@ -29,10 +29,14 @@ export class ListShipmentsQueryDto {
   @IsString()
   orderId?: string;
 
-  @ApiPropertyOptional({ enum: ShipmentStatusValues, description: 'Filter by shipment status' })
+  @ApiPropertyOptional({
+    enum: ShipmentViewValues,
+    description:
+      'Filter by the status a row shows (#4664). Every shipment is in exactly one: `held` must wait, `failed` is any problem, `draft` and `generated` are to be sent without or with a label. So a `generated` label whose order is held is under `held`, not under `generated`.',
+  })
   @IsOptional()
-  @IsEnum(ShipmentStatusValues)
-  status?: ShipmentStatus;
+  @IsEnum(ShipmentViewValues)
+  status?: ShipmentView;
 
   @ApiPropertyOptional({ description: 'Filter by shipping-provider connection id (UUID)' })
   @IsOptional()

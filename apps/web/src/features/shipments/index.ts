@@ -66,7 +66,16 @@ export type { LabelDownloadError } from './lib/label-download-error';
 export { useBulkGenerateLabelsMutation } from './hooks/use-bulk-generate-labels-mutation';
 export { useProtocolDownload } from './hooks/use-protocol-download';
 export { HandoverProtocolAction } from './components/handover-protocol-action';
-export { ShipmentStatusBadge } from './components/shipment-status-badge';
+export { DisplayStatusBadge } from './components/display-status-badge';
+export type { DisplayStatusBadgeProps } from './components/display-status-badge';
+export { DISPLAY_STATUS_KIND_VALUES } from './api/display-status.types';
+export type {
+  DisplayParcel,
+  DisplayStatus,
+  DisplayStatusKind,
+  DisplayStatusReason,
+} from './api/display-status.types';
+export { displayStatusGuide } from './lib/display-status-guide';
 export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tracking-url';
 export { resolveShipmentCarrierName } from './lib/shipment-carrier-name';
 export type { ShipmentCarrierNameInput } from './lib/shipment-carrier-name';
@@ -93,8 +102,6 @@ export {
 } from './lib/cancel-shipment-error';
 export type { CancelShipmentErrorKind } from './lib/cancel-shipment-error';
 export { CancelShipmentErrorAlert } from './components/cancel-shipment-error-alert';
-export { deriveSeverityLabel } from './lib/shipment-severity';
-export type { ShipmentSeverity } from './lib/shipment-severity';
 export { ShipmentSeverityLabel } from './components/shipment-severity-label';
 export {
   LOCKER_TEMPLATE_DIMENSIONS_CM,

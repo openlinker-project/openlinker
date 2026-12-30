@@ -37,6 +37,8 @@ import {
   type OrderLifecyclePhase,
   type HoldReason,
 } from '@openlinker/core/order-lifecycle';
+import { DisplayStatusDto } from './display-status.dto';
+import { OrderParcelDto } from './order-parcel.dto';
 import { OrderHoldDto } from './order-hold-response.dto';
 import { OrderShippingNoticeEntryDto } from './order-shipping-notice-entry.dto';
 import { OrderPaymentWritebackEntryDto } from './order-payment-writeback-entry.dto';
@@ -362,6 +364,24 @@ export class OrderRecordResponseDto {
       'the projection is best-effort and degrades to absent on failure.',
   })
   reservationShortfalls?: OrderReservationShortfallDto[];
+
+  @ApiPropertyOptional({
+    type: DisplayStatusDto,
+    description:
+      'The status an operator reads (#4662), decided by the server. Present on `GET /orders` and ' +
+      '`GET /orders/:id`; absent on a write response, which is refetched. `fulfillmentState` is ' +
+      'not a substitute: it reads `dispatched` for a parcel that only has a label.',
+  })
+  displayStatus?: DisplayStatusDto;
+
+  @ApiPropertyOptional({
+    type: OrderParcelDto,
+    nullable: true,
+    description:
+      'The outbound shipment that speaks for the status. `null` means the order has none; ABSENT ' +
+      'means it could not be read, so a client must not offer a new label.',
+  })
+  parcel?: OrderParcelDto | null;
 
   @ApiPropertyOptional({
     type: OrderRefundStateDto,

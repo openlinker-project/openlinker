@@ -29,15 +29,16 @@ interface ShipmentTrackingFacts {
   updatedAt: Date;
 }
 
-/** A label that was cancelled or failed never moves, so its number says nothing. */
-const isLive = (shipment: ShipmentTrackingFacts): boolean =>
-  shipment.status !== 'cancelled' && shipment.status !== 'failed';
+const HAS_LEFT: ReadonlySet<ShipmentStatus> = new Set(['dispatched', 'in-transit', 'delivered']);
 
-/** Does any live outbound shipment already carry a tracking number? */
-export function hasKnownTrackingNumber(shipments: readonly ShipmentTrackingFacts[]): boolean {
+/**
+ * Has a parcel left, with a number to give the buyer? A label alone is not a
+ * dispatch: its parcel is still on the seller's desk (#4661).
+ */
+export function hasLeftWithTrackingNumber(shipments: readonly ShipmentTrackingFacts[]): boolean {
   return shipments.some(
     (shipment) =>
-      isLive(shipment) &&
+      HAS_LEFT.has(shipment.status) &&
       typeof shipment.trackingNumber === 'string' &&
       shipment.trackingNumber.length > 0
   );
