@@ -238,13 +238,14 @@ function toBillingAddress({ customer, invoice }: VonHalskyOrder): IncomingOrderA
 }
 
 /**
- * `PL` is left out: a Polish number is read by its ten digits, and KSeF refuses
- * a prefixed one that comes without a scheme.
+ * `PL` is left out, also when the buyer typed it into the number: a Polish
+ * number is read by its ten digits, and KSeF refuses a prefixed one that comes
+ * without a scheme.
  */
 function joinTaxId({ taxId, taxIdPrefix }: VonHalskyInvoiceRequest): string | null {
   const prefix = taxIdPrefix?.toUpperCase() ?? '';
   if (taxId === null || prefix === '' || prefix === HOME_COUNTRY) {
-    return taxId;
+    return taxId?.replace(/^\s*PL[\s-]*(?=\d{10}\s*$)/i, '') ?? null;
   }
   return taxId.toUpperCase().startsWith(prefix) ? taxId : `${prefix}${taxId}`;
 }
