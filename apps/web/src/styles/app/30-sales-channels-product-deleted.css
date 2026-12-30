@@ -37,6 +37,7 @@
 .sales-channels__mark[data-channel='shoper'], .sales-channels__mark[data-channel='prestashop'] { --c: var(--channel-prestashop); }
 .sales-channels__mark[data-channel='erli'] { --c: var(--channel-erli); }
 .sales-channels__mark[data-channel='shopify'] { --c: var(--channel-shopify); }
+.sales-channels__mark[data-channel='inpost-vonhalsky'] { --c: var(--channel-inpost-vonhalsky); }
 .sales-channels__stack { display: inline-flex; }
 .sales-channels__stack .sales-channels__mark { width: 28px; height: 28px; font-size: 12px; border-radius: var(--radius-control); margin-left: -6px; box-shadow: 0 0 0 2px var(--bg-surface); }
 .sales-channels__stack .sales-channels__mark:first-child { margin-left: 0; }

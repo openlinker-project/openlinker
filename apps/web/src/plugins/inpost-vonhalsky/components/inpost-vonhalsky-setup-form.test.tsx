@@ -36,10 +36,12 @@ function setup({
   capabilities = ['OfferManager'],
   testResult = PASSED,
   shipping = [],
+  adapters = (): Promise<unknown> => Promise.resolve([adapter(capabilities)]),
 }: {
   capabilities?: string[];
   testResult?: ConnectionTestResult;
   shipping?: unknown[] | Error;
+  adapters?: () => Promise<unknown>;
 } = {}): Setup {
   const create = vi.fn().mockResolvedValue({ ...sampleConnection, id: 'conn-vh', name: 'My store' });
   const test = vi.fn().mockResolvedValue(testResult);
@@ -50,7 +52,7 @@ function setup({
   renderWithProviders(<VonHalskySetupForm />, {
     apiClient: createMockApiClient({
       connections: { create, test, list: list as never },
-      adapters: { list: vi.fn().mockResolvedValue([adapter(capabilities)]) },
+      adapters: { list: vi.fn(adapters) as never },
     }),
   });
   return { create, test };
@@ -68,8 +70,11 @@ function fill(): void {
   type('Organization ID', ` ${ORGANIZATION_ID} `);
 }
 
-const submit = (): void => {
-  fireEvent.click(screen.getByRole('button', { name: 'Connect and test' }));
+/** The submit waits for the adapter metadata. */
+const submit = async (): Promise<void> => {
+  const button = screen.getByRole('button', { name: 'Connect and test' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
 };
 
 afterEach(cleanup);
@@ -85,7 +90,7 @@ describe('VonHalskySetupForm', () => {
   it('should refuse an incomplete form without calling the API', async () => {
     const { create } = setup();
     type('Organization ID', '12345');
-    submit();
+    await submit();
     expect((await screen.findAllByText('Enter the client secret')).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Enter the whole Organization ID/).length).toBeGreaterThan(0);
     expect(create).not.toHaveBeenCalled();
@@ -94,7 +99,7 @@ describe('VonHalskySetupForm', () => {
   it('should create the connection without naming capabilities, then test it', async () => {
     const { create, test } = setup();
     fill();
-    submit();
+    await submit();
     expect(await screen.findByText('The connection works')).toBeInTheDocument();
     expect(create).toHaveBeenCalledWith(PAYLOAD);
     expect(create.mock.calls[0][0]).not.toHaveProperty('enabledCapabilities');
@@ -114,8 +119,21 @@ describe('VonHalskySetupForm', () => {
       const choices = await screen.findAllByRole('radio');
       fill();
       fireEvent.click(choices.find((choice) => (choice as HTMLInputElement).value === 'all') ?? choices[2]);
-      submit();
+      await submit();
       await waitFor(() => expect(create).toHaveBeenCalledWith({ ...PAYLOAD, orderSyncStart: { mode: 'all' } }));
+    });
+
+    it('should hold the submit until the adapter metadata answers', () => {
+      setup({ adapters: () => new Promise(() => undefined) });
+      expect(screen.getByRole('button', { name: 'Connect and test' })).toBeDisabled();
+    });
+
+    it('should say how orders start and still connect when the metadata cannot be read', async () => {
+      const { create } = setup({ adapters: () => Promise.reject(new Error('boom')) });
+      expect(await screen.findByText(/it will start with new orders only/)).toBeInTheDocument();
+      fill();
+      await submit();
+      await waitFor(() => expect(create).toHaveBeenCalledWith(PAYLOAD));
     });
   });
 
@@ -146,7 +164,7 @@ describe('VonHalskySetupForm', () => {
     ])('should say what to fix after %s and link to the settings', async (_name, testResult, advice) => {
       setup({ testResult });
       fill();
-      submit();
+      await submit();
       expect(await screen.findByText(advice)).toBeInTheDocument();
       expect(screen.queryByText(/raw provider text/)).toBeNull();
       expect(screen.getByRole('link', { name: 'Open the connection settings' })).toHaveAttribute(
@@ -158,7 +176,7 @@ describe('VonHalskySetupForm', () => {
     it('should test again on request', async () => {
       const { test } = setup({ testResult: failure({ outcome: 'timeout' }) });
       fill();
-      submit();
+      await submit();
       await screen.findByText(/did not answer/);
       test.mockResolvedValue(PASSED);
       fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
@@ -180,7 +198,7 @@ describe('VonHalskySetupForm', () => {
     it('should show no link when an InPost shipping connection exists', async () => {
       const { create } = setup({ shipping: [{ ...sampleConnection, id: 'shipx', platformType: 'inpost' }] });
       fill();
-      submit();
+      await submit();
       await waitFor(() => expect(create).toHaveBeenCalled());
       await screen.findByText('The connection works');
       expect(link()).toBeNull();
@@ -189,7 +207,7 @@ describe('VonHalskySetupForm', () => {
     it('should claim nothing about shipping connections when the list cannot be read', async () => {
       setup({ shipping: new Error('boom') });
       fill();
-      submit();
+      await submit();
       await screen.findByText('The connection works');
       expect(screen.queryByText(/You do not have a connection for InPost labels/)).toBeNull();
     });
