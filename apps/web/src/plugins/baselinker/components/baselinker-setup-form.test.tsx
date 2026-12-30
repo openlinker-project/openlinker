@@ -73,18 +73,19 @@ describe('BaselinkerSetupForm', () => {
     expect(listCataloguesForToken).not.toHaveBeenCalled();
   });
 
-  it('should name a wrong token and stay on the first step', async () => {
+  it.each([
+    ['a wrong token', 'BASE_TOKEN_REJECTED', /Base did not accept this API token/],
+    ['a blocked account', 'BASE_ACCOUNT_BLOCKED', /Base has blocked this account/],
+  ])('should name %s and stay on the first step', async (_case, code, text) => {
     setup({
       listCataloguesForToken: vi
         .fn<ListForToken>()
-        .mockRejectedValue(
-          new ApiError('Bad request', 400, { code: 'BASE_TOKEN_REJECTED', message: 'Bad request' })
-        ),
+        .mockRejectedValue(new ApiError('Bad request', 400, { code, message: 'Bad request' })),
     });
 
     fillAccount();
 
-    expect(await screen.findByText(/Base did not accept this API token/)).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByLabelText('Catalogue')).toBeNull();
     expect(screen.getByLabelText('API token')).toBeInTheDocument();
   });

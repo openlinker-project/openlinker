@@ -690,6 +690,8 @@ export const ApiErrorCodeValues = [
   'ALLEGRO_COMMAND_NOT_FOUND',
   /** Base does not accept the API token. */
   'BASE_TOKEN_REJECTED',
+  /** Base blocked the account the token belongs to. */
+  'BASE_ACCOUNT_BLOCKED',
   /** The catalogues of a Base account could not be read; retry shortly. */
   'BASE_CATALOGUES_UNAVAILABLE',
 

@@ -6,8 +6,8 @@
  * typing ids (#4709). The wizard sends the token it was just given; the edit page
  * names a saved connection.
  *
- * A token Base does not accept is a 400 with its own code. Any other failure is a
- * 502, never an empty list: an empty picker would read as "this account has no
+ * A token Base does not accept and an account Base has blocked are a 400, each with
+ * its own code. Any other failure is a 502, never an empty list: an empty picker would read as "this account has no
  * catalogues". The token is never logged.
  *
  * @module apps/api/src/integrations/http
@@ -63,7 +63,10 @@ export class BaselinkerController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'List the catalogues of the Base account a token belongs to' })
   @ApiResponse({ status: 200, type: BaselinkerCataloguesResponseDto })
-  @ApiResponse({ status: 400, description: 'Base does not accept the token' })
+  @ApiResponse({
+    status: 400,
+    description: 'Base does not accept the token, or has blocked its account',
+  })
   @ApiResponse({ status: 502, description: 'Base could not be read' })
   listForToken(
     @Body() dto: BaselinkerCataloguesRequestDto
@@ -77,7 +80,8 @@ export class BaselinkerController {
   @ApiResponse({ status: 200, type: BaselinkerCataloguesResponseDto })
   @ApiResponse({
     status: 400,
-    description: 'Not a Base connection, or Base does not accept its token',
+    description:
+      'Not a Base connection, or Base does not accept its token or has blocked its account',
   })
   @ApiResponse({ status: 502, description: 'Base could not be read' })
   async listForConnection(
@@ -116,6 +120,13 @@ export class BaselinkerController {
           HttpStatus.BAD_REQUEST,
           'BASE_TOKEN_REJECTED',
           'Base does not accept this API token'
+        );
+      }
+      if (error instanceof BaselinkerApiError && error.isAccountBlocked()) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'BASE_ACCOUNT_BLOCKED',
+          'Base has blocked this account'
         );
       }
       this.logger.warn(

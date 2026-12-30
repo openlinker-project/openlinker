@@ -34,6 +34,7 @@
     "AUTOMATION_TRIGGER_ACTION_ILLEGAL": "This action cannot be used with this trigger.",
     "AUTOMATION_TRIGGER_CONFIG_INVALID": "The trigger settings are not valid.",
     "AVAILABILITY_UNKNOWN": "Available stock could not be read, so nothing was published.",
+    "BASE_ACCOUNT_BLOCKED": "Base has blocked this account. Unblock it in the Base panel, then try again.",
     "BASE_CATALOGUES_UNAVAILABLE": "The catalogues could not be read from Base. Try again in a moment.",
     "BASE_TOKEN_REJECTED": "Base did not accept this API token. Copy it again from Base and try once more.",
     "BENCH_INVOICE_NOT_ISSUED": "The invoice for this order has not been issued yet.",
