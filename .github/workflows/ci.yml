@@ -184,7 +184,9 @@ jobs:
 
   test:
     name: Test
-    timeout-minutes: 30
+    # A run takes 20-23 min with a warm jest cache. A new integration edits
+    # tsconfig.base.json, which empties that cache on every runner container.
+    timeout-minutes: 60
     # runs-on: ubuntu-latest
     runs-on: integration-tests-runner
     needs: changes
