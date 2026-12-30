@@ -1760,7 +1760,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       return { status: 'refused', reason: 'order-shipped' };
     }
     if (record.recordStatus !== 'ready') return { status: 'refused', reason: 'order-not-ready' };
-    if ((await this.orderHolds.getOpenHold(internalOrderId))?.reason === 'fraud-review') {
+    if ((await this.orderHolds.getOpenHold(internalOrderId))?.needsFraudReview) {
       return { status: 'refused', reason: 'order-in-fraud-review' };
     }
 
@@ -2028,10 +2028,10 @@ export class OrderIngestionService implements IOrderIngestionService {
     });
     if (hits.length === 0) return;
 
-    // A retried attempt may already have placed the hold, and a person may have
+    // A retried attempt may already have held the order, and a person may have
     // released it since: their decision stands.
     const earlier = existing ? await this.orderHolds.listHolds(order.id) : [];
-    if (earlier.some((hold) => hold.placedByService === BUYER_BLOCKLIST_HOLD_SERVICE)) return;
+    if (earlier.some((hold) => hold.blocklistHits.length > 0)) return;
 
     try {
       await this.orderHolds.place({
@@ -2045,7 +2045,13 @@ export class OrderIngestionService implements IOrderIngestionService {
       );
     } catch (error) {
       if (!(error instanceof OrderAlreadyOnHoldError)) throw error;
-      this.logger.warn(`Order ${order.id} matched the buyer blocklist but is already on hold`);
+      // An order has one open hold, so the match goes on it and turns it into a
+      // fraud review: the same gates stop the order, and only a person with a note
+      // can release it. Released in the meantime: retry and place our own.
+      if (!(await this.orderHolds.attachBlocklistHits(order.id, hits))) throw error;
+      this.logger.warn(
+        `Order ${order.id} matched the buyer blocklist while on hold; that hold now needs a fraud review`
+      );
     }
   }
 
@@ -2149,7 +2155,7 @@ export class OrderIngestionService implements IOrderIngestionService {
 
       // #3597: routing hands the order to whoever ships it. An order waiting for
       // a fraud review stays here; releasing the hold re-runs this ingestion.
-      if ((await this.orderHolds.getOpenHold(order.id))?.reason === 'fraud-review') {
+      if ((await this.orderHolds.getOpenHold(order.id))?.needsFraudReview) {
         this.logger.log(`Order ${order.id} is held for a fraud review; not routing it`);
         return {
           held: true,

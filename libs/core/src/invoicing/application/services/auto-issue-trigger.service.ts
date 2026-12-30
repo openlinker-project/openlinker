@@ -470,7 +470,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     } catch {
       return false;
     }
-    return (await holds.getOpenHold(orderId))?.reason === 'fraud-review';
+    return (await holds.getOpenHold(orderId))?.needsFraudReview === true;
   }
 
   /**

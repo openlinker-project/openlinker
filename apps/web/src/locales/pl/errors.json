@@ -179,7 +179,7 @@
     "HANDOVER_PROTOCOL_BATCH_INVALID": "Wybierz przesyłki z etykietami jednego przewoźnika.",
     "HANDOVER_PROTOCOL_UNSUPPORTED": "Ten przewoźnik nie wystawia protokołu przekazania dla tych paczek.",
     "HOLD_ALREADY_RELEASED": "To wstrzymanie zostało już zwolnione.",
-    "HOLD_RELEASE_NOTE_REQUIRED": "Aby zwolnić wstrzymanie założone automatycznie przez OpenLinker, dodaj notatkę.",
+    "HOLD_RELEASE_NOTE_REQUIRED": "Aby zwolnić to wstrzymanie, dodaj notatkę.",
     "HOLD_RELEASE_NOT_PERMITTED": "Nie można zwolnić tego wstrzymania.",
     "INSUFFICIENT_PERMISSIONS": "Rola użytkownika nie pozwala na tę akcję.",
     "INTERNAL_ERROR": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie, a jeśli problem się powtarza, skontaktuj się z pomocą techniczną.",

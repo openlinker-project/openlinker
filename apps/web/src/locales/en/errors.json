@@ -179,7 +179,7 @@
     "HANDOVER_PROTOCOL_BATCH_INVALID": "Select shipments with labels from a single carrier.",
     "HANDOVER_PROTOCOL_UNSUPPORTED": "This carrier does not issue a handover protocol for these parcels.",
     "HOLD_ALREADY_RELEASED": "This hold has already been released.",
-    "HOLD_RELEASE_NOTE_REQUIRED": "Add a note to release a hold OpenLinker placed automatically.",
+    "HOLD_RELEASE_NOTE_REQUIRED": "Add a note to release this hold.",
     "HOLD_RELEASE_NOT_PERMITTED": "You cannot release this hold.",
     "INSUFFICIENT_PERMISSIONS": "Your role does not allow this action.",
     "INTERNAL_ERROR": "Something went wrong on our side. Try again, and contact support if it keeps happening.",

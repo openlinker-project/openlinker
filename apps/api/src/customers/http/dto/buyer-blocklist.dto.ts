@@ -75,7 +75,12 @@ export class AddBuyerBlocklistEntryDto {
   @Type(() => BuyerBlocklistAddressDto)
   address?: BuyerBlocklistAddressDto;
 
-  @ApiPropertyOptional({ maxLength: 500, description: 'Shown to whoever reviews a held order.' })
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'Shown to whoever reviews a held order. Never put buyer data here. Cleared together with ' +
+      'the value once the buyer-data erase period passes.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -110,7 +115,9 @@ export class BuyerBlocklistEntryResponseDto {
 
   @ApiProperty({
     nullable: true,
-    description: 'Null when this installation does not store buyer data; show `valueHash` instead.',
+    description: 
+      'Null when this installation does not store buyer data, or once the buyer-data erase ' +
+      'period passed; show `valueHash` instead.',
   })
   value!: string | null;
 

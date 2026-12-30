@@ -83,6 +83,10 @@ export class BuyerBlocklistService implements IBuyerBlocklistService {
     if (!(await this.repository.delete(id))) throw new BuyerBlocklistEntryNotFoundError(id);
   }
 
+  async clearReadableBefore(addedBefore: Date): Promise<number> {
+    return this.repository.clearReadableBefore(addedBefore);
+  }
+
   async match(candidate: BuyerBlocklistCandidate): Promise<BuyerBlocklistHit[]> {
     // Read first: an empty list must not start requiring the hash salt.
     const used = new Set(await this.repository.findUsedTypes());
@@ -119,7 +123,6 @@ export class BuyerBlocklistService implements IBuyerBlocklistService {
         type: entry.type,
         valueHash: entry.valueHash,
         connectionId: entry.connectionId,
-        reason: entry.reason,
         addedByUsername: entry.addedByUsername,
         addedAt: entry.createdAt.toISOString(),
       }));

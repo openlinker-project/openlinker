@@ -54,9 +54,10 @@ export interface BuyerBlocklistCandidate {
 }
 
 /**
- * One entry an order matched, frozen on the hold it caused, so the reason stays
- * readable after the entry is removed. Carries NO raw value: only the hash, so
- * buyer-data retention has nothing to clean up here.
+ * One entry an order matched, frozen on the hold, so what matched and who listed
+ * it stay known after the entry is removed. Carries neither the value nor the
+ * operator's reason: a buyer-data erase does not touch `order_holds`, so both are
+ * read from the live entry instead.
  */
 export interface BuyerBlocklistHit {
   entryId: string;
@@ -64,7 +65,6 @@ export interface BuyerBlocklistHit {
   valueHash: string;
   /** Set for `buyer-account`: the channel the account belongs to. */
   connectionId: string | null;
-  reason: string | null;
   addedByUsername: string;
   /** ISO 8601. */
   addedAt: string;
@@ -95,7 +95,6 @@ export function readBuyerBlocklistHits(value: unknown): BuyerBlocklistHit[] {
         type: raw.type,
         valueHash: raw.valueHash,
         connectionId: typeof raw.connectionId === 'string' ? raw.connectionId : null,
-        reason: typeof raw.reason === 'string' ? raw.reason : null,
         addedByUsername: raw.addedByUsername,
         addedAt: raw.addedAt,
       },
@@ -111,7 +110,9 @@ const PHONE_KEY_DIGITS = 9;
  * Compared by its last nine digits, so `600 100 222`, `+48 600 100 222` and
  * `0048600100222` are one number without core knowing any country's prefix.
  * shortcut: a national number under nine digits only matches when both sides
- * carry (or both omit) the prefix; switch to a phone library if that market matters.
+ * carry (or both omit) the prefix, and two countries with nine-digit numbers
+ * (Poland and Czechia) share a key when the digits are the same; switch to a phone
+ * library if either matters.
  */
 export function phoneBlocklistKey(raw: string | null | undefined): string | null {
   const digits = (raw ?? '').replace(/\D/g, '');
@@ -144,6 +145,9 @@ function foldWords(value: string | null | undefined): string[] {
 /**
  * Street, postcode and country, ignoring case, accents, punctuation and spacing.
  * The city is left out: the postcode already fixes it, and its spelling varies.
+ * Words stay separated, or `Polna 4/12` and `Polna 41/2` would be one address.
+ * Not `hashAddress` of the address projections: that one is case- and
+ * punctuation-sensitive, so the same buyer would slip past by typing differently.
  */
 export function addressBlocklistKey(
   address: BuyerBlocklistAddress | null | undefined
@@ -151,7 +155,7 @@ export function addressBlocklistKey(
   if (!address) return null;
   const street = [...foldWords(address.address1), ...foldWords(address.address2)]
     .filter((word) => !STREET_WORDS.has(word))
-    .join('');
+    .join(' ');
   const postcode = foldWords(address.postcode).join('');
   const country = (address.countryIso2 ?? '').trim().toUpperCase();
   return street && postcode && country ? [street, postcode, country].join('|') : null;

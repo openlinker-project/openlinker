@@ -22,7 +22,14 @@ export class InvalidBuyerBlocklistValueError extends Error {
   }
 }
 
-/** The channel never told OpenLinker which account placed the order. */
+/**
+ * The channel never told OpenLinker which account placed the order.
+ *
+ * Decided from the buyer id's shape: one containing `@` is taken for the email
+ * fallback ingestion uses when a channel sends no buyer id, because the mapping
+ * does not record which of the two it holds. So a channel whose buyer login IS an
+ * email address is refused too; block such a buyer by email instead.
+ */
 export class BuyerAccountUnknownError extends Error {
   constructor(public readonly connectionId: string) {
     super(`Connection ${connectionId} did not report a buyer account for this order`);

@@ -63,6 +63,17 @@ export class BuyerBlocklistRepository implements BuyerBlocklistRepositoryPort {
     }
   }
 
+  async clearReadableBefore(addedBefore: Date): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ value: null, reason: null })
+      .where('"createdAt" < :addedBefore', { addedBefore })
+      .andWhere('("value" IS NOT NULL OR "reason" IS NOT NULL)')
+      .execute();
+    return result.affected ?? 0;
+  }
+
   async delete(id: string): Promise<boolean> {
     const result = await this.repository.delete({ id });
     return (result.affected ?? 0) > 0;
