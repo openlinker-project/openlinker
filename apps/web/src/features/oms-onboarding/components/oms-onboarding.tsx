@@ -31,7 +31,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';
+import { useIsAdmin, usePermission, useWriteAccess } from '../../../shared/auth/use-permission';
 import { formatRelativeTime } from '../../../shared/format/format-relative-time';
 import { Button, ErrorState, LoadingState, PageLayout, SetupStepper } from '@openlinker/ui';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
@@ -81,6 +81,7 @@ import {
   type ShippingCoverageMap,
   type SourceShippingCoverage,
 } from '../lib/shipping-coverage';
+import { AutomaticLabelsSection, readAutoDispatchTrigger } from '../../auto-dispatch';
 import { FirstOrderPanel } from './first-order-panel';
 import { PackingStatus } from './packing-status';
 import { ShippingCoverageProbes } from './shipping-coverage-probe';
@@ -139,7 +140,9 @@ export function OmsOnboarding(props: OmsOnboardingProps): ReactElement {
     );
   }
 
-  if (mainLocationQuery.error) {
+  // Only a first read that failed: a background refetch that fails keeps the
+  // page, or a form with unsaved edits on it would unmount.
+  if (mainLocationQuery.error && mainLocationQuery.data === undefined) {
     return (
       <Shell inWizard>
         <ErrorState
@@ -217,6 +220,9 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
   const isAdmin = useIsAdmin();
+  // The refusals and the preview answer admin and operator, the roles that hold
+  // `shipments:write`; an operator does not hold `connections:write`.
+  const canReadLabelReports = usePermission('shipments:write');
   // Paired with the role: `POST /users` and the location bootstrap are
   // `@Roles('admin')` while `connections:write` is also an operator's.
   const canWrite = write.canWrite && isAdmin;
@@ -288,6 +294,7 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
   }, []);
   const shippingTotals = summariseShippingCoverage(orderSourceIds, shippingCoverage);
   const savedAutoDispatch = readAutoDispatch(packingConnection?.config);
+  const buysOnClose = readAutoDispatchTrigger(packingConnection?.config) === 'on-parcel-closed';
   // Done from what is saved, not from a visit: a carrier chosen on a
   // connection's mapping page, or labels set up before, already answers it.
   const shippingDone = shippingTotals.withCarrier > 0 || savedAutoDispatch !== null;
@@ -450,6 +457,7 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
           hasCarrier={hasCarrier}
           coverage={shippingCoverage}
           saved={savedAutoDispatch}
+          buysOnClose={buysOnClose}
           canWrite={canWrite && packingConnection !== null}
           demoReadOnly={write.demoReadOnly}
           saving={setAutoDispatch.isPending}
@@ -578,6 +586,7 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
             ? {
                 totals: shippingTotals,
                 autoDispatchOn: savedAutoDispatch?.enabled === true,
+                buysOnClose,
                 busy: setAutoDispatch.isPending,
                 error: setAutoDispatch.error,
                 onChange: (): void => {
@@ -595,6 +604,19 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
                 },
               }
             : null
+        }
+        afterSetup={
+          packingConnection === null ? null : (
+            <AutomaticLabelsSection
+              connectionId={packingConnection.id}
+              canWrite={canWrite}
+              writeVisible={write.visible}
+              demoReadOnly={write.demoReadOnly}
+              settingsReadable={isAdmin || write.demoReadOnly}
+              reportsReadable={canReadLabelReports}
+              onOpenShippingStep={() => goToStep(WIZARD_STEPS.shipping)}
+            />
+          )
         }
         onContinueSetup={() => {
           const next = setup?.left[0];

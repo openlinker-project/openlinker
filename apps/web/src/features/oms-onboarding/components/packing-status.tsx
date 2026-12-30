@@ -50,6 +50,8 @@ export interface PackingStatusShipping {
   readonly totals: ShippingCoverageTotals;
   /** `config.autoDispatch.enabled` as saved on the OMS connection. */
   readonly autoDispatchOn: boolean;
+  /** Labels are bought when the box closes, not when the parcel is accepted. */
+  readonly buysOnClose: boolean;
   readonly busy: boolean;
   readonly error: Error | null;
   /** Open the Shipping step. */
@@ -66,7 +68,9 @@ function shippingDetail(
   const { totals, autoDispatchOn } = shipping;
   if (!totals.settled) return checking;
   if (totals.unknown && totals.total === 0) return copy.unknown;
-  if (autoDispatchOn && totals.withCarrier > 0) return copy.on(totals.withCarrier, totals.total);
+  if (autoDispatchOn && totals.withCarrier > 0) {
+    return copy.on(totals.withCarrier, totals.total, shipping.buysOnClose);
+  }
   if (totals.withCarrier > 0) return copy.off(totals.withCarrier, totals.total);
   return copy.none;
 }
@@ -98,6 +102,12 @@ export interface PackingStatusProps {
   readonly onStartAgain: () => void;
   /** The Shipping row; `null` for a role that cannot read the routing. */
   readonly shipping: PackingStatusShipping | null;
+  /**
+   * Rendered under the setup list: the automatic-labels settings (#3572). A slot
+   * rather than an import, so this view stays presentational and the page that
+   * owns the packing connection decides what to mount.
+   */
+  readonly afterSetup?: ReactElement | null;
 }
 
 export function PackingStatus(props: PackingStatusProps): ReactElement {
@@ -320,6 +330,8 @@ export function PackingStatus(props: PackingStatusProps): ReactElement {
         <SetupChecklist rows={rows} testId="setup-status-list" />
       </section>
 
+      {props.afterSetup ?? null}
+
       <p>
         <Link className="button button--ghost button--sm" to="/settings/packing/rules" data-testid="packing-rules-link">
           {COPY.status.packingRulesLink}
@@ -331,7 +343,7 @@ export function PackingStatus(props: PackingStatusProps): ReactElement {
           open={stopLabelsOpen}
           onOpenChange={setStopLabelsOpen}
           title={shippingCopy.stopTitle}
-          description={shippingCopy.stopBody}
+          description={shippingCopy.stopBody(shipping.buysOnClose)}
           body={
             shipping.error === null ? undefined : (
               <Alert tone="error" title={shippingCopy.stopFailedTitle}>

@@ -1,0 +1,91 @@
+{
+  "parcel": {
+    "help": "Używana, gdy OpenLinker sam ustala paczkę. Waga podana przy produkcie ma pierwszeństwo.",
+    "legend": "Domyślna paczka",
+    "perMethod": "Metoda dostawy może mieć własną paczkę. Ma ona pierwszeństwo przed tą.",
+    "perMethodLink": "Ustaw ją w kroku Wysyłka",
+    "weightEmptyNote": "Bez wagi w tym polu zamówienie z produktem bez wagi nie dostanie etykiety. OpenLinker nie zgaduje wagi.",
+    "weightHelp": "Na produkt, używana tylko wtedy, gdy produkt nie ma własnej wagi."
+  },
+  "preview": {
+    "empty": "To połączenie nie ma jeszcze ostatnich zamówień do podglądu.",
+    "failedTitle": "Nie udało się uruchomić podglądu",
+    "help": "Pokazuje przed zapisaniem, które ostatnie zamówienia dostałyby etykietę przy powyższych wartościach. Nic nie jest kupowane ani zapisywane.",
+    "reasons": {
+      "no-address": "Brak adresu dostawy, adresu e-mail lub telefonu",
+      "no-dimensions": "Przewoźnik wymaga wymiarów kartonu",
+      "no-template": "Przewoźnik wymaga rozmiaru paczki",
+      "no-weight": "Produkt nie ma wagi i nie ustawiono wagi zastępczej",
+      "order-unreadable": "Nie udało się odczytać zamówienia"
+    },
+    "refused": "Odmowa",
+    "run": "Podgląd",
+    "running": "Sprawdzanie…",
+    "stale": "Paczka zmieniła się od tego podglądu. Uruchom go ponownie.",
+    "summary": "Z etykietą: {labelled}, odmowa: {refused}.",
+    "title": "Wypróbuj te ustawienia na ostatnich zamówieniach",
+    "unreadable": "Ta wersja nie potrafi odczytać otrzymanego podglądu.",
+    "wouldLabel": "Dostanie etykietę"
+  },
+  "refusals": {
+    "attempts": "Próba {attempt} z {max}",
+    "codes": {
+      "carrier-refused": "Przewoźnik nie przyjął etykiety.",
+      "no-address": "Zamówienie nie ma adresu dostawy, adresu e-mail lub telefonu. Popraw zamówienie.",
+      "no-delivery-method": "Połączony przewoźnik nie obsługuje tej metody dostawy.",
+      "no-dimensions": "Przewoźnik wymaga wymiarów kartonu, a nie są ustawione. Ustaw je w ustawieniach etykiet albo dla metody dostawy.",
+      "no-template": "Przewoźnik wymaga rozmiaru paczki, na przykład gabarytu paczkomatu, a nie jest ustawiony. Ustaw go w ustawieniach etykiet albo dla metody dostawy.",
+      "no-weight": "Produkt nie ma wagi i nie ustawiono wagi domyślnej. Ustaw ją w ustawieniach etykiet albo przy produkcie.",
+      "not-enabled": "Automatyczne etykiety były wtedy wyłączone.",
+      "outcome-unknown": "Połączenie z przewoźnikiem zerwało się w trakcie zakupu, więc etykieta mogła zostać kupiona. Sprawdź u przewoźnika, zanim kupisz kolejną.",
+      "payload-invalid": "Zlecenie zakupu etykiety było nieprawidłowe.",
+      "preflight-failed": "Przesyłce brakuje danych, których wymaga przewoźnik. Otwórz zamówienie, aby zobaczyć których.",
+      "purchase-failed": "Nie udało się kupić etykiety.",
+      "shipment-claimed-by-sibling-work": "Inna paczka z tego zamówienia ma już etykietę. Tę kup ręcznie.",
+      "unknown": "Ta wersja nie rozpoznaje powodu.",
+      "work-not-eligible": "Zamówienie jest wstrzymane lub jeszcze nieopłacone."
+    },
+    "emptyBody": "Każde ostatnie zamówienie, które dotarło do tego etapu, dostało etykietę.",
+    "emptyBodyOff": "Automatyczne etykiety są wyłączone, więc nic nie jest kupowane i nie ma czego odmówić.",
+    "emptyBucket": "Nic tu nie ma.",
+    "emptyTitle": "Brak odmów",
+    "help": "Zamówienia, dla których nie kupiono automatycznej etykiety, i powód.",
+    "loadFailedTitle": "Nie udało się wczytać odmów",
+    "needsInput": "Wymaga Twojej decyzji",
+    "needsInputHelp": "Nic się nie zmieni, dopóki ktoś nie zareaguje.",
+    "openOrder": "Otwórz zamówienie",
+    "order": "Zamówienie {order}",
+    "retrying": "Automatyczne ponawianie",
+    "retryingHelp": "Próby nadal trwają. Problem może ustąpić sam.",
+    "title": "Ostatnie odmowy",
+    "unreadable": "Ta wersja nie potrafi odczytać otrzymanej listy odmów."
+  },
+  "section": {
+    "enabled": "Kupuj etykiety automatycznie",
+    "intro": "OpenLinker kupuje etykietę nadawczą za Ciebie, więc pakowacz tylko ją drukuje i pakuje. Nic się nie zmieni, dopóki realizacja zamówień w OpenLinkerze nie jest włączona i to połączenie nie zajmuje się pakowaniem.",
+    "loadFailedTitle": "Nie udało się wczytać bieżących ustawień",
+    "loading": "Wczytywanie bieżących ustawień…",
+    "readOnly": "Widzisz te ustawienia, ale nie masz uprawnień do ich zmiany.",
+    "retry": "Spróbuj ponownie",
+    "revert": "Odrzuć zmiany",
+    "save": "Zapisz ustawienia",
+    "saveFailedHint": "Powód jest na górze ustawień etykiet.",
+    "saveFailedTitle": "Nie zapisano ustawień",
+    "saved": "Zapisano ustawienia automatycznych etykiet.",
+    "saving": "Zapisywanie…",
+    "settingsHidden": "Te ustawienia widzi i zmienia tylko administrator.",
+    "title": "Automatyczne etykiety nadawcze",
+    "triggerLegend": "Kiedy kupić etykietę",
+    "unrecognisedTrigger": "Ta wersja nie zna zapisanego momentu zakupu, więc przyjmuje \"Po przyjęciu zadania\". Wybierz opcję poniżej i zapisz, aby go zastąpić."
+  },
+  "triggers": {
+    "on-accept": {
+      "description": "Etykieta jest kupowana, gdy tylko OpenLinker przyjmie zamówienie do pakowania.",
+      "label": "Po przyjęciu zadania"
+    },
+    "on-parcel-closed": {
+      "description": "Etykieta jest kupowana, gdy ostatni produkt zostanie zeskanowany i karton sam się zamknie. Przy przyjęciu zadania nic nie jest kupowane.",
+      "label": "Po zamknięciu paczki na stanowisku pakowania"
+    }
+  }
+}

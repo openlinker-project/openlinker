@@ -66,9 +66,14 @@
       "one": "Labels are bought when a parcel is accepted, for {withCarrier} of {n} delivery methods.",
       "other": "Labels are bought when a parcel is accepted, for {withCarrier} of {n} delivery methods."
     },
+    "onClosed": {
+      "one": "Labels are bought when the box is closed at the pack bench, for {withCarrier} of {n} delivery methods.",
+      "other": "Labels are bought when the box is closed at the pack bench, for {withCarrier} of {n} delivery methods."
+    },
     "start": "Buy labels automatically",
     "stop": "Stop buying labels",
     "stopBody": "Parcels accepted from now on reach the pack bench without a label. Labels already bought stay. Your routing and default parcel are kept.",
+    "stopBodyClosed": "Boxes closed from now on get no label. Labels already bought stay. Your routing and default parcel are kept.",
     "stopCancel": "Keep buying",
     "stopFailedTitle": "Could not stop buying labels",
     "stopTitle": "Stop buying labels automatically?",
@@ -106,6 +111,10 @@
       "one": "From now on a label is bought for each parcel accepted on that delivery method{parcel}. Nothing is bought for an order on hold, unpaid or without an address, and orders already waiting are not changed.",
       "other": "From now on a label is bought for each parcel accepted on those {n} delivery methods{parcel}. Nothing is bought for an order on hold, unpaid or without an address, and orders already waiting are not changed."
     },
+    "fromNowClosed": {
+      "one": "From now on a label is bought for each box closed on that delivery method{parcel}. Nothing is bought for an order on hold, unpaid or without an address, and orders already waiting are not changed.",
+      "other": "From now on a label is bought for each box closed on those {n} delivery methods{parcel}. Nothing is bought for an order on hold, unpaid or without an address, and orders already waiting are not changed."
+    },
     "fromNowParcel": ", with {parcel} unless the delivery method sets its own",
     "goBackAndSave": "Go back and save",
     "loadFailed": "Could not load this connection's delivery methods. Its routing is unchanged.",
@@ -124,9 +133,10 @@
     "unsavedTitle": "Routing for {name} is not saved",
     "weightDescription": "Per product, used only when a product has no weight. The parcel weight is the sum of its products.",
     "weightRequired": "Enter a weight for products that have none.",
-    "why": "Choose which carrier ships each delivery method. Then OpenLinker can buy the label as soon as a parcel is accepted for packing, so the packer only prints it.",
+    "why": "Choose which carrier ships each delivery method. Then OpenLinker can buy the label itself, so the packer only prints it.",
     "yesBody": "One label per parcel, on the carrier account its delivery method goes to.",
-    "yesTitle": "Yes, buy it when a parcel is accepted"
+    "yesTitle": "Yes, buy it when a parcel is accepted",
+    "yesTitleClosed": "Yes, buy it when the box is closed"
   },
   "status": {
     "addPackerDialogBody": "They sign in at the pack bench with this login.",

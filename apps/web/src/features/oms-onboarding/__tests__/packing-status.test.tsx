@@ -21,6 +21,7 @@ function shipping(overrides: Partial<PackingStatusShipping> = {}): PackingStatus
   return {
     totals: { withCarrier: 4, total: 6, settled: true, unknown: false },
     autoDispatchOn: true,
+    buysOnClose: false,
     busy: false,
     error: null,
     onChange: vi.fn(),
@@ -72,6 +73,17 @@ describe('PackingStatus', () => {
     expect(onStartAgain).toHaveBeenCalledTimes(1);
   });
 
+  it('should render the slot under the setup list, and nothing when it is empty', () => {
+    const { unmount } = renderWithProviders(
+      <PackingStatus {...baseProps({ afterSetup: <p data-testid="after-setup" /> })} />
+    );
+    expect(screen.getByTestId('setup-status').nextElementSibling).toBe(screen.getByTestId('after-setup'));
+    unmount();
+
+    renderWithProviders(<PackingStatus {...baseProps()} />);
+    expect(screen.queryByTestId('after-setup')).not.toBeInTheDocument();
+  });
+
   it('should disable the action for a non-admin', () => {
     renderWithProviders(<PackingStatus {...baseProps({ canWrite: false })} />);
 
@@ -88,13 +100,24 @@ describe('PackingStatus', () => {
     const onStop = vi.fn(() => Promise.resolve());
     renderWithProviders(<PackingStatus {...baseProps({ shipping: shipping({ onStop }) })} />);
 
-    expect(screen.getByTestId('setup-status-list')).toHaveTextContent(SHIPPING.on(4, 6));
+    expect(screen.getByTestId('setup-status-list')).toHaveTextContent(SHIPPING.on(4, 6, false));
     fireEvent.click(screen.getByTestId('btn-shipping-stop'));
     expect(onStop).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: SHIPPING.stop }));
     expect(onStop).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByText(SHIPPING.stopTitle)).not.toBeInTheDocument());
+  });
+
+  it('should say labels are bought when the box closes once that moment is chosen', () => {
+    renderWithProviders(
+      <PackingStatus {...baseProps({ shipping: shipping({ buysOnClose: true }) })} />
+    );
+
+    expect(screen.getByTestId('setup-status-list')).toHaveTextContent(SHIPPING.on(4, 6, true));
+    expect(screen.getByTestId('setup-status-list')).not.toHaveTextContent('accepted');
+    fireEvent.click(screen.getByTestId('btn-shipping-stop'));
+    expect(screen.getByText(SHIPPING.stopBody(true))).toBeInTheDocument();
   });
 
   it('should offer to buy labels automatically when it is off', () => {

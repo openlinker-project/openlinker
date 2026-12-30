@@ -160,6 +160,13 @@ describe('withAutoDispatch', () => {
     });
   });
 
+  it('should keep the stored trigger, which the packing page sets and the wizard does not show', () => {
+    const config = { autoDispatch: { enabled: true, trigger: 'on-parcel-closed', defaultWeightGrams: 1 } };
+    expect(withAutoDispatch(config, { enabled: false, defaultWeightGrams: 250 })).toEqual({
+      autoDispatch: { enabled: false, trigger: 'on-parcel-closed', defaultWeightGrams: 250 },
+    });
+  });
+
   it('should replace an earlier setting rather than merge into it', () => {
     const config = { autoDispatch: { enabled: true, parcelTemplate: 'large', lengthMm: 1, widthMm: 1, heightMm: 1 } };
     expect(withAutoDispatch(config, { enabled: true, defaultWeightGrams: 250 })).toEqual({

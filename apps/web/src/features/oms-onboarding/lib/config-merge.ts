@@ -157,6 +157,9 @@ export function readAutoDispatch(config: Record<string, unknown> | null | undefi
  * untouched. Absent fields are omitted rather than written as `null`, because
  * the server refuses a `null` where it expects a number. A partial box is
  * dropped: the server refuses one, and the worker would ignore it.
+ *
+ * A stored `trigger` (when the label is bought) is carried over: the wizard has
+ * no control for it, and the packing page's label settings own it (#3572).
  */
 export function withAutoDispatch(
   config: Record<string, unknown> | null | undefined,
@@ -172,8 +175,15 @@ export function withAutoDispatch(
       ? { lengthMm, widthMm, heightMm }
       : {};
 
+  const stored = config?.[AUTO_DISPATCH_KEY];
+  const trigger =
+    typeof stored === 'object' && stored !== null
+      ? (stored as Record<string, unknown>).trigger
+      : undefined;
+
   return withConfigKey(config, AUTO_DISPATCH_KEY, {
     enabled: value.enabled,
+    ...(trigger === undefined ? {} : { trigger }),
     ...(parcelTemplate === undefined || parcelTemplate === '' ? {} : { parcelTemplate }),
     ...(weight === undefined ? {} : { defaultWeightGrams: weight }),
     ...box,
