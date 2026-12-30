@@ -237,6 +237,7 @@
     "addAnotherHint": "Prowadzisz kilka marek albo obsługujesz kilku sprzedawców? Każda przestrzeń ma własne połączenia, produkty, wysyłkę i faktury.",
     "addConnection": "Dodaj połączenie",
     "addSalesSpace": "Dodaj przestrzeń",
+    "addWhere": "Wybierz przestrzeń, do której dodasz połączenie.",
     "allSalesSpaces": "Wszystkie przestrzenie",
     "andMore": "i jeszcze {n}",
     "archived": "Zarchiwizowane połączenia: {n}",

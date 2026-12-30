@@ -192,7 +192,12 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
     setSelected(undefined);
     setDetailsOf(undefined);
     setBorn(undefined);
-    go({ space: id, add: null, connect: null });
+    // A link that asks to add a connection still asks once its space is chosen.
+    go({
+      space: id,
+      add: openId === undefined && id !== DRAFT.id ? params.get('add') : null,
+      connect: null,
+    });
     scrollTo.current = id;
   };
   // Once the sales space has unfolded: before that there may be nothing to scroll to.
@@ -241,10 +246,12 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
           : copy.page.start;
   const description = named
     ? orders
-    : interpolate(copy.page.summary, {
-        salesSpaces: plural(overview.salesSpaces.length, copy.page.salesSpaces),
-        orders,
-      });
+    : !salesSpace && params.has('add') && write.visible
+      ? copy.page.addWhere
+      : interpolate(copy.page.summary, {
+          salesSpaces: plural(overview.salesSpaces.length, copy.page.salesSpaces),
+          orders,
+        });
 
   const changeSalesSpace = ({ plan, skipped }: SalesSpaceChange): void => {
     if (!salesSpace || salesSpace.draft) return;
@@ -270,7 +277,7 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
         actions,
         repairing: repair.repairing,
         repairFailed: repair.failed,
-        adding: params.has('add') && !salesSpace.draft,
+        adding: params.has('add') && write.visible && !salesSpace.draft,
         job: JOBS.find((job) => job === params.get('add')) ?? null,
         setJob: (job) => go({ add: job ?? 'all' }),
         connecting: salesSpace.plan.items.find((item) => item.id === params.get('connect')),

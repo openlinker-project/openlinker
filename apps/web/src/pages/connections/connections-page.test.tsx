@@ -195,6 +195,19 @@ describe('ConnectionsPage', () => {
     expect(within(faults).getByRole('button', { name: 'Log in to Allegro' })).toBeEnabled();
   });
 
+  it('should ask for the space first when a link asks to add a connection', async () => {
+    const overview = smallShop();
+    overview.salesSpaces.push(salesSpace('f2', 'Second'));
+    open(overview, { route: '/connections?add=all' });
+    expect(await screen.findByText('Choose the space for the new connection.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Second/ }));
+    expect(await screen.findByRole('checkbox', { name: /Allegro/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Use advanced mode' })).toHaveAttribute(
+      'href',
+      '/connections/new/advanced'
+    );
+  });
+
   it('should ask which space a stray connection goes to, and save the answer', async () => {
     const assignConnection = vi.fn().mockResolvedValue(undefined);
     const overview = smallShop();

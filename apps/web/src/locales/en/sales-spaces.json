@@ -231,6 +231,7 @@
     "addAnotherHint": "Do you run several brands or serve several sellers? Each space has its own connections, products, shipping and invoices.",
     "addConnection": "Add connection",
     "addSalesSpace": "Add space",
+    "addWhere": "Choose the space for the new connection.",
     "allSalesSpaces": "All spaces",
     "andMore": "and {n} more",
     "archived": "Archived connections: {n}",

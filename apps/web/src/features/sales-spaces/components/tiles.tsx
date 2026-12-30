@@ -7,8 +7,9 @@
  * @module features/sales-spaces/components
  */
 import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { Chip } from '@openlinker/ui';
-import { interpolate } from '../../../shared/i18n';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import { useSalesSpaceCopy } from '../hooks/use-sales-space-copy';
 import { useInBackground } from '../hooks/use-in-background';
@@ -92,6 +93,7 @@ export function Tiles({ step }: TilesProps): ReactElement {
   const inBackground = useInBackground();
   const { data: adapters } = useAdaptersQuery();
   const { copy, count, format, platformName } = useSalesSpaceCopy();
+  const { advanced } = useMessages('connections').platformPicker;
   const { salesSpace, platforms, actions, accounts } = page;
   const mine = accountsOf(accounts, salesSpace.id);
   const waiting = waitingItems(salesSpace);
@@ -165,7 +167,9 @@ export function Tiles({ step }: TilesProps): ReactElement {
               name={a.name}
               text={a.live === 'ok' ? copy.tiles.ours : copy.tiles.oursBroken}
               onFlip={() => {
-                inBackground(on ? actions.detach(a.id, salesSpace.id) : actions.share(a.id, salesSpace.id));
+                inBackground(
+                  on ? actions.detach(a.id, salesSpace.id) : actions.share(a.id, salesSpace.id)
+                );
                 if (!on) save({ skipped: answersShipping });
               }}
             />
@@ -235,11 +239,7 @@ export function Tiles({ step }: TilesProps): ReactElement {
               platformType={p.platformType}
               name={p.name}
               text={job ? p.tile.jobs[job] : does(p)}
-              tag={
-                have > 0
-                  ? interpolate(copy.tiles.have, { count: count(have) })
-                  : undefined
-              }
+              tag={have > 0 ? interpolate(copy.tiles.have, { count: count(have) }) : undefined}
               onFlip={() => setCount(n > 0 ? 0 : 1)}
             >
               {n > 0 && (
@@ -294,6 +294,15 @@ export function Tiles({ step }: TilesProps): ReactElement {
           />
         )}
       </div>
+      <p className="t-raw">
+        {renderRich(advanced, {
+          link: (text) => (
+            <Link className="c-link" to="/connections/new/advanced">
+              {text}
+            </Link>
+          ),
+        })}
+      </p>
     </div>
   );
 }
