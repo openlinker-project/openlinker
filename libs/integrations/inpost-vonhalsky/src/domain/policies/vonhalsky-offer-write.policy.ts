@@ -13,6 +13,8 @@ import type { VonHalskyOffer } from '../types/vonhalsky-offer.types';
 export const VONHALSKY_CURRENCY = 'PLN';
 const MIN_PRICE = 0.01;
 const MAX_PRICE = 999_999.99;
+/** At most two decimals that count, so no rounding is needed. */
+const PRICE_AMOUNT = /^\d+(?:\.\d{1,2}0*)?$/;
 
 /** `offer` is null when InPost has no offer with this id. */
 export function requireWritableVonHalskyOffer(
@@ -48,7 +50,7 @@ export function requireVonHalskyStockUnit(offer: VonHalskyOffer): string {
   return offer.stockUnit;
 }
 
-/** The gross amount for InPost, which rounds to two decimals. */
+/** The gross amount for InPost. A third decimal is refused: rounding would change the price without a trace. */
 export function readVonHalskyPriceAmount(price: { amount: string; currency: string }): number {
   if (price.currency !== VONHALSKY_CURRENCY) {
     throw new VonHalskyOfferWriteRefusedException(
@@ -56,14 +58,14 @@ export function readVonHalskyPriceAmount(price: { amount: string; currency: stri
       `InPost Von Halsky sells in ${VONHALSKY_CURRENCY} only, and this price is in ${price.currency}`,
     );
   }
-  const amount = price.amount.trim() === '' ? Number.NaN : Number(price.amount);
-  const rounded = Math.round(amount * 100) / 100;
-  if (!Number.isFinite(rounded) || rounded < MIN_PRICE || rounded > MAX_PRICE) {
+  const text = price.amount.trim();
+  const amount = Number(text);
+  if (!PRICE_AMOUNT.test(text) || amount < MIN_PRICE || amount > MAX_PRICE) {
     throw new VonHalskyOfferWriteRefusedException(
       'price_not_valid',
       `InPost Von Halsky does not accept the price "${price.amount}". ` +
-        `It must be from ${MIN_PRICE} to ${MAX_PRICE}`,
+        `It must be from ${MIN_PRICE} to ${MAX_PRICE}, with at most two decimals`,
     );
   }
-  return rounded;
+  return amount;
 }

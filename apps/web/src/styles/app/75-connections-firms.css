@@ -33,7 +33,7 @@
 
   &.c-page { max-width: 1240px; }
   .c-logo { width: 34px; height: 38px; }
-  /* the hues the app already gives these six platforms; the rest stay neutral */
+  /* the hues the app already gives these seven platforms; the rest stay neutral */
   .c-mark { width: 24px; height: 20px; border-radius: var(--radius-inner); font-size: 0.625rem; letter-spacing: 0; }
   .c-mark--big { width: 40px; height: 40px; font-size: 0.8125rem; border-radius: var(--radius-control-lg); }
   .c-mark[data-p='allegro'] { --h: var(--channel-allegro); }
@@ -41,7 +41,8 @@
   .c-mark[data-p='erli'] { --h: var(--channel-erli); }
   .c-mark[data-p='woocommerce'], .c-mark[data-p='shopify'] { --h: var(--channel-woocommerce); }
   .c-mark[data-p='amazon'] { --h: var(--channel-amazon); }
-  .c-mark:is([data-p='allegro'], [data-p='prestashop'], [data-p='erli'], [data-p='woocommerce'], [data-p='shopify'], [data-p='amazon']) { background: color-mix(in oklch, var(--h) 22%, var(--bg-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--h) 45%, var(--bg-surface)); }
+  .c-mark[data-p='inpost-vonhalsky'] { --h: var(--channel-inpost-vonhalsky); }
+  .c-mark:is([data-p='allegro'], [data-p='prestashop'], [data-p='erli'], [data-p='woocommerce'], [data-p='shopify'], [data-p='amazon'], [data-p='inpost-vonhalsky']) { background: color-mix(in oklch, var(--h) 22%, var(--bg-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--h) 45%, var(--bg-surface)); }
   &.c-page :is(.page-description, .form-field__description, .platform-picker__card-description, .alert__description, .fold__description, .seller-defaults__description, .seller-defaults__group-description) { font-size: 1rem; }
 
   /* the way of an order, one row per way: who sells, then who serves it */
@@ -224,6 +225,7 @@
   .m-lines path[data-p='prestashop'], .m-node[data-p='prestashop'] { --h: var(--channel-prestashop); }
   .m-lines path:is([data-p='woocommerce'], [data-p='shopify']), .m-node:is([data-p='woocommerce'], [data-p='shopify']) { --h: var(--channel-woocommerce); }
   .m-lines path[data-p='amazon'], .m-node[data-p='amazon'] { --h: var(--channel-amazon); }
+  .m-lines path[data-p='inpost-vonhalsky'], .m-node[data-p='inpost-vonhalsky'] { --h: var(--channel-inpost-vonhalsky); }
   .m-lines .is-near { stroke: var(--text-primary); }
   .m-lines .is-way { stroke: var(--border-strong); }
   .m-lines .is-lit { stroke: var(--brand-bar-accent); stroke-width: 3; }

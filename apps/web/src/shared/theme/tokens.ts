@@ -207,6 +207,7 @@ export const tokens = {
   'channel-woocommerce': 'var(--channel-woocommerce)',
   'channel-amazon': 'var(--channel-amazon)',
   'channel-shopify': 'var(--channel-shopify)',
+  'channel-inpost-vonhalsky': 'var(--channel-inpost-vonhalsky)',
   'brand-bar': 'var(--brand-bar)',
   'brand-bar-accent': 'var(--brand-bar-accent)',
   'brand-bar-text': 'var(--brand-bar-text)',

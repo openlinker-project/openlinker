@@ -16,7 +16,7 @@ export interface IOrderCancelPreflightService {
    *
    * Writes nothing. A source that declares no rule is `allowed` without a call
    * to the channel. A source that declares one and cannot be asked is `unknown`,
-   * never `allowed`. Bounded by `ORDER_CANCEL_PREFLIGHT_BUDGET_MS`.
+   * or `not-ready` when its connection must be fixed first, never `allowed`. Bounded by `ORDER_CANCEL_PREFLIGHT_BUDGET_MS`.
    */
   check(input: OrderCancelPreflightInput): Promise<OrderCancelPreflightVerdict>;
 }

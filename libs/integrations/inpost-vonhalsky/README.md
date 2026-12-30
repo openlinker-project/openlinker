@@ -165,6 +165,9 @@ turns it off.
 - **SKU**: the line shows the offer's `externalId`. InPost's own `sku` can belong to another seller.
 - **Cash on delivery**: not seen on Stage yet. If InPost hides such an order as unpaid, OpenLinker does not
   import it.
+- **Closed orders**: not confirmed on Stage yet. OpenLinker expects that the default list still returns an
+  order after it becomes `REFUSED`, `REJECTED` or `CANCELED`. If InPost drops it, a cancellation in InPost is
+  not seen and a page of the order import can skip an order. The statuses must then be requested explicitly.
 - **No ship-by date**: the API returns only the delivery date for the buyer.
 - **Refunds**: the order does not show a refund. OpenLinker reads the refund list. Only `refundPaymentStatus`
   `REFUNDED` proves that the money went back.
@@ -177,7 +180,8 @@ the order:
 | Settled refunds cover the whole order | Allowed |
 | A refund is still `NEW` | Refused: wait for the refund |
 | Anything else | Refused: refund the order first |
-| InPost does not answer | Refused, and nothing changes |
+| InPost does not answer, or a refund cannot be read | Refused, and nothing changes |
+| *Order source* is off, the connection is off, or InPost refuses the keys | Refused: fix the connection first |
 
 ## Parcels
 

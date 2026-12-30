@@ -155,6 +155,9 @@ OpenLinker then releases the reserved stock and cancels the packing work. If you
 OpenLinker refuses, and a label that you already bought stays valid. If the refund is still in progress, wait.
 Do not refund the order again.
 
+OpenLinker asks InPost through this connection. If it says that the connection is not ready, open the connection
+and make sure that it is on, that *Order source* is on and that the connection test passes. Then cancel again.
+
 An InPost refund does not cancel the order in OpenLinker by itself.
 
 ## How stock works

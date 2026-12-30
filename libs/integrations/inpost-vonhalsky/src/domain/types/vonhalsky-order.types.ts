@@ -124,7 +124,7 @@ export type VonHalskyRefundPaymentStatus = (typeof VonHalskyRefundPaymentStatusV
 
 export interface VonHalskyRefund {
   readonly id: string;
-  readonly orderId: string | null;
+  readonly orderId: string;
   readonly paymentStatus: VonHalskyRefundPaymentStatus | null;
   readonly amount: VonHalskyMoney | null;
   /** ISO instants. */

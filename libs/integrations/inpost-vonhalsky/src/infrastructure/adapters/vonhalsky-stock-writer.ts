@@ -22,6 +22,7 @@ import type {
   UpdateOfferQuantitiesBatchFailure,
   UpdateOfferQuantitiesBatchResult,
 } from '@openlinker/core/listings';
+import { Logger } from '@openlinker/shared/logging';
 
 import type { VonHalskyStockWrite } from '../../domain/entities/vonhalsky-stock-write.entity';
 import { VonHalskyApiException } from '../../domain/exceptions/vonhalsky-api.exception';
@@ -55,6 +56,8 @@ interface PreparedWrite {
 }
 
 export class VonHalskyStockWriter {
+  private readonly logger = new Logger(VonHalskyStockWriter.name);
+
   constructor(
     private readonly client: IVonHalskyHttpClient,
     private readonly organizationId: string,
@@ -69,7 +72,10 @@ export class VonHalskyStockWriter {
     await this.send(prepared);
   }
 
-  /** Never throws for InPost: every offer ends in `succeeded` or `failed`. */
+  /**
+   * Never throws: every offer ends in `succeeded` or `failed`. A database error
+   * fails only the offers of its own call, and their writes are safe to repeat.
+   */
   async writeMany(cmd: UpdateOfferQuantitiesBatchCommand): Promise<UpdateOfferQuantitiesBatchResult> {
     // The last quantity of an offer wins, as it would in separate writes.
     const quantities = new Map(cmd.items.map(({ offerId, quantity }) => [offerId, quantity]));
@@ -94,10 +100,14 @@ export class VonHalskyStockWriter {
     }
 
     for (let start = 0; start < writable.length; start += VONHALSKY_MAX_STOCK_BATCH) {
-      const prepared = await this.prepare(writable.slice(start, start + VONHALSKY_MAX_STOCK_BATCH));
-      const result = await this.sendBatch(prepared);
-      succeeded.push(...result.succeeded);
-      failed.push(...result.failed);
+      const chunk = writable.slice(start, start + VONHALSKY_MAX_STOCK_BATCH);
+      try {
+        const result = await this.sendBatch(await this.prepare(chunk));
+        succeeded.push(...result.succeeded);
+        failed.push(...result.failed);
+      } catch (error) {
+        failed.push(...chunk.map(({ offer }) => toFailure(offer.id, error)));
+      }
     }
     return { succeeded, failed };
   }
@@ -133,6 +143,10 @@ export class VonHalskyStockWriter {
       );
     } catch (error) {
       if (error instanceof VonHalskyApiException && REFUSED_DATA_STATUSES.has(error.statusCode)) {
+        this.logger.warn(
+          `InPost Von Halsky refused a stock call, so its offers are sent one by one ` +
+            `[connectionId=${this.connectionId}, status=${error.statusCode}, offers=${items.length}]`,
+        );
         return this.sendOneByOne(items);
       }
       await this.settleIfRefused(items, error);

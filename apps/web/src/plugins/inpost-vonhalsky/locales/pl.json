@@ -53,7 +53,7 @@
     },
     "fields": {
       "clientId": {
-        "description": "Client ID aplikacji, którą utworzysz w panelu.",
+        "description": "Client ID aplikacji utworzonej w panelu Merchant Portal.",
         "label": "Client ID"
       },
       "clientSecret": {
@@ -105,6 +105,7 @@
     "scopes": "Klucze działają, ale aplikacja nie ma uprawnienia {scopes}. W panelu Merchant Portal otwórz Integrations → API i zaznacz wszystkie pięć uprawnień. Jeśli nie można ich zmienić, utwórz nową aplikację i wpisz jej klucze w ustawieniach połączenia.",
     "settings": "Brakuje środowiska, Organization ID lub klucza. Otwórz ustawienia połączenia i uzupełnij je.",
     "status": "InPost odpowiedział błędem (HTTP {status}). Przetestuj ponownie za kilka minut.",
+    "statusRefused": "InPost odrzucił zapytanie (HTTP {status}). Ten sam test znowu się nie uda. Otwórz ustawienia połączenia i sprawdź środowisko oraz Organization ID.",
     "unknown": "OpenLinker nie rozumie odpowiedzi InPost. Przetestuj ponownie za kilka minut."
   }
 }
