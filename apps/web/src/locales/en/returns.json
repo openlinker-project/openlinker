@@ -1068,7 +1068,8 @@
       "transit": "On the way"
     },
     "tabsLabel": "Returns by state",
-    "title": "Returns and complaints"
+    "title": "Returns and complaints",
+    "unknownSalesSpace": "Unknown space"
   },
   "rmaReport": {
     "back": "Returns and complaints",

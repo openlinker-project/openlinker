@@ -2020,7 +2020,7 @@ describe('ProductsListPage', () => {
       supportedCapabilities: ['ProductMaster'],
     };
 
-    function renderWith(connections: unknown[], permissions?: Permission[], salesSpaces: unknown[] = []): void {
+    function renderWith(connections: unknown[], permissions?: Permission[], salesSpaces: unknown[] = [], route?: string): void {
       const mockApi = createMockApiClient({
         salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
         products: { list: vi.fn().mockResolvedValue(sampleProducts) },
@@ -2028,6 +2028,7 @@ describe('ProductsListPage', () => {
       });
       renderWithProviders(<ProductsListPage />, {
         apiClient: mockApi,
+        route,
         sessionAdapter: permissions
           ? createAuthenticatedSessionAdapter({
               id: 'u',
@@ -2050,6 +2051,21 @@ describe('ProductsListPage', () => {
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('My PrestaShop');
       expect(within(dialog).getByRole('combobox')).toHaveValue('master.product.syncAll');
+    });
+
+    it.each([
+      ['/products', false],
+      ['/products?salesSpaceId=s1', true],
+    ])('should offer the space filter with one space only when it is on: %s -> %s', async (route, shown) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderWith([shopConnection], undefined, [{ id: 's1', name: 'Shoes' }], route);
+      await screen.findByText('Test Product');
+      await user.click(screen.getByTestId('products-filter-toggle'));
+      const panel = await screen.findByRole('dialog');
+      const titled = (text: string): HTMLElement | null =>
+        within(panel).queryByText(text, { selector: '.filter-section__title' });
+      expect(titled('Source')).toBeInTheDocument();
+      expect(titled('Space') !== null).toBe(shown);
     });
 
     it('should ask in the dialog for the space first and then for one of its shops', async () => {

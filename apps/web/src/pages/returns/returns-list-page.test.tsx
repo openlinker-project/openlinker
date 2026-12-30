@@ -129,6 +129,20 @@ describe('ReturnsListPage', () => {
     });
   });
 
+  it.each([
+    ['one space', '/returns', false],
+    ['one space the address asks for', '/returns?salesSpaceId=s1', true],
+    ['a space that is gone', '/returns?salesSpaceId=gone', true],
+  ])('should offer the space filter with %s: %s -> %s', async (_, route, shown) => {
+    setup(undefined, route, [{ id: 's1', name: 'Kwiaciarnia', isDefault: false }]);
+    await userEvent.click(await screen.findByRole('button', { name: /^Filters|Filters/ }));
+    await screen.findByRole('combobox', { name: COPY.channelLabel });
+    expect(screen.queryByRole('combobox', { name: COPY.salesSpaceLabel }) !== null).toBe(shown);
+    if (route.endsWith('gone')) {
+      expect(screen.getAllByText(COPY.unknownSalesSpace).length).toBeGreaterThan(0);
+    }
+  });
+
   it('should send the search to the server', async () => {
     const { list } = setup();
     await userEvent.type(

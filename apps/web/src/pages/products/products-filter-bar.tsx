@@ -217,7 +217,7 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
         </FilterChecks>
       ),
     },
-    ...(salesSpaces.length > 0
+    ...(salesSpaces.length > 1 || salesSpaceId
       ? [
           {
             id: 'sales-space',

@@ -587,7 +587,7 @@ export function OrderListFilterBar({
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
     { group: ORDER_FILTER_DESCRIPTORS.orderStatus.group, title: COPY.groups.status, body: statusBody },
     { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.holds, body: holdsBody },
-    ...(salesSpaces.length > 0
+    ...(salesSpaces.length > 1 || state.salesSpaceId
       ? [{ group: ORDER_FILTER_DESCRIPTORS.salesSpaceId.group, title: COPY.fields.salesSpace, body: salesSpaceBody }]
       : []),
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
