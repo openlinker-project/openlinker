@@ -43,6 +43,33 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getVonHalskyMessages().plugin.setupCard.badge;
       },
+      tile: {
+        wizard: vonHalskySetupRoute,
+        code: 'IB',
+        place: 'sales',
+        counts: 'accounts',
+        order: 4,
+        loginFields: [
+          {
+            key: 'clientId',
+            get label(): string {
+              return getVonHalskyMessages().setupForm.fields.clientId.label;
+            },
+          },
+          {
+            key: 'clientSecret',
+            get label(): string {
+              return getVonHalskyMessages().setupForm.fields.clientSecret.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get offers(): string {
+            return getVonHalskyMessages().plugin.tile.offers;
+          },
+        },
+      },
     },
     get sectionTitle(): string {
       return getVonHalskyMessages().connectionConfig.sectionTitle;
