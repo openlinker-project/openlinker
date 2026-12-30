@@ -181,6 +181,10 @@ export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReaso
  * price for the component in the shop / catalogue); the badge clears on the
  * next transition once it is.
  *
+ * ALSO WRITTEN (#3597): `'fraud-review-hold'` - the order waits for a person to
+ * decide whether it is genuine, and a document cannot be taken back. Releasing
+ * the hold re-runs the order, which clears this and issues the document.
+ *
  * DECLARED BUT NEVER WRITTEN, each blocked on a prerequisite ADR-041 names:
  *   - `'missing-required-tax-id'` — needs a buyer tax id on the order contract;
  *     no such field exists on `Order` today.
@@ -199,6 +203,7 @@ export const SalesDocumentGateBlockReasonValues = [
   'tax-rate-conflict',
   'line-total-mismatch',
   'bundle-split-unknown',
+  'fraud-review-hold',
   'trigger-model-manual',
   'trigger-model-batched',
 ] as const;
@@ -425,7 +430,12 @@ export const SalesDocumentAttentionReasonValues: readonly SalesDocumentGateBlock
   SalesDocumentGateBlockReasonValues.filter(
     // #3583: a batched order is waiting for its scheduled run, a configured
     // workflow exactly like manual, not a fault to alarm on.
-    (reason) => reason !== 'trigger-model-manual' && reason !== 'trigger-model-batched',
+    // #3597: an order in fraud review is already counted as held, and the hold is
+    // what needs handling; counting its document too would report it twice.
+    (reason) =>
+      reason !== 'trigger-model-manual' &&
+      reason !== 'trigger-model-batched' &&
+      reason !== 'fraud-review-hold',
   );
 
 /**

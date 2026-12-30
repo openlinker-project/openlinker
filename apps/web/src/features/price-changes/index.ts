@@ -3,11 +3,7 @@
  *
  * @module apps/web/src/features/price-changes
  */
-export { PriceChangesQueueTable } from './components/price-changes-queue-table';
-export { AcceptPriceChangeDialog } from './components/accept-price-change-dialog';
-export { EditPriceChangeDialog } from './components/edit-price-change-dialog';
-export { BulkAcceptPriceChangesDialog } from './components/bulk-accept-price-changes-dialog';
-export { BulkPublishProgress } from './components/bulk-publish-progress';
+export { PriceChangesQueue } from './components/price-changes-queue';
 export { useSetSourceSyncModeMutation } from './hooks/use-set-source-sync-mode-mutation';
 export type { SetSourceSyncModeInput } from './hooks/use-set-source-sync-mode-mutation';
 export { createPricingSyncApi } from './api/pricing-sync.api';
@@ -46,14 +42,7 @@ export type {
   PricingRuleType,
   PriceRoundingMode,
 } from './api/price-changes.types';
+export { usePriceChangeCountsQuery } from './hooks/use-price-change-counts-query';
+export { PriceChangesBellEntry } from './hooks/use-price-changes-bell-entry';
 export { priceChangesQueryKeys } from './api/price-changes.query-keys';
-export {
-  deltaToneFor,
-  formatDeltaLabel,
-  ruleLabelFor,
-  ruleSentenceFor,
-  roundingLabelFor,
-  steepDeltaTooltip,
-  syncModeLabelFor,
-  toRuleSummary,
-} from './lib/price-rule-labels';
+export { formatDeltaLabel, ruleLabelFor, syncModeLabelFor, toRuleSummary } from './lib/price-rule-labels';

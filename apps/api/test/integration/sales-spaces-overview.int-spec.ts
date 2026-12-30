@@ -181,11 +181,13 @@ describe('Sales spaces overview', () => {
     await accounts.add('channel', 'Allegro');
     const db = harness.getDataSource();
     // 20 other accounts with an order an hour, every second one without a placement time.
+    // They end a day from now: just after midnight "today" would otherwise be empty,
+    // and then an index on time alone is as cheap for the count of today.
     await db.query(`
       INSERT INTO "order_records" ("internalOrderId", "sourceConnectionId", "orderSnapshot", "placedAt", "createdAt")
       SELECT 'ol_order_plan_' || n, md5('account ' || n % 20)::uuid, '{}',
-        CASE WHEN n / 20 % 2 = 0 THEN now() - n * interval '1 hour' END, now() - n * interval '1 hour'
-      FROM generate_series(1, 4000) AS n`);
+        CASE WHEN n / 20 % 2 = 0 THEN at END, at
+      FROM generate_series(1, 4000) AS n, LATERAL (SELECT now() + interval '1 day' - n * interval '1 hour') AS t(at)`);
     await db.query('ANALYZE "order_records"');
 
     const query = jest.spyOn(PostgresQueryRunner.prototype, 'query');

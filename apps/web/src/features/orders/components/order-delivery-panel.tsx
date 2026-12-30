@@ -93,6 +93,8 @@ interface OrderDeliveryPanelProps {
    * (#1794) renders beneath the delivery fields.
    */
   deliveryRider?: OrderDeliveryRider | null;
+  /** A cancelled order will not ship, so changing who ships it is not offered. */
+  cancelled?: boolean;
   /**
    * Source connection id (#1794) — the Add-mapping deep-link target. When
    * absent the rider banner falls back to its disabled placeholder button.
@@ -154,6 +156,7 @@ export function OrderDeliveryPanel({
   deliveryOwner,
   deliveryResolution,
   deliveryRider,
+  cancelled = false,
   sourceConnectionId,
   sourceDeliveryMethodId,
   sourceDeliveryMethodName,
@@ -212,7 +215,7 @@ export function OrderDeliveryPanel({
                   : routeOrigin.default}
               </span>
               {/* An unmapped rider below already offers this same dialog; one button per action. */}
-              {sourceConnectionId && deliveryRider?.rider !== 'unmapped' ? (
+              {sourceConnectionId && !cancelled && deliveryRider?.rider !== 'unmapped' ? (
                 <ShippingRouteAction
                   sourceConnectionId={sourceConnectionId}
                   sourceName={channelName}

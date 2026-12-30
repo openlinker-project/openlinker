@@ -84,6 +84,7 @@ const TABLES = [
   'return_lines',
   'return_line_events',
   'order_holds',
+  'buyer_blocklist_entries',
   'order_changes',
   'reservations',
   'reservation_shortfall_episodes',

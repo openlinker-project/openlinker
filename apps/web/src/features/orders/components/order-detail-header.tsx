@@ -16,14 +16,12 @@ import type { ReactElement, ReactNode } from 'react';
 import {
   ClassifyPaymentPopover,
   ConnectionEntityLabel,
-  readCatalogueMode,
-  useConnectionsQuery,
   useSalesSpaceTag,
   usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useDemoMode } from '../../system';
-import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { CopyCode, Popover, PopoverContent, PopoverTrigger, TimeDisplay } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { formatOrderNumber } from './order-number';
@@ -32,9 +30,7 @@ import { minorUnitExponentFor } from '../../invoicing';
 import { paymentMethodChipLabel } from '../lib/payment-method';
 import { OrderRefundStateBadge } from './order-refund-state-badge';
 import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.schema';
-import { deriveHealthLevel, healthLabel, rollupSyncStatus, type OrderHealthLevel } from '../lib/order-health';
-import { isHandledInOpenLinker } from '../lib/handled-in-openlinker';
-import { OrderPhaseOrWaitingBadge } from './order-phase-or-waiting-badge';
+import { DisplayStatusBadge } from '../../shipments';
 import { OrderConnectionChip } from './order-connection-chip';
 import { OrderEditedBadge } from './order-edited-badge';
 
@@ -62,18 +58,7 @@ interface OrderDetailHeaderProps {
   deliveryFact?: string | null;
   shipByFact?: { iso: string; tone: StatusBadgeTone } | null;
   channelName?: string | null;
-  /** The most urgent problem as a status pill; falls back to the health badge when there is none. */
-  statusPill?: { tone: StatusBadgeTone; label: string } | null;
 }
-
-const HEALTH_TONE: Record<OrderHealthLevel, StatusBadgeTone> = {
-  attention: 'error',
-  pending: 'warning',
-  healthy: 'success',
-  not_applicable: 'neutral',
-  unknown: 'neutral',
-};
-
 
 /** C-23: OL cancelled the order but the channel snapshot has not caught up. */
 export function isChannelStatusStale(phase: string | null | undefined, channelStatus: string): boolean {
@@ -93,20 +78,11 @@ export function OrderDetailHeader({
   deliveryFact = null,
   shipByFact = null,
   channelName = null,
-  statusPill = null,
 }: OrderDetailHeaderProps): ReactElement {
   const copy = useMessages('orders').orderDetailHeader;
   const paymentLabels: Record<PaymentStatus, string> = copy.payment;
   const format = useFormat();
-  const rollup = rollupSyncStatus(order.syncStatus);
-  const healthLevel = deriveHealthLevel(rollup);
   const salesSpace = useSalesSpaceTag(order.sourceConnectionId);
-  const handledCopy = useMessages('orders').handledInOpenLinker;
-  // #4531 - a no-catalogue source has no stock to read; say where the stock comes from.
-  const handledHere = healthLevel === 'unknown' && isHandledInOpenLinker(order);
-  const connections = useConnectionsQuery(undefined, { enabled: handledHere });
-  const sourceConnection = connections.data?.find((c) => c.id === order.sourceConnectionId);
-  const offerStock = handledHere && sourceConnection !== undefined && readCatalogueMode(sourceConnection.config) === 'none';
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
   const paymentKindsCopy = useMessages('connections').paymentKinds;
   const paymentWrite = useWriteAccess('connections:write', useDemoMode());
@@ -207,21 +183,12 @@ export function OrderDetailHeader({
       </div>
 
       <div className="order-header__top order-header__status-row">
-        {statusPill ? (
-          <StatusBadge tone={statusPill.tone} withDot>
-            {statusPill.label}
-          </StatusBadge>
-        ) : (
-          <span title={offerStock ? handledCopy.offerStockHint : undefined}>
-            <StatusBadge tone={HEALTH_TONE[healthLevel]} withDot pulse={healthLevel === 'pending'}>
-              {offerStock ? handledCopy.offerStockLabel : healthLabel(healthLevel, order.handledInOpenLinker)}
-            </StatusBadge>
-            {/* The title alone reaches no keyboard, touch or screen-reader user. */}
-            {offerStock ? <span className="sr-only">{` - ${handledCopy.offerStockHint}`}</span> : null}
-          </span>
-        )}
-        {/* #2310 — beside the health badge, never instead of it (ADR-059). */}
-        <OrderPhaseOrWaitingBadge order={order} />
+        <DisplayStatusBadge
+          status={order.displayStatus}
+          parcel={order.parcel}
+          orderId={order.internalOrderId}
+          variant="order-header"
+        />
         {issuesCount > 0 && onShowIssues ? (
           <button type="button" className="order-header__issues" onClick={onShowIssues}>
             {interpolate(copy.allIssues, { count: issuesCount })}

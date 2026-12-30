@@ -6,15 +6,7 @@
  * a component, so the transport layer can name the phase without reaching into
  * the UI.
  *
- * **Split out of `order-lifecycle-phase.ts` by #2441 review S10.** That file
- * imports `StatusBadgeTone` from `shared/ui/status-badge`, and
- * `api/orders.types.ts` — the wire-shape module — imports the phase type from
- * it, so the API-shape module transitively named a component module. The import
- * was type-only and therefore erased, so no runtime edge existed and no
- * documented rule was broken; the split removes the smell before something in
- * that lib stops being type-only and the edge becomes real. Label, tone and
- * operator copy stay in `order-lifecycle-phase.ts`, which re-exports everything
- * here so existing consumers are unaffected.
+ * The words for each phase are `orders.lifecyclePhase.labels`.
  *
  * **`OrderLifecyclePhaseValues` below is a hand mirror of
  * `OrderLifecyclePhaseValues` in `libs/core/src/order-lifecycle/domain/types/

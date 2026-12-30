@@ -39,6 +39,7 @@ const connection: Connection = {
 };
 
 const order: OrderRecord = {
+  displayStatus: { kind: 'todo', reason: 'no-label' },
   internalOrderId: 'ol_order_1',
   customerId: null,
   sourceConnectionId: 'conn_allegro_1',
@@ -111,11 +112,44 @@ describe('OrdersListPage filter bar', () => {
     await user.click(toggle);
 
     const panel = await screen.findByRole('dialog', { name: 'All filters' });
-    for (const section of ['Stage', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
+    for (const section of ['Status', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
       expect(within(panel).getByText(section)).toBeInTheDocument();
     }
     // Bundles have their own page (#4562): no bundle filter here.
     expect(within(panel).queryByLabelText('With a bundle')).toBeNull();
+  });
+
+  it('should list hold reasons with their counts, fraud review first', async () => {
+    const summary = {
+      total: 1,
+      awaitingMapping: 0,
+      needsAttention: 0,
+      synced: 1,
+      awaitingDispatch: 0,
+      byHoldReason: { 'fraud-review': 3, 'stock-shortfall': 2 },
+    };
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: createMockApiClient({
+        orders: {
+          list: vi.fn().mockResolvedValue(paginated([order])),
+          statusSummary: vi.fn().mockResolvedValue(summary),
+        },
+        connections: { list: vi.fn().mockResolvedValue([connection]) },
+      }),
+      route: '/orders',
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await findOrderRow('ALG-1');
+    await userEvent.click(screen.getByTestId('orders-filter-toggle'));
+
+    const reasons = await screen.findByRole('radiogroup', { name: 'Hold reason' });
+    await within(reasons).findByRole('radio', { name: /^Fraud review\s*3$/ });
+    const [any, first] = within(reasons).getAllByRole('radio');
+    expect(any).toHaveAccessibleName(/^Any hold reason/);
+    expect(first).toHaveAccessibleName(/^Fraud review/);
+    expect(within(reasons).getByRole('radio', { name: /^Stock shortfall\s*2$/ })).toBeInTheDocument();
+    // A reason the summary leaves out holds no order.
+    expect(within(reasons).getByRole('radio', { name: /^Address invalid\s*0$/ })).toBeInTheDocument();
   });
 
   it('should show a chip per active filter and remove only that filter when its × is pressed', async () => {

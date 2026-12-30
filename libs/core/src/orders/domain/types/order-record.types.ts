@@ -9,6 +9,7 @@
 import type { OrderRecord } from '../entities/order-record.entity';
 import type { SlaState } from './order-sla.types';
 import type { FulfillmentRollupState } from './order-fulfillment.types';
+import type { DisplayStatusKind } from './display-status.types';
 import type { PaymentStatus } from './payment-status.types';
 import type { HoldReason, OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import type { AuthorityAttentionReason } from '@openlinker/core/fulfillment-authority';
@@ -243,6 +244,11 @@ export interface OrderHealthSummary {
    * Connections with no orders in scope are absent, never `0`.
    */
   bySource: Record<string, number>;
+  /**
+   * #3597 - orders with an open hold, per `HoldReason`. The `hold` list filter's
+   * predicate. A reason holding no order is absent, never `0`.
+   */
+  byHoldReason: Record<string, number>;
   /** #4025 - the three "Needs a look" group totals. */
   attention: OrderAttentionSummary;
 }
@@ -375,6 +381,8 @@ export interface OrderRecordFilters {
    * clickable status segments.
    */
   health?: OrderHealth;
+  /** The status the row shows (#4664). Composes with every other filter. */
+  displayStatus?: DisplayStatusKind;
   /**
    * Match records whose `syncStatus[]` contains an entry for this destination
    * connection (#834). JSONB containment — same idiom as the existing

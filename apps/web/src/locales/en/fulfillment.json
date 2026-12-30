@@ -200,6 +200,7 @@
       "refused": {
         "no-router": "Packing in OpenLinker is not turned on right now.",
         "order-cancelled": "This order is cancelled. There is nothing to pack.",
+        "order-in-fraud-review": "This order is held for a fraud review. Release the hold first.",
         "order-not-ready": "This order is waiting for its products to be matched. You can send it once every line is matched.",
         "order-shipped": "This order has already shipped. There is nothing to pack.",
         "routing-unknown": "Could not read the shipping rules. Try again."

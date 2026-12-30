@@ -70,23 +70,21 @@ describe('resolveLabelCardState', () => {
 
   describe('badge', () => {
     it.each([
-      ['none', 'off', false],
-      ['buying', 'wait', true],
-      ['generated', 'ok', false],
-      ['dispatched', 'ok', true],
-      ['inTransit', 'ok', true],
-      ['delivered', 'ok', false],
-      ['failed', 'err', false],
-      ['cancelled', 'off', false],
-      ['doubt', 'warn', false],
-      ['shop', 'off', false],
-      ['outside', 'off', false],
-      ['off', 'warn', false],
-      ['unmapped', 'warn', false],
-    ] as const)('should badge %s as %s (pulse %s)', (stage, tone, pulse) => {
-      const state = resolveLabelCardState(input(FOR_STAGE[stage]));
-      expect(state.badge).toEqual({ tone, key: stage, pulse });
+      ['doubt', 'warn'],
+      ['shop', 'off'],
+      ['outside', 'off'],
+      ['off', 'warn'],
+      ['unmapped', 'warn'],
+    ] as const)('should tone the route stage %s as %s', (stage, tone) => {
+      expect(resolveLabelCardState(input(FOR_STAGE[stage])).badgeTone).toBe(tone);
     });
+
+    it.each(['none', 'generated', 'dispatched', 'inTransit', 'delivered', 'failed', 'cancelled'] as const)(
+      'should leave %s to the status the API decided',
+      (stage) => {
+        expect(resolveLabelCardState(input(FOR_STAGE[stage])).badgeTone).toBeNull();
+      },
+    );
   });
 
   describe('rail', () => {

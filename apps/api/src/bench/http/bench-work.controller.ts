@@ -39,7 +39,6 @@
  */
 import { Body, Query, Controller, Get, Inject, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 
 import {
   BENCH_WORK_SERVICE_TOKEN,
@@ -61,6 +60,7 @@ import {
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { benchPackerUnidentified } from './bench-errors';
 import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
 import { BenchAccessGuard } from './bench-access.guard';
@@ -165,8 +165,7 @@ export class BenchWorkController {
    * unassigned pool), never the supervisor's view of other packers' work.
    */
   private supervises(user: AuthenticatedUser): boolean {
-    const permissions = ROLE_PERMISSIONS[user.role];
-    return permissions?.includes('orders:write') ?? false;
+    return hasPermission(user, 'orders:write');
   }
 
   private toPackedTodayDto(view: BenchPackedTodayListView): BenchPackedTodayListResponseDto {

@@ -213,6 +213,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/infakt/src/$1',
     ),
+    '^@openlinker/integrations-fakturownia$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/fakturownia/src/index.ts',
+    ),
+    '^@openlinker/integrations-fakturownia/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/fakturownia/src/$1',
+    ),
     '^@openlinker/integrations-eparagony$': path.resolve(
       __dirname,
       '../../../libs/integrations/eparagony/src/index.ts',

@@ -118,20 +118,24 @@ export class OrdersExportHandler implements SyncJobHandler {
       const columns: OrderExportColumnId[] =
         requestedColumns.length > 0 ? requestedColumns : [...ORDER_EXPORT_DEFAULT_COLUMNS];
 
+      const statuses = columns.includes('orderStatus')
+        ? await this.orderRecords.getDisplayStatuses(orders.map((o) => o.internalOrderId))
+        : undefined;
+
       const file =
         run.format === 'xlsx'
           ? {
               contentType:
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
               contentBase64: (
-                await buildOrderExportXlsx(orders, columns, storePii)
+                await buildOrderExportXlsx(orders, columns, storePii, statuses)
               ).toString('base64'),
               filename: this.filename(run.id, 'xlsx'),
             }
           : {
               contentType: 'text/csv; charset=utf-8',
               contentBase64: Buffer.from(
-                buildOrderExportCsv(orders, columns, storePii),
+                buildOrderExportCsv(orders, columns, storePii, statuses),
                 'utf-8'
               ).toString('base64'),
               filename: this.filename(run.id, 'csv'),

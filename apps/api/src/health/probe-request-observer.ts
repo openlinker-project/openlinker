@@ -21,8 +21,10 @@ interface ProbeRequest {
 export class ProbeRequestObserver implements OutboundRequestObserver {
   private readonly requests: ProbeRequest[] = [];
   private queueClosed = false;
+  private networkFailed = false;
 
   queued(): OutboundRequestTrace {
+    let answered = false;
     let markDone = (): void => undefined;
     const done = new Promise<void>((resolve) => {
       markDone = resolve;
@@ -33,9 +35,14 @@ export class ProbeRequestObserver implements OutboundRequestObserver {
       sent: (): void => {
         request.sentAt = Date.now();
       },
+      answered: (): void => {
+        answered = true;
+        this.networkFailed = false;
+      },
       ended: (cancelled): void => {
         request.endedAt = Date.now();
         request.cancelled = cancelled;
+        if (request.sentAt !== undefined && !answered && !cancelled) this.networkFailed = true;
         markDone();
       },
     };
@@ -64,6 +71,11 @@ export class ProbeRequestObserver implements OutboundRequestObserver {
     return this.requests.some(
       (request) => request.sentAt !== undefined && request.endedAt === undefined
     );
+  }
+
+  /** A sent request failed on the way, and the system has answered nothing since. */
+  failedAtNetwork(): boolean {
+    return this.networkFailed;
   }
 
   /**

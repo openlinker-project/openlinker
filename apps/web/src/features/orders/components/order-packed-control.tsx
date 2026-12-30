@@ -50,6 +50,8 @@ export interface OrderPackedControlProps {
   handled?: OrderHandledInOpenLinker;
   /** OpenLinker holds the order before it reaches the bench (OMS on). */
   waiting?: WaitingView | null;
+  /** The order is cancelled: there is nothing left to pack, so nothing offers to. */
+  cancelled?: boolean;
 }
 
 /** Where an own-shop order is packed, and the way to change it (#4452). */
@@ -67,7 +69,8 @@ export function OrderPackedControl({
   packedInShop = null,
   handled,
   waiting = null,
-}: OrderPackedControlProps): ReactElement {
+  cancelled = false,
+}: OrderPackedControlProps): ReactElement | null {
   const { showToast } = useToast();
   const demoMode = useDemoMode();
   const packWrite = useWriteAccess('orders:write', demoMode);
@@ -156,12 +159,15 @@ export function OrderPackedControl({
     );
   }
 
+  const nothingToPack = cancelled && !packed;
+  if (nothingToPack && !omsActive) return null;
+
   return (
     <section className="detail-section">
       <h3 className="detail-section__title">{copy.title}</h3>
       {omsBody}
       <div className="ds-row order-packed-control">
-        {omsActive && !packed ? (
+        {omsActive && !packed && !cancelled ? (
           <Link className="button button--secondary button--sm" to="/fulfillment">
             {copy.oms.boardLink}
           </Link>
@@ -187,7 +193,7 @@ export function OrderPackedControl({
         ) : omsActive ? null : (
           <span className="order-packed-control__hint">{copy.manualHint}</span>
         )}
-        {packWrite.visible ? (
+        {packWrite.visible && !nothingToPack ? (
           <ReadOnlyLock active={packWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
             <Button
               tone={packed || omsActive ? 'ghost' : 'secondary'}

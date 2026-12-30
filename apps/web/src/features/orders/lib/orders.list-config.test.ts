@@ -26,6 +26,7 @@ const DTO_KEYS = new Set([
   'taxRateConflict', 'attention', 'withGift', 'withBundle', 'giftNotAdded', 'giftShopRejected', 'attentionReason',
   'paymentNotSent', 'packed', 'paymentStatus', 'cancelled', 'hasBuyerNote', 'hidden', 'openReturn', 'tag', 'untagged',
   'hasUnreadBuyerMessages',
+  'orderStatus',
 ]);
 
 describe('orders list config', () => {

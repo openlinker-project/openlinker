@@ -69,6 +69,7 @@ const connection: Connection = {
 const SUMMARY: ShipmentSummary = {
   total: 42,
   byStatus: { draft: 3, generated: 5, dispatched: 6, 'in-transit': 7, delivered: 15, failed: 4, cancelled: 2 },
+  byView: { held: 1, draft: 3, generated: 4, dispatched: 6, 'in-transit': 7, delivered: 15, failed: 4, cancelled: 2 },
   byProcessor: { omp: 9, carrier: 33 },
   byMethod: { paczkomat: 20, kurier: 11, pickup: 2, omp: 9 },
   byConnection: { conn_inpost: 30 },
@@ -112,8 +113,18 @@ describe('ShipmentsPage filter system (#4044)', () => {
     await waitFor(() => {
       expect(within(tabs).getByRole('button', { name: /^All shipments/ })).toHaveTextContent('42');
     });
-    expect(within(tabs).getByRole('button', { name: /^In transit/ })).toHaveTextContent('7');
-    expect(within(tabs).getByRole('button', { name: /^Failed/ })).toHaveTextContent('4');
+    expect(within(tabs).getByRole('button', { name: /^Sent: in transit/ })).toHaveTextContent('7');
+    expect(within(tabs).getByRole('button', { name: /^Problem/ })).toHaveTextContent('4');
+    // Right after "All", with its own counter (#4666).
+    expect(within(tabs).getByRole('button', { name: /^On hold/ })).toHaveTextContent('1');
+  });
+
+  it('should filter by the held view, which no raw parcel status names', async () => {
+    const { list } = setup();
+    await pickView(/^On hold/);
+    await waitFor(() => {
+      expect(lastListFilters(list)).toMatchObject({ status: 'held' });
+    });
   });
 
   it('should never render a 0 count while the summary is still loading', async () => {
@@ -182,7 +193,7 @@ describe('ShipmentsPage filter system (#4044)', () => {
     });
     const tabs = await openViewsMenu();
     await waitFor(() => {
-      expect(within(tabs).getByRole('button', { name: /^Failed/ })).toHaveAttribute('aria-current', 'true');
+      expect(within(tabs).getByRole('button', { name: /^Problem/ })).toHaveAttribute('aria-current', 'true');
     });
     expect(within(tabs).getByRole('button', { name: /^Delivered/ })).not.toHaveAttribute('aria-current', 'true');
   });

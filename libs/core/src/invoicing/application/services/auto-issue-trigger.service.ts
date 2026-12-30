@@ -148,7 +148,11 @@ import { InvalidInvoiceLineError } from '../mappers/errors/invalid-invoice-line.
 // `instanceof` - see `isFiscalLineError` below.
 import { IInvoiceService } from './invoice.service.interface';
 import { INVOICE_SERVICE_TOKEN } from '../../invoicing.tokens';
-import type { Order } from '@openlinker/core/orders';
+import type {
+  IOrderHoldService,
+  ORDER_HOLD_SERVICE_TOKEN as OrderHoldServiceTokenType,
+  Order,
+} from '@openlinker/core/orders';
 // `@openlinker/core/orders/types` sub-barrel: exports dependency-free constants
 // without pulling in `OrdersModule`. Using the main barrel would close a CJS
 // cycle (OrdersModule imports InvoicingModule which provides this service).
@@ -448,6 +452,28 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   }
 
   /**
+   * Whether the order waits for a fraud review (#3597). Resolved lazily, for the
+   * reason {@link resolveFiscalRegistrationService} is: `OrdersModule` imports
+   * `InvoicingModule`, so a constructor dependency would close that cycle. A
+   * process without the orders module has no holds to wait for.
+   */
+  private async isHeldForFraudReview(orderId: string): Promise<boolean> {
+    let holds: IOrderHoldService;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- lazy require needed to break a CommonJS barrel-load cycle with `@openlinker/core/orders`
+      const orders = require('@openlinker/core/orders') as {
+        ORDER_HOLD_SERVICE_TOKEN: typeof OrderHoldServiceTokenType;
+      };
+      holds = this.moduleRef.get<IOrderHoldService>(orders.ORDER_HOLD_SERVICE_TOKEN, {
+        strict: false,
+      });
+    } catch {
+      return false;
+    }
+    return (await holds.getOpenHold(orderId))?.needsFraudReview === true;
+  }
+
+  /**
    * Report a block ONLY if the order does not already have a fiscal document
    * (#2100 review).
    *
@@ -584,6 +610,21 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         scope,
         issuers,
       );
+    }
+
+    // #3597: a document cannot be taken back, so it waits for the fraud review.
+    // Checked here because every automatic path (ingestion, batch run, rule
+    // re-evaluation, automation) goes through this method.
+    try {
+      if (await this.isHeldForFraudReview(order.id)) {
+        return await this.reportBlock({ reason: 'fraud-review-hold' }, order.id);
+      }
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(
+        `Could not read the hold of order ${order.id}; issuing nothing this time: error=${name}`,
+      );
+      return { kind: 'indeterminate' };
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc

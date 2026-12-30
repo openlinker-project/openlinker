@@ -46,6 +46,7 @@ describe('sales-document reason vocabularies (ADR-041 decision 11)', () => {
       'tax-rate-conflict',
       'line-total-mismatch',
       'bundle-split-unknown',
+      'fraud-review-hold',
       'trigger-model-manual',
       'trigger-model-batched',
     ]);
@@ -78,6 +79,8 @@ describe('sales-document reason vocabularies (ADR-041 decision 11)', () => {
     expect(SalesDocumentAttentionReasonValues).not.toContain('trigger-model-manual');
     // #3583: an order waiting for its scheduled batch is a workflow, not a fault.
     expect(SalesDocumentAttentionReasonValues).not.toContain('trigger-model-batched');
+    // #3597: counted as a held order instead.
+    expect(SalesDocumentAttentionReasonValues).not.toContain('fraud-review-hold');
   });
 
   it('should leave out of the install-level count only what an unconfigured install looks like', () => {

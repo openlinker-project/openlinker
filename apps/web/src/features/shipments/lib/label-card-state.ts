@@ -22,22 +22,14 @@ import {
   type LabelCardTrackingFact,
 } from './label-card-state.types';
 
-const BADGE: Record<LabelCardStage, { tone: CardTone; pulse: boolean }> = {
-  none: { tone: 'off', pulse: false },
-  pending: { tone: 'wait', pulse: true },
-  buying: { tone: 'wait', pulse: true },
-  generated: { tone: 'ok', pulse: false },
-  dispatched: { tone: 'ok', pulse: true },
-  inTransit: { tone: 'ok', pulse: true },
-  delivered: { tone: 'ok', pulse: false },
-  failed: { tone: 'err', pulse: false },
-  cancelled: { tone: 'off', pulse: false },
-  doubt: { tone: 'warn', pulse: false },
-  shop: { tone: 'off', pulse: false },
-  outside: { tone: 'off', pulse: false },
-  off: { tone: 'warn', pulse: false },
-  unmapped: { tone: 'warn', pulse: false },
-  unknown: { tone: 'off', pulse: false },
+/** Tones of the stages that name a route, not a parcel; a parcel's status comes from the API (`labelCardKind`). */
+const ROUTE_TONE: Partial<Record<LabelCardStage, CardTone>> = {
+  doubt: 'warn',
+  shop: 'off',
+  outside: 'off',
+  off: 'warn',
+  unmapped: 'warn',
+  unknown: 'off',
 };
 
 /** Stages that have no shipment lifecycle to draw a rail for. */
@@ -250,10 +242,9 @@ function panelActions(input: LabelCardInput, stage: LabelCardStage): LabelCardAc
 
 export function resolveLabelCardState(input: LabelCardInput): LabelCardState {
   const stage = resolveStage(input);
-  const badge = BADGE[stage];
   return {
     stage,
-    badge: { tone: badge.tone, key: stage, pulse: badge.pulse },
+    badgeTone: ROUTE_TONE[stage] ?? null,
     rail: resolveRail(stage),
     facts: resolveFacts(input, stage),
     callout: resolveCallout(input, stage),

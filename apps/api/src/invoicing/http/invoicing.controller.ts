@@ -2392,6 +2392,14 @@ export class InvoicingController {
           { kind: 'confirmation' },
         );
       }
+      if (error instanceof RegulatoryDocumentNotReadyError) {
+        throw invoiceDocumentUnavailable(
+          invoiceId,
+          'not-ready',
+          `UPO is not yet available for invoice ${invoiceId}`,
+          { kind: 'confirmation' },
+        );
+      }
       throw error;
     }
   }

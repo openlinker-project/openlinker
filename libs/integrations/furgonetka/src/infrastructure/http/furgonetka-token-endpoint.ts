@@ -6,8 +6,8 @@
  * refresh-token grant. A refusal the user can only fix by authorizing again -
  * `invalid_grant` (a spent, revoked or expired refresh token, or a used code),
  * `invalid_client`, `unauthorized_client` - becomes
- * `FurgonetkaUnauthorizedException`; any other non-2xx becomes
- * `FurgonetkaApiException`. Tokens and the secret are never logged.
+ * `FurgonetkaUnauthorizedException`; any other non-2xx, and every 429 or 5xx,
+ * becomes `FurgonetkaApiException`. Tokens and the secret are never logged.
  *
  * `furgonetkaAuthFetch` is the plugin's only bare `fetch`: the token calls and
  * the OAuth identity read run before a connection exists, and the refresh runs
@@ -90,7 +90,9 @@ export async function requestFurgonetkaToken(
 
   if (!response.ok) {
     const grantError = readGrantError(text);
-    if (response.status < 500 && grantError !== null && REAUTH_GRANT_ERRORS.has(grantError)) {
+    // A 429 or 5xx is transient whatever its body says, and this exception flags the connection for re-authorization.
+    const transient = response.status === 429 || response.status >= 500;
+    if (!transient && grantError !== null && REAUTH_GRANT_ERRORS.has(grantError)) {
       throw new FurgonetkaUnauthorizedException(
         `Furgonetka refused the token request (${grantError}) - authorize the connection again`,
         connectionId,

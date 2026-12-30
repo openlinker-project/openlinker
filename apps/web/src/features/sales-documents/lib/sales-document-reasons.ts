@@ -139,6 +139,8 @@ export const SALES_DOCUMENT_UNRESOLVED_REASON_COPY = {
  * - `bundle-split-unknown` (ADR-083): a set sold at one price whose components carry
  *   different tax rates cannot be split when a rate or a price is unknown; nothing
  *   is guessed on a fiscal document, so the remedy is upstream and no action is kept.
+ * - `fraud-review-hold` (#3597): the order waits for a person, and releasing the hold
+ *   issues the document. Neutral, because the hold itself is what asks for attention.
  * - `trigger-model-manual` is neutral on purpose: manual is the default trigger
  *   model, so counting it would put a large red number on a healthy install.
  * - `trigger-model-batched` (#3583): the order waits in its connection's batch
@@ -147,6 +149,7 @@ export const SALES_DOCUMENT_UNRESOLVED_REASON_COPY = {
  */
 export const SALES_DOCUMENT_GATE_REASON_COPY = {
   'bundle-split-unknown': gateEntry('bundle-split-unknown', 'error', false),
+  'fraud-review-hold': gateEntry('fraud-review-hold', 'neutral', false),
   'unresolved-routing': gateEntry('unresolved-routing', 'error', false),
   'missing-required-tax-id': gateEntry('missing-required-tax-id', 'warning', false),
   'line-total-mismatch': gateEntry('line-total-mismatch', 'error', false),

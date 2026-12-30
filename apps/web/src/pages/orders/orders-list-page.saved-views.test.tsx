@@ -158,10 +158,10 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     const menu = await viewMenu();
-    await waitFor(() => expect(menu.getByRole('button', { name: /^Needs attention/ })).toHaveTextContent('11'));
-    expect(menu.getByRole('button', { name: /^Awaiting dispatch/ })).toHaveTextContent('40');
+    await waitFor(() => expect(menu.getByRole('button', { name: /^Problem: not in the shop/ })).toHaveTextContent('11'));
+    expect(menu.getByRole('button', { name: /^No copy in the shop/ })).toHaveTextContent('40');
     expect(menu.getByRole('button', { name: /^All orders/ })).toHaveTextContent('120');
-    expect(screen.queryByRole('tab', { name: /Needs attention/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Problem: not in the shop/ })).toBeNull();
     // A successful sync gets no view (#4562).
     expect(menu.queryByRole('button', { name: /^Synced/ })).toBeNull();
   });
@@ -184,7 +184,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
-    await pickView(/^Awaiting dispatch/, user);
+    await pickView(/^No copy in the shop/, user);
 
     await waitFor(() => expect(params().get('health')).toBe('awaiting_dispatch'));
     expect(params().get('view')).toBe('awaiting_dispatch');
@@ -203,7 +203,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     expect(params().get('sort')).toBe('total');
     expect(params().get('dir')).toBe('asc');
     // A deep link naming no view is shown against the built-in view that says the same filters.
-    expect((await viewMenu()).getByRole('button', { name: /^Needs attention/ })).toHaveAttribute('aria-current', 'true');
+    expect((await viewMenu()).getByRole('button', { name: /^Problem: not in the shop/ })).toHaveAttribute('aria-current', 'true');
   });
 
   it('should drop the offset when a view is picked', async () => {
@@ -212,7 +212,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
-    await pickView(/^Source deleted/, user);
+    await pickView(/^Problem: deleted product/, user);
 
     await waitFor(() => expect(params().get('health')).toBe('source_deleted'));
     expect(params().has('offset')).toBe(false);
@@ -265,7 +265,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_1' }));
     expect(await screen.findByTestId('orders-bulk-bar')).toBeInTheDocument();
 
-    await pickView(/^Needs attention/, user);
+    await pickView(/^Problem: not in the shop/, user);
 
     await waitFor(() => expect(screen.queryByTestId('orders-bulk-bar')).toBeNull());
   });
@@ -323,7 +323,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
       await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await settle();
-      expect(await screen.findByRole('tab', { name: /Needs attention/ })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: /Problem: not in the shop/ })).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Views' })).toBeNull();
       expect(screen.queryByRole('button', { name: /Columns & sort/ })).toBeNull();
       expect(screen.getByRole('button', { name: /^Columns/ })).toBeInTheDocument();
