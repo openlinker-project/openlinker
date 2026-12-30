@@ -14,7 +14,9 @@
  * is the confirmation. InPost refuses a price without the tax rate, so the
  * offer's own tax rate and container deposits go back unchanged.
  *
- * Stock and price are never written to a closed or rejected offer.
+ * Stock and price are never written to a closed or rejected offer. A price for
+ * one is reported as frozen and not thrown: the offer stays linked, and a throw
+ * would stop core before the other offers of the same product.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OfferManagerPort}
@@ -36,6 +38,7 @@ import {
   type PendingQuantityAckReconcileResult,
   type PendingQuantityAckReconciler,
   type UpdateOfferFieldsCommand,
+  type UpdateOfferFieldsReport,
   type UpdateOfferQuantitiesBatchCommand,
   type UpdateOfferQuantitiesBatchResult,
   type UpdateOfferQuantityCommand,
@@ -177,7 +180,7 @@ export class VonHalskyOfferManagerAdapter
     );
   }
 
-  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<void> {
+  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
     const { price, ...others } = cmd.fields;
     const unsupported = Object.entries(others)
       .filter(([, value]) => value !== undefined)
@@ -190,13 +193,21 @@ export class VonHalskyOfferManagerAdapter
       );
     }
     if (price === undefined) {
-      return;
+      return {};
     }
     const amount = readVonHalskyPriceAmount(price);
-    const offer = requireWritableVonHalskyOffer(
-      cmd.externalOfferId,
-      await this.offers.read(cmd.externalOfferId),
-    );
+    const found = await this.offers.read(cmd.externalOfferId);
+    if (found !== null && !isLinkableVonHalskyOffer(found)) {
+      this.logger.warn(
+        `No price written to the ${found.status} InPost Von Halsky offer ${found.id} ` +
+          `[connectionId=${this.connectionId}]`,
+      );
+      const currentValue = found.price?.grossAmount.toFixed(2);
+      return {
+        frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
+      };
+    }
+    const offer = requireWritableVonHalskyOffer(cmd.externalOfferId, found);
     if (offer.taxRateInfo === null) {
       throw new VonHalskyUnreadableAnswerException(`the offer ${offer.id} has no tax rate`);
     }
@@ -211,6 +222,7 @@ export class VonHalskyOfferManagerAdapter
       },
       { mergePatch: true, idempotent: true },
     );
+    return {};
   }
 
   getDescriptionFormat(): DescriptionFormat {

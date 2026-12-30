@@ -53,7 +53,7 @@ export function readVonHalskyRefundDetail(answer: unknown): VonHalskyRefundDetai
   };
 }
 
-/** InPost documents null as a value: no payment was started. */
+/** The specification allows null and does not explain it. */
 function readPaymentStatus(id: string, value: unknown): VonHalskyRefundPaymentStatus | null {
   if (value === null || value === undefined) {
     return null;

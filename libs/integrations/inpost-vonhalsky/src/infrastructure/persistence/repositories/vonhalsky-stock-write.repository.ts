@@ -24,6 +24,14 @@ import type { VonHalskyStockWriteOrmEntity } from '../entities/vonhalsky-stock-w
 
 const MAX_REASON_LENGTH = 1_000;
 
+/** Locks the rows in the order that `expect` uses, so that two callers never wait for each other. */
+const lockRows = (ids: string): string =>
+  `WITH locked AS MATERIALIZED (
+         SELECT "id" FROM "inpost_vonhalsky_stock_writes"
+          WHERE "id" = ANY(${ids}::uuid[])
+          ORDER BY "offerId" COLLATE "C"
+            FOR UPDATE)`;
+
 export class VonHalskyStockWriteRepository implements VonHalskyStockWriteRepositoryPort {
   constructor(private readonly repository: Repository<VonHalskyStockWriteOrmEntity>) {}
 
@@ -68,9 +76,11 @@ export class VonHalskyStockWriteRepository implements VonHalskyStockWriteReposit
       return;
     }
     await this.repository.query(
-      `UPDATE "inpost_vonhalsky_stock_writes" AS w
+      `${lockRows('$1')}
+       UPDATE "inpost_vonhalsky_stock_writes" AS w
           SET "sentAt" = now(), "commandId" = s.command, "updatedAt" = now()
          FROM unnest($1::uuid[], $2::int[], $3::text[]) AS s(id, version, command)
+         JOIN locked ON locked."id" = s.id
         WHERE w."id" = s.id AND w."version" = s.version AND w."status" = 'pending'`,
       [
         sent.map(({ id }) => id),
@@ -85,10 +95,12 @@ export class VonHalskyStockWriteRepository implements VonHalskyStockWriteReposit
       return [];
     }
     const result: unknown = await this.repository.query(
-      `UPDATE "inpost_vonhalsky_stock_writes" AS w
+      `${lockRows('$1')}
+       UPDATE "inpost_vonhalsky_stock_writes" AS w
           SET "status" = o.status, "quantityRead" = o.quantity, "reason" = o.reason, "updatedAt" = now()
          FROM unnest($1::uuid[], $2::int[], $3::text[], $4::int[], $5::text[])
               AS o(id, version, status, quantity, reason)
+         JOIN locked ON locked."id" = o.id
         WHERE w."id" = o.id AND w."version" = o.version AND w."status" = 'pending'
         RETURNING w."id"`,
       [

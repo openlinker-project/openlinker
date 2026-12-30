@@ -155,6 +155,12 @@ describe('VonHalskyOfferManagerAdapter', () => {
       expect((await adapter.listOffers({ cursor: 'abc:2', limit: 2 })).nextCursor).toBeNull();
     });
 
+    it.each(['abc', 'ABC:1', 'a:1234567890'])('should start a new scan for the cursor %s', async (cursor) => {
+      const { adapter, fetchMock } = await setup(offerPage([], 0));
+      await adapter.listOffers({ cursor, limit: 30 });
+      expect(new URL(apiCalls(fetchMock)[0].url).searchParams.get('offset')).toBe('0');
+    });
+
     it('should end the scan on an empty page, whatever the total says', async () => {
       const { adapter } = await setup(offerPage([], 500));
       expect((await adapter.listOffers({ cursor: 'abc:30', limit: 30 })).nextCursor).toBeNull();
@@ -207,9 +213,13 @@ describe('VonHalskyOfferManagerAdapter', () => {
       expect(apiCalls(fetchMock)).toHaveLength(1);
     });
 
-    it('should leave a write with a lost answer to a job retry, because it is absolute', async () => {
-      const { adapter } = await setup(answer(200, offerRow()), answer(500));
+    it.each([
+      ['a lost answer', new Error('socket hang up'), 'VonHalskyNetworkException'],
+      ['a server error', answer(500), 'VonHalskyApiException'],
+    ])('should leave a write with %s to a job retry, because it is absolute', async (_name, end, name) => {
+      const { adapter } = await setup(answer(200, offerRow()), end);
       const error = await caught(adapter.updateOfferQuantity({ offerId: OFFER_ID, quantity: 3 }));
+      expect(error).toMatchObject({ name });
       expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(false);
     });
 
