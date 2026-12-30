@@ -50,7 +50,7 @@ a new document. Summary, with the state of `main` on 2026-12-29:
   ADR-039 § Amendment (#2886) also names one read that is not bounded
   (`findEarliestOrderDateByConnection`). It *needs measurement*; it is not known to be slow. #2886 owns
   that measurement.
-- **`sync_jobs` retention** - was missing, **shipped since** (#2946, in #3631): finished jobs are deleted
+- **`sync_jobs` retention** - was missing, **shipped since** (#2946, in #3631): succeeded jobs are deleted
   after 30 days and dead ones after 90, both operator-settable. The second bullet above is history.
 - **`automation_runs` 90-day sweep** - **still missing**. Owned by **#2948**.
 - **`webhook_deliveries` compaction** - **still missing**, and not named above. ADR-005 (2026-05-13)
