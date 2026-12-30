@@ -15,6 +15,8 @@
 
 import type { MarketplaceCursor } from '@openlinker/core/integrations';
 
+import type { OrderEmailContact } from './order-email.types';
+
 /** Cursor keys on `connection_cursors`, and the poll job type. */
 export const BUYER_MESSAGES_LAST_CHECKED_KEY = 'buyerMessages.lastCheckedAt';
 export const BUYER_MESSAGES_ACCESS_MISSING_KEY = 'buyerMessages.accessMissingAt';
@@ -245,7 +247,7 @@ export interface BuyerContactCapabilities {
   /** The channel's threads are read and listed in the inbox. */
   readsThreads: boolean;
   /** How the seller can reach the buyer from OpenLinker. */
-  reply: 'message' | 'message-types' | 'customer-note' | 'none';
+  reply: 'message' | 'message-types' | 'customer-note' | 'email' | 'none';
   /** Limits for a conversation reply and a claim reply; null when the channel takes no reply. */
   replyLimits: { conversation: BuyerReplyLimits; claim: BuyerReplyLimits } | null;
   /** Where the buyer's messages live when OpenLinker cannot read them (`Seller Central`). */
@@ -274,8 +276,10 @@ export interface OrderBuyerContact {
   customerNotes: OrderCustomerNotes | null;
   messageTypes: OrderMessageType[] | null;
   returnComments: BuyerReturnComment[] | null;
-  /** Parts the channel did not answer this time; the UI shows an error for them, never an empty state. */
-  failedParts: Array<'customerNotes' | 'messageTypes' | 'returnComments'>;
+  /** Set only where the seller reaches the buyer by email (`reply: 'email'`). */
+  email: OrderEmailContact | null;
+  /** Parts that could not be read this time; the UI shows an error for them, never an empty state. */
+  failedParts: Array<'customerNotes' | 'messageTypes' | 'returnComments' | 'email'>;
 }
 
 export interface OpenedBuyerThread {
@@ -323,8 +327,16 @@ export const BuyerMessageRefusalReasonValues = [
   'message-not-valid',
   'message-type-not-offered',
   'order-not-on-channel',
+  'no-buyer-email',
+  'no-mailbox',
+  'email-not-sent',
+  'email-result-unknown',
 ] as const;
 export type BuyerMessageRefusalReason = (typeof BuyerMessageRefusalReasonValues)[number];
 
 /** A buyer-contact action a channel may not offer, for `BuyerMessageActionNotOfferedError`. */
-export type BuyerMessageAction = 'BuyerMessageSender' | 'OrderMessageTypeSender' | 'OrderCustomerNoteWriter';
+export type BuyerMessageAction =
+  | 'BuyerMessageSender'
+  | 'OrderMessageTypeSender'
+  | 'OrderCustomerNoteWriter'
+  | 'OrderEmailReachesBuyer';

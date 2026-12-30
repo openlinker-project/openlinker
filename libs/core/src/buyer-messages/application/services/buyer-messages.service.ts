@@ -37,9 +37,11 @@ import {
   isBuyerReturnCommentReader,
   isBuyerThreadReader,
   isOrderCustomerNoteWriter,
+  isOrderEmailReachesBuyer,
   isOrderMessageTypeSender,
   readBuyerMessagesPanelName,
   type IOrderRecordService,
+  type OrderRecord,
   type OrderSourcePort,
 } from '@openlinker/core/orders';
 import {
@@ -51,7 +53,10 @@ import {
 import { getEnvBoolean } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 
-import { BUYER_MESSAGE_THREAD_REPOSITORY_TOKEN } from '../../buyer-messages.tokens';
+import {
+  BUYER_MESSAGE_THREAD_REPOSITORY_TOKEN,
+  ORDER_EMAIL_SERVICE_TOKEN,
+} from '../../buyer-messages.tokens';
 import {
   BuyerMessageActionNotOfferedError,
   BuyerMessageOrderNotFoundError,
@@ -81,7 +86,9 @@ import {
   BUYER_MESSAGES_SWEEP_KEY,
   BUYER_MESSAGES_WATERMARK_KEY,
 } from '../../domain/types/buyer-message.types';
+import type { OrderEmailRecord, SendOrderEmailInput } from '../../domain/types/order-email.types';
 import type { IBuyerMessagesService } from '../interfaces/buyer-messages.service.interface';
+import { IOrderEmailService } from '../interfaces/order-email.service.interface';
 
 const PREVIEW_LENGTH = 160;
 const DEFAULT_MAX_PAGES = 10;
@@ -110,7 +117,9 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     @Inject(SYNC_CURSORS_SERVICE_TOKEN)
     private readonly cursors: ISyncCursorsService,
     @Inject(SYNC_JOB_QUEUE_TOKEN)
-    private readonly jobQueue: SyncJobQueuePort
+    private readonly jobQueue: SyncJobQueuePort,
+    @Inject(ORDER_EMAIL_SERVICE_TOKEN)
+    private readonly orderEmails: IOrderEmailService
   ) {}
 
   async pollConnection(
@@ -248,7 +257,9 @@ export class BuyerMessagesService implements IBuyerMessagesService {
         ? 'message-types'
         : adapter && isOrderCustomerNoteWriter(adapter)
           ? 'customer-note'
-          : 'none';
+          : adapter && isOrderEmailReachesBuyer(adapter)
+            ? 'email'
+            : 'none';
     return {
       connectionId,
       connectionName: connection.name,
@@ -294,6 +305,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       customerNotes: null,
       messageTypes: null,
       returnComments: null,
+      email: null,
       failedParts: [],
     };
     const order = await this.orderRecords.getOrderRecord(internalOrderId);
@@ -323,7 +335,6 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     }
     const threads = await this.threads.findByOrder(internalOrderId);
     const result: OrderBuyerContact = { ...empty, capabilities, threads };
-    if (!adapter || !externalOrderId) return result;
 
     const part = async <T>(
       name: OrderBuyerContact['failedParts'][number],
@@ -339,6 +350,10 @@ export class BuyerMessagesService implements IBuyerMessagesService {
         return null;
       }
     };
+    if (capabilities?.reply === 'email') {
+      result.email = await part('email', () => this.orderEmails.describe(order));
+    }
+    if (!adapter || !externalOrderId) return result;
     if (isOrderCustomerNoteWriter(adapter)) {
       result.customerNotes = await part('customerNotes', () =>
         adapter.getOrderCustomerNotes({ externalOrderId })
@@ -443,6 +458,17 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     if (!isOrderCustomerNoteWriter(adapter))
       throw new BuyerMessageActionNotOfferedError(connectionId, 'OrderCustomerNoteWriter');
     await adapter.writeOrderCustomerNote({ externalOrderId, text });
+  }
+
+  async sendOrderEmail(
+    internalOrderId: string,
+    input: SendOrderEmailInput,
+    userId: string
+  ): Promise<OrderEmailRecord> {
+    const { adapter, connectionId, order } = await this.requireOrderAdapter(internalOrderId);
+    if (!isOrderEmailReachesBuyer(adapter))
+      throw new BuyerMessageActionNotOfferedError(connectionId, 'OrderEmailReachesBuyer');
+    return this.orderEmails.send(order, input, userId);
   }
 
   private async persist(
@@ -557,9 +583,12 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     return record;
   }
 
-  private async requireOrderAdapter(
-    internalOrderId: string
-  ): Promise<{ adapter: OrderSourcePort; externalOrderId: string; connectionId: string }> {
+  private async requireOrderAdapter(internalOrderId: string): Promise<{
+    adapter: OrderSourcePort;
+    externalOrderId: string;
+    connectionId: string;
+    order: OrderRecord;
+  }> {
     const order = await this.orderRecords.getOrderRecord(internalOrderId);
     if (!order) throw new BuyerMessageOrderNotFoundError(internalOrderId);
     const [adapter, externalOrderId] = await Promise.all([
@@ -567,7 +596,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       this.externalOrderId(internalOrderId, order.sourceConnectionId),
     ]);
     if (!adapter || !externalOrderId) throw new BuyerMessageOrderUnreachableError(internalOrderId);
-    return { adapter, externalOrderId, connectionId: order.sourceConnectionId };
+    return { adapter, externalOrderId, connectionId: order.sourceConnectionId, order };
   }
 
   private async externalOrderId(

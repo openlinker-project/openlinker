@@ -12,6 +12,7 @@
  * @module libs/core/src/buyer-messages
  */
 export * from './domain/types/buyer-message.types';
+export * from './domain/types/order-email.types';
 export * from './domain/exceptions/buyer-message-refused.error';
 export type { IBuyerMessagesService } from './application/interfaces/buyer-messages.service.interface';
 export { BuyerMessagesModule } from './buyer-messages.module';

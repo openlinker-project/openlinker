@@ -198,6 +198,7 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderMessageTypeSender` | Send one of the message types the channel offers for an order, for a channel that passes no buyer messages (Amazon SP-API Messaging). | `listOrderMessageTypes` · `sendOrderMessageType` | `isOrderMessageTypeSender` |
 | `OrderCustomerNoteWriter` | Read and write the note the buyer sees on the order (WooCommerce customer notes, appended; Shoper public note, replaced). | `getOrderCustomerNotes` · `writeOrderCustomerNote` | `isOrderCustomerNoteWriter` |
 | `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
+| `OrderEmailReachesBuyer` | Marker: mail sent to the email address on the order reaches the buyer, so the contact card offers an email form (#4735). Only for a channel without messages. InPost Von Halsky. | `orderEmailReachesBuyer` (always `true`) | `isOrderEmailReachesBuyer` |
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.

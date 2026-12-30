@@ -46,9 +46,14 @@ import { CodedHttpException } from '../../common/errors/coded-http.exception';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import {
+  USER_MANAGEMENT_SERVICE_TOKEN,
+  type IUserManagementService,
+} from '../../users/user-management.service.interface';
+import {
   BuyerInboxQueryDto,
   BuyerReplyBodyDto,
   OrderCustomerNoteBodyDto,
+  OrderEmailBodyDto,
   OrderMessageTypeBodyDto,
 } from './dto/buyer-messages-query.dto';
 import {
@@ -57,10 +62,12 @@ import {
   BuyerReplyResponseDto,
   OpenedBuyerThreadResponseDto,
   OrderBuyerContactResponseDto,
+  OrderEmailDto,
   toCapabilitiesDto,
   toInboxDto,
   toOpenedThreadDto,
   toOrderContactDto,
+  toOrderEmailDto,
   toReplyDto,
 } from './dto/buyer-messages-response.dto';
 
@@ -121,7 +128,9 @@ interface UploadedFile {
 export class BuyerMessagesController {
   constructor(
     @Inject(BUYER_MESSAGES_SERVICE_TOKEN)
-    private readonly service: IBuyerMessagesService
+    private readonly service: IBuyerMessagesService,
+    @Inject(USER_MANAGEMENT_SERVICE_TOKEN)
+    private readonly users: IUserManagementService
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -173,7 +182,7 @@ export class BuyerMessagesController {
     summary: "The order page's contact card",
     description:
       'Threads on the order, the channel capabilities, and, where the channel offers them, its customer notes, ' +
-      'message types and return comments. A part the channel did not answer is listed in `failedParts`, never ' +
+      'message types and return comments, or the emails sent to the buyer. A part that could not be read is listed in `failedParts`, never ' +
       'returned as empty.',
   })
   @ApiResponse({ status: 200, type: OrderBuyerContactResponseDto })
@@ -181,7 +190,9 @@ export class BuyerMessagesController {
   async orderContact(
     @Param('internalOrderId') internalOrderId: string
   ): Promise<OrderBuyerContactResponseDto> {
-    return toOrderContactDto(await this.mapErrors(() => this.service.orderContact(internalOrderId)));
+    const contact = await this.mapErrors(() => this.service.orderContact(internalOrderId));
+    const senders = (contact.email?.emails ?? []).map((e) => e.sentByUserId);
+    return toOrderContactDto(contact, await this.userNames(senders));
   }
 
   @Roles('admin', 'operator', 'viewer')
@@ -276,6 +287,41 @@ export class BuyerMessagesController {
   ): Promise<{ saved: true }> {
     await this.mapErrors(() => this.service.writeOrderCustomerNote(internalOrderId, body.text));
     return { saved: true };
+  }
+
+  @Roles('admin', 'operator')
+  @Post('orders/:internalOrderId/email')
+  @ApiOperation({
+    summary: 'Email the buyer of this order',
+    description:
+      "For a channel without messages that forwards mail sent to the order's address. The recipient is always the " +
+      "address on the order, and the email leaves from the default mailbox of the order's connection.",
+  })
+  @ApiResponse({ status: 201, type: OrderEmailDto })
+  @ApiResponse({
+    status: 422,
+    description:
+      'BUYER_MESSAGE_REFUSED, `params.reason`: `no-buyer-email`, `no-mailbox`, `email-not-sent`, or ' +
+      '`email-result-unknown` for a repeat of a request whose first send never reported back.',
+  })
+  @ApiResponse({ status: 409, description: "CAPABILITY_NOT_SUPPORTED: this channel's order email does not reach the buyer." })
+  async sendEmail(
+    @Param('internalOrderId') internalOrderId: string,
+    @Body() body: OrderEmailBodyDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<OrderEmailDto> {
+    const email = await this.mapErrors(() =>
+      this.service.sendOrderEmail(
+        internalOrderId,
+        { requestId: body.requestId, subject: body.subject.trim(), text: body.text.trim() },
+        user.id
+      )
+    );
+    return toOrderEmailDto(email, await this.userNames([email.sentByUserId]));
+  }
+
+  private async userNames(ids: string[]): Promise<ReadonlyMap<string, string>> {
+    return ids.length > 0 ? this.users.getDisplayNames(ids) : new Map();
   }
 
   private toFiles(files: UploadedFile[] | undefined): BuyerReplyFile[] {

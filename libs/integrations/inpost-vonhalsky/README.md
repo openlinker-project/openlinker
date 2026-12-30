@@ -13,7 +13,7 @@ price, reads their live status, and reads orders. It does not create offers yet.
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader`, `OrderCancelPreflight` and `OrderEmailReachesBuyer` |
 
 ## Setup
 
@@ -156,8 +156,9 @@ turns it off.
 - **Lines**: InPost sends one line for each unit, without a line id. OpenLinker counts equal units and builds
   the line id from the offer and the final price: `{offerId}:{price in grosze}`.
 - **Email**: `delivery.email` is a hash, and it is new for every order. InPost links the parcel to the order
-  by it, so OpenLinker passes it on unchanged. Mail to this address reaches the buyer. OpenLinker sees each
-  order as a new customer.
+  by it, so OpenLinker passes it on unchanged. Mail to this address reaches the buyer, and the
+  buyer's answer comes back to the sender. The adapter declares this (`OrderEmailReachesBuyer`), so the order
+  page offers an email form. OpenLinker sees each order as a new customer.
 - **Addresses**: for a locker order, `delivery.address` is the address of the locker. The buyer's document
   uses the invoice address, or the customer address when there is no invoice request.
 - **Tax id**: a foreign `taxIdPrefix` is put in front of the number. `PL` is left out, because KSeF reads a

@@ -162,6 +162,7 @@ export type {
   BuyerReturnCommentReader,
   BuyerThreadReader,
   OrderCustomerNoteWriter,
+  OrderEmailReachesBuyer,
   OrderMessageTypeSender,
 } from './domain/ports/capabilities/buyer-messaging.capability';
 export {
@@ -169,6 +170,7 @@ export {
   isBuyerReturnCommentReader,
   isBuyerThreadReader,
   isOrderCustomerNoteWriter,
+  isOrderEmailReachesBuyer,
   isOrderMessageTypeSender,
   readBuyerMessagesPanelName,
 } from './domain/ports/capabilities/buyer-messaging.capability';

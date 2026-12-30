@@ -24,6 +24,10 @@ export const BuyerMessageRefusalReasonValues = [
   'message-not-valid',
   'message-type-not-offered',
   'order-not-on-channel',
+  'no-buyer-email',
+  'no-mailbox',
+  'email-not-sent',
+  'email-result-unknown',
 ] as const;
 export type BuyerMessageRefusalReason = (typeof BuyerMessageRefusalReasonValues)[number];
 

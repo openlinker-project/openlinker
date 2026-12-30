@@ -21,7 +21,7 @@ export interface BuyerContactCapabilities {
   connectionName: string;
   platformType: string;
   readsThreads: boolean;
-  reply: 'message' | 'message-types' | 'customer-note' | 'none';
+  reply: 'message' | 'message-types' | 'customer-note' | 'email' | 'none';
   replyLimits: { conversation: BuyerReplyLimits; claim: BuyerReplyLimits } | null;
   messagesPanelName: string | null;
   readsReturnComments: boolean;
@@ -92,7 +92,28 @@ export interface BuyerReturnComment {
   createdAt: string | null;
 }
 
-export type OrderContactPart = 'customerNotes' | 'messageTypes' | 'returnComments';
+/** An email the seller sent to the buyer from this order; no text where personal data is not kept. */
+export interface OrderEmail {
+  id: string;
+  /** `sending` that stays: nobody knows whether it went out. */
+  status: 'sending' | 'sent' | 'failed';
+  subject: string | null;
+  text: string | null;
+  sentByName: string | null;
+  createdAt: string;
+}
+
+export interface OrderEmailContact {
+  availability: 'ready' | 'no-buyer-email' | 'no-mailbox';
+  /** The address the buyer's answer goes to. */
+  answersGoTo: string | null;
+  maxSubjectLength: number;
+  maxTextLength: number;
+  /** Newest first. */
+  emails: OrderEmail[];
+}
+
+export type OrderContactPart = 'customerNotes' | 'messageTypes' | 'returnComments' | 'email';
 
 export interface OrderBuyerContact {
   internalOrderId: string;
@@ -101,6 +122,8 @@ export interface OrderBuyerContact {
   customerNotes: OrderCustomerNotes | null;
   messageTypes: OrderMessageType[] | null;
   returnComments: BuyerReturnComment[] | null;
+  /** Set only where the seller reaches the buyer by email. */
+  email: OrderEmailContact | null;
   failedParts: OrderContactPart[];
 }
 

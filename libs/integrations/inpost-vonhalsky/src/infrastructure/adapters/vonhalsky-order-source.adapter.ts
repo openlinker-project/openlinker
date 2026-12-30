@@ -14,6 +14,8 @@
  * Refunds: the order does not show them, so they come from the refund list. The
  * same list answers whether the seller may cancel an order.
  *
+ * Messages: InPost has none. Mail to the address on the order reaches the buyer.
+ *
  * There is no `OrderStatusWriteback`: InPost has no call for a dispatch or for a
  * cancellation.
  *
@@ -26,6 +28,7 @@ import {
   type MappingOption,
   type OrderCancelPreflight,
   type OrderCancelPreflightAnswer,
+  type OrderEmailReachesBuyer,
   type OrderFeedBootstrap,
   type OrderFeedDateBootstrap,
   type OrderFeedInput,
@@ -123,8 +126,12 @@ export class VonHalskyOrderSourceAdapter
     OrderWindowReader,
     SourceOptionsReader,
     RefundSourceReader,
-    OrderCancelPreflight
+    OrderCancelPreflight,
+    OrderEmailReachesBuyer
 {
+  /** InPost forwards mail sent to `delivery.email` to the buyer, and the buyer's answer back (#4658). */
+  readonly orderEmailReachesBuyer = true as const;
+
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 
   constructor(

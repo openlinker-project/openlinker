@@ -102,7 +102,9 @@ export function BuyerMessagesPage(): ReactElement {
         ? copy.capsMessageTypes
         : c.reply === 'customer-note'
           ? copy.capsCustomerNote
-          : copy.capsNone;
+          : c.reply === 'email'
+            ? copy.capsEmail
+            : copy.capsNone;
 
   const items = query.data?.items ?? [];
   // The opened thread stays in the pane when it leaves the list: marked read, it

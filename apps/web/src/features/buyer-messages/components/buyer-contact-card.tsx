@@ -3,7 +3,7 @@
  *
  * One card that shows what THIS order's channel lets the operator do: a full
  * conversation with replies and files, a message type from the channel's list,
- * a note for the buyer, or only what the channel left on the order. Every branch
+ * a note for the buyer, an email to the buyer, or only what the channel left on the order. Every branch
  * reads the channel's capabilities from the API, never a platform name, so a
  * channel that gains messages later only changes its adapter.
  *
@@ -35,6 +35,7 @@ import {
 import { BuyerReplyForm } from './buyer-reply-form';
 import { CustomerNoteForm } from './customer-note-form';
 import { MessageTypeForm } from './message-type-form';
+import { OrderEmailPanel } from './order-email-panel';
 
 function OpenIn({ url, channel }: { url: string | null; channel: string }): ReactElement | null {
   const copy = useCopy();
@@ -272,11 +273,14 @@ export interface BuyerContactCardProps {
   internalOrderId: string;
   /** The order's channel, resolved by the page (e.g. "Allegro"). */
   channelLabel: string;
+  /** The order number the buyer knows; null where the channel gives none. */
+  orderNumber: string | null;
 }
 
 export function BuyerContactCard({
   internalOrderId,
   channelLabel,
+  orderNumber,
 }: BuyerContactCardProps): ReactElement | null {
   const copy = useCopy();
   const format = useFormat();
@@ -444,6 +448,23 @@ export function BuyerContactCard({
             />
           )}
         </>
+      ) : caps.reply === 'email' ? (
+        contact.email ? (
+          <OrderEmailPanel
+            internalOrderId={contact.internalOrderId}
+            connectionId={caps.connectionId}
+            email={contact.email}
+            channel={channel}
+            orderNumber={orderNumber}
+          />
+        ) : (
+          <div className="bm-contact__err">
+            <p className="bm-error">{copy.emailLoadFailed}</p>
+            <Button tone="secondary" className="button--sm" onClick={() => void query.refetch()}>
+              {copy.retry}
+            </Button>
+          </div>
+        )
       ) : (
         <p className="bm-limit">{interpolate(copy.noMessagesChannel, { channel })}</p>
       )}
