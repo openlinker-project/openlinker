@@ -2020,8 +2020,9 @@ describe('ProductsListPage', () => {
       supportedCapabilities: ['ProductMaster'],
     };
 
-    function renderWith(connections: unknown[], permissions?: Permission[]): void {
+    function renderWith(connections: unknown[], permissions?: Permission[], salesSpaces: unknown[] = []): void {
       const mockApi = createMockApiClient({
+        salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
         products: { list: vi.fn().mockResolvedValue(sampleProducts) },
         connections: { list: vi.fn().mockResolvedValue(connections) },
       });
@@ -2051,19 +2052,35 @@ describe('ProductsListPage', () => {
       expect(within(dialog).getByRole('combobox')).toHaveValue('master.product.syncAll');
     });
 
-    it('should list the shop connections and open the sync for the one picked', async () => {
+    it('should ask in the dialog for the space first and then for one of its shops', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      renderWith([shopConnection, wooConnection, allegroConnection]);
+      renderWith(
+        [
+          { ...shopConnection, salesSpaceId: 's1' },
+          { ...wooConnection, salesSpaceId: 's2' },
+          { ...wooConnection, id: 'conn_woo2', name: 'Second Woo', salesSpaceId: 's2' },
+          { ...allegroConnection, salesSpaceId: 's2' },
+        ],
+        undefined,
+        [
+          { id: 's1', name: 'Shoes' },
+          { id: 's2', name: 'Flowers' },
+        ]
+      );
 
       await user.click(await screen.findByRole('button', { name: 'Sync now' }));
-      const menu = await screen.findByRole('menu');
-      expect(within(menu).getByRole('menuitem', { name: 'My PrestaShop' })).toBeInTheDocument();
-      expect(within(menu).queryByRole('menuitem', { name: 'My Allegro' })).toBeNull();
-      await user.click(within(menu).getByRole('menuitem', { name: 'My Woo' }));
-
       const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent('My Woo');
-      expect(within(dialog).getByRole('combobox')).toHaveValue('master.product.syncAll');
+      const space = await within(dialog).findByRole('combobox', { name: 'Space' });
+      const connection = within(dialog).getByRole('combobox', { name: 'Connection' });
+      expect(connection).toHaveTextContent('My PrestaShop');
+      expect(connection).not.toHaveTextContent('My Woo');
+
+      await user.selectOptions(space, 'Flowers');
+      expect(connection).toHaveValue('conn_woo');
+      expect(connection).not.toHaveTextContent('My Allegro');
+      await user.selectOptions(connection, 'Second Woo');
+      expect(within(dialog).getByRole('combobox', { name: 'Job type' })).toHaveValue('master.product.syncAll');
+      expect(within(dialog).getByText('Second Woo', { selector: 'strong' })).toBeInTheDocument();
     });
 
     it('should not render the button when no connection supplies products or stock', async () => {

@@ -498,7 +498,6 @@
     },
     "syncNow": {
       "action": "Sync now",
-      "menuLabel": "Sync from",
       "noPermission": "You do not have permission to start a sync."
     },
     "tableCaption": "Products",

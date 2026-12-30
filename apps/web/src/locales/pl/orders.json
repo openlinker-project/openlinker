@@ -1553,7 +1553,6 @@
     "sourceFallback": "Źródło",
     "syncNow": {
       "action": "Synchronizuj teraz",
-      "menuLabel": "Pobierz zamówienia z",
       "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
     },
     "tableCaption": "Zamówienia",

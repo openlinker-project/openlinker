@@ -536,7 +536,6 @@
     },
     "syncNow": {
       "action": "Synchronizuj teraz",
-      "menuLabel": "Synchronizuj z",
       "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
     },
     "tableCaption": "Produkty",

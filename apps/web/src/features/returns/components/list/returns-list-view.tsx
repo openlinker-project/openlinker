@@ -46,6 +46,7 @@ import {
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import { useDebouncedValue } from '../../../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../../connections';
+import { useSalesSpaceNames } from '../../../sales-spaces';
 import { refundSendTargetOf } from '../../../orders';
 import {
   ColumnsPanel,
@@ -104,6 +105,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const rawTab = params.get('tab') ?? '';
   const tab: ReturnListTab = isReturnListTab(rawTab) ? rawTab : 'todo';
   const urlSearch = params.get('search') ?? '';
+  const space = params.get('salesSpaceId');
   const channel = params.get('sourceConnectionId');
   const offset = Number(params.get('offset') ?? 0) || 0;
 
@@ -122,6 +124,8 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         if (value === null || value === '') next.delete(key);
         else next.set(key, value);
         if (key !== 'offset') next.delete('offset');
+        // The channel belonged to the space that was picked before.
+        if (key === 'salesSpaceId') next.delete('sourceConnectionId');
         return next;
       },
       { replace: true }
@@ -130,12 +134,18 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   };
 
   const list = useReturnsQuery(
-    { tab, ...(search ? { search } : {}), ...(channel ? { sourceConnectionId: channel } : {}) },
+    {
+      tab,
+      ...(search ? { search } : {}),
+      ...(space ? { salesSpaceId: space } : {}),
+      ...(channel ? { sourceConnectionId: channel } : {}),
+    },
     { limit: PAGE_SIZE, offset },
     true,
     true
   );
   const connections = useConnectionsQuery();
+  const spaces = useSalesSpaceNames();
   const channels = (connections.data ?? []).filter((c) =>
     c.enabledCapabilities.includes('OrderSource')
   );
@@ -226,15 +236,25 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        for (const key of ['search', 'sourceConnectionId', 'offset']) next.delete(key);
+        for (const key of ['search', 'salesSpaceId', 'sourceConnectionId', 'offset']) next.delete(key);
         return next;
       },
       { replace: true }
     );
   };
-  const filtered = search !== '' || channel !== null;
+  const filtered = search !== '' || space !== null || channel !== null;
 
   const chips: ActiveFilterChip[] = [];
+  const pickedSpace = spaces.find((s) => s.id === space)?.name;
+  if (pickedSpace !== undefined) {
+    chips.push({
+      key: 'space',
+      label: copy.salesSpaceLabel,
+      value: pickedSpace,
+      valueText: pickedSpace,
+      onRemove: () => setParam('salesSpaceId', null),
+    });
+  }
   const pickedChannel = channels.find((c) => c.id === channel)?.name;
   if (channel !== null && pickedChannel !== undefined) {
     chips.push({
@@ -358,11 +378,21 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           }
           filters={
             <ListFilters activeCount={chips.length} onClearAll={clearFilters}>
+              {spaces.length > 0 ? (
+                <RadioFilterSection
+                  title={copy.salesSpaceLabel}
+                  anyLabel={copy.allSalesSpaces}
+                  value={space}
+                  options={spaces.map((s) => ({ value: s.id, label: s.name }))}
+                  onChange={(value) => setParam('salesSpaceId', value)}
+                  defaultOpen
+                />
+              ) : null}
               <RadioFilterSection
                 title={copy.channelLabel}
                 anyLabel={copy.allChannels}
                 value={channel}
-                options={channels.map((c) => ({ value: c.id, label: c.name }))}
+                options={(space ? channels.filter((c) => c.salesSpaceId === space) : channels).map((c) => ({ value: c.id, label: c.name }))}
                 onChange={(value) => setParam('sourceConnectionId', value)}
                 defaultOpen
               />
