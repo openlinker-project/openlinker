@@ -184,7 +184,9 @@ jobs:
 
   test:
     name: Test
-    timeout-minutes: 30
+    # A run takes 20-23 min with a warm jest cache. A new integration edits
+    # tsconfig.base.json, which empties that cache on every runner container.
+    timeout-minutes: 60
     # runs-on: ubuntu-latest
     runs-on: integration-tests-runner
     needs: changes
@@ -777,6 +779,8 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the production compose file
+        run: bash scripts/check-prod-compose.sh
       - name: Build base stage (API/worker image)
         run: docker build --target base -f Dockerfile .
       - name: Build web image
