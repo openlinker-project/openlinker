@@ -28,9 +28,14 @@ export function readVonHalskyRefund(answer: unknown): VonHalskyRefund {
   if (id === null) {
     throw new VonHalskyUnreadableAnswerException('a refund has no id');
   }
+  // It could belong to another order, and counting it could allow a wrong cancel.
+  const orderId = readJsonText(source?.orderId);
+  if (orderId === null) {
+    throw new VonHalskyUnreadableAnswerException(`the refund ${id} has no order id`);
+  }
   return {
     id,
-    orderId: readJsonText(source?.orderId),
+    orderId,
     paymentStatus: readPaymentStatus(id, source?.refundPaymentStatus),
     amount: readJsonMoney(source?.refundAmount),
     submittedAt: readJsonInstant(source?.dateSubmitted),

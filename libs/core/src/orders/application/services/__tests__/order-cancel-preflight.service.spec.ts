@@ -3,8 +3,16 @@
  *
  * @module libs/core/src/orders/application/services
  */
-import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping';
-import { AdapterNotFoundException } from '@openlinker/core/integrations';
+import {
+  ConnectionDisabledException,
+  ConnectionNotFoundException,
+} from '@openlinker/core/identifier-mapping';
+import {
+  AdapterNotFoundException,
+  CapabilityNotEnabledException,
+  CredentialNotFoundException,
+  CredentialUnreadableException,
+} from '@openlinker/core/integrations';
 
 import { ORDER_CANCEL_PREFLIGHT_CAPABILITY } from '../../../domain/ports/capabilities/order-cancel-preflight.capability';
 import {
@@ -20,6 +28,7 @@ describe('OrderCancelPreflightService', () => {
   let connections: { get: jest.Mock };
   let integrations: { resolveAdapterMetadata: jest.Mock; getCapabilityAdapter: jest.Mock };
   let identifierMapping: { getExternalIds: jest.Mock };
+  let authFailures: { isCredentialRejected: jest.Mock };
   let checkOrderCancel: jest.Mock;
   let service: OrderCancelPreflightService;
 
@@ -50,11 +59,13 @@ describe('OrderCancelPreflightService', () => {
         { connectionId: SOURCE, externalId: 'ext-1' },
       ]),
     };
+    authFailures = { isCredentialRejected: jest.fn().mockReturnValue(false) };
     declare(['OrderSource', ORDER_CANCEL_PREFLIGHT_CAPABILITY]);
     service = new OrderCancelPreflightService(
       connections as never,
       integrations as never,
-      identifierMapping as never
+      identifierMapping as never,
+      authFailures
     );
   });
 
@@ -126,9 +137,29 @@ describe('OrderCancelPreflightService', () => {
     });
 
     it('should answer unknown when the adapter cannot be built', async () => {
-      integrations.getCapabilityAdapter.mockRejectedValue(new Error('connection disabled'));
+      integrations.getCapabilityAdapter.mockRejectedValue(new Error('factory failed'));
 
       expect(await service.check(INPUT)).toEqual(UNKNOWN);
+    });
+
+    it.each([
+      ['the connection is off', new ConnectionDisabledException(SOURCE)],
+      ['Order source is off', new CapabilityNotEnabledException(SOURCE, 'test.v1', 'OrderSource')],
+      ['the credentials are gone', new CredentialNotFoundException('db:1')],
+      ['the credentials cannot be read', new CredentialUnreadableException('db:1', 'bad key')],
+    ])('should answer not-ready when %s', async (_name, error) => {
+      integrations.getCapabilityAdapter.mockRejectedValue(error);
+
+      expect(await service.check(INPUT)).toEqual({ status: 'not-ready', channelName: CHANNEL });
+    });
+
+    it('should answer not-ready when the channel refuses the keys', async () => {
+      const refused = new Error('401');
+      checkOrderCancel.mockRejectedValue(refused);
+      authFailures.isCredentialRejected.mockReturnValue(true);
+
+      expect(await service.check(INPUT)).toEqual({ status: 'not-ready', channelName: CHANNEL });
+      expect(authFailures.isCredentialRejected).toHaveBeenCalledWith(refused);
     });
 
     it('should answer unknown when the adapter does not implement what it declares', async () => {

@@ -406,10 +406,21 @@ export class OrderCancellationService implements IOrderCancellationService {
    * OpenLinker, and before any write: `voidLabels` cannot be undone.
    */
   private async assertChannelAllowsCancel(order: OrderRecord): Promise<void> {
-    const verdict = await this.preflight.check({
-      internalOrderId: order.internalOrderId,
-      sourceConnectionId: order.sourceConnectionId,
-    });
+    const verdict = await this.preflight
+      .check({
+        internalOrderId: order.internalOrderId,
+        sourceConnectionId: order.sourceConnectionId,
+      })
+      .catch((error: unknown) => {
+        this.logger.error(
+          `The cancel check of order ${order.internalOrderId} failed: ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : undefined
+        );
+        throw new OrderCancellationRefusedError(
+          'CHANNEL_CANCEL_CHECK_FAILED',
+          'OpenLinker could not check with the sales channel whether this order can be cancelled, so nothing was changed. Try again in a moment.'
+        );
+      });
     if (verdict.status === 'allowed') return;
 
     const channel = verdict.channelName;
@@ -417,6 +428,13 @@ export class OrderCancellationService implements IOrderCancellationService {
       throw new OrderCancellationRefusedError(
         'CHANNEL_CANCEL_CHECK_FAILED',
         `OpenLinker could not check with ${channel} whether this order can be cancelled, so nothing was changed. Try again in a moment.`,
+        { channel }
+      );
+    }
+    if (verdict.status === 'not-ready') {
+      throw new OrderCancellationRefusedError(
+        'CHANNEL_CONNECTION_NOT_READY',
+        `OpenLinker cannot ask ${channel} whether this order can be cancelled, because the connection is not ready. Nothing was changed. Check that the connection is on, that Order source is on and that the connection test passes, then cancel the order again.`,
         { channel }
       );
     }

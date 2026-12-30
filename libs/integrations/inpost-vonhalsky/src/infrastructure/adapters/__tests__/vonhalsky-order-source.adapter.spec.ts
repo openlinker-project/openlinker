@@ -342,6 +342,11 @@ describe('VonHalskyOrderSourceAdapter', () => {
         { allowed: false, reason: 'refund-in-progress' },
       ],
       ['no refund', [], { allowed: false, reason: 'refund-required' }],
+      [
+        'a refund of another order',
+        [refundRow({ orderId: 'VH-OTHER' })],
+        { allowed: false, reason: 'refund-required' },
+      ],
     ])('should answer a cancel from %s', async (_name, refunds, expected) => {
       const { adapter } = await setup(answer(200, lockerOrder()), refundPage(...refunds));
       expect(await adapter.checkOrderCancel({ externalOrderId: 'VH-1001' })).toEqual(expected);
@@ -351,6 +356,10 @@ describe('VonHalskyOrderSourceAdapter', () => {
       ['InPost does not answer', new Error('socket hang up')],
       ['the list is not a list', answer(200, {})],
       ['a refund cannot be read', refundPage(refundRow({ refundPaymentStatus: 'SETTLING' }))],
+      [
+        'a settled refund does not say which order it is for',
+        refundPage(refundRow({ orderId: null }), refundRow({ id: 'r-2', orderId: 'VH-OTHER' })),
+      ],
       ['the scope is missing', STAGE_ERRORS.missingScope()],
     ])('should not answer a cancel when %s', async (_name, refunds) => {
       const { adapter } = await setup(answer(200, lockerOrder()), refunds);
