@@ -64,6 +64,9 @@ check_web_address() {
     docker stop -t 1 "$id" >/dev/null
     [[ "$body" == *"\"$address\""* ]] || fail "the panel did not take $address at start: $body"
   done
+  if docker run --rm -e 'OPENLINKER_API_BASE_URL=https://a"b' "$LOCAL/web:$VERSION" nginx -t >/dev/null 2>&1; then
+    fail "the panel accepted an API address with a quote in it"
+  fi
   echo "release-images: one web image served two API addresses"
 }
 

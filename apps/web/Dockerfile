@@ -121,6 +121,8 @@ ENV OPENLINKER_API_BASE_URL= OPENLINKER_DEFAULT_UI_LOCALE=
 # from touching nginx's own `$uri`.
 ENV NGINX_ENVSUBST_FILTER=^OPENLINKER_
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
+# Refuses a value that would break that file. 15 = before the envsubst step (20).
+COPY --chmod=755 apps/web/check-openlinker-config.sh /docker-entrypoint.d/15-check-openlinker-config.sh
 # Outside conf.d/ on purpose: nginx auto-includes conf.d/*.conf at http level,
 # where a bare add_header would apply on its own; nginx.conf includes it by
 # path inside each block instead.
