@@ -97,7 +97,13 @@ describe('OfferMappingSyncService', () => {
 
     const result = await service.sync('connection-1', { limit: 50 });
 
-    expect(result).toEqual({ scanned: 0, linked: 0, skipped: 0, nextCursor: null });
+    expect(result).toEqual({
+      scanned: 0,
+      linked: 0,
+      skipped: 0,
+      linkedOfferIds: [],
+      nextCursor: null,
+    });
     expect(identifierMapping.getOrCreateExactMapping).not.toHaveBeenCalled();
   });
 
@@ -119,7 +125,13 @@ describe('OfferMappingSyncService', () => {
 
     const result = await service.sync('connection-1', { limit: 50, cursor: null });
 
-    expect(result).toEqual({ scanned: 2, linked: 2, skipped: 0, nextCursor: null });
+    expect(result).toEqual({
+      scanned: 2,
+      linked: 2,
+      skipped: 0,
+      linkedOfferIds: ['offer-1', 'offer-2'],
+      nextCursor: null,
+    });
     expect(identifierMapping.getOrCreateExactMapping).toHaveBeenCalledTimes(2);
   });
 
@@ -140,7 +152,13 @@ describe('OfferMappingSyncService', () => {
 
     const result = await service.sync('connection-1', { limit: 50, cursor: null });
 
-    expect(result).toEqual({ scanned: 1, linked: 0, skipped: 1, nextCursor: null });
+    expect(result).toEqual({
+      scanned: 1,
+      linked: 0,
+      skipped: 1,
+      linkedOfferIds: ['offer-1'],
+      nextCursor: null,
+    });
   });
 
   it('skips barcode lookup when masterCatalogConnectionId is missing', async () => {
@@ -174,7 +192,13 @@ describe('OfferMappingSyncService', () => {
 
     const result = await service.sync('connection-1', { limit: 50, cursor: null });
 
-    expect(result).toEqual({ scanned: 1, linked: 0, skipped: 1, nextCursor: null });
+    expect(result).toEqual({
+      scanned: 1,
+      linked: 0,
+      skipped: 1,
+      linkedOfferIds: [],
+      nextCursor: null,
+    });
     expect(productsService.getVariantsByBarcodes).not.toHaveBeenCalled();
   });
 
@@ -196,7 +220,13 @@ describe('OfferMappingSyncService', () => {
 
     const result = await service.sync('connection-1', { limit: 50, cursor: null });
 
-    expect(result).toEqual({ scanned: 1, linked: 1, skipped: 0, nextCursor: null });
+    expect(result).toEqual({
+      scanned: 1,
+      linked: 1,
+      skipped: 0,
+      linkedOfferIds: ['offer-1'],
+      nextCursor: null,
+    });
     expect(productsService.getVariantsByBarcodes).toHaveBeenCalledWith(
       'master-1',
       ['5901234123457'],

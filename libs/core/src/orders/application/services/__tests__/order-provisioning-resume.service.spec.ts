@@ -358,6 +358,52 @@ describe('OrderProvisioningResumeService (#2341)', () => {
     });
   });
 
+  describe('resumeOrdersOfLinkedOffers (#4726)', () => {
+    const waiting = (id: string, ...rawOfferIds: string[]): OrderRecord =>
+      ({ internalOrderId: id, rawOfferIds }) as unknown as OrderRecord;
+    const resumeFor = async (order: OrderRecord, ...externalOfferIds: string[]): Promise<string> => {
+      const find = jest.fn().mockResolvedValue([order]);
+      Object.assign(orderRecordRepository, { findHeldByReasonCode: find });
+      await service.resumeOrdersOfLinkedOffers({ connectionId: SOURCE_CONNECTION, externalOfferIds });
+      expect(find).toHaveBeenCalledWith(
+        {
+          offerRefs: externalOfferIds.map((externalId) => ({
+            connectionId: SOURCE_CONNECTION,
+            externalId,
+          })),
+        },
+        { afterId: null, limit: 100 }
+      );
+      return jobEnqueue.enqueueJob.mock.lastCall?.[0].idempotencyKey ?? '';
+    };
+
+    it('should use the same job key on every scan, so one link starts an order once', async () => {
+      const order = waiting(ORDER_ID, 'off-1', 'off-2');
+      const first = await resumeFor(order, 'off-1');
+      expect(first).toContain(':offer-linked:');
+      expect(await resumeFor(order, 'off-1', 'off-of-another-order')).toBe(first);
+    });
+
+    it('should use a new job key when another offer of the order is linked', async () => {
+      const order = waiting(ORDER_ID, 'off-1', 'off-2');
+      expect(await resumeFor(order, 'off-1', 'off-2')).not.toBe(await resumeFor(order, 'off-1'));
+    });
+
+    it('should keep the job key short for an order with many offers', async () => {
+      const offers = Array.from({ length: 200 }, (_, index) => `offer-with-a-long-id-${index}`);
+      expect((await resumeFor(waiting(ORDER_ID, ...offers), ...offers)).length).toBeLessThan(200);
+    });
+
+    it('should report a failed search and never throw', async () => {
+      Object.assign(orderRecordRepository, {
+        findHeldByReasonCode: jest.fn().mockRejectedValue(new Error('db down')),
+      });
+      await expect(
+        service.resumeOrdersOfLinkedOffers({ connectionId: SOURCE_CONNECTION, externalOfferIds: ['off-1'] })
+      ).resolves.toMatchObject({ scanFailed: true });
+    });
+  });
+
   describe('resumeOrdersAwaitingOffer (#4461)', () => {
     const waiting = (id: string): OrderRecord =>
       ({

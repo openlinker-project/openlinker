@@ -250,6 +250,101 @@ describe('Allegro Order Sync End-to-End Integration', () => {
       expect(cursor).not.toBeNull();
     });
 
+    it('should finish a waiting order after the offer scan links its offer (#4726)', async () => {
+      const [connection, other] = await Promise.all(
+        ['Allegro A', 'Allegro B'].map((name) =>
+          createTestConnection(dataSource, {
+            platformType: 'allegro',
+            name,
+            status: 'active',
+            credentialsRef: 'test-credentials-ref',
+            adapterKey: 'allegro.publicapi.v1',
+          })
+        )
+      );
+      const product = new ProductOrmEntity();
+      product.id = 'ol_product_linked_later';
+      product.name = 'Test Product';
+      await dataSource.getRepository(ProductOrmEntity).save(product);
+      const variant = new ProductVariantOrmEntity();
+      variant.id = 'ol_variant_linked_later';
+      variant.productId = product.id;
+      variant.sku = 'SKU-LINKED-LATER';
+      await dataSource.getRepository(ProductVariantOrmEntity).save(variant);
+      await identifierMapping.createMapping(
+        CORE_ENTITY_TYPE.ProductVariant,
+        'ps-variant-linked-later',
+        destConnectionId,
+        variant.id
+      );
+      Object.assign(mockMarketplaceAdapter, {
+        listOffers: jest.fn().mockResolvedValue({
+          items: [{ offerId: 'offer-1', externalRef: 'SKU-LINKED-LATER' }],
+          nextCursor: null,
+        }),
+      });
+      // Stubbed for the reason given in the test above.
+      const enqueueSpy = jest
+        .spyOn(jobEnqueue, 'enqueueJob')
+        .mockResolvedValue({ jobId: randomUUID(), isExisting: false });
+
+      const {
+        MarketplaceOrderSyncHandler,
+      } = require('../../src/sync/handlers/marketplace-order-sync.handler');
+      const {
+        MarketplaceOffersSyncHandler,
+      } = require('../../src/sync/handlers/marketplace-offers-sync.handler');
+      const run = async (
+        handlerClass: unknown,
+        request: Pick<SyncJobRequest, 'jobType' | 'connectionId' | 'payload'>
+      ): Promise<void> => {
+        const job = await jobRepository.createIfNotExistsByIdempotencyKey({
+          ...request,
+          idempotencyKey: `test-4726-${randomUUID()}`,
+          maxAttempts: 10,
+        });
+        await harness.get<{ execute(j: unknown): Promise<unknown> }>(handlerClass as never).execute(job);
+        await jobRepository.markSucceeded(job.id, 'ok');
+      };
+      const statusOf = async (connectionId: string): Promise<string | undefined> =>
+        (
+          await dataSource
+            .getRepository(OrderRecordOrmEntity)
+            .findOneBy({ sourceConnectionId: connectionId })
+        )?.recordStatus;
+
+      for (const { id } of [connection, other]) {
+        await run(MarketplaceOrderSyncHandler, {
+          jobType: 'marketplace.order.sync',
+          connectionId: id,
+          payload: { schemaVersion: 1, externalOrderId: 'checkout-form-001', sourceEventId: 'event-001' },
+        });
+        expect(await statusOf(id)).toBe('awaiting_mapping');
+      }
+
+      const scan = {
+        jobType: 'marketplace.offers.sync' as const,
+        connectionId: connection.id,
+        payload: { schemaVersion: 1, limit: 50, cursor: null },
+      };
+      enqueueSpy.mockClear();
+      await run(MarketplaceOffersSyncHandler, scan);
+      await run(MarketplaceOffersSyncHandler, scan);
+
+      const resumed = enqueueSpy.mock.calls
+        .map(([request]) => request)
+        .filter(({ jobType }) => jobType === 'marketplace.order.sync');
+      // Two scans ask for the same job, so the queue keeps one.
+      expect(resumed).toHaveLength(2);
+      expect(new Set(resumed.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(1);
+      expect(resumed[0].connectionId).toBe(connection.id);
+
+      await run(MarketplaceOrderSyncHandler, resumed[0]);
+      expect(await statusOf(connection.id)).toBe('ready');
+      expect(await statusOf(other.id)).toBe('awaiting_mapping');
+      expect(mockOrderProcessor.createOrder).toHaveBeenCalledTimes(1);
+    });
+
     // #2284 — AC 4: a cancellation landing between ingestion and the sync job
     // must withhold destination provisioning entirely.
     it('should not create a destination order when the source cancelled it first', async () => {
