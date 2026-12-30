@@ -40,7 +40,9 @@ export function deriveListNext(item: ReturnListItem): ListNext {
   if (item.declinedAt !== null) return { kind: 'declined', tone: 'muted' };
   if (item.authorizedAt === null && item.rawStatus === 'REQUESTED') return { kind: 'accept-request', tone: 'normal' };
   if (item.kind === 'complaint' && item.complaint && item.complaint.decision === null) {
-    return item.complaint.itemReturn === null && received === 0
+    return item.complaint.asksItemReturn !== false &&
+      item.complaint.itemReturn === null &&
+      received === 0
       ? { kind: 'item-return', tone: 'normal' }
       : { kind: 'decide', tone: 'normal' };
   }

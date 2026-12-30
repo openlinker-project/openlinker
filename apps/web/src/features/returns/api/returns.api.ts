@@ -34,6 +34,7 @@ import {
 } from './return-write.schema';
 import { RETURNS_MAX_LIMIT } from './returns.types';
 import type {
+  ComplaintRejectChoice,
   CommissionClaimResult,
   ComplaintItemReturn,
   DecideComplaintInput,
@@ -268,6 +269,8 @@ export interface ReturnsApi {
   ) => Promise<void>;
   decideComplaint: (returnId: string, input: DecideComplaintInput) => Promise<void>;
   complaintRejectReasons: (returnId: string) => Promise<string[]>;
+  /** #4695: the reasons that the operator must pick from; empty when there is no choice. */
+  complaintRejectChoices: (returnId: string) => Promise<ComplaintRejectChoice[]>;
   /** #4624 E5: settle as an exchange - the replacement order in the named shop. */
   createExchange: (
     returnId: string,
@@ -619,6 +622,13 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
       return Array.isArray(raw.reasons)
         ? raw.reasons.filter((r): r is string => typeof r === 'string')
         : [];
+    },
+
+    async complaintRejectChoices(returnId): Promise<ComplaintRejectChoice[]> {
+      const raw = await request<{ choices?: ComplaintRejectChoice[] }>(
+        `/returns/${encodeURIComponent(returnId)}/complaint/reject-reasons`
+      );
+      return raw.choices ?? [];
     },
 
     async authorize(returnId): Promise<AuthorizeReturnResult> {

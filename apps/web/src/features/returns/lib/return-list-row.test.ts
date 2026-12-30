@@ -53,6 +53,7 @@ describe('deriveListNext', () => {
     ['a refused restock outranks the rest', item({ restockBlocked: true }, { quantityReceived: 1 }), 'restock-blocked'],
     ['a request waits for acceptance', item({ authorizedAt: null, rawStatus: 'REQUESTED' }), 'accept-request'],
     ['a fresh complaint asks whether the item comes back', item({ kind: 'complaint', complaint: complaint(null) }), 'item-return'],
+    ['a complaint of a channel without that question asks for the decision', item({ kind: 'complaint', complaint: { ...complaint(null), asksItemReturn: false } }), 'decide'],
     ['an answered complaint asks for the decision', item({ kind: 'complaint', complaint: complaint(null, 'not_required') }), 'decide'],
     ['units not yet put away finish the receiving', item({}, { quantityReceived: 2 }), 'finish-receiving'],
     [

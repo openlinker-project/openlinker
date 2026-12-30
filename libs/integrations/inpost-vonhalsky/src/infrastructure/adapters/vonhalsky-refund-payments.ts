@@ -21,9 +21,11 @@ import {
   type SourceRefundPaymentState,
 } from '@openlinker/core/orders';
 
+import { parseVonHalskyClaimId } from '../../domain/policies/vonhalsky-claim-id.policy';
 import { describeVonHalskyWriteRefusal } from '../../domain/policies/vonhalsky-write-refusal.policy';
 import type { VonHalskyRefundPaymentStatus } from '../../domain/types/vonhalsky-order.types';
 import { vonHalskyOrganizationPath, type IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
+import type { VonHalskyClaimReader } from './vonhalsky-claim-reader';
 import type { VonHalskyRefundReader } from './vonhalsky-refund-reader';
 import type { VonHalskyReturnReader } from './vonhalsky-return-reader';
 
@@ -38,13 +40,11 @@ const PAYMENT_STATES: Readonly<Record<VonHalskyRefundPaymentStatus, SourceRefund
 export async function readVonHalskyRefundPayment(
   query: SourceRefundPaymentQuery,
   returns: VonHalskyReturnReader,
+  claims: VonHalskyClaimReader,
   refunds: VonHalskyRefundReader,
 ): Promise<SourceRefundPayment | null> {
   const fromReturn = query.externalReturnId !== null;
-  const refundId =
-    query.externalReturnId === null
-      ? query.providerRefundId
-      : (await returns.readReturn(query.externalReturnId)).refundId;
+  const refundId = await findRefundId(query, returns, claims);
   if (refundId === null) {
     return null;
   }
@@ -56,6 +56,20 @@ export async function readVonHalskyRefundPayment(
     declineReason: refund.declineReason,
     retryable: fromReturn,
   };
+}
+
+async function findRefundId(
+  { externalReturnId, providerRefundId }: SourceRefundPaymentQuery,
+  returns: VonHalskyReturnReader,
+  claims: VonHalskyClaimReader,
+): Promise<string | null> {
+  if (externalReturnId === null) {
+    return providerRefundId;
+  }
+  const claim = parseVonHalskyClaimId(externalReturnId);
+  return claim === null
+    ? (await returns.readReturn(externalReturnId)).refundId
+    : (await claims.readClaim(claim)).refundId;
 }
 
 export async function retryVonHalskyRefundPayment(

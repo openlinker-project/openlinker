@@ -84,6 +84,8 @@ interface Props {
   correction: ReturnDetailCorrectionFacts | null;
   /** The channel will send the money itself (connection opted in). */
   refundsThroughChannel: boolean;
+  /** The channel pays the buyer as soon as it gets a complaint decision with money. */
+  decisionPaysBuyer?: boolean;
   canWrite: boolean;
   onOpenDetails: () => void;
   /** Opens the refusal; the argument names the return under the dialog title. */
@@ -166,6 +168,7 @@ export function ReturnDetailView(props: Props): ReactElement {
               channel={channel}
               currency={order?.currency ?? detail.orderCurrency ?? null}
               canWrite={props.canWrite}
+              decisionPaysBuyer={props.decisionPaysBuyer}
             />
           ) : (
             <>
@@ -1190,7 +1193,8 @@ function buildComplaintSteps(
     },
   ];
   const decided = !!c?.decision;
-  if (detail.origin === 'source_ingested') {
+  const asksItem = detail.origin === 'source_ingested' && c?.asksItemReturn !== false;
+  if (asksItem) {
     steps.push(
       c?.itemReturn
         ? {
@@ -1223,7 +1227,7 @@ function buildComplaintSteps(
       : {
           label: ccopy.steps.decision,
           meta: due || copy.steps.now,
-          state: detail.origin === 'source_ingested' && !c?.itemReturn ? 'next' : 'now',
+          state: asksItem && !c?.itemReturn ? 'next' : 'now',
         }
   );
   return steps;

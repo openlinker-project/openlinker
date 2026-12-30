@@ -15,6 +15,7 @@ import {
   RETURNS_SERVICE_TOKEN,
   type IReturnComplaintService,
   type IReturnsService,
+  type ReturnRecord,
 } from '@openlinker/core/returns';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -26,7 +27,7 @@ import {
   ComplaintRejectReasonsDto,
   DecideComplaintDto,
 } from '../dto/return-write.dto';
-import { toComplaintDto } from './returns.controller';
+import { complaintConnections, toComplaintDto } from './returns.controller';
 
 @ApiTags('returns')
 @Controller('returns')
@@ -53,7 +54,7 @@ export class ReturnComplaintsController {
     @Param('returnId') returnId: string,
     @Body() dto: AnswerComplaintItemReturnDto
   ): Promise<ReturnComplaintDto | null> {
-    return toComplaintDto(
+    return this.toDto(
       await this.complaints.answerItemReturn({
         returnId,
         itemReturn: dto.itemReturn,
@@ -87,7 +88,7 @@ export class ReturnComplaintsController {
     const currency = dto.partialRefundAmount
       ? await this.partialRefundCurrency(returnId, dto.partialRefundCurrency)
       : null;
-    return toComplaintDto(
+    return this.toDto(
       await this.complaints.decide({
         returnId,
         decision: dto.decision,
@@ -146,6 +147,17 @@ export class ReturnComplaintsController {
   @ApiOperation({ summary: "The channel's own reasons for rejecting this complaint" })
   @ApiResponse({ status: 200, type: ComplaintRejectReasonsDto })
   async rejectReasons(@Param('returnId') returnId: string): Promise<ComplaintRejectReasonsDto> {
-    return { reasons: [...(await this.complaints.rejectReasons(returnId))] };
+    const [reasons, choices] = await Promise.all([
+      this.complaints.rejectReasons(returnId),
+      this.complaints.rejectReasonChoices(returnId),
+    ]);
+    return { reasons: [...reasons], choices: [...choices] };
+  }
+
+  private async toDto(record: ReturnRecord): Promise<ReturnComplaintDto | null> {
+    return toComplaintDto(
+      record,
+      await this.returns.findConnectionsWithoutItemReturn(complaintConnections([record]))
+    );
   }
 }

@@ -32,6 +32,7 @@ import type { ExecuteRefundCommand, RefundExecutionResult } from '@openlinker/co
 import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyRefundInDoubtException } from '../../domain/exceptions/vonhalsky-refund-in-doubt.exception';
+import { parseVonHalskyClaimId } from '../../domain/policies/vonhalsky-claim-id.policy';
 import { readJsonObject, readJsonText, toVonHalskyMinorUnits } from '../../domain/policies/vonhalsky-json.policy';
 import { describeVonHalskyWriteRefusal } from '../../domain/policies/vonhalsky-write-refusal.policy';
 import type { VonHalskyMoney, VonHalskyRefundDetail } from '../../domain/types/vonhalsky-order.types';
@@ -69,6 +70,9 @@ export class VonHalskyRefundExecutor {
     const amount = readVonHalskyRefundAmount(command);
     if (amount === null) {
       return denied(`${command.amount} ${command.currency} is not an amount that InPost can refund`);
+    }
+    if (command.externalReturnId !== null && parseVonHalskyClaimId(command.externalReturnId) !== null) {
+      return denied('InPost pays a claim with the decision about the claim. Nothing was sent');
     }
     if (command.externalReturnId !== null) {
       return this.refundReturn(command.externalReturnId, amount);

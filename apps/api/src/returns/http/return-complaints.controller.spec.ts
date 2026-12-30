@@ -5,6 +5,7 @@ function setup(orderCurrency: string | null, internalOrderId: string | null = 'o
   const complaints = { decide: jest.fn().mockResolvedValue({ complaint: null }) };
   const returns = {
     getReturn: jest.fn().mockResolvedValue({ id: 'ol_return_1', internalOrderId }),
+    findConnectionsWithoutItemReturn: jest.fn().mockResolvedValue(new Set()),
   };
   const orderRecords = {
     getOrderRecord: jest

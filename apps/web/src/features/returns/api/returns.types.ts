@@ -909,11 +909,19 @@ export interface ReturnComplaint {
   deadlineAt: string | null;
   deadlineEffect: 'deemed-accepted' | 'channel-decides' | string | null;
   customerWants: ComplaintRemedy | string | null;
+  /** `false` when the channel has no question about the item (#4695). Absent on an older server. */
+  asksItemReturn?: boolean;
   itemReturn: ComplaintItemReturn | string | null;
   itemReturnAt: string | null;
   decision: ComplaintDecision | string | null;
   decisionAt: string | null;
   decisionMessage: string | null;
+}
+
+/** One reject reason of the channel, in its own words (#4695). */
+export interface ComplaintRejectChoice {
+  code: string;
+  label: string;
 }
 
 export type ComplaintRemedy = 'repair' | 'exchange' | 'refund' | 'partial_refund';

@@ -8,6 +8,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
   isComplaintResponder,
+  type ComplaintRejectReason,
   type ComplaintResponder,
   type OrderSourcePort,
 } from '@openlinker/core/orders';
@@ -101,6 +102,18 @@ export class ReturnComplaintService implements IReturnComplaintService {
   async rejectReasons(returnId: string): Promise<readonly string[]> {
     const record = await this.loadComplaint(returnId);
     return (await this.channelResponder(record))?.complaintRejectReasons ?? [];
+  }
+
+  async rejectReasonChoices(returnId: string): Promise<readonly ComplaintRejectReason[]> {
+    const responder = await this.channelResponder(await this.loadComplaint(returnId));
+    try {
+      return (await responder?.listComplaintRejectReasons?.()) ?? [];
+    } catch (error) {
+      this.logger.warn(
+        `Complaint ${returnId}: the reject reasons cannot be read - ${error instanceof Error ? error.message : String(error)}`
+      );
+      return [];
+    }
   }
 
   private async loadComplaint(returnId: string): Promise<ReturnRecord> {

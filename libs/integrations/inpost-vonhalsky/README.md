@@ -7,14 +7,14 @@ Mobile app. This is not the InPost shipping adapter: that one is
 ## Status
 
 The package logs in, tests the connection, links the seller's offers to products, writes their stock and
-price, reads their live status, and reads orders and returns. It can send refunds when you turn that on. It does
-not create offers yet.
+price, reads their live status, and reads orders, returns and claims. It can send refunds when you turn that on.
+It does not create offers yet.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader`, `RefundFeedReader`, `RefundPaymentReader`, `ReturnSourceReader`, `ReturnDecliner`, `BuyerReturnCommentReader` and `OrderCancelPreflight`; with `refundsThroughInpost` also `RefundExecutor` and `RefundPaymentRetrier` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader`, `RefundFeedReader`, `RefundPaymentReader`, `ReturnSourceReader`, `ReturnDecliner`, `ComplaintResponder`, `BuyerReturnCommentReader` and `OrderCancelPreflight`; with `refundsThroughInpost` also `RefundExecutor` and `RefundPaymentRetrier` |
 
 ## Setup
 
@@ -259,10 +259,40 @@ nothing changed, a poll costs one request.
 OpenLinker records a refund under InPost's refund id. A refund that OpenLinker sent is therefore not recorded
 again when it is read back.
 
+## Claims
+
+A buyer who reports a defect opens a claim. OpenLinker shows it on the *Returns* page as a complaint, with the date
+until which InPost waits for your answer. The returns poll reads the claims that wait for a decision (`NEW`) too.
+When only the claims cannot be read, the returns still come in.
+
+InPost allows one decision about a claim, and you cannot change it later.
+
+| The buyer asks for | You accept with | What InPost does |
+|---|---|---|
+| A refund | A refund: the full value of the claim. Or a price reduction: the amount that you enter. | **It pays the buyer at once.** |
+| A partial refund | A price reduction: the amount that you enter | **It pays the buyer at once.** |
+| A repair | A repair | It records your answer. No money moves. |
+| A replacement | A replacement | It records your answer. No money moves. |
+
+- **Another remedy**: InPost accepts only what the buyer asked for. OpenLinker refuses the rest and sends nothing.
+- **Money**: an acceptance with money needs `refundsThroughInpost`. Without it OpenLinker sends nothing, and you
+  accept the claim in the InPost panel. OpenLinker also checks that the order has enough money left.
+- **Reject**: choose one of InPost's reasons. InPost gets your message as the description.
+- **Message on acceptance**: InPost has no field for it. OpenLinker keeps it, and the buyer does not see it.
+- **Must the item come back?** InPost has no such question, so OpenLinker does not ask it. Agree on it with the
+  buyer.
+- **The answer gets lost**: OpenLinker shows that the result is unknown and does not send the decision again.
+  Check the claim in the InPost panel.
+- **A decision in the InPost panel**: a later decision in OpenLinker is refused with a message that names the state
+  of the claim.
+- **Refund record**: InPost creates the refund, so OpenLinker records it when it reads the refunds. That needs
+  `OL_REFUND_OBSERVATION_ENABLED=true`.
+- **Declined payment**: the retry from [Refunds from OpenLinker](#refunds-from-openlinker) works for a claim too.
+
 ### Not checked on InPost Stage
 
 The calls follow InPost's specification 1.7.12. Only the full refund of an order was made on Stage. The return
-list, the accept, the reject, the payment retry and a partial refund were not.
+list, the accept, the reject, the payment retry, a partial refund and every call for a claim were not.
 
 ## Tokens
 

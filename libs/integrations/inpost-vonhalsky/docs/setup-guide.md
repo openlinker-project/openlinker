@@ -157,6 +157,12 @@ You decide who pays the buyer:
 
 Also turn on *Order source*, or no return comes in.
 
+### Claims
+
+A claim about a defect is on the *Returns* page too, with the date until which you must answer. You can answer it
+once. If you accept a claim for money, InPost pays the buyer at once, and that needs *Send refunds to InPost*. To
+reject a claim, choose one of the reasons of InPost.
+
 ## How stock works
 
 - OpenLinker writes the full quantity, not a difference. InPost lowers the stock by itself at a sale, so

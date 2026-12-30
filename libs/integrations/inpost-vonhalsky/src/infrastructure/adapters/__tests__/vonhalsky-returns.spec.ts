@@ -90,7 +90,10 @@ describe('InPost Von Halsky returns', () => {
         ],
         nextCursor: null,
       });
-      expect(calls).toEqual(['GET /v2/returns?status=NEW&limit=30&offset=0']);
+      expect(calls).toEqual([
+        'GET /v2/returns?status=NEW&limit=30&offset=0',
+        'GET /v2/claims?states=NEW&limit=30&offset=0',
+      ]);
     });
 
     it('should read every page and report a return once', async () => {

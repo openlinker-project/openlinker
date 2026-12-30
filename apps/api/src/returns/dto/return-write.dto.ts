@@ -344,7 +344,21 @@ export class DecideComplaintDto {
   rejectReason?: string;
 }
 
+export class ComplaintRejectReasonDto {
+  @ApiProperty({ description: "The channel's own code. Send it as `rejectReason`." })
+  code!: string;
+
+  @ApiProperty({ description: "The channel's own label." })
+  label!: string;
+}
+
 export class ComplaintRejectReasonsDto {
   @ApiProperty({ type: [String], description: "The channel's own reject reasons, opaque; empty when it takes none." })
   reasons!: string[];
+
+  @ApiProperty({
+    type: [ComplaintRejectReasonDto],
+    description: 'The reasons that the operator must pick from. Empty when the channel needs no choice.',
+  })
+  choices!: ComplaintRejectReasonDto[];
 }

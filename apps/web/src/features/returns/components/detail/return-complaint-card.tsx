@@ -1,7 +1,8 @@
 /**
  * The complaint card (#4624 E4, mockup rma-v2 "Reklamacja" and "Reklamacja
  * Allegro"): a channel complaint first asks whether the item must come back,
- * then the decision; an operator complaint goes straight to the decision.
+ * then the decision; an operator complaint goes straight to the decision, and
+ * so does one from a channel without that question (#4695).
  *
  * The deadline, what the buyer asks for and the buyer's words come from the
  * record. The answer goes to the channel first; when the channel refuses, its
@@ -10,7 +11,7 @@
  * @module apps/web/src/features/returns/components/detail
  */
 import { useState, type ReactElement } from 'react';
-import { Button, Input, Textarea } from '@openlinker/ui';
+import { Alert, Button, Input, Select, Textarea } from '@openlinker/ui';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
@@ -21,6 +22,7 @@ import type { ReturnReceiveView } from '../../api/return-receive.api';
 import type { ComplaintDecision, ComplaintItemReturn, ReturnDetail } from '../../api/returns.types';
 import {
   useAnswerComplaintItemReturnMutation,
+  useComplaintRejectChoicesQuery,
   useDecideComplaintMutation,
 } from '../../hooks/use-complaint-mutations';
 import { Choice } from '../receive/receive-shared';
@@ -46,6 +48,8 @@ interface Props {
   channel: string;
   currency: string | null;
   canWrite: boolean;
+  /** The channel pays the buyer as soon as it gets a decision with money. */
+  decisionPaysBuyer?: boolean;
   now?: Date;
 }
 
@@ -55,6 +59,7 @@ export function ReturnComplaintCard({
   channel,
   currency,
   canWrite,
+  decisionPaysBuyer = false,
   now = new Date(),
 }: Props): ReactElement {
   const copy = useMessages('returns').complaint;
@@ -62,13 +67,19 @@ export function ReturnComplaintCard({
   const { showToast } = useToast();
   const complaint = detail.complaint ?? null;
   const fromChannel = detail.origin === 'source_ingested';
-  const askItemReturn = fromChannel && complaint?.itemReturn == null && complaint?.decision == null;
+  const askItemReturn =
+    fromChannel &&
+    complaint?.asksItemReturn !== false &&
+    complaint?.itemReturn == null &&
+    complaint?.decision == null;
   const answer = useAnswerComplaintItemReturnMutation(detail.id);
   const decide = useDecideComplaintMutation(detail.id);
   const [itemReturn, setItemReturn] = useState<ComplaintItemReturn | null>(null);
   const [decision, setDecision] = useState<ComplaintDecision | null>(null);
   const [message, setMessage] = useState('');
   const [amount, setAmount] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const choices = useComplaintRejectChoicesQuery(detail.id, fromChannel && decision === 'reject');
 
   const line = view?.lines[0] ?? null;
   const fail = (error: Error): void => {
@@ -119,6 +130,7 @@ export function ReturnComplaintCard({
               partialRefundCurrency: currency ?? 'PLN',
             }
           : {}),
+        ...(decision === 'reject' && rejectReason !== '' ? { rejectReason } : {}),
       },
       {
         onSuccess: () => showToast({ tone: 'success', description: copy.decisionSent }),
@@ -127,6 +139,11 @@ export function ReturnComplaintCard({
     );
   };
   const partialReady = decision !== 'partial_refund' || /^\d+([.,]\d{1,2})?$/.test(amount.trim());
+
+  const reasons = decision === 'reject' ? (choices.data ?? []) : [];
+  const reasonReady =
+    decision !== 'reject' || !fromChannel || (!choices.isLoading && (reasons.length === 0 || rejectReason !== ''));
+  const paysNow = decisionPaysBuyer && (decision === 'refund' || decision === 'partial_refund');
 
   return (
     <section className="rv-card rv-now" aria-labelledby="rv-cmp-t">
@@ -237,6 +254,26 @@ export function ReturnComplaintCard({
             onChange={setDecision}
           />
           {decision ? <p className="rv-hint">{copy.decisions[decision].hint}</p> : null}
+          {paysNow ? (
+            <Alert tone="warning">{interpolate(copy.paysNow, { channel })}</Alert>
+          ) : null}
+          {reasons.length > 0 ? (
+            <label className="rv-field">
+              <span>{interpolate(copy.rejectReason, { channel })}</span>
+              <Select
+                value={rejectReason}
+                disabled={!canWrite}
+                onChange={(e) => setRejectReason(e.target.value)}
+              >
+                <option value="">{copy.rejectReasonEmpty}</option>
+                {reasons.map(({ code, label }) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           {decision === 'partial_refund' ? (
             <label className="rv-field">
               <span>{interpolate(copy.partialAmount, { currency: currency ?? 'PLN' })}</span>
@@ -263,7 +300,12 @@ export function ReturnComplaintCard({
             <Button
               tone="primary"
               disabled={
-                !canWrite || !decision || !message.trim() || !partialReady || decide.isPending
+                !canWrite ||
+                !decision ||
+                !message.trim() ||
+                !partialReady ||
+                !reasonReady ||
+                decide.isPending
               }
               onClick={sendDecision}
             >

@@ -221,6 +221,12 @@ export class ReturnComplaintDto {
   @ApiProperty({ nullable: true, enum: ComplaintRemedyValues, description: 'The remedy the buyer asks for.' })
   customerWants!: string | null;
 
+  @ApiProperty({
+    description:
+      'Whether the channel first asks if the item must come back. False for an operator complaint and for a channel without that question.',
+  })
+  asksItemReturn!: boolean;
+
   @ApiProperty({ nullable: true, enum: ComplaintItemReturnValues, description: "Whether the item must come back, as the operator answered." })
   itemReturn!: string | null;
 

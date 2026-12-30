@@ -452,6 +452,13 @@ export interface IReturnsService {
   isRefundPaymentReadable(record: ReturnRecord): Promise<boolean>;
 
   /**
+   * #4695: which of these connections have a channel that never asks whether a
+   * complaint item must come back (`asksComplaintItemReturn: false`). Read from the
+   * manifests; an unreadable connection is left out, so the question stays.
+   */
+  findConnectionsWithoutItemReturn(connectionIds: readonly string[]): Promise<ReadonlySet<string>>;
+
+  /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the
    * #2332 bucket** (#2372), beside the background re-attribution reconcile.
    *

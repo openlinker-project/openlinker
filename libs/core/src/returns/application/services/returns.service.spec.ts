@@ -485,6 +485,26 @@ describe('ReturnsService', () => {
     });
   });
 
+  describe('findConnectionsWithoutItemReturn (#4695)', () => {
+    it('should name only the channels that do not ask, and read each manifest once', async () => {
+      integrations.getAdapter.mockImplementation((id: string) =>
+        id === 'conn-broken'
+          ? Promise.reject(new Error('unknown connection'))
+          : Promise.resolve({
+              metadata: id === 'conn-inpost' ? { asksComplaintItemReturn: false } : {},
+            })
+      );
+      const silent = await service.findConnectionsWithoutItemReturn([
+        'conn-inpost',
+        'conn-allegro',
+        'conn-broken',
+        'conn-inpost',
+      ]);
+      expect([...silent]).toEqual(['conn-inpost']);
+      expect(integrations.getAdapter).toHaveBeenCalledTimes(3);
+    });
+  });
+
   describe('getDeclineAvailability (#2334)', () => {
     const record = (overrides: Record<string, unknown> = {}): never =>
       ({

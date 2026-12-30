@@ -149,6 +149,7 @@ export {
 export type {
   ComplaintDecisionCommand,
   ComplaintItemReturnCommand,
+  ComplaintRejectReason,
   ComplaintResponder,
 } from './domain/ports/capabilities/complaint-responder.capability';
 export { isComplaintResponder } from './domain/ports/capabilities/complaint-responder.capability';
