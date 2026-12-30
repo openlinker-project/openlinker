@@ -434,7 +434,10 @@ export class BenchDocumentsService implements IBenchDocumentsService {
     }
   }
 
-  async listUnlabelled(viewerId: string): Promise<BenchUnlabelledParcelListView> {
+  async listUnlabelled(
+    viewerId: string,
+    salesSpaceId?: string
+  ): Promise<BenchUnlabelledParcelListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { parcels: [], total: 0, truncated: false };
 
@@ -469,7 +472,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       assignedConnectionId: executors.map((executor) => executor.id),
       status: BENCH_WORK_STATUSES,
       requestStatus: BENCH_WORK_REQUEST_STATUSES,
-      ...(await this.access.filterFor(viewerId)),
+      ...(await this.access.filterFor(viewerId, salesSpaceId)),
       parcelClosed: true,
       orderBy: 'createdAt_ASC',
       limit: BENCH_UNLABELLED_HARD_CAP,

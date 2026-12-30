@@ -106,3 +106,5 @@ export type { BenchLabelReplaceResult } from './api/bench-parcel.types';
 
 /** The bench's hand-drawn icon set, so the courier screen speaks the same visual language (#831). */
 export { BenchIcon } from './components/bench-icons';
+
+export { BenchSalesSpaceContext, useBenchSalesSpaceState } from './hooks/bench-sales-space-context';

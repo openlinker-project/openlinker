@@ -26,11 +26,11 @@ export const benchQueryKeys = {
     ['bench', 'label-preview', workId, shipmentId] as const,
   // #3647. Its own key: the link is fetched only while the card offers it.
   receiptLink: (workId: string) => ['bench', 'receipt-link', workId] as const,
-  unlabelled: () => ['bench', 'unlabelled'] as const,
+  unlabelled: (salesSpaceId: string | null = null) => ['bench', 'unlabelled', salesSpaceId] as const,
   // #3401 mockup-parity epic.
   activity: (workId: string) => ['bench', 'activity', workId] as const,
-  packedToday: () => ['bench', 'packed-today'] as const,
-  metrics: () => ['bench', 'metrics'] as const,
+  packedToday: (salesSpaceId: string | null = null) => ['bench', 'packed-today', salesSpaceId] as const,
+  metrics: (salesSpaceId: string | null = null) => ['bench', 'metrics', salesSpaceId] as const,
   /** #3406 — who else has this box open. Polled, never invalidated by hand. */
   presence: (workId: string) => ['bench', 'presence', workId] as const,
 };

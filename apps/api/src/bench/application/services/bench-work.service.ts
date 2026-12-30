@@ -288,14 +288,15 @@ export class BenchWorkService implements IBenchWorkService {
   async listPackedToday(
     dayStart: Date,
     dayEnd: Date,
-    viewerId?: string
+    viewerId?: string,
+    salesSpaceId?: string
   ): Promise<BenchPackedTodayListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { works: [], total: 0 };
 
     const page = await this.worklist.list({
       assignedConnectionId: executors.map((c) => c.id),
-      ...(await this.access.filterFor(viewerId)),
+      ...(await this.access.filterFor(viewerId, salesSpaceId)),
       parcelClosedAfter: dayStart,
       parcelClosedBefore: dayEnd,
       limit: FULFILLMENT_WORKLIST_MAX_LIMIT,
@@ -340,13 +341,17 @@ export class BenchWorkService implements IBenchWorkService {
     return { works: rows, total: page.total };
   }
 
-  async getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView> {
+  async getMetrics(
+    now: Date,
+    viewerId?: string,
+    salesSpaceId?: string
+  ): Promise<BenchMetricsView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) {
       return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0, packedTodayByViewer: 0 };
     }
     const connectionIds = executors.map((c) => c.id);
-    const access = await this.access.filterFor(viewerId);
+    const access = await this.access.filterFor(viewerId, salesSpaceId);
 
     const todayStart = new Date(now);
     todayStart.setHours(0, 0, 0, 0);

@@ -41,5 +41,5 @@ export interface IBenchDocumentsService {
    * one truth. A second query for the same question is how the bench's count and
    * dispatch's list start to disagree about a box sitting on a floor.
    */
-  listUnlabelled(viewerId: string): Promise<BenchUnlabelledParcelListView>;
+  listUnlabelled(viewerId: string, salesSpaceId?: string): Promise<BenchUnlabelledParcelListView>;
 }

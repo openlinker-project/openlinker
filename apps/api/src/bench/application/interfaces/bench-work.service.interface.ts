@@ -71,7 +71,12 @@ export interface IBenchWorkService {
    * layer decides no timezone, exactly as `listBenchWork` decides no
    * location.
    */
-  listPackedToday(dayStart: Date, dayEnd: Date, viewerId?: string): Promise<BenchPackedTodayListView>;
+  listPackedToday(
+    dayStart: Date,
+    dayEnd: Date,
+    viewerId?: string,
+    salesSpaceId?: string
+  ): Promise<BenchPackedTodayListView>;
 
   /**
    * The bench's metric row (#3413): packed-today, packed at the same
@@ -82,7 +87,7 @@ export interface IBenchWorkService {
    * this layer takes no dependency on the system clock so a test can pin
    * every boundary.
    */
-  getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView>;
+  getMetrics(now: Date, viewerId?: string, salesSpaceId?: string): Promise<BenchMetricsView>;
 }
 
 /**

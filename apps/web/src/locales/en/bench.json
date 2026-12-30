@@ -515,6 +515,9 @@
     "cap": "The queue shows only some parcels. More appear as you pack these.",
     "collapse": "Hide the queue (L)",
     "deadline": {
+      "agoDays": "{d} days ago",
+      "agoHours": "{h} h ago",
+      "agoMinutes": "{m} min ago",
       "inHours": "in {h} h",
       "inHoursMinutes": "in {h} h {m} min",
       "inMinutes": "in {m} min",
@@ -606,6 +609,15 @@
       "pin": "At the top of the queue",
       "releaseExpedite": "Restore deadline order",
       "units": "{n} units"
+    },
+    "salesSpace": {
+      "empty": "Nothing to pack in this space.",
+      "everyone": "All spaces",
+      "everyoneHint": "parcels from every shop",
+      "list": "Sales spaces",
+      "none": "Nothing matches.",
+      "search": "Search spaces",
+      "showEveryone": "Show all spaces"
     },
     "searchLabel": "Find a parcel - type an order number or buyer name",
     "searchPlaceholder": "Order number or name",
@@ -846,6 +858,8 @@
       "noneTitle": "Not recognised: {code}",
       "open": "Open",
       "openQ": "Open {parcel}?",
+      "otherSpaceSub": "You have no access to it. An administrator can give it.",
+      "otherSpaceTitle": "This parcel is from another space",
       "title": "You have no open parcel",
       "units": "{n} units",
       "waybillSub": "Open a parcel to pack with its order number or from the queue.",

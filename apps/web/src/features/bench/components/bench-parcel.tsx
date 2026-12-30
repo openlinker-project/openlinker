@@ -733,6 +733,11 @@ export function BenchParcelView({
       .classifyScan(value.trim())
       .catch((): BenchScanClassification => ({ kind: 'unknown', productName: null }))
       .then(({ kind, productName }) => {
+        if (kind === 'other-sales-space') {
+          setAnswer(makeAnswer('warn', 'Lock', stageCopy.nobox.otherSpaceTitle, stageCopy.nobox.otherSpaceSub));
+          playScanSound('failed');
+          return;
+        }
         if (kind !== 'waybill') {
           raiseWrongItem(kind === 'product' ? productName : null);
           return;

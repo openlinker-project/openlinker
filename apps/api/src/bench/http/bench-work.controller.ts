@@ -125,10 +125,11 @@ export class BenchWorkController {
   })
   @ApiResponse({ status: 200, type: BenchPackedTodayListResponseDto })
   async listPackedToday(
-    @CurrentUser() user?: AuthenticatedUser
+    @CurrentUser() user?: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchPackedTodayListResponseDto> {
     const { dayStart, dayEnd } = todayBounds(new Date());
-    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd, user?.id));
+    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd, user?.id, salesSpaceId));
   }
 
   @Get('metrics')
@@ -140,8 +141,11 @@ export class BenchWorkController {
       "outstanding backlog across every connection routed to this bench's packing executor.",
   })
   @ApiResponse({ status: 200, type: BenchMetricsResponseDto })
-  async getMetrics(@CurrentUser() user?: AuthenticatedUser): Promise<BenchMetricsResponseDto> {
-    return this.toMetricsDto(await this.bench.getMetrics(new Date(), user?.id));
+  async getMetrics(
+    @CurrentUser() user?: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
+  ): Promise<BenchMetricsResponseDto> {
+    return this.toMetricsDto(await this.bench.getMetrics(new Date(), user?.id, salesSpaceId));
   }
 
   /**

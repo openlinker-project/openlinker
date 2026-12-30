@@ -15,9 +15,10 @@ import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchOpenBox } from '../hooks/bench-open-box-context';
+import { useBenchSalesSpace } from '../hooks/bench-sales-space-context';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
-import { groupBenchWork } from '../lib/bench-work-presentation';
+import { groupBenchWork, inBenchSalesSpace } from '../lib/bench-work-presentation';
 import { BenchIcon } from './bench-icons';
 import { BenchThumb } from './bench-thumb';
 import { formatQueueRelative } from './bench-queue-row';
@@ -50,7 +51,8 @@ export function BenchQueueRail({
   const copy = useMessages('bench').queue;
   const query = useBenchWorkQuery();
   const openBox = useBenchOpenBox();
-  const works = query.data?.works ?? [];
+  const { salesSpaceId } = useBenchSalesSpace();
+  const works = inBenchSalesSpace(query.data?.works ?? [], salesSpaceId);
   // Yours and the free ones: another packer's parcel is not work for this person.
   const all = groupBenchWork(works).toPack.filter((work) => work.assignmentState !== 'assigned-other');
   const stable = [...all].sort(stableOrder);
@@ -100,7 +102,7 @@ export function BenchQueueRail({
                 onClick={() => {
                   onOpenParcel?.(work.workId);
                 }}
-                title={`${work.orderReference} · ${work.buyerName ?? ''}\n${first?.name ?? ''}\n${due.time === '' ? '' : `${due.time} · `}${rel}`}
+                title={`${work.orderReference} · ${work.buyerName ?? ''}\n${first?.name ?? ''}\n${due.at === '' ? '' : `${due.at} · `}${rel}`}
                 aria-label={interpolate(copy.person.railOpen, {
                   reference: work.orderReference,
                   buyer: work.buyerName ?? '',
@@ -114,7 +116,7 @@ export function BenchQueueRail({
                 />
                 {more > 0 ? <i className="bench-rail-col__more">+{more}</i> : null}
                 <small>
-                  {isOpen && openBox !== null ? `${openBox.verified}/${openBox.total}` : due.time || '-'}
+                  {isOpen && openBox !== null ? `${openBox.verified}/${openBox.total}` : due.at || '-'}
                 </small>
               </button>
             </li>

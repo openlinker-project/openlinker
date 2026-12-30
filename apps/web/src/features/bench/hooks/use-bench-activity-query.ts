@@ -13,6 +13,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useSession } from '../../../shared/auth/use-session';
 import type { BenchActivityEntry, BenchMetrics, BenchPackedTodayList } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
+import { useBenchSalesSpace } from './bench-sales-space-context';
 
 export function useBenchActivityQuery(
   workId: string | null,
@@ -33,14 +34,15 @@ export function useBenchActivityQuery(
 export function useBenchPackedTodayQuery(
   options: { readonly enabled?: boolean } = {}
 ): UseQueryResult<BenchPackedTodayList> {
+  const { salesSpaceId } = useBenchSalesSpace();
   const apiClient = useApiClient();
   const { session } = useSession();
   const signedIn = session.user !== null && session.user !== undefined;
   const enabled = signedIn && (options.enabled ?? true);
 
   return useQuery({
-    queryKey: benchQueryKeys.packedToday(),
-    queryFn: () => apiClient.bench.listPackedToday(),
+    queryKey: benchQueryKeys.packedToday(salesSpaceId),
+    queryFn: () => apiClient.bench.listPackedToday(salesSpaceId),
     enabled,
   });
 }
@@ -48,14 +50,15 @@ export function useBenchPackedTodayQuery(
 export function useBenchMetricsQuery(
   options: { readonly enabled?: boolean } = {}
 ): UseQueryResult<BenchMetrics> {
+  const { salesSpaceId } = useBenchSalesSpace();
   const apiClient = useApiClient();
   const { session } = useSession();
   const signedIn = session.user !== null && session.user !== undefined;
   const enabled = signedIn && (options.enabled ?? true);
 
   return useQuery({
-    queryKey: benchQueryKeys.metrics(),
-    queryFn: () => apiClient.bench.getMetrics(),
+    queryKey: benchQueryKeys.metrics(salesSpaceId),
+    queryFn: () => apiClient.bench.getMetrics(salesSpaceId),
     enabled,
     // The mockup's metric row is a background fact, not a live one a packer
     // stares at — refetch on an interval rather than on every render, so it

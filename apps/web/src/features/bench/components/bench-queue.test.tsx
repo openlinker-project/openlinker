@@ -16,6 +16,7 @@ import {
 } from '../../../test/test-utils';
 import type { BenchWork, BenchWorkList as BenchWorkListData } from '../api/bench-work.types';
 import { getMessages } from '../../../shared/i18n';
+import { BenchSalesSpaceContext, useBenchSalesSpaceState } from '../hooks/bench-sales-space-context';
 import { BenchQueue } from './bench-queue';
 
 const queueFooter = getMessages('bench').queue.footer;
@@ -129,7 +130,7 @@ describe('BenchQueue (#4345)', () => {
     expect(row.textContent).toContain('OL-4471');
     expect(row.textContent).toContain('Jan Wiśniewski');
     expect(row.textContent).toContain('parcel 1 of 2');
-    expect(row.textContent).toContain('+3 more');
+    expect(within(row).getByTitle('+3 more')).toHaveTextContent('+3');
   });
 
   it('should show tab counts for Mine, Free and On hold', async () => {
@@ -182,7 +183,7 @@ describe('BenchQueue (#4345)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
-    expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by/);
+    expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/1 h ago/);
   });
 
   it('should state a long-overdue parcel in days rather than hundreds of hours', async () => {
@@ -190,7 +191,7 @@ describe('BenchQueue (#4345)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
-    expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by \d+ days/);
+    expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/\d+ days ago/);
   });
 
   it('should put a held parcel on the On hold tab with its reason, and a cancelled one with the put-back note', async () => {
@@ -367,5 +368,78 @@ describe('BenchQueue (#4345)', () => {
     // A packer's log is their own: another packer's parcel is not listed.
     expect(screen.queryByText('OL-4468')).not.toBeInTheDocument();
     expect(screen.getByText(queueFooter.logNote)).toBeInTheDocument();
+  });
+
+  describe('sales spaces (#4667)', () => {
+    const channelOf = (id: string, name: string | null, color: string) => ({
+      connectionId: `c-${id}`,
+      name: `Shop ${id}`,
+      platformType: 'allegro',
+      salesSpace: { id, name, color },
+    });
+    const two = payload({
+      works: [
+        work({ workId: 'w-1', orderReference: 'OL-1', channel: channelOf('s1', null, '#3a6fd0') }),
+        work({ workId: 'w-2', orderReference: 'OL-2', channel: channelOf('s2', 'Flowers', '#3f8f5b') }),
+      ],
+      total: 2,
+    });
+    const spaces = [
+      { id: 's1', name: null, color: '#3a6fd0' },
+      { id: 's2', name: 'Flowers', color: '#3f8f5b' },
+    ];
+    const mountAs = (canWrite: boolean, salesSpaces: unknown[]) => {
+      const claimNext = vi.fn().mockResolvedValue({ outcome: 'nothing-to-claim', reason: null, parcel: null });
+      const apiClient = createMockApiClient({
+        bench: { listWork: vi.fn().mockResolvedValue(two), claimNext },
+        salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
+      });
+      const Page = () => (
+        <BenchSalesSpaceContext.Provider value={useBenchSalesSpaceState()}>
+          <BenchQueue now={new Date('2026-09-04T10:00:00Z')} />
+        </BenchSalesSpaceContext.Provider>
+      );
+      renderWithProviders(<Page />, {
+        apiClient,
+        sessionAdapter: canWrite
+          ? createAuthenticatedSessionAdapter()
+          : createAuthenticatedSessionAdapter({ ...PACKER, permissions: ['bench:write'] }),
+      });
+      return { claimNext };
+    };
+
+    it('should say in words which sales space a parcel is from, also to a packer', async () => {
+      mountAs(false, spaces);
+      await userEvent.click(await screen.findByRole('tab', { name: /Unassigned/ }));
+      const rows = await screen.findAllByTestId('bench-work-row');
+      expect(rows.map((row) => row.querySelector('.bench-chan')?.textContent)).toEqual([
+        'Shop s1My space',
+        'Shop s2Flowers',
+      ]);
+      expect(screen.queryByTestId('bench-sales-space-filter')).not.toBeInTheDocument();
+    });
+
+    it('should narrow the list, its counts and the next parcel, and remember the choice', async () => {
+      const { claimNext } = mountAs(true, spaces);
+      const user = userEvent.setup();
+      await user.click(
+        within(await screen.findByTestId('bench-sales-space-filter')).getByRole('button', { name: 'All spaces' })
+      );
+      await user.click(screen.getByRole('option', { name: /Flowers/ }));
+      const free = screen.getByRole('tab', { name: /Unassigned/ });
+      expect(free).toHaveTextContent('1');
+      await user.click(free);
+      expect((await screen.findAllByTestId('bench-work-row')).map((r) => r.dataset.workId)).toEqual(['w-2']);
+      await user.click(screen.getByRole('button', { name: /Take the next parcel/ }));
+      expect(claimNext).toHaveBeenCalledWith('s2');
+      expect(window.localStorage.getItem('openlinker.bench.sales-space')).toBe('s2');
+      window.localStorage.clear();
+    });
+
+    it('should have no filter with one sales space', async () => {
+      mountAs(true, spaces.slice(0, 1));
+      await screen.findByTestId('bench-person-filter');
+      expect(screen.queryByTestId('bench-sales-space-filter')).not.toBeInTheDocument();
+    });
   });
 });
