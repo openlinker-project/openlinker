@@ -27,14 +27,12 @@ import { FilterGroup } from '../../../shared/ui/filter-dropdown';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import type {
   OrderHealthSummary,
-  OrderLifecyclePhaseSummary,
   OrderTag,
   SlaStateValue,
 } from '../api/orders.types';
 import type { UseOrderListFiltersResult } from '../hooks/use-order-list-filters';
 import {
   ORDER_FILTER_DESCRIPTORS,
-  FULFILLMENT_FILTER_VALUES,
   SLA_FILTER_VALUES,
   PAID_OR_COD_PAYMENT_PARAM,
   isToFulfilPresetActive,
@@ -45,8 +43,7 @@ import {
 } from '../lib/order-filter-descriptors';
 import { PaymentStatusValues } from '../api/order-snapshot.schema';
 import { HoldReasonValues, holdReasonLabel } from '../lib/order-hold.types';
-import { OrderLifecyclePhaseValues } from '../lib/order-lifecycle-phase';
-import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
+import type { DisplayStatusKind } from '../../shipments';
 import { useMessages, usePlural } from '../../../shared/i18n';
 import { OrderTagChip } from './order-tag-chip';
 
@@ -54,25 +51,14 @@ import { OrderTagChip } from './order-tag-chip';
 const TAG_FIND_THRESHOLD = 8;
 
 
-/**
- * Phase → `OrderLifecyclePhaseSummary` field (#2310). The summary is camelCase
- * per bucket while the phase union is snake_case; an exhaustive `Record` makes
- * a new phase a compile error here rather than a silently missing count.
- */
-const PHASE_SUMMARY_KEY: Record<
-  OrderLifecyclePhaseValue,
-  keyof Omit<OrderLifecyclePhaseSummary, 'total'>
-> = {
-  cancelled: 'cancelled',
-  vendor_authoritative: 'vendorAuthoritative',
-  delivered: 'delivered',
-  in_transit: 'inTransit',
-  fulfillment_failed: 'fulfillmentFailed',
-  held: 'held',
-  amending: 'amending',
-  blocked: 'blocked',
-  ready: 'ready',
-};
+/** Fraud review first: it is the one hold somebody else is waiting on an answer for. */
+const HOLD_REASON_OPTIONS = [
+  'fraud-review',
+  ...HoldReasonValues.filter((reason) => reason !== 'fraud-review'),
+] as const;
+
+/** Reading order in the panel: what needs a person first. */
+const STATUS_ORDER = ['todo', 'hold', 'bad', 'sent', 'done', 'off'] as const satisfies readonly DisplayStatusKind[];
 
 type SlaChoice = SlaStateValue | 'any';
 
@@ -94,7 +80,6 @@ export interface OrderListFilterBarProps {
   tags: readonly OrderTag[];
   tagById: (id: string) => OrderTag | undefined;
   summary: OrderHealthSummary | undefined;
-  lifecycleSummary: OrderLifecyclePhaseSummary | undefined;
   /**
    * How many orders match: the exact total, or a floor ("100+") while the total
    * is still being counted. `null` while unknown - never shown as 0.
@@ -116,7 +101,6 @@ export function OrderListFilterBar({
   tags,
   tagById,
   summary,
-  lifecycleSummary,
   resultCount,
   storesPersonalData,
   formatDay,
@@ -128,6 +112,7 @@ export function OrderListFilterBar({
   const orders = useMessages('orders');
   const COPY = orders.listFilters;
   const paymentCopy = orders.paymentWriteback;
+  const statusWords = useMessages('shipments').displayStatus.kinds;
   const plural = usePlural();
   const panelId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -145,13 +130,9 @@ export function OrderListFilterBar({
     }),
     [firms, sources, tagById, formatDay, orders],
   );
-  // Every applied value is a pill — search and stage included — except the
-  // status tab, which is the selected tab and needs no second rendering.
+  // Every applied value is a pill, so an old link never narrows the list in silence.
   const chipSpecs = useMemo(
-    () =>
-      buildOrderFilterChips(state, chipCtx, { includeUncounted: true }).filter(
-        (spec) => spec.key !== 'health',
-      ),
+    () => buildOrderFilterChips(state, chipCtx, { includeUncounted: true }),
     [state, chipCtx],
   );
   // Every filter lives in the panel, so its button counts all of them.
@@ -170,7 +151,7 @@ export function OrderListFilterBar({
   const groupSummary = (group: OrderFilterGroup): { text: string; active: boolean } => {
     const specs = chipSpecs.filter((spec) => ORDER_FILTER_DESCRIPTORS[spec.key].group === group);
     return specs.length === 0
-      ? { text: group === 'exceptions' ? COPY.sectionNone : COPY.sectionAny, active: false }
+      ? { text: group === 'exceptions' ? COPY.sectionNone : group === 'status' ? COPY.sectionAnyStatus : COPY.sectionAny, active: false }
       : { text: specs.map((s) => s.valueText).join(', '), active: true };
   };
 
@@ -290,22 +271,6 @@ export function OrderListFilterBar({
   );
   const shipmentBody = (
     <>
-      <FilterField label={COPY.fields.fulfilment}>
-        <Select
-          aria-label={COPY.fields.fulfilment}
-          value={state.fulfillmentState ?? ''}
-          onChange={(e) => {
-            filtersApi.setFilter('fulfillmentState', e.target.value);
-          }}
-        >
-          <option value="">{COPY.anyFulfilment}</option>
-          {FULFILLMENT_FILTER_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {COPY.fulfilmentOptions[value]}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
       <FilterField label={COPY.fields.shipBy} as="div">
         <SegmentedControl<SlaChoice>
           aria-label={COPY.fields.shipBy}
@@ -385,24 +350,34 @@ export function OrderListFilterBar({
       </FilterChecks>
     </>
   );
+  const holdsBody = (
+    <FilterChecks role="radiogroup" aria-label={COPY.fields.hold}>
+      <FilterCheck
+        type="radio"
+        name={`${panelId}-hold`}
+        label={COPY.anyHold}
+        checked={state.holdReason === undefined}
+        onChange={() => {
+          filtersApi.setFilter('holdReason', '');
+        }}
+      />
+      {HOLD_REASON_OPTIONS.map((reason) => (
+        <FilterCheck
+          key={reason}
+          type="radio"
+          name={`${panelId}-hold`}
+          label={holdReasonLabel(reason)}
+          count={summary?.byHoldReason ? (summary.byHoldReason[reason] ?? 0) : undefined}
+          checked={state.holdReason === reason}
+          onChange={() => {
+            filtersApi.setFilter('holdReason', reason);
+          }}
+        />
+      ))}
+    </FilterChecks>
+  );
   const exceptionsBody = (
     <>
-      <FilterField label={COPY.fields.hold}>
-        <Select
-          aria-label={COPY.fields.hold}
-          value={state.holdReason ?? ''}
-          onChange={(e) => {
-            filtersApi.setFilter('holdReason', e.target.value);
-          }}
-        >
-          <option value="">{COPY.anyHold}</option>
-          {HoldReasonValues.map((value) => (
-            <option key={value} value={value}>
-              {holdReasonLabel(value)}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
       <FilterChecks>
         <FilterCheck
           label={COPY.checks.salesDocsBlocked}
@@ -583,34 +558,27 @@ export function OrderListFilterBar({
       {tags.length === 0 ? <span className="filter-panel__hint">{COPY.tags.noneYet}</span> : null}
     </>
   );
-  const phaseOptions = OrderLifecyclePhaseValues.flatMap((value) => {
-    const count = lifecycleSummary?.[PHASE_SUMMARY_KEY[value]];
-    // A zero-count stage is noise, but the ACTIVE one must stay or the only
-    // way to clear an applied `?phase=` vanishes with its last order (#2310).
-    if (state.phase !== value && !count) return [];
-    return [{ value, label: orders.lifecyclePhase.labels[value], count }];
-  });
-  const stageBody = (
-    <FilterChecks role="radiogroup" aria-label={COPY.groups.phase}>
+  const statusBody = (
+    <FilterChecks role="radiogroup" aria-label={COPY.groups.status}>
       <FilterCheck
         type="radio"
-        name={`${panelId}-phase`}
-        label={COPY.anyPhase}
-        checked={state.phase === undefined}
+        name={`${panelId}-status`}
+        label={COPY.anyOrderStatus}
+        checked={state.orderStatus === undefined}
         onChange={() => {
-          if (state.phase) filtersApi.togglePhase(state.phase);
+          filtersApi.setOrderStatus(null);
         }}
       />
-      {phaseOptions.map((o) => (
+      {STATUS_ORDER.map((kind) => (
         <FilterCheck
-          key={o.value}
+          key={kind}
           type="radio"
-          name={`${panelId}-phase`}
-          label={o.label}
-          count={o.count}
-          checked={state.phase === o.value}
+          name={`${panelId}-status`}
+          label={statusWords[kind]}
+          count={summary?.byOrderStatus?.[kind]}
+          checked={state.orderStatus === kind}
           onChange={() => {
-            filtersApi.togglePhase(o.value);
+            filtersApi.setOrderStatus(kind);
           }}
         />
       ))}
@@ -619,11 +587,12 @@ export function OrderListFilterBar({
   // Objects, not tuples: the UI-vocabulary scan reads generic angle brackets
   // as JSX, so a group key between them would count as visible text.
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
-    { group: ORDER_FILTER_DESCRIPTORS.phase.group, title: COPY.groups.phase, body: stageBody },
+    { group: ORDER_FILTER_DESCRIPTORS.orderStatus.group, title: COPY.groups.status, body: statusBody },
+    { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.holds, body: holdsBody },
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
     { group: ORDER_FILTER_DESCRIPTORS.fulfillmentState.group, title: COPY.groups.shipment, body: shipmentBody },
     { group: ORDER_FILTER_DESCRIPTORS.withGift.group, title: COPY.groups.gifts, body: giftsBody },
-    { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.exceptions, body: exceptionsBody },
+    { group: ORDER_FILTER_DESCRIPTORS.salesDocumentBlocked.group, title: COPY.groups.exceptions, body: exceptionsBody },
     { group: ORDER_FILTER_DESCRIPTORS.tag.group, title: COPY.groups.tags, body: tagsBody },
   ];
 
@@ -728,7 +697,7 @@ export function OrderListFilterBar({
                 title={title}
                 summary={s.text}
                 active={s.active}
-                defaultOpen={index === 0 || s.active}
+                defaultOpen={index === 0 || group === 'holds' || s.active}
               >
                 {body}
               </FilterSection>

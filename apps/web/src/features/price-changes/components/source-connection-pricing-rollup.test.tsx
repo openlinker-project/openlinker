@@ -44,19 +44,18 @@ describe('SourceConnectionPricingRollup', () => {
     renderWithProviders(<SourceConnectionPricingRollup connectionId="src-1" />, { apiClient });
 
     expect(await screen.findByText('Allegro — PL')).toBeInTheDocument();
-    expect(screen.getByText(/using Allegro — PL's default rule/)).toBeInTheDocument();
-    expect(screen.getByText(/- own rule just for this source/)).toBeInTheDocument();
-    expect(screen.getByText(/- own mode just for this source/)).toBeInTheDocument();
-    expect(screen.getByText(/- own mode and rule just for this source/)).toBeInTheDocument();
+    expect(screen.getAllByText('22% margin, ends in .99')).toHaveLength(2);
+    expect(screen.getByText('15% markup')).toBeInTheDocument();
+    expect(screen.getAllByText('publishes at once')).toHaveLength(3);
 
     // Read-only per ADR decision 2: the only interactive elements are the
-    // "Manage" navigation links, never a form control that could mutate.
+    // rows, which open the channel's own page, never a form control that could mutate.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    const manageLinks = screen.getAllByRole('link', { name: 'Manage' });
-    expect(manageLinks[0]).toHaveAttribute('href', '/connections/dest-1/pricing-sync?source=src-1');
-    expect(manageLinks[1]).toHaveAttribute('href', '/connections/dest-2/pricing-sync?source=src-1');
+    const rows = screen.getAllByRole('link', { name: /PL|DE/ });
+    expect(rows[0]).toHaveAttribute('href', '/connections/dest-1/pricing-sync?source=src-1');
+    expect(rows[1]).toHaveAttribute('href', '/connections/dest-2/pricing-sync?source=src-1');
   });
 
   it('shows an empty state that does not claim nothing consumes this source', async () => {
@@ -66,17 +65,10 @@ describe('SourceConnectionPricingRollup', () => {
 
     renderWithProviders(<SourceConnectionPricingRollup connectionId="src-1" />, { apiClient });
 
-    expect(await screen.findByText('Nothing to show yet')).toBeInTheDocument();
-    expect(
-      screen.getByText(/No destinations are adjusting your prices right now/),
-    ).toBeInTheDocument();
-    // The section heading/explanatory copy survives the empty case (#3167
-    // review, suggestion) — the empty state replaces only the row list, not
-    // the whole section.
-    expect(screen.getByText('How your prices get adjusted')).toBeInTheDocument();
+    expect(await screen.findByText('No channel has its own rule')).toBeInTheDocument();
   });
 
-  it('renders a destination with no pricing rule as "no adjustment" instead of crashing', async () => {
+  it('renders a destination with no pricing rule with the shop price instead of crashing', async () => {
     const asSource = vi.fn().mockResolvedValue([
       {
         destinationConnectionId: 'dest-1',
@@ -92,6 +84,6 @@ describe('SourceConnectionPricingRollup', () => {
     renderWithProviders(<SourceConnectionPricingRollup connectionId="src-1" />, { apiClient });
 
     expect(await screen.findByText('Allegro — PL')).toBeInTheDocument();
-    expect(screen.getByText(/no adjustment/i)).toBeInTheDocument();
+    expect(screen.getByText('Same as the shop')).toBeInTheDocument();
   });
 });

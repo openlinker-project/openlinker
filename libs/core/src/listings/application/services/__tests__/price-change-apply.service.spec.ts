@@ -60,6 +60,7 @@ function buildEpisode(overrides: Partial<Record<string, unknown>> = {}): PriceCh
     resolvedByUserId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
+    claimedAt: null as Date | null,
     ...overrides,
   };
   return new PriceChangeEpisode(
@@ -81,7 +82,8 @@ function buildEpisode(overrides: Partial<Record<string, unknown>> = {}): PriceCh
     base.resolution as never,
     base.resolvedByUserId,
     base.createdAt,
-    base.updatedAt
+    base.updatedAt,
+    base.claimedAt
   );
 }
 
@@ -810,6 +812,47 @@ describe('PriceChangeApplyService', () => {
       // `resolve()` (the OTHER thing that would make the claim moot) is
       // never reached on a terminal business-failure path.
       expect(episodes.releaseClaim).toHaveBeenCalledWith('ep-1');
+    });
+
+    describe('a job whose claim was replaced (#3152)', () => {
+      const claim = new Date('2026-12-01T10:00:00.000Z');
+      const job = {
+        ...validInput,
+        automatic: false,
+        episodeId: 'ep-1',
+        batchId: 'batch-1',
+        claimedAt: claim.toISOString(),
+      };
+
+      it('should publish when the episode still carries the claim of the job', async () => {
+        episodes.findById.mockResolvedValue(buildEpisode({ claimedAt: claim }));
+        expect((await service.applyPriceChange(job)).outcome).toBe('ok');
+        expect(marketplaceAdapter.updateOfferFields).toHaveBeenCalledTimes(1);
+      });
+
+      it('should finish its own retry when an earlier attempt already resolved the episode', async () => {
+        episodes.findById.mockResolvedValue(
+          buildEpisode({ claimedAt: claim, resolvedAt: new Date(), resolution: 'accepted' })
+        );
+        episodes.resolve.mockResolvedValue(false);
+        expect((await service.applyPriceChange(job)).outcome).toBe('ok');
+      });
+
+      it.each([
+        ['another decision took the claim over', { claimedAt: new Date('2026-12-03T11:00:00.000Z') }],
+        ['the claim was released', { claimedAt: null }],
+        [
+          'the operator kept the current price',
+          { claimedAt: claim, resolvedAt: new Date(), resolution: 'ignored' },
+        ],
+      ])('should publish nothing and leave the claim alone when %s', async (_name, overrides) => {
+        episodes.findById.mockResolvedValue(buildEpisode(overrides));
+        expect((await service.applyPriceChange(job)).outcome).toBe('business_failure');
+        expect(marketplaceAdapter.updateOfferFields).not.toHaveBeenCalled();
+        expect(episodes.resolve).not.toHaveBeenCalled();
+        expect(episodes.releaseClaim).not.toHaveBeenCalled();
+        expect(bulkProgress.advanceBatchStatus).toHaveBeenCalledWith('batch-1', 'ep-1', 'failed');
+      });
     });
 
     it('does not fail the apply when resolve() reports a lost race (already resolved concurrently)', async () => {

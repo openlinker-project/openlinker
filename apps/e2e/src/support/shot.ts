@@ -18,18 +18,20 @@ const SCREENSHOTS = join(process.cwd(), 'screenshots');
 /**
  * `folder` names the suite's directory under `screenshots/`; it defaults to
  * `ksef-legal`, the suite this helper was written for, so its callers are
- * unchanged.
+ * unchanged. `fullPage: false` keeps what the operator sees at once, which a
+ * page with a dialog, a side panel or a fixed bar needs.
  */
 export async function shot(
   target: Page | Locator,
   testInfo: TestInfo,
   name: string,
-  folder = 'ksef-legal'
+  folder = 'ksef-legal',
+  fullPage = true
 ): Promise<string> {
   const path = join(SCREENSHOTS, folder, `${name}.png`);
   mkdirSync(dirname(path), { recursive: true });
   if ('goto' in target) {
-    await target.screenshot({ path, fullPage: true, animations: 'disabled' });
+    await target.screenshot({ path, fullPage, animations: 'disabled' });
   } else {
     await target.screenshot({ path, animations: 'disabled' });
   }

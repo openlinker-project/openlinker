@@ -137,6 +137,10 @@ the CI restore check (below) exercises.
 
 ## Restore procedure
 
+> On an install made with `docker-compose.prod.yml` follow
+> [the production guide, section 8](../production-deployment-guide.md#8-restore):
+> its images carry no source tree, so the `pnpm` commands below do not work there.
+
 1. **Stop the api and worker processes** (or point the restore at a
    database the application is not currently using — never restore over a
    live database while it is serving traffic).

@@ -38,6 +38,13 @@
         "one": "Przekazano {n} paczkę o {time}.",
         "other": "Przekazano {n} paczki o {time}."
       },
+      "doNotSend": {
+        "cancelled": "zamówienie anulowane: {n}",
+        "held": "zamówienie wstrzymane: {n}",
+        "refunded": "zamówienie zwrócone: {n}",
+        "superseded": "zastąpione nową etykietą: {n}",
+        "unpaid": "zamówienie nieopłacone: {n}"
+      },
       "download": "Pobierz protokół",
       "downloadDay": "Protokół z {day}",
       "downloading": "Pobieram...",
@@ -419,6 +426,243 @@
     "unchanged": "Nic nie zmieniliśmy, paczki nadal czekają. Popraw zaznaczenie i spróbuj ponownie.",
     "waybill": "Numer przesyłki {waybill}"
   },
+  "displayStatus": {
+    "action": {
+      "check": "Sprawdź",
+      "finish": "Dokończ",
+      "fix": "Popraw",
+      "send": "Nadaj",
+      "stop": "Nie nadawaj"
+    },
+    "carrierFields": {
+      "receiver.address": "Adres odbiorcy",
+      "receiver.address.post_code": "Kod pocztowy odbiorcy",
+      "receiver.email": "E-mail odbiorcy",
+      "receiver.phone": "Telefon odbiorcy",
+      "target_point": "Punkt odbioru"
+    },
+    "carrierReasons": {
+      "does_not_exist": "nie istnieje",
+      "invalid": "nieprawidłowa wartość",
+      "required": "brak wartości"
+    },
+    "facts": {
+      "deliverBy": "Termin dostawy",
+      "handedOver": "Nadana",
+      "number": "Numer",
+      "track": "Śledź paczkę"
+    },
+    "guides": {
+      "amending": {
+        "text": "Poczekaj, aż zmiana się zapisze.",
+        "title": "Zamówienie jest właśnie zmieniane"
+      },
+      "cancelled-in-transit": {
+        "button": "Zobacz przesyłkę",
+        "text": "Zapytaj przewoźnika, czy da się ją zawrócić.",
+        "title": "Anulowane, ale paczka już jedzie"
+      },
+      "cancelled-with-label": {
+        "button": "Przejdź do etykiety",
+        "text": "Nie nadawaj tej paczki i anuluj etykietę.",
+        "title": "Anulowane, ale ma gotową etykietę"
+      },
+      "channel-ships": {
+        "text": "Nie generuj tu etykiety. Gdy kanał potwierdzi wysyłkę, status sam się zmieni.",
+        "title": "Tę wysyłkę obsługuje kanał sprzedaży"
+      },
+      "copy-failed": {
+        "text": "Spróbuj przekazać zamówienie jeszcze raz.",
+        "title": "Nie udało się przekazać zamówienia do sklepu"
+      },
+      "copy-failed-sent": {
+        "text": "Paczka jest już wysłana. Spróbuj przekazać zamówienie jeszcze raz.",
+        "title": "Nie udało się przekazać zamówienia do sklepu"
+      },
+      "delivery-problem": {
+        "button": "Zobacz przesyłkę",
+        "text": "Sprawdź w śledzeniu, co się stało, i daj znać kupującemu.",
+        "title": "Przewoźnik ma kłopot z doręczeniem"
+      },
+      "handed-over": {
+        "text": "Nie musisz nic robić. Jeśli jednak nadal leży u Ciebie, przekaż ją przewoźnikowi.",
+        "title": "Paczka jest oznaczona jako nadana"
+      },
+      "held": {
+        "button": "Zobacz, dlaczego",
+        "text": "Na razie nie wysyłaj tej paczki. Wstrzymanie zdejmuje administrator.",
+        "title": "Ktoś wstrzymał to zamówienie"
+      },
+      "held-with-label": {
+        "button": "Zobacz, dlaczego",
+        "text": "Etykieta jest gotowa, ale nie nadawaj paczki. Wstrzymanie zdejmuje administrator.",
+        "title": "Ktoś wstrzymał to zamówienie"
+      },
+      "in-transit": {
+        "text": "Nie musisz nic robić. Gdy przewoźnik potwierdzi doręczenie, status sam zmieni się na „Doręczone”.",
+        "title": "Paczka jest w drodze"
+      },
+      "label-cancelled": {
+        "button": "Przejdź do etykiety",
+        "text": "Jeśli nadal chcesz wysłać paczkę, wygeneruj nową.",
+        "title": "Etykieta została anulowana"
+      },
+      "label-in-doubt": {
+        "button": "Przejdź do etykiety",
+        "text": "Połączenie z przewoźnikiem się zerwało. Sprawdź u niego, czy etykieta już jest. Jeśli nie, wygeneruj ją jeszcze raz i nie zmieniaj danych.",
+        "title": "Nie wiemy, czy etykieta powstała"
+      },
+      "label-ready": {
+        "button": "Przejdź do wysyłki",
+        "text": "Naklej ją, nadaj paczkę i oznacz ją jako nadaną.",
+        "title": "Etykieta jest gotowa"
+      },
+      "label-refused": {
+        "button": "Przejdź do etykiety",
+        "text": "Popraw dane i wygeneruj etykietę jeszcze raz.",
+        "title": "Przewoźnik odrzucił etykietę"
+      },
+      "label-refused-no-text": {
+        "button": "Zobacz przesyłkę",
+        "text": "Sprawdź szczegóły i wygeneruj ją jeszcze raz.",
+        "title": "Przewoźnik odrzucił etykietę"
+      },
+      "label-refused-recipient": {
+        "button": "Otwórz zamówienie",
+        "text": "Kliknij „Edytuj zamówienie”, popraw dane, a potem wygeneruj etykietę ponownie.",
+        "title": "Przewoźnik odrzucił etykietę"
+      },
+      "no-label": {
+        "button": "Przejdź do etykiety",
+        "text": "Wygeneruj ją, naklej na paczkę i nadaj.",
+        "title": "Nie ma jeszcze etykiety"
+      },
+      "packed-label-ready": {
+        "button": "Przejdź do wysyłki",
+        "text": "Nadaj ją i oznacz jako nadaną.",
+        "title": "Paczka jest spakowana"
+      },
+      "packed-no-label": {
+        "button": "Przejdź do etykiety",
+        "text": "Wygeneruj etykietę, naklej ją i nadaj paczkę.",
+        "title": "Spakowana, ale bez etykiety"
+      },
+      "packing": {
+        "text": "Poczekaj, aż skończy. Potem zostanie już tylko nadać paczkę.",
+        "title": "Ktoś właśnie to pakuje"
+      },
+      "parcel-unread": {
+        "button": "Zobacz przesyłkę",
+        "text": "Nie udało się sprawdzić, czy paczka wyszła. Zobacz to w przesyłce.",
+        "title": "Etykieta już powstała"
+      },
+      "past-deadline": {
+        "button": "Zobacz przesyłkę",
+        "text": "Paczka nadal jest w drodze. Sprawdź ją w śledzeniu i daj znać kupującemu.",
+        "title": "Termin dostawy minął"
+      },
+      "product-deleted": {
+        "button": "Otwórz zamówienie",
+        "text": "Usunięto go w sklepie, więc nie wyślemy zamówienia automatycznie. Otwórz je i zdecyduj, co dalej.",
+        "title": "Tego produktu nie ma już w katalogu"
+      },
+      "product-unmatched": {
+        "button": "Dopasuj produkt",
+        "text": "Dopasuj go do produktu z katalogu, a zamówienie ruszy dalej.",
+        "title": "Produkt nie jest dopasowany"
+      },
+      "refunded": {
+        "button": "Otwórz zamówienie",
+        "text": "Nie wysyłaj tej paczki i sprawdź, czy kupujący dostał pieniądze.",
+        "title": "Zamówienie jest oznaczone jako zwrócone"
+      },
+      "refunded-in-transit": {
+        "button": "Zobacz przesyłkę",
+        "text": "Zapytaj przewoźnika, czy da się ją zawrócić.",
+        "title": "Zamówienie zwrócone, a paczka jedzie"
+      },
+      "refunded-with-label": {
+        "button": "Otwórz zamówienie",
+        "text": "Nie wysyłaj tej paczki, anuluj etykietę i sprawdź, czy kupujący dostał pieniądze.",
+        "title": "Zamówienie jest oznaczone jako zwrócone"
+      },
+      "return-in-transit": {
+        "text": "Nie musisz nic robić, dopóki paczka nie dotrze.",
+        "title": "Zwrot jedzie do Ciebie"
+      },
+      "return-label-ready": {
+        "text": "Teraz kupujący nadaje paczkę do Ciebie. Nie musisz nic robić.",
+        "title": "Etykieta zwrotna jest gotowa"
+      },
+      "routing-failed": {
+        "text": "Nie musisz nic robić. Spróbujemy jeszcze raz automatycznie.",
+        "title": "Nie udało się wybrać magazynu"
+      },
+      "routing-no-shipping-address": {
+        "text": "Czekamy, aż przekaże go kanał sprzedaży. Jeśli to się przeciąga, zapytaj kupującego.",
+        "title": "Brakuje adresu dostawy"
+      },
+      "routing-other": {
+        "button": "Otwórz zamówienie",
+        "text": "Na razie nic nie rób. Jeśli to potrwa dłużej, otwórz zamówienie.",
+        "title": "Sprawdzamy, skąd wysłać zamówienie"
+      },
+      "routing-refused": {
+        "button": "Otwórz zamówienie",
+        "text": "Najczęściej brakuje towaru. Gdy dotrze, popraw stan. Jeśli nie zdążysz na czas, napisz do kupującego.",
+        "title": "Nie ma skąd wysłać zamówienia"
+      },
+      "sent-back": {
+        "button": "Zobacz przesyłkę",
+        "text": "Zapytaj kupującego, czy wysłać ją jeszcze raz. Jeśli zrezygnował, a zapłacił, oddaj mu pieniądze.",
+        "title": "Przewoźnik odesłał paczkę do Ciebie"
+      },
+      "sent-back-stopped": {
+        "button": "Zobacz przesyłkę",
+        "text": "Sprawdź towar i przyjmij go na stan. Jeśli kupujący zapłacił, upewnij się, że dostał zwrot pieniędzy.",
+        "title": "Paczka wróciła do Ciebie"
+      },
+      "superseded": {
+        "button": "Zobacz przesyłkę",
+        "text": "Nie nadawaj tej paczki. Użyj nowej etykiety.",
+        "title": "Zastąpiona nową etykietą"
+      },
+      "to-pack": {
+        "button": "Zobacz, co spakować",
+        "text": "Spakuj zamówienie. Potem zostanie już tylko nadać paczkę.",
+        "title": "Czeka na spakowanie"
+      },
+      "unpaid": {
+        "text": "Poczekaj z wysyłką. Gdy przyjdzie płatność, zamówienie samo ruszy dalej.",
+        "title": "Brakuje pełnej płatności"
+      },
+      "unpaid-overdue": {
+        "button": "Otwórz zamówienie",
+        "text": "Sprawdź, czy wpłynęła część kwoty. Potem przypomnij o płatności albo anuluj zamówienie i oddaj wpłatę.",
+        "title": "Nadal brakuje pełnej płatności"
+      }
+    },
+    "kinds": {
+      "bad": "Problem",
+      "done": "Doręczone",
+      "hold": "Wstrzymane",
+      "off": "Anulowane",
+      "sent": "Wysłane",
+      "todo": "Do wysłania"
+    },
+    "packing": {
+      "packed": "Spakowane",
+      "packing": "W pakowaniu",
+      "to-pack": "Do spakowania"
+    },
+    "reader": {
+      "button": "Zobacz zamówienie",
+      "nothing": "Nie musisz nic robić.",
+      "text": "To zadanie dla osoby, która wysyła paczki."
+    },
+    "technical": "Szczegóły techniczne: {reason}",
+    "technicalUnknown": "brak"
+  },
   "handoverProtocol": {
     "close": "Zamknij",
     "description": "Jeden protokół dla kuriera, na paczki, które przekazujesz. Wybierz dni i paczki.",
@@ -448,6 +692,8 @@
         "cancel": "Zostaw bez zmian",
         "channelTold": "Kanał sprzedaży dostanie informację o wysyłce z numerem {tracking}.",
         "channelToldNamed": "{channel} dostanie informację o wysyłce z numerem {tracking}.",
+        "channelToldNamedNoNumber": "{channel} dostanie informację o wysyłce. Numer dostanie później, gdy poda go przewoźnik.",
+        "channelToldNoNumber": "Kanał sprzedaży dostanie informację o wysyłce. Numer dostanie później, gdy poda go przewoźnik.",
         "confirm": "Oznacz jako nadaną",
         "confirming": "Oznaczanie…",
         "onlyIfTaken": "Zrób to tylko, jeśli kurier faktycznie zabrał paczkę.",
@@ -475,18 +721,9 @@
       "voidSent": "Anuluj etykietę (kanał sprzedaży już powiadomiony)"
     },
     "badge": {
-      "buying": "Generowanie",
-      "cancelled": "Anulowana",
-      "delivered": "Doręczona",
-      "dispatched": "Nadana",
       "doubt": "Anulowanie niepotwierdzone",
-      "failed": "Błąd etykiety",
-      "generated": "Etykieta gotowa",
-      "inTransit": "W drodze",
-      "none": "Brak przesyłki",
       "off": "Przewoźnik wyłączony",
       "outside": "Nadana poza OpenLinker",
-      "pending": "Czeka na etykietę",
       "returned": "Zwrócona do nadawcy",
       "shop": "Wysyła sklep",
       "undelivered": "Niedoręczona",
@@ -550,6 +787,7 @@
       "failedNoText": "Przewoźnik nie podał powodu.",
       "failedTitle": "Przewoźnik odrzucił etykietę",
       "failedTitleOwn": "OpenLinker nie kupił etykiety",
+      "failedTitleUnsure": "Nie wiemy, czy etykieta powstała",
       "none": "Etykiety jeszcze nie ma. Wygeneruj ją tutaj.",
       "off": "Po zamknięciu kartonu etykieta nie wygeneruje się automatycznie. Włącz połączenie przewoźnika.",
       "offTitle": "{carrier} jest wyłączony",
@@ -660,6 +898,10 @@
       "title": "Coś poszło nie tak"
     }
   },
+  "noticeOwed": {
+    "description": "Kanał sprzedaży nie przyjął jeszcze informacji o wysyłce. OpenLinker ponowi ją sam.",
+    "title": "Paczka oznaczona jako nadana"
+  },
   "processor": {
     "kinds": {
       "carrier": "Przewoźnik",
@@ -726,24 +968,7 @@
     "undeliveredFallback": "Przewoźnik zgłosił tę paczkę jako niedoręczoną lub zwróconą - sprawdź śledzenie przesyłki."
   },
   "shipmentSeverityLabel": {
-    "labels": {
-      "Finish": "Dokończ",
-      "Fix": "Popraw",
-      "Send": "Nadaj",
-      "View": "Zobacz"
-    },
     "srPrefix": "Sugerowane działanie:"
-  },
-  "shipmentStatusBadge": {
-    "statuses": {
-      "cancelled": "anulowana",
-      "delivered": "dostarczona",
-      "dispatched": "nadana",
-      "draft": "szkic",
-      "failed": "nieudana",
-      "generated": "wygenerowana",
-      "in-transit": "w drodze"
-    }
   },
   "shipmentTriageStrip": {
     "coarseCode": "(kod przewoźnika <code>{code}</code> - {retryability})",
@@ -794,10 +1019,10 @@
       },
       "send": {
         "draftDesc": "Brak etykiety. Wygeneruj ją, aby wysłać.",
-        "draftTitle": "Szkice",
+        "draftTitle": "Do wysłania: bez etykiety",
         "label": "Czeka na Ciebie",
         "readyDesc": "Etykieta wydrukowana, paczka nie oznaczona jako nadana.",
-        "readyTitle": "Etykieta gotowa",
+        "readyTitle": "Do wysłania: z etykietą",
         "short": "do nadania"
       }
     },
@@ -907,12 +1132,13 @@
       "aria": "Przesyłki według statusu",
       "labels": {
         "cancelled": "Anulowane",
-        "delivered": "Dostarczone",
-        "dispatched": "Nadane",
-        "draft": "Szkic",
-        "failed": "Nieudane",
-        "generated": "Wygenerowane",
-        "in-transit": "W drodze"
+        "delivered": "Doręczone",
+        "dispatched": "Wysłane: nadane",
+        "draft": "Do wysłania: bez etykiety",
+        "failed": "Problem",
+        "generated": "Do wysłania: z etykietą",
+        "held": "Wstrzymane",
+        "in-transit": "Wysłane: w drodze"
       }
     },
     "tableCaption": "Przesyłki",

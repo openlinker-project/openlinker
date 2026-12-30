@@ -67,6 +67,9 @@ export interface ListFiltersProps {
   activeCount: number;
   /** Clears every filter the panel holds. */
   onClearAll: () => void;
+  /** Opened from elsewhere (a phone menu): the page owns the state and the button is not drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Panel sections, usually `FilterSection` / `RadioFilterSection`. */
   children: ReactNode;
   'data-testid'?: string;
@@ -76,21 +79,25 @@ export interface ListFiltersProps {
  * The Filters button plus the panel it opens. Render it in `ListToolbar`'s
  * `filters` slot; the panel is portalled, so it can sit inside the toolbar.
  */
-export function ListFilters({ activeCount, onClearAll, children, 'data-testid': testId }: ListFiltersProps): ReactElement {
+export function ListFilters({ activeCount, onClearAll, children, open: controlledOpen, onOpenChange, 'data-testid': testId }: ListFiltersProps): ReactElement {
   const copy = useMessages('ui').listFilters;
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   return (
     <>
-      <FilterToggleButton
-        expanded={open}
-        count={activeCount}
-        label={copy.filters}
-        aria-haspopup="dialog"
-        data-testid={testId}
-        onClick={() => {
-          setOpen(true);
-        }}
-      />
+      {controlledOpen === undefined ? (
+        <FilterToggleButton
+          expanded={open}
+          count={activeCount}
+          label={copy.filters}
+          aria-haspopup="dialog"
+          data-testid={testId}
+          onClick={() => {
+            setOpen(true);
+          }}
+        />
+      ) : null}
       <SidePanel
         open={open}
         onOpenChange={setOpen}
