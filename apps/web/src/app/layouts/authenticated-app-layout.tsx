@@ -5,6 +5,7 @@ import { useSession } from '../../shared/auth/use-session';
 import { LoadingState, PageLayout } from '@openlinker/ui';
 import { AppShell } from '../app-shell';
 import { CatalogueStreamNotifier } from '../catalogue-stream-notifier';
+import { ShopProductLinksNotifier } from '../shop-product-links-notifier';
 import { LastVisitedPathProvider } from '../providers/last-visited-path-provider';
 import { useMessages } from '../../shared/i18n';
 import { useSystemConfigQuery } from '../../features/system';
@@ -121,6 +122,7 @@ export function AuthenticatedAppLayout(): ReactElement {
             <ReleaseStepObserver />
             <ReleaseDialogHost />
             <CatalogueStreamNotifier />
+            <ShopProductLinksNotifier />
             <Outlet />
           </AppShell>
         </LastVisitedPathProvider>

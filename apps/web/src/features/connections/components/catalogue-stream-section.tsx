@@ -14,12 +14,15 @@
  */
 import { useId, type ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { SegmentedControl } from '@openlinker/ui';
-import { useMessages } from '../../../shared/i18n';
+import { Link } from 'react-router-dom';
+import { Alert, SegmentedControl } from '@openlinker/ui';
+import { renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { useShopProductLinksQuery } from '../hooks/use-shop-product-links-query';
 import type { CatalogueStreamSetting } from '../lib/catalogue-stream';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 
 export interface CatalogueStreamSectionProps {
+  connectionId: string;
   form: UseFormReturn<EditConnectionFormValues>;
   /** When false, raw JSON is unparseable - the controls are disabled (divergence gate). */
   configIsParseable: boolean;
@@ -28,6 +31,7 @@ export interface CatalogueStreamSectionProps {
 }
 
 export function CatalogueStreamSection({
+  connectionId,
   form,
   configIsParseable,
   syncCatalogueStreamToJson,
@@ -57,6 +61,7 @@ export function CatalogueStreamSection({
         <span>{copy.toggle}</span>
       </label>
       {hasCatalogue ? null : <p className="rate-limit-section__help">{copy.needsCatalog}</p>}
+      {setting.enabled ? <UnlinkedProductsWarning connectionId={connectionId} /> : null}
       {setting.enabled ? (
         <div className="catalogue-stream-section__status">
           <span id={labelId}>{copy.newProducts}</span>
@@ -73,5 +78,35 @@ export function CatalogueStreamSection({
       ) : null}
       <p className="rate-limit-section__help">{copy.help}</p>
     </section>
+  );
+}
+
+/**
+ * Products that are in the shop already and not linked would be sent as new ones (#4729).
+ * Says so before the setting is saved. Silent while the answer is not known.
+ */
+function UnlinkedProductsWarning({ connectionId }: { connectionId: string }): ReactElement | null {
+  const copy = useMessages('connections').catalogueStreamSection;
+  const format = useFormat();
+  const plural = usePlural();
+  const { data } = useShopProductLinksQuery(connectionId);
+
+  if (!data || data.blocker === 'shop-not-supported') {
+    return null;
+  }
+  const waiting = data.counts.suggested;
+  const isKnown = data.check?.phase === 'linking' || data.check?.phase === 'ready';
+  if (isKnown && waiting === 0) {
+    return null;
+  }
+  const text = isKnown
+    ? plural(waiting, copy.pairsWaiting, { n: format.number(waiting) })
+    : copy.notChecked;
+  return (
+    <Alert tone="warning">
+      {renderRich(text, {
+        link: (label) => <Link to={`/connections/${connectionId}?tab=products`}>{label}</Link>,
+      })}
+    </Alert>
   );
 }

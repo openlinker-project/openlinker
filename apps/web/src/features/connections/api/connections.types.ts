@@ -525,6 +525,72 @@ export interface CatalogueStreamRefusal {
   refusedAt: string;
 }
 
+export type ShopProductLinkStatus = 'suggested' | 'unclear' | 'unmatched' | 'linked';
+
+/** Products a shop already has (`GET /shop-product-links/connections/:id`, #4729). */
+export interface ShopProductLinkOverview {
+  /** Why products of this shop cannot be linked. `null` when they can. */
+  blocker: 'shop-not-supported' | 'no-master-catalogue' | null;
+  /** The last check. `null` until the shop was checked for the first time. */
+  check: {
+    checkId: string;
+    phase: 'reading' | 'comparing' | 'linking' | 'ready';
+    readCount: number;
+    startedAt: string;
+    finishedAt: string | null;
+    /** The last job failed. OpenLinker tries again by itself. */
+    failedAt: string | null;
+  } | null;
+  counts: Record<ShopProductLinkStatus, number>;
+}
+
+export interface ShopProductLinkVariant {
+  variantId: string;
+  productId: string;
+  productName: string;
+  attributes: Record<string, string> | null;
+  sku: string | null;
+  barcode: string | null;
+}
+
+/** One product of the shop beside the catalogue variants it matches. */
+export interface ShopProductLinkRow {
+  id: string;
+  status: ShopProductLinkStatus;
+  reason:
+    | 'several-in-catalogue'
+    | 'several-in-shop'
+    | 'different-variants'
+    | 'linked-elsewhere'
+    | null;
+  method: 'sku' | 'barcode' | null;
+  name: string;
+  variantName: string | null;
+  sku: string | null;
+  barcode: string | null;
+  url: string | null;
+  /** Linked here by an operator, so it can be undone here. */
+  removable: boolean;
+  variants: ShopProductLinkVariant[];
+}
+
+export interface ShopProductLinkPageInput {
+  status: ShopProductLinkStatus;
+  limit: number;
+  offset: number;
+}
+
+/** `variantId` picks one of the possible variants of an unclear row. */
+export type ShopProductLinkApproval = { linkId: string; variantId?: string };
+
+/** A shop whose last check found pairs that wait for an approval. */
+export interface ShopProductLinkAttention {
+  connectionId: string;
+  connectionName: string;
+  checkId: string;
+  suggested: number;
+}
+
 /** A shop that refused products sent to it automatically. */
 export interface CatalogueStreamAttention {
   connectionId: string;

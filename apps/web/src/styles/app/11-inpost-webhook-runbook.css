@@ -292,6 +292,47 @@
   overflow-wrap: anywhere;
 }
 
+.shop-product-links__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.shop-product-links__list,
+.shop-product-links__matches {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.shop-product-links__matches p {
+  margin: 0;
+}
+
+.shop-product-links__match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.shop-product-links__product {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The end of a code is what tells two variants apart, so it is never cut. */
+.data-table td .shop-product-links__product .mono-text {
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
+}
+
 /* Button group */
 .button-group {
   display: flex;

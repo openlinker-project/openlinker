@@ -1267,6 +1267,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       label: copy.sections.catalogueStream,
       children: (
         <CatalogueStreamSection
+          connectionId={connection.id}
           form={form}
           configIsParseable={configIsParseable}
           syncCatalogueStreamToJson={syncCatalogueStreamToJson}

@@ -3,6 +3,11 @@ import type {
   CatalogTrust,
   CatalogueStreamAttention,
   CatalogueStreamOverview,
+  ShopProductLinkApproval,
+  ShopProductLinkAttention,
+  ShopProductLinkOverview,
+  ShopProductLinkPageInput,
+  ShopProductLinkRow,
   PaymentMethodMapSupport,
   AllObservedPaymentMethods,
   SetPaymentMethodMapEntryInput,
@@ -56,6 +61,19 @@ export interface ConnectionsApi {
   getCatalogueStream: (connectionId: string) => Promise<CatalogueStreamOverview>;
   listCatalogueStreamAttention: () => Promise<CatalogueStreamAttention[]>;
   resendRefusedCatalogueProducts: (connectionId: string) => Promise<{ marked: number }>;
+  getShopProductLinks: (connectionId: string) => Promise<ShopProductLinkOverview>;
+  listShopProductLinks: (
+    connectionId: string,
+    page: ShopProductLinkPageInput,
+  ) => Promise<ShopProductLinkRow[]>;
+  listShopProductLinksAttention: () => Promise<ShopProductLinkAttention[]>;
+  startShopProductCheck: (connectionId: string, input: { resume: boolean }) => Promise<void>;
+  approveShopProductLinks: (
+    connectionId: string,
+    links: ShopProductLinkApproval[],
+  ) => Promise<{ linked: number; refused: number }>;
+  approveAllShopProductLinks: (connectionId: string) => Promise<void>;
+  removeShopProductLink: (connectionId: string, linkId: string) => Promise<void>;
   getPaymentMapSupport: (connectionId: string) => Promise<{ mapSupport: PaymentMethodMapSupport }>;
   getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
   setPaymentMethodMapEntry: (
@@ -213,6 +231,44 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
         `/catalogue-stream/connections/${connectionId}/resend-refused`,
         { method: 'POST' },
       );
+    },
+    getShopProductLinks(connectionId): Promise<ShopProductLinkOverview> {
+      return request<ShopProductLinkOverview>(`/shop-product-links/connections/${connectionId}`);
+    },
+    listShopProductLinks(connectionId, { status, limit, offset }): Promise<ShopProductLinkRow[]> {
+      const query = new URLSearchParams({
+        status,
+        limit: String(limit),
+        offset: String(offset),
+      });
+      return request<ShopProductLinkRow[]>(
+        `/shop-product-links/connections/${connectionId}/links?${query.toString()}`,
+      );
+    },
+    listShopProductLinksAttention(): Promise<ShopProductLinkAttention[]> {
+      return request<ShopProductLinkAttention[]>('/shop-product-links/attention');
+    },
+    startShopProductCheck(connectionId, input): Promise<void> {
+      return request<void>(`/shop-product-links/connections/${connectionId}/check`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    approveShopProductLinks(connectionId, links): Promise<{ linked: number; refused: number }> {
+      return request<{ linked: number; refused: number }>(
+        `/shop-product-links/connections/${connectionId}/approve`,
+        { method: 'POST', body: JSON.stringify({ links }) },
+      );
+    },
+    approveAllShopProductLinks(connectionId): Promise<void> {
+      return request<void>(`/shop-product-links/connections/${connectionId}/approve-all`, {
+        method: 'POST',
+      });
+    },
+    removeShopProductLink(connectionId, linkId): Promise<void> {
+      return request<void>(`/shop-product-links/connections/${connectionId}/links/${linkId}`, {
+        method: 'DELETE',
+      });
     },
     getSyncStatus(connectionId): Promise<ConnectionSyncStatus> {
       return request<ConnectionSyncStatus>(`/connections/${connectionId}/sync-status`);
