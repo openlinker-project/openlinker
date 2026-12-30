@@ -1,0 +1,108 @@
+{
+  "connectionConfig": {
+    "environmentUnset": "Nie ustawiono",
+    "sectionTitle": "Ustawienia InPost Buy"
+  },
+  "credentials": {
+    "cancel": "Anuluj",
+    "description": "OpenLinker przechowuje oba klucze na serwerze i nigdy więcej ich nie pokazuje.",
+    "envBacked": "Ustawione w konfiguracji serwera (nie można zmienić tutaj)",
+    "label": "Klucze aplikacji InPost",
+    "pairHint": "Wpisz oba klucze tej samej aplikacji.",
+    "replace": "Wymień klucze",
+    "save": "Zapisz klucze",
+    "saveFailed": "Nie zapisano kluczy",
+    "saving": "Zapisywanie...",
+    "toast": {
+      "description": "Przetestuj połączenie, aby je sprawdzić.",
+      "title": "Zapisano nowe klucze"
+    }
+  },
+  "plugin": {
+    "name": "InPost Buy - sprzedaż w aplikacji InPost",
+    "setupCard": {
+      "badge": "Kanał sprzedaży",
+      "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
+    },
+    "tile": {
+      "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy opłacone zamówienia."
+    }
+  },
+  "schema": {
+    "clientIdRequired": "Wpisz Client ID",
+    "clientSecretRequired": "Wpisz Client secret",
+    "nameRequired": "Wpisz nazwę połączenia",
+    "organizationIdFormat": "Wpisz całe Organization ID: 36 znaków z myślnikami"
+  },
+  "setupForm": {
+    "application": {
+      "create": "W panelu InPost Merchant Portal otwórz <strong>Integrations → API</strong> i utwórz aplikację.",
+      "method": "Wybierz metodę logowania <strong>Client credentials</strong>. Panel poleca drugą metodę, ale OpenLinker z niej nie korzysta.",
+      "scopes": "Zaznacz wszystkie pięć uprawnień:",
+      "title": "Najpierw utwórz aplikację w InPost"
+    },
+    "back": "Połączenia",
+    "createFailed": "Nie utworzono połączenia",
+    "createdTitle": "Połączenie utworzone",
+    "environments": {
+      "production": "Produkcja",
+      "stage": "Środowisko testowe (Stage)"
+    },
+    "fields": {
+      "clientId": {
+        "description": "Client ID aplikacji, którą utworzysz w panelu.",
+        "label": "Client ID"
+      },
+      "clientSecret": {
+        "description": "InPost pokazuje go tylko raz. Jeśli go nie masz, utwórz nową aplikację.",
+        "label": "Client secret"
+      },
+      "environment": {
+        "description": "Klucze z jednego środowiska nie działają w drugim.",
+        "label": "Środowisko"
+      },
+      "name": {
+        "label": "Nazwa połączenia",
+        "placeholder": "InPost Buy - mój sklep"
+      },
+      "organizationId": {
+        "description": "Skopiuj je ze strony Integrations → API w panelu Merchant Portal. To nie jest pierwszy identyfikator w adresie panelu.",
+        "label": "Organization ID"
+      }
+    },
+    "submit": "Połącz i przetestuj",
+    "submitting": "Łączenie...",
+    "test": {
+      "again": "Testuj ponownie",
+      "failed": "Połączenie jeszcze nie działa",
+      "fix": "Otwórz ustawienia połączenia",
+      "notRun": "Test się nie uruchomił",
+      "passed": "Połączenie działa",
+      "passedNote": "Test nie sprawdza, czy aplikacja może zmieniać oferty i zamówienia. Upewnij się, że w panelu Merchant Portal zaznaczono wszystkie pięć uprawnień.",
+      "testing": "Testowanie..."
+    }
+  },
+  "setupPage": {
+    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami, pilnuje ich stanów magazynowych i pobiera zamówienia.",
+    "eyebrow": "Integracje",
+    "title": "Połącz InPost Buy"
+  },
+  "shippingNotice": {
+    "body": "InPost sam łączy paczkę z zamówieniem InPost Buy. Działa to tylko dla etykiety InPost (ShipX) z adresem e-mail z tego zamówienia. Nie zmieniaj adresu e-mail na etykiecie. Paczka innego przewoźnika nie pojawi się przy zamówieniu.",
+    "link": "Połącz InPost - etykiety nadawcze",
+    "linkNewTab": "Połącz InPost - etykiety nadawcze (otwiera nową kartę)",
+    "missing": "Nie masz jeszcze połączenia do etykiet InPost.",
+    "title": "Wysyłaj te zamówienia z etykietą InPost"
+  },
+  "testFailure": {
+    "allScopes": "InPost odrzucił uprawnienia aplikacji. W panelu Merchant Portal otwórz Integrations → API i zaznacz wszystkie pięć uprawnień. Jeśli nie można ich zmienić, utwórz nową aplikację i wpisz jej klucze w ustawieniach połączenia.",
+    "keys": "InPost odrzucił Client ID lub Client secret. Sprawdź oba oraz to, czy pochodzą z wybranego środowiska. Jeśli nie masz już sekretu, utwórz nową aplikację w panelu Merchant Portal.",
+    "noAnswer": "InPost nie odpowiedział. Przetestuj ponownie za kilka minut.",
+    "organization": "Klucze działają, ale nie mają dostępu do tej organizacji. Skopiuj Organization ID jeszcze raz z Integrations → API w panelu Merchant Portal. To nie jest pierwszy identyfikator w adresie panelu.",
+    "scopes": "Klucze działają, ale aplikacja nie ma uprawnienia {scopes}. W panelu Merchant Portal otwórz Integrations → API i zaznacz wszystkie pięć uprawnień. Jeśli nie można ich zmienić, utwórz nową aplikację i wpisz jej klucze w ustawieniach połączenia.",
+    "settings": "Brakuje środowiska, Organization ID lub klucza. Otwórz ustawienia połączenia i uzupełnij je.",
+    "status": "InPost odpowiedział błędem (HTTP {status}). Przetestuj ponownie za kilka minut.",
+    "unknown": "OpenLinker nie rozumie odpowiedzi InPost. Przetestuj ponownie za kilka minut."
+  }
+}

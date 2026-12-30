@@ -172,6 +172,37 @@ describe('OAuth Connection (integration)', () => {
     expect(blob.clientId).toBe('client-1');
   });
 
+  it('puts the connection in the firm that started the login and closes its plan item (#4672)', async () => {
+    const http = harness.getHttp();
+    const token = await loginAsAdmin(http, harness.getDataSource());
+    const plan = {
+      guide: true,
+      items: [{ id: 'item-1', platformType: 'allegro', roles: ['sales'] }],
+      marketplaceLabels: false,
+    };
+    const create = (name: string) =>
+      http.post('/v1/firms').set('Authorization', `Bearer ${token}`).send({ name, setupPlan: plan });
+    await create('A').expect(201);
+    const { body: firm } = (await create('B').expect(201)) as { body: { id: string } };
+    const state = await connect(token, { firmId: firm.id, setupItemId: 'item-1' });
+
+    installFetchStub();
+    const { body } = (await http
+      .get('/v1/integrations/allegro/oauth/callback')
+      .query({ code: 'auth-code-1', state })
+      .expect(200)) as { body: { connectionId: string } };
+
+    expect((await connectionService().get(body.connectionId)).firmId).toBe(firm.id);
+    const { body: firms } = await http.get('/v1/firms').set('Authorization', `Bearer ${token}`);
+    expect(firms).toEqual([
+      expect.objectContaining({ name: 'A', setupPlan: plan }),
+      expect.objectContaining({
+        name: 'B',
+        setupPlan: { ...plan, items: [{ ...plan.items[0], connectionId: body.connectionId }] },
+      }),
+    ]);
+  });
+
   it('replays an already-completed callback idempotently within the TTL window', async () => {
     const token = await loginAsAdmin(harness.getHttp(), harness.getDataSource());
     const state = await connect(token);

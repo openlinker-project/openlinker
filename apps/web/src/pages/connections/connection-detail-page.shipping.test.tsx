@@ -282,7 +282,7 @@ describe('OMS setup return link', () => {
       'href',
       '/settings/packing?step=shipping'
     );
-    expect(screen.getByRole('link', { name: /^InPost\b/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^InPost - shipping labels/ })).toHaveAttribute(
       'href',
       '/connections/new/inpost?from=oms-setup'
     );
@@ -292,7 +292,7 @@ describe('OMS setup return link', () => {
     renderWithProviders(<NewConnectionPage />, { route: '/connections/new' });
 
     expect(screen.queryByRole('link', { name: /Back to OMS setup/ })).toBeNull();
-    expect(screen.getByRole('link', { name: /^InPost\b/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^InPost - shipping labels/ })).toHaveAttribute(
       'href',
       '/connections/new/inpost'
     );

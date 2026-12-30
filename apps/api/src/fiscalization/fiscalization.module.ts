@@ -8,6 +8,7 @@
  *
  * @module apps/api/src/fiscalization
  */
+import { FirmsModule } from '@openlinker/core/firms';
 import { Module } from '@nestjs/common';
 import { FiscalizationModule } from '@openlinker/core/fiscalization';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
@@ -19,7 +20,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
 import { FiscalizationController } from './http/fiscalization.controller';
 
 @Module({
-  imports: [FiscalizationModule, OrdersModule, SalesDocumentsModule, IdentifierMappingModule, CoreIntegrationsModule, IntegrationsModule],
+  imports: [FiscalizationModule, OrdersModule, SalesDocumentsModule, IdentifierMappingModule, FirmsModule, CoreIntegrationsModule, IntegrationsModule],
   controllers: [FiscalizationController],
 })
 export class FiscalizationApiModule {}

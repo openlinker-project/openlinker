@@ -192,6 +192,8 @@ export class AllegroController {
         dto.connectionName || `Allegro ${environment ?? 'sandbox'} (${new Date().toISOString()})`,
       connectionId: dto.connectionId, // present when re-authenticating in place (#819)
       ...(orderSyncStart ? { orderSyncStart } : {}),
+      firmId: dto.firmId,
+      setupItemId: dto.setupItemId,
       initialConfig: {
         ...(environment ? { environment } : {}),
         ...(dto.masterCatalogConnectionId

@@ -8,6 +8,8 @@
  *
  * @module apps/api/src/sales-documents
  */
+import type { IFirmScopeService } from '@openlinker/core/firms';
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import { BadRequestException } from '@nestjs/common';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
@@ -43,15 +45,33 @@ function buildMetadata(overrides: Partial<AdapterMetadata> = {}): AdapterMetadat
 describe('SalesDocumentCapabilityGuardService', () => {
   let integrations: jest.Mocked<Pick<IIntegrationsService, 'getAdapter'>>;
   let connections: jest.Mocked<Pick<IConnectionService, 'list'>>;
+  let firmScope: IFirmScopeService;
   let service: SalesDocumentCapabilityGuardService;
 
   beforeEach(() => {
     integrations = { getAdapter: jest.fn() };
+    firmScope = singleFirmScopeService();
     connections = { list: jest.fn().mockResolvedValue([buildConnection({ id: 'conn-1' })]) };
     service = new SalesDocumentCapabilityGuardService(
       integrations as unknown as IIntegrationsService,
       connections as unknown as IConnectionService,
+      firmScope,
     );
+  });
+
+  it('should check the firm of every channel a rule names, and not of the ones it leaves out', async () => {
+    const check = jest.spyOn(firmScope, 'assertMayWorkTogether');
+    await service.assertSameFirm(
+      [
+        { field: 'sourceConnection', op: 'in', values: ['a', 'b'] },
+        { field: 'sourceConnection', op: 'notIn', values: ['c'] },
+      ],
+      'issuer',
+    );
+    expect(check.mock.calls).toEqual([
+      ['a', 'issuer'],
+      ['b', 'issuer'],
+    ]);
   });
 
   describe('assertSourceConnectionsExist (#4437)', () => {

@@ -310,6 +310,7 @@ export function GenerateLabelForm({
   // `pickupPointResolvesAsync` PlatformContribution slot. `usePlatform` is a
   // hook — keep this call unconditional at the top of the component.
   const sourcePlatform = usePlatform(sourceConnection?.platformType);
+  const sourcePlatformName = sourcePlatform?.shortLabel ?? sourcePlatform?.displayName;
   // E-59: an operator who changed the delivery method in OpenLinker and left no
   // pickup point removed it on purpose. Allegro is not going to supply one, so
   // "waiting for Allegro" would be false and its Retry button would do nothing.
@@ -709,7 +710,7 @@ export function GenerateLabelForm({
             <Alert tone="info" className="generate-label-form__pickup-retry">
               <strong>{copy.pickupRetry.title}</strong>
               <p>
-                {interpolate(copy.pickupRetry.body, { provider: sourcePlatform?.displayName ?? '' })}
+                {interpolate(copy.pickupRetry.body, { provider: sourcePlatformName ?? '' })}
               </p>
               <Button
                 type="button"
@@ -936,9 +937,9 @@ export function GenerateLabelForm({
                         pointKind: pickupFieldLabel,
                       })
                     : paczkomatIsBuyerSelected
-                    ? sourcePlatform?.displayName
+                    ? sourcePlatformName
                       ? interpolate(copy.pickup.buyerSelectedVia, {
-                          provider: sourcePlatform.displayName,
+                          provider: sourcePlatformName,
                         })
                       : copy.pickup.buyerSelected
                     : interpolate(copy.pickup.typeCode, { pointKind: pickupFieldLabel })

@@ -717,6 +717,28 @@ export type {
 } from './application/interfaces/order-refund-relay.service.interface';
 export { OrderRefundRelayService } from './application/services/order-refund-relay.service';
 export type { SourceRefundObservation } from './domain/types/source-refund-observation.types';
+export type { OrderCancelPreflight } from './domain/ports/capabilities/order-cancel-preflight.capability';
+export {
+  isOrderCancelPreflight,
+  ORDER_CANCEL_PREFLIGHT_CAPABILITY,
+} from './domain/ports/capabilities/order-cancel-preflight.capability';
+export {
+  OrderCancelBlockReasonValues,
+  readOrderCancelPreflightAnswer,
+} from './domain/types/order-cancel-preflight.types';
+export type {
+  OrderCancelBlockReason,
+  OrderCancelPreflightAnswer,
+  OrderCancelPreflightVerdict,
+} from './domain/types/order-cancel-preflight.types';
+export type {
+  IOrderCancelPreflightService,
+  OrderCancelPreflightInput,
+} from './application/interfaces/order-cancel-preflight.service.interface';
+export {
+  ORDER_CANCEL_PREFLIGHT_BUDGET_MS,
+  OrderCancelPreflightService,
+} from './application/services/order-cancel-preflight.service';
 export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export {
@@ -931,6 +953,14 @@ export type {
   SourceOrderSyncResult,
 } from './application/interfaces/source-order-fetch.service.interface';
 export { SourceOrderReferenceKindValues } from './application/interfaces/source-order-fetch.service.interface';
+export { DeliveryKindValues, readDeliveryKind, type DeliveryKind } from './domain/types/delivery-kind.types';
+export {
+  NO_ORDER_DESTINATION,
+  ORDER_DESTINATION_CONFIG_KEY,
+  chooseOrderShop,
+  isOrderShop,
+  type OrderShopChoice,
+} from './domain/types/order-shop-choice.types';
 export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';
@@ -1200,3 +1230,4 @@ export type {
   ObservedSourcePaymentMethod,
   PaymentMethodFillCandidate,
 } from './domain/types/observed-source-payment-method.types';
+export type { OrderActivity } from './domain/types/order-activity.types';

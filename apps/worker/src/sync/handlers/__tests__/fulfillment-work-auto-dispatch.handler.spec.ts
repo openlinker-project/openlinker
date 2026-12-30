@@ -9,10 +9,15 @@
  *
  * @module apps/worker/src/sync/handlers/__tests__
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import { SyncJobExecutionError } from '@openlinker/core/sync';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 import {
+  AUTO_DISPATCH_OUTCOME_REASONS,
+  LabelPurchaseUnsettledException,
   OrderNotDispatchableHeldException,
   OrderNotDispatchablePaymentStatusException,
   ShippingProviderRejectionException,
@@ -30,6 +35,7 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
   let orderRecords: { getOrderRecord: jest.Mock };
   let products: { getVariantsByIds: jest.Mock };
   let routing: { resolve: jest.Mock };
+  let dispatchRouter: { routeDispatch: jest.Mock };
 
   const readyRecord = (overrides: Record<string, unknown> = {}) => ({
     internalOrderId: 'ol_order_1',
@@ -118,6 +124,12 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
     orderRecords = { getOrderRecord: jest.fn().mockResolvedValue(readyRecord()) };
     products = { getVariantsByIds: jest.fn().mockResolvedValue([{ id: 'v1', weightGrams: 200 }]) };
 
+    dispatchRouter = {
+      routeDispatch: jest
+        .fn()
+        .mockResolvedValue({ status: 'via-shipment', shipmentId: 'ol_shipment_1' }),
+    };
+
     handler = new FulfillmentWorkAutoDispatchHandler(
       integrations as never,
       worklist as never,
@@ -125,8 +137,79 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
       shipmentDispatch as never,
       orderRecords as never,
       products as never,
-      routing as never
+      routing as never,
+      dispatchRouter as never
     );
+  });
+
+  describe('telling the channel once the label exists (#4659)', () => {
+    const onClose = (): void => {
+      integrations.getAdapter.mockResolvedValue({
+        connection: { config: { autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } } },
+        metadata: {},
+      });
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: new Date() }));
+    };
+
+    it('should route the closed work after the purchase, not before', async () => {
+      onClose();
+      const order: string[] = [];
+      shipmentDispatch.dispatch.mockImplementation(() => {
+        order.push('buy');
+        return Promise.resolve({ kind: 'dispatched', shipment: { id: 'ol_shipment_1' } });
+      });
+      dispatchRouter.routeDispatch.mockImplementation(() => {
+        order.push('tell');
+        return Promise.resolve({ status: 'via-shipment', shipmentId: 'ol_shipment_1' });
+      });
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+      expect(order).toEqual(['buy', 'tell']);
+      expect(dispatchRouter.routeDispatch).toHaveBeenCalledWith('w1');
+    });
+
+    it('should route it when a retry finds the label already bought', async () => {
+      onClose();
+      shipmentQuery.findByFulfillmentWorkIds.mockResolvedValue(
+        new Map([['w1', [{ id: 's1', providerShipmentId: 'p1' }]]])
+      );
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+      expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
+      expect(dispatchRouter.routeDispatch).toHaveBeenCalledWith('w1');
+    });
+
+    it('should tell nobody when the label is refused', async () => {
+      onClose();
+      products.getVariantsByIds.mockResolvedValue([{ id: 'v1', weightGrams: null }]);
+
+      expect(await handler.execute(job(validPayload))).toMatchObject({
+        outcome: 'business_failure',
+      });
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should tell nobody when the box was reopened meanwhile', async () => {
+      onClose();
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: null }));
+
+      await handler.execute(job(validPayload));
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should tell nobody with the on-accept trigger, where the close does it', async () => {
+      worklist.get.mockResolvedValue(workView({ parcelClosedAt: new Date() }));
+
+      await handler.execute(job(validPayload));
+      expect(dispatchRouter.routeDispatch).not.toHaveBeenCalled();
+    });
+
+    it('should still succeed when the relay throws', async () => {
+      onClose();
+      dispatchRouter.routeDispatch.mockRejectedValue(new Error('redis down'));
+
+      expect(await handler.execute(job(validPayload))).toEqual({ outcome: 'ok' });
+    });
   });
 
   it('should report a malformed payload as terminal without calling anything', async () => {
@@ -233,6 +316,7 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
         },
       },
       parcel: { weightGrams: 400 },
+      unattended: true,
     });
   });
 
@@ -350,6 +434,66 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
     });
   });
 
+  describe('a purchase with an unknown outcome', () => {
+    const terminal = {
+      outcome: 'business_failure',
+      outcomeReason: 'auto_dispatch_outcome_unknown',
+    };
+    const ambiguous = (): Error =>
+      Object.assign(new Error('socket hang up'), { writeOutcomeUnknown: true });
+    const routeTo = (carrier: Record<string, unknown>): void => {
+      routing.resolve.mockResolvedValue({
+        processorKind: 'ol_managed_carrier',
+        processorConnectionId: 'carrier-1',
+        source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(carrier);
+    };
+
+    it('should end as its own reason when the carrier has no reference lookup', async () => {
+      routeTo({});
+      shipmentDispatch.dispatch.mockRejectedValue(ambiguous());
+
+      expect(await handler.execute(job(validPayload))).toEqual(terminal);
+    });
+
+    it('should retry when the carrier can be asked for the label', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(ambiguous());
+
+      const error: unknown = await handler.execute(job(validPayload)).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(SyncJobExecutionError);
+      // With the ambiguous write as its cause the carrier's classifier would kill the job.
+      expect((error as SyncJobExecutionError).cause).toBeUndefined();
+    });
+
+    it('should end when the carrier was asked and did not confirm a label', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(
+        new LabelPurchaseUnsettledException('ol_order_1', 's1', false)
+      );
+
+      expect(await handler.execute(job(validPayload))).toEqual(terminal);
+    });
+
+    it('should ask again when the lookup failed, and stop on the last attempt', async () => {
+      routeTo({ findShipmentByReference: jest.fn() });
+      shipmentDispatch.dispatch.mockRejectedValue(
+        new LabelPurchaseUnsettledException('ol_order_1', 's1', true, new Error('503'))
+      );
+
+      await expect(handler.execute(job(validPayload))).rejects.toBeInstanceOf(
+        SyncJobExecutionError
+      );
+      expect(await handler.execute({ ...job(validPayload), attempts: 9 } as SyncJob)).toEqual(
+        terminal
+      );
+    });
+  });
+
   it('should treat any other adapter/infra failure as RETRYABLE', async () => {
     shipmentDispatch.dispatch.mockRejectedValue(new Error('network blip'));
 
@@ -437,6 +581,20 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
       expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
     });
 
+    it('should refuse (no-template) before dispatch when the carrier requires a size and none is set', async () => {
+      routing.resolve.mockResolvedValue(ruleResolution(null));
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        getSupportedMethods: () => ['paczkomat', 'kurier'],
+        getParcelRequirements: () => ({ requiresDimensions: false, requiresTemplate: true }),
+      });
+
+      expect(await handler.execute(job(validPayload))).toEqual({
+        outcome: 'business_failure',
+        outcomeReason: 'auto_dispatch_no_template',
+      });
+      expect(shipmentDispatch.dispatch).not.toHaveBeenCalled();
+    });
+
     it('should not refuse when the carrier declares no dimension requirement', async () => {
       routing.resolve.mockResolvedValue(ruleResolution(null));
       integrations.getCapabilityAdapter.mockResolvedValue(dimensionAdapter(false));
@@ -448,6 +606,24 @@ describe('FulfillmentWorkAutoDispatchHandler', () => {
       await handler.execute(job(validPayload));
 
       expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the refusal strings an operator reads back (#2729)', () => {
+    it('should write exactly the outcomeReason strings the refusal read classifies', () => {
+      // `GET connections/:id/auto-dispatch/refusals` maps these strings to a
+      // reason code through `AUTO_DISPATCH_OUTCOME_REASONS`. A string the
+      // handler writes that the table does not know would surface as `unknown`,
+      // and a table entry the handler never writes is a promise nothing keeps.
+      const source = readFileSync(
+        join(__dirname, '..', 'fulfillment-work-auto-dispatch.handler.ts'),
+        'utf8'
+      );
+      const written = new Set(
+        Array.from(source.matchAll(/'(auto_dispatch_[a-z_]+)'/g), (m) => m[1])
+      );
+
+      expect([...written].sort()).toEqual(Object.keys(AUTO_DISPATCH_OUTCOME_REASONS).sort());
     });
   });
 });

@@ -17,6 +17,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type Path } from 'react-hook-form';
 import { useAdaptersQuery } from '../../adapters';
+import { useSetupDefaults } from '../lib/embedded-setup';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
 import { CORE_CAPABILITY_VALUES, type CoreCapability } from '../api/connections.types';
 import {
@@ -89,7 +90,7 @@ export function WoocommerceSetupForm(): ReactElement {
   const adaptersQuery = useAdaptersQuery();
 
   const form = useForm<WoocommerceSetupFormValues, undefined, WoocommerceSetupFormSubmission>({
-    defaultValues: WOOCOMMERCE_SETUP_DEFAULT_VALUES,
+    defaultValues: useSetupDefaults(WOOCOMMERCE_SETUP_DEFAULT_VALUES),
     resolver: zodResolver(woocommerceSetupSchema),
     mode: 'onBlur',
   });

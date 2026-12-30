@@ -41,6 +41,8 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Shipping label | Etykieta nadawcza | |
 | Tracking number | Numer przesyłki | what the buyer is given to follow the parcel; the same identifier as the waybill number, so use "Numer przesyłki" in buyer-facing and status text |
 | Carrier | Przewoźnik | |
+| InPost Buy - sales in the InPost app | InPost Buy - sprzedaż w aplikacji InPost | the sales channel (platform `inpost-vonhalsky`), short form "InPost Buy"; never bare "InPost", which is the shipping connection |
+| InPost - shipping labels | InPost - etykiety nadawcze | the ShipX connection (platform `inpost`) that buys labels, short form "InPost" |
 | Delivery method | Metoda dostawy | the buyer's chosen way of delivery on a sales channel |
 | Routing (who ships a delivery method) | Przypisanie przewoźnika | plural "przypisania przewoźników"; never "routing" in Polish copy |
 | Box (at the pack bench) | Karton | what the packer closes; the shipment it becomes is a "paczka" |
@@ -56,13 +58,17 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Shelf | Półka | where a packer takes an item from or puts it back |
 | Return | Zwrot | goods coming back |
 | Refund | Zwrot pieniędzy | money going back; never just "zwrot" |
+| Refunded / partially refunded | Zwrócono pieniądze / częściowo zwrócono pieniądze | the state of an order or its badge; never "zwrócone", which reads as goods sent back. "Zwrócono" alone only under a payment heading; "Zwrot części kwoty" for a partial refund in a tight badge |
+| Disposition (of returned units) | Rozdysponowanie | deciding what happens to received units; a finished return is "rozdysponowany", never "rozliczony", which reads as payment |
 | Restock | Przyjęcie na stan | |
 | Stock | Stan magazynowy | |
+| Unknown stock | Nieznany stan | we have no number; never "brak stanu", which reads as sold out |
 | Inventory | Stany magazynowe | the area / module |
 | Warehouse | Magazyn | a physical site, as in "Magazyn główny"; never the name of the module |
 | Warehouse location | Lokalizacja magazynowa | |
 | Reservation | Rezerwacja | |
 | Hold | Wstrzymanie | verb: wstrzymaj |
+| Ask to stop (cancel fulfilment work) | Przerwanie pracy | never "wstrzymanie", which is a hold |
 | Sales document | Dokument sprzedaży | invoice or receipt |
 | Invoice | Faktura | |
 | Correction invoice | Faktura korygująca | short form "korekta" in tight space |

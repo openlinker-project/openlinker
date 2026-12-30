@@ -104,7 +104,7 @@ export interface PlatformOAuthReauth {
   callbackPath: string;
   start: (
     api: Partial<PluginApiNamespaces>,
-    input: OAuthReauthStartInput,
+    input: OAuthReauthStartInput
   ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
@@ -177,6 +177,47 @@ export interface PlatformSetupCard {
    * `hideFromCreateConnection` (hidden from the by-hand advanced form only).
    */
   featured?: boolean;
+  /** How the connections page shows this platform (#4667). Omit to keep it out of the page's guide. */
+  tile?: PlatformTile;
+}
+
+/** Where a platform stands on the way of an order. */
+export type PlatformPlace = 'sales' | 'products' | 'shipping' | 'invoices';
+/** What a platform can be connected for. */
+export type PlatformJob = 'products' | 'offers' | 'orders' | 'labels' | 'docs';
+
+/** One field of the platform's login data, as its setup wizard calls it. */
+export interface PlatformLoginField {
+  /** The key it is stored under in the connection's credentials. */
+  key: string;
+  label: string;
+  secret?: boolean;
+}
+
+export interface PlatformTile {
+  /** The route of the platform's setup wizard; the connections page runs the same wizard in place. */
+  wizard: RouteObject;
+  /** Two or three letters on the platform's mark. */
+  code: string;
+  place: PlatformPlace;
+  /** Whether several of them are counted as shops or as accounts. */
+  counts: 'shops' | 'accounts';
+  /** Where it stands among the platforms of the same place. */
+  order?: number;
+  /**
+   * What is typed again when the platform refuses the login data. Saved over the
+   * stored data, so an optional part left out here stays as it is. Absent for a
+   * platform the operator logs in to on its own page.
+   */
+  loginFields?: readonly PlatformLoginField[];
+  /** What the operator gets, one sentence per job (getters, resolved in the operator's language). */
+  jobs: Partial<Record<PlatformJob, string>>;
+  /** It can import orders, but a new connection starts with that switched off. */
+  ordersStartOff?: boolean;
+  /** Its pick-up points are parcel lockers, called so by the operator. */
+  parcelLockers?: boolean;
+  /** One connection does either sales or products, so products are ticked as a connection of their own. */
+  separateProducts?: boolean;
 }
 
 /**
@@ -246,7 +287,7 @@ export interface ConnectionConfigContribution {
    */
   applyToConfig: (
     config: Record<string, unknown>,
-    patch: Record<string, unknown>,
+    patch: Record<string, unknown>
   ) => Record<string, unknown>;
 }
 
@@ -402,13 +443,7 @@ export interface BulkOfferRowSectionProps {
  * doesn't depend on `shared/ui`. The chip render site (which already imports
  * `shared/ui`) accepts it where `StatusBadgeTone` is expected.
  */
-export type OfferBlockerTone =
-  | 'error'
-  | 'info'
-  | 'neutral'
-  | 'review'
-  | 'success'
-  | 'warning';
+export type OfferBlockerTone = 'error' | 'info' | 'neutral' | 'review' | 'success' | 'warning';
 
 /**
  * Static descriptor for a platform-specific offer blocker (#1096). The host
@@ -708,7 +743,7 @@ export interface OfferValidationContribution {
    */
   missingParameterNames?: (
     schema: readonly CategoryParameterLike[],
-    supplied: readonly SuppliedParameterLike[],
+    supplied: readonly SuppliedParameterLike[]
   ) => readonly string[];
   /**
    * Error codes with which this marketplace refuses an offer because of the
@@ -903,6 +938,16 @@ export interface OrderReferenceCopy {
   hint: string;
 }
 
+/**
+ * What a platform may read to word a failed connection test. The tester's
+ * English `message` is left out, so no plugin can show it as its own copy.
+ */
+export interface ConnectionTestFailure {
+  readonly outcome?: string;
+  readonly status?: number;
+  readonly permissions?: { readonly missing: ReadonlyArray<{ readonly code: string }> };
+}
+
 export interface PlatformContribution {
   /** Human-readable display name (dropdown labels, etc.). */
   displayName: string;
@@ -911,7 +956,8 @@ export interface PlatformContribution {
    * face (#3670). Set it only when part of `displayName` is incidental detail
    * (`Subiekt GT (Sfera GT bridge)` → `Subiekt GT`); omitted, surfaces use
    * `displayName`. Declared here because only the plugin knows which part of
-   * its own name is detail - see `resolvePlatformShortLabel`.
+   * its own name is detail - see `resolvePlatformShortLabel`. Sentences that
+   * name the platform use it too ("InPost - shipping labels" → "InPost").
    */
   shortLabel?: string;
   /**
@@ -1025,6 +1071,12 @@ export interface PlatformContribution {
    * with a read-only tooltip.
    */
   ConnectionActions?: ComponentType<{ connection: Connection; readOnly?: boolean }>;
+  /**
+   * The sentence for a failed connection test in this platform's own words,
+   * naming what to fix and where. `null` means the host's sentence for the
+   * outcome, followed by the tester's English detail.
+   */
+  describeTestFailure?: (failure: ConnectionTestFailure) => string | null;
   /** Listing-detail: gate the "Edit offer" button on `ListingDetailPage`. */
   supportsListingEdit?: boolean;
   /**

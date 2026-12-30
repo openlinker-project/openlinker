@@ -12,6 +12,7 @@
  *
  * @module plugins/inpost
  */
+import { getMessages } from '../../shared/i18n';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getInpostMessages, inpostMessages } from './messages';
@@ -29,19 +30,47 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
     routes: [inpostSetupRoute],
   },
   platform: {
-    displayName: 'InPost',
+    // Says what the connection does: `inpost-vonhalsky` is another InPost product.
+    get displayName(): string {
+      return getInpostMessages().plugin.name;
+    },
+    shortLabel: 'InPost',
     // InPost reports `taken_by_courier`, so a shop on the handover moment needs no click (#4465).
     reportsCarrierPickup: true,
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {
-      title: 'InPost',
+      get title(): string {
+        return getInpostMessages().plugin.name;
+      },
       get description(): string {
         return getInpostMessages().plugin.setupCard.description;
       },
       to: '/connections/new/inpost',
       get badge(): string {
         return getInpostMessages().plugin.setupCard.badge;
+      },
+      tile: {
+        wizard: inpostSetupRoute,
+        code: 'IP',
+        place: 'shipping',
+        counts: 'accounts',
+        order: 1,
+        parcelLockers: true,
+        loginFields: [
+          {
+            key: 'apiToken',
+            get label(): string {
+              return getMessages('connections').inpostSetupForm.fields.apiToken.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get labels(): string {
+            return getInpostMessages().plugin.tile.labels;
+          },
+        },
       },
     },
     get sectionTitle(): string {

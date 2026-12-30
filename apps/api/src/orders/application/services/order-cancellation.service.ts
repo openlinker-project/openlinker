@@ -19,6 +19,9 @@
  *
  * 1. Gates (all 409, nothing written): already cancelled, already shipped, fiscal
  *    receipt, unsettled invoice, work a holder accepted (soft, acknowledgeable).
+ *    Last, the channel's own rule (`IOrderCancelPreflightService`): a channel may
+ *    allow a cancel only after a refund. It is asked before the label is voided,
+ *    and a channel that has a rule and cannot be asked refuses the cancel.
  * 2. Open the `order.cancel_request` row. A row already open means a cancel is in
  *    flight (the TTL is ADR-044's mandated way out of a hung one).
  * 3. Void every outstanding label. A carrier that cannot void aborts the cancel
@@ -75,6 +78,7 @@ import {
   cancelRequestTargetRef,
   DuplicateRefundRecordException,
   isOrderCancelReason,
+  ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
   ORDER_CHANGE_SERVICE_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
@@ -83,6 +87,7 @@ import {
   OPERATOR_ORDER_ORIGIN_ID,
   orderCancelReasonRequiresNote,
   orderStockRestoreDedupeKey,
+  type IOrderCancelPreflightService,
   type IOrderCancellationEffectsService,
   type IOrderChangeService,
   type IOrderLifecycleRelayService,
@@ -131,9 +136,10 @@ import {
 /**
  * The per-order lock only has to cover gate-read -> open of the request row; once
  * the row exists a peer's own `openOrReuse` sees it. Single-shot, no heartbeat -
- * the `order-refund-lock` shape.
+ * the `order-refund-lock` shape. The gates include one question to the channel, so
+ * this must stay above `ORDER_CANCEL_PREFLIGHT_BUDGET_MS`.
  */
-const ORDER_CANCEL_LOCK_TTL_MS = 30_000;
+export const ORDER_CANCEL_LOCK_TTL_MS = 30_000;
 
 /**
  * A channel's failure text is shown to the operator and stored on the request, but
@@ -232,7 +238,9 @@ export class OrderCancellationService implements IOrderCancellationService {
     @Inject(ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN)
     private readonly effects: IOrderCancellationEffectsService,
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
-    private readonly refunds: IOrderRefundService
+    private readonly refunds: IOrderRefundService,
+    @Inject(ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN)
+    private readonly preflight: IOrderCancelPreflightService
   ) {}
 
   async cancelOrder(input: CancelOrderInput): Promise<CancelOrderResult> {
@@ -270,6 +278,7 @@ export class OrderCancellationService implements IOrderCancellationService {
 
     const shipments = await this.shipmentQuery.getOutboundByOrderId(input.internalOrderId);
     await this.assertCancellable(order, shipments, input.acknowledgeAcceptedWork);
+    await this.assertChannelAllowsCancel(order);
 
     const { change, opened } = await this.changes.openOrReuse({
       internalOrderId: input.internalOrderId,
@@ -389,6 +398,41 @@ export class OrderCancellationService implements IOrderCancellationService {
         'ORDER_WORK_ACCEPTED_NEEDS_ACK',
         'Someone has already accepted or started picking this order. Cancelling cancels that work underneath them. Confirm to go ahead.'
       );
+    }
+  }
+
+  /**
+   * The channel's own rule, asked last because it is the only gate that leaves
+   * OpenLinker, and before any write: `voidLabels` cannot be undone.
+   */
+  private async assertChannelAllowsCancel(order: OrderRecord): Promise<void> {
+    const verdict = await this.preflight.check({
+      internalOrderId: order.internalOrderId,
+      sourceConnectionId: order.sourceConnectionId,
+    });
+    if (verdict.status === 'allowed') return;
+
+    const channel = verdict.channelName;
+    if (verdict.status === 'unknown') {
+      throw new OrderCancellationRefusedError(
+        'CHANNEL_CANCEL_CHECK_FAILED',
+        `OpenLinker could not check with ${channel} whether this order can be cancelled, so nothing was changed. Try again in a moment.`,
+        { channel }
+      );
+    }
+    switch (verdict.reason) {
+      case 'refund-required':
+        throw new OrderCancellationRefusedError(
+          'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+          `${channel} does not allow cancelling a paid order. Refund it in the ${channel} panel, then cancel it here.`,
+          { channel }
+        );
+      case 'refund-in-progress':
+        throw new OrderCancellationRefusedError(
+          'CHANNEL_REFUND_NOT_SETTLED',
+          `The refund for this order is still in progress in ${channel}. Wait until it is paid, then cancel the order here. Do not refund it again.`,
+          { channel }
+        );
     }
   }
 

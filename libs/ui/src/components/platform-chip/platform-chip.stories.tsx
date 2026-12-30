@@ -21,6 +21,7 @@ export const Platforms: Story = {
       <PlatformChip platform="amazon" name="Amazon DE" platformLabel="Amazon" />
       <PlatformChip platform="shopify" name="Brand store" platformLabel="Shopify" />
       <PlatformChip platform="inpost" name="InPost" platformLabel="InPost" />
+      <PlatformChip platform="inpost-vonhalsky" name="InPost Buy" platformLabel="InPost Buy" />
       <PlatformChip platform="dpd" name="DPD Polska" platformLabel="DPD" />
     </div>
   ),

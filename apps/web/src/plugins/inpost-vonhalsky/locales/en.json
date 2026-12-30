@@ -1,0 +1,108 @@
+{
+  "connectionConfig": {
+    "environmentUnset": "Not set",
+    "sectionTitle": "InPost Buy settings"
+  },
+  "credentials": {
+    "cancel": "Cancel",
+    "description": "OpenLinker keeps both keys on the server and never shows them again.",
+    "envBacked": "Set in the server configuration (cannot be changed here)",
+    "label": "InPost application keys",
+    "pairHint": "Enter both keys of the same application.",
+    "replace": "Replace the keys",
+    "save": "Save the keys",
+    "saveFailed": "The keys were not saved",
+    "saving": "Saving...",
+    "toast": {
+      "description": "Test the connection to check them.",
+      "title": "New keys saved"
+    }
+  },
+  "plugin": {
+    "name": "InPost Buy - sales in the InPost app",
+    "setupCard": {
+      "badge": "Sales channel",
+      "description": "Connect your store on InPost Buy (InPost Von Halsky), the marketplace in the InPost Mobile app. This does not buy shipping labels."
+    },
+    "tile": {
+      "offers": "You list offers in the InPost panel and we keep their stock up to date.",
+      "orders": "We fetch paid orders."
+    }
+  },
+  "schema": {
+    "clientIdRequired": "Enter the client ID",
+    "clientSecretRequired": "Enter the client secret",
+    "nameRequired": "Enter a connection name",
+    "organizationIdFormat": "Enter the whole Organization ID: 36 characters with hyphens"
+  },
+  "setupForm": {
+    "application": {
+      "create": "In the InPost Merchant Portal open <strong>Integrations → API</strong> and create an application.",
+      "method": "Choose the login method <strong>Client credentials</strong>. The portal recommends the other method, but OpenLinker does not use it.",
+      "scopes": "Select all five permissions:",
+      "title": "First, create an application in InPost"
+    },
+    "back": "Connections",
+    "createFailed": "The connection was not created",
+    "createdTitle": "Connection created",
+    "environments": {
+      "production": "Production",
+      "stage": "Test environment (Stage)"
+    },
+    "fields": {
+      "clientId": {
+        "description": "The client ID of the application that you created.",
+        "label": "Client ID"
+      },
+      "clientSecret": {
+        "description": "InPost shows it once. If you lost it, create a new application.",
+        "label": "Client secret"
+      },
+      "environment": {
+        "description": "Keys from one environment do not work in the other.",
+        "label": "Environment"
+      },
+      "name": {
+        "label": "Connection name",
+        "placeholder": "InPost Buy - my store"
+      },
+      "organizationId": {
+        "description": "Copy it from the page Integrations → API in the Merchant Portal. It is not the first ID in the portal address.",
+        "label": "Organization ID"
+      }
+    },
+    "submit": "Connect and test",
+    "submitting": "Connecting...",
+    "test": {
+      "again": "Test again",
+      "failed": "The connection does not work yet",
+      "fix": "Open the connection settings",
+      "notRun": "The test did not run",
+      "passed": "The connection works",
+      "passedNote": "The test cannot check whether the application may change offers and orders. Make sure that all five permissions are selected in the Merchant Portal.",
+      "testing": "Testing..."
+    }
+  },
+  "setupPage": {
+    "description": "OpenLinker links your InPost Buy offers to your products, keeps their stock up to date and imports your orders.",
+    "eyebrow": "Integrations",
+    "title": "Connect InPost Buy"
+  },
+  "shippingNotice": {
+    "body": "InPost links a parcel to an InPost Buy order by itself. This works only for an InPost label (ShipX) that carries the email of that order. Do not change the email on the label. A parcel with another carrier does not show on the order.",
+    "link": "Connect InPost - shipping labels",
+    "linkNewTab": "Connect InPost - shipping labels (opens a new tab)",
+    "missing": "You do not have a connection for InPost labels yet.",
+    "title": "Send these orders with InPost labels"
+  },
+  "testFailure": {
+    "allScopes": "InPost refused the permissions of the application. In the Merchant Portal open Integrations → API and select all five permissions. If you cannot change them, create a new application and enter its keys in the connection settings.",
+    "keys": "InPost refused the client ID or the client secret. Check both, and check that they belong to the selected environment. If you lost the secret, create a new application in the Merchant Portal.",
+    "noAnswer": "InPost did not answer. Test again in a few minutes.",
+    "organization": "The keys work, but they have no access to this organization. Copy the Organization ID again from Integrations → API in the Merchant Portal. It is not the first ID in the portal address.",
+    "scopes": "The keys work, but the application does not have the permission {scopes}. In the Merchant Portal open Integrations → API and select all five permissions. If you cannot change them, create a new application and enter its keys in the connection settings.",
+    "settings": "The environment, the Organization ID or a key is missing. Open the connection settings and fill them in.",
+    "status": "InPost answered with an error (HTTP {status}). Test again in a few minutes.",
+    "unknown": "InPost gave an answer that OpenLinker does not understand. Test again in a few minutes."
+  }
+}

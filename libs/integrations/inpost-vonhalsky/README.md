@@ -7,29 +7,21 @@ Mobile app. This is not the InPost shipping adapter: that one is
 ## Status
 
 The package logs in, tests the connection, links the seller's offers to products, writes their stock and
-price, and reads their live status. It does not read orders or create offers yet.
+price, reads their live status, and reads orders. It does not create offers yet.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
 
 ## Setup
 
-The [setup guide](./docs/setup-guide.md) covers the offer link and the stock reserve. This section covers
-the connection.
+The [setup guide](./docs/setup-guide.md) is for the seller: the application in the Merchant Portal, the form
+in OpenLinker, the offer link, the stock reserve, orders and the shipping rule. This section is the reference.
 
-1. Open the InPost Merchant Portal and go to *Integrations -> API*.
-2. Copy the *Organization ID*.
-3. Create an application with the login method *Client credentials*.
-4. Select all five scopes: `api:categories:read`, `api:offers:read`, `api:offers:write`,
-   `api:orders:read` and `api:orders:write`.
-5. Copy the client ID and the client secret. InPost shows the secret once. If you lose it, create a new
-   application.
-
-There is no form for this platform in the OpenLinker UI yet. Create the connection with
-`POST /v1/connections`.
+The form in the OpenLinker UI is `/connections/new/inpost-vonhalsky`. It creates the connection with
+`POST /v1/connections`:
 
 **Credentials**:
 
@@ -148,6 +140,44 @@ Set a variable to `false` in the worker's environment to turn a task off.
 | Offer link | `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED` |
 | Stock read-back | `OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED` |
 | Offer status | `OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` |
+
+## Orders
+
+The `inpost-vonhalsky-orders-poll` task runs every 5 minutes. InPost has no webhooks, so this task is the only
+way that orders come in. `OL_INPOST_VONHALSKY_ORDERS_POLL_SCHEDULER_ENABLED=false` in the worker's environment
+turns it off.
+
+- **Which orders**: InPost lists only paid orders, and it accepts a paid order by itself. OpenLinker imports
+  `ACCEPTED` orders. `REFUSED`, `REJECTED` and `CANCELED` cancel the order in OpenLinker. An order with
+  another status is not imported.
+- **Paging**: the list has only `limit` (at most 30) and `offset`. After each page the time window moves to
+  the newest order of that page. The next poll starts 15 minutes before the last complete one. A repeated
+  order has the same event key, so it is not imported again.
+- **Lines**: InPost sends one line for each unit, without a line id. OpenLinker counts equal units and builds
+  the line id from the offer and the final price: `{offerId}:{price in grosze}`.
+- **Email**: `delivery.email` is a hash, and it is new for every order. InPost links the parcel to the order
+  by it, so OpenLinker passes it on unchanged. Mail to this address reaches the buyer. OpenLinker sees each
+  order as a new customer.
+- **Addresses**: for a locker order, `delivery.address` is the address of the locker. The buyer's document
+  uses the invoice address, or the customer address when there is no invoice request.
+- **Tax id**: a foreign `taxIdPrefix` is put in front of the number. `PL` is left out, because KSeF reads a
+  Polish number by its ten digits.
+- **SKU**: the line shows the offer's `externalId`. InPost's own `sku` can belong to another seller.
+- **Cash on delivery**: not seen on Stage yet. If InPost hides such an order as unpaid, OpenLinker does not
+  import it.
+- **No ship-by date**: the API returns only the delivery date for the buyer.
+- **Refunds**: the order does not show a refund. OpenLinker reads the refund list. Only `refundPaymentStatus`
+  `REFUNDED` proves that the money went back.
+
+InPost has no call to cancel an order or to report a dispatch. Before a cancel, OpenLinker reads the refunds of
+the order:
+
+| Refunds of the order | Cancel in OpenLinker |
+|---|---|
+| Settled refunds cover the whole order | Allowed |
+| A refund is still `NEW` | Refused: wait for the refund |
+| Anything else | Refused: refund the order first |
+| InPost does not answer | Refused, and nothing changes |
 
 ## Tokens
 

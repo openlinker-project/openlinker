@@ -313,6 +313,7 @@ export function toOrderRecordFilters(
 ): OrderRecordFilters {
   return {
     sourceConnectionId: query.sourceConnectionId,
+    firmId: query.firmId,
     syncStatus: query.syncStatus,
     customerId: query.customerId,
     createdFrom: query.createdFrom ? new Date(query.createdFrom) : undefined,
@@ -800,7 +801,7 @@ export class OrdersController {
   async statusSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderHealthSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
     // #4025 - the open-return count reads the same id list the ?openReturn=
     // filter resolves. A failure must not fail the whole summary the list page
     // renders above its rows, and must not report 0 either: the two counts
@@ -833,6 +834,7 @@ export class OrdersController {
     const summary = await this.orderRecordRepository.countByHealth({
       giftNotAddedOrderIds,
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -867,9 +869,10 @@ export class OrdersController {
   })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async slaSummary(@Query() query: OrderSlaSummaryQueryDto): Promise<OrderSlaSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
     return this.orderRecordRepository.countBySla({
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -934,11 +937,12 @@ export class OrdersController {
   async lifecycleSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderLifecyclePhaseSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
     // Deliberately no `cancelled` scope: cancellation is this partition's TOP
     // arm, so scoping by it would re-scope the axis the partition expresses.
     return this.orderRecordRepository.countByLifecyclePhase({
       sourceConnectionId,
+      firmId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -1032,6 +1036,7 @@ export class OrdersController {
       const resolution = await this.fulfillmentRouting.resolve({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       });
       dto.deliveryResolution = this.toDeliveryResolutionDto(resolution);
       dto.deliveryRider = this.toDeliveryRiderDto(
@@ -1879,7 +1884,8 @@ export class OrdersController {
     summary: "Cancel an order at the operator's request",
     description:
       'An ADR-044 proposal: OpenLinker asks the SOURCE sales channel to cancel, and cancels locally only ' +
-      'when the channel accepts (or has no cancel verb to refuse with). Outstanding shipping labels are ' +
+      'when the channel accepts (or has no cancel verb to refuse with). A channel that allows a cancel only ' +
+      'after a refund is asked first, before anything changes. Outstanding shipping labels are ' +
       'voided first; a carrier that cannot void stops the cancel before the channel hears anything. ' +
       'On success the order is marked cancelled, stock is restored, open fulfilment work is cancelled and, ' +
       'for an invoiced order, a credit proposal is returned for POST /orders/:id/changes/:changeId/confirm. ' +
@@ -1901,7 +1907,8 @@ export class OrdersController {
     description:
       'ORDER_ALREADY_CANCELLED | ORDER_ALREADY_SHIPPED | ORDER_HAS_FISCAL_RECEIPT | INVOICE_NOT_SETTLED | ' +
       'ORDER_CANCEL_IN_FLIGHT | ORDER_WORK_ACCEPTED_NEEDS_ACK | ORDER_CANCEL_CONTENDED | ' +
-      'LABEL_NOT_VOIDABLE | CHANNEL_REFUSED_CANCEL',
+      'LABEL_NOT_VOIDABLE | CHANNEL_REFUSED_CANCEL | CHANNEL_CANNOT_CANCEL_PAID_ORDER | ' +
+      'CHANNEL_REFUND_NOT_SETTLED | CHANNEL_CANCEL_CHECK_FAILED (the last three carry `params.channel`)',
   })
   async cancelOrder(
     @Param('internalOrderId') internalOrderId: string,
@@ -2174,6 +2181,7 @@ export class OrdersController {
         statusCode: HttpStatus.CONFLICT,
         error: error.code,
         message: error.message,
+        ...(error.params ? { params: error.params } : {}),
       });
     }
     if (error instanceof OrderCancellationNotFoundError) {
@@ -2549,6 +2557,7 @@ export class OrdersController {
       ordersWithMethod.map((order) => ({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId,
+        deliveryKind: order.deliveryKind,
       }))
     );
     // Rider inputs carry each order's resolution `source` (#1791) — the rider

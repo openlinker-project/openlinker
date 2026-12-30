@@ -33,7 +33,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 - **Work returns in one place.** Record a return, receive the parcel, restock or scrap each line, and get a draft credit note. Refunds you made on the channel are recorded and capped at what the order was worth.
 - **Pack orders in OpenLinker (optional).** Turn on the OMS module and packers work from a pack bench while a supervisor assigns parcels.
 - **Run multiple stores from one dashboard.** Each connection has its own encrypted credentials and config. Two PrestaShop stores plus three Allegro accounts? One OpenLinker instance.
-- **Work in English or Polish.** Pick the language from the switch at the bottom of the sidebar or in the corner of the sign-in page; a deployment sets its default with `VITE_DEFAULT_UI_LOCALE` ([details](./docs/frontend-architecture.md#internationalization-i18n)). Polish is in **beta**: some screens may still show English text while the translation is finished. Progress is tracked in the [Interface language milestone](https://github.com/openlinker-project/openlinker/milestone/6).
+- **Work in English or Polish.** Pick the language from the switch at the bottom of the sidebar or in the corner of the sign-in page; a deployment sets its default with `VITE_DEFAULT_UI_LOCALE` ([details](./docs/frontend-architecture.md#internationalization-i18n)).
 - **You own everything.** Self-hosted, Apache 2.0. No subscription, no per-order pricing, no vendor that can shut you off. You host it; that's the trade.
 
 <p align="center">
@@ -55,7 +55,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
-| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price and status; orders not yet)* | 🚧 In progress |
+| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status and orders)* | 🚧 In progress |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |

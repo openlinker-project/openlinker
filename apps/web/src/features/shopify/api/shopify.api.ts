@@ -28,6 +28,9 @@ export interface StartShopifyOAuthInput {
   enabledCapabilities?: string[];
   /** Where order sync starts for the new connection; absent means only new orders (#4265). */
   orderSyncStart?: OrderSyncStart;
+  /** The firm the new connection belongs to, and the item of its setup plan it completes. */
+  firmId?: string;
+  setupItemId?: string;
 }
 
 export interface StartShopifyOAuthResponse {

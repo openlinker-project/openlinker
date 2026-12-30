@@ -90,6 +90,10 @@
       "badge": "API key",
       "description": "Connect your Erli seller account with your Shop API key."
     },
-    "shippingNoticeEffect": "Status \"sent\" and the tracking number"
+    "shippingNoticeEffect": "Status \"sent\" and the tracking number",
+    "tile": {
+      "offers": "You list offers in Allegro categories and we keep their stock up to date.",
+      "orders": "We fetch orders and returns."
+    }
   }
 }

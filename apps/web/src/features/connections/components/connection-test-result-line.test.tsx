@@ -54,6 +54,39 @@ describe('ConnectionTestResultLine', () => {
     expect(line.querySelector('.icon-tip--info')).not.toBeNull();
   });
 
+  it("should use the platform's own sentence for a failure when it has one", () => {
+    const failed: ConnectionTestResult = { ...PASSED, success: false, outcome: 'misconfigured', message: 'raw detail' };
+    renderWithProviders(
+      <ConnectionTestResultLine
+        state={{ kind: 'result', result: failed }}
+        platformName="Shoper"
+        describeFailure={() => 'Copy the shop ID again.'}
+        onRecheck={vi.fn()}
+      />,
+    );
+    const line = screen.getByTestId('connection-test-line');
+    expect(line).toHaveTextContent('Copy the shop ID again.');
+    expect(line).not.toHaveTextContent('raw detail');
+  });
+
+  it("should add the platform's advice to the count of missing permissions", () => {
+    const result: ConnectionTestResult = {
+      ...PASSED,
+      success: false,
+      outcome: 'missing-permissions',
+      permissions: { missing: [{ code: 'users', label: 'users', access: 'read' }], optional: [], unchecked: [] },
+    };
+    renderWithProviders(
+      <ConnectionTestResultLine
+        state={{ kind: 'result', result }}
+        platformName="Shoper"
+        describeFailure={() => 'Create a new key.'}
+        onRecheck={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('connection-test-line')).toHaveTextContent('Create a new key.');
+  });
+
   it('should confirm every permission is granted when the report has nothing missing', () => {
     renderLine({ kind: 'result', result: { ...PASSED, permissions: { missing: [], optional: [], unchecked: [] } } });
     expect(screen.getByTestId('connection-test-line')).toHaveTextContent(copy().okAll);

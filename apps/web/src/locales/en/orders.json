@@ -76,6 +76,11 @@
       "short": "Part refunded"
     }
   },
+  "apiErrors": {
+    "CHANNEL_CANCEL_CHECK_FAILED": "OpenLinker could not check with {channel} whether this order can be cancelled, so nothing was changed. Try again in a moment.",
+    "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "{channel} does not allow cancelling a paid order. Refund it in the {channel} panel, then cancel it here.",
+    "CHANNEL_REFUND_NOT_SETTLED": "The refund for this order is still in progress in {channel}. Wait until it is paid, then cancel the order here. Do not refund it again."
+  },
   "automationTimeline": {
     "actions": {
       "dispatch-shipment": "Bought the shipping label",
@@ -546,6 +551,22 @@
     "offlineDestinations": "Switched-off destination shops",
     "partialSyncHint": "Some routed destinations were not reached",
     "reasons": {
+      "account-without-shop": {
+        "hint": "This account works without a shop, so the order is not copied anywhere.",
+        "label": "No shop"
+      },
+      "chosen-shop-other-firm": {
+        "hint": "The shop chosen for this account belongs to another company. Choose a shop of the same company in Connections.",
+        "label": "Shop of another company"
+      },
+      "chosen-shop-unavailable": {
+        "hint": "The shop chosen for this account is turned off or needs fixing. The order will reach it by itself once it works again.",
+        "label": "Shop not working"
+      },
+      "kept-in-source-shop": {
+        "hint": "The order was placed in this shop, so it stays there.",
+        "label": "Stays in the shop"
+      },
       "no-active-destination": {
         "hint": "The shops that receive your orders are switched off. Syncing resumes on its own once you switch one on:",
         "label": "Not synced to a shop"
@@ -569,6 +590,10 @@
       "routed-to-source-only": {
         "hint": "Fulfilment routing named only the channel this order came from, so there was no destination to send it to. Check the routing rules for this connection.",
         "label": "Routed back to its own channel"
+      },
+      "source-without-firm": {
+        "hint": "Nobody knows which company this account belongs to, so the order is waiting. Assign the account to a company in Connections.",
+        "label": "Account without a company"
       }
     }
   },
@@ -1024,6 +1049,7 @@
   },
   "listFilters": {
     "allFiltersTitle": "All filters",
+    "allFirms": "All companies",
     "allSources": "All sources",
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
@@ -1138,6 +1164,7 @@
       "createdTo": "until {date}",
       "due": "Due",
       "dueValue": "≤ 24h or overdue",
+      "firm": "Company",
       "fulfilment": "Fulfilment",
       "health": "Status",
       "hidden": "Visibility",
@@ -1162,6 +1189,7 @@
       "stopped": "Stopped",
       "tag": "Tag",
       "taxRate": "Tax rate",
+      "unknownFirm": "Unknown company",
       "unknownSource": "Unknown source",
       "unknownTag": "Unknown tag",
       "waiting": "OpenLinker",
@@ -1176,6 +1204,7 @@
       "createdFromAria": "Created from",
       "createdTo": "To",
       "createdToAria": "Created to",
+      "firm": "Company",
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
@@ -1529,6 +1558,9 @@
       "proposal-failed": "OpenLinker could not draft the correction invoice. Issue the correction from the invoice panel."
     },
     "inlineTitles": {
+      "CHANNEL_CANCEL_CHECK_FAILED": "The sales channel could not be checked",
+      "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "Refund the order first",
+      "CHANNEL_REFUND_NOT_SETTLED": "The refund is still in progress",
       "CHANNEL_REFUSED_CANCEL": "The sales channel refused the cancellation",
       "INVOICE_NOT_SETTLED": "The invoice has not finished issuing",
       "ORDER_ALREADY_CANCELLED": "This order is already cancelled",
@@ -2248,8 +2280,26 @@
       "money": "Money",
       "order": "Order"
     },
+    "columns": {
+      "country": "Country",
+      "createdAt": "Received",
+      "currency": "Currency",
+      "customerEmail": "Buyer email",
+      "customerName": "Buyer name",
+      "fulfillmentState": "Fulfillment",
+      "internalOrderId": "Order ID",
+      "itemCount": "Items",
+      "orderNumber": "Order #",
+      "packed": "Packed",
+      "placedAt": "Placed",
+      "recordStatus": "Record status",
+      "skus": "SKUs",
+      "sourceConnectionId": "Source connection",
+      "totalAmount": "Total"
+    },
     "columnsCount": "{n} of {total}",
     "columnsHead": "Columns",
+    "columnsHeadersHint": "Column headers in the file are in English.",
     "counting": "Counting…",
     "description": "Download orders as a spreadsheet file. Nothing in OpenLinker or on your channels changes.",
     "download": "Download file",
@@ -2996,6 +3046,7 @@
   "refundStateBadge": {
     "full": "Refunded",
     "partial": "Partially refunded",
+    "partialCompact": "Partially refunded",
     "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {
@@ -3392,6 +3443,7 @@
     "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
     "leadAfter": "The shipping notice is being sent. No action needed.",
     "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
+    "leadAwaitingLabel": "The sales channel gets the shipping notice once this box has a label.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
     "leadMirrorRejected": "The shop did not accept the shipping notice. The parcel is fine.",
     "leadSourceRejected": "The sales channel did not accept the shipping notice. The parcel is fine.",

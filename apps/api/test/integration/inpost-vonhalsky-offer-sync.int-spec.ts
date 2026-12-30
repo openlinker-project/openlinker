@@ -36,7 +36,7 @@ import { ORGANIZATION_ID } from '@openlinker/integrations-inpost-vonhalsky/__tes
 import type { VonHalskyExpectedStock } from '@openlinker/integrations-inpost-vonhalsky/domain/types/vonhalsky-stock-write.types';
 import { VonHalskyStockWriteOrmEntity } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/entities/vonhalsky-stock-write.orm-entity';
 import { VonHalskyStockWriteRepository } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/repositories/vonhalsky-stock-write.repository';
-import { CreateInpostVonhalskyStockWrites1968480000000 } from '@openlinker/integrations-inpost-vonhalsky/migrations/1968480000000-create-inpost-vonhalsky-stock-writes';
+import { CreateInpostVonhalskyStockWrites1968481000000 } from '@openlinker/integrations-inpost-vonhalsky/migrations/1968481000000-create-inpost-vonhalsky-stock-writes';
 import type { DataSource } from 'typeorm';
 
 import { createTestOrderRecord } from './fixtures/order.fixtures';
@@ -275,7 +275,7 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
 
     it('should get the same shape from the migration as from the entity', async () => {
       const schema = 'vonhalsky_migration_check';
-      const migration = new CreateInpostVonhalskyStockWrites1968480000000();
+      const migration = new CreateInpostVonhalskyStockWrites1968481000000();
       const runner = dataSource.createQueryRunner();
       const shapeOf = async (name: string): Promise<unknown> => ({
         columns: (await runner.query(

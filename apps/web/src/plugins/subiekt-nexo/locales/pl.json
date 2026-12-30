@@ -4,6 +4,9 @@
     "setupCard": {
       "badge": "Mostek Sfera",
       "description": "Wystawiaj faktury w Subiekcie nexo przez mostek OpenLinker Sfera działający na komputerze z Windows."
+    },
+    "tile": {
+      "docs": "Faktury i paragony powstają w Subiekcie nexo. Produktów i stanów stąd nie pobierzemy."
     }
   },
   "subiektCapabilityDescriptors": {

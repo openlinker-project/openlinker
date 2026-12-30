@@ -29,9 +29,11 @@ import { VonHalskyConnectionConfigShapeValidatorAdapter } from './infrastructure
 import { VonHalskyConnectionCredentialsShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-credentials-shape-validator.adapter';
 import { VonHalskyConnectionTesterAdapter } from './infrastructure/adapters/vonhalsky-connection-tester.adapter';
 import { VonHalskyOfferManagerAdapter } from './infrastructure/adapters/vonhalsky-offer-manager.adapter';
+import { VonHalskyOrderSourceAdapter } from './infrastructure/adapters/vonhalsky-order-source.adapter';
 import { VonHalskyRetryClassifierAdapter } from './infrastructure/adapters/vonhalsky-retry-classifier.adapter';
 import { createVonHalskyTokenStore } from './infrastructure/http/vonhalsky-access-token.provider';
 import { buildVonHalskyClient } from './infrastructure/http/vonhalsky-client.builder';
+import { buildVonHalskyOrderSchedulerTasks } from './infrastructure/scheduler/vonhalsky-order-scheduler-tasks';
 import { buildVonHalskySchedulerTasks } from './infrastructure/scheduler/vonhalsky-scheduler-tasks';
 import { VONHALSKY_ADAPTER_KEY, VONHALSKY_BRAND, VONHALSKY_PLATFORM_TYPE } from './vonhalsky.constants';
 
@@ -39,7 +41,10 @@ import { VONHALSKY_ADAPTER_KEY, VONHALSKY_BRAND, VONHALSKY_PLATFORM_TYPE } from 
 export const vonHalskyAdapterManifest: AdapterMetadata = {
   adapterKey: VONHALSKY_ADAPTER_KEY,
   platformType: VONHALSKY_PLATFORM_TYPE,
-  supportedCapabilities: ['OfferManager'],
+  // `OrderCancelPreflight` is reached through the order source, but core reads its name here first.
+  supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+  orderSyncStartModes: ['now', 'from', 'all'],
+  orderWindowImport: true,
   displayName: VONHALSKY_BRAND,
   version: '1.0.0',
   isDefault: true,
@@ -85,7 +90,7 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
         VONHALSKY_ADAPTER_KEY,
         new VonHalskyAuthFailureClassifierAdapter(),
       );
-      for (const task of buildVonHalskySchedulerTasks()) {
+      for (const task of [...buildVonHalskySchedulerTasks(), ...buildVonHalskyOrderSchedulerTasks()]) {
         host.schedulerTaskRegistry.register(task);
       }
     },
@@ -119,6 +124,15 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
               client,
               stockWrites,
             );
+          },
+          OrderSource: async () => {
+            const { client, config } = await buildVonHalskyClient(
+              connection,
+              host.credentialsResolver,
+              host.http.forConnection(connection),
+              tokenStore,
+            );
+            return new VonHalskyOrderSourceAdapter(connection.id, config.organizationId, client);
           },
         },
         VONHALSKY_BRAND,

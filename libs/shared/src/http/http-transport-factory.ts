@@ -48,6 +48,7 @@ import type { RateLimiterRegistry } from '../rate-limit';
 import {
   getCurrentPriority,
   getCurrentRateLimitSignal,
+  getCurrentRequestObserver,
   RateLimitAbortedError,
   tightenRateLimit,
 } from '../rate-limit';
@@ -212,9 +213,14 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
       const requestSignal = init?.signal ?? undefined;
       const waitSignal = combineAbortSignals(getCurrentRateLimitSignal(), requestSignal);
 
+      const trace = getCurrentRequestObserver()?.queued();
+
       let release: RateLimitRelease;
       try {
         release = await limiter.acquire(policy, priority, waitSignal.signal);
+      } catch (error) {
+        trace?.ended(requestSignal?.aborted === true);
+        throw error;
       } finally {
         waitSignal.dispose();
       }
@@ -223,8 +229,10 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
       // wants, nor hold that slot while fetch rejects.
       if (requestSignal?.aborted) {
         release();
+        trace?.ended(true);
         throw new RateLimitAbortedError();
       }
+      trace?.sent();
       try {
         const throttleStreak = this.throttleStreakFor(limiterKey);
         const marker = throttleStreak.beginRequest();
@@ -248,6 +256,7 @@ export class HttpTransportFactory implements HttpTransportFactoryPort {
         return response;
       } finally {
         release();
+        trace?.ended(requestSignal?.aborted === true);
       }
     }) as FetchLike;
 

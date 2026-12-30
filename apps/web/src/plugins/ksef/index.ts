@@ -69,6 +69,27 @@ export const ksefPlugin: OpenLinkerPlugin = definePlugin({
       get badge(): string {
         return getKsefMessages().plugin.setupCard.badge;
       },
+      tile: {
+        wizard: ksefSetupRoute,
+        code: 'KS',
+        place: 'invoices',
+        counts: 'accounts',
+        order: 3,
+        loginFields: [
+          {
+            key: 'secret',
+            get label(): string {
+              return getKsefMessages().ksefSetupForm.secret.label;
+            },
+            secret: true,
+          },
+        ],
+        jobs: {
+          get docs(): string {
+            return getKsefMessages().plugin.tile.docs;
+          },
+        },
+      },
     },
     StructuredConfigSection: KsefStructuredSection,
     connectionConfig: ksefConnectionConfig,

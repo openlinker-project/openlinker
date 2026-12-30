@@ -19,7 +19,8 @@ export function InpostSetupPage(): ReactElement {
   const shippingCopy = useMessages('connections').shipping;
   const copy = useMessages('connections');
   const page = copy.inpostSetupPage;
-  const platform = usePlatform('inpost')?.displayName ?? page.fallbackPlatform;
+  const inpost = usePlatform('inpost');
+  const platform = inpost?.displayName ?? page.fallbackPlatform;
   return (
     <PageLayout
       backTo={
@@ -29,7 +30,7 @@ export function InpostSetupPage(): ReactElement {
       }
       eyebrow={copy.setup.eyebrow}
       title={interpolate(page.title, { platform })}
-      description={interpolate(page.description, { platform })}
+      description={interpolate(page.description, { platform: inpost?.shortLabel ?? platform })}
       summary={
         <div className="toolbar__group">
           <span className="toolbar-chip">{page.chip}</span>

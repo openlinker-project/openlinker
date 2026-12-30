@@ -15,7 +15,7 @@
     }
   },
   "inpostSetupRoute": {
-    "crumb": "Connect InPost"
+    "crumb": "Connect InPost - shipping labels"
   },
   "inpostShipmentDetails": {
     "cod": "Cash on delivery",
@@ -58,9 +58,13 @@
     }
   },
   "plugin": {
+    "name": "InPost - shipping labels",
     "setupCard": {
       "badge": "ShipX API",
       "description": "Connect an InPost ShipX courier account. You will need a ShipX API token and your organization id."
+    },
+    "tile": {
+      "labels": "Labels for InPost lockers and the InPost courier."
     }
   },
   "settings": {
