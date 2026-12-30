@@ -99,9 +99,7 @@ function describeFailure(
       ...failed,
       status: 401,
       outcome: 'unauthorized',
-      message:
-        `${error.message}. Check both values. InPost shows a secret once, so a lost secret ` +
-        'needs a new application',
+      message: error.message,
     };
   }
   if (error instanceof VonHalskyMissingScopeException) {

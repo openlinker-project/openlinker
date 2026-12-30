@@ -3,9 +3,13 @@
  * start that depends on the adapter, the test after the create and the
  * shipping hint.
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { ConnectionTestResult } from '../../../features/connections';
+import {
+  EmbeddedSetupContext,
+  type ConnectionTestResult,
+  type EmbeddedSetup,
+} from '../../../features/connections';
 import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
 import { VonHalskySetupForm } from './inpost-vonhalsky-setup-form';
 
@@ -37,10 +41,12 @@ function setup({
   capabilities = ['OfferManager'],
   testResult = PASSED,
   shipping = [],
+  embedded = null,
 }: {
   capabilities?: string[];
   testResult?: ConnectionTestResult;
   shipping?: unknown[] | Error;
+  embedded?: EmbeddedSetup | null;
 } = {}): Setup {
   const create = vi.fn().mockResolvedValue({ ...sampleConnection, id: 'conn-vh', name: 'My store' });
   const test = vi.fn().mockResolvedValue(testResult);
@@ -48,7 +54,12 @@ function setup({
     if (filters?.platformType !== 'inpost') return Promise.resolve([]);
     return shipping instanceof Error ? Promise.reject(shipping) : Promise.resolve(shipping);
   });
-  renderWithProviders(<VonHalskySetupForm />, {
+  const form = (
+    <EmbeddedSetupContext.Provider value={embedded}>
+      <VonHalskySetupForm />
+    </EmbeddedSetupContext.Provider>
+  );
+  renderWithProviders(form, {
     apiClient: createMockApiClient({
       connections: { create, test, list: list as never },
       adapters: { list: vi.fn().mockResolvedValue([adapter(capabilities)]) },
@@ -177,6 +188,34 @@ describe('VonHalskySetupForm', () => {
         'href',
         '/connections/conn-vh/edit',
       );
+    });
+
+    it('should show the technical detail of a fault inside OpenLinker', async () => {
+      setup({ testResult: failure({ outcome: 'failed' }) });
+      fill();
+      submit();
+      expect(await screen.findByText(/raw provider text/)).toBeInTheDocument();
+    });
+
+    it('should show the result where the connections page keeps it after it folds the wizard', async () => {
+      const afterwards = document.body.appendChild(document.createElement('div'));
+      setup({
+        testResult: failure({ outcome: 'misconfigured', status: 403 }),
+        embedded: {
+          firmId: 'firm-1',
+          shared: false,
+          setupItemId: 'item-1',
+          roles: ['sales'],
+          place: 'sales',
+          onCreated: vi.fn(),
+          afterwards,
+        },
+      });
+      fill();
+      submit();
+      expect(await within(afterwards).findByText(/no access to this organization/)).toBeInTheDocument();
+      expect(within(afterwards).getByRole('button', { name: 'Test again' })).toBeInTheDocument();
+      afterwards.remove();
     });
 
     it('should test again on request', async () => {

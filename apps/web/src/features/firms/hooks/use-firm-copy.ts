@@ -70,7 +70,10 @@ export function useFirmCopy(): FirmCopy {
     const platform = (type: string): (typeof platforms)[number] | undefined =>
       platforms.find((p) => p.platformType === type);
     const platformName = (type: string): string =>
-      platform(type)?.setupCard?.title ?? platform(type)?.displayName ?? type;
+      platform(type)?.shortLabel ??
+      platform(type)?.setupCard?.title ??
+      platform(type)?.displayName ??
+      type;
     const when = (iso: string): string => {
       const day = new Date(iso).toDateString();
       const now = new Date();

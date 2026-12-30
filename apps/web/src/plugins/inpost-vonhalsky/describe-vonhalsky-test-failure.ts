@@ -8,6 +8,9 @@
  * without a status means that the tester called nobody, because a stored
  * setting or key is missing.
  *
+ * `failed` is a fault inside OpenLinker, so the host words it and shows the
+ * technical detail.
+ *
  * @module plugins/inpost-vonhalsky
  */
 import { interpolate } from '../../shared/i18n';
@@ -32,8 +35,6 @@ export function describeVonHalskyTestFailure(result: ConnectionTestFailure): str
       return result.status === undefined
         ? copy.unknown
         : interpolate(copy.status, { status: String(result.status) });
-    case 'failed':
-      return copy.unknown;
     default:
       return null;
   }
