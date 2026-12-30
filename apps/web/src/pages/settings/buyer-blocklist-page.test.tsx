@@ -54,9 +54,10 @@ describe('BuyerBlocklistPage (#3599)', () => {
     expect(api.buyerBlocklist.list).not.toHaveBeenCalled();
   });
 
-  it('should show a hash when the value is not stored', async () => {
-    renderPage({ list: vi.fn().mockResolvedValue([{ ...ENTRY, value: null }]) });
+  it('should show a hash when the value is not stored, and say so when the reason is gone', async () => {
+    renderPage({ list: vi.fn().mockResolvedValue([{ ...ENTRY, value: null, reason: null }]) });
     expect(await screen.findByText('hash 2b7f40aa91d3')).toBeInTheDocument();
+    expect(screen.getByText(copy.noReason)).toBeInTheDocument();
   });
 
   it('should add an entry', async () => {

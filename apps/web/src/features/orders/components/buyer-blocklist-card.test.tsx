@@ -83,6 +83,24 @@ describe('BuyerBlocklistCard (#3599)', () => {
     expect(screen.queryByRole('link', { name: copy.openList })).toBeNull();
   });
 
+  it('should show a match on a hold of another reason, with its value and reason gone', async () => {
+    const hits = HOLD.blocklistHits?.map((hit) => ({ ...hit, reason: null }));
+    renderCard(
+      <BuyerBlocklistCard
+        activeHold={{
+          ...HOLD,
+          reason: 'address-invalid',
+          placedByUserId: 'u2',
+          placedByService: null,
+          blocklistHits: hits,
+        }}
+      />,
+      'operator',
+    );
+    expect(await screen.findByText(getMessages('buyer-blocklist').noReason)).toBeInTheDocument();
+    expect(screen.getByText('hash 8f2a1c9e04b7')).toBeInTheDocument();
+  });
+
   it('should render nothing for a hold the blocklist did not place', () => {
     renderCard(<BuyerBlocklistCard activeHold={{ ...HOLD, blocklistHits: [] }} />, 'admin');
     expect(screen.queryByTestId('buyer-blocklist-card')).toBeNull();
