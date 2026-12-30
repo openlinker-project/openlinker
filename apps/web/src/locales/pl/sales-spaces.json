@@ -418,6 +418,7 @@
     "yourSalesSpace": "Twoja przestrzeń"
   },
   "panel": {
+    "check": "Sprawdź połączenie",
     "detach": "Odłącz od tej przestrzeni",
     "detachLeft": {
       "few": "Bez przewoźnika zostaną {n} połączenia.",
@@ -433,6 +434,7 @@
     "fullPage": "Otwórz stronę połączenia",
     "nobody": "Żadnego połączenia",
     "notChosen": "Nie wybrano",
+    "sync": "Synchronizuj teraz",
     "turnOff": "Wyłącz",
     "turnOffText": "To połączenie od razu przestanie działać. Ustawienia zostaną, więc możesz je później włączyć.",
     "turnOffTextLeft": "To połączenie od razu przestanie działać. Ustawienia zostaną, więc możesz je później włączyć. {left}",

@@ -434,6 +434,43 @@ describe('choosing who serves an account', () => {
     ).not.toHaveAttribute('href', '/connections/parcels');
   });
 
+  it('should start a sync and check the connection from its card, without leaving the page', async () => {
+    const test = vi.fn().mockResolvedValue({ success: true, latencyMs: 12 });
+    renderWithProviders(<ConnectionsPage />, {
+      route: '/connections',
+      apiClient: createMockApiClient({
+        salesSpaces: { getOverview: vi.fn().mockResolvedValue(smallShop()) } as never,
+        connections: {
+          test,
+          getById: vi.fn().mockResolvedValue({
+            ...sampleConnection,
+            id: 'market',
+            name: 'market',
+            supportedCapabilities: ['OrderSource'],
+          }),
+        } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await screen.findByText('Everything works');
+    await userEvent.click(card('market'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Check connection' }));
+    expect(test).toHaveBeenCalledWith('market');
+    expect(await screen.findByTestId('connection-test-line')).toBeInTheDocument();
+    const sync = screen.getByRole('button', { name: 'Sync now' });
+    await waitFor(() => expect(sync).toBeEnabled());
+    await userEvent.click(sync);
+    expect(await screen.findByRole('combobox', { name: 'Job type' })).toHaveValue('marketplace.orders.poll');
+  });
+
+  it('should offer a carrier no sync', async () => {
+    open(smallShop(), { route: '/connections' });
+    await screen.findByText('Everything works');
+    await userEvent.click(card('parcels'));
+    expect(await screen.findByRole('button', { name: 'Check connection' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+  });
+
   it('should say how many accounts lose their carrier before turning it off', async () => {
     const disable = vi.fn().mockResolvedValue(sampleConnection);
     renderWithProviders(<ConnectionsPage />, {

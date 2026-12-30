@@ -307,6 +307,7 @@
   /* all spaces: what to fix and the spaces themselves, two tables on one grid */
   &.c-page .f-heading { margin: 0 0 var(--space-2); font-size: 1rem; font-weight: 600; }
   .f-block:has(> .f-heading) { margin-block: var(--space-3) var(--space-4); }
+  .c-checked { order: 1; flex-basis: 100%; grid-column: 1 / -1; }
   .f-listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   &.c-page .f-listhead .f-heading { margin: 0; }
   .s-table { gap: 0; border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-1); overflow: clip; }

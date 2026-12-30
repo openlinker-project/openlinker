@@ -114,6 +114,10 @@ export {
   useUpdateConnectionMutation,
   UPDATE_CONNECTION_MUTATION_KEY,
 } from './hooks/use-update-connection-mutation';
+export {
+  ConnectionTestResultLine,
+  type ConnectionTestLineState,
+} from './components/connection-test-result-line';
 export { useTestConnectionMutation } from './hooks/use-test-connection-mutation';
 // Carrier wizards that live in a plugin end the same way as the in-feature ones.
 export { WizardCreatedScreen } from './components/wizard-created-screen';

@@ -406,6 +406,7 @@
     "yourSalesSpace": "Your space"
   },
   "panel": {
+    "check": "Check connection",
     "detach": "Disconnect from this space",
     "detachLeft": {
       "one": "{n} connection will have no carrier.",
@@ -419,6 +420,7 @@
     "fullPage": "Open the connection page",
     "nobody": "No connection",
     "notChosen": "Not chosen",
+    "sync": "Sync now",
     "turnOff": "Turn off",
     "turnOffText": "This connection stops working at once. Its settings stay, so you can turn it on later.",
     "turnOffTextLeft": "This connection stops working at once. Its settings stay, so you can turn it on later. {left}",

@@ -27,6 +27,7 @@ import {
   troublesOf,
   type Account,
 } from '../lib/sales-space-view';
+import { AccountActions } from './account-actions';
 import { cx, PlatformMark } from './bits';
 import { AnswerField, storyOf } from './choose';
 import { useSalesSpacesPage } from './sales-spaces-page-context';
@@ -150,6 +151,7 @@ export function AccountPanel({ account }: { account: Account | undefined }): Rea
               >
                 {copy.panel.fullPage}
               </Link>
+              <AccountActions account={account} canCheck={page.canWrite} />
               {page.canWrite &&
                 (account.live === 'off' ? (
                   <>
