@@ -7,14 +7,12 @@
  *
  * @module apps/web/src/features/orders/api
  */
-// #2441 review S10 — the types-only sibling, never `order-lifecycle-phase.ts`:
-// that module imports `StatusBadgeTone`, which would have this wire-shape module
-// transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
 import type { PaymentMethod } from '../../../shared/types/payment-method.types';
 import type { PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
+import type { DisplayParcel, DisplayStatus, DisplayStatusKind, ShipmentStatus } from '../../shipments';
 import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
@@ -586,6 +584,13 @@ export interface OrderMultipackHold {
   sku: string | null;
 }
 
+/** An order's newest outbound parcel, as much of it as the lists show (#4662). */
+export interface OrderParcel extends DisplayParcel {
+  shipmentId: string;
+  status: ShipmentStatus;
+  providerCode: string | null;
+}
+
 export interface OrderRecord {
   internalOrderId: string;
   customerId: string | null;
@@ -619,6 +624,10 @@ export interface OrderRecord {
    * older/absent payloads degrade gracefully (treated as `not-shipped`).
    */
   fulfillmentState?: FulfillmentRollupStateValue;
+  /** The status a row shows (#4661), decided by the API. Absent on an answer to a write. */
+  displayStatus?: DisplayStatus;
+  /** The order's newest outbound parcel; `null` without one, absent when it could not be read. */
+  parcel?: OrderParcel | null;
   /**
    * BE-owned ship-by SLA bucket (#1108). The list badge + filter both read this
    * (single source of truth); the FE only computes the live countdown from
@@ -1123,6 +1132,8 @@ export type OrderHealthValue = (typeof OrderHealthValues)[number];
  */
 export interface OrderHealthSummary {
   total: number;
+  /** Orders per status shown on the row (#4664). Absent on an older API. */
+  byOrderStatus?: Record<DisplayStatusKind, number>;
   sourceDeleted: number;
   awaitingMapping: number;
   needsAttention: number;
@@ -1346,6 +1357,8 @@ export interface OrderFilters {
   /** "Gift not added" / "Shop rejected the gift" filters (#3935). */
   giftNotAdded?: boolean;
   giftShopRejected?: boolean;
+  /** The status a row shows (#4666), `?orderStatus=`. */
+  orderStatus?: DisplayStatusKind;
   /** One tag id (#3532, D34), `?tag=`. Mutually exclusive with `untagged`. */
   tag?: string;
   /** "No tags" filter (#3532), `?untagged=`. Mutually exclusive with `tag`. */
@@ -1618,6 +1631,7 @@ export const ORDER_EXPORT_COLUMN_IDS = [
   'skus',
   'packed',
   'fulfillmentState',
+  'orderStatus',
 ] as const;
 export type OrderExportColumnIdValue = (typeof ORDER_EXPORT_COLUMN_IDS)[number];
 
@@ -1636,6 +1650,7 @@ export const ORDER_EXPORT_DEFAULT_COLUMNS: readonly OrderExportColumnIdValue[] =
   'totalAmount',
   'itemCount',
   'recordStatus',
+  'orderStatus',
 ];
 
 /**

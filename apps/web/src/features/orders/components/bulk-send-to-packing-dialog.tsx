@@ -25,7 +25,8 @@ import type {
 } from '../api/order-bulk-actions.types';
 import type { OrderRecord } from '../api/orders.types';
 import { useBulkSendToPackingMutation } from '../hooks/use-bulk-order-actions';
-import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
+import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { bulkShipBlock, countBulkShipBlocks, type BulkShipBlock } from '../lib/bulk-ship-block';
 import { BulkResultRows, type BulkResultRow } from './bulk-result-rows';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
@@ -36,9 +37,12 @@ export interface BulkSendToPackingDialogProps {
   onComplete?: () => void;
 }
 
-function isShipped(order: OrderRecord): boolean {
-  return order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered';
-}
+const DETAIL_KEY = {
+  shipped: 'order-shipped',
+  hasLabel: 'order-has-label',
+  held: 'order-held',
+  cancelled: 'order-cancelled',
+} as const satisfies Record<BulkShipBlock, string>;
 
 export function BulkSendToPackingDialog({
   open,
@@ -48,20 +52,29 @@ export function BulkSendToPackingDialog({
 }: BulkSendToPackingDialogProps): ReactElement {
   const mutation = useBulkSendToPackingMutation();
   const COPY = useMessages('orders').bulkActions.sendToPacking;
+  const reasonCopy = useMessages('orders').bulkActions.leftOut;
   const plural = usePlural();
+  const format = useFormat();
   const [result, setResult] = useState<BulkSendOrdersToPackingResult | null>(null);
   // Captured at submit: `onComplete` clears the list selection, which empties `orders`.
-  const [shippedIds, setShippedIds] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState<{ orderId: string; reason: BulkShipBlock }[]>([]);
   const [takeOverFromShop, setTakeOverFromShop] = useState(false);
   const { reset: resetMutation } = mutation;
-  const shipped = useMemo(() => orders.filter(isShipped), [orders]);
-  const candidates = useMemo(() => orders.filter((o) => !isShipped(o)), [orders]);
+  const leftOut = useMemo(
+    () =>
+      orders.flatMap((o) => {
+        const reason = bulkShipBlock(o);
+        return reason === null ? [] : [{ orderId: o.internalOrderId, reason }];
+      }),
+    [orders],
+  );
+  const candidates = useMemo(() => orders.filter((o) => bulkShipBlock(o) === null), [orders]);
 
   useEffect(() => {
     if (open) {
       resetMutation();
       setResult(null);
-      setShippedIds([]);
+      setSkipped([]);
       setTakeOverFromShop(false);
     }
   }, [open, resetMutation]);
@@ -112,18 +125,18 @@ export function BulkSendToPackingDialog({
   if (result !== null) {
     const rows: BulkResultRow[] = [
       ...result.results.map(toRow),
-      ...shippedIds.map((orderId) => ({
+      ...skipped.map(({ orderId, reason }) => ({
         orderId,
         tone: 'neutral' as const,
         label: COPY.rows.skipped,
-        detail: COPY.details['order-shipped'],
+        detail: COPY.details[DETAIL_KEY[reason]],
       })),
     ];
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="bulk-dispatch" data-testid="orders-bulk-packing-dialog">
           <DialogTitle>
-            {plural(result.total + shippedIds.length, COPY.resultTitle, { sent: result.routed })}
+            {plural(result.total + skipped.length, COPY.resultTitle, { sent: result.routed })}
           </DialogTitle>
           <BulkResultRows rows={rows} testId="orders-bulk-packing-results" />
           <DialogFooter>
@@ -156,9 +169,14 @@ export function BulkSendToPackingDialog({
           <Alert tone="info" data-testid="orders-bulk-packing-nothing">
             {COPY.nothingToDo}
           </Alert>
-        ) : shipped.length > 0 ? (
+        ) : leftOut.length > 0 ? (
           <p data-testid="orders-bulk-packing-plan">
-            {interpolate(COPY.shippedSkipped, { n: shipped.length })}
+            {interpolate(COPY.leftOut, {
+              reasons: format.list(
+                countBulkShipBlocks(orders).map(({ reason, count }) => plural(count, reasonCopy[reason])),
+                'unit',
+              ),
+            })}
           </p>
         ) : null}
         {candidates.length > 0 ? (
@@ -196,7 +214,7 @@ export function BulkSendToPackingDialog({
                 { orderIds: candidates.map((o) => o.internalOrderId), takeOverFromShop },
                 {
                   onSuccess: (data) => {
-                    setShippedIds(shipped.map((o) => o.internalOrderId));
+                    setSkipped(leftOut);
                     setResult(data);
                     onComplete?.();
                   },
