@@ -48,7 +48,9 @@ const CARRIER_TRACKING_URLS: Record<string, (waybill: string) => string> = {
  * available (missing tracking number, missing carrier, or unknown carrier
  * value). Pure function — no React, no DOM, trivially unit-testable.
  */
-export function buildCarrierTrackingUrl(shipment: Shipment): string | null {
+export function buildCarrierTrackingUrl(
+  shipment: Pick<Shipment, 'carrier' | 'trackingNumber'>,
+): string | null {
   if (!shipment.trackingNumber || !shipment.carrier) return null;
   const builder = CARRIER_TRACKING_URLS[shipment.carrier];
   return builder ? builder(shipment.trackingNumber) : null;

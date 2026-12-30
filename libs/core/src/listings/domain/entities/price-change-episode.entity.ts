@@ -28,6 +28,16 @@ import type {
   PriceChangeResolution,
 } from '../types/price-change-episode.types';
 
+/**
+ * How long a claim reads as "being published". Longer than the publish job's
+ * retry ladder plus its default deferral budget (about 28 hours, pinned by
+ * `price-publish-claim-window.spec.ts` in the worker), so an older claim belongs
+ * to a job that died: the row is decidable again and `claimForResolution` takes
+ * the claim over. A job that still runs later is refused by the claim it carries
+ * (`PriceChangeApplyInput.claimedAt`), so it can never publish a second price.
+ */
+export const PRICE_PUBLISH_CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000;
+
 export class PriceChangeEpisode {
   constructor(
     public readonly id: string,
@@ -78,6 +88,15 @@ export class PriceChangeEpisode {
 
   isBlocked(): boolean {
     return this.blockReason !== null;
+  }
+
+  /** An accepted price is on its way to the destination, so the decision is already made. */
+  isPublishing(now: Date = new Date()): boolean {
+    return (
+      this.isOpen() &&
+      this.claimedAt !== null &&
+      now.getTime() - this.claimedAt.getTime() < PRICE_PUBLISH_CLAIM_WINDOW_MS
+    );
   }
 
   /**

@@ -26,6 +26,7 @@
  */
 import type { OrderRecord } from './entities/order-record.entity';
 import { readAddressName, readSnapshotString } from './order-label';
+import type { DisplayStatusKind } from './types/display-status.types';
 
 export const ORDER_EXPORT_COLUMN_IDS = [
   'internalOrderId',
@@ -43,6 +44,7 @@ export const ORDER_EXPORT_COLUMN_IDS = [
   'skus',
   'packed',
   'fulfillmentState',
+  'orderStatus',
 ] as const;
 export type OrderExportColumnId = (typeof ORDER_EXPORT_COLUMN_IDS)[number];
 
@@ -76,7 +78,21 @@ export const ORDER_EXPORT_COLUMN_LABELS: Record<OrderExportColumnId, string> = {
   skus: 'SKUs',
   packed: 'Packed',
   fulfillmentState: 'Fulfillment',
+  orderStatus: 'Status',
 };
+
+/** The badge's word (#4666), in the file's own language like the headers above. */
+const ORDER_EXPORT_STATUS_WORDS: Record<DisplayStatusKind, string> = {
+  todo: 'To send',
+  hold: 'On hold',
+  bad: 'Problem',
+  sent: 'Sent',
+  done: 'Delivered',
+  off: 'Cancelled',
+};
+
+/** Statuses by order id. They need the shipments and refunds, so the caller reads them. */
+export type OrderExportStatuses = ReadonlyMap<string, DisplayStatusKind>;
 
 /** A cell value — kept to the primitives every writer (CSV/XLSX) can render directly. */
 export type OrderExportCellValue = string | number | boolean | null;
@@ -139,6 +155,7 @@ export function resolveOrderExportCell(
   order: OrderRecord,
   column: OrderExportColumnId,
   storePii = true,
+  statuses?: OrderExportStatuses,
 ): OrderExportCellValue {
   if (!storePii && (ORDER_EXPORT_PII_COLUMNS as readonly string[]).includes(column)) {
     return null;
@@ -178,6 +195,10 @@ export function resolveOrderExportCell(
       return order.packedAt !== null;
     case 'fulfillmentState':
       return order.fulfillmentState;
+    case 'orderStatus': {
+      const kind = statuses?.get(order.internalOrderId);
+      return kind ? ORDER_EXPORT_STATUS_WORDS[kind] : null;
+    }
     default: {
       const exhaustive: never = column;
       return exhaustive;
@@ -200,4 +221,5 @@ export const ORDER_EXPORT_DEFAULT_COLUMNS: readonly OrderExportColumnId[] = [
   'totalAmount',
   'itemCount',
   'recordStatus',
+  'orderStatus',
 ];

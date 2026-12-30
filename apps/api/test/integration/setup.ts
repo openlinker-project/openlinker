@@ -126,6 +126,8 @@ const harness = createIntegrationTestHarness({
     'customer_address_projections',
     'destination_address_mappings',
     'customer_projections',
+    // #3597: no foreign key, so nothing cascades into it.
+    'buyer_blocklist_entries',
     'order_records',
     // buyer_message_threads (#3608) - buyer-message thread metadata. No ORM
     // foreign key (a thread outlives its order and connection by value), so the

@@ -66,6 +66,8 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Warehouse location | Lokalizacja magazynowa | |
 | Reservation | Rezerwacja | |
 | Hold | Wstrzymanie | verb: wstrzymaj |
+| Blocklist (of buyers) | Czarna lista | the page is "Czarna lista kupujących"; one row is an "entry" / "wpis" |
+| Fraud review | Weryfikacja nadużyć | the hold a blocklisted buyer's order waits in. `automation.json`, `bench.json` and the hold hint in `orders.json` still say "Risk review" / "weryfikacja ryzyka" |
 | Ask to stop (cancel fulfilment work) | Przerwanie pracy | never "wstrzymanie", which is a hold |
 | Sales document | Dokument sprzedaży | invoice or receipt |
 | Invoice | Faktura | |

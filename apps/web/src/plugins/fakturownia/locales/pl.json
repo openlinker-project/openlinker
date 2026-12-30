@@ -1,0 +1,151 @@
+{
+  "bankAccount": {
+    "checkFailed": "Nie udało się pobrać rachunków z Fakturowni. Faktury z przelewem nadal mają rachunek zapisany wcześniej.",
+    "checking": "Pobieranie rachunków z Fakturowni…",
+    "description": "Drukowany na fakturach płatnych przelewem. Bez wyboru Fakturownia drukuje wszystkie rachunki, które firma pokazuje na fakturach.",
+    "gone": "Tego rachunku nie ma już w Fakturowni, ale nadal jest drukowany na fakturach z przelewem. Wybierz inny.",
+    "label": "Rachunek na fakturach z przelewem",
+    "none": "W Fakturowni nie ma jeszcze rachunku bankowego. Dodaj go tam, aby był drukowany na fakturach z przelewem.",
+    "option": "{bank} - {number}",
+    "unset": "Nie wybrano"
+  },
+  "correction": {
+    "cancel": "Anuluj",
+    "correcting": "Korekta <strong>{reference}</strong>",
+    "failed": "Nie wystawiono korekty",
+    "issued": "Korekta wystawiona",
+    "issuedBody": "Korekta jest w Fakturowni. Jej status w KSeF pojawi się przy dokumencie.",
+    "linesRequired": "Zmień ilość lub cenę co najmniej jednej pozycji.",
+    "linesUnavailable": "OpenLinker nie wczytał pozycji tej faktury, więc nie można jej tu skorygować. Odśwież stronę albo wystaw korektę w Fakturowni.",
+    "loadingLines": "Wczytywanie pozycji faktury…",
+    "providerTag": "Wystawiana w Fakturowni",
+    "submit": "Wystaw korektę",
+    "submitting": "Wystawianie…",
+    "title": "Wystaw korektę"
+  },
+  "credentials": {
+    "cancel": "Anuluj",
+    "description": "Przechowywany bezpiecznie na serwerze i nigdy więcej niepokazywany.",
+    "envBacked": "Zmienna środowiskowa (nie można jej tu edytować)",
+    "label": "Token API",
+    "placeholder": "Nowy token API",
+    "rotate": "Zmień token API",
+    "rotating": "Zapisywanie…",
+    "save": "Zapisz nowy token",
+    "toast": {
+      "description": "Nowy token Fakturowni jest już używany.",
+      "title": "Token API zmieniony"
+    }
+  },
+  "errors": {
+    "apiTokenRequired": "Wpisz token API.",
+    "exemptionKindRequired": "Wybierz, na co powołuje się podstawa prawna.",
+    "exemptionTextRequired": "Wpisz podstawę prawną.",
+    "exemptionTextTooLong": "Podstawa prawna może mieć najwyżej 256 znaków.",
+    "nameRequired": "Wpisz nazwę połączenia.",
+    "subdomain": "Wpisz samą nazwę konta, na przykład moja-firma z adresu https://moja-firma.fakturownia.pl."
+  },
+  "fields": {
+    "exemptionKind": {
+      "description": "Potrzebna na fakturach z pozycjami zwolnionymi z VAT (zw). Bez niej taka faktura nie zostanie wystawiona.",
+      "label": "Podstawa zwolnienia z VAT",
+      "options": {
+        "directive": "Dyrektywa VAT UE",
+        "other": "Inna podstawa prawna",
+        "statute": "Polska ustawa o VAT"
+      }
+    },
+    "exemptionText": {
+      "description": "Przepis, na który się powołujesz, na przykład art. 113 ust. 1 i 9 ustawy o VAT. Fakturownia drukuje go na fakturze.",
+      "label": "Treść podstawy prawnej"
+    },
+    "notSet": "Nie ustawiono",
+    "npTaxKind": {
+      "description": "Potrzebny na fakturach z pozycjami niepodlegającymi VAT (np). Bez niego taka faktura nie zostanie wystawiona.",
+      "label": "Powód stawki np",
+      "options": {
+        "export_service": "Dostawa towarów lub usług poza terytorium kraju",
+        "export_service_eu": "Usługi z art. 100 ust. 1 pkt 4 (UE, odwrotne obciążenie)"
+      }
+    },
+    "paymentMethod": {
+      "description": "Używana, gdy z zamówienia nie wynika, jak płaci kupujący.",
+      "label": "Domyślna metoda płatności",
+      "options": {
+        "card": "Karta",
+        "cash": "Gotówka",
+        "transfer": "Przelew"
+      }
+    },
+    "subdomain": {
+      "description": "Pierwsza część adresu Twojej Fakturowni. Możesz wkleić cały adres.",
+      "label": "Nazwa konta w Fakturowni",
+      "placeholder": "moja-firma"
+    }
+  },
+  "invoiceDetail": {
+    "fixInApp": "Otwórz dokument w Fakturowni, popraw go i wyślij do KSeF ponownie. OpenLinker nie wysyła go drugi raz.",
+    "notSent": "Fakturownia nie wysłała tego dokumentu do KSeF. Sprawdź w Fakturowni, czy firma jest połączona z KSeF.",
+    "notSentBadge": "Nie wysłano do KSeF",
+    "numberPending": "Oczekiwanie na numer KSeF",
+    "pdf": "Pobierz PDF",
+    "pdfFailed": "Nie pobrano PDF",
+    "pdfFailedBody": "Fakturownia nie zwróciła pliku. Spróbuj ponownie za chwilę.",
+    "rejected": "KSeF nie przyjął tego dokumentu.",
+    "title": "KSeF (przez Fakturownię)",
+    "upo": "Pobierz UPO",
+    "upoNotReady": "UPO nie jest jeszcze dostępne",
+    "upoNotReadyBody": "Fakturownia nie zwróciła UPO. Może się pojawić do godziny po przyjęciu dokumentu przez KSeF.",
+    "waiting": "Fakturownia wysyła ten dokument do KSeF. Numer KSeF pojawi się tutaj."
+  },
+  "plugin": {
+    "documentRouteNote": "Faktura w Fakturowni, Fakturownia wysyła ją do KSeF",
+    "setupCard": {
+      "badge": "Token API",
+      "description": "Polskie fakturowanie online, które wysyła dokumenty do KSeF"
+    }
+  },
+  "setupForm": {
+    "apiToken": {
+      "description": "W Fakturowni: Ustawienia, Ustawienia konta, Integracja, Kod autoryzacyjny API.",
+      "label": "Token API"
+    },
+    "back": "Połączenia",
+    "bankAccountFailed": "Nie zapisano rachunku",
+    "beforeYouStart": {
+      "body": "Potrzebujesz <strong>nazwy konta</strong> w Fakturowni i <strong>tokenu API</strong>. Aby faktury trafiały do KSeF, najpierw połącz firmę z KSeF w Fakturowni.",
+      "title": "Zanim zaczniesz"
+    },
+    "connect": "Połącz z Fakturownią",
+    "connecting": "Łączenie…",
+    "createError": "Nie utworzono połączenia",
+    "created": {
+      "description": "Utworzono połączenie z Fakturownią \"{name}\".",
+      "title": "Połączenie utworzone"
+    },
+    "done": "Przejdź do połączenia",
+    "name": {
+      "description": "Jak to konto nazywa się w OpenLinker.",
+      "label": "Nazwa połączenia",
+      "placeholder": "Moja Fakturownia"
+    },
+    "test": {
+      "failed": "Test połączenia nieudany",
+      "fixHint": "Popraw nazwę konta lub token na stronie połączenia.",
+      "ksefNote": "OpenLinker nie może sprawdzić, czy Fakturownia jest połączona z KSeF. Zobaczysz to przy pierwszej fakturze.",
+      "passed": "Połączenie działa",
+      "run": "Testuj ponownie",
+      "running": "Testowanie…",
+      "unable": "Nie udało się przetestować połączenia"
+    }
+  },
+  "setupPage": {
+    "chips": {
+      "apiToken": "Token API",
+      "guided": "Z przewodnikiem"
+    },
+    "description": "OpenLinker wystawia faktury i korekty na Twoim koncie w Fakturowni. Fakturownia wysyła je do KSeF.",
+    "eyebrow": "Integracje",
+    "title": "Połącz z Fakturownią"
+  }
+}

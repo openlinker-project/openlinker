@@ -191,6 +191,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
   const searchTerm = debouncedQuery.toLowerCase();
 
   const connectionsQuery = useConnectionsQuery();
+  const statusWords = useMessages('shipments').displayStatus.kinds;
   const ordersQuery = useOrdersQuery(undefined, { limit: 20 });
   const productsQuery = useProductsQuery(
     searchTerm.length >= 2 ? { search: debouncedQuery } : undefined,
@@ -288,7 +289,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
       .slice(0, 5)
       .map((o) => {
         const label = o.syncStatus[0]?.externalOrderNumber ?? o.internalOrderId;
-        const description = String(o.syncStatus[0]?.status ?? o.recordStatus);
+        const description = o.displayStatus ? statusWords[o.displayStatus.kind] : undefined;
         return {
           id: 'order:' + o.internalOrderId,
           label,
@@ -302,7 +303,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
             }),
         };
       });
-  }, [ordersQuery.data, searchTerm, handleSelect]);
+  }, [ordersQuery.data, searchTerm, handleSelect, statusWords]);
 
   // ── Product source ────────────────────────────────────────────────
 

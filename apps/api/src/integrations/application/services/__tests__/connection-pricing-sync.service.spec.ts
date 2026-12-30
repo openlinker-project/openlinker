@@ -35,6 +35,7 @@ describe('ConnectionPricingSyncService', () => {
   let priceChanges: { countOpenBySource: jest.Mock; listOpenDestinationConnectionIds: jest.Mock };
   let integrationsService: { resolveAdapterMetadata: jest.Mock };
   let lock: { acquire: jest.Mock; release: jest.Mock };
+  let destinationCurrency: { resolveForConnection: jest.Mock };
   let service: ConnectionPricingSyncService;
 
   beforeEach(() => {
@@ -61,15 +62,28 @@ describe('ConnectionPricingSyncService', () => {
       release: jest.fn().mockResolvedValue(undefined),
     };
 
+    destinationCurrency = { resolveForConnection: jest.fn().mockResolvedValue('PLN') };
+
     service = new ConnectionPricingSyncService(
       connectionService as never,
       priceChanges as never,
       integrationsService as never,
-      lock as never
+      lock as never,
+      destinationCurrency as never
     );
   });
 
   describe('getPricingSync', () => {
+    it("should report the operator's currency when the connection states one", async () => {
+      connectionService.get.mockResolvedValue(buildConnection(DEST_ID, 'Shop', { currency: 'EUR' }));
+
+      expect((await service.getPricingSync(DEST_ID)).currency).toBe('EUR');
+    });
+
+    it("should fall back to the adapter's currency when the connection states none", async () => {
+      expect((await service.getPricingSync(DEST_ID)).currency).toBe('PLN');
+    });
+
     it('reports `rule: null` for an unconfigured connection rather than synthesizing passthrough', async () => {
       const view = await service.getPricingSync(DEST_ID);
 

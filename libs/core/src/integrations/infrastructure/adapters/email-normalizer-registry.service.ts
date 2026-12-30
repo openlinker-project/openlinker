@@ -53,4 +53,15 @@ export class EmailNormalizerRegistryService {
   resolve(adapterKey: string): EmailNormalizerPort {
     return this.normalizers.get(adapterKey) ?? DEFAULT_EMAIL_NORMALIZER;
   }
+
+  /**
+   * Normalise an email whose channel is not known, e.g. one an operator types
+   * into the buyer blocklist (#3597). Every registered rule is applied: a rule
+   * only rewrites its own channel's masked domain and leaves others untouched.
+   */
+  normalizeForAnySource(email: string): string {
+    let result = DEFAULT_EMAIL_NORMALIZER.normalize(email);
+    for (const normalizer of this.normalizers.values()) result = normalizer.normalize(result);
+    return result;
+  }
 }

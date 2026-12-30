@@ -95,6 +95,40 @@ describe('ReleaseOrderHoldDialog (#2342)', () => {
     });
   });
 
+  it('should require a note for a USER-placed hold whose buyer is on the blocklist', async () => {
+    const { releaseHold } = renderDialog(
+      hold({
+        reason: 'address-invalid',
+        blocklistHits: [
+          {
+            entryId: 'e1',
+            type: 'email',
+            value: null,
+            valueHash: '8f2a1c9e04b7aaaa',
+            connectionId: null,
+            reason: null,
+            addedByUsername: 'anna',
+            addedAt: '2026-12-12T10:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('This buyer is on the blocklist')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Release hold' }));
+    expect(await screen.findByText('Add a note to release this hold.')).toBeInTheDocument();
+    // A person placed it, so nothing may say that OpenLinker did.
+    expect(screen.queryByText(/OpenLinker (put|placed)/)).not.toBeInTheDocument();
+    expect(releaseHold).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Note'), 'Called the buyer');
+    await user.click(screen.getByRole('button', { name: 'Release hold' }));
+    await waitFor(() => {
+      expect(releaseHold).toHaveBeenCalledWith(ORDER_ID, 'hold_1', { note: 'Called the buyer' });
+    });
+  });
+
   it('should BLOCK releasing a SERVICE-placed hold until a note is entered', async () => {
     const { releaseHold } = renderDialog(
       hold({ placedByUserId: null, placedByService: 'stock-monitor' }),

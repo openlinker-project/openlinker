@@ -39,6 +39,18 @@ describe('StatusCard', () => {
     expect(screen.getByText('body')).toBeInTheDocument();
   });
 
+  it('should keep the description out of the heading and mark the flush, tinted panel', () => {
+    render(
+      <StatusCard flush iconTone="warn" icon={<i />} title="Held" description="Until it is released.">
+        body
+      </StatusCard>,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Held' })).toBeInTheDocument();
+    expect(screen.getByText('Until it is released.').tagName).toBe('P');
+    expect(screen.getByRole('article')).toHaveClass('status-card--flush');
+    expect(screen.getByRole('article').querySelector('.status-card__ico--warn')).not.toBeNull();
+  });
+
   it('should render the compact variant with no heading', () => {
     render(
       <StatusCard variant="compact" icon={<i />} title="Label">

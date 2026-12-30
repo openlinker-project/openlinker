@@ -27,6 +27,13 @@ export interface PriceChangeApplyInput {
    * unconditionally opens/refreshes an episode before deciding whether to
    * also auto-apply). */
   episodeId?: string;
+  /**
+   * The operator's claim this job publishes for (ISO). The job is refused once
+   * the episode carries another claim, so a job that outlived its claim cannot
+   * publish over the decision that replaced it. Absent on an automatic apply
+   * and on a job queued before this field existed.
+   */
+  claimedAt?: string;
   /** Whether the amount above is an operator-pinned override, not the rule's. */
   manualPriceOverride?: boolean;
   resolvedByUserId?: string;

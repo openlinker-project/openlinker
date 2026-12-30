@@ -7,6 +7,7 @@
  */
 import type { PriceChangeEpisode } from '../entities/price-change-episode.entity';
 import type {
+  PriceChangeBlockReason,
   PriceChangeEpisodeClaimOutcome,
   PriceChangeEpisodeFilters,
   PriceChangeResolution,
@@ -139,7 +140,8 @@ export interface PriceChangeEpisodeRepositoryPort {
   /**
    * Claim exclusive resolution rights over an OPEN episode (#3162 review,
    * IMPORTANT — "nothing claims the episode at accept time"). Guarded
-   * `WHERE "resolvedAt" IS NULL AND "claimedAt" IS NULL`, the
+   * `WHERE "resolvedAt" IS NULL` and no live claim (absent, or older than
+   * `PRICE_PUBLISH_CLAIM_WINDOW_MS`, which is taken over), the
    * `claimWaybillRelay`/`claimDispatchAttempt` idiom applied here: a
    * concurrent second accept/edit/bulk-item on the SAME episode sees
    * `'in-flight'` rather than silently enqueueing a second publish job for
@@ -161,8 +163,12 @@ export interface PriceChangeEpisodeRepositoryPort {
    */
   releaseClaim(id: string): Promise<void>;
 
+  /** Stores a re-decided block reason on a still-open episode. A resolved row is left alone. */
+  updateBlockReason(id: string, blockReason: PriceChangeBlockReason | null): Promise<void>;
+
   /**
-   * Open-episode count per source connection, for a single destination — one
+   * Count of episodes waiting for a decision (open, not being published) per
+   * source connection, for a single destination — one
    * `GROUP BY` read rather than one `countOpen` call per source in a loop
    * (`docs/engineering-standards.md § When A Paginated Total Is Expensive`;
    * the #2083 batched-read rule). Sources with zero open episodes are absent
@@ -189,7 +195,8 @@ export interface PriceChangeEpisodeRepositoryPort {
   listOpenDestinationConnectionIds(sourceConnectionId: string): Promise<readonly string[]>;
 
   /**
-   * Open-episode count per DESTINATION connection, across the WHOLE
+   * Count of episodes waiting for a decision (open, not being published) per
+   * DESTINATION connection, across the WHOLE
    * install — the review queue's connection filter-bar chip counts (#3325,
    * split out of #3237/#3164 review). The mirror of `countOpenBySource`
    * (which groups by source for a single destination): this groups by
@@ -197,7 +204,7 @@ export interface PriceChangeEpisodeRepositoryPort {
    * `countOpen({ destinationConnectionId })` call per connection in a loop
    * (`docs/engineering-standards.md § When A Paginated Total Is Expensive`).
    *
-   * Strictly-open, matching `countOpen`/`countOpenBySource` — never widened
+   * The same rule as `countOpenBySource` — never widened
    * by `includeRecentlyResolved`, which stays a review-queue LIST concern.
    * Destinations with zero open episodes are absent from the map, never
    * present with `0`.

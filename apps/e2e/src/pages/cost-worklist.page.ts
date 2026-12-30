@@ -1,8 +1,8 @@
 /**
  * "Cost prices" work list (#3591)
  *
- * `/products/cost-prices`: tabs sold / all / has-cost, search, channel filter,
- * inline cost entry per row and the bulk dialog for a selection.
+ * `/products/cost-prices`: tabs sold / all / has-cost, search, an open cost field
+ * per row that saves when it is left, and the bulk dialog for a selection.
  *
  * @module pages
  */
@@ -37,10 +37,6 @@ export class CostWorklistPage {
     return this.page.getByTestId('cost-worklist-search');
   }
 
-  get channel(): Locator {
-    return this.page.getByTestId('cost-worklist-channel');
-  }
-
   get doneEmpty(): Locator {
     return this.page.getByTestId('cost-worklist-done-empty');
   }
@@ -53,11 +49,13 @@ export class CostWorklistPage {
     return this.page.getByTestId(`cost-worklist-row-${slugOf(sku)}`);
   }
 
-  async addInline(sku: string, amount: string, currency?: string): Promise<void> {
-    await this.page.getByTestId(`cost-worklist-add-${slugOf(sku)}`).click();
-    await this.page.getByTestId(`cost-worklist-input-${slugOf(sku)}`).fill(amount);
-    if (currency) await this.page.getByTestId(`cost-worklist-currency-${slugOf(sku)}`).selectOption(currency);
-    await this.page.getByTestId(`cost-worklist-save-${slugOf(sku)}`).click();
+  costInput(sku: string): Locator {
+    return this.page.getByTestId(`cost-worklist-input-${slugOf(sku)}`);
+  }
+
+  async enterCost(sku: string, amount: string): Promise<void> {
+    await this.costInput(sku).fill(amount);
+    await this.costInput(sku).press('Enter');
   }
 
   saved(sku: string): Locator {
@@ -90,8 +88,8 @@ export class CostWorklistPage {
     if (currency) await this.page.getByTestId('cost-bulk-currency').selectOption(currency);
   }
 
-  get bulkPreview(): Locator {
-    return this.page.getByTestId('cost-bulk-preview');
+  get bulkSave(): Locator {
+    return this.page.getByTestId('cost-bulk-save');
   }
 
   get bulkError(): Locator {
@@ -99,6 +97,6 @@ export class CostWorklistPage {
   }
 
   async saveBulk(): Promise<void> {
-    await this.page.getByTestId('cost-bulk-save').click();
+    await this.bulkSave.click();
   }
 }

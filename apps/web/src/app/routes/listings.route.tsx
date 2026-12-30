@@ -1,8 +1,11 @@
-import { Navigate, type RouteObject } from 'react-router-dom';
+import { redirect, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const listingsListCrumb: RouteCrumbHandle = {
   crumb: { group: 'catalog', page: 'listings' },
+};
+const priceChangesCrumb: RouteCrumbHandle = {
+  crumb: { group: 'catalog', page: 'priceChanges' },
 };
 const listingDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'catalog', page: 'listing' },
@@ -20,6 +23,14 @@ export const listingsRoute: RouteObject = {
     {
       index: true,
       handle: listingsListCrumb,
+      // The queue was a mode of this page until #3152; saved links still carry it.
+      loader: ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        if (searchParams.get('view') !== 'queue') return null;
+        searchParams.delete('view');
+        const rest = searchParams.toString();
+        return redirect(`/listings/price-changes${rest ? `?${rest}` : ''}`);
+      },
       lazy: async () => {
         const { ListingsListPage } = await import('../../pages/listings/listings-list-page');
         return { Component: ListingsListPage };
@@ -48,8 +59,14 @@ export const listingsRoute: RouteObject = {
         return { Component: BulkBatchProgressPage };
       },
     },
-    // The queue is a mode of the list, but its API path invites this address (#4619).
-    { path: 'price-changes', element: <Navigate to="/listings?view=queue" replace /> },
+    {
+      path: 'price-changes',
+      handle: priceChangesCrumb,
+      lazy: async () => {
+        const { PriceChangesPage } = await import('../../pages/listings/price-changes-page');
+        return { Component: PriceChangesPage };
+      },
+    },
     {
       path: ':id',
       handle: listingDetailCrumb,
