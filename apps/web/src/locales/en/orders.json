@@ -234,6 +234,7 @@
         "order-cancelled": "Cancelled",
         "order-has-label": "Already has a label",
         "order-held": "On hold",
+        "order-in-fraud-review": "Held for a fraud review",
         "order-not-ready": "Waiting for its products to be matched",
         "order-shipped": "Already shipped",
         "own-shop-order": "You pack it in the shop's own panel",

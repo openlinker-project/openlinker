@@ -1694,6 +1694,7 @@
   "sales-documents:batch.screen.tabs.history": 22,
   "sales-documents:batch.screen.tabs.schedule": 22,
   "sales-documents:batch.unavailable.goToConnection": 24,
+  "sales-documents:gateReasons.fraud-review-hold.short": 28,
   "sales-documents:gateReasons.line-total-mismatch.short": 34,
   "sales-documents:gateReasons.missing-required-tax-id.short": 26,
   "sales-documents:gateReasons.missing-tax-rate.short": 26,

@@ -155,6 +155,7 @@ export const SalesDocumentGateBlockReasonValues = [
   'tax-rate-conflict',
   'line-total-mismatch',
   'bundle-split-unknown',
+  'fraud-review-hold',
   'trigger-model-manual',
   'trigger-model-batched',
 ] as const;

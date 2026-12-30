@@ -1558,7 +1558,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       sourceConnectionId: undefined,
     });
 
-    const [raw, bySourceRows] = await Promise.all([
+    // #3597 - per hold reason, for the "On hold" filter section.
+    const byHoldReasonQb = this.repository
+      .createQueryBuilder('rec')
+      .select('rec."activeHoldReason"', 'hold_reason')
+      .addSelect('COUNT(*)', 'count')
+      .where('rec."activeHoldReason" IS NOT NULL')
+      .groupBy('rec."activeHoldReason"');
+    OrderRecordRepository.applySummaryScope(byHoldReasonQb, filters);
+
+    const [raw, bySourceRows, byHoldReasonRows] = await Promise.all([
       qb.getRawOne<{
         total: string;
         source_deleted: string;
@@ -1589,6 +1598,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         attention_to_handle: string;
       }>(),
       bySourceQb.getRawMany<{ source_connection_id: string; count: string }>(),
+      byHoldReasonQb.getRawMany<{ hold_reason: string; count: string }>(),
     ]);
     const bySource: Record<string, number> = {};
     for (const row of bySourceRows) {
@@ -1621,6 +1631,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       giftShopRejected: Number(raw?.gift_shop_rejected ?? 0),
       dueWithin24h: Number(raw?.due_within_24h ?? 0),
       bySource,
+      byHoldReason: Object.fromEntries(
+        byHoldReasonRows.map((row) => [row.hold_reason, Number(row.count)])
+      ),
       attention: {
         lateToShip: Number(raw?.attention_late_to_ship ?? 0),
         stuck: Number(raw?.attention_stuck ?? 0),
