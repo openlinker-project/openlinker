@@ -70,11 +70,11 @@ export interface BenchApi {
   /**
    * Everything routed to this bench's packing connection and accepted there.
    *
-   * Takes no arguments: the scope is a property of the bench rather than of the
-   * request, and the server decides it. The search field filters rows the
-   * browser already holds.
+   * The scope is a property of the bench and the server decides it; a sales space
+   * only narrows it (#4667), and is not read for a packer. The search field
+   * filters rows the browser already holds.
    */
-  listWork: () => Promise<BenchWorkList>;
+  listWork: (salesSpaceId?: string | null) => Promise<BenchWorkList>;
   /**
    * Move one parcel ahead of deadline order, or put it back.
    *
@@ -228,8 +228,8 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
         await request<unknown>(`/bench/scan/classify?code=${encodeURIComponent(code)}`)
       );
     },
-    async listWork(): Promise<BenchWorkList> {
-      return parseBenchWorkList(await request<unknown>('/bench/work'));
+    async listWork(salesSpaceId): Promise<BenchWorkList> {
+      return parseBenchWorkList(await request<unknown>(`/bench/work${inSalesSpace(salesSpaceId)}`));
     },
     async setExpedited(workId, action, expectedVersion): Promise<void> {
       await request<unknown>(

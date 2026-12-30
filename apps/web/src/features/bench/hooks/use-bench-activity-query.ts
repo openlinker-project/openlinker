@@ -48,9 +48,14 @@ export function useBenchPackedTodayQuery(
 }
 
 export function useBenchMetricsQuery(
-  options: { readonly enabled?: boolean } = {}
+  options: {
+    readonly enabled?: boolean;
+    /** Another sales space than the chosen one; `null` is the whole bench. */
+    readonly salesSpaceId?: string | null;
+  } = {}
 ): UseQueryResult<BenchMetrics> {
-  const { salesSpaceId } = useBenchSalesSpace();
+  const chosen = useBenchSalesSpace().salesSpaceId;
+  const salesSpaceId = options.salesSpaceId === undefined ? chosen : options.salesSpaceId;
   const apiClient = useApiClient();
   const { session } = useSession();
   const signedIn = session.user !== null && session.user !== undefined;

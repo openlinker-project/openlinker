@@ -16,7 +16,7 @@ export interface BenchPickOption {
   readonly name: string;
   readonly hint?: string;
   readonly mark: ReactNode;
-  readonly count: number;
+  readonly count: ReactNode;
 }
 
 export interface BenchPickFilterProps {
@@ -24,7 +24,7 @@ export interface BenchPickFilterProps {
   readonly onChange: (id: string | null) => void;
   readonly options: readonly BenchPickOption[];
   /** Parcels with nothing chosen. */
-  readonly total: number;
+  readonly total: ReactNode;
   readonly allMark: ReactNode;
   readonly copy: {
     readonly everyone: string;

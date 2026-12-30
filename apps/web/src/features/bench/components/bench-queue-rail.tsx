@@ -15,10 +15,9 @@ import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchOpenBox } from '../hooks/bench-open-box-context';
-import { useBenchSalesSpace } from '../hooks/bench-sales-space-context';
-import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useBenchQueueQuery } from '../hooks/use-bench-work-query';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
-import { groupBenchWork, inBenchSalesSpace } from '../lib/bench-work-presentation';
+import { groupBenchWork } from '../lib/bench-work-presentation';
 import { BenchIcon } from './bench-icons';
 import { BenchThumb } from './bench-thumb';
 import { formatQueueRelative } from './bench-queue-row';
@@ -49,10 +48,9 @@ export function BenchQueueRail({
   now = new Date(),
 }: BenchQueueRailProps): ReactElement {
   const copy = useMessages('bench').queue;
-  const query = useBenchWorkQuery();
+  const query = useBenchQueueQuery();
   const openBox = useBenchOpenBox();
-  const { salesSpaceId } = useBenchSalesSpace();
-  const works = inBenchSalesSpace(query.data?.works ?? [], salesSpaceId);
+  const works = query.data?.works ?? [];
   // Yours and the free ones: another packer's parcel is not work for this person.
   const all = groupBenchWork(works).toPack.filter((work) => work.assignmentState !== 'assigned-other');
   const stable = [...all].sort(stableOrder);

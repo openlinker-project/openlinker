@@ -18,13 +18,14 @@
  * one buyer name per row and no configuration at all, and writes nothing. It
  * qualifies.
  *
- * ## No query parameters, deliberately
+ * ## One query parameter, and it can only narrow
  *
- * The scope is a property of the bench rather than of the request. A packer
- * must not be able to widen the read to another executor's work by editing a
- * query string, and no narrower one is needed: the bench's search field filters
- * rows the browser already holds, which is also why it can match a buyer's
- * surname without sending one to the server.
+ * The scope is a property of the bench rather than of the request: a packer must
+ * not be able to widen the read to another executor's work by editing a query
+ * string. `salesSpaceId` (#4667) narrows it, for everybody but a packer, and is
+ * read here because the list is capped - a filter in the browser would miss the
+ * parcels past the cap. The search field stays in the browser, which is also why
+ * it can match a buyer's surname without sending one to the server.
  *
  * ## `Assigned to other packers` is admin/operator only (#3340, ADR-071)
  *

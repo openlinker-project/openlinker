@@ -42,14 +42,13 @@ import { useBenchUnlabelledQuery } from '../hooks/use-bench-documents-query';
 import { useBenchExpediteMutation } from '../hooks/use-bench-expedite-mutation';
 import { useBenchSalesSpace } from '../hooks/bench-sales-space-context';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
-import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useBenchQueueQuery } from '../hooks/use-bench-work-query';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
 import {
   groupBenchWork,
   hasNothingToPack,
-  inBenchSalesSpace,
   matchesBenchSearch,
   matchesBenchTextSearch,
 } from '../lib/bench-work-presentation';
@@ -120,7 +119,7 @@ export function BenchQueue({
   const workCopy = copy.work;
   const plural = usePlural();
   const now = useNow(injectedNow);
-  const query = useBenchWorkQuery();
+  const query = useBenchQueueQuery();
   const unlabelledQuery = useBenchUnlabelledQuery();
   const packedTodayQuery = useBenchPackedTodayQuery();
   const expedite = useBenchExpediteMutation();
@@ -164,8 +163,7 @@ export function BenchQueue({
   );
 
   const { salesSpaceId } = useBenchSalesSpace();
-  const allWorks = useMemo(() => query.data?.works ?? [], [query.data]);
-  const works = useMemo(() => inBenchSalesSpace(allWorks, salesSpaceId), [allWorks, salesSpaceId]);
+  const works = useMemo(() => query.data?.works ?? [], [query.data]);
   const { toPack, doNotPack } = useMemo(() => groupBenchWork(works), [works]);
   const matches = (rows: readonly BenchWork[]): BenchWork[] =>
     rows.filter((work) => matchesBenchSearch(work, search)).sort(compareQueueOrder);
@@ -372,7 +370,7 @@ export function BenchQueue({
     return (
       <>
         {children}
-        {freeRows.length > FREE_CAP || (query.data?.total ?? 0) > allWorks.length ? (
+        {freeRows.length > FREE_CAP || (query.data?.total ?? 0) > works.length ? (
           <p className="bench-qmore" data-testid="bench-queue-cap">
             {queueCopy.cap}
           </p>
@@ -412,7 +410,7 @@ export function BenchQueue({
         </p>
       ) : null}
 
-      {staff && !hasNothingToPack(allWorks, staff) ? <BenchSalesSpaceFilter works={allWorks} /> : null}
+      {staff && (salesSpaceId !== null || !nothingToPack) ? <BenchSalesSpaceFilter /> : null}
 
       {staff && !nothingToPack ? (
         <BenchPersonFilter value={person} onChange={setPerson} counts={assignedCounts} />
@@ -477,7 +475,7 @@ export function BenchQueue({
           </div>
         ) : nothingAtAll ? (
           <p className="bench-queue__none" data-testid="bench-queue-empty">
-            {salesSpaceId !== null && allWorks.length > 0
+            {salesSpaceId !== null && routingReady
               ? queueCopy.salesSpace.empty
               : routingReady
                 ? queueCopy.noneEmpty

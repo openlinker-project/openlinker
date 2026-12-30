@@ -390,8 +390,22 @@ describe('BenchQueue (#4345)', () => {
     ];
     const mountAs = (canWrite: boolean, salesSpaces: unknown[]) => {
       const claimNext = vi.fn().mockResolvedValue({ outcome: 'nothing-to-claim', reason: null, parcel: null });
+      // The whole bench is capped: `w-3` of Flowers is past the cap and only the narrowed read has it.
+      const narrowed = payload({
+        works: [two.works[1], work({ workId: 'w-3', orderReference: 'OL-3', channel: channelOf('s2', 'Flowers', '#3f8f5b') })],
+        total: 2,
+      });
+      const listWork = vi.fn((id?: string | null) => Promise.resolve(id === 's2' ? narrowed : two));
+      const getMetrics = vi.fn((id?: string | null) =>
+        Promise.resolve({
+          packedToday: 0,
+          packedYesterday: 0,
+          packedTodayByViewer: 0,
+          toPackAllBenches: id === 's2' ? 620 : id === 's1' ? 7 : 627,
+        })
+      );
       const apiClient = createMockApiClient({
-        bench: { listWork: vi.fn().mockResolvedValue(two), claimNext },
+        bench: { listWork, getMetrics, claimNext },
         salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
       });
       const Page = () => (
@@ -405,7 +419,7 @@ describe('BenchQueue (#4345)', () => {
           ? createAuthenticatedSessionAdapter()
           : createAuthenticatedSessionAdapter({ ...PACKER, permissions: ['bench:write'] }),
       });
-      return { claimNext };
+      return { claimNext, listWork, getMetrics };
     };
 
     it('should say in words which sales space a parcel is from, also to a packer', async () => {
@@ -420,19 +434,27 @@ describe('BenchQueue (#4345)', () => {
     });
 
     it('should narrow the list, its counts and the next parcel, and remember the choice', async () => {
-      const { claimNext } = mountAs(true, spaces);
+      const { claimNext, listWork, getMetrics } = mountAs(true, spaces);
       const user = userEvent.setup();
       await user.click(
         within(await screen.findByTestId('bench-sales-space-filter')).getByRole('button', { name: 'All spaces' })
       );
+      // The server counts each space, past the cap of the list; asked for only once the choices are open.
+      expect(await screen.findByRole('option', { name: /Flowers.*620/ })).toBeInTheDocument();
+      expect(await screen.findByRole('option', { name: /My space.*7/ })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: /All spaces.*627/ })).toBeInTheDocument();
+      expect(getMetrics).toHaveBeenCalledWith('s1');
       await user.click(screen.getByRole('option', { name: /Flowers/ }));
+      expect(listWork).toHaveBeenLastCalledWith('s2');
       const free = screen.getByRole('tab', { name: /Unassigned/ });
-      expect(free).toHaveTextContent('1');
+      await waitFor(() => {
+        expect(free).toHaveTextContent('2');
+      });
       await user.click(free);
-      expect((await screen.findAllByTestId('bench-work-row')).map((r) => r.dataset.workId)).toEqual(['w-2']);
+      expect((await screen.findAllByTestId('bench-work-row')).map((r) => r.dataset.workId)).toEqual(['w-2', 'w-3']);
       await user.click(screen.getByRole('button', { name: /Take the next parcel/ }));
       expect(claimNext).toHaveBeenCalledWith('s2');
-      expect(window.localStorage.getItem('openlinker.bench.sales-space')).toBe('s2');
+      expect(window.localStorage.getItem('ol.bench.salesSpace')).toBe('s2');
       window.localStorage.clear();
     });
 

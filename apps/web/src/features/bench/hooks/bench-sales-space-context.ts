@@ -2,8 +2,12 @@
  * The sales space the bench is narrowed to (#4667)
  *
  * For everybody except a packer, who has their own sales spaces and no filter:
- * the server decides what a packer sees. Remembered in this browser, and
- * forgotten by itself when the sales space is gone or is the only one.
+ * the server decides what a packer sees. Forgotten by itself when the sales
+ * space is gone or is the only one.
+ *
+ * Kept in `localStorage` and not in the address, unlike every other sales space
+ * filter: the choice belongs to the station. It has to outlive a reload, the idle
+ * lock and the next person's shift, and nobody opens a bench from a shared link.
  *
  * @module apps/web/src/features/bench/hooks
  */
@@ -12,7 +16,7 @@ import { createContext, useContext, useState } from 'react';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useSalesSpacesQuery } from '../../sales-spaces';
 
-const STORAGE_KEY = 'openlinker.bench.sales-space';
+const STORAGE_KEY = 'ol.bench.salesSpace';
 
 export interface BenchSalesSpaceFilter {
   /** `null` is all of them. */

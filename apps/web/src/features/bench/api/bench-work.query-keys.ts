@@ -5,15 +5,15 @@
  * expedite mutation invalidates so the list re-sorts immediately rather than at
  * the next poll.
  *
- * The work key carries NO filter object, unlike `fulfillmentQueryKeys.list`:
- * the read takes no parameters (the scope is the bench's, not the request's), so
- * there is exactly one entry and every consumer shares it.
+ * `work()` is the whole bench and `work(id)` one sales space of it (#4667). The
+ * first is a prefix of the second, so invalidating `work()` refreshes both.
  *
  * @module apps/web/src/features/bench/api
  */
 export const benchQueryKeys = {
   all: ['bench'] as const,
-  work: () => ['bench', 'work'] as const,
+  work: (salesSpaceId: string | null = null) =>
+    salesSpaceId === null ? (['bench', 'work'] as const) : (['bench', 'work', salesSpaceId] as const),
   // #2418. Keyed by work id, unlike `work()`: a bench holds one open box at a
   // time but a packer switching between two must not read the first one's lines
   // under the second one's key — that is a verified count shown against the
