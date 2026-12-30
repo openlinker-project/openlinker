@@ -326,6 +326,7 @@
   .f-title i { flex: none; width: 14px; height: 14px; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text-primary) 18%, transparent); }
   .f-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
   /* a view is not an action: the one orange thing in the header is the button */
+  .f-edit svg { display: none; }
   .f-acts .segmented-control { align-self: center; margin-right: var(--space-2); }
   .f-acts .segmented-control__thumb { background: var(--bg-surface); box-shadow: 0 0 0 1px var(--border-default), var(--elev-soft-1); }
   .f-acts .segmented-control .segmented-control__option--active { color: var(--text-primary); }
@@ -480,13 +481,20 @@
     .t-filter { flex-wrap: nowrap; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); overflow-x: auto; scrollbar-width: none; }
     &.c-page .t-filter > * { flex: none; min-height: 44px; padding-inline: 14px; font-size: 0.9375rem; }
     /* the map stands up: one trunk on the left, every card as wide as the page */
-    .m-map { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-height: 0; padding: var(--space-3); }
+    .m-map { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-height: 0; padding: var(--space-2) 0; border-radius: 0; background: none; box-shadow: none; }
     .m-side { gap: var(--space-4); }
     .m-group, &.c-page .m-pack { margin-left: 28px; }
     .m-group header { min-height: 44px; }
     &.c-page .m-group h3 { font-size: 0.9375rem; }
     &.c-page .m-plus { min-height: 44px; margin-right: -8px; font-size: 0.875rem; }
-    &.c-page .m-node { min-height: 56px; }
+    /* one list per place, not a box per connection */
+    .m-group { gap: 0; }
+    &.c-page .m-group .m-node { min-height: 56px; margin-top: -1px; border-radius: 0; }
+    &.c-page .m-group .m-node.is-soft:not(.m-pack, .m-ghost) { min-height: 44px; border-color: var(--border-default); }
+    &.c-page .m-group header + .m-node { margin-top: 0; border-top-left-radius: var(--radius-panel); border-top-right-radius: var(--radius-panel); }
+    &.c-page .m-group .m-node:last-child { border-bottom-left-radius: var(--radius-panel); border-bottom-right-radius: var(--radius-panel); }
+    &.c-page .m-group .m-node.is-on { z-index: 1; }
+    &.c-page .m-pack { min-height: 44px; border-radius: var(--radius-panel); }
     .m-node > span:last-child { flex: 1; }
     .m-node b { font-size: 0.9375rem; }
     .m-node small { font-size: 0.875rem; }
@@ -542,10 +550,16 @@
   @media (max-width: 900px) {
     &.c-page .page-header { position: relative; }
     &.c-page .page-header__actions:not(:has(.f-acts)) { position: absolute; top: 0; right: 0; width: auto; margin: 0; }
-    .f-acts { justify-content: flex-start; }
-    .f-acts .segmented-control { flex: 1 0 100%; margin: 0; }
-    .f-acts .segmented-control > [role='radio'] { flex: 1; }
-    .f-acts .button { flex: 1 1 auto; }
+    .f-settings { padding-inline: var(--space-3); }
+    /* one row: the view and what is done most; the name is changed beside the name */
+    &.c-page .page-header__actions:has(.f-acts), .f-acts { width: 100%; }
+    .f-acts { flex-wrap: nowrap; }
+    .f-acts .segmented-control { flex: 1 1 0; height: auto; margin: 0; padding: 2px; }
+    .f-acts .segmented-control > [role='radio'] { flex: 1; min-height: 44px; padding-inline: var(--space-2); }
+    .f-acts .button { flex: 1 1 0; min-height: 50px; }
+    &.c-page .f-edit { position: absolute; top: 1.9rem; right: 0; width: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; color: var(--text-secondary); }
+    .f-edit svg { display: block; width: 20px; height: 20px; }
+    .f-edit span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
 
   /* not in the mockup: archived connections and the sales-space's name */

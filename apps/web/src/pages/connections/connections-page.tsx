@@ -18,6 +18,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from '
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   Button,
+  EditIcon,
   EmptyState,
   ErrorState,
   Input,
@@ -230,9 +231,8 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
   );
 
   const showsSettings = openId !== undefined && settingsOf === openId && write.canWrite;
-  const elsewhere = troublesOf(accounts).filter(
-    ({ account }) => account.salesSpaceId === null || account.salesSpaceId !== openId
-  );
+  // Inside a sales space only its own faults are said; the rest waits on the page of all of them.
+  const faults = salesSpace ? [] : troublesOf(accounts);
   const named = salesSpace !== undefined && !salesSpace.draft;
   const several = overview.salesSpaces.length > 1;
   const sum = activityOf(named ? accountsOf(accounts, salesSpace.id) : accounts);
@@ -362,11 +362,13 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
               {write.canWrite && (
                 <Button
                   tone="secondary"
+                  className="f-edit"
                   aria-expanded={showsSettings}
                   aria-controls={showsSettings ? settingsId : undefined}
                   onClick={() => setSettingsOf(showsSettings ? undefined : salesSpace.id)}
                 >
-                  {copy.page.settings}
+                  <EditIcon />
+                  <span>{copy.page.settings}</span>
                 </Button>
               )}
               {value.list.length > 0 && value.canAdd && (
@@ -395,9 +397,9 @@ function Connections({ overview }: { overview: SalesSpacesOverview }): ReactElem
             </SalesSpacesPageContext.Provider>
           </div>
         )}
-        {elsewhere.length > 0 && !params.has('add') && !params.has('connect') && (
+        {faults.length > 0 && !params.has('add') && (
           <Faults
-            troubles={elsewhere}
+            troubles={faults}
             salesSpaces={salesSpaces}
             repair={repair}
             canWrite={write.canWrite}

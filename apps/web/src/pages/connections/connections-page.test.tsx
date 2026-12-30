@@ -175,7 +175,7 @@ describe('ConnectionsPage', () => {
     }
   });
 
-  it('should put a fault of another sales space on top and offer its repair', async () => {
+  it('should say the faults of every sales space on the page of all of them, not inside another one', async () => {
     const overview = smallShop();
     overview.salesSpaces.push(salesSpace('f2', 'Second'));
     overview.connections.push(
@@ -187,12 +187,15 @@ describe('ConnectionsPage', () => {
         trouble: { kind: 'login', effects: ['orders-not-fetched'], salesSpaceIds: ['f2'] },
       })
     );
-    open(overview, { route: '/connections?space=f1' });
+    open(overview);
     const faults = await screen.findByRole('region', { name: 'To fix' });
     expect(
       within(faults).getByText('Second, other: Allegro asks you to log in again')
     ).toBeInTheDocument();
     expect(within(faults).getByRole('button', { name: 'Log in to Allegro' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: /My shop/ }));
+    await screen.findByRole('region', { name: 'Connections map' });
+    expect(screen.queryByText(/Second, other/)).not.toBeInTheDocument();
   });
 
   it('should ask for the space first when a link asks to add a connection', async () => {

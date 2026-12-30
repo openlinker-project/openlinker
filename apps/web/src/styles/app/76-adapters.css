@@ -36,10 +36,12 @@
 /* dotted: a word with an explanation */
 .ad-term > span { text-decoration: underline dotted var(--border-strong); text-underline-offset: 4px; }
 .ad-who:is(:hover, [aria-expanded='true']) > span:last-child, .ad-term:is(:hover, [aria-expanded='true']) > span { color: var(--text-primary); text-decoration-color: currentColor; text-decoration-style: solid; }
+/* the bare button's round highlight would cut the tile; the underline says enough */
+:is(.ad-who, .ad-term).button--bare.button--bare:is(:hover, :active, [aria-expanded='true']) { background: none; }
 .ad-who:active, .ad-term:active { opacity: 0.7; }
 .c-page :is(.ad-who, .ad-term):focus-visible { outline: none; border-radius: var(--radius-control); box-shadow: var(--shadow-focus); }
 
 .ad-help { display: grid; gap: var(--space-2); font-size: 0.875rem; line-height: 1.5; text-align: left; }
 .ad-help :is(p, ul) { margin: 0; }
-.ad-help ul { display: grid; gap: 2px; max-height: 45vh; overflow-y: auto; padding-left: 1.1em; }
+.ad-help ul { display: grid; gap: 2px; max-height: 45vh; overflow-y: auto; padding-left: 1.5em; }
 .ad-help .ad-code { color: var(--text-secondary); font-size: 0.8125rem; overflow-wrap: anywhere; }
