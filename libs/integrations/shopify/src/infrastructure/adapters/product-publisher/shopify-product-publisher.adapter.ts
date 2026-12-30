@@ -115,13 +115,16 @@ import {
   type SetShopProductVisibilityCommand,
   type ShopAttributeTerm,
   type ShopCurrencyDeclarer,
+  type ShopProductLister,
   type ShopProductManagerPort,
+  type ShopProductPage,
   type ShopProductPriceUpdater,
   type UpdateShopProductPriceCommand,
 } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 
 import { ShopifyUserErrorsException } from '../../../domain/exceptions/shopify-user-errors.exception';
+import { normaliseShopifyStoreDomain } from '../../../domain/policies/shopify-config.policy';
 import { fromShopifyGid, toShopifyGid } from '../../../domain/policies/shopify-gid.policy';
 import { SHOPIFY_ADAPTER_KEY } from '../../../shopify.constants';
 import type { ShopifyGraphqlClient } from '../../http/shopify-graphql-client';
@@ -132,6 +135,7 @@ import type {
   ShopifyShopContextProvider,
 } from '../../shop-context/shopify-shop-context.provider';
 import { SHOPIFY_DESCRIPTION_FORMAT } from './shopify-description-format';
+import { ShopifyShopProductReader } from './shopify-shop-product.reader';
 import {
   COLLECTION_ADD_PRODUCTS_MUTATION,
   COLLECTION_BY_HANDLE_QUERY,
@@ -263,9 +267,11 @@ export class ShopifyProductPublisherAdapter
     ShopCategoryBrowser,
     ShopProductVisibilityWriter,
     ShopProductStatusReader,
+    ShopProductLister,
     ShopVariantGroupPublisher
 {
   private readonly logger = new Logger(ShopifyProductPublisherAdapter.name);
+  private shopProducts?: ShopifyShopProductReader;
   /** The Online Store publication id, read once per adapter instance; a failed read is retried next time. */
   private onlineStorePublication: Promise<string | null> | null = null;
   /** The shop's product metafield definitions by `namespace.key`, read once per adapter instance. */
@@ -281,6 +287,15 @@ export class ShopifyProductPublisherAdapter
 
   getDescriptionFormat(): DescriptionFormat {
     return SHOPIFY_DESCRIPTION_FORMAT;
+  }
+
+  /** The products the shop already has (#4729). One reader, so it keeps the page size that fits. */
+  listShopProducts({ cursor }: { cursor: string | null }): Promise<ShopProductPage> {
+    this.shopProducts ??= new ShopifyShopProductReader(
+      this.client,
+      normaliseShopifyStoreDomain(this.connection.config.storeDomain),
+    );
+    return this.shopProducts.readPage(cursor);
   }
 
   /** A grouped publish becomes one product whose options are the axes of the group. */

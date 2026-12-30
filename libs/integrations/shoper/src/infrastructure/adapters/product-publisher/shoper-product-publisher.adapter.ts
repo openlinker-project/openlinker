@@ -82,7 +82,9 @@ import {
   type ShopAttributeTerm,
   type ShopCategory,
   type ShopCategoryBrowser,
+  type ShopProductLister,
   type ShopProductManagerPort,
+  type ShopProductPage,
   type ShopProductStatusReadResult,
   type ShopProductStatusReader,
   type ShopProductVisibilityWriter,
@@ -120,6 +122,7 @@ import {
 import type { ShoperShopContextProvider } from '../../shop-context/shoper-shop-context.provider';
 import { ShoperAttributePlanner } from './shoper-attribute-planner';
 import { SHOPER_DESCRIPTION_FORMAT } from './shoper-description-format';
+import { ShoperShopProductReader } from './shoper-shop-product.reader';
 
 const PRODUCTS_PATH = '/products';
 
@@ -144,9 +147,11 @@ export class ShoperProductPublisherAdapter
     ShopCategoryBrowser,
     ShopProductStatusReader,
     ShopAttributeReader,
-    ShopProductVisibilityWriter
+    ShopProductVisibilityWriter,
+    ShopProductLister
 {
   private readonly logger = new Logger(ShoperProductPublisherAdapter.name);
+  private shopProducts?: ShoperShopProductReader;
   private readonly categoryReader: ShoperCategoryReader;
   private readonly attributePlanner: ShoperAttributePlanner;
   /**
@@ -167,6 +172,12 @@ export class ShoperProductPublisherAdapter
 
   getDescriptionFormat(): DescriptionFormat {
     return SHOPER_DESCRIPTION_FORMAT;
+  }
+
+  /** The products the shop already has (#4729). One reader, so it reads each option once. */
+  listShopProducts({ cursor }: { cursor: string | null }): Promise<ShopProductPage> {
+    this.shopProducts ??= new ShoperShopProductReader(this.client, this.shopContext);
+    return this.shopProducts.readPage(cursor);
   }
 
   async publishProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {

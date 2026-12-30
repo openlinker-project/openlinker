@@ -34,11 +34,14 @@ import {
   type PublishProductResult,
   type PublishProductStatus,
   type SetShopProductVisibilityCommand,
+  type ShopProductLister,
   type ShopProductManagerPort,
+  type ShopProductPage,
   type ShopProductVisibilityWriter,
 } from '@openlinker/core/listings';
 
 import { PRESTASHOP_DESCRIPTION_FORMAT } from './prestashop-description-format';
+import { PrestashopShopProductReader } from './prestashop-shop-product.reader';
 import type { PrestashopTaxRateResolver } from '../../provisioners/prestashop-tax-rate.resolver';
 import type { PrestashopSalesCountryResolver } from '../../provisioners/prestashop-sales-country.resolver';
 import {
@@ -110,9 +113,14 @@ function countAssociatedImages(images: unknown): number {
 }
 
 export class PrestashopProductPublisherAdapter
-  implements ShopProductManagerPort, CategoryProvisioner, ShopProductVisibilityWriter
+  implements
+    ShopProductManagerPort,
+    CategoryProvisioner,
+    ShopProductVisibilityWriter,
+    ShopProductLister
 {
   private readonly logger = new Logger(PrestashopProductPublisherAdapter.name);
+  private shopProducts?: PrestashopShopProductReader;
 
   /**
    * PrestaShop accepts broad description HTML, so this is a permissive
@@ -156,6 +164,12 @@ export class PrestashopProductPublisherAdapter
     private readonly taxRateResolver?: PrestashopTaxRateResolver,
     private readonly salesCountryResolver?: PrestashopSalesCountryResolver,
   ) {}
+
+  /** The products the shop already has (#4729). One reader, so it reads the option names once. */
+  listShopProducts({ cursor }: { cursor: string | null }): Promise<ShopProductPage> {
+    this.shopProducts ??= new PrestashopShopProductReader(this.client, this.connection);
+    return this.shopProducts.readPage(cursor);
+  }
 
   async publishProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
     const languageId = String(
