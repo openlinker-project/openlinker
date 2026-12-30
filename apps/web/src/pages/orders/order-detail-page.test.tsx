@@ -656,22 +656,22 @@ describe('OrderDetailPage', () => {
 describe('OrderDetailPage — lifecycle phase (#2310)', () => {
   afterEach(cleanup);
 
-  it('shows the phase badge beside the health badge (#4526: the header keeps no waiting-on sentence)', async () => {
+  it('shows the one status word (#4661), and the header keeps no waiting-on sentence (#4526)', async () => {
     const api = createMockApiClient({
       orders: {
-        getById: vi.fn().mockResolvedValue({ ...sampleOrder, lifecyclePhase: 'blocked' }),
+        getById: vi.fn().mockResolvedValue({ ...sampleOrder, displayStatus: { kind: 'bad', reason: 'label-refused' } }),
       },
     });
 
     renderDetail(api);
 
-    expect(await screen.findByText('Blocked')).toBeInTheDocument();
+    expect(await screen.findByText('Problem')).toBeInTheDocument();
     expect(
       screen.queryByText('Waiting on OpenLinker - the order cannot be matched yet.'),
     ).not.toBeInTheDocument();
   });
 
-  it('renders no phase surface at all for a payload predating the field', async () => {
+  it('says nothing for a payload without a status', async () => {
     const api = createMockApiClient({
       orders: { getById: vi.fn().mockResolvedValue(sampleOrder) },
     });
@@ -1129,6 +1129,7 @@ describe('OrderDetailPage — buyer note (#3539)', () => {
       return {
         ...sampleOrder,
         lifecyclePhase: 'cancelled',
+        displayStatus: { kind: 'off', reason: 'cancelled' },
         orderSnapshot: {
           orderNumber: 'A-1024',
           status: channelStatus,

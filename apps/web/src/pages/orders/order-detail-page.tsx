@@ -541,7 +541,8 @@ export function OrderDetailPage(): ReactElement {
   const hasShippingCapability = connections.some((c) =>
     c.supportedCapabilities.includes(SHIPPING_CAPABILITY),
   );
-  const shipmentStatuses = shipmentsQuery.data?.items.map((s) => s.status) ?? null;
+  const shipmentStatuses = 
+    shipmentsQuery.data?.items.filter((s) => s.direction !== 'return').map((s) => s.status) ?? null;
   const fulfillment = deriveFulfillment(shipmentStatuses, hasShippingCapability);
   // Carrier precedence (#1617): the shipment record's `carrier` is the actual
   // carrier of record on a booked shipment — prefer it over the snapshot's
@@ -986,11 +987,6 @@ export function OrderDetailPage(): ReactElement {
             .join(' ') || null
         }
         channelName={cancelSourceName}
-        statusPill={
-          nextStep && nextStep.tone !== 'info'
-            ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
-            : null
-        }
         deliveryFact={[carrier, snapshot.pickupPoint?.name].filter(Boolean).join(', ') || null}
         shipByFact={
           shipByView && order.dispatchByAt

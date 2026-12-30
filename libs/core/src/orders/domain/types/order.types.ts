@@ -15,6 +15,7 @@ import type { PaymentMethod } from './payment-method.types';
 import type { PaymentStatus } from './payment-status.types';
 import type { CodToCollect } from './cod-to-collect.types';
 import type { LineGift } from './incoming-order.types';
+import type { OrderDeliveryWindow } from './order-delivery-window.types';
 
 /**
  * Order status values
@@ -174,6 +175,8 @@ export interface Order {
    * don't express a dispatch SLA (e.g. PrestaShop shop orders).
    */
   dispatchTime?: OrderDispatchWindow;
+  /** When the channel promised the parcel to the buyer (#4663). Absent when it does not say. */
+  deliveryTime?: OrderDeliveryWindow;
   createdAt: Date;
   updatedAt: Date;
 }

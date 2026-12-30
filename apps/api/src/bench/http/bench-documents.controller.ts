@@ -87,10 +87,10 @@ import {
   SHIPMENT_LABEL_SERVICE_TOKEN,
   type IShipmentLabelService,
 } from '@openlinker/core/shipping';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
 
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { extensionForContentType } from '../../shipping/http/shipment.controller';
@@ -541,8 +541,7 @@ export class BenchDocumentsController {
    * unknown value indexes to `undefined`.
    */
   private hasShipmentsWrite(user: AuthenticatedUser | undefined): boolean {
-    const permissions = user ? ROLE_PERMISSIONS[user.role] : undefined;
-    return permissions?.includes('shipments:write') ?? false;
+    return hasPermission(user, 'shipments:write');
   }
 
   private toDto(view: BenchDocumentsView): BenchDocumentsResponseDto {

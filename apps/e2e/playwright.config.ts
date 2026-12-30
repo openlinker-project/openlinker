@@ -702,5 +702,23 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
+    {
+      // One status word on orders and shipments (#4661, mockup in
+      // docs/plans/mockups/order-shipment-status/). Seeds the mockup's orders
+      // into `E2E_DATABASE_URL` and removes them again. `live.spec.ts` buys a
+      // real sandbox label and runs only with `E2E_OSS_LIVE_ORDER_ID`.
+      // MUTATING, `retries: 0`: a retry would re-seed mid-run.
+      name: 'order-shipment-status',
+      testMatch: /order-shipment-status\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+        locale: 'pl-PL',
+        timezoneId: 'Europe/Warsaw',
+        viewport: { width: 1440, height: 1000 },
+      },
+    },
   ],
 });
