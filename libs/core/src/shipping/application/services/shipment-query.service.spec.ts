@@ -58,6 +58,7 @@ describe('ShipmentQueryService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      countByView: jest.fn(),
       listConnectionIds: jest.fn(),
       findByIds: jest.fn(),
       findById: jest.fn(),
@@ -74,6 +75,7 @@ describe('ShipmentQueryService', () => {
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
       claimFulfillmentWorkLink: jest.fn(),
+      findByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       findDeliveredRelayPending: jest.fn(),
       markDeliveredRelayed: jest.fn(),
@@ -241,7 +243,7 @@ describe('ShipmentQueryService', () => {
     /** A fake count: answers from the filters it was asked about. */
     function countBy(filters: ShipmentFilters): number {
       if (filters.waybillRelayFailureCountAtLeast !== undefined) return 4;
-      if (filters.statuses) return filters.shippingMethod === 'omp' ? 1 : 6;
+      if (filters.views) return filters.shippingMethod === 'omp' ? 1 : 6;
       if (filters.status) return { draft: 2, failed: 3 }[filters.status as 'draft' | 'failed'] ?? 0;
       if (filters.hasProviderShipmentId) return 7;
       if (filters.shippingMethod) return filters.shippingMethod === 'omp' ? 5 : 0;
@@ -298,7 +300,7 @@ describe('ShipmentQueryService', () => {
 
     it('should count only parcels going out as to send, since a return label is the buyer\'s to send', async () => {
       await service.summarize({}, { waybillRelayStuckFloor: 3 });
-      const toSendAsks = repository.count.mock.calls.map(([f]) => f).filter((f) => f.statuses !== undefined);
+      const toSendAsks = repository.count.mock.calls.map(([f]) => f).filter((f) => f.views !== undefined);
       expect(toSendAsks.length).toBeGreaterThan(0);
       expect(toSendAsks.every((f) => f.direction === 'outbound')).toBe(true);
 
@@ -309,7 +311,10 @@ describe('ShipmentQueryService', () => {
     it('should group failures from every page, read once with the status swapped for failed', async () => {
       const summary = await service.summarize({ status: 'delivered' }, { waybillRelayStuckFloor: 3 });
 
-      expect(repository.findMany).toHaveBeenCalledWith({ status: 'failed' }, { limit: 500, offset: 0 });
+      expect(repository.findMany).toHaveBeenCalledWith(
+        { status: 'failed', views: ['failed'] },
+        { limit: 500, offset: 0 },
+      );
       expect(summary.failedCauseGroups).toEqual([
         expect.objectContaining({ connectionId: 'conn-inpost', count: 2, sampleReason: 'Receiver phone invalid' }),
       ]);

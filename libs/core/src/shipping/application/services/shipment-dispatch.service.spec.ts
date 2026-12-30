@@ -8,6 +8,7 @@
  * generateLabel failure, and the exhaustiveness guard.
  */
 
+import { singleFirmScopeService } from '@openlinker/core/firms/testing';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import {
@@ -215,6 +216,7 @@ describe('ShipmentDispatchService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      countByView: jest.fn(),
       listConnectionIds: jest.fn(),
       findByIds: jest.fn(),
       findById: jest.fn(),
@@ -231,6 +233,7 @@ describe('ShipmentDispatchService', () => {
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
       claimFulfillmentWorkLink: jest.fn(),
+      findByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       findDeliveredRelayPending: jest.fn(),
       markDeliveredRelayed: jest.fn(),
@@ -238,6 +241,7 @@ describe('ShipmentDispatchService', () => {
     };
     routing = {
       getRules: jest.fn(),
+      getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
@@ -259,6 +263,8 @@ describe('ShipmentDispatchService', () => {
     };
     orders = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       updateSyncStatus: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(null),
@@ -282,6 +288,7 @@ describe('ShipmentDispatchService', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),
@@ -305,6 +312,7 @@ describe('ShipmentDispatchService', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      getDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
     const fulfillmentProjection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
@@ -359,6 +367,7 @@ describe('ShipmentDispatchService', () => {
       jobQueue,
       identifierMapping,
       cancellation,
+      singleFirmScopeService(),
     );
   });
 
@@ -380,6 +389,18 @@ describe('ShipmentDispatchService', () => {
     });
     repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
   }
+
+  // ADR-093: an automatic label reads the kind off the same record, so both reach one carrier.
+  it('should route by the delivery kind of the order itself', async () => {
+    arrangeOlManagedCarrierHappyPath();
+    const record = makeOrderRecord();
+    record.orderSnapshot.pickupPoint = { id: 'POZ01A' };
+    orders.getOrderRecord.mockResolvedValue(record);
+
+    await service.dispatch(makeInput());
+
+    expect(routing.resolve).toHaveBeenCalledWith(expect.objectContaining({ deliveryKind: 'locker' }));
+  });
 
   describe('the carrier service is stored on the shipment (#4337)', () => {
     it('should persist the service the carrier reports', async () => {

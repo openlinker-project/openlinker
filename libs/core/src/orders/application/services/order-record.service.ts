@@ -8,6 +8,8 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { DisplayStatusKind } from '../../domain/types/display-status.types';
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
@@ -16,6 +18,7 @@ import {
   normalizeSourcePaymentMethodKey,
 } from '../../domain/types/payment-method-map.types';
 import { PAYMENT_METHOD, type PaymentMethod } from '../../domain/types/payment-method.types';
+import { normalizeDeliveryTime } from '../../domain/types/order-delivery-window.types';
 import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import { checkPaymentFactsConsistency } from '../../domain/types/payment-facts-consistency.types';
@@ -230,6 +233,7 @@ export class OrderRecordService implements IOrderRecordService {
     const now = new Date();
 
     // Create PII-aware order snapshot
+    const deliveryTime = normalizeDeliveryTime(order.deliveryTime);
     const orderSnapshot: Record<string, unknown> = {
       id: order.id,
       orderNumber: order.orderNumber,
@@ -321,6 +325,8 @@ export class OrderRecordService implements IOrderRecordService {
       // Dispatch (ship-by) window carried through for fidelity; the scalar
       // deadline is denormalized to the `dispatchByAt` column below (#927).
       ...(order.dispatchTime !== undefined && { dispatchTime: order.dispatchTime }),
+      // Delivery promise (#4663): snapshot only, read back by `OrderRecord.deliverBy`.
+      ...(deliveryTime !== undefined && { deliveryTime }),
       // Buyer-placed-on-marketplace time (#926) — absent when the source didn't
       // expose one. Conditional spread keeps the key off the snapshot rather
       // than emitting `undefined`.
@@ -603,6 +609,7 @@ export class OrderRecordService implements IOrderRecordService {
     const piiConfig = await this.resolvePiiConfig(internalOrderId, incoming.placedAt);
     const now = new Date();
 
+    const deliveryTime = normalizeDeliveryTime(incoming.deliveryTime);
     const snapshot: Record<string, unknown> = {
       externalOrderId: incoming.externalOrderId,
       orderNumber: incoming.orderNumber,
@@ -653,6 +660,7 @@ export class OrderRecordService implements IOrderRecordService {
       // Marketplace-sourced COD collect amount (#1435) — see persistOrder.
       ...(incoming.codToCollect !== undefined && { codToCollect: incoming.codToCollect }),
       ...(incoming.dispatchTime !== undefined && { dispatchTime: incoming.dispatchTime }),
+      ...(deliveryTime !== undefined && { deliveryTime }),
       // Buyer-placed-on-marketplace time (#926) — ISO string passed through verbatim.
       ...(incoming.placedAt !== undefined && { placedAt: incoming.placedAt }),
       // Source-side delivery method + pickup point (#952) — see persistOrder for
@@ -887,6 +895,10 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.findByIds(internalOrderIds);
   }
 
+  async getDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>> {
+    return this.repository.findDisplayStatuses(internalOrderIds);
+  }
+
   async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
     const trimmed = orderNumber.trim();
     if (trimmed.length === 0) return [];
@@ -896,7 +908,7 @@ export class OrderRecordService implements IOrderRecordService {
   async updateFulfillmentState(
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState,
-    options?: { trackingKnown?: boolean }
+    options?: { readyToAnnounce?: boolean }
   ): Promise<void> {
     const enteredDelivered =
       fulfillmentState === 'delivered' && (await this.repository.enterDelivered(internalOrderId));
@@ -906,7 +918,7 @@ export class OrderRecordService implements IOrderRecordService {
     // A buyer told "your order shipped" with no tracking number gets no second
     // email once the number arrives, so a dispatched order waits for it. A
     // delivered parcel has nothing left to wait for.
-    if (fulfillmentState === 'dispatched' && options?.trackingKnown === false) return;
+    if (fulfillmentState === 'dispatched' && options?.readyToAnnounce === false) return;
     await this.notifyShippedIfPending(internalOrderId);
   }
 
@@ -981,6 +993,13 @@ export class OrderRecordService implements IOrderRecordService {
     filters: OrderHealthSummaryFilters
   ): Promise<FailedSyncValueSummary> {
     return this.repository.getFailedSyncValueSummary(filters);
+  }
+
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>> {
+    return this.repository.findActivityByConnection(connectionIds, timeZone);
   }
 
   async getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>> {
@@ -1339,6 +1358,14 @@ export class OrderRecordService implements IOrderRecordService {
    * {@link markFulfillmentBlock}: the decision belongs to `OrderSyncService`,
    * this only records it.
    */
+  async markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void> {
+    await this.repository.markSentToChosenShop(internalOrderId, shopIds);
+  }
+
+  async wasSentToChosenShop(internalOrderId: string): Promise<boolean> {
+    return this.repository.wasSentToChosenShop(internalOrderId);
+  }
+
   async markDestinationRoutingBlock(
     internalOrderId: string,
     block: DestinationRoutingBlock | null

@@ -1,16 +1,16 @@
 import { useMemo, type ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button, DataTable, EmptyState, EmptyValue, EntityLabel, ErrorState, KeyValueList, LoadingState, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
-import type { DataTableColumn, KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
+import { Button, DataTable, EmptyState, EmptyValue, EntityLabel, ErrorState, KeyValueList, LoadingState, PageLayout, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn, KeyValueItem } from '@openlinker/ui';
 import { useCustomerQuery } from '../../features/customers/hooks/use-customer-query';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import type { CustomerAddress } from '../../features/customers/api/customers.types';
 import type {
   OrderRecord,
-  OrderSyncStatusValue,
 } from '../../features/orders/api/orders.types';
+import { DisplayStatusBadge } from '../../features/shipments';
 import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
-import { interpolate, labelFor, useFormat, useMessages } from '../../shared/i18n';
+import { interpolate, useFormat, useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
 type CustomerDetailCopy = ReturnType<typeof useMessages<'customers'>>['customerDetailPage'];
@@ -63,17 +63,6 @@ function buildCustomerItems(
   return items;
 }
 
-const SYNC_STATUS_TONES: Record<OrderSyncStatusValue, StatusBadgeTone> = {
-  pending: 'info',
-  syncing: 'warning',
-  synced: 'success',
-  failed: 'error',
-  // #2284 — provisioning withheld because the source cancelled; never an error.
-  skipped_cancelled: 'neutral',
-  // #4455 — the destination has none of the order's products; never an error.
-  skipped_unmapped: 'neutral',
-};
-
 function buildOrderColumns(copy: CustomerDetailCopy['orders']): DataTableColumn<OrderRecord>[] {
   return [
   {
@@ -84,15 +73,9 @@ function buildOrderColumns(copy: CustomerDetailCopy['orders']): DataTableColumn<
   {
     id: 'syncStatus',
     header: copy.columns.status,
-    cell: (order): ReactElement => {
-      const first = order.syncStatus[0];
-      if (!first) return <EmptyValue />;
-      return (
-        <StatusBadge tone={SYNC_STATUS_TONES[first.status]} compact>
-          {labelFor(copy.syncStatus, first.status)}
-        </StatusBadge>
-      );
-    },
+    cell: (order) => (
+      <DisplayStatusBadge status={order.displayStatus} parcel={order.parcel} orderId={order.internalOrderId} />
+    ),
   },
   {
     id: 'sourceConnection',

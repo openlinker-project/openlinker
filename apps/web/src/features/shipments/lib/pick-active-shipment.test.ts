@@ -46,6 +46,14 @@ describe('pickActiveShipment', () => {
     expect(pickActiveShipment([second, cancelled])?.id).toBe('ol_shipment_second');
   });
 
+  it('should never pick a return label (#4661)', () => {
+    const back = shipment({ id: 'ol_shipment_back', direction: 'return' });
+    const delivered = shipment({ id: 'ol_shipment_delivered', status: 'delivered' });
+
+    expect(pickActiveShipment([back, delivered])?.id).toBe('ol_shipment_delivered');
+    expect(pickActiveShipment([back])).toBeNull();
+  });
+
   it('should skip a superseded label in favour of its replacement', () => {
     const superseded = shipment({
       id: 'ol_shipment_old',

@@ -54,6 +54,8 @@ import {
   ConnectionCredentialsRewriteException,
 } from '@openlinker/core/integrations';
 import type { ConnectionCredentialsRewriterPort } from '@openlinker/core/integrations';
+import { FIRMS_SERVICE_TOKEN } from '@openlinker/core/firms';
+import { SERVICE_CHOICES_SERVICE_TOKEN } from '../interfaces/service-choices.service.interface';
 import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
 import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_JOBS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
@@ -287,6 +289,17 @@ describe('ConnectionService', () => {
         { provide: CREDENTIALS_RESOLVER_TOKEN, useValue: mockCredentialsResolver },
         { provide: HTTP_TRANSPORT_FACTORY_TOKEN, useValue: mockHttpTransportFactory },
         { provide: LOCATION_SERVICE_TOKEN, useValue: mockLocations },
+        {
+          provide: SERVICE_CHOICES_SERVICE_TOKEN,
+          useValue: { choose: jest.fn(), settleOnlyCandidates: jest.fn() },
+        },
+        {
+          provide: FIRMS_SERVICE_TOKEN,
+          useValue: {
+            resolveFirmForNewConnection: jest.fn().mockResolvedValue('firm-1'),
+            list: jest.fn().mockResolvedValue([{ id: 'firm-1' }]),
+          },
+        },
       ],
     }).compile();
 
@@ -325,6 +338,20 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    it('should leave a new shop unmarked, so its own orders still reach Subiekt GT', async () => {
+      connectionPort.create.mockResolvedValue(mockConnection);
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        ...(await integrationsService.resolveAdapterMetadata({ platformType: 'prestashop' })),
+        supportedCapabilities: ['ProductMaster', 'OrderSource', 'OrderProcessorManager'],
+      });
+
+      await service.create(payload);
+
+      expect(connectionPort.create).toHaveBeenCalledWith(
+        expect.objectContaining({ config: payload.config })
+      );
+    });
+
     describe('master catalogue default (#4457)', () => {
       const allegro: ConnectionCreateInput = {
         name: 'Allegro',
@@ -354,7 +381,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111', orderDestination: 'one-shop' },
           })
         );
       });
@@ -365,7 +392,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 
@@ -380,7 +407,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222', orderDestination: 'one-shop' },
           })
         );
       });
@@ -395,7 +422,7 @@ describe('ConnectionService', () => {
 
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none', orderDestination: 'one-shop' } })
         );
       });
 
@@ -405,7 +432,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 
@@ -3362,6 +3389,34 @@ describe('ConnectionService', () => {
       expect(result).toEqual({ success: true, status: 200, message: 'OK', latencyMs: 123 });
       expect(mockTester.test).toHaveBeenCalledWith(mockConnection, expect.anything());
     });
+
+    it.each([
+      ['unauthorized', 'active', 'needs_reauth'],
+      ['ok', 'needs_reauth', 'active'],
+      ['ok', 'error', 'active'],
+      ['ok', 'active', undefined],
+      ['unreachable', 'active', undefined],
+      ['ok', 'disabled', undefined],
+      ['unauthorized', 'disabled', undefined],
+    ] as const)(
+      'should record a login that answered %s on a connection that was %s as %s',
+      async (outcome, status, saved) => {
+        connectionPort.get.mockResolvedValue({ ...mockConnection, status } as Connection);
+        mockTester.test.mockResolvedValue({
+          success: outcome === 'ok',
+          message: outcome,
+          latencyMs: 1,
+          outcome,
+        });
+
+        await service.testConnection('connection-123');
+        expect(connectionPort.update).not.toHaveBeenCalled();
+        await service.testConnection('connection-123', { recordLogin: true });
+
+        if (saved === undefined) expect(connectionPort.update).not.toHaveBeenCalled();
+        else expect(connectionPort.update).toHaveBeenCalledWith(mockConnection.id, { status: saved });
+      }
+    );
 
     it('should throw BadRequest when no tester is registered for the adapter', async () => {
       const adapterLessConnection = new Connection(

@@ -57,6 +57,10 @@ export class PriceChangeItemResponseDto {
       "Why the episode exists beyond an ordinary price move. `'tax-basis-correction'` marks the one-off net-to-gross catalogue price correction (ADR-077), which is never auto-applied.",
   })
   cause!: string | null;
+  @ApiProperty({
+    description: 'An accepted price is being sent to the destination. Accept, edit and ignore answer 409 until it finishes.',
+  })
+  publishing!: boolean;
   @ApiProperty() needsRefresh!: boolean;
   @ApiProperty() version!: string;
 

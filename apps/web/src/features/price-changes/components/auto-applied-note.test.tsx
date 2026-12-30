@@ -65,21 +65,20 @@ describe('AutoAppliedNote', () => {
 
     renderWithProviders(<AutoAppliedNote destinationConnections={[DESTINATION]} />, { apiClient });
 
-    expect(await screen.findByText('see them')).toBeInTheDocument();
+    expect(await screen.findByText('See it')).toBeInTheDocument();
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByRole('status')).toBeInTheDocument();
 
-    const seeThemButton = screen.getByRole('button', { name: 'see them' });
+    const seeThemButton = screen.getByRole('button', { name: 'See it' });
     await userEvent.click(seeThemButton);
 
-    expect(await screen.findByText('Applied automatically recently')).toBeInTheDocument();
-    expect(screen.getByText('Ceramic Coffee Mug')).toBeInTheDocument();
-    expect(screen.getByText('350 ml', { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText('Published without asking')).toBeInTheDocument();
+    expect(screen.getByText(/^Ceramic Coffee Mug, 350 ml/)).toBeInTheDocument();
     expect(screen.getByText('Erli — PL', { exact: false })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => {
-      expect(screen.queryByText('Applied automatically recently')).not.toBeInTheDocument();
+      expect(screen.queryByText('Published without asking')).not.toBeInTheDocument();
     });
   });
 
@@ -96,7 +95,7 @@ describe('AutoAppliedNote', () => {
     renderWithProviders(<AutoAppliedNote destinationConnections={[DESTINATION]} />, { apiClient });
 
     expect(await screen.findByText(`${AUTO_APPLIED_ITEM_LIMIT}+`)).toBeInTheDocument();
-    expect(screen.getByText(/price changes went live/)).toBeInTheDocument();
+    expect(screen.getByText(/went out without asking/)).toBeInTheDocument();
   });
 
   it('renders the "Product not found" placeholder instead of asserting a name when productName is null', async () => {
@@ -108,10 +107,10 @@ describe('AutoAppliedNote', () => {
 
     renderWithProviders(<AutoAppliedNote destinationConnections={[DESTINATION]} />, { apiClient });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'see them' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'See it' }));
 
-    expect(await screen.findByText('Applied automatically recently')).toBeInTheDocument();
+    expect(await screen.findByText('Published without asking')).toBeInTheDocument();
     expect(screen.getByText('Product not found')).toBeInTheDocument();
-    expect(screen.queryByText('Ceramic Coffee Mug')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ceramic Coffee Mug/)).not.toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import { PackingRulesTile } from '../../features/packing-rules';
 import { SourcingRulesTile } from '../../features/oms';
 import { ReleaseCenterRow, SyncPacingTile } from '../../features/settings';
 import { InventoryLocationsTile } from '../../features/inventory';
+import { BuyerBlocklistSettingsTile } from '../../features/customers/components/buyer-blocklist-settings-tile';
 import { OrderTagsSettingsTile } from '../../features/orders/components/order-tags-settings-tile';
 import { BuyerDataTile } from '../../features/buyer-data';
 import { LoginPageSettingsTile } from '../../features/login-page-settings';
@@ -116,6 +117,7 @@ export function SettingsPage(): ReactElement {
       // Also NOT locked: an operator and a viewer can read connections, so they can read the rules.
       <PackingRulesTile key="packing" />,
       <OrderTagsSettingsTile key="tags" locked={locked} />,
+      <BuyerBlocklistSettingsTile key="blocklist" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,
       <MailboxesTile key="mailer" locked={locked} />,
     ]),

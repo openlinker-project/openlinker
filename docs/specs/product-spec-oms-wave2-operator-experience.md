@@ -549,7 +549,7 @@ facts, no facts produced by a gated wave.
 | T7 | `return.disposed` | *"A return is restocked or scrapped"* | disposition recorded (Wave 2, T5) | `edge` | Wave 2 | disposition (any / restock / scrap) |
 | T8 | `inventory.reservation_shortfall` | *"We've promised more of something than we have"* | shortfall fact on a named order (Wave 2, I6) | `edge` | Wave 2 | — |
 | T9 | `order.received` | *"A new order comes in"* | first `order_records` persistence (#3554, D8 of #3517) | `edge` | #3554 | — |
-| T10 | `order.shipped` | *"An order is shipped"* | `order_records.fulfillmentState` entering `dispatched` / `delivered` (#3554) | `edge` | #3554 | — |
+| T10 | `order.shipped` | *"An order is shipped"* | the first parcel leaving with a tracking number, or 30 minutes after it left without one (#3554, #4661). A printed label alone does not fire it | `edge` | #3554 | — |
 | T11 | `order.document_issued` | *"An invoice or receipt is issued"* | the order's originating `invoice_records` row issued, or `fiscal_registration_records` row registered (#3554) | `edge` | #3554 | — |
 
 **Firing semantics — the two kinds, stated per trigger.** Without this, a *standing condition* like

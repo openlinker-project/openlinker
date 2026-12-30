@@ -48,6 +48,8 @@ export const SendOrderToPackingRefusalValues = [
   'order-shipped',
   /** The order still waits for product mapping; its snapshot cannot be routed. */
   'order-not-ready',
+  /** The order is held for a fraud review (#3597); release the hold first. */
+  'order-in-fraud-review',
   /**
    * Nobody routes orders: no connection claims the sourcing authority, the
    * claim is ambiguous, or the claimant has no router wired.

@@ -19,6 +19,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
 export type SettingsGlyphName =
+  | 'blocklist'
   | 'chart'
   | 'coins'
   | 'document'
@@ -47,6 +48,7 @@ export const SETTINGS_GLYPH_NAMES: readonly SettingsGlyphName[] = [
   'window',
   'chart',
   'sparkle',
+  'blocklist',
 ];
 
 /** Strokes only; the shared accent node is added by the component. */
@@ -132,6 +134,15 @@ const PATHS: Record<SettingsGlyphName, ReactNode> = {
     <>
       <path d="M4 20.5h16" />
       <path d="M4.5 17.5l4-5 3.5 2.8 3.5-5.3" />
+    </>
+  ),
+  // Buyer blocklist: a person, stopped before the order goes on to the shop.
+  blocklist: (
+    <>
+      <circle cx="8.5" cy="8" r="3.5" />
+      <path d="M3.5 19.5v-.75a5 5 0 0 1 5-5h1" />
+      <circle cx="16.5" cy="16.5" r="4" />
+      <path d="M13.7 19.3l5.6-5.6" />
     </>
   ),
   // Release center: the previous version peeking out behind the new one.

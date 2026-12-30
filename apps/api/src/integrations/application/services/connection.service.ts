@@ -11,6 +11,11 @@
  * @see {@link ConnectionPort} for the core port
  */
 import {
+  ConnectionsOfDifferentFirmsError,
+  FIRMS_SERVICE_TOKEN,
+  IFirmsService,
+} from '@openlinker/core/firms';
+import {
   validateDeliveryOnDocumentsShape,
   validateGiftOnDocumentsShape,
 } from '@openlinker/core/sales-documents';
@@ -20,6 +25,9 @@ import {
   findPaymentMethodMapKeyCollisions,
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
+  ONE_SHOP_ORDER_DESTINATION,
+  isOrderShop,
+  ORDER_DESTINATION_CONFIG_KEY,
 } from '@openlinker/core/orders';
 import {
   BadRequestException,
@@ -39,6 +47,10 @@ import {
   VALIDATION_FAILED,
 } from './connection-shape-error-body';
 import type { ConnectionConfigRule } from './connection-errors.types';
+import {
+  IServiceChoicesService,
+  SERVICE_CHOICES_SERVICE_TOKEN,
+} from '../interfaces/service-choices.service.interface';
 import {
   allowedValues,
   capabilitiesUnsupported,
@@ -86,10 +98,12 @@ import {
   isSingleEmailAddress,
   readBuyerEmailsConfig,
   findBuyerDataRetentionConfigIssue,
+  isSalesAccount,
 } from '@openlinker/core/identifier-mapping';
 import type {
   AdapterMetadata,
   ConnectionTestResult,
+  ConnectionTestOutcome,
   WebhookProvisioningResult,
 } from '@openlinker/core/integrations';
 import {
@@ -116,6 +130,7 @@ import {
   ConnectionCredentialsRewriteException,
   resolveRequiresCredentials,
   resolveArchivable,
+  resolveConnectionTestOutcome,
 } from '@openlinker/core/integrations';
 import {
   SYNC_LOCK_TOKEN,
@@ -221,7 +236,13 @@ export class ConnectionService implements IConnectionService {
     private readonly lock: SyncLockPort,
     // #4460: a capability switched off takes its queued scheduled jobs with it.
     @Inject(SYNC_JOBS_SERVICE_TOKEN)
-    private readonly syncJobs: ISyncJobsService
+    private readonly syncJobs: ISyncJobsService,
+    // #4670: whose connection it is.
+    @Inject(FIRMS_SERVICE_TOKEN)
+    private readonly firms: IFirmsService,
+    // #4674: a new connection may be the only answer to an open choice.
+    @Inject(SERVICE_CHOICES_SERVICE_TOKEN)
+    private readonly serviceChoices: IServiceChoicesService
   ) {}
 
   /**
@@ -1603,7 +1624,10 @@ export class ConnectionService implements IConnectionService {
     return { runId };
   }
 
-  async testConnection(connectionId: string): Promise<ConnectionTestResult> {
+  async testConnection(
+    connectionId: string,
+    { recordLogin = false }: { recordLogin?: boolean } = {}
+  ): Promise<ConnectionTestResult> {
     // Disabled connections are intentionally still testable: operators use the
     // probe to diagnose *why* a connection was disabled (expired credentials,
     // unreachable host, etc). The FE gates the button on status separately.
@@ -1627,7 +1651,23 @@ export class ConnectionService implements IConnectionService {
       `Connection test ${result.success ? 'succeeded' : 'failed'} for ${connectionId} in ${result.latencyMs}ms` +
         (result.status !== undefined ? ` (status=${result.status})` : '')
     );
+    if (recordLogin) await this.recordLogin(connection, resolveConnectionTestOutcome(result));
     return result;
+  }
+
+  /**
+   * A platform that is down says nothing about the login, so only a refusal and
+   * an accepted login are saved. `disabled` is the operator's decision and stays.
+   */
+  private async recordLogin(
+    { id, status }: Connection,
+    outcome: ConnectionTestOutcome
+  ): Promise<void> {
+    if (outcome === 'unauthorized' && status === 'active') {
+      await this.connectionPort.update(id, { status: 'needs_reauth' });
+    } else if (outcome === 'ok' && (status === 'needs_reauth' || status === 'error')) {
+      await this.connectionPort.update(id, { status: 'active' });
+    }
   }
 
   /**
@@ -1669,7 +1709,7 @@ export class ConnectionService implements IConnectionService {
   }
 
   async create(payload: ConnectionCreateInput): Promise<Connection> {
-    const { credentials, credentialsRef, orderSyncStart, ...rest } = payload;
+    const { credentials, credentialsRef, orderSyncStart, setupItemId, ...rest } = payload;
 
     // Supplying BOTH is contradictory input at every setting, including for a
     // credential-less adapter (#2405): the `if (credentials)` branch below
@@ -1772,7 +1812,15 @@ export class ConnectionService implements IConnectionService {
       // read from gets it filled in, so it does not start life unable to
       // create a single offer. Before validation, so the filled key is
       // validated like any other.
-      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities);
+      const firmId = await this.firms.resolveFirmForNewConnection({
+        platformType: rest.platformType,
+        firmId: rest.firmId ?? undefined,
+      });
+      const config = this.withOneShop(
+        await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, firmId),
+        enabledCapabilities,
+        metadata.supportedCapabilities
+      );
 
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
@@ -1794,6 +1842,7 @@ export class ConnectionService implements IConnectionService {
         this.validateSalesDocumentBatchConfig(config);
         this.assertReceiptNotBatched(config, enabledCapabilities, undefined, undefined);
         await this.validateStockLocationOverride(config, undefined);
+        await this.assertCatalogueOfSameFirm({ id: '', name: rest.name, firmId }, config, undefined);
         await this.validateConfigShape(metadata.adapterKey, config);
         // #2407 — above the credential-persistence block below, which requires
         // that a 400 from validation never leaves an orphan credential row.
@@ -1839,6 +1888,7 @@ export class ConnectionService implements IConnectionService {
           // `updateCredentials`).
           credentialsRef: resolvedCredentialsRef ?? '',
           enabledCapabilities,
+          firmId,
         });
       } catch (error) {
         if (createdCredentialRef) {
@@ -1866,11 +1916,67 @@ export class ConnectionService implements IConnectionService {
       }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
+      if (setupItemId !== undefined && firmId !== null) {
+        try {
+          await this.firms.completeSetupItem(firmId, setupItemId, connection.id);
+        } catch (error) {
+          // The connection exists; failing the request would invite a second one.
+          this.logger.warn(
+            `Could not close setup item ${setupItemId} of firm ${firmId}: ${(error as Error).message}`
+          );
+        }
+      }
+      await this.serviceChoices.settleOnlyCandidates(connection.id);
       return connection;
     } catch (error) {
       this.logger.error(`Failed to create connection: ${rest.name}`, error);
       throw error;
     }
+  }
+
+  /**
+   * Refuse a source of products that belongs to another firm (ADR-093): orders
+   * follow the same link. Checked only when the link changes, so an unrelated
+   * save is not refused for a state it did not create.
+   */
+  private async assertCatalogueOfSameFirm(
+    connection: Pick<Connection, 'id' | 'name' | 'firmId'>,
+    config: ConnectionConfig,
+    previous: ConnectionConfig | undefined
+  ): Promise<void> {
+    const named = config['masterCatalogConnectionId'];
+    if (typeof named !== 'string' || named === '') return;
+    if (named === previous?.['masterCatalogConnectionId']) return;
+    if ((await this.firms.list()).length < 2) return;
+    let shop: Connection;
+    try {
+      shop = await this.connectionPort.get(named);
+    } catch (error) {
+      if (error instanceof ConnectionNotFoundException) return;
+      throw error;
+    }
+    if ((shop.firmId ?? null) !== (connection.firmId ?? null)) {
+      throw new ConnectionsOfDifferentFirmsError(connection, shop);
+    }
+  }
+
+  /**
+   * A new account sends its orders to one shop (ADR-093). Accounts made before
+   * that rule carry no such mark, so their orders go where they always went.
+   * A shop gets no mark either: it names no other shop, so with the mark its own
+   * orders would reach nobody, not even Subiekt GT, and the page has no choice to undo it.
+   */
+  private withOneShop(
+    config: ConnectionConfig,
+    enabledCapabilities: readonly string[],
+    supportedCapabilities: readonly string[]
+  ): ConnectionConfig {
+    const present: unknown = config?.[ORDER_DESTINATION_CONFIG_KEY];
+    return isSalesAccount(enabledCapabilities) &&
+      !isOrderShop(enabledCapabilities, supportedCapabilities) &&
+      (present === undefined || present === null)
+      ? { ...config, [ORDER_DESTINATION_CONFIG_KEY]: ONE_SHOP_ORDER_DESTINATION }
+      : config;
   }
 
   /**
@@ -1889,7 +1995,8 @@ export class ConnectionService implements IConnectionService {
    */
   private async withDefaultMasterCatalog(
     config: ConnectionConfig,
-    enabledCapabilities: readonly string[]
+    enabledCapabilities: readonly string[],
+    firmId: string | null
   ): Promise<ConnectionConfig> {
     const publishes =
       enabledCapabilities.includes('OfferManager') ||
@@ -1900,8 +2007,11 @@ export class ConnectionService implements IConnectionService {
 
     let candidates: Connection[];
     try {
-      candidates = (await this.connectionPort.list({ status: 'active' })).filter((c) =>
-        c.enabledCapabilities.includes('ProductMaster')
+      const severalFirms = (await this.firms.list()).length > 1;
+      candidates = (await this.connectionPort.list({ status: 'active' })).filter(
+        (c) =>
+          c.enabledCapabilities.includes('ProductMaster') &&
+          (!severalFirms || (firmId !== null && c.firmId === firmId))
       );
     } catch (error) {
       this.logger.warn(
@@ -2224,6 +2334,7 @@ export class ConnectionService implements IConnectionService {
           existing.enabledCapabilities
         );
         await this.validateStockLocationOverride(patch.config, existing.config);
+        await this.assertCatalogueOfSameFirm(existing, patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
         // #2407 — inside this branch, which is correct ONLY because a patch
         // omitting both `config` and `configPatch` cannot move the A2 claim. A

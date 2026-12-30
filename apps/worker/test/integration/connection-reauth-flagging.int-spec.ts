@@ -2,8 +2,8 @@
  * Connection Re-auth Flagging Integration Test (#819)
  *
  * Drives the production `SyncJobRunner.handleJobFailure` path against a real
- * Postgres + the full worker module graph (so the Allegro auth-failure
- * classifier is registered exactly as it is at boot). Verifies that a terminal
+ * Postgres + the full worker module graph (so the Allegro and Furgonetka
+ * classifiers are registered exactly as they are at boot). Verifies that a terminal
  * credential rejection flips the originating connection to `needs_reauth` while
  * a transient / non-auth failure leaves it `active`.
  *
@@ -22,6 +22,12 @@ import {
   AllegroAuthenticationException,
   AllegroApiException,
 } from '@openlinker/integrations-allegro';
+import {
+  FURGONETKA_ADAPTER_KEY,
+  FURGONETKA_PLATFORM_TYPE,
+  FurgonetkaCompanyMismatchException,
+  FurgonetkaUnauthorizedException,
+} from '@openlinker/integrations-furgonetka';
 
 describe('Connection Re-auth Flagging Integration (#819)', () => {
   let harness: WorkerIntegrationTestHarness;
@@ -113,5 +119,43 @@ describe('Connection Re-auth Flagging Integration (#819)', () => {
 
     const updated = await connectionPort.get(connection.id);
     expect(updated.status).toBe('active');
+  });
+
+  it('flips an active Furgonetka connection to needs_reauth and kills the job when the tokens are refused', async () => {
+    const connection = await createTestConnection(harness.getDataSource(), {
+      platformType: FURGONETKA_PLATFORM_TYPE,
+      status: 'active',
+      adapterKey: FURGONETKA_ADAPTER_KEY,
+      config: { environment: 'sandbox' },
+    });
+
+    const jobId = await runFailure(
+      connection.id,
+      new FurgonetkaUnauthorizedException('invalid_grant', connection.id)
+    );
+
+    const updated = await connectionPort.get(connection.id);
+    expect(updated.status).toBe('needs_reauth');
+    const job = await getSyncJobById(harness.getDataSource(), jobId);
+    expect(job?.status).toBe('dead');
+  });
+
+  it('leaves a Furgonetka connection active on a company mismatch', async () => {
+    const connection = await createTestConnection(harness.getDataSource(), {
+      platformType: FURGONETKA_PLATFORM_TYPE,
+      status: 'active',
+      adapterKey: FURGONETKA_ADAPTER_KEY,
+      config: { environment: 'sandbox' },
+    });
+
+    const jobId = await runFailure(
+      connection.id,
+      new FurgonetkaCompanyMismatchException(1, connection.id)
+    );
+
+    const updated = await connectionPort.get(connection.id);
+    expect(updated.status).toBe('active');
+    const job = await getSyncJobById(harness.getDataSource(), jobId);
+    expect(job?.status).toBe('dead');
   });
 });

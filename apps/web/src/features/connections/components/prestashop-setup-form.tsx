@@ -16,6 +16,7 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type Path } from 'react-hook-form';
+import { useSetupDefaults } from '../lib/embedded-setup';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
 import {
   PRESTASHOP_ADAPTER_KEY,
@@ -93,7 +94,7 @@ export function PrestashopSetupForm(): ReactElement {
   const { showToast } = useToast();
   const adaptersQuery = useAdaptersQuery();
   const form = useForm<PrestashopSetupFormValues, undefined, PrestashopSetupFormSubmission>({
-    defaultValues: PRESTASHOP_SETUP_DEFAULT_VALUES,
+    defaultValues: useSetupDefaults(PRESTASHOP_SETUP_DEFAULT_VALUES),
     resolver: zodResolver(prestashopSetupSchema),
     mode: 'onBlur',
   });

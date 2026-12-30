@@ -6,6 +6,7 @@
  *
  * @module apps/api/src/integrations/http
  */
+import { FIRMS_SERVICE_TOKEN } from '@openlinker/core/firms';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
@@ -141,6 +142,10 @@ describe('ConnectionController', () => {
           // One composed read, mocked whole (#3179): the three-source fan-out
           // and its degradation policy are the service's own behaviour and are
           // tested in connection-diagnostics.service.spec.ts.
+          provide: FIRMS_SERVICE_TOKEN,
+          useValue: { listShares: jest.fn().mockResolvedValue([]) },
+        },
+        {
           provide: CONNECTION_DIAGNOSTICS_SERVICE_TOKEN,
           useValue: { getDiagnostics: jest.fn(), getJobHistory: jest.fn() },
         },

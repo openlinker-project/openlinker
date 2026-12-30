@@ -61,6 +61,7 @@
  *
  * @module apps/worker/src/sync/handlers
  */
+import { ConnectionsOfDifferentFirmsError } from '@openlinker/core/firms';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
@@ -187,6 +188,7 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
     const resolution = await this.routing.resolve({
       sourceConnectionId: record.sourceConnectionId,
       sourceDeliveryMethodId: record.sourceDeliveryMethodId,
+      deliveryKind: record.deliveryKind,
     });
 
     // `no-weight` — the weight decides what the carrier charges, so a mixed
@@ -303,7 +305,11 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
         );
         return { outcome: 'business_failure', outcomeReason: 'auto_dispatch_work_not_eligible' };
       }
-      if (error instanceof UndispatchableResolutionException) {
+      if (
+        error instanceof UndispatchableResolutionException ||
+        // The rule names a carrier of another firm (ADR-093); time does not change that.
+        error instanceof ConnectionsOfDifferentFirmsError
+      ) {
         // `no-delivery-method` — a routing/config fact (the resolved
         // processor cannot fulfil this delivery shape at all), not a timing
         // one, so it is terminal too.

@@ -415,6 +415,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       const route = await this.routes.resolve({
         sourceConnectionId: order.sourceConnectionId,
         sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
+        deliveryKind: order.deliveryKind ?? null,
         methodLabel: order.sourceDeliveryMethodName ?? null,
       });
       return (

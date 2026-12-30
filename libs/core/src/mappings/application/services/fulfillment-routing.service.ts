@@ -15,6 +15,11 @@
  * @implements {IFulfillmentRoutingService}
  */
 
+import {
+  FIRM_SCOPE_SERVICE_TOKEN,
+  IFirmScopeService,
+  type FirmScope,
+} from '@openlinker/core/firms';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -22,7 +27,14 @@ import {
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
 } from '@openlinker/core/integrations';
-import { CONNECTION_PORT_TOKEN, type ConnectionPort } from '@openlinker/core/identifier-mapping';
+import {
+  CONNECTION_PORT_TOKEN,
+  NO_SERVICE,
+  OWN_SERVICE,
+  readServiceChoices,
+  type ConnectionPort,
+  type Connection,
+} from '@openlinker/core/identifier-mapping';
 import type { IFulfillmentRoutingService } from '../interfaces/fulfillment-routing.service.interface';
 import { FULFILLMENT_ROUTING_REPOSITORY_TOKEN } from '../../mappings.tokens';
 import { FulfillmentRoutingRepositoryPort } from '../../domain/ports/fulfillment-routing-repository.port';
@@ -77,7 +89,13 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     private readonly integrations: IIntegrationsService,
     @Inject(CONNECTION_PORT_TOKEN)
     private readonly connectionPort: ConnectionPort,
+    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
+    private readonly firmScope: IFirmScopeService,
   ) {}
+
+  getRulesOf(sourceConnectionIds: readonly string[]): Promise<FulfillmentRoutingRule[]> {
+    return this.repository.findBySourceConnectionIds(sourceConnectionIds);
+  }
 
   async getRules(sourceConnectionId: string): Promise<FulfillmentRoutingRule[]> {
     // Validate existence (throws ConnectionNotFoundException → 404 on unknown),
@@ -97,7 +115,10 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     // Metadata-only enumeration: `getAdapter` is a metadata-only lookup (no
     // adapter instance is constructed), so listing candidates can't fail on a
     // connection whose adapter wouldn't construct (e.g. missing credentials).
-    const connections = await this.connectionPort.list({ status: 'active' });
+    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const connections = (await this.connectionPort.list({ status: 'active' })).filter((connection) =>
+      scope.allows(connection),
+    );
 
     // Resolve each connection's adapter metadata concurrently (the lookups are
     // independent). A connection whose metadata can't be resolved (e.g. its
@@ -171,65 +192,63 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   }
 
   async resolve(query: FulfillmentRoutingQuery): Promise<FulfillmentRoutingResolution> {
-    const { sourceConnectionId, sourceDeliveryMethodId } = query;
-
-    if (sourceDeliveryMethodId) {
-      const rule = await this.repository.findRule(sourceConnectionId, sourceDeliveryMethodId);
-      if (rule) {
-        const activeProcessorIds = await this.loadActiveConnectionIds();
-        return this.toResolution(rule, activeProcessorIds);
-      }
-    }
-
-    return this.defaultResolution();
+    return (await this.resolveBatch([query]))[0];
   }
 
   /**
-   * Batched counterpart to {@link resolve} (#1791) — resolves many orders'
-   * `(source, method)` pairs in one pass, avoiding an N+1 repository round
-   * trip for a page of orders. Groups queries by distinct `sourceConnectionId`
-   * (typically 1-3 per page) and fetches each connection's full rule set once
-   * via `findBySourceConnectionId` — the same read `getRules` uses — instead
-   * of one `findRule` call per order. Returns resolutions in the same order
-   * as `queries`, one-to-one.
+   * Batched counterpart to {@link resolve} (#1791): the rules, the
+   * firms and the active connections are read once for the whole page. Returns
+   * resolutions in the same order as `queries`, one-to-one.
+   *
+   * Per order: the rule for its exact delivery method, then the account's own
+   * carrier for lockers or couriers (ADR-093), then the destination shop.
    */
   async resolveBatch(
     queries: FulfillmentRoutingQuery[],
   ): Promise<FulfillmentRoutingResolution[]> {
-    const connectionIds = Array.from(
-      new Set(
-        queries.filter((q) => q.sourceDeliveryMethodId !== null).map((q) => q.sourceConnectionId),
+    const connectionIds = [
+      ...new Set(
+        queries
+          .filter((q) => q.sourceDeliveryMethodId !== null || q.deliveryKind !== null)
+          .map((q) => q.sourceConnectionId),
       ),
-    );
+    ];
+    if (connectionIds.length === 0) return queries.map(() => this.defaultResolution());
 
-    const ruleSets = await Promise.all(
-      connectionIds.map((id) => this.repository.findBySourceConnectionId(id)),
-    );
-    const rulesByConnection = new Map(connectionIds.map((id, i) => [id, ruleSets[i]]));
-
-    // Load the active-connection id set once for the whole batch (not per order),
-    // so a matched rule's processor availability is a Set membership check.
-    const anyRuleMatch = queries.some(
-      (query) =>
-        query.sourceDeliveryMethodId !== null &&
-        (rulesByConnection.get(query.sourceConnectionId) ?? []).some(
-          (r) => r.sourceDeliveryMethodId === query.sourceDeliveryMethodId,
-        ),
-    );
-    const activeProcessorIds = anyRuleMatch
-      ? await this.loadActiveConnectionIds()
-      : new Set<string>();
+    const [rules, active, scopes] = await Promise.all([
+      this.repository.findBySourceConnectionIds(connectionIds),
+      this.loadActiveConnections(),
+      this.firmScope.forConnections(connectionIds),
+    ]);
 
     return queries.map((query) => {
-      if (query.sourceDeliveryMethodId) {
-        const rule = (rulesByConnection.get(query.sourceConnectionId) ?? []).find(
-          (r) => r.sourceDeliveryMethodId === query.sourceDeliveryMethodId,
-        );
-        if (rule) {
-          return this.toResolution(rule, activeProcessorIds);
-        }
-      }
-      return this.defaultResolution();
+      const { sourceConnectionId, sourceDeliveryMethodId, deliveryKind } = query;
+      const scope = scopes.get(sourceConnectionId);
+      const rule =
+        sourceDeliveryMethodId === null
+          ? undefined
+          : rules.find(
+              (r) =>
+                r.sourceConnectionId === sourceConnectionId &&
+                r.sourceDeliveryMethodId === sourceDeliveryMethodId,
+            );
+      if (rule) return this.toResolution(rule, active, scope);
+
+      const chosen = deliveryKind && readServiceChoices(scope?.source?.config)[deliveryKind];
+      if (!chosen || chosen === NO_SERVICE) return this.defaultResolution();
+      const own = chosen === OWN_SERVICE;
+      return this.toResolution(
+        {
+          processorKind: own
+            ? FULFILLMENT_PROCESSOR_KIND.SourceBrokered
+            : FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: own ? sourceConnectionId : chosen,
+          parcelProfile: null,
+          providerServiceId: null,
+        },
+        active,
+        scope,
+      );
     });
   }
 
@@ -238,21 +257,27 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
    * gate {@link getCandidateProcessors} applies, reused here so a rule pointing
    * at a disabled processor resolves `processorAvailable: false` (#1799).
    */
-  private async loadActiveConnectionIds(): Promise<Set<string>> {
+  private async loadActiveConnections(): Promise<Map<string, Connection>> {
     const active = await this.connectionPort.list({ status: 'active' });
-    return new Set(active.map((connection) => connection.id));
+    return new Map(active.map((connection) => [connection.id, connection]));
   }
 
   /** Shared rule → resolution mapping between {@link resolve} and {@link resolveBatch}. */
   private toResolution(
-    rule: FulfillmentRoutingRule,
-    activeProcessorIds: Set<string>,
+    rule: Pick<
+      FulfillmentRoutingRule,
+      'processorKind' | 'processorConnectionId' | 'parcelProfile' | 'providerServiceId'
+    >,
+    active: ReadonlyMap<string, Connection>,
+    scope: FirmScope | undefined,
   ): FulfillmentRoutingResolution {
+    const processor = active.get(rule.processorConnectionId);
     return {
       processorKind: rule.processorKind,
       processorConnectionId: rule.processorConnectionId,
       source: 'rule',
-      processorAvailable: activeProcessorIds.has(rule.processorConnectionId),
+      // A carrier moved to another firm is as good as switched off here.
+      processorAvailable: processor !== undefined && (scope?.allows(processor) ?? true),
       parcelProfile: rule.parcelProfile,
       providerServiceId: rule.providerServiceId,
     };
@@ -288,6 +313,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   ): Promise<void> {
     const { processorKind, processorConnectionId } = item;
     const { metadata } = await this.integrations.getAdapter(processorConnectionId);
+    await this.firmScope.assertMayWorkTogether(sourceConnectionId, processorConnectionId);
     const { compatible, reason } = this.evaluateCompatibility(
       processorKind,
       sourceConnectionId,

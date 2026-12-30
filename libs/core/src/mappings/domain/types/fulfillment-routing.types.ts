@@ -154,6 +154,11 @@ export interface FulfillmentRoutingQuery {
   /** `OrderShipping.methodId`; null when the order carries no method →
    * resolves to the `omp_fulfilled` default. */
   sourceDeliveryMethodId: string | null;
+  /**
+   * `OrderRecord.deliveryKind`. Required, so a caller cannot forget it and send
+   * an order to another carrier than the label will use. `null` = not known.
+   */
+  deliveryKind: 'locker' | 'courier' | null;
 }
 
 /**

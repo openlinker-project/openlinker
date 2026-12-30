@@ -102,13 +102,14 @@ describe('parseCostInput', () => {
 });
 
 describe('CostPricesPage', () => {
-  it('should show the three tabs with counts from coverage and summary', async () => {
+  it('should count what is missing on the tabs and say what margin covers', async () => {
     renderPage();
-    const sold = await screen.findByTestId('cost-worklist-tab-sold');
-    expect(sold).toHaveTextContent('9');
+    expect(await screen.findByTestId('cost-worklist-tab-sold')).toHaveTextContent('9');
     expect(screen.getByTestId('cost-worklist-tab-all')).toHaveTextContent('146');
     expect(screen.getByTestId('cost-worklist-tab-has-cost')).toHaveTextContent('266');
-    expect(screen.getByTestId('cost-kpi-expected')).toHaveTextContent('88.4%');
+    expect(
+      screen.getByText('Margin covers 88% of sales from the last 30 days. 9 costs are missing.')
+    ).toBeInTheDocument();
   });
 
   it('should request the tab from the URL', async () => {
@@ -120,47 +121,70 @@ describe('CostPricesPage', () => {
     );
   });
 
-  it('should save a cost inline and keep the row as saved', async () => {
+  it('should save on Enter, move to the next row and keep the saved row in place', async () => {
     const { setVariantCost } = renderPage();
-    await userEvent.click(await screen.findByTestId('cost-worklist-add-fil-90-cza'));
-    await userEvent.type(screen.getByTestId('cost-worklist-input-fil-90-cza'), '11.40');
-    await userEvent.click(screen.getByTestId('cost-worklist-save-fil-90-cza'));
+    await userEvent.type(await screen.findByTestId('cost-worklist-input-fil-90-cza'), '11,40{Enter}');
+    expect(screen.getByTestId('cost-worklist-input-kub-350-sza')).toHaveFocus();
     await waitFor(() => {
       expect(setVariantCost).toHaveBeenCalledWith('v1', { netUnitCost: '11.40', currency: 'PLN' });
     });
-    expect(await screen.findByTestId('cost-worklist-saved-fil-90-cza')).toHaveTextContent(
-      'PLN 11.40 net · saved, counts from the next order'
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId('cost-worklist-saved-fil-90-cza')).toHaveTextContent('Saved');
+    });
+    expect(screen.getByTestId('cost-worklist-input-fil-90-cza')).toHaveValue('11.40');
+    // It has a cost now, so one cost for several can no longer touch it.
+    expect(screen.getByTestId('cost-worklist-select-fil-90-cza')).toBeDisabled();
   });
 
-  it('should move focus to the next row Add cost when Enter saves a row', async () => {
-    renderPage();
-    await userEvent.click(await screen.findByTestId('cost-worklist-add-fil-90-cza'));
-    await userEvent.type(screen.getByTestId('cost-worklist-input-fil-90-cza'), '11.40{Enter}');
+  it('should save when the field is left and only then', async () => {
+    const { setVariantCost } = renderPage();
+    await userEvent.type(await screen.findByTestId('cost-worklist-input-fil-90-cza'), '5');
+    expect(setVariantCost).not.toHaveBeenCalled();
+    await userEvent.tab();
+    await waitFor(() => expect(setVariantCost).toHaveBeenCalledTimes(1));
+  });
+
+  it('should change a stored cost in its own currency and ignore an untouched one', async () => {
+    const { setVariantCost } = renderPage({
+      route: '/products/cost-prices?tab=has-cost',
+      rows: [
+        worklistRow({ variantId: 'v1', sku: 'A', netUnitCost: '7.5000', costCurrency: 'EUR' }),
+        worklistRow({ variantId: 'v2', sku: 'B', netUnitCost: '8.0000', costCurrency: 'EUR' }),
+      ],
+    });
+    const first = await screen.findByTestId('cost-worklist-input-a');
+    expect(first).toHaveValue('7.50');
+    await userEvent.click(first);
+    await userEvent.tab();
+    expect(setVariantCost).not.toHaveBeenCalled();
+
+    const second = screen.getByTestId('cost-worklist-input-b');
+    await userEvent.clear(second);
+    await userEvent.type(second, '9{Enter}');
     await waitFor(() => {
-      expect(screen.getByTestId('cost-worklist-add-kub-350-sza')).toHaveFocus();
+      expect(setVariantCost).toHaveBeenCalledWith('v2', { netUnitCost: '9', currency: 'EUR' });
     });
   });
 
   it('should refuse an invalid amount without calling the API', async () => {
     const { setVariantCost } = renderPage();
-    await userEvent.click(await screen.findByTestId('cost-worklist-add-fil-90-cza'));
-    await userEvent.type(screen.getByTestId('cost-worklist-input-fil-90-cza'), 'abc{Enter}');
-    expect(await screen.findByText('Enter 0 or more, with up to 2 decimals.')).toBeInTheDocument();
+    const input = await screen.findByTestId('cost-worklist-input-fil-90-cza');
+    await userEvent.type(input, 'abc{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount, such as 12.50.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(setVariantCost).not.toHaveBeenCalled();
   });
 
-  it('should open the bulk dialog for the selection and send one request with a toast', async () => {
+  it('should give several variants one cost with one request', async () => {
     const { bulk } = renderPage();
     await userEvent.click(await screen.findByTestId('cost-worklist-select-fil-90-cza'));
     await userEvent.click(screen.getByTestId('cost-worklist-select-fil-90-bia'));
     await userEvent.click(screen.getByTestId('cost-worklist-bulk-open'));
 
     const dialog = await screen.findByTestId('cost-bulk-dialog');
-    expect(within(dialog).getByText('Set one cost for 2 variants')).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByTestId('cost-bulk-input'), '11.40');
-    expect(within(dialog).getByTestId('cost-bulk-preview')).toHaveTextContent('PLN 11.40');
-    await userEvent.click(within(dialog).getByTestId('cost-bulk-save'));
+    expect(within(dialog).getByText('One cost for 2 variants')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('cost-bulk-save')).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId('cost-bulk-input'), '11.40{Enter}');
 
     await waitFor(() => {
       expect(bulk).toHaveBeenCalledWith({
@@ -170,7 +194,7 @@ describe('CostPricesPage', () => {
       });
     });
     expect(await findToastTitle('Cost saved for 2 variants')).toBeInTheDocument();
-    expect(await screen.findByTestId('cost-worklist-saved-fil-90-cza')).toBeInTheDocument();
+    expect(screen.getByTestId('cost-worklist-saved-fil-90-cza')).toHaveTextContent('Saved');
   });
 
   it('should show a skipped count in the toast when some variants already had a cost', async () => {
@@ -192,18 +216,18 @@ describe('CostPricesPage', () => {
     expect(await screen.findByTestId('cost-worklist-done-empty')).toHaveTextContent(
       'Every variant you sold has a cost'
     );
+    expect(screen.getByText('Margin covers all sales from the last 30 days.')).toBeInTheDocument();
   });
 
   it('should be read only for a session without products:write', async () => {
     renderPage({ adapter: viewerAdapter });
     expect(await screen.findByTestId('cost-worklist-readonly')).toHaveTextContent(
-      'You can see cost prices but not change them'
+      'You have read-only access.'
     );
     await screen.findByTestId('cost-worklist-table');
     expect(screen.queryByTestId('cost-worklist-select-fil-90-cza')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('cost-worklist-add-fil-90-cza')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('cost-worklist-bulk-open')).not.toBeInTheDocument();
-    expect(screen.getByTestId('cost-worklist-cost-fil-90-cza')).toHaveTextContent('Not recorded');
+    expect(screen.queryByTestId('cost-worklist-input-fil-90-cza')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cost-worklist-cost-fil-90-cza')).toHaveTextContent('None');
   });
 
   it('should note that margin tracking is off and stay usable', async () => {

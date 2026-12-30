@@ -6,7 +6,7 @@
  * which only the `?status=active&limit=1` probe and the bootstrap POST were
  * previously reachable from the product (#3029/#3063).
  *
- * Follows the `connections-list-page.tsx` cockpit-list composition (filter
+ * Follows the cockpit-list composition (filter
  * bar → loading/error/empty → `DataTable`), with the CRUD dialogs mounted on
  * this page rather than routed to separate pages — the `users-page.tsx`
  * inline-dialog precedent, since a location is a small, flat record with no

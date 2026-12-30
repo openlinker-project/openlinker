@@ -17,14 +17,10 @@ export interface FulfillmentRoutingRepositoryPort {
   /** All rules scoped to a source connection. */
   findBySourceConnectionId(sourceConnectionId: string): Promise<FulfillmentRoutingRule[]>;
 
-  /**
-   * The rule for a `(sourceConnectionId, sourceDeliveryMethodId)` pair, or
-   * null if none is configured.
-   */
-  findRule(
-    sourceConnectionId: string,
-    sourceDeliveryMethodId: string
-  ): Promise<FulfillmentRoutingRule | null>;
+  /** The same for many source connections, in one read. */
+  findBySourceConnectionIds(
+    sourceConnectionIds: readonly string[]
+  ): Promise<FulfillmentRoutingRule[]>;
 
   /**
    * Replace all rules for a source connection atomically (delete + insert in

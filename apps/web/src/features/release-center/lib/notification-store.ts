@@ -119,6 +119,31 @@ export function publishNotification(draft: NotificationDraft): void {
   if (!draft.silent) arrivalListeners.forEach((listener) => listener(message));
 }
 
+/**
+ * Keeps ONE message for a topic whose content follows live data: `null` takes it
+ * away, the same dedupe key updates its text in place, a new key replaces it.
+ * The draft's `dedupeKey` must start with `<topic>:`.
+ */
+export function replaceNotification(topic: string, draft: NotificationDraft | null): void {
+  if (!userId) return;
+  const prefix = `${messageItemKey(topic)}:`;
+  const key = draft ? messageItemKey(draft.dedupeKey) : null;
+  const kept = messages.filter((m) => !m.itemKey.startsWith(prefix) || m.itemKey === key);
+  const current = kept.find((m) => m.itemKey === key);
+  const outdated =
+    draft !== null && current !== undefined && (current.title !== draft.title || current.body !== draft.body);
+  if (kept.length !== messages.length || outdated) {
+    messages = outdated
+      ? kept.map((m) =>
+          m === current ? { ...m, title: draft.title, body: draft.body, action: draft.action } : m
+        )
+      : kept;
+    persist();
+    emit();
+  }
+  if (draft && !current) publishNotification(draft);
+}
+
 export function subscribeNotifications(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

@@ -788,6 +788,9 @@
     "setupCard": {
       "badge": "e-Invoicing",
       "description": "Connect the Polish national e-invoicing system (Krajowy System e-Faktur) to clear invoices. You will need a KSeF authorization token or a qualified electronic seal."
+    },
+    "tile": {
+      "docs": "No invoicing program? We will issue invoices and send them straight to KSeF. No receipts."
     }
   }
 }

@@ -29,6 +29,9 @@
     "setupCard": {
       "badge": "DPDServices REST",
       "description": "Połącz konto kurierskie DPD Polska przez API REST DPDServices."
+    },
+    "tile": {
+      "labels": "Etykiety dla kuriera DPD i do punktów DPD Pickup."
     }
   }
 }
