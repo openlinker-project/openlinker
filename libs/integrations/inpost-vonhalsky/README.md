@@ -176,12 +176,13 @@ OpenLinker writes the current quantity to the offer.
 ## Price and content
 
 A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
-rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN.
+rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN. A `CLOSED` or
+`REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers of the product.
 
 A change of the title, the description or the tax rate goes to the same call, and the limits of a new offer
 apply. InPost recommends to close a published offer first, then change it and reopen it. OpenLinker changes the
 open offer: a close and a reopen are two background commands, and a failure between them would take the offer
-off sale.
+off sale. A `CLOSED` or `REJECTED` offer refuses such a change with a message, and nothing is written.
 
 ## Offer status
 
@@ -218,8 +219,9 @@ turns it off.
   `ACCEPTED` orders. `REFUSED`, `REJECTED` and `CANCELED` cancel the order in OpenLinker. An order with
   another status is not imported.
 - **Paging**: the list has only `limit` (at most 30) and `offset`. After each page the time window moves to
-  the newest order of that page. The next poll starts 15 minutes before the last complete one. A repeated
-  order has the same event key, so it is not imported again.
+  the newest order of that page. The next poll starts 15 minutes before the last complete one, by
+  the worker's own clock. A worker clock that runs more than 15 minutes ahead loses orders without an error, so
+  keep it synchronized. A repeated order has the same event key, so it is not imported again.
 - **Lines**: InPost sends one line for each unit, without a line id. OpenLinker counts equal units and builds
   the line id from the offer and the final price: `{offerId}:{price in grosze}`.
 - **Email**: `delivery.email` is a hash, and it is new for every order. InPost links the parcel to the order

@@ -365,9 +365,13 @@ export class VonHalskyOrderSourceAdapter
     });
   }
 
-  /** Every refund of the order. A row that cannot be read fails the read, because it could be the one that decides. */
+  /**
+   * Every refund of the order, each one once: a refund that changes between two
+   * page reads can show up on both. A row that cannot be read, or that names no
+   * order, fails the read, because it could be the one that decides.
+   */
   private async readRefunds(externalOrderId: string): Promise<VonHalskyRefund[]> {
-    const refunds: VonHalskyRefund[] = [];
+    const refunds = new Map<string, VonHalskyRefund>();
     for (let request = 0; request < MAX_REFUND_PAGES; request += 1) {
       const offset = request * VONHALSKY_MAX_ORDER_PAGE;
       const page = await this.client.get(
@@ -378,9 +382,13 @@ export class VonHalskyOrderSourceAdapter
       if (skipped.length > 0) {
         throw new VonHalskyUnreadableAnswerException(`the refund list: ${skipped[0].reason}`);
       }
-      refunds.push(...records.filter(({ orderId }) => orderId === externalOrderId));
+      for (const refund of records) {
+        if (refund.orderId === externalOrderId) {
+          refunds.set(refund.id, refund);
+        }
+      }
       if (records.length < VONHALSKY_MAX_ORDER_PAGE) {
-        return refunds;
+        return [...refunds.values()];
       }
     }
     throw new VonHalskyUnreadableAnswerException('the refund list does not end');

@@ -328,6 +328,12 @@ describe('VonHalskyOrderSourceAdapter', () => {
       expect(queries(fetchMock)).toEqual([{ orderId: 'VH-1001', limit: '30', offset: '0' }]);
     });
 
+    it('should count a refund once when two pages show it', async () => {
+      const first = Array.from({ length: 30 }, (_, index) => refundRow({ id: `r-${index}` }));
+      const { adapter } = await setup(refundPage(...first), refundPage(refundRow({ id: 'r-29' })));
+      expect(await adapter.listRefunds({ externalOrderId: 'VH-1001' })).toHaveLength(30);
+    });
+
     it('should stop when the refund list does not end', async () => {
       const full = Array.from({ length: 30 }, (_, index) => refundRow({ id: `r-${index}` }));
       const { adapter } = await setup(...Array.from({ length: 10 }, () => refundPage(...full)));

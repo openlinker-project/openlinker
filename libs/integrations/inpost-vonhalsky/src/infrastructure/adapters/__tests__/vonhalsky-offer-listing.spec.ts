@@ -341,7 +341,7 @@ describe('VonHalskyOfferManagerAdapter: listing', () => {
   });
 
   describe('a change of the content', () => {
-    const update = (fields: UpdateOfferFieldsCommand['fields']): Promise<void> =>
+    const update = (fields: UpdateOfferFieldsCommand['fields']): Promise<unknown> =>
       adapter.updateOfferFields({ externalOfferId: 'mine', fields });
     const text = (...parts: string[]): UpdateOfferFieldsCommand['fields']['description'] => ({
       sections: [{ items: parts.map((content) => ({ type: 'TEXT', content })) }],
@@ -377,9 +377,12 @@ Koniec` },
 
     it.each(['CLOSED', 'REJECTED'])('should not change a %s offer', async (status) => {
       inpost.add('mine', { status });
-      expect(await caught(update({ title: 'Nowa nazwa' }))).toMatchObject({
-        name: 'VonHalskyOfferWriteRefusedException',
-      });
+      const price = { amount: '12.00', currency: 'PLN' };
+      for (const fields of [{ title: 'Nowa nazwa' }, { taxRate: '8' }, { title: 'Nowa nazwa', price }]) {
+        expect(await caught(update(fields))).toMatchObject({
+          name: 'VonHalskyOfferWriteRefusedException',
+        });
+      }
       expect(inpost.callsTo('PATCH', '/offers/mine')).toEqual([]);
     });
   });

@@ -364,7 +364,7 @@ describe('choosing who serves an account', () => {
     await userEvent.type(within(panel).getByLabelText('API token'), 'wrong');
     await userEvent.click(save);
     expect(
-      await within(panel).findByText(/InPost - shipping labels still refuses this data/)
+      await within(panel).findByText(/InPost still refuses this data/)
     ).toBeInTheDocument();
     await userEvent.click(save);
     expect(await screen.findByText('parcels works again.')).toBeInTheDocument();

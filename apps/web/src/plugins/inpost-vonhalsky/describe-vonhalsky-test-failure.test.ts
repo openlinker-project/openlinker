@@ -35,10 +35,10 @@ const CAUSES: ReadonlyArray<[string, ConnectionTestResult, RegExp]> = [
   ['a login that refuses the permissions', failed({ outcome: 'missing-permissions' }), /all five permissions/],
   ['no answer', failed({ outcome: 'timeout' }), /did not answer/],
   ['an unreachable service', failed({ outcome: 'unreachable' }), /did not answer/],
+  ['a refusal without a status', failed({ outcome: 'unexpected-status' }), /does not understand/],
   ['a permanent refusal', failed({ outcome: 'unexpected-status', status: 404 }), /HTTP 404.*Open the connection settings/],
   ['too many requests', failed({ outcome: 'unexpected-status', status: 429 }), /HTTP 429.*Test again in a few minutes/],
   ['a server error', failed({ outcome: 'unexpected-status', status: 503 }), /HTTP 503.*Test again in a few minutes/],
-  ['an unreadable answer', failed({ outcome: 'failed' }), /does not understand/],
 ];
 
 describe('describeVonHalskyTestFailure', () => {
@@ -61,5 +61,6 @@ describe('describeVonHalskyTestFailure', () => {
 
   it('should leave an outcome that InPost cannot cause to the host', () => {
     expect(describeVonHalskyTestFailure(failed({ outcome: 'unsupported' }))).toBeNull();
+    expect(describeVonHalskyTestFailure(failed({ outcome: 'failed' }))).toBeNull();
   });
 });

@@ -78,7 +78,8 @@ OpenLinker must know which product an offer sells before the first order for it 
 
 1. Make sure that each product in your catalog has its EAN.
 2. Wait for the offer scan. It runs every 30 minutes.
-3. Open the listings page and make sure that your InPost offers are there.
+3. Open the listings page and make sure that your InPost offers are there. An offer whose status OpenLinker
+   has not read yet is on the *Unsynced* tab.
 
 A new connection reads orders at once. To wait for the offers, turn off *Order source* right after you create
 the connection, and turn it on again when the offers are there. Then open the *Orders* tab. If orders from the

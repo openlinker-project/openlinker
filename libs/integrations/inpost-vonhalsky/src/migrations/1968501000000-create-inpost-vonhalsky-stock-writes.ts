@@ -8,8 +8,8 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateInpostVonhalskyStockWrites1968481000000 implements MigrationInterface {
-  name = 'CreateInpostVonhalskyStockWrites1968481000000';
+export class CreateInpostVonhalskyStockWrites1968501000000 implements MigrationInterface {
+  name = 'CreateInpostVonhalskyStockWrites1968501000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
