@@ -12,6 +12,7 @@ import type { ConnectionPricingSyncView, ConnectionAsSourceEntry } from '../../f
 
 function buildView(): ConnectionPricingSyncView {
   return {
+    currency: 'PLN',
     default: { mode: 'manual', rule: { type: 'margin', percent: 22, rounding: 'endingIn99' } },
     sources: [],
   };
@@ -51,7 +52,7 @@ describe('ConnectionPricingSyncPage', () => {
     );
 
     expect(
-      await screen.findByText(/keep a 22% margin/, { selector: '#conn-rule-note' }),
+      await screen.findByLabelText('Price in the channel'),
     ).toBeInTheDocument();
   });
 
@@ -123,12 +124,13 @@ describe('ConnectionPricingSyncPage', () => {
       { apiClient, route: '/connections/both-1/pricing-sync' },
     );
 
-    expect(await screen.findByText('Default pricing rule')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Price in the channel')).toBeInTheDocument();
     expect(await screen.findByText('Erli — PL')).toBeInTheDocument();
   });
 
   it('threads the deep link\'s INTENT into the editable section — `?source=` shows, `&override=1` stages (#3167 round-3 review)', async () => {
     const view: ConnectionPricingSyncView = {
+      currency: 'PLN',
       default: { mode: 'manual', rule: { type: 'margin', percent: 22, rounding: 'endingIn99' } },
       sources: [
         {
@@ -162,12 +164,13 @@ describe('ConnectionPricingSyncPage', () => {
     // A bare `?source=` is the rollup's neutral "Manage" pointer: show me
     // this row. It must not stage an override, or the next unrelated save
     // persists a per-source rule nobody ticked.
-    const checkbox = await screen.findByTestId('source-rule-toggle');
+    const checkbox = await screen.findByTestId('source-own-toggle');
     expect(checkbox).not.toBeChecked();
   });
 
   it('stages the override when the deep link asks for it with `&override=1`', async () => {
     const view: ConnectionPricingSyncView = {
+      currency: 'PLN',
       default: { mode: 'manual', rule: { type: 'margin', percent: 22, rounding: 'endingIn99' } },
       sources: [
         {
@@ -198,7 +201,7 @@ describe('ConnectionPricingSyncPage', () => {
       { apiClient, route: '/connections/dest-1/pricing-sync?source=src-1&override=1' },
     );
 
-    const checkbox = await screen.findByTestId('source-rule-toggle');
+    const checkbox = await screen.findByTestId('source-own-toggle');
     expect(checkbox).toBeChecked();
   });
 

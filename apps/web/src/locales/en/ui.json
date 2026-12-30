@@ -222,8 +222,6 @@
     "change": "Change"
   },
   "languageSwitch": {
-    "beta": "Beta",
-    "betaHint": "Some content may not be translated yet.",
     "current": "Language: {name}",
     "label": "Language"
   },
@@ -348,11 +346,17 @@
     "system": "Auto"
   },
   "toast": {
+    "announcement": "Notification",
     "dismiss": "Dismiss",
     "dismissNamed": "Dismiss {title}",
-    "notification": "notification"
+    "notification": "notification",
+    "region": "Notifications ({hotkey})"
   },
   "wizard": {
     "summary": "Setup summary"
+  },
+  "wordBadge": {
+    "details": "{status} - details",
+    "showDetails": "Status: {status}. Show details"
   }
 }

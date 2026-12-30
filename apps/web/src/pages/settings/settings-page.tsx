@@ -12,12 +12,14 @@ import { PackingRulesTile } from '../../features/packing-rules';
 import { SourcingRulesTile } from '../../features/oms';
 import { ReleaseCenterRow, SyncPacingTile } from '../../features/settings';
 import { InventoryLocationsTile } from '../../features/inventory';
+import { BuyerBlocklistSettingsTile } from '../../features/customers/components/buyer-blocklist-settings-tile';
 import { OrderTagsSettingsTile } from '../../features/orders/components/order-tags-settings-tile';
 import { BuyerDataTile } from '../../features/buyer-data';
 import { LoginPageSettingsTile } from '../../features/login-page-settings';
 import { SettingsFactsBar, SettingsIndexList, SettingsPageFrame } from '@openlinker/ui';
 import type { SettingsPageSection } from '@openlinker/ui';
 import { APP_VERSION } from '../../shared/config/app-version';
+import { BUILD_ID } from '../../shared/config/build-id';
 import { interpolate, useMessages } from '../../shared/i18n';
 
 /**
@@ -75,7 +77,7 @@ export function SettingsPage(): ReactElement {
                 </span>
               ),
             },
-            ...(APP_VERSION ? [{ id: 'version', label: copy.environment.version, value: `v${APP_VERSION}` }] : []),
+            ...(APP_VERSION ? [{ id: 'version', label: copy.environment.version, value: `v${APP_VERSION}`, note: BUILD_ID ? interpolate(copy.environment.build, { id: BUILD_ID }) : undefined }] : []),
             user
               ? {
                   id: 'account',
@@ -115,6 +117,7 @@ export function SettingsPage(): ReactElement {
       // Also NOT locked: an operator and a viewer can read connections, so they can read the rules.
       <PackingRulesTile key="packing" />,
       <OrderTagsSettingsTile key="tags" locked={locked} />,
+      <BuyerBlocklistSettingsTile key="blocklist" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,
       <MailboxesTile key="mailer" locked={locked} />,
     ]),

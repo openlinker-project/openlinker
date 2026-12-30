@@ -40,6 +40,7 @@ import type {
 } from '@openlinker/core/fulfillment';
 import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { IncomingOrder } from '../../../domain/types/incoming-order.types';
+import { OrderAlreadyOnHoldError } from '../../../domain/exceptions/order-already-on-hold.error';
 import { MissingOrderItemMappingError } from '../../../domain/exceptions/missing-order-item-mapping.error';
 import { OrderSyncStartUnavailableError } from '../../../domain/exceptions/order-sync-start-unavailable.error';
 import { NoOrderDestinationsAvailableException } from '../../../domain/exceptions/no-order-destinations-available.exception';
@@ -96,6 +97,13 @@ describe('OrderIngestionService', () => {
   let cancellationEffects: { applyEffects: jest.Mock };
   let sourceAmendmentEffects: { reconcile: jest.Mock; accept: jest.Mock };
   let paymentWriteback: { planAfterSync: jest.Mock };
+  let buyerBlocklist: { match: jest.Mock };
+  let orderHolds: {
+    getOpenHold: jest.Mock;
+    listHolds: jest.Mock;
+    place: jest.Mock;
+    attachBlocklistHits: jest.Mock;
+  };
   let bundleDocuments: { resolveForDocuments: jest.Mock };
 
   const connectionId = 'connection-123';
@@ -271,10 +279,23 @@ describe('OrderIngestionService', () => {
         ),
     };
     sourceAmendmentEffects = {
-      reconcile: jest.fn().mockResolvedValue({ outcome: 'nothing-to-do', lines: [], cause: null }),
+      reconcile: jest.fn().mockResolvedValue({
+        outcome: 'nothing-to-do',
+        lines: [],
+        cause: null,
+        closedParcels: [],
+      }),
       accept: jest.fn(),
     };
     paymentWriteback = { planAfterSync: jest.fn().mockResolvedValue(undefined) };
+    // #3597: nobody is blocklisted and nothing is held unless a test says so.
+    buyerBlocklist = { match: jest.fn().mockResolvedValue([]) };
+    orderHolds = {
+      getOpenHold: jest.fn().mockResolvedValue(null),
+      listHolds: jest.fn().mockResolvedValue([]),
+      place: jest.fn().mockResolvedValue(undefined),
+      attachBlocklistHits: jest.fn().mockResolvedValue(true),
+    };
     service = new OrderIngestionService(
       integrationsService,
       syncCursors as unknown as ISyncCursorsService,
@@ -304,7 +325,9 @@ describe('OrderIngestionService', () => {
       // #3938: no gift rules in these tests unless one overrides the mock.
       orderGifts as never,
       // #4461: no operator line acceptances unless a test seeds one.
-      lineAcceptances as never
+      lineAcceptances as never,
+      orderHolds as never,
+      buyerBlocklist as never
     );
   });
 
@@ -2391,6 +2414,128 @@ describe('OrderIngestionService', () => {
     });
   });
 
+  describe('syncOrderFromSource – buyer blocklist (#3597)', () => {
+    const hit = {
+      entryId: 'e1',
+      type: 'phone',
+      valueHash: 'abc',
+      connectionId: null,
+      addedByUsername: 'anna',
+      addedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const address = {
+      address1: 'Polna 4',
+      city: 'Warszawa',
+      postalCode: '00-625',
+      country: 'PL',
+      phone: '600100222',
+    };
+    const incoming = {
+      externalOrderId: 'order-1',
+      orderNumber: 'order-1',
+      status: 'processing',
+      customerEmail: 'jan@example.com',
+      items: [],
+      totals: { subtotal: 0, tax: 0, shipping: 0, total: 0, currency: 'PLN' },
+      shippingAddress: address,
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+    };
+
+    beforeEach(() => {
+      identifierMapping.getOrCreateInternalId.mockResolvedValue('ol_order_1');
+      customerIdentityResolver.resolveCustomerIdentity.mockResolvedValue({
+        internalCustomerId: 'ol_customer_1',
+      } as never);
+      orderSource.getOrder.mockResolvedValue(incoming);
+      integrationsService.getCapabilityAdapter.mockResolvedValue(orderSource);
+      orderRecordService.getOrderRecord.mockResolvedValue(null);
+      orderSyncService.syncOrder.mockResolvedValue([]);
+    });
+
+    it('should hold a matching new order before anything else acts on it', async () => {
+      buyerBlocklist.match.mockResolvedValue([hit]);
+
+      await service.syncOrderFromSource(connectionId, 'order-1');
+
+      expect(orderHolds.place).toHaveBeenCalledWith({
+        internalOrderId: 'ol_order_1',
+        reason: 'fraud-review',
+        placedBy: { kind: 'service', service: 'buyer-blocklist' },
+        blocklistHits: [hit],
+      });
+      const placed = orderHolds.place.mock.invocationCallOrder[0];
+      expect(placed).toBeLessThan(
+        orderRecordService.notifyOrderReceived.mock.invocationCallOrder[0]
+      );
+      expect(placed).toBeLessThan(orderSyncService.syncOrder.mock.invocationCallOrder[0]);
+    });
+
+    it('should not hold an order that matches nothing', async () => {
+      await service.syncOrderFromSource(connectionId, 'order-1');
+      expect(buyerBlocklist.match).toHaveBeenCalledWith(
+        expect.objectContaining({ deliveryAddress: expect.objectContaining({ postcode: '00-625' }) })
+      );
+      expect(orderHolds.place).not.toHaveBeenCalled();
+    });
+
+    it('should not compare the address of a pickup-point order', async () => {
+      orderSource.getOrder.mockResolvedValue({ ...incoming, pickupPoint: { id: 'WAW01A' } });
+      await service.syncOrderFromSource(connectionId, 'order-1');
+      expect(buyerBlocklist.match).toHaveBeenCalledWith(
+        expect.objectContaining({ deliveryAddress: null })
+      );
+    });
+
+    it('should not check an order that already got past the check', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        sourceConnectionId: connectionId,
+        lineExpansion: { v: 1, definitions: [] },
+      } as unknown as OrderRecord);
+      await service.syncOrderFromSource(connectionId, 'order-1');
+      expect(buyerBlocklist.match).not.toHaveBeenCalled();
+    });
+
+    it('should not place the hold again when a person already released it', async () => {
+      buyerBlocklist.match.mockResolvedValue([hit]);
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        sourceConnectionId: connectionId,
+        createdAt: new Date('2026-02-01T00:00:00Z'),
+      } as unknown as OrderRecord);
+      orderHolds.listHolds.mockResolvedValue([{ blocklistHits: [hit] }]);
+
+      await service.syncOrderFromSource(connectionId, 'order-1');
+
+      expect(orderHolds.place).not.toHaveBeenCalled();
+    });
+
+    it('should put the match on a hold that is already open, so releasing it is the review', async () => {
+      buyerBlocklist.match.mockResolvedValue([hit]);
+      orderHolds.place.mockRejectedValue(new OrderAlreadyOnHoldError('ol_order_1', 'hold-1'));
+
+      await service.syncOrderFromSource(connectionId, 'order-1');
+
+      expect(orderHolds.attachBlocklistHits).toHaveBeenCalledWith('ol_order_1', [hit]);
+    });
+
+    it('should fail and retry when that other hold was released in the meantime', async () => {
+      buyerBlocklist.match.mockResolvedValue([hit]);
+      orderHolds.place.mockRejectedValue(new OrderAlreadyOnHoldError('ol_order_1', 'hold-1'));
+      orderHolds.attachBlocklistHits.mockResolvedValue(false);
+
+      await expect(service.syncOrderFromSource(connectionId, 'order-1')).rejects.toBeInstanceOf(
+        OrderAlreadyOnHoldError
+      );
+      expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+    });
+
+    it('should fail the ingestion when the blocklist cannot be read', async () => {
+      buyerBlocklist.match.mockRejectedValue(new Error('db down'));
+      await expect(service.syncOrderFromSource(connectionId, 'order-1')).rejects.toThrow('db down');
+      expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+    });
+  });
+
   describe('syncOrderFromSource – cancellation-observe hook (#1146)', () => {
     const externalOrderId = 'checkout-cancel';
     const internalOrderId = 'ol_order_cancel';
@@ -4031,6 +4176,89 @@ describe('OrderIngestionService', () => {
       expect(sourceAmendmentEffects.reconcile).not.toHaveBeenCalled();
     });
 
+    describe('the label of a box the source change closed (#4657)', () => {
+      const HOLDER = 'conn-holder';
+      const labelJobs = () =>
+        jobQueue.enqueue.mock.calls
+          .map(([job]) => job)
+          .filter((job) => job.type === 'fulfillment.work.autoDispatch');
+      const closing = (...parcels: { workId: string; connectionId: string | null }[]) =>
+        sourceAmendmentEffects.reconcile.mockResolvedValue({
+          outcome: 'applied',
+          lines: [],
+          cause: null,
+          closedParcels: parcels.map((parcel) => ({ ...parcel, closedAt: new Date() })),
+        });
+      const holderConfig = (config: Record<string, unknown>) =>
+        connections.get.mockResolvedValue({ id: HOLDER, config } as never);
+
+      beforeEach(() => {
+        orderRecordService.getOrderRecord.mockResolvedValue(priorWithQuantity(3));
+      });
+
+      it('should enqueue the label job when the holder buys labels on parcel close', async () => {
+        closing({ workId: 'w1', connectionId: HOLDER });
+        holderConfig({ autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(connections.get).toHaveBeenCalledWith(HOLDER);
+        expect(labelJobs()).toEqual([
+          {
+            type: 'fulfillment.work.autoDispatch',
+            connectionId: HOLDER,
+            payload: { schemaVersion: 1, workId: 'w1', orderId: internalOrderId },
+            options: { dedupeKey: 'fulfillment:autoDispatch:w1' },
+          },
+        ]);
+      });
+
+      it.each([
+        ['on-accept', { autoDispatch: { enabled: true, trigger: 'on-accept' } }],
+        ['automatic labels off', { autoDispatch: { enabled: false, trigger: 'on-parcel-closed' } }],
+        ['no automatic label settings', {}],
+      ])('should enqueue no label job when the holder has %s', async (_label, config) => {
+        closing({ workId: 'w1', connectionId: HOLDER });
+        holderConfig(config);
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(labelJobs()).toEqual([]);
+      });
+
+      it('should skip a box with no holder, because a job needs a connection', async () => {
+        closing({ workId: 'w1', connectionId: null });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(connections.get).not.toHaveBeenCalled();
+        expect(labelJobs()).toEqual([]);
+      });
+
+      it('should finish the ingestion and still try the next box when one box fails', async () => {
+        closing(
+          { workId: 'w1', connectionId: 'conn-gone' },
+          { workId: 'w2', connectionId: HOLDER }
+        );
+        connections.get.mockImplementation((id: string) =>
+          id === HOLDER
+            ? Promise.resolve({
+                id: HOLDER,
+                config: { autoDispatch: { enabled: true, trigger: 'on-parcel-closed' } },
+              } as never)
+            : Promise.reject(new Error('connection gone'))
+        );
+
+        await expect(
+          service.syncOrderFromSource(connectionId, externalOrderId)
+        ).resolves.toBeDefined();
+
+        expect(labelJobs().map((job) => job.options?.dedupeKey)).toEqual([
+          'fulfillment:autoDispatch:w2',
+        ]);
+      });
+    });
+
     it('should diff against the CHANNEL snapshot so an operator edit is never reported as a source amendment (#3542)', async () => {
       // The effective view says 1 (the operator lowered it); the channel still says 1
       // and the source re-reports 1. Diffing the effective view against an incoming 3
@@ -5062,6 +5290,31 @@ describe('OrderIngestionService', () => {
         expect(results).toEqual([]);
       });
 
+      it('should route nothing and send the order nowhere while it waits for a fraud review (#3597)', async () => {
+        orderHolds.getOpenHold.mockResolvedValue({ needsFraudReview: true });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(routingCommit.route).not.toHaveBeenCalled();
+        expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+        expect(
+          jobQueue.enqueue.mock.calls.filter(([r]) => r.type.startsWith('fulfillment.work.'))
+        ).toHaveLength(0);
+      });
+
+      it('should route an order held for another reason', async () => {
+        orderHolds.getOpenHold.mockResolvedValue({ needsFraudReview: false });
+        routingCommit.route.mockResolvedValue({
+          status: 'routed',
+          decisionId: 'dec-1',
+          works: [{ workId: 'w-1', assignedConnectionId: 'dest-1' }],
+        });
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(routingCommit.route).toHaveBeenCalledTimes(1);
+      });
+
       it('persists nothing for a routed order — the work object is the explanation', async () => {
         routingCommit.route.mockResolvedValue({
           status: 'routed',
@@ -5880,6 +6133,17 @@ describe('OrderIngestionService', () => {
       });
       expect(routingCommit.route).not.toHaveBeenCalled();
       expect(orderRecordService.markFulfillmentBlock).not.toHaveBeenCalled();
+    });
+
+    it('should refuse an order waiting for a fraud review and route nothing (#3597)', async () => {
+      orderHolds.getOpenHold.mockResolvedValue({ needsFraudReview: true });
+
+      await expect(service.sendOrderToPacking('ol_order_74')).resolves.toEqual({
+        status: 'refused',
+        reason: 'order-in-fraud-review',
+      });
+      expect(routingCommit.route).not.toHaveBeenCalled();
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
     });
 
     it('should refuse with no-router when nobody routes orders', async () => {

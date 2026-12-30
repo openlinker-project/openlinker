@@ -413,7 +413,10 @@ export type {
   OfferStatusUpsertResult,
 } from './domain/ports/offer-status-snapshot-repository.port';
 // Recurring price propagation (#3142, ADR-072)
-export { PriceChangeEpisode } from './domain/entities/price-change-episode.entity';
+export {
+  PRICE_PUBLISH_CLAIM_WINDOW_MS,
+  PriceChangeEpisode,
+} from './domain/entities/price-change-episode.entity';
 export {
   PriceChangeResolutionValues,
   PriceChangeBlockReasonValues,

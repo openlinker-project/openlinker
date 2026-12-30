@@ -19,6 +19,9 @@ export interface StartFurgonetkaOAuthInput {
   /** Re-authorize this connection instead of creating one. */
   connectionId?: string;
   companyId?: number;
+  /** The firm the new connection belongs to, and the item of its setup plan it completes. */
+  firmId?: string;
+  setupItemId?: string;
 }
 
 export interface StartFurgonetkaOAuthResponse {

@@ -343,7 +343,7 @@ IP was blocked by a Shoper store for several hours.
    asks the same registry, so an order create that never left the queue is deferred and not marked
    `failed`. A non-retryable answer from a classifier wins.
 5. The 30 s deferral does not follow the pause behind it, which grows to 15 min. During a long pause a
-   deferred job is claimed again every 30 s, holds a lane slot while it waits out its client timeout,
-   and is deferred again: about 30 cycles per job across one 15 min pause. That churn is a known
-   tradeoff. It sends nothing to the remote and stays well inside the 24 h deferral budget. Letting the
-   limiter report the remaining pause, so the deferral can match it, is the way to remove it.
+   deferred job is claimed again after 30 s, holds a lane slot while it waits out its client timeout
+   (15-30 s), and is deferred again: 15 to 20 cycles per job across one 15 min pause. That churn is a
+   known tradeoff. It sends nothing to the remote and stays well inside the 24 h deferral budget.
+   Letting the limiter report the remaining pause, so the deferral can match it, is the way to remove it.

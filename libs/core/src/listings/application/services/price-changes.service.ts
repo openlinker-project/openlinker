@@ -41,7 +41,10 @@ import { PriceChangeEpisodeRepositoryPort } from '../../domain/ports/price-chang
 import { PriceChangeAutoAppliedLogRepositoryPort } from '../../domain/ports/price-change-auto-applied-log-repository.port';
 import { BulkListingBatchRepositoryPort } from '../../domain/ports/bulk-listing-batch-repository.port';
 import type { PriceChangeEpisodeFilters } from '../../domain/types/price-change-episode.types';
-import { readConnectionCurrency } from '../../domain/types/price-change-block.types';
+import {
+  readConnectionCurrency,
+  resolvePriceChangeBlockReason,
+} from '../../domain/types/price-change-block.types';
 import {
   BULK_BATCH_STATUS,
   type BulkBatchStatus,
@@ -90,15 +93,12 @@ const MAX_PRICE_CHANGE_PAGE_SIZE = 200;
 // what #2285/#3159 already require of the automatic-apply path's own key —
 // never the raw amount, never a wall-clock bucket. The residual, ACCEPTED
 // limitation this trades in: an episode whose publish job is permanently
-// dead-lettered (rather than merely retrying) stays `claimedAt`-set — and
-// therefore refuses a fresh accept/edit/bulk-item as `'in-flight'` — until
-// an operator (or a future reconcile pass, not built here) explicitly
-// releases it. This is the SAME class of tradeoff `docs/architecture-
-// overview.md` records for the returns/reservation claim idioms this
-// mirrors (`claimWaybillRelay`, `claimDispatchAttempt`): a claim held past
-// its intended window is a named operational gap, not a silent one — never
-// a race reopened by guessing a "safe" staleness window against a retry
-// ladder whose worst-case duration this service does not control.
+// dead-lettered (rather than merely retrying) stays `claimedAt`-set and
+// refuses a fresh decision as `'in-flight'` until the claim is older than
+// `PRICE_PUBLISH_CLAIM_WINDOW_MS`. After that the next decision takes the
+// claim over (#3152). The window does not have to be exact: a job that is
+// still alive by then carries the OLD claim, and `PriceChangeApplyService`
+// refuses it, so one episode never publishes for two claims.
 
 @Injectable()
 export class PriceChangesService implements IPriceChangesService {
@@ -279,7 +279,27 @@ export class PriceChangesService implements IPriceChangesService {
     if (!episode.isOpen()) {
       throw new PriceChangeEpisodeAlreadyResolvedException(episodeId);
     }
-    await this.episodes.resolve(episodeId, 'ignored', resolvedByUserId, null, new Date());
+    if (episode.isPublishing()) {
+      throw new PriceChangeEpisodeInFlightException(episodeId);
+    }
+    // The claim closes the race with an accept that lands after the read above,
+    // and takes over an expired claim whose publish job died.
+    await this.claimOrThrow(episodeId);
+    try {
+      const resolved = await this.episodes.resolve(
+        episodeId,
+        'ignored',
+        resolvedByUserId,
+        null,
+        new Date()
+      );
+      if (!resolved) {
+        throw new PriceChangeEpisodeAlreadyResolvedException(episodeId);
+      }
+    } catch (error) {
+      await this.releaseClaims([episodeId]);
+      throw error;
+    }
   }
 
   async unresolve(episodeId: string): Promise<void> {
@@ -360,7 +380,7 @@ export class PriceChangesService implements IPriceChangesService {
         if (!episode) {
           throw new PriceChangeEpisodeNotFoundException(item.id);
         }
-        this.assertActionable(episode, item.expectedVersion);
+        await this.assertActionable(episode, item.expectedVersion);
         const claimedAt = await this.claimOrThrow(episode.id);
         episodesToApply.push({ episode, item, claimedAt });
       }
@@ -510,7 +530,7 @@ export class PriceChangesService implements IPriceChangesService {
     if (!episode) {
       throw new PriceChangeEpisodeNotFoundException(episodeId);
     }
-    this.assertActionable(episode, expectedVersion);
+    await this.assertActionable(episode, expectedVersion);
     const claimedAt = await this.claimOrThrow(episode.id);
     return { episode, claimedAt };
   }
@@ -569,12 +589,20 @@ export class PriceChangesService implements IPriceChangesService {
   }
 
   /** The not-found-independent half of `loadActionable`, reused by the batched bulk path. */
-  private assertActionable(episode: PriceChangeEpisode, expectedVersion?: string): void {
+  private async assertActionable(
+    episode: PriceChangeEpisode,
+    expectedVersion?: string
+  ): Promise<void> {
     if (!episode.isOpen()) {
       throw new PriceChangeEpisodeAlreadyResolvedException(episode.id);
     }
     if (episode.blockReason) {
-      throw new PriceChangeEpisodeBlockedException(episode.id, episode.blockReason);
+      const blockReason = await this.currentBlockReason(episode);
+      if (blockReason) {
+        throw new PriceChangeEpisodeBlockedException(episode.id, blockReason);
+      }
+      // The worker refuses a stored block, so clear it before the publish job exists.
+      await this.episodes.updateBlockReason(episode.id, null);
     }
     if (expectedVersion !== undefined) {
       const currentVersion = this.versionOf(episode);
@@ -582,6 +610,21 @@ export class PriceChangesService implements IPriceChangesService {
         throw new PriceChangeEpisodeStaleException(episode.id, expectedVersion, currentVersion);
       }
     }
+  }
+
+  /**
+   * Re-decides a stored currency block against the destination's currency as it
+   * is now. Without this, setting the missing currency changes nothing until the
+   * shop price moves again, so the remedy the queue names would not work (#3152).
+   */
+  private async currentBlockReason(
+    episode: PriceChangeEpisode
+  ): Promise<PriceChangeEpisode['blockReason']> {
+    const id = episode.destinationConnectionId;
+    const currencies = await this.fetchDestinationCurrencies(await this.fetchConnections([id]), [
+      id,
+    ]);
+    return resolvePriceChangeBlockReason(episode.sourceCurrency, currencies.get(id) ?? null);
   }
 
   private versionOf(episode: PriceChangeEpisode): string {
@@ -679,6 +722,7 @@ export class PriceChangesService implements IPriceChangesService {
         currency: episode.sourceCurrency,
         automatic: false,
         episodeId: episode.id,
+        claimedAt: claimedAt.toISOString(),
         manualPriceOverride: options.manualPriceOverride,
         resolvedByUserId: options.resolvedByUserId ?? undefined,
         batchId: options.batchId,
@@ -747,6 +791,8 @@ export class PriceChangesService implements IPriceChangesService {
     const product = variant ? productsById.get(variant.productId) : undefined;
     const sourceConnection = connectionsById.get(episode.sourceConnectionId);
     const destinationConnection = connectionsById.get(episode.destinationConnectionId);
+    const destinationCurrency =
+      currenciesByConnectionId.get(episode.destinationConnectionId) ?? null;
     const rule = destinationConnection
       ? readPricingRuleForSource(destinationConnection.config, episode.sourceConnectionId)
       : null;
@@ -764,7 +810,7 @@ export class PriceChangesService implements IPriceChangesService {
       sourceCurrency: episode.sourceCurrency,
       destinationConnectionId: episode.destinationConnectionId,
       destinationLabel: destinationConnection?.name ?? 'Unknown connection',
-      destinationCurrency: currenciesByConnectionId.get(episode.destinationConnectionId) ?? null,
+      destinationCurrency,
       computedOldAmount: episode.computedOldAmount,
       computedNewAmount: episode.computedNewAmount,
       deltaPct: episode.deltaPct(),
@@ -774,7 +820,11 @@ export class PriceChangesService implements IPriceChangesService {
         percent: rule?.percent ?? 0,
         rounding: rule?.rounding ?? 'none',
       },
-      blockReason: episode.blockReason,
+      blockReason:
+        episode.blockReason === null
+          ? null
+          : resolvePriceChangeBlockReason(episode.sourceCurrency, destinationCurrency),
+      publishing: episode.isPublishing(),
       cause: episode.cause,
       needsRefresh: episode.refreshedAt !== null,
       version: this.versionOf(episode),

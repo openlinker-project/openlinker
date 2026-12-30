@@ -211,6 +211,10 @@ function readWholeUnits(raw: unknown): string {
   return String(Math.max(0, Math.floor(raw)));
 }
 
+function readChannelCurrency(config: Record<string, unknown>): string {
+  return typeof config.currency === 'string' ? config.currency : '';
+}
+
 /**
  * Read the per-connection stock-location override out of
  * `config.stockLocationOverride` (#3206/#3207). Mirrors the core reader
@@ -602,6 +606,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       pricingRule: readPricingRuleForm(connection.config),
       // Per-connection stock-location override (#3206/#3207) — platform-neutral.
       stockLocationOverride: readStockLocationOverride(connection.config),
+      // The operator's own statement of the channel's currency (#3152).
+      channelCurrency: readChannelCurrency(connection.config),
       // "This system packs and ships orders itself" (#2118) — platform-neutral.
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
       // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
@@ -839,6 +845,16 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
 
+  // #3152 - `config.currency`, same contract as the serializer above.
+  function syncChannelCurrencyToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      channelCurrency: form.getValues('channelCurrency'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
   // #2118 — re-serialize `config.fulfilmentOwnedByDestination` into configText.
   // Clone of `syncStockLocationOverrideToJson`: reads CURRENT form state, takes
   // NO argument, keeps the `!configIsParseable` early-return. The section MUST
@@ -1059,6 +1075,19 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
       ? 1
       : dirtyKeys.filter((key) => key !== 'configText').length;
+
+  // A reload or a closed tab used to drop the edits without a word (#4466).
+  const hasUnsavedEdits = unsavedCount > 0;
+  useEffect(() => {
+    if (!hasUnsavedEdits) return undefined;
+    function handleBeforeUnload(event: BeforeUnloadEvent): void {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedEdits]);
+
   const PluginSectionBadge = plugin?.SectionBadge;
   const platformLabel = resolvePlatformLabel(platforms, connection);
   const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
@@ -1232,6 +1261,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
         syncPricingRuleToJson={syncPricingRuleToJson}
         syncStockLocationOverrideToJson={syncStockLocationOverrideToJson}
         stockLocationOverrideCapable={offersStockLocationOverride}
+        syncChannelCurrencyToJson={needsMasterCatalog ? syncChannelCurrencyToJson : undefined}
         pricingRuleManagedElsewhere={
           needsMasterCatalog ? { href: `/connections/${connection.id}/pricing-sync` } : undefined
         }

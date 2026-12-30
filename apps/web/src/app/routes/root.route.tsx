@@ -15,6 +15,7 @@ import { plugins } from '../../plugins';
 import { isAiUiEnabled } from '../../shared/config/ai-ui';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { AuthenticatedAppLayout } from '../layouts/authenticated-app-layout';
+import { PageLoadError } from '../new-version';
 import { adaptersRoute } from './adapters.route';
 import { analyticsRoute } from './analytics.route';
 import { startIndexRoute } from './start.route';
@@ -32,6 +33,7 @@ import { devUiRoute } from './dev-ui.route';
 import { insightsRoute } from './insights.route';
 import { inventoryLocationsRoute } from './inventory-locations.route';
 import { inventoryMovementsRoute } from './inventory-movements.route';
+import { buyerBlocklistRoute } from './buyer-blocklist.route';
 import { orderTagsSettingsRoute } from './order-tags-settings.route';
 import { buyerDataRoute } from './buyer-data.route';
 import { buyerEmailsLegacyRedirects } from './buyer-emails.route';
@@ -108,6 +110,7 @@ export function buildCoreChildren(
     connectionsRoute,
     ...(omsRoutingUiEnabled ? [inventoryLocationsRoute] : []),
     orderTagsSettingsRoute,
+    buyerBlocklistRoute,
     ...buyerEmailsLegacyRedirects,
     buyerDataRoute,
     adaptersRoute,
@@ -160,5 +163,6 @@ const pluginChildren: RouteObject[] = plugins.flatMap((plugin) => plugin.build?.
 export const rootRoute: RouteObject = {
   path: '/',
   element: <AuthenticatedAppLayout />,
-  children: [...coreChildren, ...pluginChildren],
+  // Pathless, so a page that fails is replaced inside the shell instead of taking it down (#4466).
+  children: [{ errorElement: <PageLoadError />, children: [...coreChildren, ...pluginChildren] }],
 };

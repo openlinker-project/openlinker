@@ -2,7 +2,8 @@
  * Base Retry Classifier Adapter
  *
  * Non-retryable: an unusable config, a method Base does not offer here, a missing
- * mapping, and the refusals Base will repeat (a bad token, an unknown catalogue).
+ * mapping, and the refusals Base will repeat (a bad token, a blocked account, an
+ * unknown catalogue).
  *
  * Deferred without spending an attempt: an exceeded request limit (60 s) and an
  * unavailable Base (300 s). The limit is shared with every other integration on the

@@ -121,6 +121,7 @@ describe('ShipmentController', () => {
   let labelService: jest.Mocked<IShipmentLabelService>;
   let orders: jest.Mocked<IOrderRecordService>;
   let waybillRetry: { retryForOrder: jest.Mock };
+  let parcelContext: { getForOrders: jest.Mock };
   let controller: ShipmentController;
 
   beforeEach(() => {
@@ -130,6 +131,7 @@ describe('ShipmentController', () => {
       getById: jest.fn(),
       getActiveByOrderId: jest.fn(),
       getOutboundByOrderId: jest.fn(),
+      getOutboundByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       hasConsumedReservations: jest.fn(),
       getLatestOutboundTrackingNumber: jest.fn(),
@@ -141,6 +143,8 @@ describe('ShipmentController', () => {
     labelService = { fetchLabel: jest.fn() };
     orders = {
       persistOrder: jest.fn(),
+      markSentToChosenShop: jest.fn(),
+      wasSentToChosenShop: jest.fn(),
       updateSyncStatus: jest.fn(),
       persistIncomingSnapshot: jest.fn(),
       // Default: order/customer unknown → customerId resolves to null.
@@ -166,6 +170,7 @@ describe('ShipmentController', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getActivityByConnection: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
       getHourlySalesTrend: jest.fn(),
@@ -189,9 +194,11 @@ describe('ShipmentController', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      getDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
     waybillRetry = { retryForOrder: jest.fn() };
+    parcelContext = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     controller = new ShipmentController(
       query,
       dispatch,
@@ -201,6 +208,7 @@ describe('ShipmentController', () => {
       labelService,
       orders,
       waybillRetry,
+      parcelContext,
     );
   });
 
@@ -221,6 +229,7 @@ describe('ShipmentController', () => {
     const summary = {
       total: 5,
       byStatus: { draft: 1, generated: 1, dispatched: 0, 'in-transit': 0, delivered: 1, failed: 2, cancelled: 0 },
+      byView: { held: 0, failed: 2, dispatched: 0, 'in-transit': 0, delivered: 1, cancelled: 0, draft: 1, generated: 1 },
       byProcessor: { omp: 1, carrier: 3 },
       byMethod: { paczkomat: 3, pickup: 0, kurier: 1, omp: 1 },
       byConnection: { 'conn-inpost': 5 },
@@ -238,7 +247,7 @@ describe('ShipmentController', () => {
 
       expect(query.summarize).toHaveBeenCalledWith(
         expect.objectContaining({
-          status: 'failed',
+          views: ['failed'],
           hasProviderShipmentId: true,
           waybillRelayFailureCountAtLeast: expect.any(Number),
         }),
@@ -287,7 +296,7 @@ describe('ShipmentController', () => {
 
       expect(query.list).toHaveBeenCalledWith(
         expect.objectContaining({
-          status: 'generated',
+          views: ['generated'],
           hasTracking: false,
           createdFrom: new Date('2026-05-01T00:00:00.000Z'),
           createdTo: new Date('2026-05-31T23:59:59.000Z'),
@@ -924,6 +933,21 @@ describe('ShipmentController', () => {
   });
 
   describe('notifyDispatched (#769)', () => {
+    it('should answer 409 with the reason when the parcel must not leave (#4664)', async () => {
+      notification.notifyDispatched.mockResolvedValue({
+        shipmentId: 'ol_shipment_1',
+        outcome: 'do-not-send',
+        doNotSend: 'held',
+        source: 'absent',
+        destinations: [],
+      });
+
+      await expect(controller.notifyDispatched('ol_shipment_1')).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SHIPMENT_DO_NOT_SEND', params: { reason: 'held' } },
+      });
+    });
+
     it('should delegate to the notification service and return the result DTO on the notified path', async () => {
       notification.notifyDispatched.mockResolvedValue({
         shipmentId: 'ol_shipment_1',
@@ -937,7 +961,10 @@ describe('ShipmentController', () => {
 
       const response = await controller.notifyDispatched('ol_shipment_1');
 
-      expect(notification.notifyDispatched).toHaveBeenCalledWith({ shipmentId: 'ol_shipment_1' });
+      expect(notification.notifyDispatched).toHaveBeenCalledWith({
+        shipmentId: 'ol_shipment_1',
+        byOperator: true,
+      });
       expect(response.shipmentId).toBe('ol_shipment_1');
       expect(response.outcome).toBe('notified');
       expect(response.source).toBe('ok');

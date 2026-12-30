@@ -61,3 +61,16 @@ export function distinctColours(png: Buffer): number {
   }
   return seen.size;
 }
+
+/**
+ * The same image with 16 levels per channel. The background glow is dithered, which
+ * PNG cannot compress; this makes a committed reference about 2.5 times smaller and moves a
+ * pixel by at most 24 of the `PIXEL_THRESHOLD`.
+ */
+export function coarsePng(png: Buffer): Buffer {
+  const image = PNG.sync.read(png);
+  for (let i = 0; i < image.data.length; i += 1) {
+    if (i % 4 !== 3) image.data[i] = ((image.data[i] ?? 0) & 0xf0) | 8;
+  }
+  return PNG.sync.write(image, { colorType: 2, deflateLevel: 9 });
+}

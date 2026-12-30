@@ -22,6 +22,7 @@ import {
 } from '@openlinker/core/products';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 import type { OrderRecordStatus } from '../types/order-record.types';
+import { readDeliveryKind, type DeliveryKind } from '../types/delivery-kind.types';
 import type { OrderSyncStatus, SyncAttempt } from '../types/order-sync.types';
 import { PaymentStatusValues } from '../types/payment-status.types';
 import type { PaymentStatus } from '../types/payment-status.types';
@@ -37,6 +38,7 @@ import { decodeBuyerNoteColumn } from '../types/buyer-note.types';
 import type { BuyerNote } from '../types/buyer-note.types';
 import type { BuyerTaxId } from '../types/buyer-tax-id.types';
 import type { FulfillmentRollupState } from '../types/order-fulfillment.types';
+import { readDeliverBy } from '../types/order-delivery-window.types';
 import type { OrderDispatchWindow, OrderItem, PriceTaxTreatment } from '../types/order.types';
 import type { OrderAmendmentChange } from '../order-amendment-diff';
 import { REDACTED_PLACEHOLDER } from '../order-address-redaction';
@@ -827,6 +829,16 @@ export class OrderRecord {
     return typeof methodName === 'string' ? methodName : null;
   }
 
+  /** Locker or courier, for the account's default carrier (ADR-093). `null` = not known. */
+  get deliveryKind(): DeliveryKind | null {
+    const point = this.orderSnapshot.pickupPoint;
+    return readDeliveryKind({
+      methodId: this.sourceDeliveryMethodId,
+      methodName: this.sourceDeliveryMethodName,
+      hasPickupPoint: typeof point === 'object' && point !== null,
+    });
+  }
+
   /**
    * Typed, fail-safe read of the ESTIMATED flag on the source dispatch window
    * (#1776) from the snapshot (`orderSnapshot.dispatchTime.estimated`). Pure
@@ -844,6 +856,11 @@ export class OrderRecord {
       return false;
     }
     return (value as Partial<OrderDispatchWindow>).estimated === true;
+  }
+
+  /** Until when the channel promised the delivery (#4663); `null` when it did not say. */
+  get deliverBy(): Date | null {
+    return readDeliverBy(this.orderSnapshot.deliveryTime);
   }
 
   /**

@@ -24,6 +24,7 @@
  *
  * @module apps/api/src/bench/application/services
  */
+import type { DeliveryKind } from '@openlinker/core/orders';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
@@ -43,6 +44,7 @@ import type { BenchParcelRouteView } from '../types/bench-parcel.types';
 export interface BenchRouteQuery {
   readonly sourceConnectionId: string;
   readonly sourceDeliveryMethodId: string | null;
+  readonly deliveryKind: DeliveryKind | null;
   readonly methodLabel: string | null;
 }
 
@@ -65,6 +67,7 @@ export class BenchRouteResolver {
       resolution = await this.routing.resolve({
         sourceConnectionId: query.sourceConnectionId,
         sourceDeliveryMethodId: query.sourceDeliveryMethodId,
+        deliveryKind: query.deliveryKind,
       });
     } catch (error) {
       this.logger.warn(

@@ -276,7 +276,8 @@
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
-    "title": "{name} - {platform}"
+    "title": "{name} - {platform}",
+    "titleWithFirm": "{title}, {firm}"
   },
   "connectionConfigPanel": {
     "empty": "No configuration values set.",
@@ -601,29 +602,23 @@
     }
   },
   "connectionPricingSyncPage": {
-    "descriptions": {
-      "destination": "The default pricing rule and sync mode for this destination, plus any per-source overrides.",
-      "destinationAndSource": "The default pricing rule and sync mode for this destination, plus how each destination this connection feeds adjusts the price.",
-      "source": "How each destination this connection feeds adjusts the price."
-    },
+    "asSource": "Prices of products from here in other channels",
+    "back": "Connection",
     "error": {
-      "description": "Unable to load connection.",
       "title": "Unable to load connection",
       "unknown": "Unknown error"
     },
-    "eyebrow": "Connection",
     "loading": {
-      "description": "Loading connection…",
       "message": "Fetching connection details.",
       "title": "Loading"
     },
     "nothing": {
-      "description": "{name} has nothing to configure here.",
       "message": "Pricing & sync applies to a connection that can list marketplace offers, publish shop products, or supply a master catalogue. Enable one of those capabilities on this connection first.",
       "title": "Nothing to configure here"
     },
-    "title": "Pricing & sync",
-    "titleWithName": "Pricing & sync - {name}"
+    "title": "Prices in the channel",
+    "titleChannel": "Prices in {name}",
+    "titleSource": "{name}: prices in channels"
   },
   "connectionSyncStatusPanel": {
     "behindMessage": "Work has been waiting more than a day and the queue is not shrinking. Orders and stock for this connection are out of date until it catches up.",
@@ -779,47 +774,24 @@
     "uncheckedTitle": "Not checkable up front"
   },
   "connectionsListPage": {
-    "caption": "Configured connections",
-    "columns": {
-      "actions": "Actions",
-      "connection": "Connection",
-      "identifier": "Identifier",
-      "status": "Status"
-    },
-    "defaultAdapter": "default adapter",
-    "description": "All configured integration connections - filter by platform or status.",
     "empty": {
-      "addFirst": "Add the first connection",
-      "clearFilters": "Clear filters",
       "filtered": "No connections match the current filters.",
-      "title": "No connections found",
-      "unfiltered": "Create the first connection to start configuring integrations."
+      "title": "No connections found"
     },
     "error": {
       "title": "Unable to load connections"
-    },
-    "eyebrow": "Integrations",
-    "filters": {
-      "allPlatforms": "All platforms",
-      "allStatuses": "All statuses",
-      "platform": "Filter by platform",
-      "searchLabel": "Search connections",
-      "searchPlaceholder": "Name, platform or ID",
-      "status": "Filter by status"
     },
     "loading": {
       "message": "Fetching the latest connection inventory and health summary.",
       "title": "Loading connections"
     },
-    "newConnection": "New connection",
     "statusOptions": {
       "active": "Active",
       "archived": "Archived",
       "disabled": "Disabled",
       "error": "Error",
       "needs_reauth": "Needs reauthorisation"
-    },
-    "title": "Connections"
+    }
   },
   "createConnectionForm": {
     "create": "Create connection",
@@ -1820,87 +1792,61 @@
     "webserviceEndpoint": "Webservice endpoint"
   },
   "pricingAndSyncSection": {
-    "activity": {
-      "description": "The last price decisions made on this connection.",
-      "title": "Recent activity",
-      "unavailable": "Activity history isn't available yet."
-    },
-    "blocked": {
-      "defaultRule": "Can't save yet. Default rule: {error}",
-      "sourceOverride": "Can't save yet. Source override: {error}"
-    },
-    "defaultRule": {
-      "description": "Used for every source below, unless you give one its own rule.",
-      "edit": "Edit default rule",
-      "modeLabel": "Default price sync mode",
-      "title": "Default pricing rule"
-    },
-    "discard": "Discard",
+    "discard": "Discard changes",
     "drop": {
-      "confirm": "Discard and save",
-      "description": {
-        "one": "Saving will permanently remove: {items}. It will go back to the default.",
-        "other": "Saving will permanently remove: {items}. They will go back to the default."
-      },
+      "confirm": "Remove and save",
+      "description": "After saving, the channel's rules apply: {items}.",
       "item": "{label} ({parts})",
-      "title": "Remove this source's own settings?"
+      "title": "Remove the separate rules?"
     },
     "errors": {
-      "marginTooHigh": "A margin must be below 100%. To add more than the catalogue price, use a markup instead.",
-      "percentInvalid": "Enter a percentage, 0 or more."
+      "marginTooHigh": "The margin must be below 100%.",
+      "percentInvalid": "Enter a percentage, such as 10."
     },
-    "loadErrorTitle": "Couldn't load pricing & sync settings",
-    "loadingMessage": "Loading settings…",
-    "loadingTitle": "Pricing & sync",
-    "modeHints": {
-      "automatic": "New prices go live the moment they change in your shop - no review, no waiting.",
-      "manual": "New prices wait for your OK on the Price changes page before they go live."
-    },
+    "loadErrorTitle": "Unable to load the price rules",
+    "loadingMessage": "Loading the rules…",
+    "loadingTitle": "Prices in the channel",
+    "modeLabel": "When the shop price changes",
     "modes": {
-      "automatic": "Automatic",
-      "manual": "Manual review"
+      "automatic": "Publish at once",
+      "manual": "Ask me"
     },
-    "noRule": "No pricing rule is set - the shop price is sent unchanged.",
     "pending": {
-      "count": {
-        "one": "{n} change waiting",
-        "other": "{n} changes waiting"
-      },
-      "none": "No price changes waiting on this connection.",
-      "review": "review them"
+      "one": "{n} price change waits for a decision",
+      "other": "{n} price changes wait for a decision"
     },
-    "ruleFields": {
+    "readOnly": "You have read-only access. An admin saves changes.",
+    "rule": {
+      "example": "A product at {price} costs",
       "percent": "Percent",
       "rounding": "Rounding",
       "roundings": {
-        "endingIn99": "Round to end in .99",
-        "nearestWhole": "Round to a whole number",
+        "endingIn99": "To end in .99",
+        "nearestWhole": "To whole amounts",
         "none": "No rounding"
       },
-      "type": "Pricing rule",
+      "type": "Price in the channel",
       "types": {
-        "margin": "Keep a percentage margin",
-        "markup": "Add a percentage",
-        "passthrough": "Use shop price as-is"
+        "inherit": "Follow the rules above",
+        "margin": "With a set margin",
+        "markup": "Shop price + markup",
+        "passthrough": "Same as in the shop"
       }
     },
-    "save": "Save changes",
-    "savedDescription": "Pricing & sync settings updated.",
-    "savedTitle": "Saved",
+    "save": "Save",
+    "saved": "Saved.",
     "saving": "Saving…",
     "sources": {
-      "description": "Use this when one supplier or warehouse should be priced differently - for example, a second warehouse with its own margin.",
-      "inheritedMode": "sync mode",
-      "inheritedRule": "rule",
-      "modeLabel": "Price sync mode for {source}",
-      "notFound": "The linked source isn't one of this connection's current sources, so there was nothing to show you below.",
-      "ownMode": "Use a different sync mode for this source",
-      "ownRule": "Use a different rule for this source",
-      "showMore": "Show {count} more sources",
-      "title": "Give one source its own settings",
-      "usingDefault": "(using the default {parts})"
-    },
-    "unsaved": "You've changed something and haven't saved it yet."
+      "inherited": "Follows the rules above.",
+      "notFound": "This shop is no longer a source of this channel.",
+      "own": "{source}: separate rules",
+      "ownOff": "The rules above apply now.",
+      "ownOn": "The rules above do not apply to it.",
+      "showMore": {
+        "one": "Show {n} more shop",
+        "other": "Show {n} more shops"
+      }
+    }
   },
   "rateLimitSection": {
     "ceiling": {
@@ -2149,6 +2095,11 @@
     "tokenRequired": "API token is required"
   },
   "stockAndPricingSection": {
+    "currency": {
+      "auto": "Detect automatically",
+      "description": "Set it when price changes say we don't know this channel's currency.",
+      "label": "Channel currency"
+    },
     "intro": "By default this destination is told your catalogue quantity and your catalogue price, unchanged. Catalogue prices are gross: what a buyer pays, VAT included.",
     "location": {
       "assertion": "This is an <strong>assertion</strong>, not a detection: by picking a location you are attesting that all of this connection's currently un-located stock physically lives there. Only use this if everything behind this connection ships from one place - if you operate more than one physical warehouse behind this connection, leave this off, since setting it would misattribute stock to the wrong location for fulfilment.",
@@ -2165,7 +2116,7 @@
     },
     "price": {
       "example": "A catalogue price of <strong>{price}</strong> is published as <strong>{published}</strong>. A price set on an individual item always wins and is never adjusted here.",
-      "managedElsewhere": "The price published to this destination - a default rule plus any per-source overrides - is managed on its own page. <link>Manage pricing & sync</link>.",
+      "managedElsewhere": "Prices in this channel have their own screen: <link>price rules</link>.",
       "percent": {
         "label": "Percentage",
         "marginHint": "Must be below 100. A margin of 100 or more has no answer, so it would be ignored and your catalogue price published instead.",
@@ -2279,6 +2230,7 @@
     "tokenRequired": "Bridge token is required - {product}'s bridge rejects every request without it."
   },
   "testOutcome": {
+    "account-blocked": "The platform has blocked this account. Unblock it there, then test again.",
     "failed": "The test failed.",
     "misconfigured": "Some settings or credentials are missing or invalid.",
     "missing-permissions": "The credentials work, but the platform withholds permissions the connection needs.",

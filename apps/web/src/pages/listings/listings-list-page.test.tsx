@@ -1532,31 +1532,6 @@ describe('ListingsListPage one filter system (#4046)', () => {
 
   const ATTENTION = { sellingDeletedProduct: 2, shopBlocked: 0, shopBlockedByConnection: [] };
 
-  it('switches between All listings and Price changes from the page head, with one tab row', async () => {
-    const user = userEvent.setup();
-    const mockApi = createListingsMockApiClient({
-      listings: { list: vi.fn().mockResolvedValue(sampleMappings) },
-    });
-
-    renderWithProviders(<ListingsListPage />, {
-      apiClient: mockApi,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    await screen.findByText('Doniczka ceramiczna Terra');
-    // The lifecycle tabs are the views strip now (#4241): the page has no tablist of its own.
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Views/ })).toBeInTheDocument();
-    const views = screen.getByRole('radiogroup', { name: 'Listings views' });
-    expect(within(views).getByRole('radio', { name: /All listings/ })).toHaveAttribute('aria-checked', 'true');
-
-    await user.click(within(views).getByRole('radio', { name: /Price changes/ }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
-    });
-  });
-
   it('counts live offers selling a deleted product and filters on them', async () => {
     const user = userEvent.setup();
     const list = vi.fn().mockResolvedValue({ ...sampleMappings, attentionCounts: ATTENTION });
@@ -1606,9 +1581,8 @@ describe('ListingsListPage one filter system (#4046)', () => {
     await user.click(within(summary).getByText('price changes'));
     await user.click(await screen.findByRole('button', { name: 'Review price changes' }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
-    });
+    expect(navigateMock).toHaveBeenCalledWith('/listings/price-changes');
+    navigateMock.mockClear();
   });
 
   it('opens a peek on a row click instead of leaving the page, and walks rows with j and k', async () => {
@@ -1769,25 +1743,6 @@ describe('ListingsListPage saved views (#4241)', () => {
     await waitFor(() => expect(params().get('tab')).toBe('invalid'));
     expect(params().get('savedView')).toBe('invalid');
     expect(params().has('sort')).toBe(false);
-  });
-
-  it('leaves the price-changes mode untouched: the mode param survives and never becomes a filter', async () => {
-    const mockApi = createListingsMockApiClient({
-      listings: { list: vi.fn().mockResolvedValue(sampleMappings) },
-    });
-
-    renderWithProviders(
-      <>
-        <ListingsListPage />
-        <LocationProbe />
-      </>,
-      { apiClient: mockApi, route: '/listings?view=queue' },
-    );
-
-    expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(params().get('savedView')).toBe('active'));
-    expect(params().get('view')).toBe('queue');
-    expect(params().has('tab')).toBe(false);
   });
 
   it('reports a filter the applied view does not carry as an edit of it', async () => {

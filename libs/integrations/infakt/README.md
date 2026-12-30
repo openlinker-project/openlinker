@@ -127,7 +127,9 @@ below).
   listBankAccounts()` (`GET /bank_accounts.json`) feeds the wizard and edit-form
   picker; the picked account is snapshotted into `config.bankAccount` and pushed back
   as the inFakt default via `BankAccountDefaultSetter.setDefaultBankAccount()`.
-  `transfer` invoices carry the snapshot's `bank_account` / `bank_name` fields.
+  Every invoice paid by `transfer` carries the snapshot's `bank_account` /
+  `bank_name`, also when the default is `cash` and only the order was paid by bank
+  transfer: left out, inFakt prints its own default account.
 - **Per-connection sale type for non-PL clients** (#2177): `config.defaultSaleType`
   (today only `'service'` — see below) is stamped as `sale_type` on every issued
   invoice/correction when configured. inFakt silently defaults `sale_type` for a

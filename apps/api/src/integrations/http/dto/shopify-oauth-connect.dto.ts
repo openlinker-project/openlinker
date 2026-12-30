@@ -13,8 +13,9 @@ import { Type } from 'class-transformer';
 import { CoreCapabilityValues, type CoreCapability } from '@openlinker/core/integrations';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderSyncStartDto } from './order-sync-start.dto';
+import { FirmTargetDto } from './firm-target.dto';
 
-export class ShopifyOAuthConnectDto {
+export class ShopifyOAuthConnectDto extends FirmTargetDto {
   @ApiPropertyOptional({
     description:
       'The store\'s permanent domain. Required for a new connection; a re-authentication without it ' +

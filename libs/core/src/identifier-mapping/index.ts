@@ -14,6 +14,7 @@ export * from './domain/ports/connection.port';
 export * from './domain/types/identifier-mapping.types';
 export * from './domain/types/connection.types';
 export * from './domain/types/stock-safety-buffer.types';
+export * from './domain/types/service-choices.types';
 export * from './domain/types/buyer-data-retention-config.types';
 export * from './domain/types/catalogue-mode.types';
 export * from './domain/types/unmapped-attributes.types';

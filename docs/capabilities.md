@@ -231,7 +231,7 @@ original scope.
 **Adapter coverage:** `LabelDocumentReader` - Allegro, InPost, DPD and Furgonetka.
 `DispatchProtocolReader` and `PickupPointFinder` - InPost, DPD and Furgonetka.
 `ShipmentCanceller` - Allegro, InPost and Furgonetka. `ReturnLabelIssuer` - InPost. `ParcelRequirementsReader` -
-Allegro and Furgonetka. `ShipmentReferenceReconciler` - InPost and Furgonetka.
+Allegro, DHL Parcel, Furgonetka and InPost. `ShipmentReferenceReconciler` - InPost and Furgonetka.
 `ShippingServiceCatalogReader` - Furgonetka.
 
 ### `InvoicingPort` (invoicing) - 15
@@ -261,6 +261,9 @@ Allegro and Furgonetka. `ShipmentReferenceReconciler` - InPost and Furgonetka.
 KSeF rather than transmitting directly), `RegulatoryResubmitter`, `CorrectionIssuer`,
 `RegulatoryDocumentReader`, `BankAccountsReader` / `BankAccountDefaultSetter`,
 `PaymentStatusReader`, `PaymentMarker` and `InvoiceEmailSender`;
+Fakturownia implements `RegulatoryStatusReader` (the same relay split as Infakt),
+`CorrectionIssuer`, `RegulatoryDocumentReader`, `RegulatoryRecordLocator`,
+`PendingDocumentResolver` and `BankAccountsReader`;
 Subiekt GT and Subiekt nexo each implement `RegulatoryStatusReader`,
 `RegulatoryRecordLocator`, `CorrectionIssuer`, and `BankAccountsReader` /
 `BankAccountDefaultSetter`, and Subiekt GT also `PaymentStatusReader` —

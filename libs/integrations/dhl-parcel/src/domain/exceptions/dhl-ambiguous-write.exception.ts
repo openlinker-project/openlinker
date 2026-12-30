@@ -13,9 +13,13 @@
  *
  * @module libs/integrations/dhl-parcel/src/domain/exceptions
  */
+import type { WriteOutcomeUnknown } from '@openlinker/core/shipping';
 import { DhlNetworkException } from './dhl-network.exception';
 
-export class DhlAmbiguousWriteException extends DhlNetworkException {
+export class DhlAmbiguousWriteException extends DhlNetworkException implements WriteOutcomeUnknown {
+  /** Core reads this as "the write may have been applied", never as a refusal. */
+  readonly writeOutcomeUnknown = true as const;
+
   constructor(message: string, cause?: unknown) {
     super(message, cause);
     this.name = 'DhlAmbiguousWriteException';

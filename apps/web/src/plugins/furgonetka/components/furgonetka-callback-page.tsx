@@ -10,6 +10,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { useSetupReturn } from '../../../features/connections';
 import { useHandleFurgonetkaCallback } from '../../../features/furgonetka';
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -37,6 +38,23 @@ export function FurgonetkaCallbackPage(): ReactElement {
   const [redirect] = useState(readRedirect);
   const state = useHandleFurgonetkaCallback(redirect);
 
+  const isSetup = useSetupReturn(
+    new URLSearchParams(window.location.search).get('state'),
+    redirect === null
+      ? { status: 'cancelled' }
+      : state.status === 'success'
+        ? { status: 'success', connectionId: state.data.connectionId }
+        : state.status === 'error'
+          ? { status: 'error', message: describeApiError(state.error, 'furgonetka') }
+          : { status: 'pending' }
+  );
+  if (isSetup) {
+    return (
+      <PageLayout eyebrow="Furgonetka" title={copy.title} description={copy.description}>
+        <LoadingState title={copy.loadingTitle} message={copy.loading} />
+      </PageLayout>
+    );
+  }
   if (state.status === 'success') {
     return <Navigate to={`/connections/${state.data.connectionId}`} replace />;
   }

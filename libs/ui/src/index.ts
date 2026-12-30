@@ -18,6 +18,8 @@ export { Alert } from './components/alert/alert';
 export type { AlertDensity, AlertTone } from './components/alert/alert';
 export { StatusBadge } from './components/status-badge/status-badge';
 export type { StatusBadgeTone } from './components/status-badge/status-badge';
+export { WordBadge, WordBadgeInfo } from './components/word-badge/word-badge';
+export type { WordBadgeFact, WordBadgeInfoProps, WordBadgeKind, WordBadgeProps } from './components/word-badge/word-badge';
 export { AccessDeniedState, EmptyState, ErrorState, LoadingState } from './components/feedback-state/feedback-state';
 export { StructuredErrorList } from './components/structured-error-list/structured-error-list';
 

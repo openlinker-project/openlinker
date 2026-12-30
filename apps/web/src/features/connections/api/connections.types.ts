@@ -109,6 +109,8 @@ export interface ConnectionRateLimit {
 }
 
 export interface Connection {
+  /** The firm it belongs to; `null` for a contract shared by firms and for the OMS. */
+  firmId?: string | null;
   id: string;
   /**
    * Update responses only (#4460): queued scheduled jobs discarded because the
@@ -202,6 +204,10 @@ export interface CreateConnectionInput {
    * what the backend does with no value.
    */
   orderSyncStart?: OrderSyncStart;
+  /** The firm it belongs to. Absent: the only firm there is. */
+  firmId?: string;
+  /** Item of that firm's setup plan that this connection completes. */
+  setupItemId?: string;
 }
 
 export interface UpdateConnectionInput {
@@ -288,6 +294,7 @@ export interface ConnectionJobHistory {
 export const ConnectionTestOutcomeValues = [
   'ok',
   'unauthorized',
+  'account-blocked',
   'unreachable',
   'timeout',
   'not-found',

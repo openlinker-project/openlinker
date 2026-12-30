@@ -88,6 +88,9 @@
     "setupCard": {
       "badge": "OAuth 2.0",
       "description": "Buy labels from DPD, UPS, InPost and other carriers through one Furgonetka account."
+    },
+    "tile": {
+      "labels": "One account, many carriers, for example DPD, InPost and ORLEN Paczka."
     }
   },
   "settings": {

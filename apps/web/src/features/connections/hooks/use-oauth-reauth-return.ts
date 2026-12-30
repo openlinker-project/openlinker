@@ -16,6 +16,7 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import {
   clearOAuthReauth,
   peekOAuthReauth,
+  peekOAuthReauthPage,
   type OAuthReauthReturn,
   type OAuthReauthReturnState,
 } from '../lib/oauth-reauth-return';
@@ -40,6 +41,7 @@ export function useOAuthReauthReturn(
   result: OAuthCallbackResult,
 ): boolean {
   const [remembered] = useState(() => peekOAuthReauth(platformType, oauthState));
+  const [page] = useState(peekOAuthReauthPage);
   // A success for another connection is not this re-authentication, whatever was remembered.
   const otherConnection =
     result.status === 'success' && result.connectionId !== undefined && result.connectionId !== remembered;
@@ -56,7 +58,7 @@ export function useOAuthReauthReturn(
     if (connectionId === null || result.status === 'pending' || done.current) return;
     done.current = true;
     clearOAuthReauth();
-    const to = `/connections/${connectionId}`;
+    const to = page ?? `/connections/${connectionId}`;
 
     if (result.status === 'success') {
       showToast({
@@ -78,9 +80,12 @@ export function useOAuthReauthReturn(
         : code === 'OAUTH_ACCOUNT_MISMATCH'
           ? { outcome: 'account-mismatch' }
           : { outcome: 'failed', message: message ?? '' };
-    const state: OAuthReauthReturnState = { oauthReauth: outcome };
+    const state: OAuthReauthReturnState = {
+      oauthReauth: outcome,
+      ...(page === null ? {} : { connectionId, platformType }),
+    };
     void navigate(to, { replace: true, state });
-  }, [remembered, otherConnection, connectionId, result.status, code, message, navigate, showToast, copy, platformLabel]);
+  }, [page, remembered, otherConnection, connectionId, result.status, code, message, navigate, showToast, copy, platformLabel, platformType]);
 
   return connectionId !== null;
 }

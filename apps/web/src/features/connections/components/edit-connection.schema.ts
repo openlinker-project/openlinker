@@ -427,6 +427,8 @@ export const editConnectionSchema = z
     pricingRule: pricingRuleFormSchema.optional(),
     // Per-connection stock-location override (#3206/#3207) — platform-neutral.
     stockLocationOverride: stockLocationOverrideFormSchema,
+    /** ISO 4217 code, or empty for "ask the channel" (#3152). */
+    channelCurrency: z.string().optional(),
     // Per-connection "this system packs and ships orders itself" flag (#2118) — platform-neutral.
     fulfilmentOwnedByDestination: z.boolean().nullable().optional(),
     // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
@@ -611,6 +613,8 @@ export type StructuredConfigPatch = {
    * `null` rather than deleting the key (see `rateLimit` for why not a delete).
    */
   stockLocationOverride?: string | null;
+  /** Flat `config.currency`; empty writes an explicit `null` (#3152). */
+  channelCurrency?: string;
   /**
    * Per-connection display flag — flat `config.fulfilmentOwnedByDestination`
    * (#2118). Platform-neutral. Written as an explicit boolean, never deleted:
@@ -1030,6 +1034,10 @@ export function mergeStructuredIntoConfig(
     next.pricingRule = existingSourceOverrides
       ? { default: defaultRule, sourceOverrides: existingSourceOverrides }
       : defaultRule;
+  }
+  // Channel currency (#3152): empty means "ask the channel", an explicit `null`.
+  if (structured.channelCurrency !== undefined) {
+    next.currency = structured.channelCurrency || null;
   }
   // Stock-location override (#3206/#3207). Platform-neutral, one flat key. An
   // empty selection writes an EXPLICIT `null` rather than deleting the key -

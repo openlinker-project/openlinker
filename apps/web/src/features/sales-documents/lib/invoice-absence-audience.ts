@@ -57,7 +57,9 @@ export type InvoiceAbsenceAudience =
   | 'nobody-told';
 
 // Core leaves both trigger-model reasons out of the attention count (#3583
-// added `batched`): each is a configured workflow, not a fault.
+// added `batched`): each is a configured workflow, not a fault. It also leaves out
+// `fraud-review-hold` (#3597), but THAT order is on the office's own "On hold"
+// filter and count, so here it still reads as known to the office.
 const OFFICE_LIST_REASONS: readonly string[] = SalesDocumentGateBlockReasonValues.filter(
   (reason): reason is SalesDocumentGateBlockReasonValue =>
     reason !== 'trigger-model-manual' && reason !== 'trigger-model-batched'

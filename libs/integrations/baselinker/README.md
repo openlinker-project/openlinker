@@ -103,7 +103,7 @@ Base publishes little about these, so they were measured on a live catalogue of 
 - **A deleted product is absent from the answer.** Base answers `SUCCESS` without the row. The adapter reports
   it as `MasterProductNotFoundError`, which marks the product and its variants as stale. An unknown catalogue
   (`ERROR_STORAGE_ID`) is a configuration error and never counts as a deletion.
-- **Errors come with HTTP 200** and `status: "ERROR"`. A wrong token is `ERROR_BAD_TOKEN`.
+- **Errors come with HTTP 200** and `status: "ERROR"`. See [Errors](#errors).
 - **There is no "changed since" filter**, so changes are found by the full sweep and there is no delta pass.
 
 ## Requests and the limit
@@ -118,8 +118,27 @@ The limit belongs to the account, and a connection does not say which account it
 connections to one account are therefore paced separately. If you have more than one, lower the request limit on
 each connection so that their sum stays below 100.
 
-The answer Base sends above the limit was **not verified**. Any error whose code or text looks like a limit or a
-block (`BaselinkerApiError.isThrottled`) makes the job wait 60 seconds without using up a retry attempt.
+The answer Base sends above the limit was **not verified**. Any other error whose code or text looks like a limit
+or a block (`BaselinkerApiError.isThrottled`) counts as the limit. A blocked account is not the limit.
+
+## Errors
+
+| Base answers | Meaning | What OpenLinker does |
+|---|---|---|
+| `ERROR_BAD_TOKEN` | The token is wrong or was replaced. | The job fails without a retry. The connection moves to `needs_reauth` and asks for a new token. |
+| `ERROR_USER_ACCOUNT_BLOCKED` | Base blocked the whole account. | The job fails without a retry, and its error says to unblock the account in the Base panel. The connection stays active. |
+| `ERROR_STORAGE_ID` | The catalogue does not exist on the account. | The job fails without a retry. No product counts as deleted. |
+| `ERROR_UNKNOWN_METHOD`, `ERROR_EMPTY_PRODUCTS` | Base does not accept this call. | The job fails without a retry. |
+| HTTP 429, or a code or text of a limit | The request limit is exceeded. | The job waits 60 seconds. This does not use up a retry attempt. |
+| HTTP 503 | Base is unavailable. | The job waits 300 seconds. This does not use up a retry attempt. |
+| Any other error | Unknown. | The job retries in the usual way. |
+
+The setup wizard and the connection test name the first two in the language of the operator
+(`BASE_TOKEN_REJECTED` and `BASE_ACCOUNT_BLOCKED`, `unauthorized` and `account-blocked`).
+
+A blocked account does not move the connection to `needs_reauth`. Only a new token takes a connection out of that
+state, and a new token does not unblock an account. An active connection reads the catalogue again at the next
+sync after the account is unblocked.
 
 ## Tests
 

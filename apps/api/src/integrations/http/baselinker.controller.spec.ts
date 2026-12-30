@@ -75,14 +75,15 @@ describe('BaselinkerController', () => {
     expect(reader.listForConnection).toHaveBeenCalledWith(CONNECTION_ID);
   });
 
-  it('should answer 400 with its own code when Base does not accept the token', async () => {
-    reader.listForToken.mockRejectedValue(
-      new BaselinkerApiError('getInventories', 200, 'ERROR_BAD_TOKEN')
-    );
+  it.each([
+    ['does not accept the token', 'ERROR_BAD_TOKEN', 'BASE_TOKEN_REJECTED'],
+    ['has blocked the account', 'ERROR_USER_ACCOUNT_BLOCKED', 'BASE_ACCOUNT_BLOCKED'],
+  ])('should answer 400 with its own code when Base %s', async (_case, baseCode, code) => {
+    reader.listForToken.mockRejectedValue(new BaselinkerApiError('getInventories', 200, baseCode));
 
     await expect(refusal(controller.listForToken({ token: TOKEN }))).resolves.toEqual({
       status: HttpStatus.BAD_REQUEST,
-      code: 'BASE_TOKEN_REJECTED',
+      code,
     });
   });
 
