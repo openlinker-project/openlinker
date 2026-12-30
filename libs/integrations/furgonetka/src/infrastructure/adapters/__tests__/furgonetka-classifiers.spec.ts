@@ -1,6 +1,9 @@
 /**
  * Furgonetka retry + auth-failure classifiers - unit tests
  */
+import { AuthFailureClassifierRegistryService, RetryClassifierRegistryService } from '@openlinker/core/sync';
+
+import { FURGONETKA_ADAPTER_KEY } from '../../../furgonetka.constants';
 import { FurgonetkaAmbiguousWriteException } from '../../../domain/exceptions/furgonetka-ambiguous-write.exception';
 import { FurgonetkaApiException } from '../../../domain/exceptions/furgonetka-api.exception';
 import { FurgonetkaCompanyMismatchException } from '../../../domain/exceptions/furgonetka-company-mismatch.exception';
@@ -21,6 +24,7 @@ describe('FurgonetkaRetryClassifierAdapter', () => {
     ['an ambiguous write', new FurgonetkaAmbiguousWriteException('x', 'POST', '/packages', 502)],
     ['a config error', new FurgonetkaConfigException('x')],
     ['a company mismatch', new FurgonetkaCompanyMismatchException(1)],
+    ['a rejected token', new FurgonetkaUnauthorizedException('x')],
     ['a validation 400', api(400)],
     ['terms not accepted (409)', api(409)],
     ['an unknown package (404)', api(404)],
@@ -33,7 +37,6 @@ describe('FurgonetkaRetryClassifierAdapter', () => {
     ['a 5xx on a read', api(500)],
     ['a 429', new FurgonetkaRateLimitException('x', 5)],
     ['a 408', api(408)],
-    ['an unauthorized token (left to the auth-failure classifier)', new FurgonetkaUnauthorizedException('x')],
     ['a foreign error', new Error('x')],
   ])('should leave %s retryable', (_label, error) => {
     expect(classifier.isNonRetryable(error)).toBe(false);
@@ -66,5 +69,43 @@ describe('FurgonetkaAuthFailureClassifierAdapter', () => {
     expect(classifier.isCredentialRejected(new FurgonetkaCompanyMismatchException(1))).toBe(false);
     expect(classifier.isCredentialRejected(api(401))).toBe(false);
     expect(classifier.isCredentialRejected(new Error('x'))).toBe(false);
+  });
+
+  it('should find a rejected token down the cause chain', () => {
+    const wrapped = new Error('job failed', { cause: new FurgonetkaUnauthorizedException('x') });
+    expect(classifier.isCredentialRejected(wrapped)).toBe(true);
+  });
+});
+
+/**
+ * The job runner asks the auth-failure registry only about an error the retry
+ * registry calls non-retryable, so the pair decides `needs_reauth` together.
+ */
+describe('Furgonetka classifiers together', () => {
+  const retry = new RetryClassifierRegistryService();
+  retry.register(FURGONETKA_ADAPTER_KEY, new FurgonetkaRetryClassifierAdapter());
+  const authFailure = new AuthFailureClassifierRegistryService();
+  authFailure.register(FURGONETKA_ADAPTER_KEY, new FurgonetkaAuthFailureClassifierAdapter());
+
+  const outcome = (error: unknown): { dies: boolean; needsReauth: boolean } => {
+    const dies = retry.isNonRetryable(error);
+    return { dies, needsReauth: dies && authFailure.isCredentialRejected(error) };
+  };
+
+  it.each([
+    ['a rejected token', new FurgonetkaUnauthorizedException('x'), { dies: true, needsReauth: true }],
+    [
+      'a wrapped rejected token',
+      new Error('job failed', { cause: new FurgonetkaUnauthorizedException('x') }),
+      { dies: true, needsReauth: true },
+    ],
+    ['a company mismatch', new FurgonetkaCompanyMismatchException(1), { dies: true, needsReauth: false }],
+    ['a validation 400', api(400), { dies: true, needsReauth: false }],
+    ['a network failure', new FurgonetkaNetworkException('x'), { dies: false, needsReauth: false }],
+    ['a 429', new FurgonetkaRateLimitException('x', 5), { dies: false, needsReauth: false }],
+    ['a 503', api(503), { dies: false, needsReauth: false }],
+    ['a 500', api(500), { dies: false, needsReauth: false }],
+  ])('should classify %s', (_label, error, expected) => {
+    expect(outcome(error)).toEqual(expected);
   });
 });

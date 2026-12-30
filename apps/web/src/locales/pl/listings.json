@@ -2079,12 +2079,6 @@
       "clearAll": "Wyczyść wszystko",
       "searchAriaLabel": "Szukaj ofert po nazwie produktu, SKU, EAN lub ID zewnętrznym",
       "searchPlaceholder": "Nazwa produktu, SKU, EAN lub ID zewnętrzne"
-    },
-    "views": {
-      "all": "Wszystkie oferty",
-      "ariaLabel": "Widoki ofert",
-      "countUnavailable": "Liczba niedostępna",
-      "priceChanges": "Zmiany cen"
     }
   },
   "offerCreationStatusBadge": {

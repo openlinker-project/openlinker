@@ -1563,3 +1563,10 @@ export interface MailboxWriteInput {
   smtpUser: string;
   password: string;
 }
+
+/** `GET /connections/:id/pricing-sync`, as far as the specs read it. */
+export interface ConnectionPricingSync {
+  currency: string | null;
+  default: { mode: 'manual' | 'automatic'; rule: Record<string, unknown> | null };
+  sources: { sourceConnectionId: string; effective: { mode: 'manual' | 'automatic' } }[];
+}

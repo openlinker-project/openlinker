@@ -769,8 +769,8 @@ export class ShipmentController {
       // configuration problem, not an OL fault. Map to 502 (same family as a
       // provider rejection) and explicitly NOT the "Unclassified" 500 path, so
       // operators see "carrier rejected us" rather than "OpenLinker crashed".
-      // Flipping the connection to `needs_reauth` via the #819 auth-failure
-      // classifier registry is a tracked follow-up.
+      // This request does not flip the connection to `needs_reauth`: only the
+      // worker's job runner asks the #819 auth-failure classifier registry.
       return codedHttpError(HttpStatus.BAD_GATEWAY, 'SHIPPING_PROVIDER_AUTH_FAILED', error.message, {
         provider: error.providerName,
         ...(error.connectionId !== undefined ? { connectionId: error.connectionId } : {}),
