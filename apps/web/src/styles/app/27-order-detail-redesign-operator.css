@@ -159,6 +159,9 @@
   justify-items: end;
   gap: 2px;
 }
+/* Shown on a phone only, where the column header is off screen (65-order-operator-pass.css). */
+.order-line-money__label,
+.order-line-item__phone-label { display: none; }
 .order-line-money__sub {
   font-size: 0.75rem;
   color: var(--text-muted);

@@ -2566,6 +2566,7 @@
       "product": "Produkt",
       "qty": "Ilość",
       "taxRate": "Stawka VAT",
+      "taxRateShort": "VAT",
       "total": "Razem",
       "unitPrice": "Cena jednostkowa"
     },
