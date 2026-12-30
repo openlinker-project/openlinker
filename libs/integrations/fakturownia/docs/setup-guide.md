@@ -32,7 +32,7 @@ They are on the connection page.
 ## Invoices and corrections
 
 - Issue from the order, by hand or automatically, as with any other invoicing provider.
-- Asking for the same invoice again, also after a timeout, does not create a second one.
+- Asking for the same invoice again, also after a timeout, does not create a second one. A direct API call has to send its own `idempotencyKey` for that: every call without one is a new document.
 - **Issue a correction** on the document changes the quantity or price of its lines. The buyer stays the one on the original.
 - Allowed VAT rates: 23, 8, 5, 0, `zw`, `np`, `oo`. A line without a rate is refused: set the rate on the product in the shop.
 

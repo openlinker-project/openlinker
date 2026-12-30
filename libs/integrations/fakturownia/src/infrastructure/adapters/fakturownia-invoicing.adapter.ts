@@ -11,6 +11,10 @@
  * 422, and any answer that leaves the outcome unknown, is settled by reading the
  * document back by `oid`.
  *
+ * A request without a key gets a one-off `oid`: core never deduplicates such a
+ * request (R1 on `IInvoiceService`), so it must not find an earlier document of
+ * the order, but its own lost answer can still be looked up.
+ *
  * @module libs/integrations/fakturownia/src/infrastructure/adapters
  */
 import { createHash, randomUUID } from 'crypto';
@@ -127,9 +131,7 @@ export class FakturowniaInvoicingAdapter
     const buyer = toBuyerFields(cmd.buyer);
     const invoice = await this.create({
       kind: 'vat',
-      // A manual request carries no key. An order gets one invoice, so the order
-      // stands in for it, and a lost answer can still be looked up.
-      ...this.idempotencyFields(cmd.idempotencyKey ?? `${cmd.connectionId}:${cmd.orderId}`),
+      ...this.idempotencyFields(cmd.idempotencyKey ?? randomUUID()),
       issue_date: issueDate,
       sell_date: cmd.saleInstant ? toWarsawDate(cmd.saleInstant) : (cmd.saleDate ?? issueDate),
       currency: resolveCurrency(cmd.currency),
@@ -351,6 +353,8 @@ export class FakturowniaInvoicingAdapter
   private async findByOid(oid: string): Promise<FakturowniaInvoice | null> {
     const matches = await this.http.get<FakturowniaInvoice[]>('/invoices.json', {
       oid,
+      // The list can be filtered by date; a document of any age has to be found.
+      period: 'all',
       include_positions: 'true',
     });
     // Compared again here: a filter the API ignored would return other documents.

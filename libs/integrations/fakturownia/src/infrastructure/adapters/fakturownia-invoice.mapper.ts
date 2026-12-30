@@ -11,14 +11,16 @@
  *
  * @module libs/integrations/fakturownia/src/infrastructure/adapters
  */
-import type {
-  BuyerProfile,
-  CorrectionLine,
-  InvoiceAnnotations,
-  InvoiceLine,
-  IssuedDocumentLineAmounts,
-  IssuedDocumentSeller,
-  RegulatoryClearanceResult,
+import {
+  isFractionalTaxRateNotation,
+  parseTaxRatePercent,
+  type BuyerProfile,
+  type CorrectionLine,
+  type InvoiceAnnotations,
+  type InvoiceLine,
+  type IssuedDocumentLineAmounts,
+  type IssuedDocumentSeller,
+  type RegulatoryClearanceResult,
 } from '@openlinker/core/invoicing';
 import { FakturowniaRefusedError } from '../../domain/exceptions/fakturownia-refused.error';
 import type {
@@ -65,8 +67,10 @@ export function resolveCurrency(currency: string | null | undefined): string {
 
 export function resolveTaxRate(taxRate: string, lineNumber: number): string {
   const trimmed = taxRate.trim().toLowerCase();
-  // '23.00' is the same rate as '23'; '0.23' stays as it is and is refused below.
-  const code = trimmed !== '' && Number.isFinite(Number(trimmed)) ? String(Number(trimmed)) : trimmed;
+  // '23.00' is the same rate as '23'. Anything else stays as written and is refused
+  // below: core's parser would throw on '0.23' and read '8,5' as 8.
+  const isPercent = /^\d+(\.\d+)?$/.test(trimmed) && !isFractionalTaxRateNotation(trimmed);
+  const code = isPercent ? String(parseTaxRatePercent(trimmed)) : trimmed;
   if (!SUPPORTED_TAX_RATES.includes(code)) {
     throw new FakturowniaRefusedError(
       code === ''

@@ -1,3 +1,4 @@
+import { classifyInvoiceFailure } from '@openlinker/core/invoicing';
 import type { LoggerPort } from '@openlinker/shared/logging';
 import { FakturowniaApiError } from '../../../domain/exceptions/fakturownia-api.error';
 import { FakturowniaHttpClient, fakturowniaRejectedFields } from '../fakturownia-http-client';
@@ -61,6 +62,14 @@ describe('FakturowniaHttpClient', () => {
     expect(error.message).not.toContain('123 is wrong');
   });
 
+  it('should name at most five refused fields', async () => {
+    const message = { a: [], b: [], c: [], d: [], e: [], f: [] };
+    const { client } = setup(json({ message }, 422));
+    const error = await failure(client.post('/invoices.json', {}));
+    expect(error.reason).toBe('Fakturownia refused these fields: a, b, c, d, e.');
+    expect(fakturowniaRejectedFields({ message })).toHaveLength(6);
+  });
+
   it('should point a 401 at both the token and the subdomain', async () => {
     const { client } = setup(json({ code: 'error', message: 'login' }, 401));
     const error = await failure(client.get('/account.json'));
@@ -78,7 +87,10 @@ describe('FakturowniaHttpClient', () => {
 
   it('should treat an unreadable success as in doubt', async () => {
     const { client } = setup(new Response('<html>', { status: 200 }));
-    expect((await failure(client.post('/invoices.json', {}))).failureMode).toBe('in-doubt');
+    expect(classifyInvoiceFailure(await failure(client.post('/invoices.json', {})))).toMatchObject({
+      failureMode: 'in-doubt',
+      failureCode: 'provider-answer-inconclusive',
+    });
   });
 
   it('should treat a lost connection as in doubt and an unsent request as rejected', async () => {

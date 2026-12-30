@@ -183,7 +183,7 @@ describe('FakturowniaInvoicingAdapter', () => {
       http.on('POST', '/invoices.json', error).on('GET', '/invoices.json', [CREATED]);
       const result = await adapter.issueInvoice(command());
       expect(result.record.providerInvoiceId).toBe('77');
-      expect(http.calls[1].query).toMatchObject({ oid: toOid('key-1') });
+      expect(http.calls[1].query).toMatchObject({ oid: toOid('key-1'), period: 'all' });
       expect(http.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     });
 
@@ -210,11 +210,47 @@ describe('FakturowniaInvoicingAdapter', () => {
       expect(toOid(`${key}:r1`)).not.toBe(toOid(key));
     });
 
-    it('should key a request without one on its order', async () => {
-      const { http, adapter, sent } = setup();
+    it('should never tie two requests without a key to the same document', async () => {
+      const { http, adapter } = setup();
       http.on('POST', '/invoices.json', CREATED).on('POST', '/invoices.json', CREATED);
       await adapter.issueInvoice(command({ idempotencyKey: undefined }));
-      expect(sent()).toMatchObject({ oid: toOid('c1:o1'), oid_unique: 'yes' });
+      await adapter.issueInvoice(command({ idempotencyKey: undefined }));
+      const oids = http.calls.map((call) => (call.body as { invoice: { oid: string } }).invoice.oid);
+      expect(new Set(oids).size).toBe(2);
+      expect(oids[0].length).toBeLessThanOrEqual(40);
+    });
+
+    it('should look up the lost answer of a request without a key by the oid it sent', async () => {
+      const { http, adapter, sent } = setup();
+      http
+        .on('POST', '/invoices.json', new FakturowniaApiError('x', null))
+        .on('GET', '/invoices.json', []);
+      const error = await adapter.issueInvoice(command({ idempotencyKey: undefined })).catch((e: unknown) => e);
+      expect(error).toMatchObject({ failureMode: 'in-doubt', providerTaskRef: sent().oid });
+      expect(http.calls[1].query).toMatchObject({ oid: sent().oid });
+    });
+
+    it('should recognise a taken key behind any number of other refused fields', async () => {
+      const { http, adapter } = setup();
+      const message = { a: [], b: [], c: [], d: [], e: [], oid: ['-'] };
+      http
+        .on('POST', '/invoices.json', new FakturowniaApiError('x', 422, { responseBody: { message } }))
+        .on('GET', '/invoices.json', [CREATED]);
+      expect((await adapter.issueInvoice(command())).record.providerInvoiceId).toBe('77');
+    });
+
+    it.each([
+      ['a duplicate key', 422, 'provider-answer-inconclusive'],
+      ['a server error', 503, 'provider-answer-inconclusive'],
+      ['no answer', null, 'transport-timeout'],
+    ])('should report an unsettled %s as what it was', async (_name, status, failureCode) => {
+      const { http, adapter } = setup();
+      const cause = new FakturowniaApiError('x', status, { responseBody: { message: { oid: ['-'] } } });
+      http.on('POST', '/invoices.json', cause).on('GET', '/invoices.json', []);
+      expect(await refusal(adapter.issueInvoice(command()))).toMatchObject({
+        failureMode: 'in-doubt',
+        failureCode,
+      });
     });
 
     it('should not look anything up after an ordinary refusal', async () => {
@@ -231,6 +267,7 @@ describe('FakturowniaInvoicingAdapter', () => {
     it.each([
       ['an unknown rate', { lines: line('17') }, 'provider-rejected', /VAT rate/],
       ['a fractional rate', { lines: line('0.23') }, 'provider-rejected', /VAT rate/],
+      ['a rate with a decimal comma', { lines: line('8,5') }, 'provider-rejected', /VAT rate/],
       ['no rate', { lines: line('') }, 'provider-rejected', /no VAT rate/],
       ['a currency that does not exist', { currency: 'XYZ' }, 'invalid-currency', /ISO 4217/],
       ['zw without a basis', { lines: line('zw') }, 'connection-setup-incomplete', /Legal basis/],

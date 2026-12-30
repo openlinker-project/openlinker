@@ -25,6 +25,7 @@ import type {
  */
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_BINARY_RESPONSE_BYTES = 10 * 1024 * 1024;
+const MAX_FIELDS_IN_REASON = 5;
 
 export interface FakturowniaHttpClientConfig {
   subdomain: string;
@@ -38,9 +39,7 @@ export interface FakturowniaHttpClientConfig {
 export function fakturowniaRejectedFields(body: unknown): string[] {
   const message = isObject(body) ? body.message : undefined;
   if (!isObject(message)) return [];
-  return Object.keys(message)
-    .filter((key) => /^[A-Za-z0-9_.]+$/.test(key))
-    .slice(0, 5);
+  return Object.keys(message).filter((key) => /^[A-Za-z0-9_.]+$/.test(key));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -52,10 +51,12 @@ function rejectionReason(status: number, body: unknown): string | undefined {
     return 'Fakturownia refused the API token. Check the token and the account subdomain on the connection.';
   }
   if (status !== 422) return undefined;
-  const fields = fakturowniaRejectedFields(body).map((field) =>
-    // "tax id" is the wording core recognises as a buyer tax id problem.
-    field === 'buyer_tax_no' ? 'buyer_tax_no (buyer tax id)' : field
-  );
+  const fields = fakturowniaRejectedFields(body)
+    .slice(0, MAX_FIELDS_IN_REASON)
+    .map((field) =>
+      // "tax id" is the wording core recognises as a buyer tax id problem.
+      field === 'buyer_tax_no' ? 'buyer_tax_no (buyer tax id)' : field
+    );
   return fields.length > 0 ? `Fakturownia refused these fields: ${fields.join(', ')}.` : undefined;
 }
 
