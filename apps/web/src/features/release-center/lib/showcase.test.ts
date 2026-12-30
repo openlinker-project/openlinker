@@ -10,6 +10,7 @@ import {
   summarizeBell,
 } from './release-notifications';
 import { RELEASE_SHOWCASES } from '../catalog/release-showcases';
+import { RELEASE_STEPS } from '../catalog/release-steps';
 
 const showcase = (id: string, introducedIn: string, stops: number): ReleaseShowcaseEntry => ({
   id,
@@ -106,5 +107,46 @@ describe('v0.23.0 showcases per session', () => {
 
   it('should offer it to nobody who cannot read invoices', () => {
     expect(ids(['bench:read'])).toEqual([]);
+  });
+});
+
+describe('v0.26.0 showcases per session', () => {
+  const ids = (permissions: readonly string[], role = 'viewer', oms: 'on' | 'off' = 'off'): string[] =>
+    buildShowcaseInstances(RELEASE_SHOWCASES, '0.26.0', {
+      oms,
+      role,
+      can: (permission) => permissions.includes(permission),
+    })
+      .filter((instance) => instance.showcase.introducedIn === '0.26.0')
+      .map((instance) => instance.showcase.id);
+
+  it('should show the sales spaces to a reader and how to add connections only to somebody who may', () => {
+    expect(ids(['connections:read'])).toEqual(['sales-spaces']);
+    expect(ids(['connections:read', 'connections:write'])).toEqual(['sales-spaces', 'add-connections']);
+    expect(ids(['bench:read'])).toEqual([]);
+  });
+
+  it('should tell an admin what a packer sees only where OpenLinker packs', () => {
+    expect(ids([], 'admin', 'on')).toEqual(['packer-view', 'buyer-blocklist']);
+    expect(ids([], 'admin')).toEqual(['buyer-blocklist']);
+    expect(ids(['orders:read', 'listings:read'], 'operator', 'on')).toEqual(['order-status', 'price-changes']);
+  });
+});
+
+describe('v0.26.0 setup steps', () => {
+  const applies = (id: string, platformType: string, config: Record<string, unknown>): boolean | undefined =>
+    RELEASE_STEPS.find((step) => step.id === id)?.appliesWhen({
+      connection: { id: 'c1', platformType, capabilities: ['OrderSource'], config },
+      unassignedCarrierMethods: null,
+      omsRouting: 'off',
+    });
+
+  it('should ask only the installations that have something to do', () => {
+    const bankAccount = { id: '1' };
+    expect(applies('infakt-bank-account', 'infakt', { bankAccount })).toBe(true);
+    expect(applies('infakt-bank-account', 'infakt', { bankAccount, defaultPaymentMethod: 'transfer' })).toBe(false);
+    expect(applies('infakt-bank-account', 'infakt', {})).toBe(false);
+    expect(applies('prestashop-module', 'prestashop', {})).toBe(true);
+    expect(applies('prestashop-module', 'woocommerce', {})).toBe(false);
   });
 });

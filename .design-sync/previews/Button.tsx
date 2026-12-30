@@ -38,3 +38,12 @@ export const Disabled = () => (
     <Button tone="danger" disabled>Delete connection</Button>
   </div>
 );
+
+export const Text = () => (
+  <p style={{ margin: 0 }}>
+    <Button tone="text">
+      <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>Order source</span>
+    </Button>{' '}
+    fetches new and changed orders.
+  </p>
+);

@@ -235,6 +235,11 @@
     },
     "title": "Zadania synchronizacji"
   },
+  "syncNow": {
+    "connection": "Połączenie",
+    "noSpace": "Inne połączenia",
+    "space": "Przestrzeń"
+  },
   "triggerSyncDialog": {
     "cancel": "Anuluj",
     "description": "Ręcznie dodaj zadanie synchronizacji do kolejki dla <strong>{connection}</strong>.",

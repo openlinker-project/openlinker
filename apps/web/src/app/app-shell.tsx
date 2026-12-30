@@ -80,7 +80,7 @@ import { CommandPaletteProvider, useCommandPalette } from './command-palette-pro
 import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
-import { FirmTagsProvider, useFirmName } from '../features/firms';
+import { SalesSpaceTagsProvider, useSalesSpaceName } from '../features/sales-spaces';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
 
 interface SidebarNavProps {
@@ -772,9 +772,9 @@ function WorkspaceFooter({
   foldButton,
 }: WorkspaceFooterProps): ReactElement {
   const copy = useMessages('app');
-  const firmName = useFirmName();
+  const salesSpaceName = useSalesSpaceName();
   const menus = useRailMenus();
-  const organization = firmName ?? copy.shell.organization;
+  const organization = salesSpaceName ?? copy.shell.organization;
   const githubLink = (className: string): ReactElement => (
     <a
       className={className}
@@ -1487,7 +1487,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}
           <main key={location.pathname} className="shell-content">
-            <FirmTagsProvider>{children}</FirmTagsProvider>
+            <SalesSpaceTagsProvider>{children}</SalesSpaceTagsProvider>
           </main>
         </div>
       </div>

@@ -629,9 +629,9 @@
         "hint": "To konto pracuje bez sklepu, więc zamówienie nigdzie nie jest kopiowane.",
         "label": "Bez sklepu"
       },
-      "chosen-shop-other-firm": {
-        "hint": "Sklep wybrany dla tego konta należy do innej firmy. Wybierz dla konta sklep jego firmy w Połączeniach.",
-        "label": "Sklep innej firmy"
+      "chosen-shop-other-sales-space": {
+        "hint": "Sklep wybrany dla tego połączenia należy do innej przestrzeni sprzedaży. Wybierz w Połączeniach sklep z tej samej przestrzeni.",
+        "label": "Sklep z innej przestrzeni"
       },
       "chosen-shop-unavailable": {
         "hint": "Sklep wybrany dla tego konta jest wyłączony albo wymaga naprawy. Zamówienie trafi do niego samo, gdy znów zadziała.",
@@ -665,9 +665,9 @@
         "hint": "Kierowanie realizacji wskazało tylko kanał, z którego przyszło to zamówienie, więc nie było dokąd go wysłać. Sprawdź reguły kierowania dla tego połączenia.",
         "label": "Skierowane z powrotem do własnego kanału"
       },
-      "source-without-firm": {
-        "hint": "Nie wiadomo, do której firmy należy to konto, więc zamówienie czeka. Przypisz konto do firmy w Połączeniach.",
-        "label": "Konto bez firmy"
+      "source-without-sales-space": {
+        "hint": "Połączenie, z którego przyszło zamówienie, nie należy do żadnej przestrzeni sprzedaży, więc zamówienie czeka. Przypisz je w Połączeniach.",
+        "label": "Połączenie bez przestrzeni"
       }
     }
   },
@@ -1117,7 +1117,7 @@
   },
   "listFilters": {
     "allFiltersTitle": "Wszystkie filtry",
-    "allFirms": "Wszystkie firmy",
+    "allSalesSpaces": "Wszystkie przestrzenie",
     "allSources": "Wszystkie źródła",
     "anyHold": "Dowolny powód wstrzymania",
     "anyOrderStatus": "Dowolny status",
@@ -1235,7 +1235,6 @@
       "createdTo": "do {date}",
       "due": "Termin",
       "dueValue": "≤ 24 godz. lub po terminie",
-      "firm": "Firma",
       "fulfilment": "Realizacja",
       "health": "Status",
       "hidden": "Widoczność",
@@ -1251,6 +1250,7 @@
       "return": "Zwrot",
       "routing": "Kierowanie",
       "salesDocs": "Dokumenty sprzedaży",
+      "salesSpace": "Przestrzeń",
       "search": "Szukaj",
       "searchValue": "„{query}”",
       "shipBy": "Termin wysyłki",
@@ -1260,7 +1260,7 @@
       "stopped": "Zatrzymane",
       "tag": "Tag",
       "taxRate": "Stawka VAT",
-      "unknownFirm": "Nieznana firma",
+      "unknownSalesSpace": "Nieznana przestrzeń",
       "unknownSource": "Nieznane źródło",
       "unknownTag": "Nieznany tag",
       "waiting": "OpenLinker",
@@ -1275,10 +1275,10 @@
       "createdFromAria": "Utworzono od",
       "createdTo": "Do",
       "createdToAria": "Utworzono do",
-      "firm": "Firma",
       "hold": "Powód wstrzymania",
       "packing": "Pakowanie",
       "payment": "Płatność",
+      "salesSpace": "Przestrzeń",
       "shipBy": "Termin wysyłki",
       "source": "Źródło"
     },
@@ -1553,7 +1553,6 @@
     "sourceFallback": "Źródło",
     "syncNow": {
       "action": "Synchronizuj teraz",
-      "menuLabel": "Pobierz zamówienia z",
       "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
     },
     "tableCaption": "Zamówienia",

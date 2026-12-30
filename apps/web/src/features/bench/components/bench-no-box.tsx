@@ -10,7 +10,6 @@
  * @module apps/web/src/features/bench/components
  */
 import { useRef, useState, type ReactElement } from 'react';
-import { PlatformChip } from '../../../shared/ui';
 import { useApiClient } from '../../../app/api/api-client-provider';
 
 import { usePermission } from '../../../shared/auth/use-permission';
@@ -24,6 +23,7 @@ import { useScannerInput } from '../hooks/use-scanner-input';
 import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { findParcelsByCode } from '../lib/bench-open-by-scan';
+import { BenchChannelChip } from './bench-channel-chip';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
 import { playScanSound } from '../lib/bench-scan-sound';
 import { hasNothingToPack } from '../lib/bench-work-presentation';
@@ -114,10 +114,12 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
       void apiClient.bench
         .classifyScan(result.code)
         .then(({ kind }) => {
-          if (kind !== 'waybill') return;
+          if (kind !== 'waybill' && kind !== 'other-sales-space') return;
           setAnswer((current) =>
             current?.key === notRecognised.key
-              ? makeAnswer('info', 'Label', copy.nobox.waybillTitle, copy.nobox.waybillSub)
+              ? kind === 'waybill'
+                ? makeAnswer('info', 'Label', copy.nobox.waybillTitle, copy.nobox.waybillSub)
+                : makeAnswer('warn', 'Lock', copy.nobox.otherSpaceTitle, copy.nobox.otherSpaceSub)
               : current
           );
         })
@@ -175,12 +177,12 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
         </h2>
         <p className="bench-pick__row">
           {pick.work.channel == null ? null : (
-            <PlatformChip platform={pick.work.channel.platformType} name={pick.work.channel.name} />
+            <BenchChannelChip channel={pick.work.channel} />
           )}
           {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
           {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
-          {due === null || due.time === '' ? null : (
-            <> · {interpolate(copy.shipBy, { time: due.time })}</>
+          {due === null || due.at === '' ? null : (
+            <> · {interpolate(copy.shipBy, { time: due.at })}</>
           )}
         </p>
         <span className="bench-pick__acts">

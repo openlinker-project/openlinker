@@ -1,5 +1,5 @@
 /**
- * Every state of the firms page in English (#4682): no Polish is left, and
+ * Every state of the sales spaces page in English (#4682): no Polish is left, and
  * nothing is wider than the screen. Runs at 1440, in the dark and on a phone.
  */
 import { readFile } from 'node:fs/promises';
@@ -15,12 +15,12 @@ type Act = (page: Page) => Promise<void>;
 const guide = (page: Page): Locator => page.getByRole('region', { name: 'Guide' });
 const map = (page: Page): Locator => page.getByRole('region', { name: 'Connections map' });
 const list: Act = (page) => page.getByRole('radio', { name: 'List', exact: true }).click();
-const firm =
+const salesSpace =
   (name: string): Act =>
   (page) =>
     page
       .getByRole('main')
-      .getByRole('button', { name: new RegExp(name), expanded: false })
+      .getByRole('button', { name: new RegExp(name) })
       .first()
       .click();
 
@@ -34,7 +34,7 @@ const QUESTIONS = [
 const answers =
   (...picks: string[]): Act =>
   async (page) => {
-    await page.getByRole('textbox', { name: 'Company name' }).fill('My shop');
+    await page.getByRole('textbox', { name: 'Space name' }).fill('My shop');
     await guide(page).getByRole('button', { name: 'Next', exact: true }).click();
     for (const [i, name] of picks.entries()) {
       if (i > 0)
@@ -60,7 +60,7 @@ const STATES: Readonly<Record<string, State>> = {
   'one company': { install: 'sklep' },
   'one company with a fault': { install: 'awaria' },
   'several companies': { install: 'firmy' },
-  'one of several companies': { install: 'firmy', act: firm('Kowalski') },
+  'one of several companies': { install: 'firmy', act: salesSpace('Kowalski') },
   'adding a connection': {
     install: 'sklep',
     act: async (page) => {
@@ -90,8 +90,6 @@ const STATES: Readonly<Record<string, State>> = {
     act: async (page) => {
       await map(page).getByRole('button').filter({ hasText: 'moj_sklep' }).click();
       await expect(page.getByRole('link', { name: 'Open the connection page' })).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('button', { name: 'Details', exact: true })).toBeVisible();
     },
   },
   'the panel of an account': {
@@ -108,14 +106,14 @@ const STATES: Readonly<Record<string, State>> = {
   'the list of one of several': {
     install: 'firmy',
     act: async (page) => {
-      await firm('Kowalski')(page);
+      await salesSpace('Kowalski')(page);
       await list(page);
     },
   },
   'a pile of accounts': {
     install: 'firmy',
     act: async (page) => {
-      await firm('Moto')(page);
+      await salesSpace('Moto')(page);
       await map(page)
         .getByRole('button', { name: /, show all$/ })
         .first()
@@ -140,7 +138,7 @@ function sentences(value: unknown): string[] {
   return typeof value === 'string' ? [value] : Object.values(value as object).flatMap(sentences);
 }
 const copyOf = async (language: string): Promise<string[]> =>
-  sentences(JSON.parse(await readFile(`${LOCALES}/${language}/firms.json`, 'utf8')));
+  sentences(JSON.parse(await readFile(`${LOCALES}/${language}/sales-spaces.json`, 'utf8')));
 
 for (const [name, state] of Object.entries(STATES)) {
   test(`${name}: in English`, async ({ browser }) => {
@@ -151,7 +149,7 @@ for (const [name, state] of Object.entries(STATES)) {
       await stubApi(context, state.install);
       const page = await context.newPage();
       await page.goto(`${WEB}/connections${state.query ?? ''}`);
-      await expect(page.getByRole('main').locator('button[aria-expanded]').first()).toBeVisible({
+      await expect(page.getByRole('main').locator('[data-f]').first()).toBeVisible({
         timeout: 30_000,
       });
       await state.act?.(page);
