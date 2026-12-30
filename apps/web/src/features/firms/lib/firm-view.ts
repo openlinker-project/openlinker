@@ -140,6 +140,10 @@ export function answerTo(account: Account, choice: ServiceChoice): string | unde
   return serving.by === 'rules' ? 'rules' : undefined;
 }
 
+/** Shops of the firm, besides the account's own, that can take its orders. */
+export const otherShops = (list: readonly Account[], account: Account): Account[] =>
+  list.filter((a) => account.way?.orders.otherShopIds.includes(a.id));
+
 /** An answer with nothing to choose: the shop or the marketplace does it by itself. */
 export function fixedBy(account: Account, cell: Cell): 'shop' | 'marketplace' | null {
   if (cell === 'products') return account.way?.shop.by === 'shop' ? 'shop' : null;

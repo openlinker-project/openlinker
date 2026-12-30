@@ -1,5 +1,6 @@
 {
   "choose": {
+    "alsoTo": "orders also go to: {names}",
     "askInvoices": "Who issues the documents",
     "askProducts": "Where products come from",
     "askShipping": "Who delivers the parcels",
@@ -23,9 +24,12 @@
     "noDocuments": "We do not issue",
     "noLabels": "has not printed labels since {since}",
     "noShop": "No shop",
+    "noShopNote": "orders will go to no shop",
     "notChosen": "not chosen",
     "nothingYet": "Nothing yet",
     "off": "turned off",
+    "oneShop": "Orders only to this shop",
+    "oneShopNote": "Otherwise they also go to: {names}",
     "only": "Only {name}",
     "onlyCourier": "courier only",
     "onlyLockers": "lockers only",

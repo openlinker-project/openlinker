@@ -332,6 +332,8 @@ describe('ConnectionService', () => {
       expect(connectionPort.create).toHaveBeenCalledWith(
         expect.objectContaining({
           ...payload,
+          // A new account asks for one shop; accounts made earlier carry no such mark.
+          config: { ...payload.config, orderDestination: 'one-shop' },
           enabledCapabilities: expect.any(Array),
         })
       );
@@ -367,7 +369,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111', orderDestination: 'one-shop' },
           })
         );
       });
@@ -378,7 +380,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 
@@ -393,7 +395,7 @@ describe('ConnectionService', () => {
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222', orderDestination: 'one-shop' },
           })
         );
       });
@@ -408,7 +410,7 @@ describe('ConnectionService', () => {
 
         expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none', orderDestination: 'one-shop' } })
         );
       });
 
@@ -418,7 +420,7 @@ describe('ConnectionService', () => {
         await service.create(allegro);
 
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { environment: 'sandbox' } })
+          expect.objectContaining({ config: { environment: 'sandbox', orderDestination: 'one-shop' } })
         );
       });
 
@@ -485,7 +487,7 @@ describe('ConnectionService', () => {
           unknown
         >;
         expect(created).not.toHaveProperty('orderSyncStart');
-        expect(created.config).toEqual(payload.config);
+        expect(created.config).toEqual({ ...payload.config, orderDestination: 'one-shop' });
       });
 
       it('should store a now intent when an order-importing connection made no choice', async () => {
@@ -1526,7 +1528,7 @@ describe('ConnectionService', () => {
 
         await expect(service.create(payload)).resolves.toEqual(mockConnection);
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: payload.config })
+          expect.objectContaining({ config: { ...payload.config, orderDestination: 'one-shop' } })
         );
       });
 
@@ -1753,7 +1755,7 @@ describe('ConnectionService', () => {
 
         await expect(service.create(payload)).resolves.toEqual(mockConnection);
         expect(connectionPort.create).toHaveBeenCalledWith(
-          expect.objectContaining({ config: payload.config })
+          expect.objectContaining({ config: { ...payload.config, orderDestination: 'one-shop' } })
         );
       });
 

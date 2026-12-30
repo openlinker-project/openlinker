@@ -270,9 +270,24 @@ describe('choosing who serves an account', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Where products come from: shop.pl. Change' })
     );
-    await userEvent.click(screen.getByRole('radio', { name: 'No shop' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^No shop/ }));
     expect(chooseServices).toHaveBeenCalledWith('market', { shop: 'none' });
     await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+  });
+
+  it('should say which other shop gets the orders, and stop it only when asked to', async () => {
+    const overview = smallShop();
+    overview.connections.push(connection('second.pl', 'prestashop', ['ProductMaster']));
+    const way = overview.connections.find((c) => c.id === 'market')?.way;
+    if (way) way.orders = { onlyToShop: false, otherShopIds: ['second.pl'] };
+    const chooseServices = vi.fn().mockResolvedValue(undefined);
+    open(overview, { route: '/connections?view=list', firms: { chooseServices } });
+    expect(await screen.findByText('orders also go to: second.pl')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Where products come from: shop.pl/ }));
+    const oneShop = screen.getByRole('checkbox', { name: /^Orders only to this shop/ });
+    expect(oneShop).not.toBeChecked();
+    await userEvent.click(oneShop);
+    expect(chooseServices).toHaveBeenCalledWith('market', { onlyToShop: true });
   });
 
   it('should keep the old value and say why when the choice is refused', async () => {

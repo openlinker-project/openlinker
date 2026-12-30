@@ -1,8 +1,10 @@
 /**
  * Order Shop Choice (ADR-093)
  *
- * One order goes to one shop: the shop its account names as its source of
- * products. An account that names none keeps the older rule, every shop.
+ * An account that says so sends each order to one shop, the one it names as its
+ * source of products. Every other account keeps the older rule, every shop: the
+ * name alone was there before and never decided about orders, so an update must
+ * not read it as "stop sending to the others".
  *
  * Pure, and shared by the order sync and the connections map, so the drawn way
  * and the real one cannot differ.
@@ -18,6 +20,11 @@ import type { ConnectionConfig } from '@openlinker/core/identifier-mapping';
  */
 export const ORDER_DESTINATION_CONFIG_KEY = 'orderDestination';
 export const NO_ORDER_DESTINATION = 'none';
+/**
+ * Only the shop the account names; a shop's own orders stay in it. Written for
+ * new connections and when an operator ticks it, never by an update.
+ */
+export const ONE_SHOP_ORDER_DESTINATION = 'one-shop';
 
 export interface OrderShopAccount {
   readonly connectionId: string;
@@ -41,7 +48,7 @@ export function isOrderShop(
 }
 
 export type OrderShopChoice =
-  /** Nothing chosen: every shop. */
+  /** Nobody asked for one shop: every shop, as always. */
   | { readonly kind: 'every-shop' }
   | { readonly kind: 'nowhere'; readonly reason: 'account-without-shop' | 'kept-in-source-shop' }
   /** This one. It may still turn out to be a source of products that takes no orders. */
@@ -51,6 +58,9 @@ export function chooseOrderShop(account: OrderShopAccount): OrderShopChoice {
   const { config, connectionId, isShop } = account;
   if (config[ORDER_DESTINATION_CONFIG_KEY] === NO_ORDER_DESTINATION) {
     return { kind: 'nowhere', reason: 'account-without-shop' };
+  }
+  if (config[ORDER_DESTINATION_CONFIG_KEY] !== ONE_SHOP_ORDER_DESTINATION) {
+    return { kind: 'every-shop' };
   }
   const named = config['catalogueMode'] === 'none' ? undefined : config['masterCatalogConnectionId'];
   if (typeof named === 'string' && named !== '' && named !== connectionId) {

@@ -81,6 +81,8 @@ function setup({
     } as unknown as IFirmsService,
     {
       assertMayWorkTogether,
+      forConnection: (id: string) =>
+        Promise.resolve(new FirmScope(all.find((c) => c.id === id) ?? null, false, new Set())),
       forConnections: (ids: readonly string[]) =>
         Promise.resolve(
           new Map(
@@ -174,7 +176,7 @@ describe('ServiceChoicesService', () => {
           {
             configPatch: {
               masterCatalogConnectionId: 'shop',
-              orderDestination: null,
+              orderDestination: 'one-shop',
               catalogueMode: 'linked',
               serviceChoices: { locker: 'inpost', courier: 'none', invoice: 'infakt' },
             },
@@ -183,6 +185,43 @@ describe('ServiceChoicesService', () => {
       ]);
       expect(resume).toHaveBeenCalledWith('allegro');
       expect(reevaluate).toHaveBeenCalledWith('allegro');
+    });
+
+    it.each<[string, Setup['all'], ServiceChoicesInput, Record<string, unknown>]>([
+      [
+        'keep sending to the other shop when a source of products is picked',
+        [allegro(), shop(), shop({ id: 'shop-2' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
+        'count a program that takes orders as another shop',
+        [allegro(), shop(), connection('subiekt', ['OrderProcessorManager', 'Invoicing'])],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
+        'send to one shop when asked to',
+        [allegro(), shop(), shop({ id: 'shop-2' })],
+        { onlyToShop: true },
+        { orderDestination: 'one-shop' },
+      ],
+      [
+        'send to every shop again when asked to',
+        [allegro({ config: { orderDestination: 'one-shop' } }), shop(), shop({ id: 'shop-2' })],
+        { onlyToShop: false },
+        { orderDestination: null },
+      ],
+      [
+        'send to the picked shop after "no shop"',
+        [allegro({ config: { orderDestination: 'none' } }), shop(), shop({ id: 'shop-2' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop', orderDestination: 'one-shop' },
+      ],
+    ])('should %s', async (_name, all, input, configPatch) => {
+      const { service, update } = setup({ all });
+      await service.choose('allegro', input);
+      expect(update).toHaveBeenCalledWith('allegro', { configPatch });
     });
 
     it('should save that the account works without a shop', async () => {
@@ -219,7 +258,6 @@ describe('ServiceChoicesService', () => {
           'allegro',
           {
             masterCatalogConnectionId: 'shop',
-            orderDestination: null,
             serviceChoices: {
               locker: 'inpost',
               courier: 'inpost',

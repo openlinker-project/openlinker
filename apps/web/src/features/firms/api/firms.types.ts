@@ -58,6 +58,8 @@ export type ServiceChoice = 'shop' | 'locker' | 'courier' | 'invoice' | 'receipt
 
 export type AccountWay = Record<ServiceChoice, Serving> & {
   rules: { shipping: boolean; documents: boolean };
+  /** `otherShopIds` get the orders as well, unless they go only to the shop of the account. */
+  orders: { onlyToShop: boolean; otherShopIds: string[] };
 };
 
 export type TroubleKind = 'login' | 'key' | 'no-firm';
@@ -100,4 +102,4 @@ export interface FirmPatch {
 }
 
 /** A connection id, `none`, or `self` for the labels of the account's own platform. */
-export type ServiceChoices = Partial<Record<ServiceChoice, string>>;
+export type ServiceChoices = Partial<Record<ServiceChoice, string>> & { onlyToShop?: boolean };

@@ -150,7 +150,7 @@ interface AnswerCellProps {
 function AnswerCell({ route, cell, asks, repairs }: AnswerCellProps): ReactElement {
   const page = useFirmsPage();
   const texts = useFirmCopy();
-  const { copy, still, answer, answerLine, when } = texts;
+  const { copy, still, alsoTo, answer, answerLine, when } = texts;
   const { firm, list } = page;
   const [account] = route.accounts;
   const words = copy.places[cell];
@@ -159,9 +159,10 @@ function AnswerCell({ route, cell, asks, repairs }: AnswerCellProps): ReactEleme
   const broken = by.find(isBroken);
   const undecided = by.length === 0 && none === undefined;
 
-  const plain = (text: string): ReactElement => (
+  const plain = (text: string, note?: string): ReactElement => (
     <span className="r-cell__b is-still">
       <span>{text}</span>
+      {note && <small>{note}</small>}
     </span>
   );
   const inside = (
@@ -193,7 +194,7 @@ function AnswerCell({ route, cell, asks, repairs }: AnswerCellProps): ReactEleme
 
   let body: ReactElement;
   if (fixed !== null) {
-    body = plain(fixed);
+    body = plain(fixed, cell === 'products' ? alsoTo(list, account) : undefined);
   } else if (undecided && inPlace(list, cell).length === 0) {
     body =
       asks && page.canWrite ? (

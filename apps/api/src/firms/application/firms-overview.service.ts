@@ -42,6 +42,8 @@ import {
   chooseOrderShop,
   IOrderRecordService,
   isOrderShop,
+  ONE_SHOP_ORDER_DESTINATION,
+  ORDER_DESTINATION_CONFIG_KEY,
   ORDER_RECORD_SERVICE_TOKEN,
   type DeliveryKind,
 } from '@openlinker/core/orders';
@@ -156,7 +158,7 @@ export class FirmsOverviewService implements IFirmsOverviewService {
               : null,
           way: scope
             ? {
-                shop: this.shopOf(connection, adapter, scope, connections),
+                ...this.shopOf(connection, adapter, scope, connections),
                 ...this.carriersOf(connection, adapter, shipping?.get(connection.id)),
                 ...this.issuersOf(connection, scope, connections, issuing),
                 rules: {
@@ -171,18 +173,24 @@ export class FirmsOverviewService implements IFirmsOverviewService {
     };
   }
 
+  /** The shop that gives an account its products, and the shops that get its orders. */
   private shopOf(
     account: Connection,
     adapter: AdapterMetadata | undefined,
     scope: FirmScope,
     all: readonly Connection[]
-  ): Serving {
+  ): Pick<AccountWay, 'shop' | 'orders'> {
     const isShop = isOrderShop(account.enabledCapabilities, adapter?.supportedCapabilities ?? []);
-    const choice = chooseOrderShop({ connectionId: account.id, config: account.config, isShop });
-    if (choice.kind === 'named') return { connectionId: choice.connectionId, by: 'choice' };
-    if (choice.kind === 'nowhere') {
-      return choice.reason === 'account-without-shop' ? NOBODY : { connectionId: null, by: 'shop' };
-    }
+    const orders = chooseOrderShop({ connectionId: account.id, config: account.config, isShop });
+    // Where the products come from does not depend on how many shops get the orders.
+    const products =
+      orders.kind === 'every-shop'
+        ? chooseOrderShop({
+            connectionId: account.id,
+            config: { ...account.config, [ORDER_DESTINATION_CONFIG_KEY]: ONE_SHOP_ORDER_DESTINATION },
+            isShop,
+          })
+        : orders;
     const shops = all.filter(
       (c) =>
         c.id !== account.id &&
@@ -190,7 +198,22 @@ export class FirmsOverviewService implements IFirmsOverviewService {
         has(c, 'OrderProcessorManager') &&
         scope.allows(c)
     );
-    return shops.length === 1 ? { connectionId: shops[0].id, by: 'only-option' } : NOT_CHOSEN;
+    const shop = ((): Serving => {
+      if (products.kind === 'named') return { connectionId: products.connectionId, by: 'choice' };
+      if (products.kind === 'nowhere') {
+        return products.reason === 'account-without-shop'
+          ? NOBODY
+          : { connectionId: null, by: 'shop' };
+      }
+      return shops.length === 1 ? { connectionId: shops[0].id, by: 'only-option' } : NOT_CHOSEN;
+    })();
+    return {
+      shop,
+      orders: {
+        onlyToShop: orders.kind !== 'every-shop',
+        otherShopIds: shops.map(({ id }) => id).filter((id) => id !== shop.connectionId),
+      },
+    };
   }
 
   private carriersOf(

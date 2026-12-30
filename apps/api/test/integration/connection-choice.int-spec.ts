@@ -119,12 +119,39 @@ describe('Which connection a flow picks', () => {
       expect(await accounts.routingReason()).toBe('no-active-destination');
     });
 
-    // The four cases below changed on purpose (ADR-093: one order, one shop).
+    // An update must take no orders away: these accounts look the way 0.25 left them.
+    it('should still reach the other shop and the program after an update', async () => {
+      const shop = await accounts.add('shop', 'Shop 1');
+      await accounts.add('shop', 'Shop 2');
+      await accounts.add('program', 'Subiekt');
+      const allegro = await accounts.add('channel', 'Allegro', {
+        config: { masterCatalogConnectionId: shop.id },
+      });
+      expect((await accounts.placeOrder(allegro)).sort()).toEqual(['Shop 1', 'Shop 2', 'Subiekt']);
+      expect(await accounts.routingReason()).toBeNull();
+    });
+
+    it('should still be copied to the other shop after an update when a shop sells', async () => {
+      const shop = await accounts.add('shop', 'Shop 1');
+      await accounts.add('shop', 'Shop 2');
+      expect(await accounts.placeOrder(shop)).toEqual(['Shop 2']);
+    });
+
+    it('should still go to the working shop after an update when the source of products is off', async () => {
+      const shop = await accounts.add('shop', 'Shop 1', { status: 'disabled' });
+      await accounts.add('shop', 'Shop 2');
+      const allegro = await accounts.add('channel', 'Allegro', {
+        config: { masterCatalogConnectionId: shop.id },
+      });
+      expect(await accounts.placeOrder(allegro)).toEqual(['Shop 2']);
+    });
+
+    // One order, one shop (ADR-093): only for an account that asked for it.
     it('should go only to the shop the account names', async () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('shop', 'Shop 2');
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: shop.id },
+        config: { masterCatalogConnectionId: shop.id, orderDestination: 'one-shop' },
       });
       expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
       expect(await accounts.routingReason()).toBeNull();
@@ -134,13 +161,13 @@ describe('Which connection a flow picks', () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('program', 'Subiekt');
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: shop.id },
+        config: { masterCatalogConnectionId: shop.id, orderDestination: 'one-shop' },
       });
       expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
     });
 
     it('should stay in the shop it was placed in', async () => {
-      const shop = await accounts.add('shop', 'Shop 1');
+      const shop = await accounts.add('shop', 'Shop 1', { config: { orderDestination: 'one-shop' } });
       await accounts.add('shop', 'Shop 2');
       expect(await accounts.placeOrder(shop)).toEqual([]);
       expect(await accounts.routingReason()).toBe('kept-in-source-shop');
@@ -150,7 +177,7 @@ describe('Which connection a flow picks', () => {
       const shop = await accounts.add('shop', 'Shop 1', { status: 'disabled' });
       await accounts.add('shop', 'Shop 2');
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: shop.id },
+        config: { masterCatalogConnectionId: shop.id, orderDestination: 'one-shop' },
       });
       const db = harness.getDataSource();
       const resume = harness
@@ -188,12 +215,12 @@ describe('Which connection a flow picks', () => {
     it('should not be placed again after the account names another shop', async () => {
       const [first, second] = [await accounts.add('shop', 'Shop 1'), await accounts.add('shop', 'Shop 2')];
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: first.id },
+        config: { masterCatalogConnectionId: first.id, orderDestination: 'one-shop' },
       });
       const db = harness.getDataSource();
       expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
       await db.query(`UPDATE connections SET config = $1 WHERE id = $2`, [
-        { masterCatalogConnectionId: second.id },
+        { masterCatalogConnectionId: second.id, orderDestination: 'one-shop' },
         allegro.id,
       ]);
       expect(await accounts.placeOrder(allegro)).toEqual([]);
@@ -212,7 +239,7 @@ describe('Which connection a flow picks', () => {
       const shop = await accounts.add('shop', 'Shop 1');
       await accounts.add('shop', 'Shop 2');
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: shop.id },
+        config: { masterCatalogConnectionId: shop.id, orderDestination: 'one-shop' },
       });
       expect(await accounts.placeOrder(allegro)).toEqual(['Shop 1']);
       await harness.getDataSource().query(change);
@@ -231,7 +258,7 @@ describe('Which connection a flow picks', () => {
     it('should drop the failed entry of a shop that no longer gets the order', async () => {
       const [first, second] = [await accounts.add('shop', 'Shop 1'), await accounts.add('shop', 'Shop 2')];
       const allegro = await accounts.add('channel', 'Allegro', {
-        config: { masterCatalogConnectionId: first.id },
+        config: { masterCatalogConnectionId: first.id, orderDestination: 'one-shop' },
       });
       const db = harness.getDataSource();
       await accounts.placeOrder(allegro);

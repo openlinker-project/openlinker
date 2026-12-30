@@ -1793,11 +1793,35 @@ describe('OrderSyncService', () => {
       reason: string | null;
       throws?: boolean;
     }
-    const named = (id: string) => ({ config: { masterCatalogConnectionId: id } });
+    const named = (id: string) => ({
+      config: { masterCatalogConnectionId: id, orderDestination: 'one-shop' },
+    });
 
     const cases: Case[] = [
       { name: 'every shop when none is named', shops: [{ id: 'a' }, { id: 'b' }], goesTo: ['a', 'b'], reason: null },
       { name: 'the named shop only', source: named('b'), shops: [{ id: 'a' }, { id: 'b' }], goesTo: ['b'], reason: null },
+      {
+        // Its products come from "b"; that never decided about orders.
+        name: 'both shops for an account that was here before this rule',
+        source: { config: { masterCatalogConnectionId: 'b' } },
+        shops: [{ id: 'a' }, { id: 'b' }],
+        goesTo: ['a', 'b'],
+        reason: null,
+      },
+      {
+        name: 'the other shop too when a shop that was here before this rule sells',
+        source: { isShop: true },
+        shops: [{ id: 'a' }],
+        goesTo: ['a'],
+        reason: null,
+      },
+      {
+        name: 'the working shop when the source of products of an older account is off',
+        source: { config: { masterCatalogConnectionId: 'b' } },
+        shops: [{ id: 'a' }, { id: 'b', status: 'disabled' }],
+        goesTo: ['a'],
+        reason: null,
+      },
       {
         name: 'nowhere while the named shop is switched off',
         source: named('b'),
@@ -1828,14 +1852,14 @@ describe('OrderSyncService', () => {
       },
       {
         name: 'nowhere for an order bought in a shop',
-        source: { isShop: true },
+        source: { isShop: true, config: { orderDestination: 'one-shop' } },
         shops: [{ id: 'a' }],
         goesTo: [],
         reason: 'kept-in-source-shop',
       },
       {
         name: 'nowhere, said the older way, for the only shop there is',
-        source: { isShop: true },
+        source: { isShop: true, config: { orderDestination: 'one-shop' } },
         shops: [],
         goesTo: [],
         reason: 'no-destination-configured',

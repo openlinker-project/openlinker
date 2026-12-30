@@ -142,6 +142,16 @@ describe('FirmsOverviewService', () => {
     expect((await setup(given).read('account')).way?.shop).toEqual(shop);
   });
 
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ['everybody, for an account that was here before the choice', {}, false],
+    ['its shop alone, once asked to', { orderDestination: 'one-shop' }, true],
+  ])('should say who gets the orders: %s', async (_name, config, onlyToShop) => {
+    const all = [account({ masterCatalogConnectionId: 'b', ...config }), a, b];
+    const way = (await setup({ all }).read('account')).way;
+    expect(way?.shop).toEqual({ connectionId: 'b', by: 'choice' });
+    expect(way?.orders).toEqual({ onlyToShop, otherShopIds: ['a'] });
+  });
+
   it.each<
     [
       string,

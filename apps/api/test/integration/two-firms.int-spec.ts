@@ -76,7 +76,7 @@ describe('Two firms in one install', () => {
     const shop = await accounts.add('shop', 'shop B', { firmId: firmB });
     const channel = await accounts.add('channel', 'channel A', {
       firmId: firmA,
-      config: { masterCatalogConnectionId: shop.id },
+      config: { masterCatalogConnectionId: shop.id, orderDestination: 'one-shop' },
     });
     expect(await accounts.placeOrder(channel)).toEqual([]);
     expect(await accounts.routingReason()).toBe('chosen-shop-other-firm');
