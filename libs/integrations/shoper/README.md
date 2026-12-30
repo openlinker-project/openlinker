@@ -517,6 +517,20 @@ A webhook installed before the URL token was derived still carries the raw secre
 still accepted (the signature still has to verify), but each one logs a warning: re-run "Configure webhooks" on the
 connection to rotate the secret, since the old URL has already shown it to anyone who could read it.
 
+## Products already in the shop (#4729)
+
+The publisher lists the products a shop has, so an operator can link them to the catalogue. Not checked against a live
+shop.
+
+- A product without variants is listed under its `product_id`, with the `stock_id` its orders name.
+- A variant is listed under `{productId}:{stockId}` with the product as its parent, because product and stock ids count
+  separately and can be the same number. The publisher refuses products with variants today, so such a link only names
+  the variant on the orders of the shop until it supports them (#4731).
+- The read uses `product-stocks` and `options`, so the token needs the area **Warianty produktów**. The connection test
+  does not ask a publish-only connection for it. Without it the check stops and its job names the area.
+- The next page asks for products after the last id. Shoper drops a filter it does not accept without an error, so a
+  page that starts at or before that id stops the check.
+
 ## Known gaps
 
 - **Rate limit.** Shoper's limit is per SHOP and shared by every token and integration on it: a

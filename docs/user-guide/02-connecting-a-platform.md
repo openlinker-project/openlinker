@@ -92,6 +92,7 @@ The header shows the platform, the connection name with its status, the shop add
 
 - **Overview** - the connection's roles (what it does for you, in plain words), its details, and who ships its orders
 - **Orders** (when the connection brings in orders) - whether imports are on time, the import figures, failed imports with **Show failed**, and where the import started
+- **Products in the shop** (when the shop receives products and is not the catalogue itself) - the products the shop already has, and the variants of your catalogue they match. See [Products that are already in the shop](#products-that-are-already-in-the-shop)
 - **Health** - status tiles, a recurring error with what to do about it (the raw platform response is under a disclosure), and the recent jobs
 - **Actions** - Test connection, Configure webhooks, Trigger sync and other platform actions, plus a separate **Pause and archive** card
 - **Config** - the saved configuration as JSON, with **Open settings**
@@ -188,6 +189,26 @@ Click **Add connection** and choose **OpenLinker OMS** (or open `/settings/packi
 From then on, new marketplace orders are packed in OpenLinker and are not created in your shop. Only the stock of the sold products goes down there. See [Orders packed in OpenLinker](./06-orders.md#orders-packed-in-openlinker) for what this means for each order.
 
 To go back, open the same page and click **Turn off fulfilment**. New orders go to your shop again. Parcels already at the pack bench stay there, so finish packing them there.
+
+---
+
+## Products that are already in the shop
+
+A shop you connect often sells the products of your catalogue already. OpenLinker does not know that by itself, so sending the catalogue would add them a second time. Link them first.
+
+1. Open the connection of the shop and go to the **Products in the shop** tab.
+2. Click **Check the shop**. OpenLinker reads the products of the shop and looks for the same SKU, then the same EAN, in the catalogue linked to it. You can leave the page: a message in the bell says when pairs are ready.
+3. Look at the pairs on **To approve**. Select them and click **Link**, or use **Link all**. Nothing is linked before that.
+
+Linking changes nothing in the shop. From then on OpenLinker updates the product instead of adding it, so the next change in the catalogue overwrites its name, description, price and photos in the shop.
+
+The other tabs say what was not clear:
+
+- **Unclear** - the code is on more than one product or variant, one side is linked to something else, or the shop and the catalogue split the variants differently. Where one of several can be right, pick it there. The others need a correction in the shop or in the catalogue.
+- **Not in the catalog** - no variant has the SKU or EAN of the product. Correct the code and click **Check again**.
+- **Linked** - the products OpenLinker updates. **Unlink** takes back a link you made here. The product stays in the shop.
+
+This works for WooCommerce, PrestaShop, Shopify and Shoper.
 
 ---
 

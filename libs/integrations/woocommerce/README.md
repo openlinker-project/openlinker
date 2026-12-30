@@ -250,6 +250,14 @@ The publisher/offer-manager enforce these correctness rules (#1846):
   variation under an existing parent gets its stock, and the parent keeps its
   status. A publish from the wizard writes both, as before.
 
+- **Products already in the store (#4729).** The adapter lists every simple
+  product and every variation with its SKU and `global_unique_id`, so an
+  operator can link them to the catalogue. Grouped and external products are
+  left out. Pages overlap, because the REST API has no filter for "id after":
+  a product deleted during the read moves the later ones, and the overlap keeps
+  them in. A variation without a SKU is read as having none, although
+  WooCommerce answers with the SKU of its parent.
+
 ## Documentation
 
 - [docs/setup-guide.md](./docs/setup-guide.md) — setup guide

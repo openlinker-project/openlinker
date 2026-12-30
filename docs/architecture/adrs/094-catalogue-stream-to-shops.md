@@ -38,9 +38,10 @@ A shop also has a life of its own: it sells, and its owner hides products. A job
 - A sale in the shop is not reported to a master that OpenLinker only reads. Selling the same units in both places needs a stock sync, which this is not.
 - A changed attribute mapping or rule, a changed category mapping and a changed weight do not change the fingerprint. Such a product is sent when its content changes.
 - A product deleted in the shop is created again when it changes in the master.
+- A product that is in the shop and has no mapping is added a second time, or refused for its SKU. The operator links it first, on the "Products in the shop" tab of the connection (#4729).
 
 ## References
 
-- Related issues: #4710, #4709, #4711
+- Related issues: #4710, #4709, #4711, #4729
 - Related ADRs: [ADR-024](./024-destination-listing-capabilities.md), [ADR-048](./048-incremental-catalog-replication.md), [ADR-072](./072-recurring-price-propagation.md)
 - Primary doc section: [docs/architecture-overview.md](../../architecture-overview.md) § 6 Listings (Offers)

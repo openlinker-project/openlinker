@@ -279,6 +279,10 @@ published product back as a new master product (#3985). Use a separate connectio
 - **Stock and visibility of an existing product (#4710)**: a publish with `keepShopState` (automatic publishing of
   the main catalogue) sets both only on the product or variant it creates. An update keeps the product's status and
   sales channels and does not touch its inventory.
+- **Products already in the store (#4729)**: the adapter lists every variant with its SKU and barcode, so an operator
+  can link them to the catalogue. A product with only the default variant is listed under its product id, any other
+  variant under its variant id with the product as its parent, which are the ids a publish stores. Gift cards are left
+  out. A linked product whose options have other names than the catalogue's may refuse the next grouped update.
 - **Categories**: collections. The picker lists the manual collections (flat); provisioning makes one collection per
   category path, handle from the whole path, and adds the product to it.
 - **Parameters**: product metafields - linked to the store's metafield definition when the id is `namespace.key`,
