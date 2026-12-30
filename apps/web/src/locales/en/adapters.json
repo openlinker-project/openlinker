@@ -1,5 +1,6 @@
 {
   "adaptersCatalogPage": {
+    "also": "It can also do:",
     "capabilities": {
       "CategoryProvisioner": {
         "what": "Creates the categories a shop is missing.",
@@ -47,10 +48,7 @@
       }
     },
     "caption": "What each integration can do",
-    "columns": {
-      "adapter": "Integration"
-    },
-    "description": "What each integration can do. The question mark says what a capability does and what it works with.",
+    "description": "Click a name to see the details.",
     "empty": {
       "message": "This installation has no integrations.",
       "title": "No integrations available"
@@ -59,7 +57,6 @@
       "title": "Unable to load integrations"
     },
     "explain": "What this means: {capability}",
-    "extraCount": "Extra: {n}",
     "extras": {
       "CategoryBrowser": "Category tree",
       "CategoryPathReader": "Category path",
@@ -87,8 +84,6 @@
     },
     "groups": {
       "catalogue": "Catalog and stock",
-      "delivery": "Delivery",
-      "documents": "Documents",
       "orders": "Orders",
       "selling": "Selling"
     },
@@ -99,6 +94,7 @@
     "moreOf": "Extra capabilities: {name}",
     "no": "no",
     "title": "Available integrations",
+    "version": "version {version}",
     "yes": "yes"
   }
 }

@@ -50,7 +50,6 @@ import { reducedMotion, show } from '../../features/firms/components/bits';
 import { Faults } from '../../features/firms/components/faults';
 import { FirmBody, FirmSettings } from '../../features/firms/components/firm-body';
 import { FirmRow } from '../../features/firms/components/firm-row';
-import { PackingRow } from '../../features/firms/components/packing';
 import {
   FirmsPageContext,
   type FirmChange,
@@ -395,7 +394,6 @@ function Connections({ overview }: { overview: FirmsOverview }): ReactElement {
             </button>
           </p>
         )}
-        {!drafting && <PackingRow oms={overview.oms} />}
         {!drafting && <ConnectionLinks />}
       </PageLayout>
       {repair.panel}

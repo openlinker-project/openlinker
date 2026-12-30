@@ -227,21 +227,11 @@
     "worksForNobody": "It does not work for any account yet. Click an account on the left and choose it there."
   },
   "packing": {
-    "long": {
-      "off": "You pack your orders somewhere else, not in OpenLinker.",
-      "on": "You pack your orders in OpenLinker.",
-      "unknown": "Checking where you pack…",
-      "unreadable": "We could not check where you pack."
-    },
-    "settings": "Packing settings",
-    "short": {
-      "off": "somewhere else",
-      "on": "in OpenLinker",
-      "unknown": "checking…",
-      "unreadable": "could not check"
-    },
+    "off": "somewhere else",
+    "on": "in OpenLinker",
     "title": "Packing",
-    "turnOn": "Pack in OpenLinker"
+    "unknown": "checking…",
+    "unreadable": "could not check"
   },
   "page": {
     "addAnother": "Add another company",

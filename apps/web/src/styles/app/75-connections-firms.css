@@ -272,10 +272,6 @@
   .a-facts div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--space-3); }
   .a-facts dt { color: var(--text-secondary); }
   .a-facts dd { margin: 0; }
-  .p-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 72px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-1); }
-  .p-row > div { display: grid; flex: 1 1 14rem; gap: 2px; }
-  .p-row b { font-size: 1.0625rem; font-weight: 600; }
-  .p-row small { font-size: 0.875rem; color: var(--text-secondary); }
   .m-hub { display: grid; place-items: center; align-content: center; gap: 8px; width: 132px; height: 148px; border-radius: var(--radius-stage); background: var(--brand-bar); color: var(--brand-bar-accent); transition: scale var(--duration-normal) var(--ease-out); }
   .m-hub .c-logo { width: 52px; height: 58px; }
   .m-hub b { color: var(--brand-bar-text); font-size: 0.9375rem; font-weight: 600; }

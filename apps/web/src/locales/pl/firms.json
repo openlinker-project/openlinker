@@ -233,21 +233,11 @@
     "worksForNobody": "Nie pracuje jeszcze dla żadnego konta. Kliknij konto po lewej i wybierz je tam."
   },
   "packing": {
-    "long": {
-      "off": "Pakujesz zamówienia gdzie indziej, nie w OpenLinkerze.",
-      "on": "Pakujesz zamówienia w OpenLinkerze.",
-      "unknown": "Sprawdzamy, gdzie pakujesz…",
-      "unreadable": "Nie udało się sprawdzić, gdzie pakujesz."
-    },
-    "settings": "Ustawienia pakowania",
-    "short": {
-      "off": "gdzie indziej",
-      "on": "w OpenLinkerze",
-      "unknown": "sprawdzamy…",
-      "unreadable": "nie udało się sprawdzić"
-    },
+    "off": "gdzie indziej",
+    "on": "w OpenLinkerze",
     "title": "Pakowanie",
-    "turnOn": "Pakuj w OpenLinkerze"
+    "unknown": "sprawdzamy…",
+    "unreadable": "nie udało się sprawdzić"
   },
   "page": {
     "addAnother": "Dodaj kolejną firmę",

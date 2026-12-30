@@ -122,17 +122,16 @@ describe('ConnectionsPage', () => {
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ status: 'archived' }));
   });
 
-  it('should say where orders are packed, on the map and in a row with a button', async () => {
+  it('should say where orders are packed, on the map', async () => {
     open(smallShop(), { packing: 'assigned' });
     expect(await screen.findByText('in OpenLinker')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Packing settings' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Packing/ })).toHaveAttribute(
       'href',
       '/settings/packing'
     );
     cleanup();
     open(smallShop(), { packing: 'default' });
     expect(await screen.findByText('somewhere else')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pack in OpenLinker' })).toBeInTheDocument();
   });
 
   it('should unfold the colour and the name from the line of the open company', async () => {

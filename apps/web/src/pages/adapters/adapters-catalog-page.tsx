@@ -1,13 +1,14 @@
 /**
  * Adapters Catalog Page
  *
- * `/adapters`: what each integration can do. One row per adapter, one column per
- * capability with a "?" that says what it does and what it works with. The rows
- * come from the adapters' own manifests; a phone gets the same as cards.
+ * `/adapters`: what each integration can do. Who sells is compared in a table;
+ * what only a few do (shipping, documents, packing) is a sentence and their
+ * names. A name opens the rest it can do. Everything comes from the adapters'
+ * own manifests. A phone has no table: every capability is a sentence and names.
  *
  * @module pages/adapters
  */
-import { Fragment, useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useAdaptersQuery } from '../../features/adapters/hooks/use-adapters-query';
 import type { AdapterSummary } from '../../features/adapters/api/adapters.types';
 import {
@@ -15,9 +16,9 @@ import {
   CheckIcon,
   EmptyState,
   ErrorState,
-  IconWithOnHoverPopoverTooltip,
   LoadingState,
   PageLayout,
+  PopoverOnHover,
   useMediaQuery,
 } from '@openlinker/ui';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
@@ -28,27 +29,38 @@ import { usePlatforms } from '../../shared/plugins';
 
 type PageCopy = ResolvedCopy<Messages['adapters']>['adaptersCatalogPage'];
 
-/** The columns, by group. A capability that is not here is listed as an extra one. */
+/** Compared in a table: many integrations do them, in many mixes. */
 const GROUPS = [
   { id: 'catalogue', capabilities: ['ProductMaster', 'InventoryMaster'] },
   { id: 'selling', capabilities: ['OfferManager', 'ProductPublisher', 'CategoryProvisioner'] },
-  { id: 'orders', capabilities: ['OrderSource', 'OrderProcessorManager', 'FulfillmentExecutor'] },
-  { id: 'delivery', capabilities: ['ShippingProviderManager'] },
-  { id: 'documents', capabilities: ['Invoicing', 'Fiscalization'] },
+  { id: 'orders', capabilities: ['OrderSource', 'OrderProcessorManager'] },
+] as const;
+/** Few do them, so a sentence and a list of names say more than a column. */
+const SERVICES = [
+  'ShippingProviderManager',
+  'Invoicing',
+  'Fiscalization',
+  'FulfillmentExecutor',
 ] as const;
 type Column = (typeof GROUPS)[number]['capabilities'][number];
+type Capability = Column | (typeof SERVICES)[number];
 const COLUMNS: readonly Column[] = GROUPS.flatMap((group): readonly Column[] => group.capabilities);
+const KNOWN: readonly Capability[] = [...COLUMNS, ...SERVICES];
 
-const can = (adapter: AdapterSummary, column: string): boolean =>
-  adapter.supportedCapabilities.includes(column);
+const can = (adapter: AdapterSummary, capability: Capability): boolean =>
+  adapter.supportedCapabilities.includes(capability);
 const extrasOf = (adapter: AdapterSummary): string[] =>
-  adapter.supportedCapabilities.filter((c) => !(COLUMNS as readonly string[]).includes(c));
+  adapter.supportedCapabilities.filter((c) => !(KNOWN as readonly string[]).includes(c));
 
-/** Shops first, then who sells, delivers and issues documents: the order of the columns. */
+/** Shops first, then who can do more. */
 function byColumns(a: AdapterSummary, b: AdapterSummary): number {
-  const column = COLUMNS.find((c) => can(a, c) !== can(b, c));
+  const column = (['ProductPublisher', ...COLUMNS] as const).find((c) => can(a, c) !== can(b, c));
   return column ? Number(can(b, column)) - Number(can(a, column)) : 0;
 }
+
+/** The first column of a group carries the line between the groups. */
+const startOf = (column: Column): string | undefined =>
+  GROUPS.some((group) => group.capabilities[0] === column) ? 'ad-start' : undefined;
 
 export function AdaptersCatalogPage(): ReactElement {
   const query = useAdaptersQuery();
@@ -83,10 +95,15 @@ export function AdaptersCatalogPage(): ReactElement {
         ) : adapters.length === 0 ? (
           // No action: adapters are system-registered at build time; operators cannot add them from the UI.
           <EmptyState title={copy.empty.title} message={copy.empty.message} />
-        ) : phone ? (
-          <Cards adapters={adapters} copy={copy} />
         ) : (
-          <Matrix adapters={adapters} copy={copy} />
+          <>
+            {!phone && <Matrix adapters={adapters} copy={copy} />}
+            <div className="ad-services">
+              {(phone ? KNOWN : SERVICES).map((capability) => (
+                <WhoCan key={capability} capability={capability} adapters={adapters} copy={copy} />
+              ))}
+            </div>
+          </>
         )}
       </PageLayout>
     </div>
@@ -99,15 +116,17 @@ interface CatalogProps {
 }
 
 function Matrix({ adapters, copy }: CatalogProps): ReactElement {
+  // Whoever only serves stands below; an integration that does none of it is still named here.
+  const rows = adapters.filter(
+    (adapter) => COLUMNS.some((c) => can(adapter, c)) || !SERVICES.some((c) => can(adapter, c))
+  );
   return (
     <div className="ad-wrap" role="region" aria-label={copy.caption} tabIndex={0}>
       <table className="ad-table">
         <caption className="sr-only">{copy.caption}</caption>
         <thead>
-          <tr className="ad-groups">
-            <th scope="col" rowSpan={2} className="ad-name">
-              {copy.columns.adapter}
-            </th>
+          <tr>
+            <td rowSpan={2} className="ad-name" />
             {GROUPS.map((group) => (
               <th key={group.id} scope="colgroup" colSpan={group.capabilities.length}>
                 {copy.groups[group.id]}
@@ -116,27 +135,22 @@ function Matrix({ adapters, copy }: CatalogProps): ReactElement {
           </tr>
           <tr>
             {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="ad-cap">
+              <th key={column} scope="col" className={startOf(column)}>
                 <ColumnName column={column} copy={copy} />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {adapters.map((adapter) => (
+          {rows.map((adapter) => (
             <tr key={adapter.adapterKey}>
               <th scope="row" className="ad-name">
                 <AdapterName adapter={adapter} copy={copy} />
               </th>
               {COLUMNS.map((column) => (
-                <td key={column}>
-                  {can(adapter, column) ? (
-                    <span className="ad-yes" role="img" aria-label={copy.yes}>
-                      <CheckIcon />
-                    </span>
-                  ) : (
-                    <span className="ad-no" role="img" aria-label={copy.no} />
-                  )}
+                <td key={column} className={startOf(column)}>
+                  {can(adapter, column) && <CheckIcon />}
+                  <span className="sr-only">{can(adapter, column) ? copy.yes : copy.no}</span>
                 </td>
               ))}
             </tr>
@@ -147,104 +161,98 @@ function Matrix({ adapters, copy }: CatalogProps): ReactElement {
   );
 }
 
-function Cards({ adapters, copy }: CatalogProps): ReactElement {
+/** One capability in words, and everybody who has it. */
+function WhoCan({
+  capability,
+  adapters,
+  copy,
+}: CatalogProps & { capability: Capability }): ReactElement | null {
+  const label = useMessages('connections').capabilityLabel[capability];
+  const { what, worksWith } = copy.capabilities[capability];
+  const members = adapters.filter((adapter) => can(adapter, capability));
+  if (members.length === 0) return null;
   return (
-    <ul className="ad-cards">
-      {adapters.map((adapter) => (
-        <li key={adapter.adapterKey}>
-          <AdapterName adapter={adapter} copy={copy} />
-          <ul>
-            {COLUMNS.filter((column) => can(adapter, column)).map((column) => (
-              <li key={column}>
-                <ColumnName column={column} copy={copy} />
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
+    <section>
+      <h3>{label}</h3>
+      <p>
+        {what} {worksWith}
+      </p>
+      <ul>
+        {members.map((adapter) => (
+          <li key={adapter.adapterKey}>
+            <AdapterName adapter={adapter} copy={copy} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-interface AdapterProps {
-  adapter: AdapterSummary;
-  copy: PageCopy;
-}
-
-function AdapterName({ adapter, copy }: AdapterProps): ReactElement {
+/** The name opens what the page has no other place for: the rest it can do, its code and version. */
+function AdapterName({ adapter, copy }: { adapter: AdapterSummary; copy: PageCopy }): ReactElement {
   const platform = usePlatforms().find((p) => p.platformType === adapter.platformType);
+  const name =
+    platform?.setupCard?.title ??
+    platform?.displayName ??
+    adapter.displayName ??
+    adapter.adapterKey;
+  // A plugin may bring a capability this build has no words for; its own name is shown then.
+  const words: Record<string, string | undefined> = copy.extras;
+  const extras = extrasOf(adapter);
   return (
-    <span className="ad-who">
-      <PlatformMark platformType={adapter.platformType} />
-      <span>
-        <strong>
-          {platform?.setupCard?.title ??
-            platform?.displayName ??
-            adapter.displayName ??
-            adapter.adapterKey}
-        </strong>
-        <small className="mono-text">{adapter.adapterKey}</small>
-        <span className="ad-foot">
-          {adapter.version && <small className="mono-text">{adapter.version}</small>}
-          <Extras adapter={adapter} copy={copy} />
-        </span>
-      </span>
-    </span>
+    <PopoverOnHover
+      title={name}
+      ariaLabel={interpolate(copy.moreOf, { name })}
+      width={320}
+      align="start"
+      trigger={(props) => (
+        <button type="button" className="button--bare ad-who" {...props}>
+          <PlatformMark platformType={adapter.platformType} />
+          <span>{name}</span>
+        </button>
+      )}
+    >
+      <div className="ad-help">
+        {extras.length > 0 && (
+          <>
+            <p>{copy.also}</p>
+            <ul>
+              {extras.map((extra) => (
+                <li key={extra}>{words[extra] ?? extra}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="ad-code">
+          {adapter.adapterKey}
+          {adapter.version && `, ${interpolate(copy.version, { version: adapter.version })}`}
+        </p>
+      </div>
+    </PopoverOnHover>
   );
 }
 
-/** The capability in words, and a "?" that explains it. */
 function ColumnName({ column, copy }: { column: Column; copy: PageCopy }): ReactElement {
   const label = useMessages('connections').capabilityLabel[column];
   const { what, worksWith } = copy.capabilities[column];
   return (
-    <span className="ad-label">
-      <span>{label}</span>
-      <IconWithOnHoverPopoverTooltip
-        icon={
-          <span className="ad-q" aria-hidden="true">
-            ?
-          </span>
-        }
-        label={interpolate(copy.explain, { capability: label })}
-        title={label}
-        tone="info"
-        width={300}
-        align="center"
-      >
-        <div className="ad-help">
-          <p>{what}</p>
-          <p>{worksWith}</p>
-          <code className="mono-text">{column}</code>
-        </div>
-      </IconWithOnHoverPopoverTooltip>
-    </span>
-  );
-}
-
-function Extras({ adapter, copy }: AdapterProps): ReactElement | null {
-  const extras = extrasOf(adapter);
-  // A plugin may bring a capability this build has no words for; its own name is shown then.
-  const names: Record<string, string | undefined> = copy.extras;
-  if (extras.length === 0) return null;
-  const label = interpolate(copy.moreOf, { name: adapter.displayName ?? adapter.adapterKey });
-  return (
-    <IconWithOnHoverPopoverTooltip
-      className="ad-tip"
-      icon={<span className="ad-more">{interpolate(copy.extraCount, { n: extras.length })}</span>}
-      label={label}
+    <PopoverOnHover
       title={label}
-      width={320}
-      align="start"
+      ariaLabel={interpolate(copy.explain, { capability: label })}
+      width={300}
+      align="center"
+      trigger={(props) => (
+        <button type="button" className="button--bare ad-term" {...props}>
+          <span>{label}</span>
+          <i aria-hidden="true">?</i>
+        </button>
+      )}
     >
-      <dl className="ad-help ad-extras">
-        {extras.map((extra) => (
-          <Fragment key={extra}>
-            <dt>{names[extra] ?? extra}</dt>
-            {names[extra] && <dd className="mono-text">{extra}</dd>}
-          </Fragment>
-        ))}
-      </dl>
-    </IconWithOnHoverPopoverTooltip>
+      <div className="ad-help">
+        <p>{what}</p>
+        <p>{worksWith}</p>
+        <p className="ad-code">{column}</p>
+      </div>
+    </PopoverOnHover>
   );
 }

@@ -1,5 +1,6 @@
 {
   "adaptersCatalogPage": {
+    "also": "Umie też:",
     "capabilities": {
       "CategoryProvisioner": {
         "what": "Zakłada w sklepie brakujące kategorie.",
@@ -47,10 +48,7 @@
       }
     },
     "caption": "Co potrafi każda integracja",
-    "columns": {
-      "adapter": "Integracja"
-    },
-    "description": "Co potrafi każda integracja. Znak zapytania mówi, co dana możliwość robi i z czym współpracuje.",
+    "description": "Kliknij nazwę, żeby zobaczyć szczegóły.",
     "empty": {
       "message": "W tej instalacji nie ma żadnej integracji.",
       "title": "Brak dostępnych integracji"
@@ -59,7 +57,6 @@
       "title": "Nie udało się wczytać integracji"
     },
     "explain": "Co to znaczy: {capability}",
-    "extraCount": "Dodatkowe: {n}",
     "extras": {
       "CategoryBrowser": "Drzewo kategorii",
       "CategoryPathReader": "Ścieżka kategorii",
@@ -87,8 +84,6 @@
     },
     "groups": {
       "catalogue": "Katalog i stany",
-      "delivery": "Dostawa",
-      "documents": "Dokumenty",
       "orders": "Zamówienia",
       "selling": "Sprzedaż"
     },
@@ -99,6 +94,7 @@
     "moreOf": "Dodatkowe możliwości: {name}",
     "no": "nie",
     "title": "Dostępne integracje",
+    "version": "wersja {version}",
     "yes": "tak"
   }
 }

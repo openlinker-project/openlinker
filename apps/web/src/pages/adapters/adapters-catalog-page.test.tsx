@@ -54,14 +54,15 @@ describe('AdaptersCatalogPage', () => {
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
     const row = await screen.findByRole('row', { name: /PrestaShop/ });
-    expect(within(row).getAllByRole('img', { name: 'yes' })).toHaveLength(2);
-    expect(within(row).getAllByRole('img', { name: 'no' })).toHaveLength(9);
-    expect(within(row).getByText('1.0.0')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'What this means: Order source' }));
+    expect(within(row).getAllByText('yes')).toHaveLength(2);
+    expect(within(row).getAllByText('no')).toHaveLength(5);
+    await userEvent.click(within(row).getByRole('button', { name: 'PrestaShop' }));
+    expect(await screen.findByText('prestashop.webservice.v1, version 1.0.0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Order source/ }));
     expect(await screen.findByText('Fetches new and changed orders.')).toBeInTheDocument();
   });
 
-  it('puts shops first and names a capability it has no words for by its code', async () => {
+  it('keeps a carrier out of the table and names a capability it has no words for by its code', async () => {
     const carrier: AdapterSummary = {
       adapterKey: 'inpost.shipx.v1',
       platformType: 'inpost',
@@ -71,9 +72,9 @@ describe('AdaptersCatalogPage', () => {
       adapters: { list: vi.fn().mockResolvedValue([carrier, sampleAdapter]) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    const names = (await screen.findAllByRole('rowheader')).map((el) => el.textContent);
-    expect(names[0]).toContain('PrestaShop');
-    await userEvent.click(screen.getByRole('button', { name: /^Extra capabilities/ }));
+    expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Carrier' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'InPost' }));
     expect(await screen.findByText('Fetching returns')).toBeInTheDocument();
     expect(screen.getByText('BrandNewThing')).toBeInTheDocument();
   });
@@ -117,7 +118,6 @@ describe('AdaptersCatalogPage', () => {
       adapters: { list: vi.fn().mockResolvedValue([unknown]) },
     });
     renderWithProviders(<AdaptersCatalogPage />, { apiClient });
-    const matches = await screen.findAllByText('x.v1');
-    expect(matches.some((el) => el.tagName === 'STRONG')).toBe(true);
+    expect(await screen.findByRole('rowheader', { name: 'x.v1' })).toBeInTheDocument();
   });
 });
