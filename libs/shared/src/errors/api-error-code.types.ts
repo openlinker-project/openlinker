@@ -327,6 +327,8 @@ export const ApiErrorCodeValues = [
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */
   'BENCH_LABEL_UNAVAILABLE',
+  /** Generating the first label was refused. params: `reason` (a `BenchGenerateLabelRefusalReason`). */
+  'BENCH_LABEL_GENERATE_REFUSED',
   /** Replacing the label was refused. params: `reason` (a `BenchReplaceLabelRefusalReason`). */
   'BENCH_LABEL_REPLACE_REFUSED',
   /** A label replacement must send exactly one parcel shape (template, box, or weight). */
@@ -822,6 +824,22 @@ export const ApiErrorCodeValues = [
   'CONNECTION_DISABLED',
   /** Another connection still points at this one. params: `connectionId`, `reason`; `referrers` lists them. */
   'CONNECTION_IN_USE',
+  /** Two connections of different firms cannot be linked. params: `connectionName`, `otherConnectionName`. */
+  'CONNECTIONS_OF_DIFFERENT_FIRMS',
+  /** Only a carrier can be shared between firms. params: `connectionName`. */
+  'CONNECTION_NOT_SHAREABLE',
+  /** The connection serves the whole install and belongs to no firm. params: `connectionId`. */
+  'CONNECTION_INSTALL_WIDE',
+  /** No firm has this id. params: `firmId`. */
+  'FIRM_NOT_FOUND',
+  /** A firm name needs 1 to 120 characters. */
+  'FIRM_NAME_INVALID',
+  /** Another firm has this name. params: `firmName`. */
+  'FIRM_NAME_TAKEN',
+  /** The firm still owns or uses connections. params: `firmId`. */
+  'FIRM_IN_USE',
+  /** The setup plan has a field that cannot be stored. params: `field`. */
+  'FIRM_SETUP_PLAN_INVALID',
   /** The connection has no category tree to read. params: `connectionId`. */
   'TAXONOMY_SOURCE_UNAVAILABLE',
   /** Available stock could not be read, so nothing was published. params: `connectionId`, `internalVariantId`. */

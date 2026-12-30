@@ -35,6 +35,8 @@ describe('ConnectionRepository', () => {
     enabledCapabilities: ['ProductMaster'],
     createdAt: new Date('2025-01-01'),
     updatedAt: new Date('2025-01-01'),
+    firmId: null,
+    statusChangedAt: null,
   };
 
   const mockDomainEntity = new Connection(
@@ -47,7 +49,9 @@ describe('ConnectionRepository', () => {
     new Date('2025-01-01'),
     new Date('2025-01-01'),
     'prestashop.webservice.v1',
-    ['ProductMaster']
+    ['ProductMaster'],
+    null,
+    null
   );
 
   beforeEach(async () => {

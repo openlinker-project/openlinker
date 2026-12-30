@@ -274,9 +274,6 @@
     "resume": "Turn on"
   },
   "rail": {
-    "history": {
-      "tab": "History"
-    },
     "historyTab": "History",
     "order": {
       "change": "Change in the list",

@@ -9,6 +9,8 @@
  * render nothing - the badge never states a refund fact it cannot support.
  *
  * One renderer for the list row (compact), the mobile card and the detail header.
+ * The compact partial label has its own shorter copy, so the narrow Status column
+ * does not cut it; the title keeps the full wording.
  *
  * @module apps/web/src/features/orders/components
  */
@@ -48,7 +50,7 @@ export function OrderRefundStateBadge({
         withDot
         compact={compact}
       >
-        {label}
+        {compact && refundState.state === 'partial' ? copy.partialCompact : label}
       </StatusBadge>
     </span>
   );

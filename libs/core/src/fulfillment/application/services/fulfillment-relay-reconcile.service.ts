@@ -54,6 +54,7 @@ export class FulfillmentRelayReconcileService implements IFulfillmentRelayReconc
     const rows = await this.repository.listUnrelayedShippedDispatches({
       shippedBefore,
       limit: input.limit,
+      ...(input.excludeWorkIds === undefined ? {} : { excludeWorkIds: input.excludeWorkIds }),
     });
 
     const candidates: UnrelayedDispatchCandidate[] = rows.map((row) => ({

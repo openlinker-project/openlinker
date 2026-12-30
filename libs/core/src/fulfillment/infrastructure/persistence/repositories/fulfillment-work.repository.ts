@@ -788,7 +788,7 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
       // `getRawMany`, never `getMany`: the latter materialises entities and
       // silently DROPS a raw `addSelect`, which would leave `shippedAt` undefined
       // on every row (docs/lessons.md).
-      const rows = await this.works
+      const query = this.works
         .createQueryBuilder('work')
         .innerJoin(
           FulfillmentProgressClaimOrmEntity,
@@ -816,8 +816,13 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
         // `limit`, not `take`: `take` plus a join makes TypeORM resolve every
         // ORDER BY term back to column metadata through a distinct-id subquery
         // (docs/lessons.md), which is neither needed nor wanted for a raw read.
-        .limit(input.limit)
-        .getRawMany<{ workId: string; orderId: string; shippedAt: Date }>();
+        .limit(input.limit);
+      if (input.excludeWorkIds !== undefined && input.excludeWorkIds.length > 0) {
+        query.andWhere('work.id NOT IN (:...excludeWorkIds)', {
+          excludeWorkIds: [...input.excludeWorkIds],
+        });
+      }
+      const rows = await query.getRawMany<{ workId: string; orderId: string; shippedAt: Date }>();
 
       // Dedupe keeping the FIRST occurrence, which the ASC ordering makes the
       // oldest `shipped` claim — see the port for why the limit is applied to

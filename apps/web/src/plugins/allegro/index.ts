@@ -74,6 +74,24 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
       },
       to: '/connections/new/allegro',
       badge: 'OAuth 2.0',
+      tile: {
+        wizard: allegroSetupRoute,
+        code: 'AL',
+        place: 'sales',
+        counts: 'accounts',
+        order: 1,
+        jobs: {
+          get offers(): string {
+            return getAllegroMessages().plugin.tile.offers;
+          },
+          get orders(): string {
+            return getAllegroMessages().plugin.tile.orders;
+          },
+          get labels(): string {
+            return getAllegroMessages().plugin.tile.labels;
+          },
+        },
+      },
     },
     requiresExternalAuthRedirect: true,
     // One click from the connection page; the server reuses the stored app credentials (#4568, #4569).

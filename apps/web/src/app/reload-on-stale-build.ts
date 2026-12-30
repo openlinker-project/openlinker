@@ -59,18 +59,39 @@ export function reloadOnceForStaleBuild({ storage, now, reload }: StaleBuildRelo
   return true;
 }
 
+export interface StaleBuildNavigation {
+  /**
+   * Where the router is going, or `null` during the very first load. A data
+   * router commits the URL only after the page's chunk loads, so a plain reload
+   * would land the operator back on the page they were leaving.
+   */
+  readonly href: string | null;
+}
+
+export interface StaleBuildReloadOptions {
+  /** The navigation in progress, or `null` when the operator is working on a page. */
+  readonly navigation: () => StaleBuildNavigation | null;
+  /** A chunk imported by the page itself failed. */
+  readonly onInPageFailure: () => void;
+}
+
 /**
  * Installs the `vite:preloadError` listener once, at boot.
  *
- * `pendingHref` is where the router was GOING: a data router commits the URL
- * only after the page's chunk loads, so a plain reload would land the operator
- * back on the page they were leaving instead of the one they clicked.
+ * Only a failure during navigation reloads: the operator is leaving the page
+ * anyway. A chunk imported by the page in front of them never does - opening a
+ * label preview used to reload the pack bench and close the open parcel (#4466).
  */
 export function installStaleBuildReload(
-  pendingHref: () => string | null = () => null,
+  { navigation, onInPageFailure }: StaleBuildReloadOptions,
   target: Window = window,
 ): void {
   target.addEventListener('vite:preloadError', (event) => {
+    const pending = navigation();
+    if (!pending) {
+      onInPageFailure();
+      return;
+    }
     let storage: Storage | null = null;
     try {
       storage = target.sessionStorage;
@@ -81,8 +102,7 @@ export function installStaleBuildReload(
       storage,
       now: () => Date.now(),
       reload: () => {
-        const href = pendingHref();
-        if (href) target.location.assign(href);
+        if (pending.href) target.location.assign(pending.href);
         else target.location.reload();
       },
     });
