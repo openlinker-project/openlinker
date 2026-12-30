@@ -56,13 +56,19 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Shelf | Półka | where a packer takes an item from or puts it back |
 | Return | Zwrot | goods coming back |
 | Refund | Zwrot pieniędzy | money going back; never just "zwrot" |
+| Refunded / partially refunded | Zwrócono pieniądze / częściowo zwrócono pieniądze | the state of an order or its badge; never "zwrócone", which reads as goods sent back. "Zwrócono" alone only under a payment heading; "Zwrot części kwoty" for a partial refund in a tight badge |
+| Disposition (of returned units) | Rozdysponowanie | deciding what happens to received units; a finished return is "rozdysponowany", never "rozliczony", which reads as payment |
 | Restock | Przyjęcie na stan | |
 | Stock | Stan magazynowy | |
+| Unknown stock | Nieznany stan | we have no number; never "brak stanu", which reads as sold out |
 | Inventory | Stany magazynowe | the area / module |
 | Warehouse | Magazyn | a physical site, as in "Magazyn główny"; never the name of the module |
 | Warehouse location | Lokalizacja magazynowa | |
 | Reservation | Rezerwacja | |
 | Hold | Wstrzymanie | verb: wstrzymaj |
+| Blocklist (of buyers) | Czarna lista | the page is "Czarna lista kupujących"; one row is an "entry" / "wpis" |
+| Fraud review | Weryfikacja nadużyć | the hold a blocklisted buyer's order waits in. `automation.json`, `bench.json` and the hold hint in `orders.json` still say "Risk review" / "weryfikacja ryzyka" |
+| Ask to stop (cancel fulfilment work) | Przerwanie pracy | never "wstrzymanie", which is a hold |
 | Sales document | Dokument sprzedaży | invoice or receipt |
 | Invoice | Faktura | |
 | Correction invoice | Faktura korygująca | short form "korekta" in tight space |

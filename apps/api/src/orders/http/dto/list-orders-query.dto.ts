@@ -25,6 +25,8 @@ import {
   OrderSyncStatusFilterValues,
   OrderRecordStatusValues,
   OrderHealthValues,
+  DisplayStatusKindValues,
+  type DisplayStatusKind,
   OrderRecordSortValues,
   OrderRecordSortDirectionValues,
   SlaStateValues,
@@ -68,6 +70,11 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @IsOptional()
   @IsUUID()
   sourceConnectionId?: string;
+
+  @ApiPropertyOptional({ description: 'Orders of every account of this firm (UUID)' })
+  @IsOptional()
+  @IsUUID()
+  firmId?: string;
 
   @ApiPropertyOptional({
     enum: OrderSyncStatusFilterValues,
@@ -119,9 +126,18 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   health?: OrderHealth;
 
   @ApiPropertyOptional({
+    enum: DisplayStatusKindValues,
+    description:
+      'Filter by the status a row shows (`displayStatus.kind`, #4664). Every order has exactly one. Composes with every other filter; `phase`, `fulfillmentState` and `health` stay for older links.',
+  })
+  @IsOptional()
+  @IsEnum(DisplayStatusKindValues)
+  orderStatus?: DisplayStatusKind;
+
+  @ApiPropertyOptional({
     enum: OrderRecordSortValues,
     description:
-      'Result ordering (#927/#944). "dispatchBy" = ship-by deadline (triage default, NULLs last); "createdAt" = ingestion time; "customer"/"items"/"status"/"total" back the sortable table columns (derived from the order snapshot + health). Pair with `dir`.',
+      'Result ordering (#927/#944). "dispatchBy" = ship-by deadline (triage default, NULLs last); "createdAt" = ingestion time; "customer"/"items"/"status"/"total" back the sortable table columns (derived from the order snapshot + display status). Pair with `dir`.',
   })
   @IsOptional()
   @IsEnum(OrderRecordSortValues)

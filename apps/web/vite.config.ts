@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 
 import { createChangelogPlugin } from './src/build-time/changelog-plugin';
 import { createOgMetaPlugin } from './src/build-time/og-meta';
+import { createVersionPlugin, resolveBuildId } from './src/build-time/version-plugin';
 
 // Anchored on the config file itself, not `process.cwd()`: the build is
 // invoked both from the package dir (`pnpm --filter`) and from the repo root,
@@ -67,7 +68,7 @@ function unitTestWorkers(): number {
   return resolveUnitTestWorkers(WEB_CI_WORKERS);
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // #2174: every OG token is resolved HERE rather than through Vite's native
   // `%VITE_FOO%` HTML substitution, because that path needs the variable to
   // exist — and an unset one is only a WARNING, so the build stays green and
@@ -80,6 +81,8 @@ export default defineConfig(({ mode }) => {
   // `.env*` files, so a `--build-arg`-supplied value wins with no extra
   // precedence handling here.
   const env = loadEnv(mode, CONFIG_DIR, 'VITE_');
+  // Empty outside a real build: the dev server and tests publish no version.json (#4466).
+  const buildId = command === 'build' ? resolveBuildId(env.VITE_BUILD_ID) : '';
 
   return {
     // #2174: token resolution lives in `src/build-time/og-meta.ts` so it can be
@@ -89,9 +92,11 @@ export default defineConfig(({ mode }) => {
       react(),
       createOgMetaPlugin(env),
       createChangelogPlugin({ changelogPath: CHANGELOG_PATH, mode }),
+      createVersionPlugin({ buildId, version: APP_VERSION }),
     ],
     define: {
       __APP_VERSION__: JSON.stringify(APP_VERSION),
+      __BUILD_ID__: JSON.stringify(buildId),
     },
     server: {
       port: 4173,

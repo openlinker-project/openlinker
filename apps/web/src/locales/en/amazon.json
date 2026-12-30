@@ -108,7 +108,12 @@
   "plugin": {
     "setupCardBadge": "Marketplace",
     "setupCardDescription": "Sell on Amazon: import orders, link and publish listings, keep stock and prices in sync.",
-    "shippingNoticeEffect": "Shipment confirmation with the tracking number"
+    "shippingNoticeEffect": "Shipment confirmation with the tracking number",
+    "tile": {
+      "offers": "You list offers on Amazon and we keep their stock up to date.",
+      "orders": "We fetch orders once an administrator turns it on.",
+      "products": "We fetch products and stock if you keep them on Amazon."
+    }
   },
   "setup": {
     "accountNotice": {

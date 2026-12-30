@@ -350,7 +350,7 @@ export class FulfillmentOrderEditService implements IFulfillmentOrderEditService
 
       this.logger.log(`Closed parcel ${workId}: the lowered quantity left it full`);
       await this.recordShipped(workId, closed.connectionId, closed.closedAt);
-      return { workId, closedAt: closed.closedAt };
+      return { workId, closedAt: closed.closedAt, connectionId: closed.connectionId };
     } catch (error) {
       this.logger.warn(
         `Could not close parcel ${workId} after lowering its quantity: ${(error as Error).message}`

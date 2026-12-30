@@ -13,6 +13,7 @@ import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { usePlatform } from '../../shared/plugins';
 import { ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
+import { useSetupReturn } from '../../features/connections/hooks/use-setup-return';
 import {
   useOAuthReauthReturn,
   type OAuthCallbackResult,
@@ -51,8 +52,13 @@ export function ShopifyConnectCallbackPage(): ReactElement {
     reauthResult,
   );
 
+  const isSetup = useSetupReturn(
+    rawQuery === null ? null : new URLSearchParams(rawQuery).get('state'),
+    reauthResult
+  );
+
   function renderContent(): ReactElement {
-    if (isReauth) {
+    if (isReauth || isSetup) {
       return <LoadingState title={copy.loadingTitle} message={copy.loading} />;
     }
     const startOver = (

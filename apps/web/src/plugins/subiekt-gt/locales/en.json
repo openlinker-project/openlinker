@@ -5,7 +5,12 @@
       "badge": "Sfera GT bridge",
       "description": "Connect Subiekt GT through the OpenLinker bridge on your Windows machine: read the product catalogue and stock levels, receive orders, and issue invoices and receipts with their warehouse release."
     },
-    "shippingNoticeEffect": "Status \"Wysłane\" with the tracking number"
+    "shippingNoticeEffect": "Status \"Wysłane\" with the tracking number",
+    "tile": {
+      "docs": "Invoices and receipts are made in Subiekt GT. You cannot print receipts on a fiscal printer from here.",
+      "orders": "We fetch orders saved in Subiekt.",
+      "products": "We fetch products and stock from Subiekt and enter orders in it."
+    }
   },
   "subiektCapabilityDescriptors": {
     "regulatoryTransmissionTracking": {

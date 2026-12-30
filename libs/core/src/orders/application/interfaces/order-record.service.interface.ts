@@ -7,6 +7,8 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
+import type { DisplayStatusKind } from '../../domain/types/display-status.types';
+import type { OrderActivity } from '../../domain/types/order-activity.types';
 import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -162,6 +164,9 @@ export interface IOrderRecordService {
    */
   findByIds(internalOrderIds: string[]): Promise<OrderRecord[]>;
 
+  /** The status each order's badge shows (#4666), by order id. Unknown ids are left out. */
+  getDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>>;
+
   /**
    * Internal ids of the orders whose source order number is exactly
    * `orderNumber` (#4416) - the automation run log's exact-number search.
@@ -183,6 +188,12 @@ export interface IOrderRecordService {
    * figure, so no administrative-bucket exclusion applies.
    */
   getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
+
+  /** Orders placed today and the time of the last one, per account. One read for all of them. */
+  getActivityByConnection(
+    connectionIds: readonly string[],
+    timeZone: string
+  ): Promise<Map<string, OrderActivity>>;
 
   /**
    * Native payment identifiers a connection's orders carried since `since`
@@ -263,9 +274,9 @@ export interface IOrderRecordService {
    * Best-effort/idempotent; a missing order row is a no-op.
    *
    * A shipped state fires `order.shipped` (#3554), once per order, claimed on
-   * `shippedNotifiedAt`. The announcement WAITS for the carrier's tracking
-   * number: pass `trackingKnown: false` while no live outbound shipment has one
-   * yet (a carrier such as InPost mints it minutes after dispatch), and the
+   * `shippedNotifiedAt`. The announcement WAITS for a parcel that has left with a
+   * tracking number: pass `readyToAnnounce: false` while there is none (a label is
+   * only printed, or a carrier such as InPost has yet to mint the number), and the
    * trigger is left for {@link notifyShippedIfPending}. `delivered` announces
    * regardless, since the parcel has arrived. Omitting `options` announces
    * immediately, which is the pre-wait behaviour.
@@ -273,7 +284,7 @@ export interface IOrderRecordService {
   updateFulfillmentState(
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState,
-    options?: { trackingKnown?: boolean }
+    options?: { readyToAnnounce?: boolean }
   ): Promise<void>;
 
   /**
@@ -425,6 +436,16 @@ export interface IOrderRecordService {
     internalOrderId: string,
     block: DestinationRoutingBlock | null
   ): Promise<void>;
+
+  /**
+   * Record that the account's own choice of shop decided where this order goes
+   * (ADR-093), and drop the entries of other shops that never got it. An entry
+   * of a shop that has the order stays.
+   */
+  markSentToChosenShop(internalOrderId: string, shopIds: readonly string[]): Promise<void>;
+
+  /** Whether {@link markSentToChosenShop} ever ran for the order. */
+  wasSentToChosenShop(internalOrderId: string): Promise<boolean>;
 
   /**
    * #3485 — one keyset page of order ids held with one of `reasons`, for

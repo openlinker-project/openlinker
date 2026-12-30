@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/orders/application/services/__tests__
  */
+import type { IOrderSyncService } from '../../interfaces/order-sync.service.interface';
 import { OrderProvisioningResumeService } from '../order-provisioning-resume.service';
 import type { OrderRecordRepositoryPort } from '../../../domain/ports/order-record-repository.port';
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
@@ -41,6 +42,8 @@ describe('OrderProvisioningResumeService (#2341)', () => {
     ],
   } as unknown as OrderRecord;
 
+  let orderSync: jest.Mocked<IOrderSyncService>;
+
   beforeEach(() => {
     orderRecordRepository = {
       findById: jest.fn().mockResolvedValue(orderRecord),
@@ -62,12 +65,34 @@ describe('OrderProvisioningResumeService (#2341)', () => {
       updateSyncStatus: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
+    orderSync = { syncOrder: jest.fn(), wouldOrdersWait: jest.fn().mockResolvedValue(false) };
+
     service = new OrderProvisioningResumeService(
       orderRecordRepository,
       identifierMapping,
       jobEnqueue,
-      orderRecordService
+      orderRecordService,
+      orderSync
     );
+  });
+
+  it('should drive waiting orders only of accounts that no longer wait, and not on every tick', async () => {
+    Object.assign(orderRecordRepository, {
+      listConnectionsAwaitingShop: jest.fn().mockResolvedValue(['off', 'ready']),
+      findAwaitingShop: jest
+        .fn()
+        .mockResolvedValue([{ internalOrderId: ORDER_ID, createdAt: new Date() }]),
+    });
+    orderSync.wouldOrdersWait.mockImplementation((id) => Promise.resolve(id === 'off'));
+
+    await service.resumeOrdersAwaitingShop();
+    await service.resumeOrdersAwaitingShop();
+
+    expect(orderRecordRepository.findAwaitingShop).toHaveBeenCalledTimes(2);
+    expect(orderRecordRepository.findAwaitingShop).toHaveBeenCalledWith('ready', expect.anything());
+    const keys = jobEnqueue.enqueueJob.mock.calls.map(([request]) => request.idempotencyKey);
+    expect(keys[0]).toContain(`awaiting-shop:${new Date().toISOString().slice(0, 10)}`);
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it('should enqueue the source-side sync when the order resolves to a source mapping', async () => {

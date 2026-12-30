@@ -13,6 +13,7 @@ import type { InvoiceRecord } from '@openlinker/core/invoicing';
 import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
 import { FiscalRegistrationRecordNotFoundException } from '@openlinker/core/fiscalization';
 import { MAILER_TOKEN } from '@openlinker/core/users';
+import { Logger } from '@openlinker/shared/logging';
 import { OrderDocumentEmailService } from './order-document-email.service';
 
 const ORDER_ID = 'ol_order_1';
@@ -205,7 +206,6 @@ describe('OrderDocumentEmailService', () => {
     });
 
     it('should not write a buyer address from a provider error into the log', async () => {
-      const { Logger } = await import('@openlinker/shared/logging');
       const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       const sendByEmail = jest.fn().mockRejectedValue(new Error('inFakt 500: buyer bob@secret.pl'));
       integrations.getCapabilityAdapter.mockResolvedValue({ sendByEmail });

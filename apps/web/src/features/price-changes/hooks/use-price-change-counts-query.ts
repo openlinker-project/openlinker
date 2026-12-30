@@ -16,11 +16,14 @@ import type { PriceChangeCountsResponse } from '../api/price-changes.types';
  * matches this query's key), so a count cannot go stale behind an action
  * taken here.
  */
-export function usePriceChangeCountsQuery(): UseQueryResult<PriceChangeCountsResponse> {
+export function usePriceChangeCountsQuery(options?: {
+  enabled?: boolean;
+}): UseQueryResult<PriceChangeCountsResponse> {
   const apiClient = useApiClient();
 
   return useQuery({
     queryKey: priceChangesQueryKeys.counts(),
     queryFn: () => apiClient.priceChanges.counts(),
+    enabled: options?.enabled,
   });
 }

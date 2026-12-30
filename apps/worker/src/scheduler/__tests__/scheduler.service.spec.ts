@@ -367,6 +367,7 @@ describe('SchedulerService', () => {
         'offline-resubmit',
         'order-fx-stamp-sweep',
         'order-hold-reconcile',
+        'orders-awaiting-shop-resume',
         'orders-tax-rate-backfill',
         'pending-recovery',
         'pickup-point-refresh',

@@ -18,6 +18,8 @@
  * Status is not the handed-over flag: a parcel whose channels were all told at
  * label time is `dispatched` seconds after the label, yet still on the desk.
  * Eligible = outbound, has a waybill, `generated` or `dispatched`, not replaced.
+ * A label that has not left and whose order is cancelled, refunded, held or not
+ * paid is refused on its own (`do-not-send`, #4664); the rest still go.
  *
  * @module libs/core/src/shipping/application/services
  * @implements {ICourierHandoverService}
@@ -26,6 +28,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
+import {
+  IOrderParcelContextService,
+  ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
+  resolveDoNotSend,
+} from '@openlinker/core/orders';
 import { SYNC_JOB_QUEUE_TOKEN, type SyncJobQueuePort } from '@openlinker/core/sync';
 
 import type {
@@ -50,6 +57,7 @@ import { CourierPickupRepositoryPort } from '../../domain/ports/courier-pickup-r
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { HandoverShipmentResult } from '../../domain/types/courier-handover.types';
+import { toParcelFacts } from '../../domain/parcel-facts';
 import type { ProtocolDocument } from '../../domain/types/label-document.types';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import {
@@ -79,6 +87,8 @@ export class CourierHandoverService implements ICourierHandoverService {
     private readonly jobQueue: SyncJobQueuePort,
     @Inject(COURIER_PICKUP_REPOSITORY_TOKEN)
     private readonly pickups: CourierPickupRepositoryPort,
+    @Inject(ORDER_PARCEL_CONTEXT_SERVICE_TOKEN)
+    private readonly parcelContext: IOrderParcelContextService,
   ) {}
 
   async handOver(input: CourierHandoverInput): Promise<CourierHandoverResult> {
@@ -89,12 +99,19 @@ export class CourierHandoverService implements ICourierHandoverService {
 
     const results = new Map<string, HandoverShipmentResult>();
     const eligible: Shipment[] = [];
+    const asked = new Map((await this.shipments.findByIds(ids)).map((s) => [s.id, s]));
+    const contexts = await this.parcelContext.getForOrders([...asked.values()].map((s) => s.orderId));
     for (const id of ids) {
-      const shipment = await this.shipments.findById(id);
+      const shipment = asked.get(id);
+      const doNotSend =
+        shipment &&
+        resolveDoNotSend(toParcelFacts(shipment), contexts.get(shipment.orderId)?.stop ?? null);
       if (!shipment) {
         results.set(id, { shipmentId: id, outcome: 'not-found', relayQueued: false });
       } else if (shipment.connectionId !== input.connectionId) {
         results.set(id, { shipmentId: id, outcome: 'other-connection', relayQueued: false });
+      } else if (doNotSend) {
+        results.set(id, { shipmentId: id, outcome: 'do-not-send', doNotSend, relayQueued: false });
       } else if (
         shipment.direction !== 'outbound' ||
         shipment.providerShipmentId === null ||

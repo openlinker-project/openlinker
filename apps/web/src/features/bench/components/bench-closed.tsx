@@ -566,7 +566,11 @@ export function BenchClosed({
         {/* Office information: a packer cannot act on a channel that refused the notice. */}
         {noticeRows.length === 0 || !office ? null : (
           <div className="bench-conns" data-testid="bench-shipping-notice">
-            <ShippingNoticeList entries={noticeRows} showErrorDetail={isAdmin} />
+            <ShippingNoticeList
+              entries={noticeRows}
+              showErrorDetail={isAdmin}
+              awaitingLabel={label !== undefined && !labelLive && !shopLabel}
+            />
           </div>
         )}
       </div>

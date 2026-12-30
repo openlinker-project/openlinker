@@ -162,7 +162,7 @@ export interface AllegroCheckoutForm {
      * #927 — delivery/dispatch time windows. `dispatch.{from,to}` (the
      * shipment window, populated for all delivery methods) is the ship-by SLA
      * source; `dispatch.to` is the deadline. `time.{from,to}` is the delivery
-     * window and `time.guaranteed` (deprecated, Kurier-X-press-only) is NOT
+     * window promised to the buyer (#4663) and `time.guaranteed` (deprecated, Kurier-X-press-only) is NOT
      * consumed. All bounds are ISO 8601 timestamps.
      */
     time?: {

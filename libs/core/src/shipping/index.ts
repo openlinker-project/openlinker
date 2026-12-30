@@ -128,8 +128,21 @@ export {
   resolveOrderDispatchTarget,
   mergeAutoDispatchParcelOptions,
   findMissingParcelRequirement,
+  planAutoDispatch,
+  planAutoDispatchParcel,
+  planAutoDispatchTarget,
+  checkAutoDispatchParcelRequirements,
+  classifyAutoDispatchJob,
+  AutoDispatchRefusalBucketValues,
+  AUTO_DISPATCH_OUTCOME_REASONS,
 } from './domain/auto-dispatch';
 export type {
+  AutoDispatchPlan,
+  AutoDispatchPlanConfig,
+  AutoDispatchTargetPlan,
+  AutoDispatchRefusalBucket,
+  AutoDispatchRefusalCode,
+  AutoDispatchOutcomeReason,
   AutoDispatchRefusalReason,
   AutoDispatchWorkLine,
   OrderDispatchTarget,
@@ -149,6 +162,7 @@ export type { KnownProviderRejectionCode } from './domain/types/shipping-provide
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';
 export { RETRYABILITY_CLASS_VALUES } from './domain/types/shipping-provider-rejection.types';
+export { carrierRefusalText, toParcelFacts } from './domain/parcel-facts';
 export { deriveRetryabilityClass } from './domain/provider-code-retryability';
 
 export type {
@@ -156,7 +170,9 @@ export type {
   UpdateShipmentInput,
 } from './domain/types/shipment.types';
 
+export { ShipmentViewValues } from './domain/types/shipment-query.types';
 export type {
+  ShipmentView,
   ShipmentFilters,
   ShipmentPagination,
   PaginatedShipments,
@@ -186,6 +202,11 @@ export type {
   ParcelRequirements,
   ParcelRequirementsReader,
 } from './domain/ports/capabilities/parcel-requirements-reader.capability';
+export type { WriteOutcomeUnknown } from './domain/types/write-outcome-unknown.types';
+export {
+  WRITE_OUTCOME_UNKNOWN_PROVIDER_CODE,
+  isWriteOutcomeUnknown,
+} from './domain/types/write-outcome-unknown.types';
 export { isParcelRequirementsReader } from './domain/ports/capabilities/parcel-requirements-reader.capability';
 export type { PickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';
 export { isPickupPointFinder } from './domain/ports/capabilities/pickup-point-finder.capability';
@@ -217,6 +238,7 @@ export { UndispatchableResolutionException } from './domain/exceptions/undispatc
 export { OrderNotDispatchablePaymentStatusException } from './domain/exceptions/order-not-dispatchable-payment-status.exception';
 export { OrderNotDispatchableHeldException } from './domain/exceptions/order-not-dispatchable-held.exception';
 export { FulfillmentWorkDispatchConflictException } from './domain/exceptions/fulfillment-work-dispatch-conflict.exception';
+export { LabelPurchaseUnsettledException } from './domain/exceptions/label-purchase-unsettled.exception';
 export { ShipmentNotCancellableException } from './domain/exceptions/shipment-not-cancellable.exception';
 export { ShipmentCancellationNotSupportedException } from './domain/exceptions/shipment-cancellation-not-supported.exception';
 export { ReturnLabelUnsupportedException } from './domain/exceptions/return-label-unsupported.exception';

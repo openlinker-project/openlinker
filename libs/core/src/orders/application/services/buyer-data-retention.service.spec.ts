@@ -11,6 +11,7 @@ describe('BuyerDataRetentionService', () => {
   let customers: jest.Mocked<ICustomerProjectionService>;
   let integrations: jest.Mocked<IIntegrationsService>;
   let settings: jest.Mocked<IOperationalSettingsService>;
+  let blocklist: { clearReadableBefore: jest.Mock };
   let service: BuyerDataRetentionService;
 
   const connection = (id: string, config: Record<string, unknown> = {}) => ({
@@ -55,7 +56,14 @@ describe('BuyerDataRetentionService', () => {
       }),
       updateSettings: jest.fn(),
     } as unknown as jest.Mocked<IOperationalSettingsService>;
-    service = new BuyerDataRetentionService(orders, settings, integrations, customers);
+    blocklist = { clearReadableBefore: jest.fn().mockResolvedValue(0) };
+    service = new BuyerDataRetentionService(
+      orders,
+      settings,
+      integrations,
+      customers,
+      blocklist as never
+    );
   });
 
   it('should preview without writing anything', async () => {
@@ -178,5 +186,28 @@ describe('BuyerDataRetentionService', () => {
       .mockResolvedValue(0);
     await expect(service.runOnce(new Date())).resolves.toBeDefined();
     expect(orders.hideOrdersForBuyerDataRetention).toHaveBeenCalledTimes(2);
+  });
+
+  it('should clear blocklist text after the shortest active erase period (#3597)', async () => {
+    integrations.listCapabilityAdapters.mockResolvedValue([
+      connection('c1'),
+      connection('c2', { buyerDataRetention: { eraseAfterDays: 90, hideAfterDays: 0 } }),
+      connection('c3', { buyerDataRetention: { enabled: false, eraseAfterDays: 30 } }),
+      connection('c4', { buyerDataRetention: { eraseAfterDays: 0 } }),
+    ] as never);
+    const now = new Date('2026-11-24T00:00:00Z');
+    await service.runOnce(now);
+    expect(blocklist.clearReadableBefore.mock.calls).toEqual([
+      [new Date(now.getTime() - 90 * 86_400_000)],
+    ]);
+  });
+
+  it('should leave the blocklist alone when no erase period is active', async () => {
+    integrations.listCapabilityAdapters.mockResolvedValue([
+      connection('c1', { buyerDataRetention: { enabled: false } }),
+      connection('c2', { buyerDataRetention: { eraseAfterDays: 0 } }),
+    ] as never);
+    await service.runOnce(new Date());
+    expect(blocklist.clearReadableBefore).not.toHaveBeenCalled();
   });
 });

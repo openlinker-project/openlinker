@@ -55,6 +55,8 @@ export interface ConnectionPricingSyncSourceEntry {
 }
 
 export interface ConnectionPricingSyncView {
+  /** The channel's currency: the operator's setting, else what its adapter declares; `null` when unknown. */
+  currency: string | null;
   default: ConnectionPricingSyncSetting;
   sources: ConnectionPricingSyncSourceEntry[];
 }

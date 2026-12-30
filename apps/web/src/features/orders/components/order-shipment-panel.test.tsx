@@ -14,6 +14,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../../test/test-utils';
 import type { SessionUser } from '../../../shared/auth/session.types';
+import { ApiError } from '../../../shared/api/api-error';
 import { OrderShipmentPanel } from './order-shipment-panel';
 import type { Connection } from '../../connections';
 import type { Shipment } from '../../shipments';
@@ -78,6 +79,7 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     connectionId: 'conn-shipping',
     shippingMethod: 'paczkomat',
     status: 'dispatched',
+    displayStatus: { kind: 'sent', reason: 'handed-over' },
     providerShipmentId: 'prov-1',
     paczkomatId: 'POZ08A',
     sourceDeliveryMethodId: null,
@@ -175,7 +177,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
-    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('To send')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Generate a label/i })).toBeInTheDocument();
   });
 
@@ -200,7 +202,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
-    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('To send')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -384,10 +386,8 @@ describe('OrderShipmentPanel — populated state', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // Status badge — pulsing for dispatched (assert via class — the badge
-    // word `dispatched` collides case-insensitively with the "Dispatched at"
-    // KeyValueList label).
-    expect(container.querySelector('.status-card__badge.is-pulse')).not.toBeNull();
+    // The parcel's own status word (#4665).
+    expect(container.querySelector('.word-badge--sent')).not.toBeNull();
 
     // Carrier display name (canonical)
     expect(screen.getAllByText('InPost').length).toBeGreaterThan(0);
@@ -482,7 +482,7 @@ describe('OrderShipmentPanel — populated state', () => {
 describe('OrderShipmentPanel — label card actions (#4325)', () => {
   function mountWith(
     shipment: Partial<Shipment>,
-    opts: { session?: SessionUser; downloadLabel?: ReturnType<typeof vi.fn> } = {},
+    opts: { session?: SessionUser; downloadLabel?: ReturnType<typeof vi.fn>; notifyDispatched?: ReturnType<typeof vi.fn>; order?: Partial<OrderRecord> } = {},
   ): ReturnType<typeof createMockApiClient> {
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
@@ -496,9 +496,12 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
         ...(opts.downloadLabel === undefined
           ? {}
           : { downloadLabel: opts.downloadLabel as unknown as never }),
+        ...(opts.notifyDispatched === undefined
+          ? {}
+          : { notifyDispatched: opts.notifyDispatched as unknown as never }),
       },
     });
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+    renderWithProviders(<OrderShipmentPanel order={makeOrder(opts.order)} />, {
       apiClient,
       sessionAdapter: createAuthenticatedSessionAdapter(opts.session),
     });
@@ -558,6 +561,47 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Mark the parcel as handed over?');
     expect(dialog).toHaveTextContent(/with number 6800000001/);
+  });
+
+  it('should promise the number later when the carrier has not given one (#4661)', async () => {
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1', trackingNumber: null });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/The number follows once the carrier gives it/);
+    expect(dialog).not.toHaveTextContent(/with number/);
+  });
+
+  it('should not promise a notice to a channel that already answered it takes none (#4661)', async () => {
+    const connectionId = makeOrder().sourceConnectionId;
+    mountWith(
+      { status: 'generated', providerShipmentId: 'prov-1' },
+      { order: { shippingNotice: [{ connectionId, role: 'source', state: 'unsupported', at: '2026-12-28T10:00:00.000Z' }] } },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/does not accept shipping notices/);
+    expect(dialog).not.toHaveTextContent(/gets a shipping notice/);
+  });
+
+  it('should say when the parcel is marked but its channel is still to be told (#4661)', async () => {
+    const owed = { shipmentId: 'ol_shipment_1', outcome: 'notified', source: 'failed', noticeOwed: true, destinations: [] };
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' }, { notifyDispatched: vi.fn().mockResolvedValue(owed) });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mark as handed over' }));
+    expect(await screen.findByText(/has not accepted the shipping notice yet/)).toBeInTheDocument();
+  });
+
+  it('should say why a stopped parcel was not marked as handed over', async () => {
+    const refusal = new ApiError('held', 409, { statusCode: 409, code: 'SHIPMENT_DO_NOT_SEND', message: 'held' });
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' }, { notifyDispatched: vi.fn().mockRejectedValue(refusal) });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as handed over' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Do not send this parcel.');
   });
 
   it('should ask first before voiding, and say the channel keeps what it was told after dispatch', async () => {

@@ -7,6 +7,8 @@
  * @module apps/api/src/bench/application/interfaces
  */
 import type {
+  BenchGenerateLabelInput,
+  BenchGenerateLabelResult,
   BenchReplaceLabelInput,
   BenchReplaceLabelParcel,
   BenchReplaceLabelResult,
@@ -36,4 +38,16 @@ export interface IBenchLabelService {
     readonly parcel: BenchReplaceLabelParcel;
     readonly actorUserId: string;
   }): Promise<BenchReplaceLabelResult>;
+
+  /**
+   * Buy the label for a parcel that has none, when the holder's auto-dispatch
+   * is off (#2729, D46). The parcel comes from the connection's configured
+   * defaults and the recipient from the order, through the SAME decision the
+   * automatic path makes (`planAutoDispatch`), so the packer types nothing.
+   *
+   * Raises `FulfillmentWorkNotFoundError` / `BenchParcelNotAtThisBenchError`
+   * (controller answers 404) when the work is not a parcel of this bench. Every
+   * other refusal is a returned `refused` result.
+   */
+  generateLabel(input: BenchGenerateLabelInput): Promise<BenchGenerateLabelResult>;
 }

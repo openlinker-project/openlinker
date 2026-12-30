@@ -84,6 +84,7 @@ const TABLES = [
   'return_lines',
   'return_line_events',
   'order_holds',
+  'buyer_blocklist_entries',
   'order_changes',
   'reservations',
   'reservation_shortfall_episodes',
@@ -109,6 +110,10 @@ const TABLES = [
   // three migration-only FKs (CASCADE and SET NULL) that `synchronize` never builds.
   'user_release_state',
   'release_item_states',
+  // #4670: firms. A PARTIAL unique index (one default firm) and three
+  // migration-only FKs.
+  'firms',
+  'connection_firm_shares',
 ] as const;
 
 const COLUMNS_SQL = `
@@ -298,6 +303,19 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
     // Nullable `text` with no backfill: an order ingested before the column
     // existed has no recorded answer until its next ingestion re-decides it.
     expect(fromMigration[0]).toMatchObject({ is_nullable: 'YES', data_type: 'text' });
+  });
+
+  it('should build the two order activity indexes identically from the migration (#4667)', async () => {
+    const sql = `
+      SELECT indexname, indexdef FROM pg_indexes
+      WHERE indexname IN (
+        'IDX_order_records_connection_placedAt',
+        'IDX_order_records_connection_createdAt_unplaced'
+      )
+      ORDER BY indexname`;
+    const fromMigration = (await migrated.query(sql)) as unknown[];
+    expect(fromMigration).toHaveLength(2);
+    expect(fromMigration).toEqual(await harness.getDataSource().query(sql));
   });
 
   it('should agree on every column, type, nullability and default', async () => {
@@ -599,6 +617,9 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       FK_release_item_states_user: 'ON DELETE CASCADE',
       FK_release_item_states_acted_by: 'ON DELETE SET NULL',
       FK_inventory_locations_owner_connection: 'ON DELETE SET NULL',
+      // #4670: a firm that still uses a shared carrier must not vanish.
+      FK_connection_firm_shares_connection: 'ON DELETE CASCADE',
+      FK_connection_firm_shares_firm: 'ON DELETE RESTRICT',
       FK_reservations_inventory_item: 'ON DELETE RESTRICT',
     };
     for (const fk of foreignKeys) {

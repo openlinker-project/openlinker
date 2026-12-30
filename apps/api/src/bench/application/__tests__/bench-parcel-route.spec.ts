@@ -136,11 +136,13 @@ describe('BenchRouteResolver', () => {
       sourceConnectionId: SOURCE_ID,
       sourceDeliveryMethodId: 'ip-locker',
       methodLabel: 'InPost Paczkomat',
+      deliveryKind: null,
     });
 
     expect(routing.resolve).toHaveBeenCalledWith({
       sourceConnectionId: SOURCE_ID,
       sourceDeliveryMethodId: 'ip-locker',
+      deliveryKind: null,
     });
   });
 
@@ -151,6 +153,7 @@ describe('BenchRouteResolver', () => {
       sourceConnectionId: SOURCE_ID,
       sourceDeliveryMethodId: 'ip-locker',
       methodLabel: 'InPost Paczkomat',
+      deliveryKind: null,
     });
 
     expect(connections.get).toHaveBeenCalledWith(CARRIER_ID);
@@ -166,6 +169,7 @@ describe('BenchRouteResolver', () => {
       sourceConnectionId: SOURCE_ID,
       sourceDeliveryMethodId: 'pickup',
       methodLabel: 'Pickup',
+      deliveryKind: null,
     });
 
     expect(connections.get).not.toHaveBeenCalled();
@@ -179,6 +183,7 @@ describe('BenchRouteResolver', () => {
       sourceConnectionId: SOURCE_ID,
       sourceDeliveryMethodId: 'ip-locker',
       methodLabel: 'InPost Paczkomat',
+      deliveryKind: null,
     });
 
     expect(route?.processorKind).toBe('ol_managed_carrier');
@@ -193,6 +198,7 @@ describe('BenchRouteResolver', () => {
         sourceConnectionId: SOURCE_ID,
         sourceDeliveryMethodId: 'ip-locker',
         methodLabel: null,
+        deliveryKind: null,
       })
     ).resolves.toBeNull();
   });

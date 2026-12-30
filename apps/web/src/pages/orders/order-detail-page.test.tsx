@@ -597,6 +597,88 @@ describe('OrderDetailPage', () => {
       expect(await screen.findByRole('dialog', { name: 'Generate label' })).toBeInTheDocument();
     });
 
+    it('should not offer the header Generate label button to a read-only session (#4286)', async () => {
+      const api = createMockApiClient({
+        orders: { getById: vi.fn().mockResolvedValue(orderWithPaczkomatRoute) },
+        connections: { list: vi.fn().mockResolvedValue([shippingConnection]) },
+        shipments: {
+          list: vi.fn().mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 }),
+        },
+      });
+
+      renderWithProviders(
+        <Routes>
+          <Route path="/orders/:internalOrderId" element={<OrderDetailPage />} />
+        </Routes>,
+        {
+          apiClient: api,
+          route: '/orders/ol_order_abc123',
+          sessionAdapter: createAuthenticatedSessionAdapter({
+            id: 'user_2',
+            username: 'viewer',
+            email: 'viewer@example.com',
+            role: 'viewer',
+            permissions: ['orders:read'],
+            analyticsConsent: true,
+          }),
+        },
+      );
+
+      await screen.findByTestId('label-card-panel');
+      await screen.findByText('Ready to ship');
+      expect(screen.queryByRole('button', { name: 'Generate label' })).toBeNull();
+    });
+
+    it.each([
+      { name: 'an order that is only ready to ship', overrides: {}, problems: 0 },
+      {
+        name: 'a held order',
+        overrides: {
+          activeHold: {
+            id: 'hold-1',
+            internalOrderId: 'ol_order_abc123',
+            reason: 'operator',
+            note: null,
+            placedByUserId: 'user_1',
+            placedByService: null,
+            placedAt: '2026-04-20T10:00:00.000Z',
+            releasedAt: null,
+            releasedByUserId: null,
+            releaseNote: null,
+          },
+        },
+        problems: 1,
+      },
+      {
+        name: 'an order with a failed shop copy that is also ready to ship',
+        overrides: { syncStatus: [{ ...sampleOrder.syncStatus[0], status: 'failed', error: 'boom' }] },
+        problems: 1,
+      },
+    ])('should count and list the same problems for $name (#4286)', async ({ overrides, problems }) => {
+      const api = createMockApiClient({
+        orders: {
+          getById: vi.fn().mockResolvedValue({ ...orderWithPaczkomatRoute, ...overrides } as OrderRecord),
+        },
+        connections: { list: vi.fn().mockResolvedValue([shippingConnection]) },
+        shipments: {
+          list: vi.fn().mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 }),
+        },
+      });
+      renderWithRoute(api, '/orders/ol_order_abc123');
+
+      // The label card appears once the shipments are read, so "ready to ship" is already decided.
+      await screen.findByTestId('label-card-panel');
+      const card = await screen.findByTestId('order-next-step');
+      if (problems === 0) {
+        expect(card).toHaveAttribute('data-kind', 'ready-to-ship');
+        expect(screen.queryByRole('button', { name: /All issues/ })).toBeNull();
+        return;
+      }
+      await userEvent.click(screen.getByRole('button', { name: `All issues (${problems})` }));
+      expect(within(card).getAllByRole('listitem')).toHaveLength(problems);
+      expect(card).not.toHaveTextContent('Ready to ship');
+    });
+
     it('should strip retryShipmentId from the URL after consuming it while preserving from (#1905)', async () => {
       // A one-shot navigation token, not durable URL state: leaving it on the
       // address bar means a bookmark / refresh / back-navigation re-lands on a
@@ -656,22 +738,22 @@ describe('OrderDetailPage', () => {
 describe('OrderDetailPage — lifecycle phase (#2310)', () => {
   afterEach(cleanup);
 
-  it('shows the phase badge beside the health badge (#4526: the header keeps no waiting-on sentence)', async () => {
+  it('shows the one status word (#4661), and the header keeps no waiting-on sentence (#4526)', async () => {
     const api = createMockApiClient({
       orders: {
-        getById: vi.fn().mockResolvedValue({ ...sampleOrder, lifecyclePhase: 'blocked' }),
+        getById: vi.fn().mockResolvedValue({ ...sampleOrder, displayStatus: { kind: 'bad', reason: 'label-refused' } }),
       },
     });
 
     renderDetail(api);
 
-    expect(await screen.findByText('Blocked')).toBeInTheDocument();
+    expect(await screen.findByText('Problem')).toBeInTheDocument();
     expect(
       screen.queryByText('Waiting on OpenLinker - the order cannot be matched yet.'),
     ).not.toBeInTheDocument();
   });
 
-  it('renders no phase surface at all for a payload predating the field', async () => {
+  it('says nothing for a payload without a status', async () => {
     const api = createMockApiClient({
       orders: { getById: vi.fn().mockResolvedValue(sampleOrder) },
     });
@@ -1129,6 +1211,7 @@ describe('OrderDetailPage — buyer note (#3539)', () => {
       return {
         ...sampleOrder,
         lifecyclePhase: 'cancelled',
+        displayStatus: { kind: 'off', reason: 'cancelled' },
         orderSnapshot: {
           orderNumber: 'A-1024',
           status: channelStatus,
