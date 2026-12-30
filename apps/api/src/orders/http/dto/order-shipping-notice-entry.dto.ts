@@ -32,7 +32,9 @@ export class OrderShippingNoticeEntryDto {
     description:
       'pending = being sent; ok = accepted; rejected = refused or unreachable; retry = every ' +
       'participant failed transiently and OpenLinker will try again on its own; unsupported = the ' +
-      'connection cannot take a shipping notice.',
+      'connection cannot take a shipping notice. A channel that finds the parcel by itself, from the ' +
+      'label, is told nothing and gets one of these instead: awaiting-link = it does not show the ' +
+      'parcel yet; linked = it shows the parcel; not-linked = it still does not show it.',
   })
   state!: ShippingNoticeState;
 

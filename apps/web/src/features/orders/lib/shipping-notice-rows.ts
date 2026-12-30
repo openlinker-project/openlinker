@@ -11,10 +11,12 @@
  *
  * @module features/orders/lib
  */
-import type {
-  OrderShippingNoticeEntry,
-  ShippingNoticeState,
-  ShippingNoticeWarning,
+import {
+  ParcelLinkStateValues,
+  type OrderShippingNoticeEntry,
+  type ParcelLinkState,
+  type ShippingNoticeState,
+  type ShippingNoticeWarning,
 } from '../api/orders.types';
 
 /**
@@ -87,6 +89,31 @@ export function buildShippingNoticeRows(input: {
   const known = new Set(derived.map((row) => row.connectionId));
   rows.push(...[...stored.values()].filter((row) => !known.has(row.connectionId)));
   return [...rows.filter((r) => r.role === 'source'), ...rows.filter((r) => r.role === 'mirror')];
+}
+
+/**
+ * How long "waiting for the channel to show the parcel" stays believable. The
+ * server stops reading after a limited number of tries (#4692), so a channel
+ * that never gave a readable answer leaves the entry waiting for good.
+ */
+export const PARCEL_LINK_LIVE_MS = 48 * 60 * 60_000;
+
+function isParcelLinkState(state: ShippingNoticeRowState | null): state is ParcelLinkState {
+  return (ParcelLinkStateValues as readonly (string | null)[]).includes(state);
+}
+
+/**
+ * The row of a channel that finds the parcel by itself (#4692). OpenLinker sends
+ * it nothing, so an outcome of the relay ("does not accept", "waiting for the
+ * parcel to be posted") says nothing about it. Only the parcel check counts.
+ */
+export function toParcelLinkRow(row: ShippingNoticeRow, now: number = Date.now()): ShippingNoticeRow {
+  if (!isParcelLinkState(row.state)) {
+    return { connectionId: row.connectionId, role: row.role, state: null };
+  }
+  const overdue =
+    row.state === 'awaiting-link' && !(now - Date.parse(row.at ?? '') < PARCEL_LINK_LIVE_MS);
+  return overdue ? { ...row, state: 'stale' } : row;
 }
 
 function isLivePending(entry: OrderShippingNoticeEntry, now: number): boolean {

@@ -708,7 +708,7 @@ export interface BenchNoSalesDocumentView {
 export interface BenchShippingNoticeEntryView {
   readonly connectionId: string;
   readonly role: 'source' | 'mirror';
-  /** `pending | ok | rejected | retry | unsupported`, or a state a newer build invented. */
+  /** A `ShippingNoticeState`, or a state a newer build invented. */
   readonly state: string;
   readonly at: string;
 }

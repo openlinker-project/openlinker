@@ -8,6 +8,9 @@
  * channel's plugin owns that wording (`shippingNoticeEffect`), so this section
  * never branches on `platformType`.
  *
+ * A channel that finds the parcel by itself (`parcelLink`, #4692) gets no number,
+ * so there is no moment to choose. Only the plugin's line is shown.
+ *
  * Follows the `FulfilmentOwnershipSection` ordering rule: `form.setValue`
  * FIRST, then the host's serializer, which reads the form state.
  *
@@ -79,6 +82,15 @@ export function ShippingNoticeTimingSection({
   );
 
   const Effect = platform?.shippingNoticeEffect;
+
+  if (platform?.parcelLink && typeof Effect === 'string') {
+    return (
+      <section className="rate-limit-section payment-writeback-section" data-testid="shipping-notice-timing-section">
+        <h3 className="rate-limit-section__title">{interpolate(copy.title, { channel })}</h3>
+        <p className="muted-text">{Effect}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="rate-limit-section payment-writeback-section" data-testid="shipping-notice-timing-section">

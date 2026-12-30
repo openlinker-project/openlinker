@@ -244,6 +244,7 @@ describe('OrdersController', () => {
       recordPaymentWriteback: jest.fn().mockResolvedValue(undefined),
       markPaymentWritebackHandled: jest.fn().mockResolvedValue(0),
       recordShippingNotice: jest.fn().mockResolvedValue(undefined),
+      recordParcelLink: jest.fn().mockResolvedValue(undefined),
       countOrdersMatchingSearchSince: jest.fn(),
       getBuyerDataAgeHistogram: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),

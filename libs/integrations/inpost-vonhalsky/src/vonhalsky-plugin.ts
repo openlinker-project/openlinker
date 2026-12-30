@@ -34,6 +34,7 @@ import { VonHalskyRetryClassifierAdapter } from './infrastructure/adapters/vonha
 import { createVonHalskyTokenStore } from './infrastructure/http/vonhalsky-access-token.provider';
 import { buildVonHalskyClient } from './infrastructure/http/vonhalsky-client.builder';
 import { buildVonHalskyOrderSchedulerTasks } from './infrastructure/scheduler/vonhalsky-order-scheduler-tasks';
+import { buildVonHalskyParcelSchedulerTasks } from './infrastructure/scheduler/vonhalsky-parcel-scheduler-tasks';
 import { buildVonHalskySchedulerTasks } from './infrastructure/scheduler/vonhalsky-scheduler-tasks';
 import { VONHALSKY_ADAPTER_KEY, VONHALSKY_BRAND, VONHALSKY_PLATFORM_TYPE } from './vonhalsky.constants';
 
@@ -90,7 +91,11 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
         VONHALSKY_ADAPTER_KEY,
         new VonHalskyAuthFailureClassifierAdapter(),
       );
-      for (const task of [...buildVonHalskySchedulerTasks(), ...buildVonHalskyOrderSchedulerTasks()]) {
+      for (const task of [
+        ...buildVonHalskySchedulerTasks(),
+        ...buildVonHalskyOrderSchedulerTasks(),
+        ...buildVonHalskyParcelSchedulerTasks(),
+      ]) {
         host.schedulerTaskRegistry.register(task);
       }
     },

@@ -50,6 +50,25 @@ describe('readShippingNotice withoutTracking (#4465)', () => {
   });
 });
 
+describe('readShippingNotice parcel link check (#4692)', () => {
+  const linkCheck = { waybills: ['6200'], checks: 3 };
+
+  it('should keep the answer and the count of reads', () => {
+    expect(readShippingNotice({ a: { state: 'not-linked', at: 't', linkCheck } })).toEqual({
+      a: { state: 'not-linked', at: 't', linkCheck },
+    });
+  });
+
+  it.each([null, 'x', {}, { waybills: '6200', checks: 3 }, { waybills: [1], checks: 3 }, { waybills: [], checks: '3' }])(
+    'should keep the state and drop a malformed check (%j)',
+    (malformed) => {
+      expect(readShippingNotice({ a: { state: 'linked', at: 't', linkCheck: malformed } })).toEqual({
+        a: { state: 'linked', at: 't' },
+      });
+    }
+  );
+});
+
 describe('truncateShippingNoticeDetail', () => {
   it('should cut a detail longer than the cap', () => {
     expect(truncateShippingNoticeDetail('x'.repeat(500))).toHaveLength(SHIPPING_NOTICE_DETAIL_MAX_LENGTH);

@@ -148,6 +148,7 @@ import {
   type PaymentWritebackEntry,
 } from '../../../domain/types/payment-writeback.types';
 import {
+  ParcelLinkStateValues,
   readShippingNotice,
   truncateShippingNoticeDetail,
   type ShippingNoticeEntry,
@@ -3699,6 +3700,26 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       state: entry.state,
       at: entry.at,
       ...(entry.detail !== undefined ? { detail: truncateShippingNoticeDetail(entry.detail) } : {}),
+    };
+    await this.repository.query(
+      `UPDATE "order_records" SET "shippingNotice" = ` +
+        `jsonb_set(COALESCE("shippingNotice", '{}'::jsonb), ARRAY[$2]::text[], $3::jsonb) ` +
+        `WHERE "internalOrderId" = $1 ` +
+        // COALESCE, because a missing entry is NULL here and must still be written.
+        `AND NOT (COALESCE("shippingNotice" -> $2::text ->> 'state', '') = ANY($4::text[]))`,
+      [internalOrderId, connectionId, JSON.stringify(stored), [...ParcelLinkStateValues]]
+    );
+  }
+
+  async recordParcelLink(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void> {
+    const stored: ShippingNoticeEntry = {
+      state: entry.state,
+      at: entry.at,
+      ...(entry.linkCheck !== undefined ? { linkCheck: entry.linkCheck } : {}),
     };
     await this.repository.query(
       `UPDATE "order_records" SET "shippingNotice" = ` +

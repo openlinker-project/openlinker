@@ -71,10 +71,24 @@ export interface OrderFulfillmentReadback {
    * id).
    */
   readFulfillment(input: { externalOrderId: string }): Promise<SourceFulfillmentReadback>;
+
+  /**
+   * `true` when the channel finds the order's parcel by itself, from the data on
+   * the carrier's label, and takes no tracking number from OpenLinker (#4692).
+   * `readFulfillment` is then the only proof that the parcel linked, so core
+   * checks OpenLinker's own labels with it. Such a channel must report
+   * `waybills`. Omit it when OpenLinker sends the number.
+   */
+  readonly linksParcelsByItself?: true;
 }
 
 export function isOrderFulfillmentReadback(
   adapter: OrderSourcePort,
 ): adapter is OrderSourcePort & OrderFulfillmentReadback {
   return typeof (adapter as Partial<OrderFulfillmentReadback>).readFulfillment === 'function';
+}
+
+/** Tests for the literal `true`: an adapter without the declaration keeps the ordinary read-back. */
+export function linksParcelsByItself(reader: OrderFulfillmentReadback): boolean {
+  return reader.linksParcelsByItself === true;
 }

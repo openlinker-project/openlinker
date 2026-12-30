@@ -2067,6 +2067,7 @@
     "alsoCarrier": "To konto kupuje też etykiety. Numery z nich trafiają do każdego sklepu w momencie wybranym w jego ustawieniach.",
     "carrier": {
       "body": "Ustawiasz to osobno w każdym sklepie. Etykiety kupione na koncie „{connection}” stosują się do tych ustawień.",
+      "fromLabel": "sam, na podstawie etykiety",
       "moments": {
         "on-handover": "gdy paczka zostanie nadana",
         "on-label": "gdy kupisz etykietę"

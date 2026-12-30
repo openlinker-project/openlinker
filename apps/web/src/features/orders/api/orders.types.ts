@@ -1779,7 +1779,18 @@ export const PaymentWritebackStateValues = [
 ] as const;
 export type PaymentWritebackState = (typeof PaymentWritebackStateValues)[number];
 
-export const ShippingNoticeStateValues = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+/** Written only for a channel that finds the parcel by itself, from the label (#4692). */
+export const ParcelLinkStateValues = ['awaiting-link', 'linked', 'not-linked'] as const;
+export type ParcelLinkState = (typeof ParcelLinkStateValues)[number];
+
+export const ShippingNoticeStateValues = [
+  'pending',
+  'ok',
+  'rejected',
+  'retry',
+  'unsupported',
+  ...ParcelLinkStateValues,
+] as const;
 export type ShippingNoticeState = (typeof ShippingNoticeStateValues)[number];
 
 export interface OrderShippingNoticeEntry {

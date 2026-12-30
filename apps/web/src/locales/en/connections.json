@@ -2013,6 +2013,7 @@
     "alsoCarrier": "This account also buys labels. Their numbers reach each shop at the moment chosen in that shop's settings.",
     "carrier": {
       "body": "You set this separately in each shop. Labels bought on the \"{connection}\" account follow those settings.",
+      "fromLabel": "by itself, from the label",
       "moments": {
         "on-handover": "when the parcel is handed over",
         "on-label": "when you buy the label"

@@ -3610,12 +3610,14 @@
   "shippingNotice": {
     "fineAwaitingHandover": "Kurier już ma paczkę, a przewoźnik tego nie zgłosił? Kliknij „Oznacz jako nadaną”.",
     "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
+    "fineNotLinked": "Kanał sprzedaży nie pokazuje tej paczki, więc kupujący nie widzi wysyłki.",
     "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
     "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
     "leadAwaitingHandover": "Każdy kanał dostaje numer przesyłki w momencie ze swoich ustawień. Kanał z momentem „gdy paczka zostanie nadana” dostanie go po nadaniu paczki.",
     "leadAwaitingLabel": "Kanał sprzedaży dostanie powiadomienie o wysyłce, gdy ta paczka będzie miała etykietę.",
     "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
     "leadMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest w porządku.",
+    "leadParcelLink": "Ten kanał sam znajduje paczkę na podstawie etykiety. OpenLinker nie wysyła mu numeru przesyłki, tylko sprawdza, czy kanał pokazuje paczkę.",
     "leadSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest w porządku.",
     "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
     "pickOtherStatus": "Wybierz inny status",
@@ -3637,9 +3639,13 @@
       "viewer": "Wysłać ponownie może administrator lub operator."
     },
     "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
+    "roleParcelLink": "sam znajduje paczkę na podstawie etykiety",
     "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
     "states": {
       "awaiting-handover": "czeka na nadanie paczki",
+      "awaiting-link": "jeszcze nie pokazuje paczki, sprawdzimy ponownie",
+      "linked": "pokazuje paczkę ✓",
+      "not-linked": "nie pokazuje paczki",
       "ok": "przyjęte ✓ {time}",
       "pending": "wysyłanie…",
       "rejected": "odrzucone",

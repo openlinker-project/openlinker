@@ -34,6 +34,15 @@ describe('toShippingNoticeDtos', () => {
     expect(toShippingNoticeDtos(okWith403Text, 'chan', true)[0]).not.toHaveProperty('accessDeniedStatus');
   });
 
+  it('should return a parcel link answer to every role without its internal count (#4692)', () => {
+    const notLinked = {
+      chan: { state: 'not-linked' as const, at: 'x', linkCheck: { waybills: ['6200'], checks: 5 } },
+    };
+    expect(toShippingNoticeDtos(notLinked, 'chan', false)).toEqual([
+      { connectionId: 'chan', role: 'source', state: 'not-linked', at: 'x' },
+    ]);
+  });
+
   it('should read 401 and 403 and nothing else', () => {
     expect(accessDeniedStatusOf('Shoper API returned HTTP 401: unauthorized')).toBe(401);
     expect(accessDeniedStatusOf('returned HTTP 404')).toBeUndefined();
