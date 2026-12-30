@@ -58,6 +58,9 @@ import { getTestHarness, IntegrationTestHarness, teardownTestHarness } from './s
 const TABLES = [
   // #4710: raw SQL reads and writes this table by its composite primary key.
   'catalogue_stream_items',
+  // #4729: raw SQL upserts by the unique (connection, shop product) key.
+  'shop_product_link_checks',
+  'shop_product_links',
   // #3935: the promotions context's four tables (a unique index on (hash, date) and
   // a unique grant key, both of which the writers depend on).
   'promotions',

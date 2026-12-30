@@ -156,6 +156,9 @@ const harness = createIntegrationTestHarness({
     'listing_creation_records',
     // catalogue_stream_items (#4710): no FK either, so CASCADE never reaches it.
     'catalogue_stream_items',
+    // shop_product_link_checks / shop_product_links (#4729): the same.
+    'shop_product_link_checks',
+    'shop_product_links',
     // price_change_episodes (#3143, ADR-072) — the detected-price-change
     // aggregate. No ORM/migration FK (an episode is evidence of a past
     // detection and must survive a re-mapped variant or a deleted
