@@ -18,6 +18,8 @@ export interface UsePriceChangesQueryOptions {
    * screen).
    */
   refetchIntervalMs?: number | false;
+  /** Poll every 3 s while a listed price is being published. For the queue only, never for the shell. */
+  fastWhilePublishing?: boolean;
 }
 
 export function usePriceChangesQuery(
@@ -27,6 +29,7 @@ export function usePriceChangesQuery(
   const apiClient = useApiClient();
   const enabled = options?.enabled ?? true;
   const refetchInterval = options?.refetchIntervalMs ?? 30_000;
+  const fastWhilePublishing = options?.fastWhilePublishing ?? false;
 
   return useQuery({
     queryKey: priceChangesQueryKeys.list(filters),
@@ -38,7 +41,7 @@ export function usePriceChangesQuery(
     // teammate accepting/ignoring a row elsewhere should be reflected soon.
     // While a price is going out the row changes within seconds, not half a minute.
     refetchInterval: (query) =>
-      refetchInterval !== false && query.state.data?.items.some((item) => item.publishing)
+      fastWhilePublishing && query.state.data?.items.some((item) => item.publishing)
         ? 3_000
         : refetchInterval,
   });

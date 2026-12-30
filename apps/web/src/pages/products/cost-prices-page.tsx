@@ -41,6 +41,7 @@ import {
   type CostWorklistTab,
 } from '../../features/products/api/products.types';
 import { formatCostAmount } from './variant-cost';
+import { currencySymbol } from '../../shared/format/currency-parts';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
@@ -144,9 +145,6 @@ export function CostPricesPage(): ReactElement {
   const reportingCurrency = rowsQuery.data?.currency ?? coverage?.currency;
   const currencies = currencyOptions(reportingCurrency);
   const defaultCurrency = reportingCurrency ?? currencies[0] ?? 'PLN';
-  /** "zł" for PLN: the unit drawn inside the field. */
-  const currencySymbol = (code: string): string =>
-    format.money(0, code).replace(/[\d\s.,]/g, '');
   const decimalMark = format.number(1.5).includes(',') ? ',' : '.';
 
   // ── Local state ──────────────────────────────────────────────────────────

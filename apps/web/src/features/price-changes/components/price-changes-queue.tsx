@@ -37,14 +37,17 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { useIsAdmin, useWriteAccess, type WriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { currencyFractionDigits } from '../../../shared/format/currency-parts';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { useConnectionsQuery } from '../../connections';
-import { minorUnitExponentFor } from '../../invoicing';
 import { useDemoMode } from '../../system';
 import { useAcceptPriceChangeMutation } from '../hooks/use-accept-price-change-mutation';
 import { useBulkAcceptPriceChangesMutation } from '../hooks/use-bulk-accept-price-changes-mutation';
 import { useEditPriceChangeMutation } from '../hooks/use-edit-price-change-mutation';
-import { useIgnorePriceChangeMutation } from '../hooks/use-ignore-price-change-mutation';
+import {
+  useIgnorePriceChangeMutation,
+  useIgnorePriceChangesMutation,
+} from '../hooks/use-ignore-price-change-mutation';
 import { usePriceChangeCountsQuery } from '../hooks/use-price-change-counts-query';
 import { usePriceChangesQuery } from '../hooks/use-price-changes-query';
 import { useRefreshPriceChangeMutation } from '../hooks/use-refresh-price-change-mutation';
@@ -138,12 +141,15 @@ export function PriceChangesQueue(): ReactElement {
   const destinations = (connectionsQuery.data ?? []).filter((c) =>
     DESTINATION_CAPABILITIES.some((cap) => c.enabledCapabilities.includes(cap))
   );
-  const query = usePriceChangesQuery({
-    connectionId: connectionFilter === 'all' ? undefined : connectionFilter,
-    direction: directionFilter === 'all' ? undefined : directionFilter,
-    magnitudeLarge: bigOnly || undefined,
-    limit,
-  });
+  const query = usePriceChangesQuery(
+    {
+      connectionId: connectionFilter === 'all' ? undefined : connectionFilter,
+      direction: directionFilter === 'all' ? undefined : directionFilter,
+      magnitudeLarge: bigOnly || undefined,
+      limit,
+    },
+    { fastWhilePublishing: true }
+  );
   // Exact counts per channel, unfiltered: the filtered page above cannot answer
   // "how many in every other channel" (#3325).
   const countsQuery = usePriceChangeCountsQuery();
@@ -152,6 +158,7 @@ export function PriceChangesQueue(): ReactElement {
   const acceptMutation = useAcceptPriceChangeMutation();
   const editMutation = useEditPriceChangeMutation();
   const ignoreMutation = useIgnorePriceChangeMutation();
+  const keepManyMutation = useIgnorePriceChangesMutation();
   const unresolveMutation = useUnresolvePriceChangeMutation();
   const refreshMutation = useRefreshPriceChangeMutation();
   const bulkAcceptMutation = useBulkAcceptPriceChangesMutation();
@@ -301,16 +308,9 @@ export function PriceChangesQueue(): ReactElement {
     }
   }
 
-  /** No bulk endpoint, so one call per row; rows that failed stay selected for a retry. */
+  /** Rows that failed stay selected for a retry. */
   async function keepMany(): Promise<void> {
-    const failed: string[] = [];
-    for (const item of selection) {
-      try {
-        await ignoreMutation.mutateAsync(item.id);
-      } catch {
-        failed.push(item.id);
-      }
-    }
+    const failed = await keepManyMutation.mutateAsync(selection.map((item) => item.id));
     setSelected(new Set(failed));
     if (failed.length > 0) {
       showToast({ tone: 'error', description: plural(failed.length, copy.keepFailed) });
@@ -548,7 +548,7 @@ export function PriceChangesQueue(): ReactElement {
               <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
                 <Button
                   tone="secondary"
-                  disabled={write.demoReadOnly || ignoreMutation.isPending}
+                  disabled={write.demoReadOnly || keepManyMutation.isPending}
                   onClick={() => void keepMany()}
                 >
                   {copy.keepSelected}
@@ -635,11 +635,17 @@ function PriceChangeRow({
   const names = { product: item.productName, channel: item.destinationLabel };
 
   function sourceLine(): string {
-    const digits = minorUnitExponentFor(item.sourceCurrency);
+    const digits = currencyFractionDigits(item.sourceCurrency);
     const change =
       item.sourceOldAmount === null
         ? format.money(item.sourceNewAmount, item.sourceCurrency)
-        : `${format.number(item.sourceOldAmount, { minimumFractionDigits: digits, maximumFractionDigits: digits })} → ${format.money(item.sourceNewAmount, item.sourceCurrency)}`;
+        : interpolate(copy.sourceChange, {
+            from: format.number(item.sourceOldAmount, {
+              minimumFractionDigits: digits,
+              maximumFractionDigits: digits,
+            }),
+            to: format.money(item.sourceNewAmount, item.sourceCurrency),
+          });
     const today = new Date(item.detectedAt).toDateString() === new Date().toDateString();
     return interpolate(nameSource ? copy.sourceNamed : copy.source, {
       source: item.sourceLabel,

@@ -27,6 +27,12 @@ describe('listings route', () => {
     expect(router.state.location.search).toBe('?queueConn=dest-1');
   });
 
+  it('should not leave an empty query when the old link carried nothing else', async () => {
+    const router = open('/listings?view=queue');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/listings/price-changes'));
+    expect(router.createHref(router.state.location)).toBe('/listings/price-changes');
+  });
+
   it('should leave the listings page alone', async () => {
     const router = open('/listings?tab=draft');
     await waitFor(() => expect(router.state.initialized).toBe(true));

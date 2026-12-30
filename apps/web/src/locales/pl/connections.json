@@ -1838,16 +1838,16 @@
     "discard": "Cofnij zmiany",
     "drop": {
       "confirm": "Usuń i zapisz",
-      "description": "Po zapisaniu będą działać zasady kanału: {items}.",
+      "description": "Po zapisaniu będą działać reguły kanału: {items}.",
       "item": "{label} ({parts})",
-      "title": "Usunąć osobne zasady?"
+      "title": "Usunąć osobne reguły?"
     },
     "errors": {
       "marginTooHigh": "Marża musi być mniejsza niż 100%.",
       "percentInvalid": "Wpisz procent, np. 10."
     },
-    "loadErrorTitle": "Nie udało się wczytać zasad cenowych",
-    "loadingMessage": "Wczytywanie zasad…",
+    "loadErrorTitle": "Nie udało się wczytać reguł cenowych",
+    "loadingMessage": "Wczytywanie reguł…",
     "loadingTitle": "Ceny w kanale",
     "modeLabel": "Gdy cena w sklepie się zmieni",
     "modes": {
@@ -1872,7 +1872,7 @@
       },
       "type": "Cena w kanale",
       "types": {
-        "inherit": "Według zasad wyżej",
+        "inherit": "Według reguł wyżej",
         "margin": "Z ustaloną marżą",
         "markup": "Cena w sklepie + narzut",
         "passthrough": "Taka jak w sklepie"
@@ -1882,11 +1882,11 @@
     "saved": "Zapisano.",
     "saving": "Zapisywanie…",
     "sources": {
-      "inherited": "Według zasad wyżej.",
+      "inherited": "Według reguł wyżej.",
       "notFound": "Tego sklepu nie ma już wśród źródeł tego kanału.",
-      "own": "{source}: osobne zasady",
-      "ownOff": "Teraz działają zasady wyżej.",
-      "ownOn": "Zasady wyżej go nie dotyczą.",
+      "own": "{source}: osobne reguły",
+      "ownOff": "Teraz działają reguły wyżej.",
+      "ownOn": "Reguły wyżej go nie dotyczą.",
       "showMore": {
         "few": "Pokaż jeszcze {n} sklepy",
         "many": "Pokaż jeszcze {n} sklepów",

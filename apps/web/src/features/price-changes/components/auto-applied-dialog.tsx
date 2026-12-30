@@ -17,9 +17,8 @@
 import type { ReactElement } from 'react';
 import { AbsentValue, Button, TimeDisplay } from '@openlinker/ui';
 import { PriceSheet } from '../../../shared/ui/price-screen';
-import { formatAmount } from '../../../shared/format/format-amount';
 import type { PriceChangeAutoAppliedItem } from '../api/price-changes.types';
-import { useMessages } from '../../../shared/i18n';
+import { useFormat, useMessages } from '../../../shared/i18n';
 
 export interface AutoAppliedRow {
   item: PriceChangeAutoAppliedItem;
@@ -37,6 +36,7 @@ export interface AutoAppliedDialogProps {
 
 export function AutoAppliedDialog({ open, onOpenChange, rows }: AutoAppliedDialogProps): ReactElement {
   const copy = useMessages('price-changes').autoAppliedDialog;
+  const format = useFormat();
   return (
     <PriceSheet
       open={open}
@@ -60,8 +60,8 @@ export function AutoAppliedDialog({ open, onOpenChange, rows }: AutoAppliedDialo
               </small>
             </span>
             <span className="prices-num">
-              {item.oldAmount === null ? null : <s>{formatAmount(item.oldAmount, item.currency)}</s>}{' '}
-              <strong>{formatAmount(item.newAmount, item.currency)}</strong>
+              {item.oldAmount === null ? null : <s>{format.money(item.oldAmount, item.currency)}</s>}{' '}
+              <strong>{format.money(item.newAmount, item.currency)}</strong>
             </span>
           </li>
         ))}

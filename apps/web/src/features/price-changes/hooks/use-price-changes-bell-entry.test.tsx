@@ -1,5 +1,5 @@
 import { cleanup, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
@@ -31,16 +31,18 @@ const change = (overrides: Partial<PriceChangeItem>): PriceChangeItem =>
     ...overrides,
   }) as PriceChangeItem;
 
-function render(items: PriceChangeItem[], session?: SessionUser): void {
+function render(items: PriceChangeItem[], session?: SessionUser): Mock {
+  const list = vi.fn().mockResolvedValue({ items, hiddenStaleCount: 0, total: items.length });
   renderWithProviders(<PriceChangesBellEntry />, {
     sessionAdapter: createAuthenticatedSessionAdapter(session),
     apiClient: createMockApiClient({
       priceChanges: {
-        list: vi.fn().mockResolvedValue({ items, hiddenStaleCount: 0, total: items.length }),
+        list,
         counts: vi.fn().mockResolvedValue({ byConnection: [], total: items.length }),
       },
     }),
   });
+  return list;
 }
 
 beforeEach(() => {
@@ -82,6 +84,18 @@ describe('PriceChangesBellEntry', () => {
     render([change({})], viewer);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(getNotificationSnapshot()).toHaveLength(0);
+  });
+
+  it('should not poll fast in the shell while a price is being published', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const list = render([change({ publishing: true })]);
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(list).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should take the entry away once nothing waits', async () => {

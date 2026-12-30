@@ -124,6 +124,7 @@
     "showMore": "Pokaż więcej ({shown} z {total})",
     "showNew": "Pokaż nową",
     "source": "W sklepie {change}, {when}",
+    "sourceChange": "{from} → {to}",
     "sourceNamed": "{source}: {change}, {when}",
     "title": "Zmiany cen",
     "undo": "Cofnij",
@@ -187,7 +188,7 @@
     "editDescription": "{product}, teraz {price}",
     "editTitle": "Inna cena w {channel}",
     "enterPrice": "Wpisz kwotę większą od zera.",
-    "farFromRule": "To dużo inna cena niż z reguły.",
+    "farFromRule": "Ta cena mocno różni się od ceny z reguły.",
     "priceLabel": "Cena z VAT",
     "publish": "Opublikuj",
     "rulePrice": "Cena z reguły: {price}"

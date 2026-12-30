@@ -23,7 +23,7 @@ import {
 } from '@openlinker/ui';
 
 /** Matches the breakpoint of `76-price-screens.css`. */
-export const PRICE_SCREEN_PHONE = '(max-width: 720px)';
+export const PRICE_SCREEN_PHONE = '(max-width: 767.98px)';
 
 export interface MoreMenuItem {
   label: string;

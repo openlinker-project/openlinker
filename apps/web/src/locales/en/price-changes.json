@@ -112,6 +112,7 @@
     "showMore": "Show more ({shown} of {total})",
     "showNew": "Show the new one",
     "source": "In the shop {change}, {when}",
+    "sourceChange": "{from} → {to}",
     "sourceNamed": "{source}: {change}, {when}",
     "title": "Price changes",
     "undo": "Undo",

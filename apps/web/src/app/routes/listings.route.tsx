@@ -28,7 +28,8 @@ export const listingsRoute: RouteObject = {
         const { searchParams } = new URL(request.url);
         if (searchParams.get('view') !== 'queue') return null;
         searchParams.delete('view');
-        return redirect(`/listings/price-changes?${searchParams.toString()}`);
+        const rest = searchParams.toString();
+        return redirect(`/listings/price-changes${rest ? `?${rest}` : ''}`);
       },
       lazy: async () => {
         const { ListingsListPage } = await import('../../pages/listings/listings-list-page');

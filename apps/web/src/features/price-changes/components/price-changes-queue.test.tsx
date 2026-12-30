@@ -307,11 +307,14 @@ describe('PriceChangesQueue', () => {
 
     it('should keep the rows that failed selected', async () => {
       const ignore = vi.fn((id: string) => (id === 'ep-2' ? Promise.reject(new Error('x')) : Promise.resolve()));
-      renderQueue([item(), SECOND], { priceChanges: { ignore: ignore as never } });
+      const { list } = renderQueue([item(), SECOND], { priceChanges: { ignore: ignore as never } });
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all' }));
       await userEvent.click(screen.getByRole('button', { name: 'Keep current' }));
       expect(await findToastDescription(/1 price could not be kept/)).toBeInTheDocument();
       expect(screen.getByRole('region', { name: '1 price selected' })).toBeInTheDocument();
+      // One read to open the page and one after both rows, not one per row.
+      expect(ignore).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenCalledTimes(2);
     });
 
     it('should show checkboxes on a phone only when asked for', async () => {
