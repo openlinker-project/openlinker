@@ -1,6 +1,7 @@
 # Every `RUN` that installs or compiles is on the build machine's own platform
 # ($BUILDPLATFORM): the output is plain JavaScript with no native module, so a
-# multi-arch build (#1497) does the slow work once.
+# multi-arch build (#1497) does the slow work once. A runtime dependency with a
+# native module would break the arm64 image: install it on the target platform.
 FROM --platform=$BUILDPLATFORM node:22.24.0-alpine3.24 AS manifests
 
 # Install pnpm — pinned to match the repo's packageManager field (package.json)
@@ -147,7 +148,7 @@ RUN cd apps/api && npm pkg set "scripts.migration:run=node node_modules/typeorm/
 
 CMD ["node", "/app/apps/api/node_modules/typeorm/cli.js", "migration:run", "-d", "/app/apps/api/dist/apps/api/src/database/data-source.js"]
 
-# Worker stage — the api image plus the worker's own compiled output and
+# Worker stage - the api image plus the worker's own compiled output and
 # entrypoint. The worker exposes no HTTP surface
 # (NestFactory.createApplicationContext).
 FROM production AS worker
