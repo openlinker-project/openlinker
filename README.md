@@ -348,7 +348,7 @@ Notes:
 
 - ⚠️ **Shared volumes:** the demo shares the same Compose project (`openlinker`) and data volumes as `pnpm dev:stack:up`. On a machine with an existing local dev stack, running the demo **reuses and can clobber that data** — the two flows are *not* isolated. Stop and, if needed, wipe one before running the other (`pnpm dev:stack:down` / `pnpm demo:down -v`). Requires Docker Compose ≥ 2.24.
 - `VITE_API_BASE_URL` is baked into the UI bundle at image build time (default `http://localhost:3000`); rebuild the `web` image to change it.
-- Demo credentials are intentionally not production-safe — this stack is for local evaluation only.
+- Demo credentials are intentionally not production-safe - this stack is for local evaluation only. To install OpenLinker for real use, follow the [production deployment guide](./docs/production-deployment-guide.md).
 
 ---
 

@@ -777,6 +777,8 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the production compose file
+        run: bash scripts/check-prod-compose.sh
       - name: Build base stage (API/worker image)
         run: docker build --target base -f Dockerfile .
       - name: Build web image
