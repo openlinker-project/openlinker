@@ -1200,7 +1200,7 @@ export class WooCommerceProductPublisherAdapter
 
     if (err.statusCode >= 400 && err.statusCode < 500) {
       return new ProductPublishRejectedException(adapterKey, err.statusCode, [
-        { code: err.errorCode ?? 'woocommerce_rejected', message: err.message },
+        { code: err.errorCode ?? 'woocommerce_rejected', message: err.shopMessage ?? err.message },
       ]);
     }
     return err;

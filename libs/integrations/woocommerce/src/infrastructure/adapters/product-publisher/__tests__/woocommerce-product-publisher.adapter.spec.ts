@@ -339,6 +339,26 @@ describe('WooCommerceProductPublisherAdapter', () => {
       });
     });
 
+    it("should report the shop's own words when it gave any", async () => {
+      http.post.mockRejectedValue(
+        new WooCommerceHttpResponseException(
+          400,
+          'WooCommerce returned HTTP 400: https://shop.example/wp-json/wc/v3/products',
+          'woocommerce_product_image_upload_error',
+          'Error getting remote image https://cdn.example/a.jpg.',
+        ),
+      );
+
+      await expect(adapter.publishProduct(baseCommand())).rejects.toMatchObject({
+        errors: [
+          {
+            code: 'woocommerce_product_image_upload_error',
+            message: 'Error getting remote image https://cdn.example/a.jpg.',
+          },
+        ],
+      });
+    });
+
     it('should propagate a 5xx (not a terminal rejection)', async () => {
       const err = new WooCommerceHttpResponseException(503, 'Service unavailable');
       http.post.mockRejectedValue(err);
