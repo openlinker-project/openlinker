@@ -15,7 +15,14 @@ import type {
   MarketplaceOfferFieldUpdatePayloadV1,
 } from '@openlinker/core/sync';
 import { SyncJobExecutionError } from '@openlinker/core/sync';
-import { IIdentifierMappingService, IDENTIFIER_MAPPING_SERVICE_TOKEN, CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
+import {
+  IIdentifierMappingService,
+  IDENTIFIER_MAPPING_SERVICE_TOKEN,
+  CORE_ENTITY_TYPE,
+  CONNECTION_PORT_TOKEN,
+  ConnectionPort,
+  readSendsPrices,
+} from '@openlinker/core/identifier-mapping';
 import type {
   FrozenOfferField,
   OfferManagerPort,
@@ -51,11 +58,17 @@ export class MarketplaceOfferFieldUpdateHandler implements SyncJobHandler {
     @Inject(PRODUCTS_SERVICE_TOKEN)
     private readonly productsService: IProductsService,
     @Inject(TAX_RATE_JOURNAL_SERVICE_TOKEN)
-    private readonly taxRateJournal: ITaxRateJournalService
+    private readonly taxRateJournal: ITaxRateJournalService,
+    // #4775 - the channel's own "send prices" switch.
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
-    const payload = this.getPayload(job);
+    const payload = await this.withoutSuppressedPrice(job, this.getPayload(job));
+    if (Object.keys(payload.fields).length === 0) {
+      return { outcome: 'ok' };
+    }
 
     this.logger.log(
       `Executing marketplace.offer.updateFields job ${job.id} for connection ${job.connectionId} (offerId=${payload.offerId}, fields=${Object.keys(payload.fields).join(',')})`
@@ -122,6 +135,31 @@ export class MarketplaceOfferFieldUpdateHandler implements SyncJobHandler {
     await this.journalWrittenTaxRate(job.connectionId, payload, report);
 
     return { outcome: 'ok' };
+  }
+
+  /**
+   * Drop the price from the update when the operator switched price sending
+   * off for this channel (#4775). The rest of the update still goes out; an
+   * update that carried only a price sends nothing. Logged, so a dropped
+   * price is never silent. A connection that cannot be read keeps the price:
+   * the adapter lookup below fails for it anyway.
+   */
+  private async withoutSuppressedPrice(
+    job: SyncJob,
+    payload: MarketplaceOfferFieldUpdatePayloadV1
+  ): Promise<MarketplaceOfferFieldUpdatePayloadV1> {
+    if (payload.fields.price === undefined) return payload;
+    const sendsPrices = await this.connections
+      .get(job.connectionId)
+      .then((connection) => readSendsPrices(connection.config))
+      .catch(() => true);
+    if (sendsPrices) return payload;
+    this.logger.warn(
+      `offer_price_write_suppressed_price_sending_off job=${job.id} connection=${job.connectionId} offerId=${payload.offerId}`
+    );
+    const fields = { ...payload.fields };
+    delete fields.price;
+    return { ...payload, fields };
   }
 
   /**

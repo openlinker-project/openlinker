@@ -77,7 +77,7 @@ describe('SalesChannelsSection', () => {
     expect(await screen.findByText('On sale on 1 of 2 channels')).toBeInTheDocument();
     expect(screen.getByText('Needs action')).toBeInTheDocument();
     expect(screen.getByText('Stock sync is off')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Turn on stock sync' })).toHaveAttribute('href', '/connections/c-woo/edit');
+    expect(screen.getByRole('link', { name: 'Turn on stock sync' })).toHaveAttribute('href', '/connections/c-woo#channel-writes');
     expect(screen.getByRole('link', { name: '2 orders since deletion' })).toHaveAttribute(
       'href',
       '/orders?search=BLZ-CLS',

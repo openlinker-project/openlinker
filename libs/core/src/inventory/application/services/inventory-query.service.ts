@@ -37,7 +37,9 @@ import {
   LOCATION_SERVICE_TOKEN,
   RESERVATION_LEDGER_READER_TOKEN,
   RESERVATION_REPOSITORY_TOKEN,
+  STOCK_SOURCE_SERVICE_TOKEN,
 } from '../../inventory.tokens';
+import { IStockSourceService } from './stock-source.service.interface';
 import { IAvailabilityService } from './availability.service.interface';
 import { ILocationService } from './location.service.interface';
 import { SYSTEM_CONNECTION_ID } from './inventory.service';
@@ -150,7 +152,9 @@ export class InventoryQueryService implements IInventoryQueryService {
     @Inject(RESERVATION_LEDGER_READER_TOKEN)
     private readonly reservationLedger: ReservationLedgerReaderPort,
     @Inject(RESERVATION_REPOSITORY_TOKEN)
-    private readonly reservations: ReservationRepositoryPort
+    private readonly reservations: ReservationRepositoryPort,
+    @Inject(STOCK_SOURCE_SERVICE_TOKEN)
+    private readonly stockSource: IStockSourceService
   ) {}
 
   async listInventoryItems(
@@ -166,7 +170,8 @@ export class InventoryQueryService implements IInventoryQueryService {
   }
 
   async getAvailabilityByVariantIds(
-    variantIds: readonly string[]
+    variantIds: readonly string[],
+    options: { forPublish?: boolean } = {}
   ): Promise<readonly VariantAvailability[]> {
     // Short-circuit empty input to avoid an unnecessary repo call. The
     // controller's DTO validation rejects [] with 400, but a direct
@@ -189,6 +194,14 @@ export class InventoryQueryService implements IInventoryQueryService {
     // A bundle variant has no positions of its own (#3931); its observation is
     // the newest of its components', which the seam already carries.
     const observedById = new Map(promisable.map((p) => [p.productVariantId, p.observedAt]));
+    // #4775 - a publishing caller must not write a zero nobody reported. Only
+    // the variants with no live position are asked about, so an ordinary read
+    // costs nothing more.
+    const withoutSource = options.forPublish
+      ? await this.stockSource.findVariantsWithoutStockSource(
+          variantIds.filter((id) => (byId.get(id)?.positionCount ?? 0) === 0)
+        )
+      : new Set<string>();
     // Zero-fill unknowns so the caller can build a Map<variantId, …> directly
     // without re-walking the input list. Output order preserves input order.
     return variantIds.map((id) => {
@@ -206,7 +219,9 @@ export class InventoryQueryService implements IInventoryQueryService {
         // A variant with no positions carries a KNOWN zero, not `null` — the
         // #1844 master-is-authoritative-including-zero rule and #1689's
         // stale-variant pause both depend on a zero publish actually happening.
-        availableToPromise: atpById.get(id) ?? null,
+        // ...except under `forPublish` for a variant with no stock source at
+        // all (#4775): nobody reported its stock, so OL does not know it.
+        availableToPromise: withoutSource.has(id) ? null : (atpById.get(id) ?? null),
       };
     });
   }

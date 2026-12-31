@@ -70,7 +70,9 @@ import {
   INVENTORY_MOVEMENT_SERVICE_TOKEN,
   INVENTORY_CORRECTION_SERVICE_TOKEN,
   CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN,
+  STOCK_SOURCE_SERVICE_TOKEN,
 } from './inventory.tokens';
+import { StockSourceService } from './application/services/stock-source.service';
 import { ProductsModule } from '@openlinker/core/products';
 import { IntegrationsModule } from '@openlinker/core/integrations';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
@@ -156,6 +158,12 @@ export {
     InventoryCorrectionService,
     // #4062 — what OpenLinker sent each channel.
     ChannelQuantityPushRepository,
+    // #4775 — which variants have no stock source.
+    StockSourceService,
+    {
+      provide: STOCK_SOURCE_SERVICE_TOKEN,
+      useExisting: StockSourceService,
+    },
     // Then provide token bindings using useExisting
     {
       provide: INVENTORY_REPOSITORY_TOKEN,
@@ -329,6 +337,7 @@ export {
     INVENTORY_SALE_REVERSAL_SERVICE_TOKEN,
     INVENTORY_MOVEMENT_SERVICE_TOKEN,
     INVENTORY_CORRECTION_SERVICE_TOKEN,
+    STOCK_SOURCE_SERVICE_TOKEN,
   ],
 })
 export class InventoryModule {}

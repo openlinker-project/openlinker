@@ -1478,6 +1478,13 @@
     "selectPlaceholder": "Select…",
     "showOptional": "Show optional fields ({count})"
   },
+  "channelWritesOff": {
+    "both": "{connection}: OpenLinker sends no stock and no prices.",
+    "change": "Change",
+    "prices": "{connection}: OpenLinker sends no prices.",
+    "stock": "{connection}: OpenLinker sends no stock.",
+    "title": "Some channels get no stock or prices from OpenLinker"
+  },
   "duplicateGuardModal": {
     "cancel": "Go back",
     "confirmMarketplace": "Publish remaining variants",

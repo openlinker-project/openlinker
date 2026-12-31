@@ -40,6 +40,7 @@ const makeWriteBackTarget = (
 
 describe('InventoryPropagateToMarketplacesHandler', () => {
   let handler: InventoryPropagateToMarketplacesHandler;
+  let stockSource: { findVariantsWithoutStockSource: jest.Mock };
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let inventoryService: jest.Mocked<IInventoryService>;
   let jobEnqueue: jest.Mocked<JobEnqueuePort>;
@@ -130,6 +131,7 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
 
     listingSaleStatus = { findActiveHolds: jest.fn().mockResolvedValue([]) };
     bundleStockWriteBack = { writeBack: jest.fn().mockResolvedValue('not-a-bundle') };
+    stockSource = { findVariantsWithoutStockSource: jest.fn().mockResolvedValue(new Set()) };
 
     handler = new InventoryPropagateToMarketplacesHandler(
       identifierMapping,
@@ -141,7 +143,8 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
       orderRoutingRetry as unknown as IOrderRoutingRetryService,
       bundleDefinitions as never,
       listingSaleStatus as unknown as IListingSaleStatusService,
-      bundleStockWriteBack as unknown as IBundleStockWriteBackService
+      bundleStockWriteBack as unknown as IBundleStockWriteBackService,
+      stockSource as never
     );
   });
 
@@ -555,6 +558,38 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
       expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(
         expect.objectContaining({ payload: expect.objectContaining({ quantity: 0 }) })
       );
+    });
+
+    it('should write nothing for a variant with no stock source at all (#4775)', async () => {
+      const job = createJob({ productId: 'product-id', variantId: 'variant-id' });
+      mockAvailability(0, 'computed', null);
+      stockSource.findVariantsWithoutStockSource.mockResolvedValue(new Set(['variant-id']));
+      identifierMapping.getExternalIds.mockResolvedValue([
+        {
+          entityType: 'Offer',
+          platformType: 'allegro',
+          connectionId: 'connection-id',
+          externalId: 'offer-id',
+        },
+      ]);
+
+      const result = await handler.execute(job);
+
+      expect(result).toEqual({ outcome: 'ok' });
+      expect(stockSource.findVariantsWithoutStockSource).toHaveBeenCalledWith(['variant-id']);
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalledWith(
+        expect.objectContaining({ jobType: 'marketplace.offerQuantity.update' })
+      );
+      expect(bundleStockWriteBack.writeBack).not.toHaveBeenCalled();
+    });
+
+    it('should not ask about the stock source when the variant has an observed position (#4775)', async () => {
+      const job = createJob({ productId: 'product-id', variantId: 'variant-id' });
+      identifierMapping.getExternalIds.mockResolvedValue([]);
+
+      await handler.execute(job);
+
+      expect(stockSource.findVariantsWithoutStockSource).not.toHaveBeenCalled();
     });
 
     it('should keep the legacy product-level arm on the single-row read', async () => {

@@ -65,3 +65,6 @@ export const INVENTORY_MOVEMENT_SERVICE_TOKEN = Symbol('IInventoryMovementServic
 export const CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN = Symbol('ChannelQuantityPushRepositoryPort');
 
 export const INVENTORY_CORRECTION_SERVICE_TOKEN = Symbol('IInventoryCorrectionService');
+
+/** #4775 - which variants have no stock source, so a 0 for them is not a known 0. */
+export const STOCK_SOURCE_SERVICE_TOKEN = Symbol('IStockSourceService');

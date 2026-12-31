@@ -30,6 +30,7 @@ type SyncCursorsServiceMock = Pick<ISyncCursorsService, 'getCursor'>;
 
 describe('InventoryQueryService', () => {
   let service: InventoryQueryService;
+  let stockSource: { findVariantsWithoutStockSource: jest.Mock };
   let inventoryRepository: jest.Mocked<InventoryRepositoryPort>;
   let productsService: jest.Mocked<ProductsServiceMock>;
   let availabilityService: jest.Mocked<IAvailabilityService>;
@@ -140,6 +141,8 @@ describe('InventoryQueryService', () => {
       sumReservedByVariantIds: jest.fn().mockResolvedValue(new Map()),
     };
 
+    stockSource = { findVariantsWithoutStockSource: jest.fn().mockResolvedValue(new Set()) };
+
     service = new InventoryQueryService(
       inventoryRepository,
       productsService as unknown as IProductsService,
@@ -149,6 +152,7 @@ describe('InventoryQueryService', () => {
       cursors as unknown as ISyncCursorsService,
       reservationLedger as unknown as ReservationLedgerReaderPort,
       reservations as unknown as ReservationRepositoryPort,
+      stockSource,
     );
   });
 
@@ -267,6 +271,37 @@ describe('InventoryQueryService', () => {
         { productVariantId: 'var-missing', totalAvailable: 0, locationCount: 0, positionCount: 0, availableToPromise: 0 },
         { productVariantId: 'var-also-missing', totalAvailable: 0, locationCount: 0, positionCount: 0, availableToPromise: 0 },
       ]);
+    });
+
+    it('reads null for a variant with no stock source when the caller publishes (#4775)', async () => {
+      inventoryRepository.findAvailabilityByVariantIds.mockResolvedValue([
+        { productVariantId: 'var-a', totalAvailable: 5, locationCount: 1, positionCount: 1 },
+      ]);
+      stockSource.findVariantsWithoutStockSource.mockResolvedValue(new Set(['var-unowned']));
+
+      const result = await service.getAvailabilityByVariantIds(
+        ['var-a', 'var-unowned', 'var-owned-empty'],
+        { forPublish: true }
+      );
+
+      expect(stockSource.findVariantsWithoutStockSource).toHaveBeenCalledWith([
+        'var-unowned',
+        'var-owned-empty',
+      ]);
+      expect(result.map((r) => [r.productVariantId, r.availableToPromise])).toEqual([
+        ['var-a', 5],
+        ['var-unowned', null],
+        ['var-owned-empty', 0],
+      ]);
+    });
+
+    it('keeps the zero-fill and asks nothing more when the caller does not publish (#4775)', async () => {
+      inventoryRepository.findAvailabilityByVariantIds.mockResolvedValue([]);
+
+      const result = await service.getAvailabilityByVariantIds(['var-unowned']);
+
+      expect(stockSource.findVariantsWithoutStockSource).not.toHaveBeenCalled();
+      expect(result[0].availableToPromise).toBe(0);
     });
 
     it('preserves input order when the repo returns rows in a different order', async () => {

@@ -427,7 +427,12 @@ export class OfferStockRestoreService implements IOfferStockRestoreService {
         ...shopTargets.map((target) => target.variantId),
       ]),
     ];
-    const availability = await this.inventoryQuery.getAvailabilityByVariantIds(mappedVariantIds);
+    // `forPublish` (#4775): a variant nobody reports stock for reads `null`
+    // here, so the restore writes nothing for it rather than a zero that
+    // would take a live offer off sale.
+    const availability = await this.inventoryQuery.getAvailabilityByVariantIds(mappedVariantIds, {
+      forPublish: true,
+    });
     // #2323 - restore to available-to-promise, not raw master stock: this writes
     // a live marketplace quantity, so it must be net of OL's own outstanding
     // holds. #2348 - and this read happens strictly AFTER `releaseHolds`, which

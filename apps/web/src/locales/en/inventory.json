@@ -646,6 +646,7 @@
         },
         "quantityUnknown": "no quantity",
         "skippedHint": "The channel already had a newer number.",
+        "stockSendingOffHint": "Stock sending is off for this channel, so nothing was sent.",
         "title": "Sent to channels"
       },
       "tech": {

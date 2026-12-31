@@ -19,7 +19,8 @@
  *   as Allegro, accepted for processing - ADR-067 § Amendment (#2621)).
  * - `failed`: the write was attempted, or suppressed, and did not land.
  * - `skipped`: nothing was written because the channel already carries a
- *   newer quantity (the #2617 write-order guard).
+ *   newer quantity (the #2617 write-order guard), or because stock sending is
+ *   off for the channel (`errorCode: 'stock_sending_off'`, #4775).
  */
 export const ChannelQuantityPushOutcomeValues = ['sent', 'failed', 'skipped'] as const;
 export type ChannelQuantityPushOutcome = (typeof ChannelQuantityPushOutcomeValues)[number];

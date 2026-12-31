@@ -238,6 +238,17 @@ export interface AdapterMetadata {
   restocksOnSourceReturn?: boolean;
 
   /**
+   * #4775: the platform is a product master that also pulls orders from sales
+   * channels of its own and takes the sold units off its own stock for them
+   * (Base). While such a master still serves channels, the OpenLinker OMS must
+   * stay off: a routed order's sale decrement (#3453) would take the same
+   * units off a second time. The connection page and the step that turns OMS
+   * routing on warn about it; nothing refuses. Declared statically so the read
+   * constructs no adapter. Absent means `false`.
+   */
+  decrementsStockForOwnOrders?: boolean;
+
+  /**
    * Where an operator may start this adapter's ORDER feed when creating a
    * connection (#4228): `now` (only orders from here on), `from` (from a date,
    * needs the adapter's `OrderFeedDateBootstrap`) or `all` (the whole history).

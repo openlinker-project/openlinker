@@ -53,6 +53,7 @@ import {
   applyPricingRule,
   readPricingRuleForSource,
   readPriceSyncModeForSource,
+  readSendsPrices,
 } from '@openlinker/core/identifier-mapping';
 import { JOB_ENQUEUE_TOKEN, type JobEnqueuePort } from '@openlinker/core/sync';
 import { PriceChangeEpisodeRepositoryPort } from '../../domain/ports/price-change-episode-repository.port';
@@ -162,6 +163,11 @@ export class PriceChangeDetectionService implements IPriceChangeDetectionService
       // identical line per variant on a batch page — 300 lines for a
       // 100-product/3-variant page with one disabled destination, every
       // sweep tick.
+      return;
+    }
+    if (!readSendsPrices(connection.config)) {
+      // #4775 - the operator switched price sending off for this channel: no
+      // episode, no apply. Logged once per cache miss in `getConnectionCached`.
       return;
     }
 
@@ -313,6 +319,11 @@ export class PriceChangeDetectionService implements IPriceChangeDetectionService
           (connection
             ? `connection status is '${connection.status}', not 'active'`
             : 'connection not found')
+      );
+    } else if (!readSendsPrices(connection.config)) {
+      this.logger.log(
+        `[price-change-detection] skipping destination=${connectionId}: price sending is off ` +
+          `for this channel (config.sendPrices=false)`
       );
     }
     this.connectionCache.set(connectionId, {

@@ -200,6 +200,25 @@ describe('OfferBuilderService', () => {
       });
     });
 
+    it('refuses to build an offer when the channel stock sending is off (#4775)', async () => {
+      connectionPort.get.mockResolvedValue({
+        ...defaultConnection,
+        config: { masterCatalogConnectionId: MASTER_CONN_ID, sendStock: false },
+      } as Connection);
+
+      const attempt = service.buildCreateOfferCommand({
+        internalVariantId: VARIANT_ID,
+        connectionId: MARKETPLACE_CONN_ID,
+        stock: 10,
+      });
+
+      await expect(attempt).rejects.toBeInstanceOf(OfferBuilderValidationException);
+      await expect(attempt).rejects.toMatchObject({
+        issues: [expect.objectContaining({ code: 'STOCK_SENDING_OFF' })],
+      });
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
     it('subtracts the per-connection stock safety buffer, flooring at 0 (#1844)', async () => {
       connectionPort.get.mockResolvedValue({
         ...defaultConnection,

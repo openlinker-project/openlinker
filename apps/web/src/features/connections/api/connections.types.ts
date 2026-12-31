@@ -137,6 +137,20 @@ export interface Connection {
    * so read it through `canArchive`.
    */
   archivable?: boolean;
+  /**
+   * Whether OpenLinker sends stock / prices to this channel (#4775,
+   * `config.sendStock` / `config.sendPrices`), readable by every role. Absent
+   * means an older API, which always sent: read them through
+   * `sendsStockTo` / `sendsPricesTo`.
+   */
+  sendsStock?: boolean;
+  sendsPrices?: boolean;
+  /**
+   * The adapter is a product master that takes units off its own stock for
+   * the orders it pulls from its own channels (#4775). The OpenLinker OMS
+   * would take them off a second time.
+   */
+  decrementsStockForOwnOrders?: boolean;
   adapterKey?: string;
   enabledCapabilities: string[];
   supportedCapabilities: string[];
@@ -718,6 +732,32 @@ export function hasMissingCredentials(
 }
 
 /** Whether the Archive action applies: a disabled connection on an adapter that allows it (#3657). */
+/** OpenLinker sends stock to this channel (#4775); an older API that does not say always sent. */
+export function sendsStockTo(connection: Pick<Connection, 'sendsStock'>): boolean {
+  return connection.sendsStock !== false;
+}
+
+/** OpenLinker sends prices to this channel (#4775); an older API that does not say always sent. */
+export function sendsPricesTo(connection: Pick<Connection, 'sendsPrices'>): boolean {
+  return connection.sendsPrices !== false;
+}
+
+/**
+ * A product master that takes units off by itself is in use (#4775): it
+ * declares so, and it holds the catalogue or the stock on an active
+ * connection. While it does, the OpenLinker OMS would take units off twice.
+ */
+export function isSelfDecrementingMaster(
+  connection: Pick<Connection, 'decrementsStockForOwnOrders' | 'enabledCapabilities' | 'status'>
+): boolean {
+  return (
+    connection.decrementsStockForOwnOrders === true &&
+    connection.status === 'active' &&
+    (connection.enabledCapabilities.includes('ProductMaster') ||
+      connection.enabledCapabilities.includes('InventoryMaster'))
+  );
+}
+
 export function canArchive(connection: Pick<Connection, 'status' | 'archivable'>): boolean {
   return connection.status === 'disabled' && connection.archivable !== false;
 }

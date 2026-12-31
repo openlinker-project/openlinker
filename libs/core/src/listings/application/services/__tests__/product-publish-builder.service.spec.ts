@@ -149,6 +149,22 @@ describe('ProductPublishBuilderService', () => {
     expect(command.stock).toBe(3);
   });
 
+  it('should refuse to build a publish when the shop stock or price sending is off (#4775)', async () => {
+    connectionPort.get.mockResolvedValue({
+      config: { masterCatalogConnectionId: MASTER, sendStock: false, sendPrices: false },
+    });
+
+    const attempt = service.buildPublishProductCommand(baseInput);
+
+    await expect(attempt).rejects.toBeInstanceOf(ProductPublishBuilderValidationException);
+    await expect(attempt).rejects.toMatchObject({
+      issues: [
+        expect.objectContaining({ code: 'STOCK_SENDING_OFF' }),
+        expect.objectContaining({ code: 'PRICE_SENDING_OFF' }),
+      ],
+    });
+  });
+
   it('should subtract the per-connection stock safety buffer, flooring at 0 (#1844)', async () => {
     connectionPort.get.mockResolvedValue({
       config: { masterCatalogConnectionId: MASTER, stockSafetyBuffer: 2 },

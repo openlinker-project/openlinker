@@ -54,6 +54,7 @@ import {
 } from '../../features/listings/lib/listing-row-state';
 import { readListingProblems } from '../../features/listings/lib/listing-problems';
 import { ListingAttentionSummary } from '../../features/listings/components/listing-attention-summary';
+import { ChannelWritesOffNotice } from '../../features/listings/components/channel-writes-off-notice';
 import { EditOfferDrawer } from '../../features/listings/components/edit-offer-drawer';
 import { useRefreshListingStatusMutation } from '../../features/listings/hooks/use-refresh-listing-status-mutation';
 import { useListingChannelCounts } from '../../features/listings/hooks/use-listing-channel-counts';
@@ -883,6 +884,7 @@ export function ListingsListPage(): ReactElement {
           connectionName={connectionName}
         />
       </div>
+      <ChannelWritesOffNotice connections={offerManagerConnections} />
       {savedViews.repairBanner ? <RepairBanner {...savedViews.repairBanner} /> : null}
 
       {/* `isPending`, not `isLoading` (#2032 review thread 12.5): with

@@ -86,6 +86,7 @@ import {
   CatalogueModeValues,
   isPresentButInvalidCatalogueMode,
   readCatalogueMode,
+  findInvalidChannelWriteSwitches,
   describeInvalidPaymentWritebackConfig,
   PaymentWritebackModeValues,
   ConnectionInUseException,
@@ -759,6 +760,22 @@ export class ConnectionService implements IConnectionService {
       'one-of',
       `config.${CATALOGUE_MODE_CONFIG_KEY} must be one of: ${CatalogueModeValues.join(', ')}`,
       { allowed: allowedValues(CatalogueModeValues) }
+    );
+  }
+
+  /**
+   * Refuse a `config.sendStock` / `config.sendPrices` that is not a boolean
+   * (#4775). Only `false` turns a switch off, so a mistyped `"false"` would
+   * read back as "on" and keep sending stock to a channel the operator meant
+   * to stop. Absent and `null` are accepted.
+   */
+  private validateChannelWriteSwitchesConfig(config: Record<string, unknown>): void {
+    const [invalid] = findInvalidChannelWriteSwitches(config);
+    if (invalid === undefined) return;
+    throw connectionConfigInvalid(
+      `config.${invalid}`,
+      'boolean',
+      `config.${invalid} must be true or false`
     );
   }
 
@@ -1835,6 +1852,7 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(config);
         this.validatePaymentWritebackConfig(config);
         this.validateCatalogueModeConfig(config);
+        this.validateChannelWriteSwitchesConfig(config);
         this.validateAutoDispatchConfig(config);
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
@@ -2318,6 +2336,7 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(patch.config);
         this.validatePaymentWritebackConfig(patch.config);
         this.validateCatalogueModeConfig(patch.config);
+        this.validateChannelWriteSwitchesConfig(patch.config);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);

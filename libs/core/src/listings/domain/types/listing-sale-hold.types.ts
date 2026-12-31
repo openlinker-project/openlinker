@@ -31,7 +31,8 @@ export type ListingSaleHoldOutcome = (typeof ListingSaleHoldOutcomeValues)[numbe
 
 /**
  * Why a hold is not `applied`.
- * - `stock_sync_off`: the connection could write stock, but stock updates are switched off.
+ * - `stock_sync_off`: the connection could write stock, but stock updates are switched off
+ *   (the stock-updates role off, or the channel's `sendStock` switch off, #4775).
  * - `no_stock_write`: the connection has no way to write stock (one variant deleted).
  * - `error`: the write failed.
  */

@@ -55,7 +55,15 @@ export interface IInventoryQueryService {
    * back to `totalAvailable`.
    */
   getAvailabilityByVariantIds(
-    variantIds: readonly string[]
+    variantIds: readonly string[],
+    /**
+     * `forPublish` (#4775): the caller writes the answer to a channel. A
+     * variant with no stock source at all (no position, live or stale, and no
+     * active `InventoryMaster` claiming its product - `IStockSourceService`)
+     * then reads `availableToPromise: null` instead of a zero-filled `0`, so
+     * the caller writes nothing for it rather than taking an offer off sale.
+     */
+    options?: { forPublish?: boolean }
   ): Promise<readonly VariantAvailability[]>;
 
   /**

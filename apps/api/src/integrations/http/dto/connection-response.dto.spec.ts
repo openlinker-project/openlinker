@@ -165,6 +165,23 @@ describe('ConnectionResponseDto.fromDomain', () => {
       expect(oms.archivable).toBe(false);
     });
 
+    it('should report the channel write switches to every role, defaulting to on (#4775)', () => {
+      const dflt = ConnectionResponseDto.fromDomain(baseConnection, supportedCapabilities,
+        'parent-child', null, 'viewer');
+      expect(dflt.sendsStock).toBe(true);
+      expect(dflt.sendsPrices).toBe(true);
+
+      const off: Connection = {
+        ...baseConnection,
+        config: { ...baseConnection.config, sendStock: false, sendPrices: false },
+      };
+      const dto = ConnectionResponseDto.fromDomain(off, supportedCapabilities,
+        'parent-child', null, 'operator');
+      expect(dto.config).toEqual({});
+      expect(dto.sendsStock).toBe(false);
+      expect(dto.sendsPrices).toBe(false);
+    });
+
     describe('credentials after an archive / restore (#3657)', () => {
       it('should report a db-backed credential as editable and stored', () => {
         const dto = ConnectionResponseDto.fromDomain(baseConnection, supportedCapabilities,

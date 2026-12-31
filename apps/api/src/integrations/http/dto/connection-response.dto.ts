@@ -8,6 +8,7 @@
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
+import { readSendsPrices, readSendsStock } from '@openlinker/core/identifier-mapping';
 import {
   CoreCapabilityValues,
   VariantGroupingModelValues,
@@ -61,6 +62,27 @@ export class ConnectionResponseDto {
     example: true,
   })
   archivable!: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether OpenLinker sends stock to this channel (`config.sendStock`, #4775). Readable by every role, unlike `config`.',
+    example: true,
+  })
+  sendsStock!: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether OpenLinker sends prices to this channel (`config.sendPrices`, #4775). Readable by every role, unlike `config`.',
+    example: true,
+  })
+  sendsPrices!: boolean;
+
+  @ApiProperty({
+    description:
+      'The adapter declares a product master that takes units off its own stock for the orders it pulls from its own channels (#4775). The OpenLinker OMS would take them off a second time.',
+    example: false,
+  })
+  decrementsStockForOwnOrders!: boolean;
 
   @ApiPropertyOptional({ description: 'Adapter key', example: 'prestashop.webservice.v1' })
   adapterKey?: string;
@@ -183,6 +205,9 @@ export class ConnectionResponseDto {
     dto.credentialsBacked =
       dto.credentialsStored || (connection.credentialsRef === '' && requiresCredentials);
     dto.archivable = archivable;
+    dto.sendsStock = readSendsStock(connection.config);
+    dto.sendsPrices = readSendsPrices(connection.config);
+    dto.decrementsStockForOwnOrders = false;
     dto.adapterKey = connection.adapterKey;
     dto.enabledCapabilities = connection.enabledCapabilities;
     dto.supportedCapabilities = supportedCapabilities;

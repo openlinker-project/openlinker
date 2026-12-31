@@ -12,6 +12,11 @@ import type { OfferManagerPort } from '@openlinker/core/listings';
 import { isOfferQuantityBatchUpdater } from '@openlinker/core/listings';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
+  CONNECTION_PORT_TOKEN,
+  ConnectionPort,
+  readSendsStock,
+} from '@openlinker/core/identifier-mapping';
+import {
   ISyncCursorsService,
   SYNC_CURSORS_SERVICE_TOKEN,
   SYNC_LOCK_TOKEN,
@@ -36,6 +41,9 @@ import type { IInventorySyncService } from './inventory-sync.service.interface';
 import { Logger } from '@openlinker/shared/logging';
 import { getEnvBoolean } from '@openlinker/shared/config';
 
+/** `errorCode` on a push skipped because the channel's stock sending is off (#4775). */
+export const STOCK_SENDING_OFF_PUSH_CODE = 'stock_sending_off';
+
 @Injectable()
 export class InventorySyncService implements IInventorySyncService {
   private readonly logger = new Logger(InventorySyncService.name);
@@ -50,7 +58,10 @@ export class InventorySyncService implements IInventorySyncService {
     @Inject(SYNC_CURSORS_SERVICE_TOKEN)
     private readonly syncCursors: ISyncCursorsService,
     @Inject(CHANNEL_QUANTITY_PUSH_REPOSITORY_TOKEN)
-    private readonly pushes: ChannelQuantityPushRepositoryPort
+    private readonly pushes: ChannelQuantityPushRepositoryPort,
+    // #4775 - the channel's own "send stock" switch.
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort
   ) {}
 
   async updateOfferQuantity(
@@ -75,6 +86,29 @@ export class InventorySyncService implements IInventorySyncService {
     if (!getEnvBoolean('OL_OUTBOUND_STOCK_WRITES_ENABLED', true)) {
       this.logger.warn(
         `Skipped ${cmd.items.length} stock write(s) to connection ${connectionId}: OL_OUTBOUND_STOCK_WRITES_ENABLED=false`,
+      );
+      return { succeeded: [], failed: [] };
+    }
+
+    // #4775 - the operator switched stock sending off for this channel (a
+    // channel being moved over from another system). Every stock write to a
+    // channel reaches this method - the propagation fan-out, the stale-offer
+    // pause, the cancellation restore - so this one check covers them all.
+    // Nothing is written and nothing is reported failed (a retry would be
+    // told the same thing); each listing is recorded as a skipped push so the
+    // stock view says why the channel did not get the number.
+    if (!(await this.sendsStock(connectionId))) {
+      this.logger.warn(
+        `stock_write_suppressed_stock_sending_off connection=${connectionId} offers=${cmd.items.length}`
+      );
+      // Quantity `null`: nothing went out, and the number before the
+      // channel's publish controls is not one the channel would have got.
+      await this.recordPushes(
+        connectionId,
+        cmd.items.map((i) => ({ ...i, quantity: null })),
+        { succeeded: cmd.items.map((i) => i.offerId), failed: [] },
+        new Set(cmd.items.map((i) => i.offerId)),
+        STOCK_SENDING_OFF_PUSH_CODE
       );
       return { succeeded: [], failed: [] };
     }
@@ -219,6 +253,20 @@ export class InventorySyncService implements IInventorySyncService {
   }
 
   /**
+   * The channel's "send stock" switch (#4775). A connection that cannot be
+   * read keeps the default (send): the adapter lookup right after this fails
+   * for it anyway, with its own error.
+   */
+  private async sendsStock(connectionId: string): Promise<boolean> {
+    try {
+      const connection = await this.connections.get(connectionId);
+      return readSendsStock(connection.config);
+    } catch {
+      return true;
+    }
+  }
+
+  /**
    * Records what this call sent each listing (#4062), so an operator can tell
    * "we sent the wrong number" from "we sent nothing" from "the channel refused
    * it". Best-effort: a failed insert is logged and never fails the write it
@@ -232,7 +280,8 @@ export class InventorySyncService implements IInventorySyncService {
     connectionId: string,
     items: readonly (Omit<UpdateOfferQuantityCommand, 'quantity'> & { quantity: number | null })[],
     result: UpdateOfferQuantitiesBatchResult,
-    superseded: ReadonlySet<string>
+    superseded: ReadonlySet<string>,
+    skippedCode: string | null = null
   ): Promise<void> {
     const pushedAt = new Date();
     const succeeded = new Set(result.succeeded);
@@ -256,7 +305,11 @@ export class InventorySyncService implements IInventorySyncService {
         productVariantId: item.productVariantId ?? null,
         quantity: item.quantity,
         outcome,
-        errorCode: failure ? failure.errorCode.slice(0, 48) : null,
+        errorCode: failure
+          ? failure.errorCode.slice(0, 48)
+          : outcome === 'skipped'
+            ? skippedCode
+            : null,
         message: failure?.message ?? null,
         observedAt: observedAt && !Number.isNaN(observedAt.getTime()) ? observedAt : null,
         pushedAt,

@@ -148,6 +148,20 @@
     "syncCapability": "Możliwość synchronizacji",
     "title": "Replikacja katalogu"
   },
+  "channelWrites": {
+    "errorTitle": "Nie udało się zapisać",
+    "prices": {
+      "off": "OpenLinker nie wysyła cen do tego kanału. Zmiana ceny nie trafia do przeglądu i nic nie jest publikowane.",
+      "on": "OpenLinker wysyła zmiany cen do tego kanału.",
+      "title": "Wysyłaj ceny"
+    },
+    "stock": {
+      "off": "OpenLinker nie wysyła stanów do tego kanału, nawet 0 dla usuniętego produktu. Nie tworzy tu też ofert.",
+      "on": "OpenLinker wysyła stany do tego kanału.",
+      "title": "Wysyłaj stany"
+    },
+    "title": "Co OpenLinker wysyła do tego kanału"
+  },
   "codCurrencySupport": {
     "description": "Przewoźnik pobiera płatność za pobraniem w tych walutach.",
     "label": "Obsługiwane waluty pobrania"
@@ -1970,6 +1984,12 @@
     "readOnly": "Tylko do odczytu. <link>Zarządzaj w Ustawienia → Kierowanie dokumentów sprzedaży</link>",
     "status": "Status",
     "title": "Dokument sprzedaży"
+  },
+  "selfDecrementingMaster": {
+    "offBody": "Nie włączaj pakowania w OpenLinkerze, dopóki ten system obsługuje kanały sprzedaży. OpenLinker zdjąłby sprzedane sztuki drugi raz.",
+    "offTitle": "{connection} sam zdejmuje sztuki za zamówienia, które pobiera",
+    "onBody": "Pakowanie w OpenLinkerze jest włączone. Za zamówienie, które pobiera też ten system, sztuki schodzą dwa razy. Wyłącz pakowanie w OpenLinkerze, dopóki ten system obsługuje kanały sprzedaży.",
+    "onTitle": "{connection} i OpenLinker zdejmują sztuki"
   },
   "setDefaultBankAccount": {
     "errorDescription": "Konto zostało zapisane w OpenLinker, ale dostawca fakturowania nadal pokazuje poprzednie konto domyślne. {message}",

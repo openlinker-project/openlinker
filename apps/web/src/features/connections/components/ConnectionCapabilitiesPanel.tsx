@@ -39,6 +39,8 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { CapabilityName } from './capability-name';
 import { OwnShopPackingSection } from './own-shop-packing-section';
+import { ChannelWritesSection } from './channel-writes-section';
+import { SelfDecrementingMasterNotice } from './self-decrementing-master-notice';
 
 interface ConnectionCapabilitiesPanelProps {
   connection: Connection;
@@ -346,6 +348,9 @@ export function ConnectionCapabilitiesPanel({
           })}
         </ul>
       )}
+
+      {!readOnly ? <ChannelWritesSection connection={connection} /> : null}
+      <SelfDecrementingMasterNotice connection={connection} omsRoutingOn={omsRoutingOn} />
 
       {startPrompt ? (
         <div className="capability-list__order-start" data-testid="capability-order-start">

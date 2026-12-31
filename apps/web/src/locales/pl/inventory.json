@@ -672,6 +672,7 @@
         },
         "quantityUnknown": "brak liczby",
         "skippedHint": "Kanał miał już nowszą liczbę.",
+        "stockSendingOffHint": "Wysyłanie stanów do tego kanału jest wyłączone, więc nic nie wysłano.",
         "title": "Wysłane do kanałów"
       },
       "tech": {
