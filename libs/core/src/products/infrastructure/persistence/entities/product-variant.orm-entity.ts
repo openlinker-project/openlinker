@@ -10,6 +10,7 @@
 import {
   Check,
   Entity,
+  Index,
   PrimaryColumn,
   Column,
   CreateDateColumn,
@@ -20,6 +21,7 @@ import {
 import { ProductOrmEntity } from './product.orm-entity';
 
 @Entity('product_variants')
+@Index('IDX_product_variants_productId', ['productId'])
 // #3588: same names as the migration, so the synchronize-built test schema
 // enforces the cost pair and the non-negative rule too.
 @Check('CHK_product_variants_cost_pair', '("netUnitCost" IS NULL) = ("costCurrency" IS NULL)')

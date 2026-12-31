@@ -79,6 +79,7 @@ export { ArchiveConnectionButton } from './components/archive-connection-button'
 export { RestoreConnectionButton } from './components/restore-connection-button';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useCatalogueStreamAttentionQuery } from './hooks/use-catalogue-stream-query';
+export { useShopProductLinksAttentionQuery } from './hooks/use-shop-product-links-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
 // #4228 - the order-history choice, shared with the Allegro wizard (its flow leaves for OAuth).

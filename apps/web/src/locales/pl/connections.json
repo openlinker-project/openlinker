@@ -202,9 +202,16 @@
     "description": "OpenLinker dodaje do tego sklepu każdy produkt z połączonego katalogu i aktualizuje go, gdy zmieni się w katalogu.",
     "draft": "Szkic",
     "heading": "Automatyczne wysyłanie produktów",
-    "help": "Stan magazynowy i widoczność są ustawiane tylko przy dodaniu produktu. Późniejsze zmiany zostawiają je takie, jakie są w sklepie. Produkty, które już są w sklepie, pozostają bez zmian, dopóki nie zmienią się w katalogu.",
+    "help": "Stan magazynowy i widoczność są ustawiane tylko przy dodaniu produktu. Późniejsze zmiany zostawiają je takie, jakie są w sklepie. Produkty sklepu połączone z katalogiem pozostają bez zmian, dopóki nie zmienią się w katalogu.",
     "needsCatalog": "Najpierw wybierz połączenie z katalogiem produktów.",
     "newProducts": "Nowe produkty",
+    "notChecked": "Jeśli w tym sklepie są już produkty z katalogu, mogą zostać dodane drugi raz albo odrzucone. <link>Najpierw sprawdź sklep i je połącz</link>.",
+    "pairsWaiting": {
+      "few": "{n} produkty w sklepie pasują do katalogu i nie są połączone. Mogą zostać dodane drugi raz albo odrzucone. <link>Najpierw je połącz</link>.",
+      "many": "{n} produktów w sklepie pasuje do katalogu i nie jest połączonych. Mogą zostać dodane drugi raz albo odrzucone. <link>Najpierw je połącz</link>.",
+      "one": "{n} produkt w sklepie pasuje do katalogu i nie jest połączony. Może zostać dodany drugi raz albo odrzucony. <link>Najpierw go połącz</link>.",
+      "other": "{n} produktu w sklepie pasuje do katalogu i nie jest połączone. Mogą zostać dodane drugi raz albo odrzucone. <link>Najpierw je połącz</link>."
+    },
     "published": "Opublikowane",
     "toggle": "Wysyłaj produkty z katalogu do tego sklepu"
   },
@@ -470,7 +477,8 @@
       "health": "Kondycja",
       "healthAttention": "Są nieudane zadania",
       "orders": "Zamówienia",
-      "overview": "Przegląd"
+      "overview": "Przegląd",
+      "products": "Produkty w sklepie"
     }
   },
   "connectionDiagnosticsPanel": {
@@ -2137,6 +2145,112 @@
     "configure": "Skonfiguruj w Mapowaniach",
     "intro": "Kto tworzy etykietę przewozową (przewoźnik) dla każdej metody dostawy, osobno dla kanału sprzedaży. Dotyczy etykiet i przewoźników, nie tego, kto pakuje paczkę. Metody bez przewoźnika wysyła Twój sklep.",
     "noChannels": "Z tym sklepem nie połączono jeszcze żadnego kanału sprzedaży. Połącz kanał, a potem przypisz, kto wysyła jego metody dostawy."
+  },
+  "shopProductLinks": {
+    "barcode": "EAN",
+    "checkingTitle": "Sprawdzanie sklepu",
+    "columns": {
+      "catalog": "W katalogu",
+      "shop": "W sklepie"
+    },
+    "comparing": "Porównywanie ich z katalogiem.",
+    "description": "Połącz produkty, które są już w tym sklepie, ze swoim katalogiem. OpenLinker będzie je wtedy aktualizować, zamiast dodawać drugi raz.",
+    "emptyBody": "Zajrzyj do pozostałych kart albo sprawdź sklep ponownie po zmianie.",
+    "emptyTitle": "Nic tu nie ma",
+    "errorTitle": "Nie udało się wczytać produktów sklepu",
+    "lastCheck": "Sprawdzono <when></when>",
+    "leaveHint": "Możesz opuścić tę stronę.",
+    "link": "Połącz",
+    "linkAll": "Połącz wszystkie ({n})",
+    "linkAllTitle": {
+      "few": "Połączyć {n} produkty z katalogiem?",
+      "many": "Połączyć {n} produktów z katalogiem?",
+      "one": "Połączyć {n} produkt z katalogiem?",
+      "other": "Połączyć {n} produktu z katalogiem?"
+    },
+    "linkEffect": "Teraz w sklepie nic się nie zmieni. Następna zmiana produktu w katalogu nadpisze w sklepie jego nazwę, opis, cenę i zdjęcia.",
+    "linkedToast": {
+      "few": "Połączono {n} produkty",
+      "many": "Połączono {n} produktów",
+      "one": "Połączono {n} produkt",
+      "other": "Połączono {n} produktu"
+    },
+    "linking": {
+      "few": "Zostały {n} produkty.",
+      "many": "Zostało {n} produktów.",
+      "one": "Został {n} produkt.",
+      "other": "Zostało {n} produktu."
+    },
+    "linkingStoppedTitle": "Łączenie zatrzymało się",
+    "linkingTitle": "Łączenie produktów",
+    "loadingMessage": "Odczytywanie wyniku ostatniego sprawdzenia.",
+    "loadingTitle": "Wczytywanie produktów sklepu",
+    "needsCatalog": "Z tym sklepem nie połączono katalogu produktów, więc nie ma z czym porównać jego produktów. <link>Wybierz katalog</link>.",
+    "neverCheckedBody": "OpenLinker odczyta produkty ze sklepu i znajdzie te same w Twoim katalogu po SKU i EAN. Nic nie zostanie połączone bez Twojej zgody.",
+    "neverCheckedTitle": "Czy w tym sklepie są już produkty?",
+    "notInCatalog": "Usunięty z katalogu",
+    "notSupported": "OpenLinker nie potrafi odczytać produktów tego sklepu.",
+    "pick": "Połącz z tym",
+    "publishedHere": "Dodany przez OpenLinkera",
+    "reading": {
+      "few": "Odczytano dotąd {n} produkty.",
+      "many": "Odczytano dotąd {n} produktów.",
+      "one": "Odczytano dotąd {n} produkt.",
+      "other": "Odczytano dotąd {n} produktu."
+    },
+    "reasons": {
+      "different-variants": "Sklep i katalog inaczej dzielą warianty tego produktu. Po połączeniu następna zmiana dodałaby drugi produkt. Ujednolić podział, a potem sprawdź ponownie.",
+      "linked-elsewhere": "Ten produkt albo ten wariant jest już połączony z innym.",
+      "several-in-catalogue": "Ten kod ma w katalogu więcej niż jeden wariant. Wybierz właściwy.",
+      "several-in-shop": "Ten kod ma w sklepie więcej niż jeden produkt. Połącz tylko właściwy."
+    },
+    "refusedToast": {
+      "few": "Nie udało się połączyć {n} produktów. Są teraz na karcie Niejasne albo Brak w katalogu.",
+      "many": "Nie udało się połączyć {n} produktów. Są teraz na karcie Niejasne albo Brak w katalogu.",
+      "one": "Nie udało się połączyć {n} produktu. Jest teraz na karcie Niejasne albo Brak w katalogu.",
+      "other": "Nie udało się połączyć {n} produktu. Są teraz na karcie Niejasne albo Brak w katalogu."
+    },
+    "resume": "Kontynuuj",
+    "retry": "Ponów",
+    "selectAll": "Zaznacz wszystkie produkty na tej stronie",
+    "selected": {
+      "few": "Zaznaczono {n} produkty",
+      "many": "Zaznaczono {n} produktów",
+      "one": "Zaznaczono {n} produkt",
+      "other": "Zaznaczono {n} produktu"
+    },
+    "sku": "SKU",
+    "start": "Sprawdź sklep",
+    "startAgain": "Sprawdź ponownie",
+    "stoppedBody": "OpenLinker nie dokończył pracy i sam spróbuje ponownie. Możesz też kontynuować teraz. Dotychczasowy postęp jest zapisany. Powód jest na karcie <link>Kondycja</link>.",
+    "stoppedTitle": "Sprawdzanie zatrzymało się",
+    "tabHelp": {
+      "linked": "OpenLinker aktualizuje te produkty, gdy zmienią się w katalogu.",
+      "suggested": "Jeden produkt w sklepie i jeden wariant w katalogu mają ten sam kod. Sprawdź pary i je połącz.",
+      "unclear": "Te produkty pasują do czegoś w katalogu, ale samo ich połączenie mogłoby być błędem.",
+      "unmatched": "Żaden wariant w katalogu nie ma SKU ani EAN tych produktów. Popraw kod w sklepie albo w katalogu i sprawdź ponownie."
+    },
+    "tabs": {
+      "linked": "Połączone",
+      "suggested": "Do zatwierdzenia",
+      "unclear": "Niejasne",
+      "unmatched": "Brak w katalogu"
+    },
+    "tabsLabel": "Wynik sprawdzenia",
+    "title": "Produkty, które są już w sklepie",
+    "unlink": "Rozłącz",
+    "unlinkEffect": "Produkt zostaje w sklepie. OpenLinker przestanie go aktualizować i może dodać go drugi raz, jeśli go opublikujesz.",
+    "unlinkTitle": "Rozłączyć ten produkt?"
+  },
+  "shopProductLinksNotifier": {
+    "action": "Sprawdź pary",
+    "body": {
+      "few": "{n} produkty w sklepie pasują do katalogu. Sprawdź pary i zatwierdź je.",
+      "many": "{n} produktów w sklepie pasuje do katalogu. Sprawdź pary i zatwierdź je.",
+      "one": "{n} produkt w sklepie pasuje do katalogu. Sprawdź parę i zatwierdź ją.",
+      "other": "{n} produktu w sklepie pasuje do katalogu. Sprawdź pary i zatwierdź je."
+    },
+    "title": "Produkty w {shop} są gotowe do połączenia"
   },
   "shoperSetupForm": {
     "beforeYouStart": {

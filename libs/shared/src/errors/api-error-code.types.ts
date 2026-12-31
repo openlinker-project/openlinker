@@ -47,6 +47,11 @@ export const ApiErrorCodeValues = [
   'CONNECTION_MASTER_PUBLISHER_CONFLICT',
   'CATALOGUE_STREAM_SHOP_UNSUPPORTED',
   'CATALOGUE_STREAM_NEEDS_MASTER',
+  'SHOP_PRODUCT_LINK_UNSUPPORTED',
+  'SHOP_PRODUCT_LINK_NEEDS_MASTER',
+  /** The products of the shop are being checked or linked. Try again when that ends. */
+  'SHOP_PRODUCT_LINK_BUSY',
+  'SHOP_PRODUCT_LINK_NOT_FOUND',
   /** The adapter does not offer these capabilities. params: `adapterKey`, `capabilities`. */
   'CONNECTION_CAPABILITIES_UNSUPPORTED',
   /** Fulfilment routing needs an active inventory location first. */

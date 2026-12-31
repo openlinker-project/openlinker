@@ -142,6 +142,8 @@ export const JobTypeValues = [
   'shop.product.statusSync',
   // One pass of the master catalogue to a shop that follows it (#4710).
   'shop.catalogue.stream',
+  // Reads the products of a shop and links the approved ones to the catalogue (#4729).
+  'shop.product.link',
 
   // Shipping (core-owned; capability-scoped, executed by worker)
   'shipping.pickupPoint.refreshFrequent',
@@ -472,6 +474,7 @@ export const ConnectionWideJobTypeValues = [
   'master.inventory.syncAll',
   'shop.product.statusSync',
   'shop.catalogue.stream',
+  'shop.product.link',
   'shipping.pickupPoint.refreshFrequent',
   'invoicing.regulatoryStatus.reconcile',
   'invoicing.offlineSubmission.resubmit',

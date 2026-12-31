@@ -48,6 +48,11 @@ An update of a published product uploads photos only when the product has none i
 adds a photo on every upload and cannot say where one came from (#4710). To replace photos, delete them in the shop
 and publish the product again.
 
+The publisher also lists the products a shop already has (#4729), so an operator can link them to the catalogue. A
+product without combinations is listed under its product id. A combination is listed under `{productId}:{combinationId}`,
+because a product and a combination can have the same number, with the product id as its parent and the combination id as
+the id the orders carry. Publishing to a linked combination needs the variant support of #4728.
+
 Plus the registered side services:
 
 - Connection tester — [`prestashop-connection-tester.adapter.ts`](./src/infrastructure/adapters/prestashop-connection-tester.adapter.ts)

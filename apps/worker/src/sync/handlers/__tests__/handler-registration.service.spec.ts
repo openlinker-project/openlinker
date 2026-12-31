@@ -68,7 +68,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(() => registry.assertFullLaneCoverage()).not.toThrow();
   });
 
-  it('should partition the 79 job types 21/43/5/10 per ADR-050 decision 1', () => {
+  it('should partition the 81 job types 21/45/5/10 per ADR-050 decision 1', () => {
     // 17: four of the SIX fulfilment job types are `realtime` by
     // cost-of-starvation. The other two, #2712's
     // `fulfillment.work.timeoutSweep` and #2728's
@@ -175,7 +175,8 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // a re-decision of orders already waiting, whose documents are `fiscal` jobs.
     // `fiscalization.registration.reconcile` is the forty-third: a cron-paced
     // re-check of in-doubt receipts that nobody is waiting on.
-    expect(registry.getJobTypesByLane('bulk')).toHaveLength(44);
+    // #4729's `shop.product.link` is one more: it reads a whole shop, page by page.
+    expect(registry.getJobTypesByLane('bulk')).toHaveLength(45);
     expect(registry.getJobTypesByLane('fiscal')).toHaveLength(5);
     // #4179's `marketplace.notifications.drain` is the eighth: like the orders
     // poll it shortens, one cron-paced read that enqueues `realtime` children.

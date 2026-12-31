@@ -101,6 +101,11 @@ export const PRICE_CHANGES_SERVICE_TOKEN = Symbol('IPriceChangesService');
 // Master catalogue to a shop without an operator's click (#4710)
 export const CATALOGUE_STREAM_REPOSITORY_TOKEN = Symbol('CatalogueStreamRepositoryPort');
 export const CATALOGUE_STREAM_SERVICE_TOKEN = Symbol('ICatalogueStreamService');
+// Products that are in a shop already, linked to the catalogue (#4729)
+export const SHOP_PRODUCT_LINK_CHECK_REPOSITORY_TOKEN = Symbol('ShopProductLinkCheckRepositoryPort');
+export const SHOP_PRODUCT_LINK_REPOSITORY_TOKEN = Symbol('ShopProductLinkRepositoryPort');
+export const SHOP_PRODUCT_LINK_SERVICE_TOKEN = Symbol('IShopProductLinkService');
+export const SHOP_PRODUCT_LINK_RUN_SERVICE_TOKEN = Symbol('IShopProductLinkRunService');
 // Destination currency resolution (#3203)
 export const DESTINATION_CURRENCY_RESOLUTION_SERVICE_TOKEN = Symbol(
   'IDestinationCurrencyResolutionService'

@@ -1,4 +1,4 @@
-import type { ConnectionFilters } from './connections.types';
+import type { ConnectionFilters, ShopProductLinkPageInput } from './connections.types';
 
 export const connectionsQueryKeys = {
   all: ['connections'] as const,
@@ -16,6 +16,19 @@ export const connectionsQueryKeys = {
   catalogTrust: (connectionId: string) => ['connections', 'catalog-trust', connectionId] as const,
   catalogueStream: (connectionId: string) =>
     ['connections', 'catalogue-stream', connectionId] as const,
+  shopProductLinks: (connectionId: string) =>
+    ['connections', 'shop-product-links', connectionId] as const,
+  shopProductLinksPage: (connectionId: string, page: ShopProductLinkPageInput, version: string) =>
+    [
+      'connections',
+      'shop-product-links',
+      connectionId,
+      page.status,
+      page.limit,
+      page.offset,
+      version,
+    ] as const,
+  shopProductLinksAttention: () => ['connections', 'shop-product-links-attention'] as const,
   catalogueStreamAttention: () => ['connections', 'catalogue-stream-attention'] as const,
   paymentMapSupport: (connectionId: string) =>
     ['connections', 'payment-map-support', connectionId] as const,

@@ -64,6 +64,7 @@ import { ShopProductPublishHandler } from './shop-product-publish.handler';
 import { AutomationTriggerDeadlineSweepHandler } from './automation-trigger-deadline-sweep.handler';
 import { ShopProductStatusSyncHandler } from './shop-product-status-sync.handler';
 import { ShopCatalogueStreamHandler } from './shop-catalogue-stream.handler';
+import { ShopProductLinkHandler } from './shop-product-link.handler';
 import { DestinationTaxonomySyncHandler } from './destination-taxonomy-sync.handler';
 import { InvoicingIssueHandler } from './invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './invoicing-marketplace-upload.handler';
@@ -146,6 +147,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly automationTriggerDeadlineSweepHandler: AutomationTriggerDeadlineSweepHandler,
     private readonly shopProductStatusSyncHandler: ShopProductStatusSyncHandler,
     private readonly shopCatalogueStreamHandler: ShopCatalogueStreamHandler,
+    private readonly shopProductLinkHandler: ShopProductLinkHandler,
     private readonly destinationTaxonomySyncHandler: DestinationTaxonomySyncHandler,
     private readonly invoicingIssueHandler: InvoicingIssueHandler,
     private readonly invoicingMarketplaceUploadHandler: InvoicingMarketplaceUploadHandler,
@@ -612,6 +614,9 @@ export class HandlerRegistrationService implements OnModuleInit {
       this.shopCatalogueStreamHandler,
       'fan-out'
     );
+    // Products a shop already has, linked to the catalogue (#4729). `bulk`: it reads a
+    // whole shop, and nobody waits for the answer.
+    this.handlerRegistry.register('shop.product.link', this.shopProductLinkHandler, 'bulk');
     // Register shop product status-sync handler (#1845)
     this.handlerRegistry.register(
       'shop.product.statusSync',

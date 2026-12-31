@@ -67,7 +67,11 @@ import {
 import { MasterCatalogConnectionNotConfiguredException } from '../../domain/exceptions/master-catalog-connection-not-configured.exception';
 import type { ProductPublishBuilderValidationIssue } from '../../domain/exceptions/product-publish-builder-validation.exception';
 import { ProductPublishBuilderValidationException } from '../../domain/exceptions/product-publish-builder-validation.exception';
-import { ATTRIBUTE_PROJECTION_SERVICE_TOKEN } from '../../listings.tokens';
+import { ShopProductLinkRepositoryPort } from '../../domain/ports/shop-product-link-repository.port';
+import {
+  ATTRIBUTE_PROJECTION_SERVICE_TOKEN,
+  SHOP_PRODUCT_LINK_REPOSITORY_TOKEN,
+} from '../../listings.tokens';
 import { IAttributeProjectionService } from '../interfaces/attribute-projection.service.interface';
 import type { IProductPublishBuilderService } from '../interfaces/product-publish-builder.service.interface';
 import type { BuildPublishProductCommandInput } from '../types/product-publish-builder.types';
@@ -95,7 +99,9 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     @Inject(ATTRIBUTE_PROJECTION_SERVICE_TOKEN)
     private readonly attributeProjection: IAttributeProjectionService,
     @Inject(AVAILABILITY_SERVICE_TOKEN)
-    private readonly availabilityService: IAvailabilityService
+    private readonly availabilityService: IAvailabilityService,
+    @Inject(SHOP_PRODUCT_LINK_REPOSITORY_TOKEN)
+    private readonly shopProductLinks: ShopProductLinkRepositoryPort
   ) {}
 
   async buildPublishProductCommand(
@@ -150,7 +156,8 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
         : resolveVariantDefaultImages(variant, siblings, product.images);
     // A sibling deleted at the master (#1689 `isStale`) is not published, so it
     // neither makes a group of one nor adds its values to the parent's options.
-    const variantGroup = this.resolveVariantGroup(
+    const variantGroup = await this.resolveVariantGroup(
+      input.connectionId,
       variant,
       siblings.filter((sibling) => sibling.isStale !== true),
       variationImages
@@ -352,20 +359,28 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   }
 
   /**
-   * Pure helper (#1836): build the shop-neutral grouping hint for a sibling of
-   * a multi-variant product. Returns `undefined` for single-variant / simple
+   * Build the shop-neutral grouping hint for a sibling of a multi-variant product
+   * (#1836). Returns `undefined` for single-variant / simple
    * products (`siblings.length <= 1`) so they publish standalone, preserving
    * the exact pre-#1836 simple-product path. `groupAttributeValues` unions
    * every sibling's own distinguishing values per attribute name so the
    * destination's parent record can declare the full option set regardless of
    * which sibling happens to publish first.
+   *
+   * `undefined` too when an operator linked a variant to a shop product of its own
+   * (#4729): that shop sells the variants as separate products, and grouping them would
+   * add another product beside the linked ones.
    */
-  private resolveVariantGroup(
+  private async resolveVariantGroup(
+    connectionId: string,
     variant: ProductVariant,
     siblings: ProductVariant[],
     variationImages: string[] | null
-  ): PublishProductVariantGroup | undefined {
-    if (siblings.length <= 1) {
+  ): Promise<PublishProductVariantGroup | undefined> {
+    if (
+      siblings.length <= 1 ||
+      (await this.shopProductLinks.keepsVariantsSeparate(connectionId, variant.productId))
+    ) {
       return undefined;
     }
     const groupAttributeValues: Record<string, string[]> = {};

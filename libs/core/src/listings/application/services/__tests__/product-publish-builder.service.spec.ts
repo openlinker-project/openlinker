@@ -36,6 +36,7 @@ describe('ProductPublishBuilderService', () => {
     provisionCategory?: jest.Mock;
     publishesVariantGroups?: jest.Mock;
   };
+  let shopProductLinks: { keepsVariantsSeparate: jest.Mock };
   let service: ProductPublishBuilderService;
 
   const baseInput = {
@@ -97,12 +98,15 @@ describe('ProductPublishBuilderService', () => {
       ),
     };
 
+    shopProductLinks = { keepsVariantsSeparate: jest.fn().mockResolvedValue(false) };
+
     service = new ProductPublishBuilderService(
       products as never,
       connectionPort as never,
       integrations as never,
       projection as never,
-      availabilityService as never
+      availabilityService as never,
+      shopProductLinks as never
     );
   });
 
@@ -753,6 +757,19 @@ describe('ProductPublishBuilderService', () => {
         expect(command.variantGroup).not.toHaveProperty('imageUrls');
         expect(command.content?.imageUrls).toEqual(['http://img/mine']);
       });
+    });
+
+    it('should not group the variants a shop keeps as separate products (#4729)', async () => {
+      products.getVariantsByProductId.mockResolvedValue([
+        { id: VARIANT, productId: 'prod-1', attributes: { Color: 'Red' } },
+        { id: 'variant-2', productId: 'prod-1', attributes: { Color: 'Blue' } },
+      ]);
+      shopProductLinks.keepsVariantsSeparate.mockResolvedValue(true);
+
+      const command = await service.buildPublishProductCommand(baseInput);
+
+      expect(shopProductLinks.keepsVariantsSeparate).toHaveBeenCalledWith(CONN, 'prod-1');
+      expect(command.variantGroup).toBeUndefined();
     });
 
     it('should not stamp externalParentProductId on the builder-produced variantGroup (resolved downstream by the execution service)', async () => {

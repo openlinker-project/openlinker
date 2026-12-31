@@ -196,9 +196,14 @@
     "description": "OpenLinker adds every product of the linked catalog to this shop and updates it when the catalog changes.",
     "draft": "Draft",
     "heading": "Send products automatically",
-    "help": "Stock and visibility are set only when a product is added. Later changes leave them as they are in the shop. Products that are already in the shop stay as they are until they change in the catalog.",
+    "help": "Stock and visibility are set only when a product is added. Later changes leave them as they are in the shop. Products of the shop that are linked to the catalog stay as they are until they change there.",
     "needsCatalog": "Choose the product catalog connection first.",
     "newProducts": "New products",
+    "notChecked": "If this shop already has products from the catalog, they may be added a second time or refused. <link>Check the shop and link them first</link>.",
+    "pairsWaiting": {
+      "one": "{n} product in the shop matches the catalog and is not linked. It may be added a second time or refused. <link>Link it first</link>.",
+      "other": "{n} products in the shop match the catalog and are not linked. They may be added a second time or refused. <link>Link them first</link>."
+    },
     "published": "Published",
     "toggle": "Send the products of the catalog to this shop"
   },
@@ -462,7 +467,8 @@
       "health": "Health",
       "healthAttention": "Some jobs failed",
       "orders": "Orders",
-      "overview": "Overview"
+      "overview": "Overview",
+      "products": "Products in the shop"
     }
   },
   "connectionDiagnosticsPanel": {
@@ -2077,6 +2083,98 @@
     "configure": "Configure in Mappings",
     "intro": "Who creates the shipping label (the carrier) for each delivery method, per sales channel. This is about labels and carriers, not about who packs the box. Methods without a carrier are shipped by your shop.",
     "noChannels": "No sales channel is connected to this shop yet. Connect one, then assign who ships its delivery methods."
+  },
+  "shopProductLinks": {
+    "barcode": "EAN",
+    "checkingTitle": "Checking the shop",
+    "columns": {
+      "catalog": "In the catalog",
+      "shop": "In the shop"
+    },
+    "comparing": "Comparing them with the catalog.",
+    "description": "Link the products this shop already has to your catalog. OpenLinker then updates them instead of adding them a second time.",
+    "emptyBody": "Look at the other tabs, or check the shop again after a change.",
+    "emptyTitle": "Nothing here",
+    "errorTitle": "Unable to load the products of the shop",
+    "lastCheck": "Checked <when></when>",
+    "leaveHint": "You can leave this page.",
+    "link": "Link",
+    "linkAll": "Link all ({n})",
+    "linkAllTitle": {
+      "one": "Link {n} product to the catalog?",
+      "other": "Link {n} products to the catalog?"
+    },
+    "linkEffect": "Nothing changes in the shop now. The next change of a product in the catalog overwrites its name, description, price and photos in the shop.",
+    "linkedToast": {
+      "one": "{n} product linked",
+      "other": "{n} products linked"
+    },
+    "linking": {
+      "one": "{n} product left.",
+      "other": "{n} products left."
+    },
+    "linkingStoppedTitle": "Linking has stopped",
+    "linkingTitle": "Linking products",
+    "loadingMessage": "Reading what the last check found.",
+    "loadingTitle": "Loading the products of the shop",
+    "needsCatalog": "No product catalog is linked to this shop, so there is nothing to compare its products with. <link>Choose a catalog</link>.",
+    "neverCheckedBody": "OpenLinker reads the products of the shop and finds the same ones in your catalog by SKU and EAN. Nothing is linked until you approve it.",
+    "neverCheckedTitle": "Does this shop already have products?",
+    "notInCatalog": "Deleted from the catalog",
+    "notSupported": "OpenLinker cannot read the products of this shop.",
+    "pick": "Link to this one",
+    "publishedHere": "Added by OpenLinker",
+    "reading": {
+      "one": "{n} product read so far.",
+      "other": "{n} products read so far."
+    },
+    "reasons": {
+      "different-variants": "The shop and the catalog split the variants of this product differently. Linking it would add a second product at the next change. Make them the same, then check again.",
+      "linked-elsewhere": "This product or this variant is already linked to another one.",
+      "several-in-catalogue": "More than one variant in the catalog has this code. Pick the right one.",
+      "several-in-shop": "More than one product in the shop has this code. Link only the right one."
+    },
+    "refusedToast": {
+      "one": "{n} product could not be linked. It is now on the Unclear or Not in the catalog tab.",
+      "other": "{n} products could not be linked. They are now on the Unclear or Not in the catalog tab."
+    },
+    "resume": "Continue",
+    "retry": "Retry",
+    "selectAll": "Select all products on this page",
+    "selected": {
+      "one": "{n} product selected",
+      "other": "{n} products selected"
+    },
+    "sku": "SKU",
+    "start": "Check the shop",
+    "startAgain": "Check again",
+    "stoppedBody": "OpenLinker could not finish it and tries again by itself. You can also continue now. Nothing that was already done is lost. The reason is on the <link>Health tab</link>.",
+    "stoppedTitle": "The check has stopped",
+    "tabHelp": {
+      "linked": "OpenLinker updates these products when they change in the catalog.",
+      "suggested": "One product in the shop and one variant in the catalog have the same code. Check the pairs and link them.",
+      "unclear": "These match something in the catalog, but linking them on its own could be wrong.",
+      "unmatched": "No variant in the catalog has the SKU or EAN of these products. Correct the code in the shop or in the catalog, then check again."
+    },
+    "tabs": {
+      "linked": "Linked",
+      "suggested": "To approve",
+      "unclear": "Unclear",
+      "unmatched": "Not in the catalog"
+    },
+    "tabsLabel": "Result of the check",
+    "title": "Products already in the shop",
+    "unlink": "Unlink",
+    "unlinkEffect": "The product stays in the shop. OpenLinker no longer updates it, and may add it again if you publish it.",
+    "unlinkTitle": "Unlink this product?"
+  },
+  "shopProductLinksNotifier": {
+    "action": "Check the pairs",
+    "body": {
+      "one": "{n} product in the shop matches your catalog. Check the pair and approve it.",
+      "other": "{n} products in the shop match your catalog. Check the pairs and approve them."
+    },
+    "title": "Products in {shop} are ready to link"
   },
   "shoperSetupForm": {
     "beforeYouStart": {

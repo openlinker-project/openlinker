@@ -13,6 +13,7 @@ import { ConnectionConfigPanel } from '../../features/connections/components/Con
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
 import { CatalogueStreamPanel } from '../../features/connections/components/catalogue-stream-panel';
+import { ShopProductLinksPanel } from '../../features/connections/components/shop-product-links-panel';
 import { OAuthReauthBanner } from '../../features/connections/components/oauth-reauth-banner';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
@@ -268,7 +269,7 @@ function ArchivedBanner({ connection }: { connection: Connection }): ReactElemen
   );
 }
 
-const TAB_VALUES = ['overview', 'orders', 'health', 'actions', 'config', 'gifts'] as const;
+const TAB_VALUES = ['overview', 'orders', 'products', 'health', 'actions', 'config', 'gifts'] as const;
 type TabValue = (typeof TAB_VALUES)[number];
 
 
@@ -525,6 +526,10 @@ export function ConnectionDetailPage(): ReactElement {
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
   const isOrderSource = connection?.enabledCapabilities.includes(ORDER_SOURCE_CAPABILITY) ?? false;
+  // A shop that is the catalogue itself has nothing to link (#4729).
+  const takesProducts =
+    connection?.enabledCapabilities.includes('ProductPublisher') === true &&
+    !connection.enabledCapabilities.includes('ProductMaster');
   // Set by a carrier wizard on the page it lands on (#3958). Compared with a
   // literal only, like `from` below.
   const justCreated = searchParams.get(CONNECTION_CREATED_PARAM) === '1';
@@ -705,6 +710,9 @@ export function ConnectionDetailPage(): ReactElement {
             {isOrderSource && !isOms ? (
               <TabsTrigger value="orders">{copy.tabs.orders}</TabsTrigger>
             ) : null}
+            {takesProducts ? (
+              <TabsTrigger value="products">{copy.tabs.products}</TabsTrigger>
+            ) : null}
             <TabsTrigger value="health">
               {copy.tabs.health}
               {healthAttention ? (
@@ -823,6 +831,12 @@ export function ConnectionDetailPage(): ReactElement {
           {isOrderSource && !isOms ? (
             <TabsContent value="orders">
               <OrderSyncPanel connection={connection} />
+            </TabsContent>
+          ) : null}
+
+          {takesProducts ? (
+            <TabsContent value="products">
+              <ShopProductLinksPanel connectionId={connection.id} />
             </TabsContent>
           ) : null}
 

@@ -50,7 +50,9 @@ import {
   type ShopAttributeTerm,
   type ShopCategory,
   type ShopCategoryBrowser,
+  type ShopProductLister,
   type ShopProductManagerPort,
+  type ShopProductPage,
   type ShopProductPriceUpdater,
   type ShopProductVisibilityWriter,
   type ShopVariantGroupPublisher,
@@ -62,6 +64,7 @@ import {
 } from '@openlinker/core/listings';
 
 import { WOOCOMMERCE_DESCRIPTION_FORMAT } from './woocommerce-description-format';
+import { WooCommerceShopProductReader } from './woocommerce-shop-product.reader';
 import { WooCommerceTaxClassResolver } from '../order-processor/woocommerce-tax-class.resolver';
 import {
   effectiveTaxClass,
@@ -160,6 +163,7 @@ export class WooCommerceProductPublisherAdapter
     ShopProductStatusReader,
     ShopProductPriceUpdater,
     ShopProductVisibilityWriter,
+    ShopProductLister,
     ShopVariantGroupPublisher
 {
   private readonly logger = new Logger(WooCommerceProductPublisherAdapter.name);
@@ -183,6 +187,11 @@ export class WooCommerceProductPublisherAdapter
    */
   getDescriptionFormat(): DescriptionFormat {
     return WOOCOMMERCE_DESCRIPTION_FORMAT;
+  }
+
+  /** The products the shop already has (#4729). */
+  listShopProducts({ cursor }: { cursor: string | null }): Promise<ShopProductPage> {
+    return new WooCommerceShopProductReader(this.httpClient).readPage(cursor);
   }
 
   /** A grouped publish becomes one variable product with a variation per variant. */

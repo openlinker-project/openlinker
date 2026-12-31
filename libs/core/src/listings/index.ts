@@ -538,6 +538,42 @@ export type {
   RecordListingSaleHoldInput,
 } from './domain/types/listing-sale-hold.types';
 export type { IListingSaleStatusService } from './application/interfaces/listing-sale-status.service.interface';
+// Products that are in a shop already, linked to the catalogue (#4729)
+export type { IShopProductLinkService } from './application/interfaces/shop-product-link.service.interface';
+export type {
+  IShopProductLinkRunService,
+  ShopProductLinkRunOutcome,
+} from './application/interfaces/shop-product-link-run.service.interface';
+export type { ShopProductLinkCheckKey } from './domain/ports/shop-product-link-check-repository.port';
+export {
+  ShopProductLinkBlockerValues,
+  ShopProductLinkMethodValues,
+  ShopProductLinkPhaseValues,
+  ShopProductLinkReasonValues,
+  ShopProductLinkStatusValues,
+} from './domain/types/shop-product-link.types';
+export type {
+  ShopProductLink,
+  ShopProductLinkApproval,
+  ShopProductLinkApprovalResult,
+  ShopProductLinkAttention,
+  ShopProductLinkBlocker,
+  ShopProductLinkCheck,
+  ShopProductLinkCounts,
+  ShopProductLinkFilter,
+  ShopProductLinkMethod,
+  ShopProductLinkOverview,
+  ShopProductLinkPhase,
+  ShopProductLinkReason,
+  ShopProductLinkStatus,
+  ShopProductLinkVariant,
+  ShopProductLinkView,
+} from './domain/types/shop-product-link.types';
+export {
+  ShopProductLinkBlockedException,
+  ShopProductLinkBusyException,
+  ShopProductLinkNotFoundException,
+} from './domain/exceptions/shop-product-link.exceptions';
 // Master catalogue to a shop without an operator's click (#4710)
 export type { ICatalogueStreamService } from './application/interfaces/catalogue-stream.service.interface';
 export { CatalogueStreamBlockerValues } from './domain/types/catalogue-stream.types';
@@ -642,6 +678,9 @@ export type { ShopProductVisibilityWriter } from './domain/ports/capabilities/sh
 export { isShopProductVisibilityWriter } from './domain/ports/capabilities/shop-product-visibility-writer.capability';
 // Whether a shop publishes the variants of a product as one product with choices
 // (#4711). Guard-only, narrowed off the dispatched `ProductPublisher` adapter.
+export type { ShopProductLister } from './domain/ports/capabilities/shop-product-lister.capability';
+export { isShopProductLister } from './domain/ports/capabilities/shop-product-lister.capability';
+export type { ShopProductListItem, ShopProductPage } from './domain/types/shop-product-list.types';
 export type { ShopVariantGroupPublisher } from './domain/ports/capabilities/shop-variant-group-publisher.capability';
 export { isShopVariantGroupPublisher } from './domain/ports/capabilities/shop-variant-group-publisher.capability';
 export type { SetShopProductVisibilityCommand } from './domain/types/shop-product-visibility.types';

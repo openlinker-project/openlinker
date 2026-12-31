@@ -165,6 +165,7 @@ describe('Bulk shop publish per-item overrides (end-to-end, #1831)', () => {
         applyPublishControls: ({ quantity }: { quantity: number }) =>
           Promise.resolve({ quantity: Math.max(0, quantity), provenance: 'computed' }),
       } as never,
+      { keepsVariantsSeparate: () => Promise.resolve(false) } as never,
     );
     const execution = new ProductPublishExecutionService(
       builder as never,

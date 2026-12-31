@@ -61,6 +61,12 @@ import { ListingSaleStatusService } from './application/services/listing-sale-st
 import { CatalogueStreamItemOrmEntity } from './infrastructure/persistence/entities/catalogue-stream-item.orm-entity';
 import { CatalogueStreamRepository } from './infrastructure/persistence/repositories/catalogue-stream.repository';
 import { CatalogueStreamService } from './application/services/catalogue-stream.service';
+import { ShopProductLinkCheckOrmEntity } from './infrastructure/persistence/entities/shop-product-link-check.orm-entity';
+import { ShopProductLinkOrmEntity } from './infrastructure/persistence/entities/shop-product-link.orm-entity';
+import { ShopProductLinkCheckRepository } from './infrastructure/persistence/repositories/shop-product-link-check.repository';
+import { ShopProductLinkRepository } from './infrastructure/persistence/repositories/shop-product-link.repository';
+import { ShopProductLinkRunService } from './application/services/shop-product-link-run.service';
+import { ShopProductLinkService } from './application/services/shop-product-link.service';
 import { SellerPoliciesCacheOrmEntity } from './infrastructure/persistence/entities/seller-policies-cache.orm-entity';
 import { SellerPoliciesCacheRepository } from './infrastructure/persistence/repositories/seller-policies-cache.repository';
 import { SellerPoliciesService } from './application/services/seller-policies.service';
@@ -146,6 +152,10 @@ import {
   LISTING_SALE_STATUS_SERVICE_TOKEN,
   CATALOGUE_STREAM_REPOSITORY_TOKEN,
   CATALOGUE_STREAM_SERVICE_TOKEN,
+  SHOP_PRODUCT_LINK_CHECK_REPOSITORY_TOKEN,
+  SHOP_PRODUCT_LINK_REPOSITORY_TOKEN,
+  SHOP_PRODUCT_LINK_RUN_SERVICE_TOKEN,
+  SHOP_PRODUCT_LINK_SERVICE_TOKEN,
   COVERAGE_GAP_READ_SERVICE_TOKEN,
   STOCK_AT_RISK_READ_SERVICE_TOKEN,
   DESTINATION_TAXONOMY_SERVICE_TOKEN,
@@ -221,6 +231,8 @@ export {
       ShopProductStatusSnapshotOrmEntity,
       ListingSaleHoldOrmEntity,
       CatalogueStreamItemOrmEntity,
+      ShopProductLinkCheckOrmEntity,
+      ShopProductLinkOrmEntity,
       DestinationCategoryOrmEntity,
       PriceChangeEpisodeOrmEntity,
       PriceChangeAutoAppliedLogOrmEntity,
@@ -269,6 +281,10 @@ export {
     ListingSaleStatusService,
     CatalogueStreamRepository,
     CatalogueStreamService,
+    ShopProductLinkCheckRepository,
+    ShopProductLinkRepository,
+    ShopProductLinkService,
+    ShopProductLinkRunService,
     OfferCreationEnqueueService,
     BulkListingSubmitService,
     BulkListingRetryService,
@@ -446,6 +462,22 @@ export {
       useExisting: CatalogueStreamService,
     },
     {
+      provide: SHOP_PRODUCT_LINK_CHECK_REPOSITORY_TOKEN,
+      useExisting: ShopProductLinkCheckRepository,
+    },
+    {
+      provide: SHOP_PRODUCT_LINK_REPOSITORY_TOKEN,
+      useExisting: ShopProductLinkRepository,
+    },
+    {
+      provide: SHOP_PRODUCT_LINK_SERVICE_TOKEN,
+      useExisting: ShopProductLinkService,
+    },
+    {
+      provide: SHOP_PRODUCT_LINK_RUN_SERVICE_TOKEN,
+      useExisting: ShopProductLinkRunService,
+    },
+    {
       provide: OFFER_CREATION_ENQUEUE_SERVICE_TOKEN,
       useExisting: OfferCreationEnqueueService,
     },
@@ -591,6 +623,8 @@ export {
   LISTING_SALE_HOLD_REPOSITORY_TOKEN,
   LISTING_SALE_STATUS_SERVICE_TOKEN,
     CATALOGUE_STREAM_SERVICE_TOKEN,
+    SHOP_PRODUCT_LINK_SERVICE_TOKEN,
+    SHOP_PRODUCT_LINK_RUN_SERVICE_TOKEN,
     COVERAGE_GAP_READ_SERVICE_TOKEN,
     STOCK_AT_RISK_READ_SERVICE_TOKEN,
     DESTINATION_TAXONOMY_SERVICE_TOKEN,
