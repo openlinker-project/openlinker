@@ -431,6 +431,8 @@ export const editConnectionSchema = z
     channelCurrency: z.string().optional(),
     // Per-connection "this system packs and ships orders itself" flag (#2118) — platform-neutral.
     fulfilmentOwnedByDestination: z.boolean().nullable().optional(),
+    // Read refunds made in the channel (#4767) - `null` leaves the adapter default.
+    refundObservation: z.boolean().nullable().optional(),
     // "When the buyer pays later" (#3963) — platform-neutral.
     paymentWriteback: z
       .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
@@ -620,6 +622,12 @@ export type StructuredConfigPatch = {
    * keeps the shallow-spread merge honest (see `rateLimit`).
    */
   fulfilmentOwnedByDestination?: boolean | null;
+  /**
+   * Read refunds made in the channel (#4767) - flat `config.refundObservation`.
+   * Written as an explicit boolean once the operator changes it; `null` (the
+   * value read for a connection with no choice) leaves the key as it is.
+   */
+  refundObservation?: boolean | null;
   /**
    * "When the buyer pays later" (#3963) — flat `config.paymentWriteback`.
    * Platform-neutral. `paidStateId: ''` is written as `null` (the shop's own
@@ -1047,6 +1055,11 @@ export function mergeStructuredIntoConfig(
   // `true` is a statement, everything else is written as an explicit `false`.
   if (structured.fulfilmentOwnedByDestination !== undefined) {
     next.fulfilmentOwnedByDestination = structured.fulfilmentOwnedByDestination === true;
+  }
+  // Read refunds made in the channel (#4767). Only a choice is written: `null`
+  // means the operator made none, so the adapter default stays in force.
+  if (typeof structured.refundObservation === 'boolean') {
+    next.refundObservation = structured.refundObservation;
   }
   // "When the buyer pays later" (#3963). Written whole, never deleted, so the
   // shallow-spread merge stays honest (see `rateLimit`).

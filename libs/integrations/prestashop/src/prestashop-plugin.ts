@@ -79,6 +79,8 @@ export const prestashopAdapterManifest: AdapterMetadata = {
   ],
   // The shop filters orders by date, so a start date is honourable (OrderFeedDateBootstrap, #4228).
   orderSyncStartModes: ['now', 'from', 'all'],
+  // The order source reads refunds (RefundSourceReader); the read costs a call per paid-order sync, so it is opt-in (#4767).
+  refundObservationDefault: 'off',
   // Orders can be read by placement date window, in either direction (OrderWindowReader, #4228).
   orderWindowImport: true,
   displayName: 'PrestaShop WebService v1',

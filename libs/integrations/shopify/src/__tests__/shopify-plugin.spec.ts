@@ -41,6 +41,7 @@ describe('createShopifyPlugin', () => {
       // orders to every destination, the other brings every marketplace order in.
       defaultEnabledCapabilities: ['ProductMaster', 'InventoryMaster'],
       orderSyncStartModes: ['now', 'from', 'all'],
+      refundObservationDefault: 'off',
       orderWindowImport: true,
     });
     expect(createShopifyPlugin().manifest).toBe(shopifyAdapterManifest);

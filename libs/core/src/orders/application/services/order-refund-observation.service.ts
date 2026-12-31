@@ -6,6 +6,10 @@
  * the record is stamped `operator_out_of_band` because a human moved the money
  * outside OpenLinker.
  *
+ * Whether a connection observes at all is `isRefundObservationOn` (#4767): its
+ * own `config.refundObservation`, else the adapter's declared default, else
+ * `OL_REFUND_OBSERVATION_ENABLED`.
+ *
  * Idempotency is the key `observed:{connectionId}:{externalRefundId}`, enforced
  * by `OrderRefundService.recordRefund` under the per-order lock, so a re-poll
  * writes nothing. Each observed refund is then mirrored onto destination copies
@@ -30,7 +34,7 @@ import {
 } from '@openlinker/core/integrations';
 import type { OrderSourcePort } from '../../domain/ports/order-source.port';
 import { isRefundSourceReader } from '../../domain/ports/capabilities/refund-source-reader.capability';
-import { isRefundObservationEnabled } from '../../domain/types/refund-observation-flag.types';
+import { isRefundObservationOn } from '../../domain/types/refund-observation-flag.types';
 import { PAYMENT_STATUS } from '../../domain/types/payment-status.types';
 import { DuplicateRefundRecordException } from '../../domain/exceptions/duplicate-refund-record.exception';
 import {
@@ -85,7 +89,18 @@ export class OrderRefundObservationService implements IOrderRefundObservationSer
     connectionId: string,
     externalOrderId: string
   ): Promise<RefundObservationResult> {
-    if (!isRefundObservationEnabled()) return NO_OBSERVATION;
+    // #4767: the connection's own setting, else the adapter's declared default,
+    // else the env override. Read first: it is one metadata lookup and keeps the
+    // order reads below off every connection that does not observe.
+    const { connection, metadata } = await this.integrationsService.getAdapter(connectionId);
+    if (
+      !isRefundObservationOn({
+        config: connection.config,
+        declared: metadata.refundObservationDefault,
+      })
+    ) {
+      return NO_OBSERVATION;
+    }
     const internalOrderId = await this.identifierMapping.getInternalId(
       CORE_ENTITY_TYPE.Order,
       externalOrderId,

@@ -752,8 +752,13 @@ export type { SourceRefundObservation } from './domain/types/source-refund-obser
 export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export {
+  isPresentButInvalidRefundObservation,
   isRefundObservationEnabled,
+  isRefundObservationOn,
+  readRefundObservationSetting,
+  REFUND_OBSERVATION_CONFIG_KEY,
   REFUND_OBSERVATION_ENV_VAR,
+  resolveRefundObservationDefault,
 } from './domain/types/refund-observation-flag.types';
 export type {
   ITaxRateBackfillService,

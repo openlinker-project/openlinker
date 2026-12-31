@@ -198,7 +198,10 @@ operator-set value) for the price-change currency-mismatch guard.
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
-`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify. `RefundSourceReader`,
+`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify.
+`RefundSourceReader` - Allegro, PrestaShop, Shopify and WooCommerce. Each declares `refundObservationDefault` in its manifest
+(`'off'` for all four), and a connection turns the read on or off with `config.refundObservation` (#4767);
+`scripts/check-refund-observation-declarations.mjs` keeps the declaration and the method in step.
 `OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.
 `OrderDeliveryUpdater` - Shopify. `OrderContactRefresher` - Shoper and Shopify.

@@ -85,3 +85,10 @@ which is opt-in on some platforms and would make an order-destination-only conne
 nothing. The attempted-predicate ordering (R1) still applies to the returns-driven refund path;
 the relay is protected by the per-order refund lock and a key derived from the observed refund.
 The behaviour is behind `OL_REFUND_OBSERVATION_ENABLED` (default off).
+
+## Amendment (#4767, 2026-12-31): the observation switch is per connection
+
+The read stays an observation and adds no authority. What changes is who turns it on: each
+connection's `config.refundObservation`, else the adapter's declared `refundObservationDefault`
+(`'on'` for a source whose order never shows a refund), else `OL_REFUND_OBSERVATION_ENABLED`.
+See `docs/architecture-overview.md` (Orders, refund observe / relay).
