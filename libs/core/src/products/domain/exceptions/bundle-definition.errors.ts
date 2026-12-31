@@ -83,6 +83,11 @@ export const BundleMasterSyncRefusalReasonValues = [
   'master-cannot-read-bundles',
   'not-a-bundle-in-master',
   'component-unmapped',
+  /**
+   * The master states a component OpenLinker cannot use as given (deleted there,
+   * a product with variants but no variant, itself a bundle). Never guessed.
+   */
+  'component-unreadable',
   /** The master connection exists but could not be reached (credentials, transport). */
   'master-unavailable',
 ] as const;
@@ -91,7 +96,8 @@ export type BundleMasterSyncRefusalReason = (typeof BundleMasterSyncRefusalReaso
 /**
  * "Sync composition from the master" was refused (#3932). Named per reason so
  * the operator surface says which one, and `unmappedComponents` names every
- * component OpenLinker has no variant for.
+ * component OpenLinker has no variant for (`component-unmapped`) or cannot use as
+ * the master states it (`component-unreadable`), in the master's own ids.
  */
 export class BundleMasterSyncRefusedError extends Error {
   readonly code = 'BUNDLE_MASTER_SYNC_REFUSED';

@@ -474,6 +474,7 @@
     "syncMasterUnavailable": "Nie udało się połączyć z {name}, więc skład nie został odczytany. Nic nie zmieniono. Spróbuj później.",
     "syncNotPack": "Ten produkt nie jest zestawem w {name}. Nic nie zmieniono.",
     "syncUnmapped": "Tych składników nie ma jeszcze w OpenLinker: {ids}. Zsynchronizuj je najpierw.",
+    "syncUnreadable": "{name} podaje składniki, których OpenLinker nie może użyć: {ids}. Nic nie zmieniono. Popraw zestaw w {name} i zsynchronizuj ponownie.",
     "syncing": "Synchronizuję...",
     "tooManyComponents": "Zestaw ma bardzo dużo składników - sprawdź, czy to nie powinny być dwa zestawy.",
     "undo": "Cofnij",

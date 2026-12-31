@@ -11,6 +11,8 @@
  *   - `ProductTaxRateReader` - Base keys the rate on the product.
  *   - `OpeningStockReader` - the quantity a new shop product opens with (#4710). It is
  *     read when that product is created and never again: this is no stock sync.
+ *   - `BundleReader` - the composition of a Base bundle (#4770). A component OpenLinker
+ *     cannot use as Base states it is reported as `MasterBundleUnreadableError`.
  *
  * `ModifiedProductLister` is not implemented: `getInventoryProductsList` has no
  * "changed since" filter, so changes are found by the full sweep.
@@ -24,7 +26,9 @@
  */
 import type {
   BulkProductReader,
+  BundleReader,
   Category,
+  ExternalBundleComposition,
   OpeningStockReader,
   Product,
   ProductCreate,
@@ -38,6 +42,7 @@ import type {
   ReadProductTaxRateInput,
   TaxRateResolution,
 } from '@openlinker/core/products';
+import { MasterBundleUnreadableError } from '@openlinker/core/products';
 import type { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -62,6 +67,7 @@ import {
   mapBaselinkerVariantAttributes,
   type BaselinkerMapContext,
 } from '../../mappers/baselinker-product.mapper';
+import { baselinkerBundleComponentIds, mapBaselinkerBundle } from '../../mappers/baselinker-bundle.mapper';
 import { mapBaselinkerTaxRate } from '../../mappers/baselinker-tax-rate.mapper';
 import {
   baselinkerVariantIds,
@@ -73,7 +79,12 @@ import type { BaselinkerReferenceReader } from '../../readers/baselinker-referen
 const DEFAULT_WINDOW = 100;
 
 export class BaselinkerProductMasterAdapter
-  implements ProductMasterPort, BulkProductReader, ProductTaxRateReader, OpeningStockReader
+  implements
+    ProductMasterPort,
+    BulkProductReader,
+    ProductTaxRateReader,
+    OpeningStockReader,
+    BundleReader
 {
   private readonly logger = new Logger(BaselinkerProductMasterAdapter.name);
 
@@ -279,6 +290,30 @@ export class BaselinkerProductMasterAdapter
     return stock === null
       ? null
       : Math.max(0, Math.floor(stock - (sumBaselinkerNumbers(row?.reservations) ?? 0)));
+  }
+
+  /**
+   * The composition of a Base bundle, or `null` for an ordinary product. Takes the Base
+   * id, as `BundleReader` requires. The components are read in one call; a bundle whose
+   * components cannot all be used is refused as a whole, never shortened.
+   */
+  async readBundleComposition(externalProductId: string): Promise<ExternalBundleComposition | null> {
+    const bundle = await this.products.readProduct(externalProductId, externalProductId);
+    const components = await this.products.readMany(baselinkerBundleComponentIds(bundle));
+    const read = mapBaselinkerBundle(bundle, components);
+    switch (read.kind) {
+      case 'not-a-bundle':
+        return null;
+      case 'bundle':
+        return read.composition;
+      case 'unreadable':
+        throw new MasterBundleUnreadableError(
+          externalProductId,
+          this.connectionId,
+          read.componentIds,
+          read.detail,
+        );
+    }
   }
 
   /**

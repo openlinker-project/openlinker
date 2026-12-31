@@ -1,6 +1,7 @@
 import { CapabilityNotSupportedException } from '@openlinker/core/integrations';
 import { BundleMasterSyncService } from './bundle-master-sync.service';
 import { BundleMasterSyncRefusedError } from '../../domain/exceptions/bundle-definition.errors';
+import { MasterBundleUnreadableError } from '../../domain/exceptions/master-bundle-unreadable.error';
 
 describe('BundleMasterSyncService', () => {
   const variantRows: Record<string, { id: string; productId: string }> = {
@@ -91,6 +92,28 @@ describe('BundleMasterSyncService', () => {
     expect((error as BundleMasterSyncRefusedError).unmappedComponents).toEqual(['11']);
     expect(bundles.create).not.toHaveBeenCalled();
     expect(bundles.update).not.toHaveBeenCalled();
+  });
+
+  it('should name the component the master cannot state and write nothing', async () => {
+    const adapter = {
+      readBundleComposition: jest
+        .fn()
+        .mockRejectedValue(
+          new MasterBundleUnreadableError('42', 'c1', ['77'], 'component 77 is not in the catalogue')
+        ),
+    };
+    const { service, bundles } = build({ adapter });
+    const error = await service.syncFromMaster('ol_variant_pack').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BundleMasterSyncRefusedError);
+    expect(error).toMatchObject({ reason: 'component-unreadable', unmappedComponents: ['77'] });
+    expect(bundles.create).not.toHaveBeenCalled();
+    expect(bundles.update).not.toHaveBeenCalled();
+  });
+
+  it('should let any other read failure through unchanged', async () => {
+    const adapter = { readBundleComposition: jest.fn().mockRejectedValue(new Error('timeout')) };
+    const { service } = build({ adapter });
+    await expect(service.previewComposition('ol_variant_pack')).rejects.toThrow('timeout');
   });
 
   it('should write a new version when the bundle already has a definition', async () => {

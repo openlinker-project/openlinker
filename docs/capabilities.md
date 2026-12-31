@@ -303,7 +303,7 @@ fiscalization capability design.
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
 | `BulkProductReader` | The bulk-read rung ([ADR-048](./architecture/adrs/048-incremental-catalog-replication.md)): prefetch many products in a few requests. A void warm-up, not a second sync path. Guard-only. | `prefetchProducts` | `isBulkProductReader` |
-| `BundleReader` | State the composition of a product the master sells as a bundle (a PrestaShop pack, a Subiekt komplet), in the master's own identifiers; mapping them to OL variants is core's job (#3932). Guard-only. | `readBundleComposition` | `isBundleReader` |
+| `BundleReader` | State the composition of a product the master sells as a bundle (a PrestaShop pack, a Subiekt komplet, a Base bundle), in the master's own identifiers; mapping them to OL variants is core's job (#3932). A component the master states but OpenLinker cannot use is raised as `MasterBundleUnreadableError`, never left out (#4770). Guard-only. | `readBundleComposition` | `isBundleReader` |
 | `ProductCreator` | Declare that the master really creates a product sent from OpenLinker (e.g. a bundle made in OL), so a caller can say so before an operator fills a form (#3935). Guard-only. | `createProduct` (the base method, declared real) | `isProductCreator` |
 | `ModifiedProductLister` | The **modified-since rung** of the master capability ladder — enumerate only the external ids whose product record changed after a caller-supplied watermark, instead of the whole catalog. | `listExternalIdsModifiedSince` | `isModifiedProductLister` |
 | `OpeningStockReader` | State the quantity a product may open with in a shop, for a master OpenLinker reads no stock from (ADR-094, #4710). `null` means the master states none; a failed read throws. It is not a stock sync. Guard-only. | `readOpeningStock` | `isOpeningStockReader` |
@@ -312,8 +312,8 @@ fiscalization capability design.
 **Adapter coverage:** `ModifiedProductLister` - WooCommerce (`modified_after` +
 `dates_are_gmt=true`, WC ≥ 5.8), Shoper, Shopify and Amazon. `BulkProductReader` -
 PrestaShop, Shoper, Shopify and Amazon. `ProductTaxRateReader` - PrestaShop,
-Shoper, Shopify, Amazon, Subiekt GT and WooCommerce. `BundleReader` - PrestaShop
-and Subiekt GT. `ProductCreator` - PrestaShop, WooCommerce and Subiekt GT.
+Shoper, Shopify, Amazon, Subiekt GT and WooCommerce. `BundleReader` - PrestaShop,
+Shoper, Subiekt GT and Base. `ProductCreator` - PrestaShop, WooCommerce and Subiekt GT.
 `OpeningStockReader` - Base.
 
 PrestaShop deliberately does **not** declare `ModifiedProductLister`: a combination write

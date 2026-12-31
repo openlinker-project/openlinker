@@ -518,6 +518,34 @@ describe('BundleForm (#3624)', () => {
         expect(syncFromMaster).toHaveBeenCalledWith('set');
       });
     });
+
+    it('should name the components the master states but OpenLinker cannot use', async () => {
+      const detail: BundleDetail = {
+        ...baseDetail,
+        composedByMaster: { connectionId: 'c1', connectionName: 'Base' },
+      };
+      const syncFromMaster = vi.fn().mockRejectedValue(
+        new ApiError('refused', 422, {
+          code: 'BUNDLE_MASTER_SYNC_REFUSED',
+          reason: 'component-unreadable',
+          unmappedComponents: ['77', '78'],
+        })
+      );
+      const apiClient = api({
+        bundles: { get: vi.fn().mockResolvedValue(detail), syncFromMaster },
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<BundleForm bundleVariantId="set" />, {
+        apiClient,
+        sessionAdapter: createAuthenticatedSessionAdapter(),
+      });
+      await user.click(await screen.findByTestId('bundle-form-sync-from-master'));
+      expect(
+        await screen.findByText(
+          'Base states components OpenLinker cannot use: 77, 78. Nothing was changed. Fix the bundle in Base and sync again.'
+        )
+      ).toBeInTheDocument();
+    });
   });
 
   it('should list the history newest first, with the open orders on each version', async () => {

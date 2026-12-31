@@ -1,7 +1,9 @@
 import type { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import {
+  MasterBundleUnreadableError,
   MasterProductNotFoundError,
   isBulkProductReader,
+  isBundleReader,
   isModifiedProductLister,
   isOpeningStockReader,
   isProductTaxRateReader,
@@ -249,6 +251,54 @@ describe('BaselinkerProductMasterAdapter', () => {
     expect(isBulkProductReader(adapter)).toBe(true);
     expect(isProductTaxRateReader(adapter)).toBe(true);
     expect(isModifiedProductLister(adapter)).toBe(false);
+  });
+
+  describe('readBundleComposition', () => {
+    const BUNDLE = { ...MUG, sku: 'SET-1', is_bundle: true, bundle_products: { '1': 2, '11': 1 } };
+
+    it('should be declared by a guard, not by the manifest', async () => {
+      expect(isBundleReader(await adapterOver(fakeBase(ANSWERS)))).toBe(true);
+    });
+
+    it('should read the components in one call and key them as the product sync does', async () => {
+      const base = fakeBase({ getInventoryProductsData: productsData({ ...CATALOGUE, '50': BUNDLE }) });
+
+      const composition = await (await adapterOver(base)).readBundleComposition('50');
+
+      expect(composition).toEqual({
+        components: [
+          { externalProductId: '1', externalVariantId: 'product:1', quantity: 2 },
+          { externalProductId: '10', externalVariantId: '11', quantity: 1 },
+        ],
+      });
+      expect(base.paramsOf('getInventoryProductsData').map((p) => p.products)).toEqual([[50], [1, 11]]);
+    });
+
+    it('should answer null for an ordinary product', async () => {
+      const adapter = await adapterOver(fakeBase({ getInventoryProductsData: productsData(CATALOGUE) }));
+      await expect(adapter.readBundleComposition('1')).resolves.toBeNull();
+    });
+
+    it('should refuse a bundle whose component Base no longer has, naming it', async () => {
+      const gone = { ...BUNDLE, bundle_products: { '1': 1, '99': 1 } };
+      const adapter = await adapterOver(
+        fakeBase({ getInventoryProductsData: productsData({ ...CATALOGUE, '50': gone }) }),
+      );
+
+      const error = await adapter.readBundleComposition('50').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(MasterBundleUnreadableError);
+      expect(error).toMatchObject({
+        externalProductId: '50',
+        connectionId: CONNECTION_ID,
+        componentIds: ['99'],
+      });
+    });
+
+    it('should report a deleted bundle as gone from the master', async () => {
+      const adapter = await adapterOver(fakeBase({ getInventoryProductsData: productsData(CATALOGUE) }));
+      await expect(adapter.readBundleComposition('50')).rejects.toBeInstanceOf(MasterProductNotFoundError);
+    });
   });
 
   describe('readOpeningStock', () => {

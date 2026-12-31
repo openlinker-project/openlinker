@@ -10,7 +10,7 @@ The code name is `baselinker` because `base` is too generic to search for. Opera
 | Adapter key | `baselinker.api.v1` |
 | Platform type | `baselinker` |
 | Capability | `ProductMaster` |
-| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader`, `OpeningStockReader` |
+| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader`, `OpeningStockReader`, `BundleReader` |
 | Auth | API token in the `X-BLToken` header |
 
 To connect an account, see the [setup guide](./docs/setup-guide.md).
@@ -60,8 +60,7 @@ connection for a second catalogue.
 | Categories | `category_id` and `getInventoryCategories` | The full path from the root. |
 | Features | `text_fields.features` | The manufacturer is added as a feature (`Producent` when the language is `pl`, else `Manufacturer`) unless the features already name one. |
 | Photos | `images` | Photos uploaded to Base and external links, in gallery order. |
-
-A bundle is read as an ordinary product. Its composition is not read.
+| Bundle composition | `is_bundle`, `bundle_products` | On demand, see [Bundles](#bundles). |
 
 ### Variant attributes
 
@@ -78,6 +77,26 @@ The adapter decides them for the whole product, in this order:
    Names that repeat get the Base id of the variant, so that a shop does not join two variants.
 
 The adapter does not guess: one name that does not fit moves the whole product to the third way.
+
+### Bundles
+
+A bundle in Base is synced as an ordinary product. The adapter also reads its composition (`BundleReader`, ADR-083):
+the components and the units of each. OpenLinker copies it into the bundle definition when an operator chooses
+**Sync composition from Base** on the bundle. It does not copy it by itself.
+
+Base keeps the composition on the bundle as `bundle_products`: units by the Base id of the component. A component
+is a product without variants or one variant. A product without variants is named by its synthetic variant
+`product:<id>`, a variant by its own id, the same keys the product sync uses.
+
+The adapter does not guess. The whole bundle is refused, with every such component named, when a component:
+
+- is not in the catalogue (Base did not return it),
+- is a product with variants, so Base names no variant,
+- is a bundle itself,
+- has an id or a quantity that is not a positive whole number.
+
+The operator then sees these components by their Base ids. A component that Base has but OpenLinker has not synced
+yet is reported the same way, by core.
 
 ### Opening stock
 
