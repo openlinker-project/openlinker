@@ -106,6 +106,11 @@ describe('SalesDocumentRuleComposer', () => {
       dialog,
       'Overlaps with 1 rule. You can only save it as a draft. Narrow the channel or change that rule to enable it.'
     );
+    // The first verdict is about the draft before the debounce; the re-check then empties the list
+    // for a moment. The announced line stays empty until the verdict is about this draft.
+    await waitFor(() =>
+      expect(within(dialog).getByRole('status')).toHaveTextContent('Overlaps with 1 rule.')
+    );
     const enable = within(dialog).getByRole('button', { name: 'Save and enable' });
     expect(enable).toBeDisabled();
     expect(document.getElementById(enable.getAttribute('aria-describedby') ?? '')).toHaveTextContent(

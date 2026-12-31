@@ -6,6 +6,7 @@
   "help": {
     "areas": {
       "analytics": "Analytics",
+      "connections": "Connections",
       "orders": "Orders",
       "products": "Products",
       "sales": "Sales",
@@ -68,7 +69,7 @@
     }
   },
   "pages": {
-    "adapters": "Adapters",
+    "adapters": "Available integrations",
     "advancedSetup": "Advanced setup",
     "analytics": "Analytics",
     "automationRules": "Automation rules",
@@ -185,6 +186,7 @@
     "closeMenu": "Close menu",
     "collapseNav": "Collapse: {label}",
     "expandNav": "Expand: {label}",
+    "foldMenu": "Collapse menu",
     "loggedOut": "You have been logged out.",
     "mobileNavigation": "Primary navigation (mobile)",
     "navAttention": "{count} to check",
@@ -195,6 +197,8 @@
     "pin": "Pin: {label}",
     "pinHint": "Hover an entry and click the star to keep it here.",
     "pinned": "Pinned",
+    "sideMenu": "Side menu",
+    "unfoldMenu": "Expand menu",
     "unpin": "Unpin: {label}",
     "viewOnGithub": "View on GitHub"
   },

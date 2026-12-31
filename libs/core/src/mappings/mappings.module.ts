@@ -10,7 +10,7 @@
  * @module libs/core/src/mappings
  */
 
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule } from '@openlinker/core/integrations';
@@ -62,7 +62,7 @@ import {
       OrderStateMappingOrmEntity,
       FulfillmentRoutingRuleOrmEntity,
     ]),
-    FirmsModule, // connections of another firm are out of reach (ADR-093)
+    SalesSpacesModule, // connections of another sales space are out of reach (ADR-093)
     IntegrationsModule,
     // Provides CONNECTION_PORT_TOKEN — FulfillmentRoutingService enumerates
     // active connections for getCandidateProcessors (#836). IntegrationsModule

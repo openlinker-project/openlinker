@@ -96,9 +96,6 @@ test.describe('demo-prep rough edges (#4462)', () => {
       await capture(page, testInfo, `${name}-header`);
       if (BASELINE) return;
       await page.getByTestId(`${name}-sync-now`).click();
-      // One source opens the dialog straight away, several open a menu first.
-      const menuItem = page.getByRole('menuitem').first();
-      if (await menuItem.isVisible().catch(() => false)) await menuItem.click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.waitForTimeout(800);
       await capture(page, testInfo, `${name}-sync`);

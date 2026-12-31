@@ -28,7 +28,7 @@ import type { DataTableColumn, FactRow } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy } from '../../shared/format/format-ship-by';
-import { useFirmNames } from '../../features/firms';
+import { useSalesSpaceNames } from '../../features/sales-spaces';
 import {
   interpolate,
   useActiveLocale,
@@ -358,7 +358,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   // Destinations the operator declared as packing and shipping by themselves
   // (#2118). Display-only: it hides OpenLinker's packed tick for orders routed
   // there, nothing else.
-  const firms = useFirmNames();
+  const salesSpaces = useSalesSpaceNames();
   const fulfilmentOwnedIds = useFulfilmentOwnedConnectionIds();
 
   // Registry-resolved, never a local map: the four-entry `CHANNEL_LABELS` this
@@ -379,13 +379,13 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   );
   const chipContext: OrderFilterChipContext = useMemo(
     () => ({
-      firmName: (id) => firms.find((firm) => firm.id === id)?.name,
+      salesSpaceName: (id) => salesSpaces.find((salesSpace) => salesSpace.id === id)?.name,
       connectionName: (id) => connectionNames.get(id),
       tagById: lookupTag,
       formatDay,
       copy: orders,
     }),
-    [firms, connectionNames, lookupTag, formatDay, orders],
+    [salesSpaces, connectionNames, lookupTag, formatDay, orders],
   );
   // One human line for the whole view — the filtered empty state and the
   // export dialog's "Current view" card name exactly what the chips name.
@@ -1625,7 +1625,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
 
       <OrderListFilterBar
         filtersApi={filtersApi}
-        firms={firms}
+        salesSpaces={salesSpaces}
         sources={connectionsQuery.data ?? []}
         tags={tagsQuery.data ?? []}
         tagById={lookupTag}

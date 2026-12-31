@@ -525,6 +525,9 @@
     "cap": "Kolejka pokazuje część paczek. Kolejne pojawią się po spakowaniu tych.",
     "collapse": "Schowaj kolejkę (L)",
     "deadline": {
+      "agoDays": "{d} dni temu",
+      "agoHours": "{h} h temu",
+      "agoMinutes": "{m} min temu",
       "inHours": "za {h} h",
       "inHoursMinutes": "za {h} h {m} min",
       "inMinutes": "za {m} min",
@@ -618,6 +621,15 @@
       "pin": "Na początku kolejki",
       "releaseExpedite": "Przywróć kolejność według terminu",
       "units": "{n} szt."
+    },
+    "salesSpace": {
+      "empty": "W tej przestrzeni nie ma nic do spakowania.",
+      "everyone": "Wszystkie przestrzenie",
+      "everyoneHint": "paczki ze wszystkich sklepów",
+      "list": "Przestrzenie sprzedaży",
+      "none": "Nic nie pasuje.",
+      "search": "Szukaj przestrzeni",
+      "showEveryone": "Pokaż wszystkie przestrzenie"
     },
     "searchLabel": "Znajdź paczkę - wpisz numer zamówienia lub nazwisko kupującego",
     "searchPlaceholder": "Numer zamówienia lub nazwisko",
@@ -809,6 +821,7 @@
         "other": "{n} szt. · spakował {name} · {time}"
       },
       "tasks": "Do zrobienia",
+      "theShop": "sklep",
       "titleGift": "Naklej etykietę i włóż listę zawartości bez cen",
       "toast": "{parcel} jest gotowa.",
       "toastUndo": "Cofnij",
@@ -864,6 +877,8 @@
       "noneTitle": "Nie rozpoznano: {code}",
       "open": "Otwórz",
       "openQ": "Otworzyć {parcel}?",
+      "otherSpaceSub": "Nie masz do niej dostępu. Może go dać administrator.",
+      "otherSpaceTitle": "Ta paczka jest z innej przestrzeni",
       "title": "Nie masz otwartej paczki",
       "units": "{n} szt.",
       "waybillSub": "Paczkę do spakowania otwierasz numerem zamówienia albo z kolejki.",

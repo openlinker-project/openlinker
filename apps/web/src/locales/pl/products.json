@@ -375,6 +375,7 @@
       "allConnections": "Wszystkie połączenia",
       "allFiltersTitle": "Wszystkie filtry",
       "allProducts": "Wszystkie produkty",
+      "allSalesSpaces": "Wszystkie przestrzenie",
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
       "anyTax": "Dowolna",
@@ -386,6 +387,7 @@
       "groups": {
         "deleted": "Usunięte w źródle",
         "listings": "Oferty",
+        "salesSpace": "Przestrzeń",
         "source": "Źródło",
         "stock": "Stan magazynowy",
         "taxRate": "Stawka VAT"
@@ -396,6 +398,7 @@
         "anyMarketplace": "dowolny marketplace",
         "deleted": "Usunięte w źródle",
         "hidden": "Ukryte",
+        "salesSpace": "Przestrzeń",
         "search": "Szukaj",
         "source": "Źródło",
         "taxRate": "Stawka VAT",
@@ -430,6 +433,7 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
+      "unknownSalesSpace": "Nieznana przestrzeń",
       "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",
@@ -532,7 +536,6 @@
     },
     "syncNow": {
       "action": "Synchronizuj teraz",
-      "menuLabel": "Synchronizuj z",
       "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
     },
     "tableCaption": "Produkty",

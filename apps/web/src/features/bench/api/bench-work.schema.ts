@@ -105,7 +105,7 @@ const benchScanClassificationSchema = z.object({
     .string()
     .nullish()
     .transform((value): BenchScanKind =>
-      value === 'waybill' ? 'waybill' : value === 'product' ? 'product' : 'unknown'
+      value === 'waybill' || value === 'product' || value === 'other-sales-space' ? value : 'unknown'
     ),
   productName: z
     .string()

@@ -58,7 +58,6 @@ export const infaktPlugin: OpenLinkerPlugin = definePlugin({
         wizard: infaktSetupRoute,
         code: 'IF',
         place: 'invoices',
-        counts: 'accounts',
         order: 1,
         loginFields: [
           {

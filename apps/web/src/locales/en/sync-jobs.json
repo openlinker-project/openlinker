@@ -233,6 +233,11 @@
     },
     "title": "Sync Jobs"
   },
+  "syncNow": {
+    "connection": "Connection",
+    "noSpace": "Other connections",
+    "space": "Space"
+  },
   "triggerSyncDialog": {
     "cancel": "Cancel",
     "description": "Manually enqueue a sync job for <strong>{connection}</strong>.",

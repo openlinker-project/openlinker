@@ -1911,9 +1911,9 @@
       "detail": "No rule matched, and this country is set to hold orders that no rule covers. Nothing is issued until you add a rule or change what happens to the remaining orders.",
       "short": "Held by country setting"
     },
-    "issuer-of-another-firm": {
-      "detail": "Your settings send this order to the program of another company, so nothing was issued. Set a program of the same company for this channel.",
-      "short": "Issuer of another company"
+    "issuer-of-another-sales-space": {
+      "detail": "Your settings send this order to a program from another sales space, so nothing was issued. Set a program from the same space for this channel.",
+      "short": "Issuer from another space"
     },
     "net-priced-order": {
       "detail": "A rule compares the order total, but this order is priced net. The comparison cannot be made, so the order is held.",
@@ -1935,9 +1935,9 @@
       "detail": "Your routing sends this order to a connection that is turned off, has been removed, or can no longer issue this document, so nothing was issued. Turn that connection back on, or point the rule at another connection.",
       "short": "Connection unavailable"
     },
-    "source-without-firm": {
-      "detail": "Nobody knows which company the selling account belongs to, so nothing was issued. Assign the account to a company in Connections.",
-      "short": "Account without a company"
+    "source-without-sales-space": {
+      "detail": "The connection this order came from is not in any sales space, so nothing was issued. Assign it in Connections.",
+      "short": "Connection without a space"
     },
     "threshold-currency-mismatch": {
       "detail": "A rule sets its limit in a different currency from this order. Amounts are never converted when routing decides, so the order is held.",

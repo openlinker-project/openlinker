@@ -32,6 +32,8 @@ export interface SegmentedControlOption<T extends string> {
   'data-testid'?: string;
 }
 
+export type SegmentedControlTone = 'accent' | 'quiet';
+
 export interface SegmentedControlProps<T extends string>
   extends Omit<ComponentPropsWithoutRef<'div'>, 'onChange'> {
   options: readonly SegmentedControlOption<T>[];
@@ -47,6 +49,8 @@ export interface SegmentedControlProps<T extends string>
    */
   value: T | null;
   onChange: (value: T) => void;
+  /** `quiet` keeps the accent for the action beside it: a surface thumb, as for a view switch in a page header. */
+  tone?: SegmentedControlTone;
 }
 
 /**
@@ -70,10 +74,10 @@ export interface SegmentedControlProps<T extends string>
  * spread props so the error/description associate for screen readers.
  */
 function SegmentedControlInner<T extends string>(
-  { options, value, onChange, className = '', ...rest }: SegmentedControlProps<T>,
+  { options, value, onChange, tone = 'accent', className = '', ...rest }: SegmentedControlProps<T>,
   ref: ForwardedRef<HTMLDivElement>,
 ): ReactElement {
-  const classes = ['segmented-control', className].filter(Boolean).join(' ');
+  const classes = ['segmented-control', tone === 'quiet' ? 'segmented-control--quiet' : '', className].filter(Boolean).join(' ');
   const trackRef = useRef<HTMLDivElement | null>(null);
   const setTrackRef = useCallback(
     (node: HTMLDivElement | null): void => {

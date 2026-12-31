@@ -5,6 +5,7 @@
  * *"would show work routed to a 3PL"* — so the case that must never regress is
  * a work assigned to somebody else appearing on this bench.
  */
+import type { BenchAccessService } from '../services/bench-access.service';
 import type {
   FulfillmentWorkListFilter,
   FulfillmentWorkPageView,
@@ -181,7 +182,8 @@ function harness(options: {
       getProductsByIds: jest.fn().mockResolvedValue(options.catalogue?.products ?? []),
     } as never,
     channelResolver,
-    overlay(options.orderHolds ?? [])
+    overlay(options.orderHolds ?? []),
+    { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
   );
 
   return {
@@ -671,7 +673,8 @@ describe('BenchWorkService (#2416)', () => {
       getProductsByIds: jest.fn().mockResolvedValue([]),
     } as never,
         { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
-        overlay()
+        overlay(),
+        { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
       );
 
       const view = await service.listBenchWork('viewer-1', true);
@@ -997,7 +1000,8 @@ describe('BenchWorkService (#2416)', () => {
         { claimParcel: jest.fn() } as never,
         { getVariantsByIds: jest.fn().mockResolvedValue([]), getProductsByIds: jest.fn().mockResolvedValue([]) } as never,
         { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
-        overlay()
+        overlay(),
+        { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
       );
 
       const result = await service.getMetrics(new Date(), 'u1');
@@ -1033,7 +1037,8 @@ describe('BenchWorkService (#2416)', () => {
           getProductsByIds: jest.fn().mockResolvedValue([]),
         } as never,
         { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
-        overlay()
+        overlay(),
+        { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
       );
 
       // Built from LOCAL date components rather than a fixed UTC string — the
@@ -1109,9 +1114,9 @@ describe('BenchWorkService (#2416)', () => {
         const { service } = harness({ page: { works: [], total: 0 } });
         const listSpy = jest.spyOn(service, 'listBenchWork');
 
-        await service.claimNext('viewer-1', supervises);
+        await service.claimNext('viewer-1', supervises, 'space-1');
 
-        expect(listSpy).toHaveBeenCalledWith('viewer-1', supervises);
+        expect(listSpy).toHaveBeenCalledWith('viewer-1', supervises, 'space-1');
       }
     );
 

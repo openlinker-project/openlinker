@@ -63,6 +63,7 @@ import {
 } from '../lib/assign-packing-work-lanes';
 import { getMessages, useMessages } from '../../../shared/i18n';
 import { formatPackerSubtitle } from '../lib/assign-packing-work-labels';
+import { PackSalesSpaces } from '../../users';
 import { AssignPackingWorkCard } from './assign-packing-work-card';
 
 export interface AssignPackingWorkLaneSectionProps {
@@ -192,6 +193,7 @@ export function AssignPackingWorkLaneSection({
             </p>
           ) : null}
         </div>
+        {!isUnassignedLane && lane.packer ? <PackSalesSpaces packer={lane.packer} labelled /> : null}
         {/* NOT on the unassigned lane — the mockup gives it no load bar, and
             the reason is that "load" is a statement about a PERSON. The pool
             is a queue; a full one means there is work to hand out, not that

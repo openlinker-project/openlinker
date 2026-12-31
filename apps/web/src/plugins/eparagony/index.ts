@@ -77,7 +77,6 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
         wizard: eparagonySetupRoute,
         code: 'EP',
         place: 'invoices',
-        counts: 'accounts',
         order: 2,
         loginFields: [
           {

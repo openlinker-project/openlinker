@@ -326,7 +326,7 @@ export function toOrderRecordFilters(
 ): OrderRecordFilters {
   return {
     sourceConnectionId: query.sourceConnectionId,
-    firmId: query.firmId,
+    salesSpaceId: query.salesSpaceId,
     syncStatus: query.syncStatus,
     customerId: query.customerId,
     createdFrom: query.createdFrom ? new Date(query.createdFrom) : undefined,
@@ -832,7 +832,7 @@ export class OrdersController {
   async statusSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderHealthSummaryResponseDto> {
-    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, salesSpaceId, customerId, createdFrom, createdTo, hidden } = query;
     // #4025 - the open-return count reads the same id list the ?openReturn=
     // filter resolves. A failure must not fail the whole summary the list page
     // renders above its rows, and must not report 0 either: the two counts
@@ -864,7 +864,7 @@ export class OrdersController {
     }
     const scope = {
       sourceConnectionId,
-      firmId,
+      salesSpaceId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -907,10 +907,10 @@ export class OrdersController {
   })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async slaSummary(@Query() query: OrderSlaSummaryQueryDto): Promise<OrderSlaSummaryResponseDto> {
-    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
+    const { sourceConnectionId, salesSpaceId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
     return this.orderRecordRepository.countBySla({
       sourceConnectionId,
-      firmId,
+      salesSpaceId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
@@ -975,12 +975,12 @@ export class OrdersController {
   async lifecycleSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderLifecyclePhaseSummaryResponseDto> {
-    const { sourceConnectionId, firmId, customerId, createdFrom, createdTo, hidden } = query;
+    const { sourceConnectionId, salesSpaceId, customerId, createdFrom, createdTo, hidden } = query;
     // Deliberately no `cancelled` scope: cancellation is this partition's TOP
     // arm, so scoping by it would re-scope the axis the partition expresses.
     return this.orderRecordRepository.countByLifecyclePhase({
       sourceConnectionId,
-      firmId,
+      salesSpaceId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,

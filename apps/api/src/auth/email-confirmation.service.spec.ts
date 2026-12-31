@@ -42,6 +42,8 @@ const makeMailer = (): jest.Mocked<MailerPort> => ({
 
 const makeUserManagementService = (): jest.Mocked<IUserManagementService> => ({
   getEmail: jest.fn(),
+  getPackSalesSpaces: jest.fn(),
+  setPackSalesSpaces: jest.fn(),
   listUsers: jest.fn(),
   approveUser: jest.fn(),
   rejectUser: jest.fn(),
@@ -81,6 +83,7 @@ const makeUserRepo = (): jest.Mocked<UserRepositoryPort> => ({
   findStaleViewerAccounts: jest.fn(),
   updatePackStationLabel: jest.fn(),
   touchLastActive: jest.fn(),
+  updatePackSalesSpaces: jest.fn(),
   save: jest.fn(),
   deactivateAdminAtomically: jest.fn(),
   updateAdminRoleAtomically: jest.fn(),
