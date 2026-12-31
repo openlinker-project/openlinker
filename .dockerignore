@@ -7,6 +7,7 @@
 **/node_modules/
 **/dist/
 **/coverage/
+image-reports/
 # tsc -b incremental build state: a host tsbuildinfo copied into the image
 # makes `tsc -b` believe a sibling package's dist (excluded above) is already
 # built, failing with TS6305 "Output file has not been built from source".

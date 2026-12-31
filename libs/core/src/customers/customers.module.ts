@@ -16,7 +16,12 @@ import { CustomerProjectionRepository } from './infrastructure/persistence/repos
 import { CustomerProjectionService } from './application/services/customer-projection.service';
 import { CustomerIdentityResolverService } from './application/services/customer-identity-resolver.service';
 import { OrderCustomerProjectionUpdaterService } from './application/services/order-customer-projection-updater.service';
+import { BuyerBlocklistEntryOrmEntity } from './infrastructure/persistence/entities/buyer-blocklist-entry.orm-entity';
+import { BuyerBlocklistRepository } from './infrastructure/persistence/repositories/buyer-blocklist.repository';
+import { BuyerBlocklistService } from './application/services/buyer-blocklist.service';
 import {
+  BUYER_BLOCKLIST_REPOSITORY_TOKEN,
+  BUYER_BLOCKLIST_SERVICE_TOKEN,
   CUSTOMER_PROJECTION_REPOSITORY_TOKEN,
   CUSTOMER_PROJECTION_SERVICE_TOKEN,
   CUSTOMER_IDENTITY_RESOLVER_SERVICE_TOKEN,
@@ -32,6 +37,7 @@ import { IntegrationsModule } from '@openlinker/core/integrations';
       CustomerProjectionOrmEntity,
       CustomerAddressProjectionOrmEntity,
       DestinationAddressMappingOrmEntity,
+      BuyerBlocklistEntryOrmEntity,
     ]),
     IdentifierMappingModule,
     // For EMAIL_NORMALIZER_REGISTRY_TOKEN + INTEGRATIONS_SERVICE_TOKEN
@@ -45,6 +51,8 @@ import { IntegrationsModule } from '@openlinker/core/integrations';
     CustomerProjectionService,
     CustomerIdentityResolverService,
     OrderCustomerProjectionUpdaterService,
+    BuyerBlocklistRepository,
+    BuyerBlocklistService,
     // Then provide token bindings using useExisting
     {
       provide: CUSTOMER_PROJECTION_REPOSITORY_TOKEN,
@@ -66,6 +74,8 @@ import { IntegrationsModule } from '@openlinker/core/integrations';
       provide: ORDER_CUSTOMER_PROJECTION_UPDATER_SERVICE_TOKEN,
       useExisting: OrderCustomerProjectionUpdaterService,
     },
+    { provide: BUYER_BLOCKLIST_REPOSITORY_TOKEN, useExisting: BuyerBlocklistRepository },
+    { provide: BUYER_BLOCKLIST_SERVICE_TOKEN, useExisting: BuyerBlocklistService },
   ],
   exports: [
     CUSTOMER_PROJECTION_REPOSITORY_TOKEN,
@@ -73,6 +83,7 @@ import { IntegrationsModule } from '@openlinker/core/integrations';
     CUSTOMER_IDENTITY_RESOLVER_SERVICE_TOKEN,
     CUSTOMER_IDENTITY_RESOLVER_PORT_TOKEN,
     ORDER_CUSTOMER_PROJECTION_UPDATER_SERVICE_TOKEN,
+    BUYER_BLOCKLIST_SERVICE_TOKEN,
   ],
 })
 export class CustomersModule {}

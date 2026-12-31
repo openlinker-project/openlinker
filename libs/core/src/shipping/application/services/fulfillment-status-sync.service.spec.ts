@@ -103,6 +103,7 @@ describe('FulfillmentStatusSyncService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      countByView: jest.fn(),
       listConnectionIds: jest.fn(),
       findByIds: jest.fn(),
       findById: jest.fn(),
@@ -119,6 +120,7 @@ describe('FulfillmentStatusSyncService', () => {
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
       claimFulfillmentWorkLink: jest.fn(),
+      findByOrderIds: jest.fn(),
       findByFulfillmentWorkIds: jest.fn(),
       findDeliveredRelayPending: jest.fn(),
       markDeliveredRelayed: jest.fn(),
@@ -176,6 +178,7 @@ describe('FulfillmentStatusSyncService', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      getDisplayStatuses: jest.fn(),
       setUnreadBuyerMessages: jest.fn(),
     };
 

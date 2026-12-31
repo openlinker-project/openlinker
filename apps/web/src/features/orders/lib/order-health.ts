@@ -161,54 +161,6 @@ export function rollupSyncStatus(syncStatus: readonly OrderSyncStatus[]): SyncRo
   return { total: syncStatus.length, failed, synced, pending, skipped, notApplicable };
 }
 
-export const OrderHealthLevelValues = [
-  'attention',
-  'pending',
-  'healthy',
-  'not_applicable',
-  'unknown',
-] as const;
-export type OrderHealthLevel = (typeof OrderHealthLevelValues)[number];
-
-/**
- * A `skipped_cancelled`-only order resolves to `'healthy'`: it is terminal with
- * no outstanding work and nothing failed (#2284). The health PARTITION is
- * deliberately unchanged — a dedicated bucket would need the SQL twin plus the
- * list KPI cards, which is out of scope.
- */
-export function deriveHealthLevel(rollup: SyncRollup): OrderHealthLevel {
-  if (rollup.total === 0) return 'unknown';
-  if (rollup.failed > 0) return 'attention';
-  if (rollup.pending > 0) return 'pending';
-  // #4455 — every destination lacks the order's products: nothing was copied
-  // anywhere, and nothing is wrong either.
-  if (rollup.notApplicable === rollup.total) return 'not_applicable';
-  return 'healthy';
-}
-
-export function healthLabel(
-  level: OrderHealthLevel,
-  /** An order OpenLinker handles itself has no destination rows by design (#3482). */
-  handled?: OrderHandledInOpenLinker,
-  copy: OrdersCopy = getMessages('orders')
-): string {
-  const levels = copy.orderHealth.levels;
-  switch (level) {
-    case 'attention':
-      return levels.attention;
-    case 'pending':
-      return levels.pending;
-    case 'healthy':
-      return levels.healthy;
-    case 'not_applicable':
-      return levels.notApplicable;
-    case 'unknown':
-      return isHandledInOpenLinker({ handledInOpenLinker: handled })
-        ? copy.handledInOpenLinker.syncLabel
-        : levels.noDestinations;
-  }
-}
-
 /**
  * "1 of 1 failed" / "2 of 3 synced" — the headline for the Sync health cell.
  *

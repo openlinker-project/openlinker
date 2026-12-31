@@ -71,6 +71,7 @@ import { ConnectionEntityLabel, useConnectionQuery } from '../../connections';
 import { resolvePlatformLabel } from '../../mappings';
 import {
   holdReasonLabel,
+  OrderConnectionChip,
   OrderShipmentPanel,
   OrderTotalsPanel,
   parseOrderSnapshot,
@@ -232,6 +233,7 @@ function WorkDetailHero({
             false
           )}
         </p>
+        {task.sourceConnectionId ? <OrderConnectionChip connectionId={task.sourceConnectionId} /> : null}
         {/* Display only (#3247): which expedite verb is offered comes from
             `supportedActions`. The wording is the card's own, one fact one
             wording. */}

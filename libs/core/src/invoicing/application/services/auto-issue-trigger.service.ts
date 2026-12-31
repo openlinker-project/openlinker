@@ -124,12 +124,12 @@
  * @implements {IAutoIssueTriggerService}
  */
 import {
-  FIRM_SCOPE_SERVICE_TOKEN,
-  IFirmScopeService,
-  type FirmScope,
-} from '@openlinker/core/firms';
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+  type SalesSpaceScope,
+} from '@openlinker/core/sales-spaces';
 import { withAccountIssuers } from '../../domain/account-issuers';
-import { keepDocumentWithinFirm } from '../../domain/keep-document-within-firm';
+import { keepDocumentWithinSalesSpace } from '../../domain/keep-document-within-sales-space';
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
@@ -148,7 +148,11 @@ import { InvalidInvoiceLineError } from '../mappers/errors/invalid-invoice-line.
 // `instanceof` - see `isFiscalLineError` below.
 import { IInvoiceService } from './invoice.service.interface';
 import { INVOICE_SERVICE_TOKEN } from '../../invoicing.tokens';
-import type { Order } from '@openlinker/core/orders';
+import type {
+  IOrderHoldService,
+  ORDER_HOLD_SERVICE_TOKEN as OrderHoldServiceTokenType,
+  Order,
+} from '@openlinker/core/orders';
 // `@openlinker/core/orders/types` sub-barrel: exports dependency-free constants
 // without pulling in `OrdersModule`. Using the main barrel would close a CJS
 // cycle (OrdersModule imports InvoicingModule which provides this service).
@@ -411,8 +415,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // `docs/architecture-overview.md`'s dependency map: `FiscalizationModule`
     // imports `InvoicingModule`, never the reverse).
     private readonly moduleRef: ModuleRef,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   /**
@@ -445,6 +449,28 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Whether the order waits for a fraud review (#3597). Resolved lazily, for the
+   * reason {@link resolveFiscalRegistrationService} is: `OrdersModule` imports
+   * `InvoicingModule`, so a constructor dependency would close that cycle. A
+   * process without the orders module has no holds to wait for.
+   */
+  private async isHeldForFraudReview(orderId: string): Promise<boolean> {
+    let holds: IOrderHoldService;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- lazy require needed to break a CommonJS barrel-load cycle with `@openlinker/core/orders`
+      const orders = require('@openlinker/core/orders') as {
+        ORDER_HOLD_SERVICE_TOKEN: typeof OrderHoldServiceTokenType;
+      };
+      holds = this.moduleRef.get<IOrderHoldService>(orders.ORDER_HOLD_SERVICE_TOKEN, {
+        strict: false,
+      });
+    } catch {
+      return false;
+    }
+    return (await holds.getOpenHold(orderId))?.needsFraudReview === true;
   }
 
   /**
@@ -560,8 +586,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         connection.enabledCapabilities.includes(FISCALIZATION_CAPABILITY),
     );
 
-    // ADR-093: only an issuer of the order's own firm.
-    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    // ADR-093: only an issuer of the order's own sales space.
+    const scope = await this.salesSpaceScope.forConnection(sourceConnectionId);
     const connections = issuers.filter((connection) => scope.allows(connection));
 
     if (connections.length === 0) {
@@ -584,6 +610,21 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         scope,
         issuers,
       );
+    }
+
+    // #3597: a document cannot be taken back, so it waits for the fraud review.
+    // Checked here because every automatic path (ingestion, batch run, rule
+    // re-evaluation, automation) goes through this method.
+    try {
+      if (await this.isHeldForFraudReview(order.id)) {
+        return await this.reportBlock({ reason: 'fraud-review-hold' }, order.id);
+      }
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(
+        `Could not read the hold of order ${order.id}; issuing nothing this time: error=${name}`,
+      );
+      return { kind: 'indeterminate' };
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc
@@ -614,7 +655,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
     const routed = await this.resolveSalesDocumentDecision(order, sourceConnectionId, scope, candidates);
-    const decision = routed && this.withinFirm(routed, scope, issuers);
+    const decision = routed && this.withinSalesSpace(routed, scope, issuers);
     if (decision === null) {
       // Connections that CAN issue exist - the zero-connections arm above
       // already returned - but not one of them declares
@@ -693,7 +734,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
   private async resolveSalesDocumentDecision(
     order: Order,
     sourceConnectionId: string,
-    scope: FirmScope,
+    scope: SalesSpaceScope,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
     const ruleDecision = await this.salesDocumentRules.resolveRouting(
@@ -873,7 +914,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     order: Order,
     sourceConnectionId: string,
     sourceEventId: string | undefined,
-    scope: FirmScope,
+    scope: SalesSpaceScope,
     issuers: readonly Connection[],
   ): Promise<SalesDocumentBlockOutcome> {
     const orderFacts = withAccountIssuers(
@@ -898,22 +939,22 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     if (ruleDecision.kind !== 'route') {
       return { kind: 'none' };
     }
-    const decision = this.withinFirm(ruleDecision, scope, issuers);
+    const decision = this.withinSalesSpace(ruleDecision, scope, issuers);
     return decision.kind === 'unresolved'
       ? this.reportUnresolved(decision.reason, [], order, sourceEventId)
       : this.reportRoutedConnectionUnavailable(ruleDecision, order, sourceEventId);
   }
 
-  private withinFirm(
+  private withinSalesSpace(
     decision: SalesDocumentDecision,
-    scope: FirmScope,
+    scope: SalesSpaceScope,
     issuers: readonly Connection[],
   ): SalesDocumentDecision {
     const issuer =
       decision.kind === 'route'
         ? issuers.find((connection) => connection.id === decision.connectionId)
         : undefined;
-    return keepDocumentWithinFirm(decision, scope, issuer);
+    return keepDocumentWithinSalesSpace(decision, scope, issuer);
   }
 
   /**

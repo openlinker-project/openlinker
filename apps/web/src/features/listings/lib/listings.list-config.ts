@@ -47,17 +47,17 @@ export const LIFECYCLE_TABS: readonly LifecycleTabDef[] = [
 ];
 
 /**
- * The param that carries the applied saved view's id. The page's own `view`
- * param (All listings / Price changes) is a mode switch, never part of a view.
+ * The param that carries the applied saved view's id. Not `view`: old links use
+ * it for the price-change queue, which was a mode of this page until #3152.
  */
 export const LISTINGS_SAVED_VIEW_PARAM = 'savedView';
 
-/** URL params that belong to the moment or to the page's mode, never to a view. */
+/** URL params that belong to the moment, never to a view. */
 const LISTINGS_NON_VIEW_PARAMS: string[] = [
   LISTINGS_SAVED_VIEW_PARAM,
   // Retired filter that an old bookmark can still carry; the table no longer applies it.
   'platformType',
-  // Scopes the price-changes queue (a mode of the page), not the listings table.
+  // The price-change queue's own filter; an old link can still carry it here.
   'queueConn',
 ];
 

@@ -20,7 +20,7 @@
  *
  * @module libs/core/src/shipping
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule } from '@openlinker/core/integrations';
@@ -116,7 +116,7 @@ import {
     // ShippingProviderManager adapter (IntegrationsModule). No cycle — nothing
     // imports ShippingModule except the host app graph.
     IntegrationsModule,
-    FirmsModule, // a label is never bought on another firm's contract (ADR-093)
+    SalesSpacesModule, // a label is never bought on another sales space's contract (ADR-093)
     MappingsModule,
     // #837 mark-sent orchestration: resolve the order's source + destination
     // capabilities (OrdersModule) and the source's external order id

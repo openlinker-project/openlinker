@@ -51,7 +51,10 @@ function readString(value: unknown): string | undefined {
  */
 export function readOrderReference(order: OrderRecord | undefined): string | undefined {
   if (order === undefined) return undefined;
-  return readString(order.orderSnapshot.orderNumber);
+  // Some channels give an order no number, only the id their own panel shows.
+  return (
+    readString(order.orderSnapshot.orderNumber) ?? readString(order.orderSnapshot.externalOrderId)
+  );
 }
 
 /**

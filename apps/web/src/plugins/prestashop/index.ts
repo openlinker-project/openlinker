@@ -46,7 +46,6 @@ export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
         wizard: prestashopSetupRoute,
         code: 'PS',
         place: 'products',
-        counts: 'shops',
         order: 1,
         loginFields: [
           {

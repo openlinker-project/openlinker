@@ -6,6 +6,7 @@
  *
  * @module apps/api/src/orders
  */
+import { CustomersModule as CoreCustomersModule } from '@openlinker/core/customers';
 import { PromotionsModule } from '@openlinker/core/promotions';
 import { Module } from '@nestjs/common';
 import {
@@ -84,6 +85,8 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
   // ORDER_CHANGE_SERVICE_TOKEN.
   imports: [
     CoreOrdersModule,
+    // #3597: BUYER_BLOCKLIST_SERVICE_TOKEN for the order detail's blocklist hits.
+    CoreCustomersModule,
     CoreOrderChangesModule,
     CoreFiscalizationModule,
     CoreFulfillmentModule,

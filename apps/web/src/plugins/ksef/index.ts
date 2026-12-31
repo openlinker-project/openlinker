@@ -73,7 +73,6 @@ export const ksefPlugin: OpenLinkerPlugin = definePlugin({
         wizard: ksefSetupRoute,
         code: 'KS',
         place: 'invoices',
-        counts: 'accounts',
         order: 3,
         loginFields: [
           {

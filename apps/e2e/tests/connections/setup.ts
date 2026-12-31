@@ -1,6 +1,6 @@
-/** Shared by the specs of the firms page: a stubbed install, a view and a page object. */
+/** Shared by the specs of the sales spaces page: a stubbed install, a view and a page object. */
 import { devices, test as base, type Browser, type BrowserContext } from '@playwright/test';
-import { FirmsPageObject } from '../../src/pages/firms.page';
+import { SalesSpacesPageObject } from '../../src/pages/sales-spaces.page';
 import { stubApi, type InstallName, type Stub } from '../../src/support/connections-stub';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13'];
@@ -29,20 +29,20 @@ export async function newContext(browser: Browser, view: View, locale: 'pl' | 'e
 }
 
 export interface Opened {
-  readonly firms: FirmsPageObject;
+  readonly salesSpaces: SalesSpacesPageObject;
   readonly stub: Stub;
 }
 
-export const test = base.extend<{ openFirms: (install: InstallName, view: View, query?: string) => Promise<Opened> }>({
-  openFirms: async ({ browser }, use) => {
+export const test = base.extend<{ openSalesSpaces: (install: InstallName, view: View, query?: string) => Promise<Opened> }>({
+  openSalesSpaces: async ({ browser }, use) => {
     const open: BrowserContext[] = [];
     await use(async (install, view, query) => {
       const context = await newContext(browser, view);
       open.push(context);
       const stub = await stubApi(context, install);
-      const firms = new FirmsPageObject(await context.newPage());
-      await firms.open(query);
-      return { firms, stub };
+      const salesSpaces = new SalesSpacesPageObject(await context.newPage());
+      await salesSpaces.open(query);
+      return { salesSpaces, stub };
     });
     await Promise.all(open.map((context) => context.close()));
   },

@@ -173,6 +173,7 @@ function buildDefaultValues(fields: PayloadField[]): Record<string, string> {
 
 export function TriggerSyncDialog({
   connection,
+  source,
   open,
   onOpenChange,
   submitDisabled = false,
@@ -284,7 +285,7 @@ export function TriggerSyncDialog({
       enqueueSyncJob.reset();
       fetchSourceOrder.reset();
     }
-  }, [open]); // enqueueSyncJob.reset and triggerableJobs are intentionally excluded — stable on open only
+  }, [open, connection.id]); // enqueueSyncJob.reset and triggerableJobs are intentionally excluded: a new form per opening and per connection
 
   // The adapter list may land after the dialog opens, so the preselection waits for it.
   useEffect(() => {
@@ -450,6 +451,7 @@ export function TriggerSyncDialog({
         </DialogDescription>
 
         <div className="trigger-sync-dialog__body">
+          {source}
           {isPeriodEntry && guidedEntrance ? (
             <p className="trigger-sync-dialog__intro">{copy.periodIntro}</p>
           ) : null}

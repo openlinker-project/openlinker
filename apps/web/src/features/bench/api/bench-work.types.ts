@@ -111,7 +111,7 @@ export interface BenchWorkList {
 }
 
 /** What an unmatched scan is (#4340, ADR-088 D11). */
-export type BenchScanKind = 'waybill' | 'product' | 'unknown';
+export type BenchScanKind = 'waybill' | 'product' | 'other-sales-space' | 'unknown';
 
 /** What an unmatched scan is; `productName` is the catalogue's name for a `product` scan, else null. */
 export interface BenchScanClassification {

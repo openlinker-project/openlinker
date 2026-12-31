@@ -16,6 +16,7 @@
 
 import type { Shipment } from '../entities/shipment.entity';
 import type { ShipmentDirection } from '../types/shipment-direction.types';
+import type { ShipmentView } from '../types/shipment-query.types';
 import type { FindDeliveredRelayPendingOptions } from '../types/delivered-relay.types';
 import type {
   PaginatedShipments,
@@ -52,6 +53,9 @@ export interface ShipmentRepositoryPort {
   count(filters: ShipmentFilters): Promise<number>;
 
   /** Every shipping-provider connection id that owns at least one shipment (#4043). */
+  /** Matching shipments per list view (#4664), in one query. Every view is present. */
+  countByView(filters: ShipmentFilters): Promise<Record<ShipmentView, number>>;
+
   listConnectionIds(): Promise<string[]>;
 
   findById(id: string): Promise<Shipment | null>;
@@ -110,6 +114,16 @@ export interface ShipmentRepositoryPort {
    */
   findByFulfillmentWorkIds(
     workIds: readonly string[],
+    direction: ShipmentDirection,
+  ): Promise<readonly Shipment[]>;
+
+  /**
+   * Every shipment of any of `orderIds` IN ONE DIRECTION, oldest first, in ONE
+   * query (#4662): the read behind the status of a page of orders. An empty
+   * `orderIds` returns `[]` without a query.
+   */
+  findByOrderIds(
+    orderIds: readonly string[],
     direction: ShipmentDirection,
   ): Promise<readonly Shipment[]>;
 

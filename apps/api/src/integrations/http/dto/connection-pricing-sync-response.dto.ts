@@ -94,12 +94,19 @@ export class ConnectionPricingSyncSourceEntryDto {
 }
 
 export class ConnectionPricingSyncResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The channel's currency, or null when neither the connection nor its adapter states one.",
+  })
+  currency!: string | null;
   @ApiProperty({ type: PricingSyncSettingResponseDto }) default!: PricingSyncSettingResponseDto;
   @ApiProperty({ type: [ConnectionPricingSyncSourceEntryDto] })
   sources!: ConnectionPricingSyncSourceEntryDto[];
 
   static fromDomain(view: ConnectionPricingSyncView): ConnectionPricingSyncResponseDto {
     const dto = new ConnectionPricingSyncResponseDto();
+    dto.currency = view.currency;
     dto.default = PricingSyncSettingResponseDto.fromDomain(view.default);
     dto.sources = view.sources.map((s) => ConnectionPricingSyncSourceEntryDto.fromDomain(s));
     return dto;

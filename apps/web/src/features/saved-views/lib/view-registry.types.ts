@@ -42,6 +42,8 @@ export interface ColumnDef<Row> {
   width?: string;
   /** Hides the column below this viewport width. */
   hideBelow?: 480 | 768 | 1024 | 1280;
+  /** Wraps the stacked parts in one box with this class, so a list can lay them out itself. */
+  stackClass?: string;
   /** Text lines the cell renders at its tallest; feeds the loading skeleton only. */
   lines?: number;
   /** Header text for a single-field column, and the fallback for a stacked one with no sortable field visible. */

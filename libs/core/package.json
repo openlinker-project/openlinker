@@ -39,15 +39,15 @@
       "require": "./dist/operational-settings/index.js",
       "default": "./dist/operational-settings/index.js"
     },
-    "./firms": {
-      "types": "./dist/firms/index.d.ts",
-      "require": "./dist/firms/index.js",
-      "default": "./dist/firms/index.js"
+    "./sales-spaces": {
+      "types": "./dist/sales-spaces/index.d.ts",
+      "require": "./dist/sales-spaces/index.js",
+      "default": "./dist/sales-spaces/index.js"
     },
-    "./firms/testing": {
-      "types": "./dist/firms/testing/index.d.ts",
-      "require": "./dist/firms/testing/index.js",
-      "default": "./dist/firms/testing/index.js"
+    "./sales-spaces/testing": {
+      "types": "./dist/sales-spaces/testing/index.d.ts",
+      "require": "./dist/sales-spaces/testing/index.js",
+      "default": "./dist/sales-spaces/testing/index.js"
     },
     "./saved-views": {
       "types": "./dist/saved-views/index.d.ts",

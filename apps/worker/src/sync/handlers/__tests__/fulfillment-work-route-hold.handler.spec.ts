@@ -69,7 +69,8 @@ describe('FulfillmentWorkRouteHandler — persisting the hold state (#3485)', ()
       { resolve: jest.fn().mockResolvedValue({ route: jest.fn() }) },
       {
         enqueueJob: jest.fn().mockResolvedValue({ id: 'x', isExisting: false }),
-      } as unknown as JobEnqueuePort
+      } as unknown as JobEnqueuePort,
+      { getOpenHold: jest.fn().mockResolvedValue(null) } as never
     );
 
     projectOrder = jest

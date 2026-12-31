@@ -1,9 +1,9 @@
 /**
- * The API behind the firms page, in memory
+ * The API behind the sales spaces page, in memory
  *
  * The same companies and accounts the approved mockup draws
  * (`docs/plans/mockups/connections-one-page/`), answered the way
- * `GET /firms/overview` and its writes answer. No platform is ever called.
+ * `GET /sales-spaces/overview` and its writes answer. No platform is ever called.
  *
  * @module support
  */
@@ -12,10 +12,11 @@ import type { BrowserContext, Route } from '@playwright/test';
 export const WEB = 'http://localhost:5467';
 export const STUB_API = 'http://localhost:3999';
 
-type Trouble = { kind: 'login' | 'key' | 'no-firm'; effects: string[]; firmIds: string[] };
+type Trouble = { kind: 'login' | 'key' | 'no-sales-space'; effects: string[]; salesSpaceIds: string[] };
 type Serving = { connectionId: string | null; by: string };
 type Way = Record<'shop' | 'locker' | 'courier' | 'invoice' | 'receipt', Serving> & {
   rules: { shipping: boolean; documents: boolean };
+  orders: { onlyToShop: boolean; otherShopIds: string[] };
 };
 export interface StubConnection {
   id: string;
@@ -24,8 +25,8 @@ export interface StubConnection {
   status: string;
   statusChangedAt: string | null;
   enabledCapabilities: string[];
-  firmId: string | null;
-  sharedWithFirmIds: string[];
+  salesSpaceId: string | null;
+  sharedWithSalesSpaceIds: string[];
   ordersToday: number;
   lastOrderAt: string | null;
   issues: string | null;
@@ -38,7 +39,7 @@ interface PlanItem {
   roles: string[];
   connectionId?: string;
 }
-interface StubFirm {
+interface StubSalesSpace {
   id: string;
   name: string | null;
   color: string;
@@ -47,7 +48,7 @@ interface StubFirm {
   setupPlan: { guide: boolean; marketplaceLabels: boolean; items: PlanItem[] } | null;
 }
 export interface Install {
-  firms: StubFirm[];
+  salesSpaces: StubSalesSpace[];
   connections: StubConnection[];
   oms: null;
 }
@@ -71,6 +72,14 @@ const CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   ksef: ['Invoicing'],
   'subiekt-nexo': ['Invoicing'],
   eparagony: ['Fiscalization'],
+};
+/** What a platform can do and a new connection does not start with; the tiles say it. */
+const ALSO_SUPPORTS: Readonly<Record<string, readonly string[]>> = {
+  allegro: ['OfferCreator'],
+  erli: ['OfferCreator'],
+  amazon: ['OfferCreator', 'ProductMaster', 'InventoryMaster'],
+  shoper: ['OrderSource'],
+  eparagony: ['Invoicing'],
 };
 const CHOOSES_CARRIER = new Set(['allegro', 'erli', 'shoper', 'shopify']);
 const ADAPTER_KEYS: Readonly<Record<string, string>> = {
@@ -102,7 +111,7 @@ interface Extra {
   when?: string;
 }
 let made = 0;
-function connection(platformType: string, name: string, firmId: string | null, x: Extra = {}): StubConnection {
+function connection(platformType: string, name: string, salesSpaceId: string | null, x: Extra = {}): StubConnection {
   const enabledCapabilities = [...(CAPABILITIES[platformType] ?? [])];
   const issues = enabledCapabilities.some((c) => c === 'Invoicing' || c === 'Fiscalization');
   made += 1;
@@ -113,8 +122,8 @@ function connection(platformType: string, name: string, firmId: string | null, x
     status: x.kind === 'login' ? 'needs_reauth' : x.kind === 'key' ? 'error' : 'active',
     statusChangedAt: x.since ?? null,
     enabledCapabilities,
-    firmId,
-    sharedWithFirmIds: [],
+    salesSpaceId,
+    sharedWithSalesSpaceIds: [],
     ordersToday: x.n ?? 0,
     lastOrderAt: x.at ?? null,
     issues: issues ? (x.when ?? 'manual') : null,
@@ -144,13 +153,14 @@ function wayOf(c: StubConnection, chosen: Chosen = {}): Way {
     invoice: by(chosen.invoice),
     receipt: by(chosen.receipt),
     rules: { shipping: false, documents: false },
+    orders: { onlyToShop: true, otherShopIds: [] },
   };
 }
-function breakDown(c: StubConnection, kind: Trouble['kind'], firmIds: string[]): void {
+function breakDown(c: StubConnection, kind: Trouble['kind'], salesSpaceIds: string[]): void {
   const effects = has('OrderSource')(c) ? ['orders-not-fetched', 'offers-not-updated'] : ['labels-not-printed'];
-  c.trouble = { kind, effects: kind === 'no-firm' ? [] : effects, firmIds };
+  c.trouble = { kind, effects: kind === 'no-sales-space' ? [] : effects, salesSpaceIds };
 }
-const firm = (id: string, name: string, color = COLORS[0]): StubFirm => ({
+const salesSpace = (id: string, name: string, color = COLORS[0]): StubSalesSpace => ({
   id,
   name,
   color,
@@ -173,7 +183,7 @@ function oneShop(broken = false): Install {
   const chosen = { shop: shop.id, locker: inpost.id, courier: inpost.id, invoice: infakt.id };
   for (const c of [shop, allegro, erli]) c.way = wayOf(c, chosen);
   if (broken) breakDown(allegro, 'login', ['shop']);
-  return { firms: [firm('shop', 'Mój sklep')], connections: [shop, allegro, erli, inpost, infakt], oms: null };
+  return { salesSpaces: [salesSpace('shop', 'Mój sklep')], connections: [shop, allegro, erli, inpost, infakt], oms: null };
 }
 
 /** The mockup's own way of making up today's orders, so the numbers match. */
@@ -186,16 +196,16 @@ function busy(c: StubConnection): StubConnection {
 }
 
 type Row = readonly [platformType: string, name: string, extra?: Extra];
-function manyFirms(): Install {
+function manySalesSpaces(): Install {
   const paid: Extra = { when: 'auto-on-paid' };
   const inpost = connection('inpost', 'Nasz InPost', null, { id: 'sh-ip' });
   const dpd = connection('dpd', 'Nasze DPD', null, { id: 'sh-dpd', kind: 'key', since: at('09:30') });
-  const all: Install = { firms: [], connections: [inpost, dpd], oms: null };
+  const all: Install = { salesSpaces: [], connections: [inpost, dpd], oms: null };
   const several = (n: number, name: string): Row[] =>
     Array.from({ length: n }, (_, i): Row => ['allegro', `${name}${i + 1}`]);
   const add = (id: string, name: string, rows: readonly Row[], shared: StubConnection[] = []): void => {
-    all.firms.push(firm(id, name, COLORS[all.firms.length % COLORS.length]));
-    for (const c of shared) c.sharedWithFirmIds.push(id);
+    all.salesSpaces.push(salesSpace(id, name, COLORS[all.salesSpaces.length % COLORS.length]));
+    for (const c of shared) c.sharedWithSalesSpaceIds.push(id);
     const own = rows.map(([type, rowName, extra]) => busy(connection(type, rowName, id, extra)));
     const carrier = own.find(isCarrier)?.id;
     for (const c of own.filter(has('OrderSource'))) {
@@ -239,10 +249,10 @@ function manyFirms(): Install {
   add('herbata', 'Herbaciarnia Liść', [['shopify', 'lisc.myshopify.com'], ['allegro', 'herbaciarnia_lisc'], ['ksef', 'KSeF Liść', paid]], [inpost, dpd]);
   add('ceramika', 'Ceramika Kasia', [['shoper', 'ceramikakasia.pl'], ['erli', 'Kasia Erli'], ['infakt', 'inFakt Kasia', paid]], [inpost]);
   add('zoo', 'Zoo Market', [['prestashop', 'zoomarket.pl'], ['allegro', 'zoo_market'], ['inpost', 'InPost Zoo'], ['infakt', 'inFakt Zoo', paid]]);
-  breakDown(dpd, 'key', dpd.sharedWithFirmIds);
+  breakDown(dpd, 'key', dpd.sharedWithSalesSpaceIds);
   const nobodys = connection('allegro', 'allegro_test', null);
   nobodys.way = wayOf(nobodys);
-  breakDown(nobodys, 'no-firm', []);
+  breakDown(nobodys, 'no-sales-space', []);
   all.connections.push(nobodys);
   return all;
 }
@@ -253,7 +263,7 @@ function halfway(): Install {
   shop.way = wayOf(shop);
   all.connections = [shop];
   const items: [string, string][] = [['prestashop', 'products'], ['allegro', 'sales'], ['erli', 'sales'], ['inpost', 'shipping'], ['infakt', 'invoices']];
-  all.firms[0].setupPlan = {
+  all.salesSpaces[0].setupPlan = {
     guide: true,
     marketplaceLabels: false,
     items: items.map(([platformType, role], i) => ({
@@ -268,10 +278,10 @@ function halfway(): Install {
 
 /** Named as in the mockup's own `?state=`. */
 export const INSTALLS = {
-  start: (): Install => ({ firms: [], connections: [], oms: null }),
+  start: (): Install => ({ salesSpaces: [], connections: [], oms: null }),
   sklep: (): Install => oneShop(),
   awaria: (): Install => oneShop(true),
-  firmy: manyFirms,
+  firmy: manySalesSpaces,
   kreator: halfway,
 } as const;
 export type InstallName = keyof typeof INSTALLS;
@@ -303,11 +313,11 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
   const stub: Stub = { install, refuses: new Set(), loginDenied: false };
   let login: Body = {};
 
-  const findFirm = (id: unknown): StubFirm | undefined => install.firms.find((f) => f.id === id);
+  const findSalesSpace = (id: unknown): StubSalesSpace | undefined => install.salesSpaces.find((f) => f.id === id);
   const find = (id: string): StubConnection | undefined => install.connections.find((c) => c.id === id);
   /** An answer with one candidate needs no choice, as in the engine. */
-  const settle = (firmId: string): void => {
-    const mine = install.connections.filter((c) => c.firmId === firmId || c.sharedWithFirmIds.includes(firmId));
+  const settle = (salesSpaceId: string): void => {
+    const mine = install.connections.filter((c) => c.salesSpaceId === salesSpaceId || c.sharedWithSalesSpaceIds.includes(salesSpaceId));
     const only = (test: (c: StubConnection) => boolean): string | undefined => {
       const found = mine.filter(test);
       return found.length === 1 ? found[0].id : undefined;
@@ -326,13 +336,13 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
     updatedAt: at('10:00'),
   });
   const create = (body: Body): StubConnection => {
-    const firmId = (body.firmId as string | undefined) ?? (install.firms.length === 1 ? install.firms[0].id : null);
-    const c = connection(String(body.platformType), String(body.name), firmId);
+    const salesSpaceId = (body.salesSpaceId as string | undefined) ?? (install.salesSpaces.length === 1 ? install.salesSpaces[0].id : null);
+    const c = connection(String(body.platformType), String(body.name), salesSpaceId);
     if (Array.isArray(body.enabledCapabilities)) c.enabledCapabilities = body.enabledCapabilities as string[];
     install.connections.push(c);
-    const item = findFirm(firmId)?.setupPlan?.items.find((i) => i.id === body.setupItemId);
+    const item = findSalesSpace(salesSpaceId)?.setupPlan?.items.find((i) => i.id === body.setupItemId);
     if (item) item.connectionId = c.id;
-    if (firmId !== null) settle(firmId);
+    if (salesSpaceId !== null) settle(salesSpaceId);
     return c;
   };
 
@@ -340,23 +350,23 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
     if (path === '/auth/refresh' || path === '/auth/login') return { access_token: TOKEN };
     if (path === '/auth/me') return ME;
     if (path === '/system/config') return { demoMode: false };
-    if (path === '/firms/overview') return install;
-    if (path === '/firms' && method === 'GET') return install.firms;
-    if (path === '/firms') {
-      const added = { ...firm(`f${install.firms.length + 1}`, '', COLORS[install.firms.length]), ...body } as StubFirm;
-      install.firms.push(added);
+    if (path === '/sales-spaces/overview') return install;
+    if (path === '/sales-spaces' && method === 'GET') return install.salesSpaces;
+    if (path === '/sales-spaces') {
+      const added = { ...salesSpace(`f${install.salesSpaces.length + 1}`, '', COLORS[install.salesSpaces.length]), ...body } as StubSalesSpace;
+      install.salesSpaces.push(added);
       return added;
     }
     if (path === '/connections' && method === 'GET') return archived ? [] : install.connections.map(full);
     if (path === '/connections') return full(create(body));
     if (path === '/adapters') {
-      return Object.entries(CAPABILITIES).map(([platformType, supportedCapabilities]) => ({
+      return Object.entries(CAPABILITIES).map(([platformType, enabled]) => ({
         adapterKey: ADAPTER_KEYS[platformType] ?? platformType,
         platformType,
         displayName: platformType,
         version: '1',
         isDefault: true,
-        supportedCapabilities,
+        supportedCapabilities: [...enabled, ...(ALSO_SUPPORTS[platformType] ?? [])],
       }));
     }
     if (path.endsWith('/bank-accounts')) {
@@ -370,21 +380,21 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
       return { authorizationUrl: `${WEB}/__login?platform=${String(login.platformType)}`, state: 'st1' };
     }
 
-    const patchedFirm = /^\/firms\/([^/]+)$/.exec(path);
-    if (patchedFirm && method === 'PATCH') {
-      const target = findFirm(patchedFirm[1]);
+    const patchedSalesSpace = /^\/sales-spaces\/([^/]+)$/.exec(path);
+    if (patchedSalesSpace && method === 'PATCH') {
+      const target = findSalesSpace(patchedSalesSpace[1]);
       if (!target) return undefined;
       const connected = new Map(target.setupPlan?.items.map((i) => [i.id, i.connectionId]));
       Object.assign(target, body);
       for (const item of target.setupPlan?.items ?? []) item.connectionId ??= connected.get(item.id);
       return target;
     }
-    const share = /^\/connections\/([^/]+)\/firm-shares\/([^/]+)$/.exec(path);
+    const share = /^\/connections\/([^/]+)\/sales-space-shares\/([^/]+)$/.exec(path);
     if (share) {
       const c = find(share[1]);
       if (!c) return undefined;
-      c.sharedWithFirmIds = c.sharedWithFirmIds.filter((id) => id !== share[2]);
-      if (method === 'PUT') c.sharedWithFirmIds.push(share[2]);
+      c.sharedWithSalesSpaceIds = c.sharedWithSalesSpaceIds.filter((id) => id !== share[2]);
+      if (method === 'PUT') c.sharedWithSalesSpaceIds.push(share[2]);
       settle(share[2]);
       return {};
     }
@@ -394,7 +404,7 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
     if (one[2] === 'test') {
       if (!stub.refuses.has(c.platformType)) return { success: true, outcome: 'ok', message: 'ok', latencyMs: 12 };
       c.status = 'error';
-      breakDown(c, 'key', [c.firmId ?? '']);
+      breakDown(c, 'key', [c.salesSpaceId ?? '']);
       return { success: false, outcome: 'unauthorized', message: 'x', latencyMs: 3 };
     }
     if (one[2] === 'credentials') {
@@ -403,8 +413,8 @@ export async function stubApi(context: BrowserContext, name: InstallName): Promi
       c.trouble = null;
       return {};
     }
-    if (one[2] === 'firm') {
-      c.firmId = String(body.firmId);
+    if (one[2] === 'sales-space') {
+      c.salesSpaceId = String(body.salesSpaceId);
       c.trouble = null;
       return {};
     }

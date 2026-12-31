@@ -92,6 +92,7 @@ const NAV_COUNTS: NavCounts = {
   connections: 6,
   failedOrders: 0,
   dispatchRisk: 0,
+  priceChanges: null,
 };
 
 // The menu an operator sees, from the real registry, so the preview follows

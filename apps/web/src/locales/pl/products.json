@@ -1,24 +1,13 @@
 {
   "costPricesPage": {
-    "amountError": "Wpisz 0 lub więcej, maks. 2 miejsca po przecinku.",
+    "amountError": "Wpisz kwotę, np. 12,50.",
     "bulk": {
-      "appliesTo": "Dotyczy",
       "cancel": "Anuluj",
-      "clearSelection": "Wyczyść zaznaczenie",
       "currencyLabel": "Waluta kosztu",
-      "description": "Użyj tego, gdy warianty kosztują tyle samo, np. dwa kolory jednego kubka.",
-      "dialogLabel": "Ustaw jeden koszt",
-      "inputDescription": "Bez VAT. Wliczany do marży zamówień złożonych po zapisaniu. Wcześniejsze zamówienia pozostają bez kosztu.",
-      "inputLabel": "Cena zakupu netto za sztukę",
-      "neverOverwrites": "Warianty, które mają już koszt, nigdy nie są tu zaznaczane, więc nic nie zostanie nadpisane.",
-      "open": "Ustaw jeden koszt dla zaznaczonych",
-      "preview": "brak kosztu → {cost}",
-      "save": {
-        "few": "Zapisz koszt dla {n} wariantów",
-        "many": "Zapisz koszt dla {n} wariantów",
-        "one": "Zapisz koszt dla {n} wariantu",
-        "other": "Zapisz koszt dla {n} wariantu"
-      },
+      "description": "Liczy się od następnego zamówienia.",
+      "inputLabel": "Koszt sztuki, bez VAT",
+      "open": "Wpisz wspólny koszt",
+      "save": "Zapisz",
       "selectedLabel": {
         "few": "Zaznaczono {n} warianty",
         "many": "Zaznaczono {n} wariantów",
@@ -26,19 +15,16 @@
         "other": "Zaznaczono {n} wariantu"
       },
       "title": {
-        "few": "Ustaw jeden koszt dla {n} wariantów",
-        "many": "Ustaw jeden koszt dla {n} wariantów",
-        "one": "Ustaw jeden koszt dla {n} wariantu",
-        "other": "Ustaw jeden koszt dla {n} wariantu"
+        "few": "Wspólny koszt dla {n} wariantów",
+        "many": "Wspólny koszt dla {n} wariantów",
+        "one": "Wspólny koszt dla {n} wariantu",
+        "other": "Wspólny koszt dla {n} wariantów"
       }
     },
     "cost": {
-      "add": "Dodaj koszt",
-      "currencyLabel": "Waluta",
-      "inputLabel": "Koszt netto dla {variant}",
-      "notRecorded": "Nie zapisano",
-      "save": "Zapisz",
-      "saved": "{cost} netto · zapisano, liczy się od następnego zamówienia"
+      "inputLabel": "Koszt: {variant}",
+      "notRecorded": "Brak",
+      "saved": "Zapisano"
     },
     "demoReadOnlyMessage": "To demo tylko do odczytu, więc nie można zmieniać cen zakupu.",
     "doneEmpty": {
@@ -58,92 +44,46 @@
       },
       "title": "Każdy sprzedany wariant ma koszt"
     },
-    "footnote": {
-      "enterSaves": "Enter zapisuje wiersz i przechodzi do następnego.",
-      "sortedAll": "Posortowane według sprzedaży netto z ostatnich 30 dni, a potem nazwy.",
-      "sortedSold": "Posortowane według sprzedaży netto z ostatnich 30 dni.",
-      "topShare": {
-        "few": "Pierwsze {n} warianty to {share} sprzedaży niewliczonej do marży.",
-        "many": "Pierwsze {n} wariantów to {share} sprzedaży niewliczonej do marży.",
-        "one": "Pierwszy {n} wariant to {share} sprzedaży niewliczonej do marży.",
-        "other": "Pierwsze {n} wariantu to {share} sprzedaży niewliczonej do marży."
-      }
-    },
     "header": {
       "back": "Produkty",
-      "description": "Ile płacisz za każdy wariant, bez VAT. Używane tylko do marży w analityce.",
-      "eyebrow": "Produkty",
+      "complete": "Marża obejmuje całą sprzedaż z 30 dni.",
+      "partial": {
+        "few": "Marża obejmuje {share} sprzedaży z 30 dni. Brakuje {n} kosztów.",
+        "many": "Marża obejmuje {share} sprzedaży z 30 dni. Brakuje {n} kosztów.",
+        "one": "Marża obejmuje {share} sprzedaży z 30 dni. Brakuje {n} kosztu.",
+        "other": "Marża obejmuje {share} sprzedaży z 30 dni. Brakuje {n} kosztów."
+      },
       "title": "Ceny zakupu"
-    },
-    "kpis": {
-      "expected": {
-        "label": "Udział sprzedaży netto z kosztem",
-        "metric": "Ostatnie 30 dni; koszt liczy się od następnego zamówienia"
-      },
-      "gapAmount": {
-        "label": "Sprzedaż netto poza marżą",
-        "metric": "Ostatnie 30 dni, te warianty"
-      },
-      "regionLabel": "Pokrycie kosztami",
-      "soldMissing": {
-        "allCovered": "Wszystkie sprzedane warianty mają koszt",
-        "label": "Sprzedane w 30 dni, bez kosztu",
-        "ofSold": {
-          "few": "Z {n} sprzedanych wariantów",
-          "many": "Z {n} sprzedanych wariantów",
-          "one": "Z {n} sprzedanego wariantu",
-          "other": "Z {n} sprzedanego wariantu"
-        }
-      },
-      "unsoldMissing": {
-        "label": "Nigdy niesprzedane, bez kosztu",
-        "metric": "Niepilne: nie wpływają jeszcze na marżę"
-      }
     },
     "loadError": "Nie udało się wczytać listy kosztów",
     "loading": {
       "message": "Pobieranie listy…",
       "title": "Wczytywanie wariantów"
     },
-    "meter": {
-      "ariaLabel": "Z kosztem: {share} sprzedaży netto",
-      "eyebrow": "Ostatnie 30 dni",
-      "meta": "Koszty liczą się od następnego zamówienia, więc wcześniejsze zamówienia pozostają bez zmian.",
-      "notInMargin": "Poza marżą: {share}",
-      "title": "Udział sprzedaży netto z kosztem",
-      "withCost": "Z kosztem: {share} sprzedaży netto"
-    },
-    "netSuffix": "netto",
     "noMatch": {
       "emptyList": "Ta lista jest pusta.",
-      "filtered": "Nic nie pasuje do wyszukiwania lub kanału. Wyczyść filtr, aby zobaczyć więcej.",
+      "filtered": "Sprawdź pisownię albo wyczyść wyszukiwanie.",
       "title": "Brak pasujących wariantów"
     },
-    "readOnly": {
-      "message": "Tylko administrator może dodać lub zmienić cenę zakupu. Wyślij mu tę stronę: lista jest już posortowana według ważności.",
-      "title": "Możesz przeglądać ceny zakupu, ale nie możesz ich zmieniać"
-    },
+    "readOnlyNote": "Masz dostęp tylko do odczytu. Koszty wpisuje administrator.",
     "retry": "Ponów",
     "table": {
-      "caption": "Warianty według sprzedaży netto z ostatnich 30 dni, z ceną zakupu",
+      "caption": "Koszty zakupu wariantów, bez VAT",
       "columns": {
-        "cost": "Koszt netto",
+        "cost": "Koszt sztuki, bez VAT",
         "netSales": "Sprzedaż netto",
-        "netSalesWithCurrency": "Sprzed. netto {currency}",
-        "runningShare": "Udział narastająco",
-        "soldOn": "Sprzedano w",
         "units": "Sztuki, 30 dni",
         "variant": "Wariant"
       },
-      "regionLabel": "Warianty (przewijane)",
+      "phoneSales": "{units} szt., {sales}",
       "selectAll": "Zaznacz wszystkie na tej stronie",
       "selectRow": "Zaznacz {variant}"
     },
     "tabs": {
       "all": "Wszystkie bez kosztu",
-      "hasCost": "Z kosztem",
+      "hasCost": "Uzupełnione",
       "label": "Które warianty",
-      "sold": "Sprzedane, bez kosztu"
+      "sold": "Do uzupełnienia"
     },
     "toasts": {
       "bulkCountsFromNext": "Liczy się do marży od następnego zamówienia.",
@@ -161,12 +101,12 @@
       }
     },
     "toolbar": {
-      "allChannels": "Wszystkie kanały",
-      "channelLabel": "Kanał",
+      "more": "Więcej",
+      "pickSeveral": "Zaznacz kilka",
       "searchLabel": "Szukaj wariantów",
-      "searchPlaceholder": "Szukaj wariantu, SKU"
+      "searchPlaceholder": "Nazwa lub SKU"
     },
-    "trackingOff": "Śledzenie marży jest wyłączone. Wpisane tu ceny zakupu są nadal zapisywane i kopiowane do nowych zamówień; panel marży i przypomnienia pozostaną ukryte, dopóki administrator nie włączy śledzenia w ustawieniach analityki."
+    "trackingOff": "Śledzenie marży jest wyłączone. Koszty nadal się zapisują, ale marży nie zobaczysz, dopóki administrator jej nie włączy."
   },
   "externalIdChips": {
     "empty": "Brak zewnętrznych mapowań",
@@ -435,6 +375,7 @@
       "allConnections": "Wszystkie połączenia",
       "allFiltersTitle": "Wszystkie filtry",
       "allProducts": "Wszystkie produkty",
+      "allSalesSpaces": "Wszystkie przestrzenie",
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
       "anyTax": "Dowolna",
@@ -446,6 +387,7 @@
       "groups": {
         "deleted": "Usunięte w źródle",
         "listings": "Oferty",
+        "salesSpace": "Przestrzeń",
         "source": "Źródło",
         "stock": "Stan magazynowy",
         "taxRate": "Stawka VAT"
@@ -456,6 +398,7 @@
         "anyMarketplace": "dowolny marketplace",
         "deleted": "Usunięte w źródle",
         "hidden": "Ukryte",
+        "salesSpace": "Przestrzeń",
         "search": "Szukaj",
         "source": "Źródło",
         "taxRate": "Stawka VAT",
@@ -490,6 +433,7 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
+      "unknownSalesSpace": "Nieznana przestrzeń",
       "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",
@@ -592,7 +536,6 @@
     },
     "syncNow": {
       "action": "Synchronizuj teraz",
-      "menuLabel": "Synchronizuj z",
       "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
     },
     "tableCaption": "Produkty",

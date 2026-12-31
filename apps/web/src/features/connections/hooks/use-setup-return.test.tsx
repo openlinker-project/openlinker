@@ -7,7 +7,7 @@ import type { OAuthCallbackResult } from './use-oauth-reauth-return';
 import { useSetupReturn } from './use-setup-return';
 
 const setup = (shared = false): EmbeddedSetup => ({
-  firmId: 'f1',
+  salesSpaceId: 'f1',
   shared,
   setupItemId: 'i2',
   roles: ['sales'],
@@ -54,14 +54,16 @@ describe('useSetupReturn', () => {
   ])('should go back to its place in the queue when the login %s', async (_, result, state) => {
     rememberSetupReturn(setup(), 'st');
     finish(result);
-    expect(await screen.findByText(`?firm=f1&connect=i2 ${state}`)).toBeInTheDocument();
+    expect(await screen.findByText(`?space=f1&connect=i2 ${state}`)).toBeInTheDocument();
     expect(sessionStorage).toHaveLength(0);
   });
 
   it('should say which contract the page still has to share', async () => {
     rememberSetupReturn(setup(true), 'st');
     finish({ status: 'success', connectionId: 'c1' });
-    expect(await screen.findByText('?firm=f1&connect=i2 {"setupShared":"c1"}')).toBeInTheDocument();
+    expect(
+      await screen.findByText('?space=f1&connect=i2 {"setupShared":"c1"}')
+    ).toBeInTheDocument();
   });
 
   it('should leave a login that did not start in the queue to the page', () => {

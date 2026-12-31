@@ -909,3 +909,18 @@
   margin-top: var(--space-3);
 }
 
+
+/* The sales spaces a packer packs for (#4667). */
+.pack-spaces-field { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pack-spaces-field__button { max-width: 14rem; gap: var(--space-2); }
+.pack-spaces-field__button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pack-spaces-field__chevron { flex: none; width: 7px; height: 7px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg; }
+.pack-spaces { width: min(18rem, calc(100vw - 2rem)); padding: var(--space-3); }
+.pack-spaces label { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) 0; font-size: 0.875rem; cursor: pointer; }
+.pack-spaces input { flex: none; min-width: 0; min-height: 0; width: 1rem; height: 1rem; margin: 2px 0 0; }
+.pack-spaces small { display: block; color: var(--text-muted); }
+.pack-spaces__list { max-height: 240px; border-top: 1px solid var(--border-subtle); overflow-y: auto; }
+.pack-spaces__note { margin: var(--space-2) 0 0; font-size: 0.75rem; line-height: 1.45; color: var(--text-muted); }
+.pack-spaces__error { margin: var(--space-2) 0 0; font-size: 0.8125rem; color: var(--status-error-fg); }
+.pack-spaces__actions { display: flex; justify-content: flex-end; margin-top: var(--space-3); }
+.users-role-select { min-width: 9.5rem; }
