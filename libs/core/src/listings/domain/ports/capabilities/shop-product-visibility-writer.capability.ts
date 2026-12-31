@@ -24,6 +24,17 @@ import type { SetShopProductVisibilityCommand } from '../../types/shop-product-v
 
 export interface ShopProductVisibilityWriter {
   setShopProductVisibility(cmd: SetShopProductVisibilityCommand): Promise<void>;
+
+  /**
+   * Optional (#4774). The `ShopProduct` external id whose visibility decides
+   * whether this listing sells, read from the listing id alone, with no
+   * request. A shop whose variant listing ids name their product implements
+   * it (PrestaShop `{productId}:{combinationId}`), so a variant that is a shop
+   * product of its own is told apart from a variant of the product's grouped
+   * parent. Without it, core treats a variant listing as part of the parent
+   * when the product has one, and as a product of its own when it has none.
+   */
+  shopProductOfListing?(externalListingId: string): string;
 }
 
 export function isShopProductVisibilityWriter(

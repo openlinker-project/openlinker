@@ -804,6 +804,16 @@ export class PrestashopProductPublisherAdapter
   }
 
   /**
+   * The shop product a published listing belongs to (#4774): a combination
+   * `{productId}:{combinationId}` belongs to its product, a bare product id is
+   * its own. Lets the stale pause hide a variant that is a product of its own
+   * next to the grouped product it was not merged into.
+   */
+  shopProductOfListing(externalListingId: string): string {
+    return parsePrestashopShopId(externalListingId)?.productId ?? externalListingId;
+  }
+
+  /**
    * Visibility-only write (#3962, `ShopProductVisibilityWriter`): set the
    * product's `active` flag and nothing else.
    *

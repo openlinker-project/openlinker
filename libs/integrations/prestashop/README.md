@@ -118,6 +118,8 @@ published one after another.
   and publish them again. Their addresses and sales history do not move.
 - **A variant without attributes is published as a separate product**, with a warning, because a buyer could not choose it.
 - **One variant cannot be hidden.** When a variant is deleted in the catalogue, OpenLinker reports `not_possible`.
+- **A deleted product is hidden everywhere.** When the whole product is deleted in the catalogue, OpenLinker hides the
+  product with a choice and each variant that is a separate product.
 
 ### Automatic publishing of the catalogue
 

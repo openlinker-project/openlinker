@@ -62,7 +62,10 @@ import {
   OFFER_MAPPING_REPOSITORY_TOKEN,
   SHOP_PRODUCT_MAPPING_REPOSITORY_TOKEN,
 } from '../../listings.tokens';
-import { isShopProductVisibilityWriter } from '../../domain/ports/capabilities/shop-product-visibility-writer.capability';
+import {
+  isShopProductVisibilityWriter,
+  type ShopProductVisibilityWriter,
+} from '../../domain/ports/capabilities/shop-product-visibility-writer.capability';
 import { ListingSaleHoldRepositoryPort } from '../../domain/ports/listing-sale-hold-repository.port';
 import { OfferMappingRepositoryPort } from '../../domain/ports/offer-mapping-repository.port';
 import type { ShopProductManagerPort } from '../../domain/ports/shop-product-manager.port';
@@ -79,6 +82,18 @@ interface StockZeroTarget {
   externalId: string;
   externalParentId: string | null;
   staleAt: Date;
+}
+
+/** A shop adapter that can hide a published product. */
+type VisibilityAdapter = ShopProductManagerPort & ShopProductVisibilityWriter;
+
+/** Visibility adapters resolved in one run, at most once per connection. */
+type VisibilityAdapterCache = Map<string, Promise<VisibilityAdapter | null>>;
+
+/** A shop product to hide, and the variant it stands for when it is one. */
+interface HideTarget {
+  externalId: string;
+  internalVariantId: string | null;
 }
 
 /** What a connection can do to stop a sale, read from its own capabilities. */
@@ -160,8 +175,9 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
     result.offersPaused += bundleResult.paused;
     result.offersSkipped += bundleResult.skipped;
 
+    const visibilityAdapters: VisibilityAdapterCache = new Map();
     for (const productId of productIds) {
-      await this.pauseShopListings(result, productId, null);
+      await this.pauseShopListings(result, productId, null, visibilityAdapters);
     }
 
     this.logger.warn(
@@ -188,8 +204,9 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
       if (!variant) continue;
       await this.pauseOffer(result, variant, connectionId, row.externalOfferId, row.staleAt);
     }
+    const visibilityAdapters: VisibilityAdapterCache = new Map();
     for (const productId of staleShopProductIds) {
-      await this.pauseShopListings(result, productId, connectionId);
+      await this.pauseShopListings(result, productId, connectionId, visibilityAdapters);
     }
 
     // The persisted-state half for bundles (#3931): a bundle whose component is
@@ -304,7 +321,8 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
   private async pauseShopListings(
     result: StaleOfferPauseResult,
     productId: string,
-    onlyConnectionId: string | null
+    onlyConnectionId: string | null,
+    visibilityAdapters: VisibilityAdapterCache
   ): Promise<void> {
     const variants = await this.productsService.getVariantsByProductId(productId);
     const stale = variants.filter((v) => v.isStale === true && v.staleAt);
@@ -330,15 +348,11 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
       const parentExternalId = parentByConnection.get(connectionId) ?? null;
       try {
         if (wholeProduct) {
-          const hidden = await this.hideWholeProduct(result, {
-            connectionId,
-            productId,
-            // A grouped product is hidden through its parent; a simple product
-            // is its own (single) variant listing.
-            externalId: parentExternalId ?? listings[0]?.externalId,
-            internalVariantId: parentExternalId ? null : (listings[0]?.variant.id ?? null),
-            staleAt,
-          });
+          const hidden = await this.hideWholeProduct(
+            result,
+            { connectionId, productId, parentExternalId, listings, staleAt },
+            visibilityAdapters
+          );
           if (hidden) continue;
         }
         await this.zeroVariantListings(result, connectionId, productId, parentExternalId, listings);
@@ -352,60 +366,138 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
   }
 
   /**
-   * Hide the product on one shop. Returns false when the connection has no
-   * visibility write, so the caller falls back to per-variant stock 0.
+   * Hide every shop product the deleted product has on one shop (#4774).
+   * Returns false when the connection has no visibility write, so the caller
+   * falls back to per-variant stock 0.
+   *
+   * A product can have more than one shop product: a grouped parent, and
+   * variants that are shop products of their own (published before the shop
+   * grouped variants, or without an attribute to choose them by). Each one
+   * that is not hidden yet is hidden and gets its own hold.
    */
   private async hideWholeProduct(
     result: StaleOfferPauseResult,
     target: {
       connectionId: string;
       productId: string;
-      externalId: string | undefined;
-      internalVariantId: string | null;
+      parentExternalId: string | null;
+      listings: { externalId: string; variant: ProductVariant }[];
       staleAt: Date;
-    }
+    },
+    visibilityAdapters: VisibilityAdapterCache
   ): Promise<boolean> {
-    if (!target.externalId) return false;
-    const existing = await this.holds.findActiveByListings([
-      { connectionId: target.connectionId, entityType: 'ShopProduct', externalId: target.externalId },
-    ]);
-    if (existing[0]?.outcome === 'applied') return true;
+    const adapter = await this.visibilityAdapter(target.connectionId, visibilityAdapters);
+    const targets = this.hideTargets(adapter, target.parentExternalId, target.listings);
+    if (targets.length === 0) return false;
 
-    let adapter: ShopProductManagerPort;
-    try {
-      adapter = await this.integrations.getCapabilityAdapter<ShopProductManagerPort>(
-        target.connectionId,
-        'ProductPublisher'
-      );
-    } catch {
-      return false;
+    const existing = await this.holds.findActiveByListings(
+      targets.map((t) => ({
+        connectionId: target.connectionId,
+        entityType: 'ShopProduct' as const,
+        externalId: t.externalId,
+      }))
+    );
+    const applied = new Set(existing.filter((h) => h.outcome === 'applied').map((h) => h.externalId));
+    if (adapter === null) {
+      // Nothing can be hidden here; a product hidden earlier stays handled.
+      return targets.every((t) => applied.has(t.externalId));
     }
-    if (!isShopProductVisibilityWriter(adapter)) return false;
 
-    const base = {
-      connectionId: target.connectionId,
-      entityType: 'ShopProduct' as const,
-      externalId: target.externalId,
-      externalParentId: null,
-      internalProductId: target.productId,
-      internalVariantId: target.internalVariantId,
-      method: 'unpublished' as const,
-      staleAt: target.staleAt,
-      appliedAt: new Date(),
-    };
-    try {
-      await adapter.setShopProductVisibility({ externalProductId: target.externalId, visible: false });
-      result.shopProductsHidden += 1;
-      await this.recordHold({ ...base, outcome: 'applied', outcomeReason: null });
-    } catch (error) {
-      this.logger.error(
-        `Failed to hide shop product ${target.externalId} (connection: ${target.connectionId})`,
-        (error as Error).stack
-      );
-      result.shopListingsNotStopped += 1;
-      await this.recordHold({ ...base, outcome: 'failed', outcomeReason: 'error' });
+    for (const hideTarget of targets) {
+      if (applied.has(hideTarget.externalId)) continue;
+      const base = {
+        connectionId: target.connectionId,
+        entityType: 'ShopProduct' as const,
+        externalId: hideTarget.externalId,
+        externalParentId: null,
+        internalProductId: target.productId,
+        internalVariantId: hideTarget.internalVariantId,
+        method: 'unpublished' as const,
+        staleAt: target.staleAt,
+        appliedAt: new Date(),
+      };
+      try {
+        await adapter.setShopProductVisibility({
+          externalProductId: hideTarget.externalId,
+          visible: false,
+        });
+        result.shopProductsHidden += 1;
+        await this.recordHold({ ...base, outcome: 'applied', outcomeReason: null });
+      } catch (error) {
+        this.logger.error(
+          `Failed to hide shop product ${hideTarget.externalId} (connection: ${target.connectionId})`,
+          (error as Error).stack
+        );
+        result.shopListingsNotStopped += 1;
+        await this.recordHold({ ...base, outcome: 'failed', outcomeReason: 'error' });
+      }
     }
     return true;
+  }
+
+  /**
+   * The shop products to hide for a deleted product on one shop: the grouped
+   * parent, and each variant listing that is a shop product of its own. A
+   * listing belongs to the shop product the adapter names for it; when the
+   * adapter does not say, to the parent when there is one, else to itself
+   * (with no parent, every variant listing is a product).
+   */
+  private hideTargets(
+    adapter: VisibilityAdapter | null,
+    parentExternalId: string | null,
+    listings: { externalId: string; variant: ProductVariant }[]
+  ): HideTarget[] {
+    const targets = new Map<string, string | null>();
+    if (parentExternalId) targets.set(parentExternalId, null);
+    for (const listing of listings) {
+      const shopProduct =
+        this.shopProductOfListing(adapter, listing.externalId) ??
+        parentExternalId ??
+        listing.externalId;
+      if (!targets.has(shopProduct)) {
+        targets.set(shopProduct, shopProduct === listing.externalId ? listing.variant.id : null);
+      }
+    }
+    return [...targets].map(([externalId, internalVariantId]) => ({ externalId, internalVariantId }));
+  }
+
+  /** The adapter's answer for a listing, or `undefined` when it gives none. */
+  private shopProductOfListing(
+    adapter: VisibilityAdapter | null,
+    externalListingId: string
+  ): string | undefined {
+    if (adapter === null || typeof adapter.shopProductOfListing !== 'function') return undefined;
+    try {
+      const shopProduct = adapter.shopProductOfListing(externalListingId);
+      return typeof shopProduct === 'string' && shopProduct !== '' ? shopProduct : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The connection's visibility adapter, resolved at most once per run. */
+  private visibilityAdapter(
+    connectionId: string,
+    cache: VisibilityAdapterCache
+  ): Promise<VisibilityAdapter | null> {
+    let pending = cache.get(connectionId);
+    if (pending === undefined) {
+      pending = this.resolveVisibilityAdapter(connectionId);
+      cache.set(connectionId, pending);
+    }
+    return pending;
+  }
+
+  private async resolveVisibilityAdapter(connectionId: string): Promise<VisibilityAdapter | null> {
+    try {
+      const adapter = await this.integrations.getCapabilityAdapter<ShopProductManagerPort>(
+        connectionId,
+        'ProductPublisher'
+      );
+      return isShopProductVisibilityWriter(adapter) ? adapter : null;
+    } catch {
+      return null;
+    }
   }
 
   private async zeroVariantListings(
