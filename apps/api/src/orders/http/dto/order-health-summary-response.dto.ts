@@ -12,6 +12,7 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { DisplayStatusKind } from '@openlinker/core/orders';
 
 /**
  * The three "Needs a look" group totals (#4025). Each is a count of DISTINCT
@@ -43,6 +44,14 @@ export class OrderAttentionSummaryResponseDto {
 export class OrderHealthSummaryResponseDto {
   @ApiProperty({ description: 'Total order records in scope (sum of the five buckets)' })
   total!: number;
+
+  @ApiProperty({
+    description:
+      'Orders per status shown on the row (#4664), the counters of `?orderStatus=`. The six add up to `total`.',
+    type: 'object',
+    additionalProperties: { type: 'number' },
+  })
+  byOrderStatus!: Record<DisplayStatusKind, number>;
 
   @ApiProperty({
     description:
@@ -215,6 +224,15 @@ export class OrderHealthSummaryResponseDto {
       'sourceConnectionId itself. A connection with no orders in scope is absent, never 0.',
   })
   bySource!: Record<string, number>;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    description:
+      'Orders with an open hold, per hold reason (#3597), e.g. `fraud-review`. ' +
+      'A reason holding no order is absent, never 0.',
+  })
+  byHoldReason!: Record<string, number>;
 
   @ApiProperty({
     type: OrderAttentionSummaryResponseDto,

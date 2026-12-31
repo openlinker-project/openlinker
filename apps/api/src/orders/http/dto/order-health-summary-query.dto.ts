@@ -19,10 +19,10 @@ export class OrderHealthSummaryQueryDto {
   @IsUUID()
   sourceConnectionId?: string;
 
-  @ApiPropertyOptional({ description: 'Orders of every account of this firm (UUID)' })
+  @ApiPropertyOptional({ description: 'Orders of every account of this sales space (UUID)' })
   @IsOptional()
   @IsUUID()
-  firmId?: string;
+  salesSpaceId?: string;
 
   @ApiPropertyOptional({ description: 'Filter by internal customer ID' })
   @IsOptional()

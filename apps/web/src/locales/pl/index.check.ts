@@ -25,6 +25,7 @@ import automation from './automation.json';
 import bench from './bench.json';
 import bundleReturns from './bundle-returns.json';
 import bundles from './bundles.json';
+import buyerBlocklist from './buyer-blocklist.json';
 import buyerData from './buyer-data.json';
 import buyerEmails from './buyer-emails.json';
 import buyerMessages from './buyer-messages.json';
@@ -37,7 +38,7 @@ import deliveryOnDocuments from './delivery-on-documents.json';
 import demo from './demo.json';
 import devUi from './dev-ui.json';
 import errors from './errors.json';
-import firms from './firms.json';
+import salesSpaces from './sales-spaces.json';
 import fiscalization from './fiscalization.json';
 import format from './format.json';
 import fulfillment from './fulfillment.json';
@@ -89,6 +90,7 @@ const polish: PolishCopy<Messages> = {
   bench,
   'bundle-returns': bundleReturns,
   bundles,
+  'buyer-blocklist': buyerBlocklist,
   'buyer-data': buyerData,
   'buyer-emails': buyerEmails,
   'buyer-messages': buyerMessages,
@@ -101,7 +103,7 @@ const polish: PolishCopy<Messages> = {
   demo,
   'dev-ui': devUi,
   errors,
-  firms,
+  'sales-spaces': salesSpaces,
   fiscalization,
   format,
   fulfillment,

@@ -11,13 +11,9 @@
  * recomputing it here would be a mirror needing a `check:invariants` guard.
  * There is deliberately no comparison in this file.
  *
- * **It sits BESIDE the status badge, never inside the severity word.**
- * `deriveSeverityLabel` returns exactly one of Fix / Finish / Send / View and
- * partitions the rows; a stuck relay is orthogonal to it — a `delivered`
- * shipment can carry one, because the parcel arrived and the channel was still
- * never told. Folding it in would either hide a dispatch problem behind a relay
- * one or claim two facts with one word. Same reasoning as the reservation
- * shortfall badge sitting beside order health rather than inside it (#2350).
+ * **It sits in the status panel, never inside the status word** (#4661): a stuck
+ * relay is another matter than the parcel's own state - a `delivered` shipment can
+ * carry one, because the parcel arrived and the channel was still never told.
  *
  * @module apps/web/src/features/shipments/components
  */

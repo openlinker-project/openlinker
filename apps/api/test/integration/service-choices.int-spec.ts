@@ -6,7 +6,7 @@
  *
  * @module apps/api/test/integration
  */
-import { FIRMS_SERVICE_TOKEN, type IFirmsService } from '@openlinker/core/firms';
+import { SALES_SPACES_SERVICE_TOKEN, type ISalesSpacesService } from '@openlinker/core/sales-spaces';
 import type { ConnectionOrmEntity } from '@openlinker/core/identifier-mapping/orm-entities';
 import {
   FULFILLMENT_PROCESSOR_KIND,
@@ -90,6 +90,9 @@ describe('Who serves an account', () => {
       receipt: 'none',
     });
     expect(saved.status).toBe(204);
+    // Picking where products come from takes no orders away from the other shop.
+    expect(await accounts.placeOrder(allegro, 'ol_order_0')).toEqual(['Shop 1', 'Shop 2']);
+    expect((await choose(allegro, { onlyToShop: true })).status).toBe(204);
 
     expect(await accounts.placeOrder(allegro)).toEqual(['Shop 2']);
     expect(await carrierOf(allegro)).toBe(inpost.id);
@@ -111,10 +114,10 @@ describe('Who serves an account', () => {
     expect(await configOf(allegro)).toEqual({});
   });
 
-  it('should refuse a connection of another firm', async () => {
-    const [firmA, firmB] = [await accounts.firm('Firm A'), await accounts.firm('Firm B')];
-    const allegro = await accounts.add('channel', 'Allegro', { firmId: firmA });
-    const other = await accounts.add('carrier', 'InPost', { firmId: firmB });
+  it('should refuse a connection of another sales space', async () => {
+    const [salesSpaceA, salesSpaceB] = [await accounts.salesSpace('Sales space A'), await accounts.salesSpace('Sales space B')];
+    const allegro = await accounts.add('channel', 'Allegro', { salesSpaceId: salesSpaceA });
+    const other = await accounts.add('carrier', 'InPost', { salesSpaceId: salesSpaceB });
     const refused = await choose(allegro, { locker: other.id });
     expect(refused.status).toBe(409);
     expect(await configOf(allegro)).toEqual({});
@@ -171,17 +174,17 @@ describe('Who serves an account', () => {
       });
     });
 
-    it('should take orders without products when the firm skipped that step', async () => {
-      const firmId = await accounts.firm('Marketplace only');
-      const firms = harness.getApp().get<IFirmsService>(FIRMS_SERVICE_TOKEN);
-      await firms.update(firmId, { skippedSteps: ['products'] });
+    it('should take orders without products when the sales space skipped that step', async () => {
+      const salesSpaceId = await accounts.salesSpace('Marketplace only');
+      const salesSpaces = harness.getApp().get<ISalesSpacesService>(SALES_SPACES_SERVICE_TOKEN);
+      await salesSpaces.update(salesSpaceId, { skippedSteps: ['products'] });
       const { id } = await harness
         .getApp()
         .get<IConnectionService>(CONNECTION_SERVICE_TOKEN)
-        .create({ name: 'Allegro', platformType: 'test-channel', config: {}, firmId });
+        .create({ name: 'Allegro', platformType: 'test-channel', config: {}, salesSpaceId });
       expect(await configOf({ id })).toMatchObject({ catalogueMode: 'none' });
 
-      await firms.update(firmId, { skippedSteps: [] });
+      await salesSpaces.update(salesSpaceId, { skippedSteps: [] });
       expect(await configOf(await connect('test-channel'))).not.toHaveProperty('catalogueMode');
     });
 
@@ -190,10 +193,7 @@ describe('Who serves an account', () => {
       await accounts.add('carrier', 'InPost');
       await accounts.add('issuer', 'inFakt');
       await connect('test-shop');
-      expect(Object.keys(await configOf(allegro))).toEqual([
-        'orderDestination',
-        'masterCatalogConnectionId',
-      ]);
+      expect(Object.keys(await configOf(allegro))).toEqual(['masterCatalogConnectionId']);
       expect(await carrierOf(allegro)).toBeNull();
     });
 

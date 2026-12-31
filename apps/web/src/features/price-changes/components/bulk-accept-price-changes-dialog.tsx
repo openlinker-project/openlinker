@@ -1,130 +1,79 @@
 /**
- * BulkAcceptPriceChangesDialog (#3148, ADR-072)
+ * BulkAcceptPriceChangesDialog (#3148, redesigned in #3152, ADR-072)
  *
- * A mini-row per included item, one "also set to Automatic" checkbox per
- * DISTINCT (source, connection) pair (never per item, never per connection
- * alone), and the rate-limit / no-retroactive-order disclaimer.
- *
- * The opt-in checkboxes are admin-only, matching `AcceptPriceChangeDialog`
- * (#3148 review, finding 2) — the Undo they each offer calls the admin-only
- * `PATCH /connections/:id/pricing-sync`, so a non-admin session never sees
- * an affordance it couldn't revert.
+ * Every price that will go out, and one consent for all their channels. The
+ * consent is admin-only for the reason `AcceptPriceChangeDialog` states.
  *
  * @module apps/web/src/features/price-changes/components
  */
-import { useMemo, useState, type ReactElement } from 'react';
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
-import { formatAmount } from '../../../shared/format/format-amount';
+import { useEffect, useState, type ReactElement } from 'react';
+import { Button } from '@openlinker/ui';
+import { PriceSheet } from '../../../shared/ui/price-screen';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
+import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import type { PriceChangeItem } from '../api/price-changes.types';
-import { initialsFor } from '../lib/initials';
-import { interpolate, usePlural, useMessages } from '../../../shared/i18n';
 
 interface BulkAcceptPriceChangesDialogProps {
-  items: PriceChangeItem[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** The rows as they stood when the dialog opened; `null` while it is closed. */
+  items: PriceChangeItem[] | null;
   isConfirming?: boolean;
-  onConfirm: (optInPairs: Set<string>) => void;
-}
-
-function pairKey(item: PriceChangeItem): string {
-  return `${item.sourceConnectionId}:${item.destinationConnectionId}`;
+  onClose: () => void;
+  onConfirm: (items: PriceChangeItem[], optInAutomatic: boolean) => void;
 }
 
 export function BulkAcceptPriceChangesDialog({
   items,
-  open,
-  onOpenChange,
   isConfirming = false,
+  onClose,
   onConfirm,
-}: BulkAcceptPriceChangesDialogProps): ReactElement {
-  const [optInPairs, setOptInPairs] = useState<Set<string>>(new Set());
+}: BulkAcceptPriceChangesDialogProps): ReactElement | null {
+  const [automatic, setAutomatic] = useState(false);
   const isAdmin = useIsAdmin();
-  const copy = useMessages('price-changes').bulkAcceptPriceChangesDialog;
+  const format = useFormat();
   const plural = usePlural();
-
-  const distinctPairs = useMemo(() => {
-    const seen = new Map<string, PriceChangeItem>();
-    for (const item of items) {
-      const key = pairKey(item);
-      if (!seen.has(key)) seen.set(key, item);
-    }
-    return Array.from(seen.entries());
-  }, [items]);
-
-  const destinationCount = new Set(items.map((i) => i.destinationConnectionId)).size;
-
+  const copy = useMessages('price-changes').publishDialogs;
+  useEffect(() => setAutomatic(false), [items]);
+  if (!items) return null;
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setOptInPairs(new Set());
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent className="dialog__content--wide">
-        <DialogTitle>{plural(items.length, copy.title)}</DialogTitle>
-        <DialogDescription>{plural(destinationCount, copy.description)}</DialogDescription>
-        <div className="mini-list">
-          {items.map((item) => (
-            <div className="mini-row" key={item.id}>
-              <span className="thumb" aria-hidden="true">
-                {initialsFor(item.productName)}
-              </span>
-              <div className="mini-row__text">
-                <div className="mini-row__name">{item.productName}</div>
-                <div className="mini-row__meta">
-                  {item.destinationLabel} · {item.sourceLabel}
-                </div>
-              </div>
-              <div className="mini-row__price">
-                {item.computedOldAmount === null ? null : (
-                  <s>{formatAmount(item.computedOldAmount, item.destinationCurrency ?? undefined)}</s>
-                )}
-                {formatAmount(item.computedNewAmount, item.destinationCurrency ?? undefined)}
-              </div>
-            </div>
-          ))}
-        </div>
-        {isAdmin ? (
-          <div style={{ display: 'grid', gap: 8 }}>
-            {distinctPairs.map(([key, item]) => (
-              <label className="opt-in-check" key={key}>
-                <input
-                  type="checkbox"
-                  checked={optInPairs.has(key)}
-                  onChange={(e) => {
-                    setOptInPairs((prev) => {
-                      const next = new Set(prev);
-                      if (e.target.checked) next.add(key);
-                      else next.delete(key);
-                      return next;
-                    });
-                  }}
-                />
-                <span>
-                  <span className="opt-in-check__title">
-                    {interpolate(copy.optInTitle, {
-                      source: item.sourceLabel,
-                      destination: item.destinationLabel,
-                    })}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : null}
-        <p className="rule-note rule-note--muted">{copy.note}</p>
-        <DialogFooter>
-          <Button tone="secondary" onClick={() => onOpenChange(false)}>
+    <PriceSheet
+      open
+      onOpenChange={onClose}
+      data-testid="dialog-bulk-accept"
+      title={plural(items.length, copy.bulkTitle)}
+      description={format.list([...new Set(items.map((item) => item.destinationLabel))], 'unit')}
+      footer={
+        <>
+          <Button tone="secondary" onClick={onClose}>
             {copy.cancel}
           </Button>
-          <Button disabled={isConfirming} onClick={() => onConfirm(optInPairs)}>
-            {isConfirming ? copy.publishing : copy.publish}
+          <Button disabled={isConfirming} onClick={() => onConfirm(items, automatic)}>
+            {copy.publish}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <ul className="prices-lines">
+        {items.map((item) => (
+          <li key={item.id}>
+            <span>
+              {item.productName}
+              <small>{item.destinationLabel}</small>
+            </span>
+            <span className="prices-num">
+              {item.computedOldAmount === null ? null : (
+                <s>{format.money(item.computedOldAmount, item.destinationCurrency ?? undefined)}</s>
+              )}{' '}
+              <strong>{format.money(item.computedNewAmount, item.destinationCurrency ?? undefined)}</strong>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {isAdmin ? (
+        <label className="prices-tick">
+          <input type="checkbox" checked={automatic} onChange={(e) => setAutomatic(e.target.checked)} />
+          {copy.automaticMany}
+        </label>
+      ) : null}
+    </PriceSheet>
   );
 }

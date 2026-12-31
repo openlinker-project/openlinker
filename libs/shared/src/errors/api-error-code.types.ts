@@ -275,6 +275,18 @@ export const ApiErrorCodeValues = [
   'ORDER_TAG_NOT_FOUND',
   /** The workspace already has the most tags it may hold. params: `limit`. */
   'ORDER_TAG_LIMIT_REACHED',
+  /** The channel does not say which account placed the order. params: `connectionId`. */
+  'BUYER_BLOCKLIST_ACCOUNT_UNKNOWN',
+  /** The value is already on the buyer blocklist. */
+  'BUYER_BLOCKLIST_ENTRY_DUPLICATE',
+  /** No blocklist entry has this id. params: `entryId`. */
+  'BUYER_BLOCKLIST_ENTRY_NOT_FOUND',
+  /** Several shops have an order with this number. params: `orderNumber`. */
+  'BUYER_BLOCKLIST_ORDER_AMBIGUOUS',
+  /** No order has this number. params: `orderNumber`. */
+  'BUYER_BLOCKLIST_ORDER_NOT_FOUND',
+  /** Nothing in the value to compare orders by. params: `type`. */
+  'BUYER_BLOCKLIST_VALUE_INVALID',
   /** The connection's order source sets the payment kind itself and ignores the map. params: `connectionId`. */
   'PAYMENT_METHOD_MAP_UNSUPPORTED',
   /** A refund with this idempotency key already exists for the order. params: `orderId`. */
@@ -306,9 +318,13 @@ export const ApiErrorCodeValues = [
   /** The order has no routing decision. params: `orderId`. */
   'ROUTING_DECISION_NOT_FOUND',
 
+  /** The packer may not pack for the sales space of this order (#4667). params: `workId`. */
+  'FULFILLMENT_PACKER_OTHER_SALES_SPACE',
   // ── Pack bench (#3865) ──
   /** The parcel does not exist or is not one this bench may see (deliberately one code for both). */
   'BENCH_PARCEL_NOT_FOUND',
+  /** The parcel's order belongs to a sales space this packer was not given (#4667). */
+  'BENCH_PARCEL_OTHER_SALES_SPACE',
   /** The parcel's order has no issued invoice. params: `workId`. */
   'BENCH_INVOICE_NOT_ISSUED',
   /** The invoice has no printable version; send the box without it. params: `workId`. */
@@ -349,6 +365,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_NOT_FOUND',
   /** The shipment cannot be cancelled in its state. params: `shipmentId`. */
   'SHIPMENT_NOT_CANCELLABLE',
+  /** The order stops this parcel, or a newer label replaced it. params: `shipmentId`, `reason`. */
+  'SHIPMENT_DO_NOT_SEND',
   /** Another dispatch for the order is in progress; nothing was bought, retry. params: `orderId`. */
   'SHIPMENT_DISPATCH_CONTENDED',
   'ADDITIONAL_LABEL_REFUSED',
@@ -824,22 +842,22 @@ export const ApiErrorCodeValues = [
   'CONNECTION_DISABLED',
   /** Another connection still points at this one. params: `connectionId`, `reason`; `referrers` lists them. */
   'CONNECTION_IN_USE',
-  /** Two connections of different firms cannot be linked. params: `connectionName`, `otherConnectionName`. */
-  'CONNECTIONS_OF_DIFFERENT_FIRMS',
-  /** Only a carrier can be shared between firms. params: `connectionName`. */
+  /** Two connections of different sales spaces cannot be linked. params: `connectionName`, `otherConnectionName`. */
+  'CONNECTIONS_OF_DIFFERENT_SALES_SPACES',
+  /** Only a carrier can be shared between sales spaces. params: `connectionName`. */
   'CONNECTION_NOT_SHAREABLE',
-  /** The connection serves the whole install and belongs to no firm. params: `connectionId`. */
+  /** The connection serves the whole install and belongs to no sales space. params: `connectionId`. */
   'CONNECTION_INSTALL_WIDE',
-  /** No firm has this id. params: `firmId`. */
-  'FIRM_NOT_FOUND',
-  /** A firm name needs 1 to 120 characters. */
-  'FIRM_NAME_INVALID',
-  /** Another firm has this name. params: `firmName`. */
-  'FIRM_NAME_TAKEN',
-  /** The firm still owns or uses connections. params: `firmId`. */
-  'FIRM_IN_USE',
+  /** No sales space has this id. params: `salesSpaceId`. */
+  'SALES_SPACE_NOT_FOUND',
+  /** A sales space name needs 1 to 120 characters. */
+  'SALES_SPACE_NAME_INVALID',
+  /** Another sales space has this name. params: `salesSpaceName`. */
+  'SALES_SPACE_NAME_TAKEN',
+  /** The sales space still owns or uses connections. params: `salesSpaceId`. */
+  'SALES_SPACE_IN_USE',
   /** The setup plan has a field that cannot be stored. params: `field`. */
-  'FIRM_SETUP_PLAN_INVALID',
+  'SALES_SPACE_SETUP_PLAN_INVALID',
   /** The connection has no category tree to read. params: `connectionId`. */
   'TAXONOMY_SOURCE_UNAVAILABLE',
   /** Available stock could not be read, so nothing was published. params: `connectionId`, `internalVariantId`. */

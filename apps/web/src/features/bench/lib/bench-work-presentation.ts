@@ -68,6 +68,16 @@ export function groupBenchWork(works: readonly BenchWork[]): {
   return { toPack, doNotPack };
 }
 
+/** The parcels of one sales space (#4667); `null` is all of them. */
+export function inBenchSalesSpace(
+  works: readonly BenchWork[],
+  salesSpaceId: string | null
+): readonly BenchWork[] {
+  return salesSpaceId === null
+    ? works
+    : works.filter((work) => work.channel?.salesSpace?.id === salesSpaceId);
+}
+
 /**
  * Whether the queue holds nothing a person could act on: the three tabs
  * (assigned or yours, free, held) are all empty.

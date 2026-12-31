@@ -39,7 +39,12 @@ export interface IBenchWorkService {
    * above, a packer must not be able to flip this by editing the request; the
    * caller resolves it from `@CurrentUser()`, not from a query string or body.
    */
-  listBenchWork(viewerId: string, supervises: boolean): Promise<BenchWorkListView>;
+  listBenchWork(
+    viewerId: string,
+    supervises: boolean,
+    /** Only the parcels of this sales space (#4667). */
+    salesSpaceId?: string
+  ): Promise<BenchWorkListView>;
 
   /**
    * "Take next task" (#3412) — picks the TOP eligible row from the
@@ -53,7 +58,11 @@ export interface IBenchWorkService {
    * same reason: this method picks its candidate FROM that list, so the two
    * must be scoped alike or the button reaches work the screen does not show.
    */
-  claimNext(viewerId: string, supervises: boolean): Promise<BenchClaimNextResultView>;
+  claimNext(
+    viewerId: string,
+    supervises: boolean,
+    salesSpaceId?: string
+  ): Promise<BenchClaimNextResultView>;
 
   /**
    * Parcels THIS bench closed today, newest-closed first (#3413).
@@ -62,7 +71,12 @@ export interface IBenchWorkService {
    * layer decides no timezone, exactly as `listBenchWork` decides no
    * location.
    */
-  listPackedToday(dayStart: Date, dayEnd: Date, viewerId?: string): Promise<BenchPackedTodayListView>;
+  listPackedToday(
+    dayStart: Date,
+    dayEnd: Date,
+    viewerId?: string,
+    salesSpaceId?: string
+  ): Promise<BenchPackedTodayListView>;
 
   /**
    * The bench's metric row (#3413): packed-today, packed at the same
@@ -73,7 +87,7 @@ export interface IBenchWorkService {
    * this layer takes no dependency on the system clock so a test can pin
    * every boundary.
    */
-  getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView>;
+  getMetrics(now: Date, viewerId?: string, salesSpaceId?: string): Promise<BenchMetricsView>;
 }
 
 /**

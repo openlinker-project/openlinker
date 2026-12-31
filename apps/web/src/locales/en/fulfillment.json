@@ -135,6 +135,7 @@
       "moveTo": "Move to…",
       "moveUnknown": "That did not go through, and we could not tell whether it landed. Check the board.",
       "noPackers": "No active packers to assign to",
+      "packerOtherSalesSpace": "{name} (another space)",
       "packerWithQueue": "{name} ({queued})",
       "pullBack": "Pull back to Unassigned",
       "selfServeAssignedLabel": "Anyone can still pick this up",
@@ -199,6 +200,7 @@
       "refused": {
         "no-router": "Packing in OpenLinker is not turned on right now.",
         "order-cancelled": "This order is cancelled. There is nothing to pack.",
+        "order-in-fraud-review": "This order is held for a fraud review. Release the hold first.",
         "order-not-ready": "This order is waiting for its products to be matched. You can send it once every line is matched.",
         "order-shipped": "This order has already shipped. There is nothing to pack.",
         "routing-unknown": "Could not read the shipping rules. Try again."
@@ -418,10 +420,12 @@
       }
     },
     "filter": {
+      "allSalesSpaces": "All spaces",
       "clear": "Clear filters",
       "groupLabel": "Fulfilment task filters",
       "orderLabel": "Order",
-      "orderPlaceholder": "Filter by order id"
+      "orderPlaceholder": "Filter by order id",
+      "salesSpaceLabel": "Space"
     },
     "lane": {
       "noDeliveryMethod": "No delivery method yet",

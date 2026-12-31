@@ -52,7 +52,6 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
         wizard: woocommerceSetupRoute,
         code: 'WC',
         place: 'products',
-        counts: 'shops',
         order: 2,
         loginFields: [
           {

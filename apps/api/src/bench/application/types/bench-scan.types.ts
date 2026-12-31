@@ -3,7 +3,7 @@
  *
  * @module apps/api/src/bench/application/types
  */
-export const BenchScanKindValues = ['waybill', 'product', 'unknown'] as const;
+export const BenchScanKindValues = ['waybill', 'product', 'other-sales-space', 'unknown'] as const;
 export type BenchScanKind = (typeof BenchScanKindValues)[number];
 
 /**

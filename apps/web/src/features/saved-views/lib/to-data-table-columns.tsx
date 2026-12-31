@@ -114,16 +114,13 @@ export function toLayoutColumns<Row>(
         hideBelow: column.hideBelow,
         lines: column.lines,
         ariaSort: ariaSort(columnSortKeys(column, definition)),
-        cell: (row: Row) =>
-          column.parts ? (
-            <>
-              {partsOf(column, definition).map((part) => (
-                <Fragment key={part.id}>{part.render(row)}</Fragment>
-              ))}
-            </>
-          ) : (
-            column.render?.(row) ?? null
-          ),
+        cell: (row: Row) => {
+          if (!column.parts) return column.render?.(row) ?? null;
+          const stack = partsOf(column, definition).map((part) => (
+            <Fragment key={part.id}>{part.render(row)}</Fragment>
+          ));
+          return column.stackClass ? <div className={column.stackClass}>{stack}</div> : <>{stack}</>;
+        },
       });
       return;
     }

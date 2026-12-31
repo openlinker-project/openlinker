@@ -26,8 +26,6 @@ import {
 
 export const LISTINGS_SEARCH_DEBOUNCE_MS = 300;
 
-export type ListingsMode = 'all' | 'queue';
-
 export interface UseListingsListFiltersResult {
   urlConnectionId: string;
   sellingDeleted: boolean;
@@ -35,14 +33,11 @@ export interface UseListingsListFiltersResult {
   offset: number;
   tab: LifecycleTab;
   activeTabDef: LifecycleTabDef;
-  /** The page's mode switch (`view` param): the listings table or the price-changes queue. */
-  mode: ListingsMode;
   searchInput: string;
   debouncedSearch: string;
   /** The query filters: URL state plus the debounced search. */
   filters: ListingsFilters;
   hasFilters: boolean;
-  setMode: (next: ListingsMode) => void;
   /** A discrete filter (channel, needs-a-look) written straight to the URL. */
   setParam: (key: 'connectionId' | 'staleSignal' | 'shopBlocked', value: string | null) => void;
   setSearch: (value: string) => void;
@@ -73,7 +68,6 @@ export function useListingsListFilters(): UseListingsListFiltersResult {
   const tab: LifecycleTab = isLifecycleTab(rawTab) ? rawTab : DEFAULT_TAB;
   const activeTabDef = LIFECYCLE_TABS.find((def) => def.key === tab) ?? LIFECYCLE_TABS[0];
 
-  const mode: ListingsMode = searchParams.get('view') === 'queue' ? 'queue' : 'all';
 
   const [searchInput, setSearchInput] = useState(urlSearch);
   const debouncedSearch = useDebouncedValue(searchInput, LISTINGS_SEARCH_DEBOUNCE_MS);
@@ -91,15 +85,6 @@ export function useListingsListFilters(): UseListingsListFiltersResult {
   };
 
   const hasFilters = !!(debouncedSearch || urlConnectionId || sellingDeleted || shopBlocked);
-
-  function setMode(next: ListingsMode): void {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === 'queue') params.set('view', 'queue');
-      else params.delete('view');
-      return params;
-    });
-  }
 
   function setParam(key: 'connectionId' | 'staleSignal' | 'shopBlocked', value: string | null): void {
     setSearchParams((prev) => {
@@ -197,12 +182,10 @@ export function useListingsListFilters(): UseListingsListFiltersResult {
     offset,
     tab,
     activeTabDef,
-    mode,
     searchInput,
     debouncedSearch,
     filters,
     hasFilters,
-    setMode,
     setParam,
     setSearch,
     setConnection,

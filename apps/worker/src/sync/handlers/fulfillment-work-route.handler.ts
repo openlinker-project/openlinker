@@ -85,12 +85,14 @@ import {
 } from '@openlinker/core/fulfillment-authority';
 import { CONNECTION_PORT_TOKEN, type ConnectionPort } from '@openlinker/core/identifier-mapping';
 import {
+  ORDER_HOLD_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
   OrderSnapshotUnavailableError,
   isRoutingAwaitingPayment,
   orderFromReadySnapshot,
   projectOrderForRouting,
   type OrderRoutingProjection,
+  type IOrderHoldService,
   type IOrderRecordService,
 } from '@openlinker/core/orders';
 import type {
@@ -130,7 +132,10 @@ export class FulfillmentWorkRouteHandler implements SyncJobHandler {
     // #2955: this host's enqueue seam. NOT `SyncJobQueuePort` — no worker
     // handler injects that; the worker's fan-out port is `JobEnqueuePort`.
     @Inject(JOB_ENQUEUE_TOKEN)
-    private readonly jobEnqueue: JobEnqueuePort
+    private readonly jobEnqueue: JobEnqueuePort,
+    // #3597: an order waiting for a fraud review is not routed.
+    @Inject(ORDER_HOLD_SERVICE_TOKEN)
+    private readonly orderHolds: IOrderHoldService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -160,6 +165,13 @@ export class FulfillmentWorkRouteHandler implements SyncJobHandler {
         `No fulfilment router is wired for connection ${selection.holder}; ` +
           `order ${payload.orderId} follows today's path unchanged (#2408/#2409).`
       );
+      return { outcome: 'ok' };
+    }
+
+    // #3597: a re-route must not send out an order waiting for a fraud review.
+    // Releasing the hold re-runs the order's ingestion, which routes it.
+    if ((await this.orderHolds.getOpenHold(payload.orderId))?.needsFraudReview) {
+      this.logger.log(`Order ${payload.orderId} is held for a fraud review; not routing it`);
       return { outcome: 'ok' };
     }
 

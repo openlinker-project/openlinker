@@ -329,6 +329,8 @@ State ownership rules:
 
 Locale passes the global-store test without a store: it is client-owned, app-wide, must survive route changes and is kept out of the URL on purpose. It is a single scalar context, like the theme, so it needs no general-purpose store. The "must not assume localStorage" rule below is about the session and does not apply to it.
 
+The pack bench keeps the choices of the station itself in `localStorage`, under `ol.bench.*`: printing and sound settings, the folded queue, and the sales space the bench is narrowed to (`ol.bench.salesSpace`). The last one is a filter, and every other sales space filter (orders, products, returns, the connection archive) is URL state. The bench is the exception on purpose: the choice belongs to the station, has to outlive a reload, the idle lock and a change of shift, and nobody opens a bench from a shared link.
+
 ### Server State
 
 Use TanStack Query for all API-backed data:
@@ -565,14 +567,23 @@ Rules:
 
 ## Runtime Configuration
 
-Vite environment variables are injected at build time, not runtime.
+Vite environment variables are injected at build time, not runtime. Two settings
+can also be given to a finished image when its container starts (#1497), because
+one published image has to work at every installation's address:
 
-This has two implications:
+| Container variable | Overrides |
+|---|---|
+| `OPENLINKER_API_BASE_URL` | `VITE_API_BASE_URL` |
+| `OPENLINKER_DEFAULT_UI_LOCALE` | `VITE_DEFAULT_UI_LOCALE` |
 
-- if each environment builds its own artifact, `VITE_*` variables are sufficient
-- if one artifact must be promoted across environments, OpenLinker will need a runtime config bootstrap strategy later
+nginx answers `/config.js` with them, `index.html` loads that file before the
+application, and `shared/config/env.ts` reads them through `runtimeSetting()`. An
+empty value keeps the built-in one, so an image built per environment works as before.
+The dev server and `vite preview` serve the empty `public/config.js` instead.
 
-Until a deployment model is finalized, keep runtime configuration minimal and explicit. Do not assume same-origin API hosting or hidden runtime mutation of the frontend bundle.
+Read settings from `env`, never from `window.__OPENLINKER_CONFIG__` directly. Keep
+this list short: everything in it is public, and everything else stays a build-time
+`VITE_*` variable. Do not assume same-origin API hosting.
 
 ## Design tokens (`shared/theme/tokens.ts`)
 

@@ -16,6 +16,11 @@ export interface ServiceChoicesInput {
   readonly courier?: string;
   readonly invoice?: string;
   readonly receipt?: string;
+  /**
+   * `true`: orders go only to the shop of the account. `false`: to every shop of
+   * its sales space. Absent: picking a shop never takes orders away from another one.
+   */
+  readonly onlyToShop?: boolean;
 }
 
 export interface IServiceChoicesService {
@@ -23,7 +28,7 @@ export interface IServiceChoicesService {
    * Save the choices in one write, then re-drive the orders that waited for
    * them. Detailed shipping and document rules are not touched and still win.
    *
-   * @throws ConnectionsOfDifferentFirmsError when a chosen connection may not work with the account
+   * @throws ConnectionsOfDifferentSalesSpacesError when a chosen connection may not work with the account
    */
   choose(accountId: string, input: ServiceChoicesInput): Promise<void>;
 
@@ -33,7 +38,7 @@ export interface IServiceChoicesService {
    * between connections that were already there are left alone, so an existing
    * install changes nothing by adding an unrelated connection. Never throws.
    *
-   * @param firmId only the accounts of this firm, for a contract shared with it
+   * @param salesSpaceId only the accounts of this sales space, for a contract shared with it
    */
-  settleOnlyCandidates(connectionId: string, firmId?: string): Promise<void>;
+  settleOnlyCandidates(connectionId: string, salesSpaceId?: string): Promise<void>;
 }

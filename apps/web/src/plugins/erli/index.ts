@@ -70,7 +70,6 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
         wizard: erliSetupRoute,
         code: 'ER',
         place: 'sales',
-        counts: 'accounts',
         order: 2,
         loginFields: [
           {

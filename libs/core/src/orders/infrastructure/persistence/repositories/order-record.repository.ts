@@ -65,10 +65,6 @@ import type {
   SalesDocumentMatchedRuleWrite,
 } from '../../../domain/types/order-record.types';
 import { resolveOrderChangeOpenTtlMs } from '../../../domain/types/order-change-ttl.types';
-import {
-  OPEN_ORDER_CHANGE_STATUSES,
-  OrderAmendmentRequestKindValues,
-} from '../../../domain/types/order-change.types';
 import type { SlaState, OrderSlaSummary } from '../../../domain/types/order-sla.types';
 import type { OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import { isHoldReason, OrderLifecyclePhaseValues } from '@openlinker/core/order-lifecycle';
@@ -169,6 +165,16 @@ import {
   SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
   WAITING_FOR_SALES_DOCUMENT_SQL,
 } from './sales-document-order-scope.sql';
+import {
+  displayStatusParams,
+  HAS_OPEN_AMENDMENT_SQL,
+  ORDER_DISPLAY_KIND_SQL,
+  ORDER_DISPLAY_URGENCY_SQL,
+} from './display-status.sql';
+import {
+  DisplayStatusKindValues,
+  type DisplayStatusKind,
+} from '../../../domain/types/display-status.types';
 import type {
   DailyOrderAggregateRow,
   HourlyOrderAggregateRow,
@@ -284,8 +290,8 @@ const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."place
 
 @Injectable()
 export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
-  /** Orders of every account of a firm, archived ones too. A read by table name (ADR-036). */
-  private static readonly OF_FIRM_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."firmId" = :firmId)`;
+  /** Orders of every account of a sales space, archived ones too. A read by table name (ADR-036). */
+  private static readonly OF_SALES_SPACE_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."salesSpaceId" = :salesSpaceId)`;
 
   /**
    * The "currency mismatch" predicate (#2464/#2713/#2468 review) — a row
@@ -510,7 +516,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   }
 
   /** Uses the two partial indexes on the reason columns. */
-  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-firm', 'chosen-shop-unavailable', 'chosen-shop-other-firm') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-firm'))`;
+  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-sales-space', 'chosen-shop-unavailable', 'chosen-shop-other-sales-space') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-sales-space'))`;
 
   async findAwaitingShop(
     sourceConnectionId: string,
@@ -922,8 +928,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         sourceConnectionId: filters.sourceConnectionId,
       });
     }
-    if (filters.firmId) {
-      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    if (filters.salesSpaceId) {
+      qb.andWhere(OrderRecordRepository.OF_SALES_SPACE_SQL, { salesSpaceId: filters.salesSpaceId });
     }
 
     if (filters.customerId) {
@@ -997,6 +1003,13 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
 
     if (filters.health) {
       this.applyHealthFilter(qb, filters.health);
+    }
+
+    if (filters.displayStatus) {
+      qb.andWhere(`(${ORDER_DISPLAY_KIND_SQL}) = :displayStatus`, {
+        displayStatus: filters.displayStatus,
+        ...displayStatusParams(new Date()),
+      });
     }
 
     if (filters.fulfillmentState) {
@@ -1479,7 +1492,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       giftNotAddedIds.length > 0
         ? `rec."internalOrderId" IN (:...summaryGiftNotAddedIds)`
         : 'FALSE';
-    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const notShipped = OrderRecordRepository.STILL_TO_SHIP;
     // SLA overdue OR at risk == not shipped with a deadline at or before the
     // at-risk cutoff - the union of `applySlaFilter`'s two arms.
     const slaLate = `${notShipped} AND rec."dispatchByAt" IS NOT NULL AND rec."dispatchByAt" <= :summarySlaCutoff`;
@@ -1545,7 +1558,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       sourceConnectionId: undefined,
     });
 
-    const [raw, bySourceRows] = await Promise.all([
+    // #3597 - per hold reason, for the "On hold" filter section.
+    const byHoldReasonQb = this.repository
+      .createQueryBuilder('rec')
+      .select('rec."activeHoldReason"', 'hold_reason')
+      .addSelect('COUNT(*)', 'count')
+      .where('rec."activeHoldReason" IS NOT NULL')
+      .groupBy('rec."activeHoldReason"');
+    OrderRecordRepository.applySummaryScope(byHoldReasonQb, filters);
+
+    const [raw, bySourceRows, byHoldReasonRows] = await Promise.all([
       qb.getRawOne<{
         total: string;
         source_deleted: string;
@@ -1576,6 +1598,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         attention_to_handle: string;
       }>(),
       bySourceQb.getRawMany<{ source_connection_id: string; count: string }>(),
+      byHoldReasonQb.getRawMany<{ hold_reason: string; count: string }>(),
     ]);
     const bySource: Record<string, number> = {};
     for (const row of bySourceRows) {
@@ -1608,12 +1631,48 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       giftShopRejected: Number(raw?.gift_shop_rejected ?? 0),
       dueWithin24h: Number(raw?.due_within_24h ?? 0),
       bySource,
+      byHoldReason: Object.fromEntries(
+        byHoldReasonRows.map((row) => [row.hold_reason, Number(row.count)])
+      ),
       attention: {
         lateToShip: Number(raw?.attention_late_to_ship ?? 0),
         stuck: Number(raw?.attention_stuck ?? 0),
         toHandle: Number(raw?.attention_to_handle ?? 0),
       },
     };
+  }
+
+  /**
+   * How many orders show each status (#4664). One GROUP BY over the expression
+   * the `displayStatus` filter tests, so a counter equals its rows and the six
+   * add up to every order in scope.
+   */
+  async countByDisplayStatus(
+    filters: OrderHealthSummaryFilters
+  ): Promise<Record<DisplayStatusKind, number>> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .select(ORDER_DISPLAY_KIND_SQL, 'kind')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('1')
+      .setParameters(displayStatusParams(new Date()));
+    OrderRecordRepository.applySummaryScope(qb, filters);
+    const rows = await qb.getRawMany<{ kind: DisplayStatusKind; count: string }>();
+    const counts = Object.fromEntries(DisplayStatusKindValues.map((kind) => [kind, 0]));
+    for (const row of rows) counts[row.kind] = Number(row.count);
+    return counts as Record<DisplayStatusKind, number>;
+  }
+
+  async findDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>> {
+    if (internalOrderIds.length === 0) return new Map();
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'id')
+      .addSelect(ORDER_DISPLAY_KIND_SQL, 'kind')
+      .where('rec."internalOrderId" = ANY(:ids)', { ids: internalOrderIds })
+      .setParameters(displayStatusParams(new Date()))
+      .getRawMany<{ id: string; kind: DisplayStatusKind }>();
+    return new Map(rows.map((row) => [row.id, row.kind]));
   }
 
   async getFailedSyncValueSummary(
@@ -2940,21 +2999,6 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     WHERE attempt->>'status' = 'failed'
   )`;
 
-  /**
-   * Triage-urgency ordinal for the `status` sort (#944): most-urgent first when
-   * ascending. Mirrors the health precedence (source_deleted → mapping →
-   * failed → synced → else) in WHEN order, but assigns the ordinal by urgency:
-   * source_deleted(-1) < needs_attention(0) < awaiting_mapping(1) <
-   * awaiting_dispatch(2) < synced(3). Existing ordinals (0–3) are left
-   * unchanged so a pre-#1689 sort-order expectation on a non-deleted record
-   * set doesn't shift.
-   */
-  private static readonly HEALTH_ORDINAL =
-    `CASE WHEN ${OrderRecordRepository.IS_SOURCE_DELETED} THEN -1 ` +
-    `WHEN ${OrderRecordRepository.IS_MAPPING} THEN 1 ` +
-    `WHEN ${OrderRecordRepository.HAS_FAILED} THEN 0 ` +
-    `WHEN ${OrderRecordRepository.IS_SYNCED_HEALTH} THEN 3 ELSE 2 END`;
-
   /** JSONB ORDER-BY expressions for the derived sortable columns (#944). */
   // Guarded with `jsonb_typeof(...) = 'number'` (mirrors ITEMS_EXPR) so a
   // malformed / non-numeric `totals.total` sorts as NULL rather than throwing on
@@ -3075,7 +3119,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
           .addOrderBy('rec.internalOrderId', 'ASC');
         return;
       case 'status':
-        qb.orderBy(OrderRecordRepository.HEALTH_ORDINAL, d('ASC'))
+        // Worst first, by the status the row shows (#4664).
+        qb.setParameters(displayStatusParams(new Date()))
+          .orderBy(ORDER_DISPLAY_URGENCY_SQL, d('ASC'))
           .addOrderBy('rec.createdAt', 'DESC')
           .addOrderBy('rec.internalOrderId', 'ASC');
         return;
@@ -3140,6 +3186,21 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * and KPI all agree.
    */
   private static readonly NOT_SHIPPED = `(rec."fulfillmentState" IS NULL OR rec."fulfillmentState" NOT IN ('dispatched','delivered'))`;
+
+  /**
+   * Still has to leave the building: {@link NOT_SHIPPED}, or an order that only
+   * has a label (#4664). The rollup reads `dispatched` for a bought label, which
+   * hid exactly the parcels still on the desk from the ship-by lists.
+   *
+   * For the ship-by lists and their counts only. The deadline automation keeps
+   * {@link NOT_SHIPPED}: a rule on it may BUY a label, and an order here already
+   * has one.
+   */
+  private static readonly STILL_TO_SHIP = `(${OrderRecordRepository.NOT_SHIPPED} OR (rec."fulfillmentState" = 'dispatched'
+    AND EXISTS (SELECT 1 FROM shipments sl WHERE sl."orderId" = rec."internalOrderId" AND sl."direction" = 'outbound'
+      AND sl."status" = 'generated' AND sl."supersededAt" IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM shipments sg WHERE sg."orderId" = rec."internalOrderId" AND sg."direction" = 'outbound'
+      AND sg."status" IN ('dispatched', 'in-transit', 'delivered'))))`;
 
   /**
    * Fulfillment-rollup sort ordinal (#1108) — most-actionable first when
@@ -3208,7 +3269,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   private applySlaFilter(qb: SelectQueryBuilder<OrderRecordOrmEntity>, slaState: SlaState): void {
     const now = new Date();
     const riskCutoff = new Date(now.getTime() + SLA_AT_RISK_WINDOW_MS);
-    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const notShipped = OrderRecordRepository.STILL_TO_SHIP;
     switch (slaState) {
       case 'none':
         qb.andWhere(`(NOT ${notShipped}) OR rec."dispatchByAt" IS NULL`);
@@ -3247,7 +3308,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     // the health summary. Thread a single `now` if exactness is ever required.
     const now = new Date();
     const riskCutoff = new Date(now.getTime() + SLA_AT_RISK_WINDOW_MS);
-    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const notShipped = OrderRecordRepository.STILL_TO_SHIP;
     const qb = this.repository
       .createQueryBuilder('rec')
       .select('COUNT(*)', 'total')
@@ -3433,7 +3494,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     //    are the same facts as `OPEN_ORDER_CHANGE_STATUSES` and
     //    `OrderAmendmentRequestKindValues`, rendered from them rather than
     //    restated.
-    amending: `EXISTS (SELECT 1 FROM order_changes oc WHERE oc."internalOrderId" = rec."internalOrderId" AND oc."status" IN (${OPEN_ORDER_CHANGE_STATUSES.map((s) => `'${s}'`).join(', ')}) AND oc."kind" IN (${OrderAmendmentRequestKindValues.map((k) => `'${k}'`).join(', ')}) AND oc."requestedAt" > now() - (CAST(:openChangeTtlMs AS bigint) * interval '1 millisecond'))`,
+    amending: HAS_OPEN_AMENDMENT_SQL,
     // 8. OL's own ingest incompleteness.
     blocked: `rec."recordStatus" IN ('awaiting_mapping','source_deleted')`,
     // 9. Residual — always matches, which is what makes the `CASE` total.
@@ -3508,8 +3569,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     filters: OrderHealthSummaryFilters
   ): void {
     qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
-    if (filters.firmId) {
-      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    if (filters.salesSpaceId) {
+      qb.andWhere(OrderRecordRepository.OF_SALES_SPACE_SQL, { salesSpaceId: filters.salesSpaceId });
     }
     if (filters.sourceConnectionId) {
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {

@@ -76,9 +76,9 @@
  * @module features/connections/components
  */
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { FormField, Input, Select } from '@openlinker/ui';
 import { HelpLink } from '../../../shared/ui/help-link';
 import { useInventoryLocationsQuery } from '../../inventory';
@@ -100,6 +100,11 @@ const LOCATION_OPTIONS_PAGE_SIZE = 100;
 const EXAMPLE_STOCK = 10;
 const EXAMPLE_PRICE = 100;
 
+export const CHANNEL_CURRENCY_ANCHOR = 'channel-currency';
+
+/** The currencies of the markets sold to from here; a stored code outside the list is still shown. */
+const CHANNEL_CURRENCIES = ['PLN', 'EUR', 'CZK', 'HUF', 'RON', 'SEK', 'DKK', 'NOK', 'GBP', 'CHF', 'USD', 'UAH'];
+
 export interface StockAndPricingSectionProps {
   form: UseFormReturn<EditConnectionFormValues>;
   /** When false, raw JSON is unparseable - inputs are disabled (divergence gate). */
@@ -110,6 +115,8 @@ export interface StockAndPricingSectionProps {
   syncPricingRuleToJson: () => void;
   /** Host serializer for the flat `config.stockLocationOverride` key (#3206/#3207). */
   syncStockLocationOverrideToJson: () => void;
+  /** Set only for a channel that receives prices; it shows the currency field (#3152). */
+  syncChannelCurrencyToJson?: () => void;
   /**
    * True for a connection with the `InventoryMaster` capability enabled
    * (#3207 review). `config.stockLocationOverride` is read by
@@ -145,7 +152,7 @@ export interface StockAndPricingSectionProps {
  * a `boolean` plus a separate optional `href` whose docblock claimed the href
  * was "required when the flag is set" (#3166 round-3 review); the type did
  * not keep that promise, and the combination it allowed rendered the dead
- * plain-text string "Manage pricing & sync" with nowhere to go, which is
+ * plain-text string "price rules" with nowhere to go, which is
  * worse than either branch. One optional object makes that unrepresentable.
  */
 export interface PricingRuleManagedElsewhere {
@@ -169,6 +176,7 @@ export function StockAndPricingSection({
   syncStockPolicyToJson,
   syncPricingRuleToJson,
   syncStockLocationOverrideToJson,
+  syncChannelCurrencyToJson,
   stockLocationOverrideCapable,
   pricingRuleManagedElsewhere,
 }: StockAndPricingSectionProps): ReactElement {
@@ -208,6 +216,15 @@ export function StockAndPricingSection({
   );
   const locations = locationsQuery.data?.items ?? [];
   const stockLocationOverride = form.watch('stockLocationOverride') ?? '';
+  const channelCurrency = form.watch('channelCurrency') ?? '';
+  // The price queue links straight to this field, far down a form that loads late.
+  const { hash } = useLocation();
+  const currencyRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (hash !== `#${CHANNEL_CURRENCY_ANCHOR}`) return;
+    currencyRef.current?.focus({ preventScroll: true });
+    currencyRef.current?.scrollIntoView({ block: 'center' });
+  }, [hash]);
   // A stored value is rendered REGARDLESS of the read's outcome (#3207
   // review finding) — a failed read, a loading state, or a stored id that
   // fell off the fetched page must never make an existing override silently
@@ -480,6 +497,33 @@ export function StockAndPricingSection({
           ) : null}
         </>
       )}
+
+      {syncChannelCurrencyToJson ? (
+        <div id={CHANNEL_CURRENCY_ANCHOR}>
+          <FormField
+            label={copy.currency.label}
+            name="channelCurrency"
+            description={copy.currency.description}
+          >
+            <Select
+              ref={currencyRef}
+              value={channelCurrency}
+              disabled={!configIsParseable}
+              onChange={(event) => {
+                form.setValue('channelCurrency', event.target.value, { shouldDirty: true });
+                syncChannelCurrencyToJson();
+              }}
+            >
+              <option value="">{copy.currency.auto}</option>
+              {[...new Set([...CHANNEL_CURRENCIES, channelCurrency])].filter(Boolean).map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+      ) : null}
 
       {shouldRenderLocationGroup ? (
         <>

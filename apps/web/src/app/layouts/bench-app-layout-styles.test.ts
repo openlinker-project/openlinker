@@ -81,7 +81,7 @@ describe('bench top bar geometry contract (#4340)', () => {
 
   it('should start the bar content at the page content edge for every shell', () => {
     expect(declaredValues(desktop, '.shell .shell-topbar', 'padding-left')).toContain(
-      'calc(var(--shell-side) + 32px - var(--shell-bar-x))'
+      'calc(var(--shell-gutter) + var(--shell-box-wide) + 32px - var(--shell-bar-x))'
     );
   });
 
@@ -90,7 +90,7 @@ describe('bench top bar geometry contract (#4340)', () => {
   });
 
   it('should place the bench brand with the same rule as the app brand', () => {
-    const left = 'calc(var(--shell-side) - 240px - var(--shell-bar-x))';
+    const left = 'calc(var(--shell-gutter) - var(--shell-bar-x))';
     expect(declaredValues(desktop, '.shell .shell-topbar > .shell-brand--wide', 'left')).toContain(left);
     expect(
       declaredValues(desktop, '.shell.shell--no-sidebar .shell-topbar > .shell-brand', 'left')
