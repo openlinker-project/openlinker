@@ -70,6 +70,12 @@ const ROWS: readonly CatalogueRow[] = [
     rewind: null,
   },
   {
+    match: /^inpost\.returns\.cursor$/,
+    family: 'event-bookmark',
+    writerJobType: 'marketplace.returns.poll',
+    rewind: null,
+  },
+  {
     match: /^allegro\.customerReturns\.scanOffset$/,
     family: 'rolling-offset',
     writerJobType: 'marketplace.returns.statusSync',

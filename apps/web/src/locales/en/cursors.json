@@ -147,6 +147,10 @@
         "name": "Deleted products check",
         "text": "Looks for products deleted in your catalogue, so their listings stop selling."
       },
+      "s-inpost-returns": {
+        "name": "InPost Buy returns",
+        "text": "Reads the return events of InPost Buy every 2 minutes and brings in the new returns. Every 15 minutes it also reads all returns that wait for a decision."
+      },
       "s-listing-status": {
         "name": "Listing status check",
         "text": "Re-reads whether each listing is active, ended or blocked on the marketplace, one page per run."

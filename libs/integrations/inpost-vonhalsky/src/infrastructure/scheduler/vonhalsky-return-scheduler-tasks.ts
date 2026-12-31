@@ -1,10 +1,12 @@
 /**
  * InPost Von Halsky Return Scheduler Tasks
  *
- * Three tasks that only read. InPost has no webhook and no event for a return or
- * a refund.
+ * Three tasks that only read. InPost has no webhook. A return shows up only as
+ * the `RETURN_CREATED` order event, and a refund has no event.
  *
- *   - returns poll: new returns that wait for a decision, every 15 minutes;
+ *   - returns poll: the returns of the `RETURN_CREATED` events since the last
+ *     read, every 2 minutes, and every 15 minutes also the whole list of
+ *     returns that wait for a decision;
  *   - returns status sync: the returns that OpenLinker still holds open, every hour;
  *   - refunds poll: refunds that the seller made in the Merchant Portal, every 15
  *     minutes. It does nothing while refund observation is off.
@@ -29,12 +31,13 @@ export function buildVonHalskyReturnSchedulerTasks(): SchedulerTaskConfig[] {
       platformType: VONHALSKY_PLATFORM_TYPE,
       requiredCapability: 'OrderSource',
       jobType: 'marketplace.returns.poll',
-      cronExpression: '7,22,37,52 * * * *',
+      cronExpression: '1-59/2 * * * *',
       enabledEnvVar: 'OL_INPOST_VONHALSKY_RETURNS_POLL_SCHEDULER_ENABLED',
       generatePayload: () => ({
         schemaVersion: 1,
         cursorKey: VONHALSKY_RETURN_CURSOR_KEY,
-        limit: 100,
+        // Orders whose returns one read takes.
+        limit: 30,
       }),
       generateIdempotencyKey: (connection, timestamp) =>
         `marketplace:${connection.id}:returns:poll:${timestamp}`,

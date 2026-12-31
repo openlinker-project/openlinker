@@ -56,6 +56,7 @@ import type {
   IncomingReturn,
   ReturnDeclineCommand,
   ReturnDeclineResult,
+  ReturnFeedInput,
   ReturnFeedOutput,
 } from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
@@ -101,11 +102,14 @@ import {
   readVonHalskyOrderHead,
   type VonHalskyOrderHead,
 } from '../mappers/vonhalsky-order.mapper';
+import { readVonHalskyOrderEvent } from '../mappers/vonhalsky-order-event.mapper';
 import { toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
 import { VONHALSKY_FINISHED_RETURN_STATUSES } from '../mappers/vonhalsky-return.mapper';
 import { readVonHalskyRefundPayment } from './vonhalsky-refund-payments';
 import { VonHalskyRefundReader } from './vonhalsky-refund-reader';
 import { VonHalskyReturnDecliner } from './vonhalsky-return-decliner';
+import { VonHalskyEventReader } from './vonhalsky-event-reader';
+import { VONHALSKY_RETURN_CREATED_EVENT, VonHalskyReturnFeed } from './vonhalsky-return-feed';
 import { VonHalskyReturnReader } from './vonhalsky-return-reader';
 
 /** InPost answers 400 above this page size. */
@@ -156,6 +160,7 @@ export class VonHalskyOrderSourceAdapter
 
   protected readonly refunds: VonHalskyRefundReader;
   protected readonly returns: VonHalskyReturnReader;
+  private readonly returnFeed: VonHalskyReturnFeed;
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 
   constructor(
@@ -166,6 +171,13 @@ export class VonHalskyOrderSourceAdapter
   ) {
     this.refunds = new VonHalskyRefundReader(connectionId, organizationId, client);
     this.returns = new VonHalskyReturnReader(connectionId, organizationId, client, this.refunds);
+    const returnEvents = new VonHalskyEventReader(client, organizationId, connectionId, {
+      path: '/orders/events',
+      name: 'return',
+      read: readVonHalskyOrderEvent,
+      query: { eventType: VONHALSKY_RETURN_CREATED_EVENT },
+    });
+    this.returnFeed = new VonHalskyReturnFeed(connectionId, returnEvents, this.returns, now);
   }
 
   async listOrderFeed(input: OrderFeedInput): Promise<OrderFeedOutput> {
@@ -352,8 +364,8 @@ export class VonHalskyOrderSourceAdapter
     return readVonHalskyRefundPayment(query, this.returns, this.refunds);
   }
 
-  async listReturnFeed(): Promise<ReturnFeedOutput> {
-    return { items: await this.returns.listWaiting(), nextCursor: null };
+  listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    return this.returnFeed.list(input);
   }
 
   getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {

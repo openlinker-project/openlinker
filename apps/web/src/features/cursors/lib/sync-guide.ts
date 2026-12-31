@@ -70,6 +70,7 @@ const LAYOUT: readonly { id: string; items: readonly ItemMeta[] }[] = [
         canStartOver: true,
         key: 'allegro.customerReturns.scanOffset',
       },
+      { id: 's-inpost-returns', everyMinutes: 2, key: 'inpost.returns.cursor' },
       {
         id: 's-listing-status',
         everyMinutes: 60,

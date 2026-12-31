@@ -143,7 +143,7 @@ Set a variable to `false` in the worker's environment to turn a task off.
 | Offer link | `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED` |
 | Stock read-back | `OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED` |
 | Offer status | `OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` |
-| New returns, every 15 minutes | `OL_INPOST_VONHALSKY_RETURNS_POLL_SCHEDULER_ENABLED` |
+| New returns, every 2 minutes | `OL_INPOST_VONHALSKY_RETURNS_POLL_SCHEDULER_ENABLED` |
 | State of open returns, every hour | `OL_INPOST_VONHALSKY_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED` |
 | Refunds made in the InPost panel, every 15 minutes | `OL_INPOST_VONHALSKY_REFUNDS_POLL_SCHEDULER_ENABLED` |
 
@@ -192,10 +192,21 @@ the order:
 
 ## Returns
 
-InPost sends no event for a return, so OpenLinker reads lists.
+InPost has no event of its own for a return. A new return shows up as the order event `RETURN_CREATED`, which
+carries only the order id.
 
-- **New returns**: each poll reads every return with the status `NEW`. InPost gives this list no date filter.
-  A return that is created and decided in the InPost panel between two polls is not imported.
+- **New returns**: the poll runs every 2 minutes. It reads the `RETURN_CREATED` events since its cursor, and then
+  every return of each order that they name, also a return that is already decided. One poll reads the returns
+  of at most 30 orders, and the next poll continues from there. When nothing happened, a poll sends one call.
+- **Full list**: every 15 minutes the poll also reads every return with the status `NEW`. InPost gives this
+  list no date filter. The full list also runs when the events cannot be read, when the returns of an order
+  cannot be read, and when the cursor is missing, cannot be read or is older than the 72 hours that InPost keeps
+  events. Such a cursor is not paged through: reading starts from the newest event.
+- **Cursor**: `inpost.returns.cursor` holds `{time}|{event id}|{time of the last full list}`.
+- **Not imported**: a return that the events miss and that is decided before the next full list.
+- **Not seen on Stage yet**: a `RETURN_CREATED` event. It is not known if the list of the order's returns shows
+  the new return as soon as the event comes. If it lags, the full list finds the return while it waits for a
+  decision.
 - **One return**: the return itself shows its refund but not its reason. The list of the order's returns shows
   the reason. OpenLinker reads both.
 - **Status**: OpenLinker keeps both words of InPost, for example `ACCEPTED/DECLINED`. An accepted return stays
