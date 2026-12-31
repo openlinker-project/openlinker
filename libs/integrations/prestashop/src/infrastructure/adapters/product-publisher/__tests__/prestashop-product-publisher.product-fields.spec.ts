@@ -123,6 +123,8 @@ describe('PrestashopProductPublisherAdapter - product fields (#4727)', () => {
           return version instanceof Error
             ? Promise.reject(version)
             : Promise.resolve([{ name: 'PS_VERSION_DB', value: version }] as never);
+        case 'stock_availables':
+          return Promise.resolve([{ id: '1', ...filters?.custom, quantity: '0' }] as never);
         default:
           return Promise.resolve([]);
       }

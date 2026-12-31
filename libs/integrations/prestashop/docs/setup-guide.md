@@ -193,6 +193,15 @@ After the connection is saved, enable the capabilities you need:
 
 **Where order sync starts.** When you enable `OrderSource`, choose where to start: new orders only (default), from a date, or all orders. You can change it later on the connection's **Orders** tab, and import older orders from there too. "From a date" needs the shop to allow filtering orders by `date_upd`; some shops refuse that, and OpenLinker then says so and asks you to use "new orders only" or "all orders" instead (see the Troubleshooting table).
 
+**Send the whole catalogue to this shop by itself.** On a connection with `ProductPublisher` and a main catalogue, open **Edit** and turn on **Automatic publishing**. It is off by default.
+
+- New products and new variants reach the shop with their opening stock.
+- A change in the catalogue updates the name, description, price, category and attributes. It does not change the stock, and a product that you hid stays hidden.
+- A photo that changed in the catalogue does not replace the one in the shop.
+- Products that are already in the shop stay as they are until they change in the catalogue.
+
+A new variant takes about 16 requests to the shop. At the default limit of 60 requests a minute, the first full run therefore adds about 4 variants a minute. To make it faster, raise the [outbound rate limit](#outbound-rate-limit) if your hosting allows it.
+
 ## 4. Map categories to your marketplace
 
 With `ProductMaster` enabled, the connection detail page gains a **Category

@@ -284,8 +284,11 @@ export class PrestashopProductPublisherAdapter
     const barcode = await this.resolveBarcode(cmd.barcode, 'product', warnings);
     const features = await this.provisionFeatures(cmd.parameters ?? [], languageId);
 
+    // Only a linked product is the shop's own: one found by its retry key is what an
+    // earlier attempt of this same publish created.
+    const keepsState = cmd.keepShopState === true && isUpsert && target !== null;
     const body = this.buildProductBody(cmd, languageId, features, target, {
-      active: this.activeFlag(cmd),
+      active: keepsState ? this.shopActiveFlag(target.product) : this.activeFlag(cmd),
       ...(reference !== undefined ? { reference } : {}),
       ...(barcode !== undefined ? { ean13: barcode } : {}),
       ...(this.hasWeight(cmd) ? { weight: cmd.weight.toFixed(6) } : {}),
@@ -320,7 +323,7 @@ export class PrestashopProductPublisherAdapter
     }
 
     const productId = String(response.id);
-    await this.updateStock(productId, '0', cmd.stock);
+    if (!keepsState) await this.updateStock(productId, '0', cmd.stock, warnings);
 
     // Best-effort: per-image failures are warned, not fatal. PrestaShop adds an
     // uploaded photo to the ones it has, so a product that exists gets photos only
@@ -417,8 +420,14 @@ export class PrestashopProductPublisherAdapter
       optionValueIds,
       imageIds
     );
-    await this.updateStock(productId, combinationId, cmd.stock);
+    if (cmd.keepShopState !== true || linked === null) {
+      await this.updateStock(productId, combinationId, cmd.stock, warnings);
+    }
 
+    // A product without a link is what an earlier attempt of this publish left hidden.
+    const keepsVisibility =
+      cmd.keepShopState === true &&
+      (linked !== null || Boolean(cmd.variantGroup?.externalParentProductId));
     // The first combination becomes the default one of the product, so the values
     // read before it existed would clear that choice.
     const current =
@@ -437,7 +446,7 @@ export class PrestashopProductPublisherAdapter
             features,
             { id: productId, product: current },
             {
-              active: this.activeFlag(cmd),
+              active: keepsVisibility ? this.shopActiveFlag(current) : this.activeFlag(cmd),
               ...groupKey,
               ...(taxRulesGroupId !== undefined ? { id_tax_rules_group: taxRulesGroupId } : {}),
             }
@@ -778,6 +787,11 @@ export class PrestashopProductPublisherAdapter
 
   private activeFlag(cmd: PublishProductCommand): '0' | '1' {
     return cmd.status === 'published' ? '1' : '0';
+  }
+
+  /** The visibility the shop has, for a publish that leaves it to the seller (`keepShopState`). */
+  private shopActiveFlag(product: PrestashopShopProduct): '0' | '1' {
+    return readColumn(product.active) === '1' ? '1' : '0';
   }
 
   /** The state after the call: PrestaShop echoes back what it stored. */
@@ -1326,12 +1340,20 @@ export class PrestashopProductPublisherAdapter
   private async updateStock(
     productId: string,
     combinationId: string,
-    quantity: number
+    quantity: number,
+    warnings: string[]
   ): Promise<void> {
+    const record = combinationId === '0' ? 'this product' : 'this variant';
+    const failed = (reason: string): void => {
+      warnings.push(
+        `stock: could not set the stock of ${record} to ${quantity} in the shop - ${reason.replace(/\.+$/, '')}. ` +
+          `Set it in PrestaShop, or publish the product again from the product list.`
+      );
+    };
     // Fully best-effort: PS creates the product before returning, so if any step
     // here throws the core service won't persist the identifier mapping. The retry
     // does not duplicate — findPublishTarget finds the product by its retry key
-    // (#1107). An unset stock heals on the next inventory sync.
+    // (#1107).
     try {
       // The id_product filter has to reach the shop. While it was double-wrapped PS
       // ignored it, so rows[0] was the first row of an unfiltered page and this PATCH
@@ -1357,6 +1379,7 @@ export class PrestashopProductPublisherAdapter
         this.logger.warn(
           `No stock_available row found for product ${productId} variant ${combinationId} on connection ${this.connection.id} — stock not updated.`
         );
+        failed('PrestaShop has no stock record for it');
         return;
       }
 
@@ -1374,9 +1397,10 @@ export class PrestashopProductPublisherAdapter
       });
     } catch (err) {
       this.logger.warn(
-        `Stock update failed for product ${productId} variant ${combinationId} on connection ${this.connection.id} — left unset. Will self-heal on next inventory sync.`,
+        `Stock update failed for product ${productId} variant ${combinationId} on connection ${this.connection.id} — left unset.`,
         (err as Error).stack
       );
+      failed((err as Error).message);
     }
   }
 

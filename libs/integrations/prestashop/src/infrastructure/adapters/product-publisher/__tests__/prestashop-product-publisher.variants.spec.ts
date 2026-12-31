@@ -475,6 +475,111 @@ describe('PrestashopProductPublisherAdapter - variants (#4728)', () => {
     });
   });
 
+  describe('stock and visibility the shop owns (keepShopState, #4730)', () => {
+    const keep = { keepShopState: true };
+    const BLACK_M = { Colour: 'Black', Size: 'M' };
+    const BLACK_L = { Colour: 'Black', Size: 'L' };
+    const single = (more: Partial<PublishProductCommand> = {}): PublishProductCommand =>
+      command('MUG', {}, { variantGroup: undefined, ...more });
+    const setStock = (combinationId: string, quantity: string): void => {
+      const row = shop
+        .rows('stock_availables')
+        .find((candidate) => candidate.id_product_attribute === combinationId) as Row;
+      row.quantity = quantity;
+    };
+
+    it('should write both on a product and a combination it creates', async () => {
+      const result = await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+
+      expect(result.status).toBe('published');
+      expect(product().active).toBe('1');
+      expect(stockOf('25')).toBe('5');
+    });
+
+    it('should leave both alone when it updates a combination', async () => {
+      await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+      setStock('25', '3');
+      product().active = '0';
+
+      const result = await publish(
+        command('BLK-M', BLACK_M, { ...keep, stock: 5, price: { amount: 246, currency: 'PLN' } })
+      );
+
+      expect(stockOf('25')).toBe('3');
+      expect(product().active).toBe('0');
+      expect(result.status).toBe('draft');
+      expect(combination('TS-BLK-M').price).toBe('100.000000');
+    });
+
+    it('should stock a new combination and leave the visibility of its product alone', async () => {
+      await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+      setStock('25', '3');
+      product().active = '0';
+
+      const result = await publish(command('BLK-L', BLACK_L, { ...keep, stock: 7 }));
+
+      expect(stockOf('26')).toBe('7');
+      expect(stockOf('25')).toBe('3');
+      expect(product().active).toBe('0');
+      expect(result.status).toBe('draft');
+    });
+
+    it('should finish the records of an attempt whose links were not saved', async () => {
+      await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+      setStock('25', '0');
+      product().active = '0';
+      mappings.clear();
+
+      const result = await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+
+      expect(shop.rows('products')).toHaveLength(1);
+      expect(stockOf('25')).toBe('5');
+      expect(result.status).toBe('published');
+    });
+
+    it('should follow the same rule for a product without variants', async () => {
+      await publish(single({ ...keep, stock: 5 }));
+      expect(stockOf('0')).toBe('5');
+      setStock('0', '1');
+      product().active = '0';
+
+      const result = await publish(single({ ...keep, stock: 5 }));
+
+      expect(stockOf('0')).toBe('1');
+      expect(product().active).toBe('0');
+      expect(result.status).toBe('draft');
+    });
+
+    it('should write both on every publish of an operator', async () => {
+      await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+      await publish(single({ ...keep, stock: 5 }));
+      for (const row of shop.rows('products')) row.active = '0';
+
+      await publish(command('BLK-M', BLACK_M, { stock: 9 }));
+      await publish(single({ stock: 8 }));
+
+      expect(shop.rows('products').map((row) => row.active)).toEqual(['1', '1']);
+      expect(stockOf('25')).toBe('9');
+      expect(shop.rows('stock_availables').find((row) => row.id_product === '26')?.quantity).toBe(
+        '8'
+      );
+    });
+
+    it('should say when the opening stock could not be set', async () => {
+      client.updateResource.mockImplementationOnce(() =>
+        Promise.reject(new Error('the shop did not answer'))
+      );
+
+      const result = await publish(command('BLK-M', BLACK_M, { ...keep, stock: 5 }));
+
+      expect(result.warnings).toEqual([
+        expect.stringContaining(
+          'stock: could not set the stock of this variant to 5 in the shop - the shop did not answer'
+        ),
+      ]);
+    });
+  });
+
   describe('stock, SKU and barcode', () => {
     it('should set the stock of the combination and not of another row', async () => {
       await publish(command('S', { Size: 'S' }, { stock: 4 }));

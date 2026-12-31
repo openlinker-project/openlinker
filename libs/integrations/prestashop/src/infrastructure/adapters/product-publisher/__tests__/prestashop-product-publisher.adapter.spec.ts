@@ -98,11 +98,11 @@ function baseCommand(overrides: Partial<PublishProductCommand> = {}): PublishPro
   };
 }
 
-/** Wire up default stock_availables mock so publishProduct tests don't fail on stock update. */
+/** The shop has a stock row for every product, as PrestaShop creates one with the product. */
 function withDefaultStockMock(client: jest.Mocked<IPrestashopWebserviceClient>): void {
-  client.listResources.mockImplementation((resource) => {
+  client.listResources.mockImplementation((resource, filters) => {
     if (resource === 'stock_availables') {
-      return Promise.resolve([{ id: '1', id_product: '100', quantity: '0' }]);
+      return Promise.resolve([{ id: '1', id_product: filters?.custom?.id_product, quantity: '0' }]);
     }
     return Promise.resolve([]);
   });
@@ -327,7 +327,11 @@ describe('PrestashopProductPublisherAdapter', () => {
 
       const result = await adapter.publishProduct(baseCommand({ stock: 10 }));
 
-      expect(result).toEqual({ externalProductId: '42', status: 'published' });
+      expect(result).toEqual({
+        externalProductId: '42',
+        status: 'published',
+        warnings: [expect.stringContaining('stock: could not set the stock of this product to 10')],
+      });
       expect(client.updateResource).not.toHaveBeenCalledWith(
         'stock_availables',
         expect.anything(),
@@ -341,7 +345,11 @@ describe('PrestashopProductPublisherAdapter', () => {
 
       const result = await adapter.publishProduct(baseCommand({ stock: 3 }));
 
-      expect(result).toEqual({ externalProductId: '55', status: 'published' });
+      expect(result).toEqual({
+        externalProductId: '55',
+        status: 'published',
+        warnings: [expect.stringContaining('stock: could not set the stock of this product to 3')],
+      });
       expect(client.updateResource).not.toHaveBeenCalled();
     });
 
@@ -361,7 +369,11 @@ describe('PrestashopProductPublisherAdapter', () => {
 
       const result = await adapter.publishProduct(baseCommand({ stock: 5 }));
 
-      expect(result).toEqual({ externalProductId: '77', status: 'published' });
+      expect(result).toEqual({
+        externalProductId: '77',
+        status: 'published',
+        warnings: [expect.stringContaining('WS error')],
+      });
       expect(client.updateResource).not.toHaveBeenCalled();
     });
 
