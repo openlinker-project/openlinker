@@ -83,6 +83,7 @@ import {
   type GenerateLabelFormValues,
   type LockerTemplate,
 } from './generate-label-form.schema';
+import { ParcelLinkWarning, parcelLinkVerdictOf, useParcelLinkQuery } from '../../mappings';
 import { useRoutedCarrierPlatform } from '../hooks/use-routed-carrier-platform';
 import { useRoutedParcelProfile } from '../hooks/use-routed-parcel-profile';
 import {
@@ -304,6 +305,21 @@ export function GenerateLabelForm({
   }, [additional, connectionsQuery.data, additionalBase, additionalPickupRestricted, additionalCopy]);
   const sourceConnection = (connectionsQuery.data ?? []).find(
     (c) => c.id === order.sourceConnectionId,
+  );
+  // #4739: a sales channel that finds the parcel by itself shows it only for a
+  // label from its own carrier. The backend judges each carrier; the operator
+  // may still buy the label.
+  const parcelLinkQuery = useParcelLinkQuery(order.sourceConnectionId, {
+    enabled: additional !== undefined,
+  });
+  const additionalCarrierNotice = (
+    <ParcelLinkWarning
+      sourcePlatformType={sourceConnection?.platformType}
+      verdict={parcelLinkVerdictOf(parcelLinkQuery.data, additionalChoice.connectionId)}
+      carrierOnlyMethod={(parcelLinkQuery.data?.carrierOnlyDeliveryMethods ?? []).includes(
+        snapshot.shipping?.methodId ?? '',
+      )}
+    />
   );
   // Trait-driven, not a literal `platformType === 'allegro'` compare (#893):
   // any platform whose pickup-point resolves asynchronously opts in via the
@@ -804,6 +820,7 @@ export function GenerateLabelForm({
                 replaceable={replaceableLabels}
                 carriers={additionalCarriers}
                 pickupRestricted={additionalPickupRestricted}
+                carrierNotice={additionalCarrierNotice}
               />
             ) : null}
             {/* Recipient — reference display, never editable. */}

@@ -22,6 +22,7 @@
  */
 import {
   OrderSyncStartUnavailableError,
+  type ChannelParcelLink,
   type IncomingOrder,
   type MappingOption,
   type OrderCancelPreflight,
@@ -66,6 +67,7 @@ import {
   VonHalskyDeliveryTypeValues,
   VonHalskyOrderStatusValues,
   VonHalskyPaymentTypeValues,
+  type VonHalskyDeliveryType,
   type VonHalskyOrder,
   type VonHalskyRefund,
 } from '../../domain/types/vonhalsky-order.types';
@@ -86,6 +88,12 @@ import {
 } from '../mappers/vonhalsky-order.mapper';
 import { readVonHalskyRefund, toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
 import { VonHalskyFulfillmentReader } from './vonhalsky-fulfillment.reader';
+
+/** Whose labels InPost links to an order, and the method that only InPost delivers. */
+export const VONHALSKY_PARCEL_LINK: ChannelParcelLink = {
+  labelCarriers: ['inpost'],
+  carrierOnlyDeliveryMethods: ['APM'] satisfies VonHalskyDeliveryType[],
+};
 
 /** InPost answers 400 above this page size. */
 export const VONHALSKY_MAX_ORDER_PAGE = 30;
@@ -129,7 +137,12 @@ export class VonHalskyOrderSourceAdapter
     OrderCancelPreflight,
     OrderFulfillmentReadback
 {
-  readonly linksParcelsByItself = true as const;
+  /**
+   * InPost links only an InPost (ShipX) label to the order, and only InPost
+   * delivers to its own locker (`APM`). Core warns before a label from another
+   * carrier and refuses such a carrier for the locker method.
+   */
+  readonly linksParcelsByItself: ChannelParcelLink = VONHALSKY_PARCEL_LINK;
 
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 

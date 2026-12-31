@@ -13,11 +13,14 @@ import {
   renderWithProviders,
   createMockApiClient,
   findToastTitle,
+  sampleConnection,
 } from '../../../test/test-utils';
 import { ApiError } from '../../../shared/api/api-error';
 import { getMessages, interpolate } from '../../../shared/i18n';
 import { GenerateLabelForm } from './generate-label-form';
 import type { OrderRecord } from '../api/orders.types';
+import type { Shipment } from '../../shipments';
+import type { Connection } from '../../connections';
 
 const captureDemoEvent = vi.fn();
 vi.mock('../../demo', () => ({
@@ -1390,5 +1393,128 @@ describe('GenerateLabelForm - routed parcel profile (#3652, #3958)', () => {
     const length = await screen.findByLabelText('Length in millimetres');
     expect(length).toHaveValue(null);
     expect(screen.getByLabelText(/Weight \(g\)/)).toHaveValue(null);
+  });
+});
+
+describe('GenerateLabelForm - one more label for a channel that links parcels by itself (#4739)', () => {
+  const BUY = 'conn-inpost-buy';
+  const firstLabel = {
+    id: 'ol_shipment_1',
+    orderId: 'ol_order_1',
+    customerId: 'ol_customer_1',
+    connectionId: 'conn-inpost',
+    shippingMethod: 'kurier',
+    status: 'generated',
+    providerShipmentId: 'prov-1',
+    paczkomatId: null,
+    sourceDeliveryMethodId: 'COURIER',
+    deliveryIntent: null,
+    trackingNumber: '6800000001',
+    carrier: 'inpost',
+    labelPdfRef: null,
+    dispatchedAt: null,
+    deliveredAt: null,
+    cancelledAt: null,
+    failedAt: null,
+    errorMessage: null,
+    providerCode: null,
+    createdAt: '2026-05-28T10:00:00.000Z',
+    updatedAt: '2026-05-28T11:00:00.000Z',
+    orderSummary: null,
+    waybillRelay: null,
+  } as unknown as Shipment;
+  const carrier = (id: string, name: string, platformType: string): Connection =>
+    ({
+      ...sampleConnection,
+      id,
+      name,
+      platformType,
+      supportedCapabilities: ['ShippingProviderManager'],
+      enabledCapabilities: ['ShippingProviderManager'],
+    }) as Connection;
+
+  function renderOneMoreLabel(sourcePlatformType = 'inpost-vonhalsky', linksParcels = true): void {
+    const order = makeOrder({
+      sourceConnectionId: BUY,
+      orderSnapshot: {
+        ...(makeOrder().orderSnapshot as Record<string, unknown>),
+        shipping: { methodId: 'COURIER', methodName: 'Kurier InPost' },
+        pickupPoint: undefined,
+      },
+    });
+    const apiClient = createMockApiClient({
+      connections: {
+        list: vi.fn().mockResolvedValue([
+          { ...sampleConnection, id: BUY, name: 'InPost Buy', platformType: sourcePlatformType },
+          carrier('conn-inpost', 'InPost labels', 'inpost'),
+          carrier('conn-dpd', 'DPD', 'dpd'),
+        ]),
+      },
+      mappings: {
+        getParcelLink: vi.fn().mockResolvedValue(
+          linksParcels
+            ? {
+                linksParcelsByItself: true,
+                carrierOnlyDeliveryMethods: ['APM'],
+                carriers: [
+                  { connectionId: 'conn-inpost', verdict: 'links' },
+                  { connectionId: 'conn-dpd', verdict: 'does-not-link' },
+                ],
+              }
+            : { linksParcelsByItself: false, carrierOnlyDeliveryMethods: [], carriers: [] },
+        ),
+      },
+    });
+    renderWithProviders(
+      <GenerateLabelForm
+        order={order}
+        additional={{ shipments: [firstLabel] }}
+        onSuccess={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { apiClient },
+    );
+  }
+
+  async function chooseCarrier(connectionId: string): Promise<void> {
+    const select = await screen.findByLabelText('Carrier');
+    await waitFor(() => {
+      expect(within(select).getAllByRole('option').length).toBe(2);
+    });
+    fireEvent.change(select, { target: { value: connectionId } });
+  }
+
+  it('should warn under the carrier list when another carrier is chosen', async () => {
+    renderOneMoreLabel();
+
+    await chooseCarrier('conn-dpd');
+
+    expect(await screen.findByTestId('parcel-link-warning')).toHaveTextContent(
+      /InPost will not show this parcel to the buyer/,
+    );
+    // The operator may still buy it.
+    expect(screen.getByRole('button', { name: /^Generate label$/ })).toBeEnabled();
+  });
+
+  it('should show no warning for an InPost carrier', async () => {
+    renderOneMoreLabel();
+
+    await chooseCarrier('conn-inpost');
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Carrier')).toHaveValue('conn-inpost');
+    });
+    expect(screen.queryByTestId('parcel-link-warning')).not.toBeInTheDocument();
+  });
+
+  it('should show no warning for a channel that takes tracking numbers', async () => {
+    renderOneMoreLabel('prestashop', false);
+
+    await chooseCarrier('conn-dpd');
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Carrier')).toHaveValue('conn-dpd');
+    });
+    expect(screen.queryByTestId('parcel-link-warning')).not.toBeInTheDocument();
   });
 });

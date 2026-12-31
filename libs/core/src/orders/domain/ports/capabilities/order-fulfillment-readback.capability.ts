@@ -52,6 +52,10 @@
  * @see {@link OrderStatusWriteback} for the write half this reads back
  */
 
+import {
+  readChannelParcelLink,
+  type ChannelParcelLink,
+} from '../../types/channel-parcel-link.types';
 import type { SourceFulfillmentReadback } from '../../types/source-fulfillment-readback.types';
 import type { OrderSourcePort } from '../order-source.port';
 
@@ -73,13 +77,16 @@ export interface OrderFulfillmentReadback {
   readFulfillment(input: { externalOrderId: string }): Promise<SourceFulfillmentReadback>;
 
   /**
-   * `true` when the channel finds the order's parcel by itself, from the data on
+   * Set when the channel finds the order's parcel by itself, from the data on
    * the carrier's label, and takes no tracking number from OpenLinker (#4692).
    * `readFulfillment` is then the only proof that the parcel linked, so core
    * checks OpenLinker's own labels with it. Such a channel must report
-   * `waybills`. Omit it when OpenLinker sends the number.
+   * `waybills`. The value says whose labels link (#4739): core warns before a
+   * label from another carrier and refuses such a carrier for a method that
+   * only the channel's carrier delivers. Omit it when OpenLinker sends the
+   * number.
    */
-  readonly linksParcelsByItself?: true;
+  readonly linksParcelsByItself?: ChannelParcelLink;
 }
 
 export function isOrderFulfillmentReadback(
@@ -88,7 +95,16 @@ export function isOrderFulfillmentReadback(
   return typeof (adapter as Partial<OrderFulfillmentReadback>).readFulfillment === 'function';
 }
 
-/** Tests for the literal `true`: an adapter without the declaration keeps the ordinary read-back. */
+/**
+ * The channel's declaration, or `null` when it has none. A malformed value
+ * reads as none: an adapter without the declaration keeps the ordinary
+ * read-back.
+ */
+export function channelParcelLinkOf(reader: OrderFulfillmentReadback): ChannelParcelLink | null {
+  return readChannelParcelLink(reader.linksParcelsByItself);
+}
+
+/** `true` when the channel declares that it links parcels by itself. */
 export function linksParcelsByItself(reader: OrderFulfillmentReadback): boolean {
-  return reader.linksParcelsByItself === true;
+  return channelParcelLinkOf(reader) !== null;
 }

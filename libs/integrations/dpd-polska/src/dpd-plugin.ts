@@ -33,6 +33,7 @@ export const dpdAdapterManifest: AdapterMetadata = {
   platformType: 'dpd',
   supportedCapabilities: ['ShippingProviderManager'],
   displayName: 'DPD Polska REST v1',
+  labelCarrier: 'dpd',
   version: '1.0.0',
   isDefault: true,
   // No `defaultRateLimit` (#1810 §1). PrestaShop is the ONLY adapter that ships

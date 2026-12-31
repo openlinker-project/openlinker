@@ -1,4 +1,8 @@
-import { isOrderFulfillmentReadback, linksParcelsByItself } from '@openlinker/core/orders';
+import {
+  channelParcelLinkOf,
+  isOrderFulfillmentReadback,
+  linksParcelsByItself,
+} from '@openlinker/core/orders';
 
 import { lockerOrder } from '../../../__tests__/vonhalsky-order.fixture';
 import { ORGANIZATION_ID } from '../../../__tests__/vonhalsky-test.helper';
@@ -30,6 +34,13 @@ describe('InPost Von Halsky parcel read-back', () => {
   it('should declare that InPost links parcels by itself', () => {
     expect(isOrderFulfillmentReadback(adapter)).toBe(true);
     expect(linksParcelsByItself(adapter)).toBe(true);
+  });
+
+  it('should declare that only an InPost label links and only InPost delivers to the locker', () => {
+    expect(channelParcelLinkOf(adapter)).toEqual({
+      labelCarriers: ['inpost'],
+      carrierOnlyDeliveryMethods: ['APM'],
+    });
   });
 
   it('should report the tracking numbers and ignore the parcel status', async () => {

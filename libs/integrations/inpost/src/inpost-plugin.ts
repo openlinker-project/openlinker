@@ -35,6 +35,8 @@ export const inpostAdapterManifest: AdapterMetadata = {
   platformType: 'inpost',
   supportedCapabilities: ['ShippingProviderManager'],
   displayName: 'InPost ShipX v1',
+  // InPost Buy links only these labels to its orders (#4739).
+  labelCarrier: 'inpost',
   version: '1.0.0',
   isDefault: true,
   // Deliberately NO `defaultRateLimit` (#1810 Phase 5). PrestaShop's 60/4 — the

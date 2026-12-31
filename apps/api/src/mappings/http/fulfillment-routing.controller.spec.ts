@@ -14,6 +14,7 @@ import {
   DuplicateRoutingRuleException,
   UnknownProviderServiceException,
   ProviderServiceCatalogUnavailableException,
+  CarrierDoesNotLinkParcelsException,
 } from '@openlinker/core/mappings';
 import {
   ConnectionNotFoundException,
@@ -53,6 +54,7 @@ describe('FulfillmentRoutingController', () => {
       getRules: jest.fn(),
       getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
+      getParcelLink: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
       resolveBatch: jest.fn(),
@@ -162,6 +164,18 @@ describe('FulfillmentRoutingController', () => {
 
       expect(routing.replaceRules).toHaveBeenCalledWith(SOURCE, body.items);
       expect(result[0].providerServiceId).toBe('svc-dpd');
+    });
+
+    it('should name a carrier that does not link parcels by code (#4739)', async () => {
+      routing.replaceRules.mockRejectedValue(new CarrierDoesNotLinkParcelsException('APM', 'conn-dpd'));
+
+      await expect(controller.replaceRules(SOURCE, dto())).rejects.toMatchObject({
+        response: {
+          statusCode: 400,
+          code: 'ROUTING_CARRIER_DOES_NOT_LINK',
+          params: { sourceDeliveryMethodId: 'APM', processorConnectionId: 'conn-dpd' },
+        },
+      });
     });
 
     it('should map IncompatibleProcessorException to 400', async () => {

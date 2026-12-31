@@ -243,6 +243,7 @@ describe('ShipmentDispatchService', () => {
       getRules: jest.fn(),
       getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
+      getParcelLink: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
       resolveBatch: jest.fn(),

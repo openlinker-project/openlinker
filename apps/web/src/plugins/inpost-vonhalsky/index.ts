@@ -80,6 +80,15 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
       get notLinked(): string {
         return getVonHalskyMessages().plugin.parcelNotLinked;
       },
+      get otherCarrier(): string {
+        return getVonHalskyMessages().plugin.parcelOtherCarrier;
+      },
+      get brokerCarrier(): string {
+        return getVonHalskyMessages().plugin.parcelBrokerCarrier;
+      },
+      get carrierOnlyMethod(): string {
+        return getVonHalskyMessages().plugin.parcelLockerOtherCarrier;
+      },
     },
     get sectionTitle(): string {
       return getVonHalskyMessages().connectionConfig.sectionTitle;

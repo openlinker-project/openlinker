@@ -38,6 +38,7 @@ import type {
   RoutingRule,
   RoutingRuleInput,
   CandidateProcessor,
+  ParcelLink,
   UpsertRoutingRulesPayload,
   AttributeRule,
   UpsertAttributeRulePayload,
@@ -113,6 +114,8 @@ export interface MappingsApi {
     payload: UpsertRoutingRulesPayload,
   ) => Promise<RoutingRule[]>;
   getRoutingCandidates: (connectionId: string) => Promise<CandidateProcessor[]>;
+  /** Whether each shipping connection's labels link to this source's orders (#4739). */
+  getParcelLink: (connectionId: string) => Promise<ParcelLink>;
 
   // Attribute mapping rules (#1841) — operator-authored, deterministic rule layer.
   getAttributeRules: (connectionId: string) => Promise<AttributeRule[]>;
@@ -230,6 +233,7 @@ export function createMappingsApi(request: ApiRequest): MappingsApi {
 
     getRoutingCandidates: (connectionId) =>
       request<CandidateProcessor[]>(`/connections/${connectionId}/routing-rules/candidates`),
+    getParcelLink: (connectionId) => request<ParcelLink>(`/connections/${connectionId}/parcel-link`),
 
     getMappingOptions: (connectionId, side, kind) =>
       request<MappingOption[]>(

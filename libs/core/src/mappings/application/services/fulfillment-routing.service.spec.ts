@@ -20,12 +20,14 @@ import {
   type FulfillmentProcessorKind,
   type FulfillmentRoutingQuery,
   type FulfillmentRoutingResolution,
+  type FulfillmentRoutingRuleInput,
 } from '../../domain/types/fulfillment-routing.types';
 import { IncompatibleProcessorException } from '../../domain/exceptions/incompatible-processor.exception';
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
 import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-parcel-profile.exception';
 import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
 import { ProviderServiceCatalogUnavailableException } from '../../domain/exceptions/provider-service-catalog-unavailable.exception';
+import { CarrierDoesNotLinkParcelsException } from '../../domain/exceptions/carrier-does-not-link-parcels.exception';
 
 const SOURCE = 'conn-allegro';
 const PS = 'conn-prestashop';
@@ -69,6 +71,13 @@ describe('FulfillmentRoutingService', () => {
         } as AdapterMetadata,
       }),
     );
+  }
+
+  /** Live catalog reads only: a new carrier rule also reads the source's parcel-link declaration. */
+  function catalogReads(): number {
+    return integrations.getCapabilityAdapter.mock.calls.filter(
+      ([, capability]) => capability === 'ShippingProviderManager',
+    ).length;
   }
 
   /** Build a minimal active-connection list for `connectionPort.list`. */
@@ -501,7 +510,7 @@ describe('FulfillmentRoutingService', () => {
         { ...brokerRule('svc-inpost'), sourceDeliveryMethodId: 'method-y' },
       ]);
 
-      expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      expect(catalogReads()).toBe(1);
       expect(listShippingServices).toHaveBeenCalledTimes(1);
     });
 
@@ -511,7 +520,7 @@ describe('FulfillmentRoutingService', () => {
 
       await service.replaceRules(SOURCE, [brokerRule(null)]);
 
-      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      expect(catalogReads()).toBe(0);
       expect(repository.replaceForConnection).toHaveBeenCalled();
     });
   });
@@ -654,6 +663,209 @@ describe('FulfillmentRoutingService', () => {
         ]),
       ).rejects.toThrow('connection not found');
       expect(repository.replaceForConnection).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('parcel link (#4739)', () => {
+    const BUY = 'conn-inpost-buy';
+    const DPD = 'conn-dpd';
+    const BROKER = 'conn-furgonetka';
+    const OLD = 'conn-unknown-carrier';
+    const channel = { labelCarriers: ['inpost'], carrierOnlyDeliveryMethods: ['APM'] };
+    const metadataByConnection: Record<string, Partial<AdapterMetadata>> = {
+      [BUY]: { supportedCapabilities: ['OrderSource', 'OfferManager'] },
+      [INPOST]: { supportedCapabilities: ['ShippingProviderManager'], labelCarrier: 'inpost' },
+      [DPD]: { supportedCapabilities: ['ShippingProviderManager'], labelCarrier: 'dpd' },
+      [BROKER]: { supportedCapabilities: ['ShippingProviderManager'], shippingBroker: true },
+      [OLD]: { supportedCapabilities: ['ShippingProviderManager'] },
+      [PS]: { supportedCapabilities: ['OrderProcessorManager', 'ProductMaster'] },
+    };
+    const carrierRule = (
+      method: string,
+      processorConnectionId: string,
+    ): FulfillmentRoutingRuleInput => ({
+      sourceDeliveryMethodId: method,
+      processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+      processorConnectionId,
+    });
+
+    /** The source adapter, as `getCapabilityAdapter(BUY, 'OrderSource')` builds it. */
+    function sourceDeclares(linksParcelsByItself: unknown): void {
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        readFulfillment: jest.fn(),
+        linksParcelsByItself,
+      });
+    }
+
+    beforeEach(() => {
+      integrations.getAdapter.mockImplementation((connectionId: string) =>
+        Promise.resolve({
+          connection: { id: connectionId } as Connection,
+          metadata: metadataByConnection[connectionId] as AdapterMetadata,
+        }),
+      );
+      integrations.resolveAdapterMetadata.mockImplementation(({ platformType }) => {
+        const metadata = metadataByConnection[platformType];
+        return metadata
+          ? Promise.resolve(metadata as AdapterMetadata)
+          : Promise.reject(new Error(`no adapter for ${platformType}`));
+      });
+      connectionPort.get.mockResolvedValue({ id: BUY } as Connection);
+      // `platformType` doubles as the connection id so the metadata stub can key on it.
+      connectionPort.list.mockResolvedValue(
+        [BUY, INPOST, DPD, BROKER, OLD, PS, 'conn-removed-plugin'].map(
+          (id) => ({ id, platformType: id, adapterKey: undefined }) as unknown as Connection,
+        ),
+      );
+      repository.replaceForConnection.mockResolvedValue([]);
+      sourceDeclares(channel);
+    });
+
+    describe('getParcelLink', () => {
+      it('should judge every shipping connection from the declarations alone', async () => {
+        const result = await service.getParcelLink(BUY);
+
+        expect(result).toEqual({
+          linksParcelsByItself: true,
+          carrierOnlyDeliveryMethods: ['APM'],
+          carriers: [
+            { connectionId: INPOST, verdict: 'links' },
+            { connectionId: DPD, verdict: 'does-not-link' },
+            { connectionId: BROKER, verdict: 'may-not-link' },
+            { connectionId: OLD, verdict: 'does-not-link' },
+          ],
+        });
+        expect(integrations.getCapabilityAdapter).toHaveBeenCalledWith(BUY, 'OrderSource');
+        // Every connection that is not archived, a disabled carrier included.
+        expect(connectionPort.list).toHaveBeenCalledWith();
+      });
+
+      it.each([undefined, true, { labelCarriers: 'inpost' }])(
+        'should answer nothing for a source without a readable declaration (%s)',
+        async (declaration) => {
+          sourceDeclares(declaration);
+
+          await expect(service.getParcelLink(BUY)).resolves.toEqual({
+            linksParcelsByItself: false,
+            carrierOnlyDeliveryMethods: [],
+            carriers: [],
+          });
+          expect(connectionPort.list).not.toHaveBeenCalled();
+        },
+      );
+
+      it('should answer nothing when the source adapter cannot be built', async () => {
+        integrations.getCapabilityAdapter.mockRejectedValue(new Error('missing credentials'));
+
+        await expect(service.getParcelLink(BUY)).resolves.toMatchObject({
+          linksParcelsByItself: false,
+        });
+      });
+
+      it('should answer nothing for a declaration without the read-back', async () => {
+        integrations.getCapabilityAdapter.mockResolvedValue({ linksParcelsByItself: channel });
+
+        await expect(service.getParcelLink(BUY)).resolves.toMatchObject({
+          linksParcelsByItself: false,
+        });
+      });
+
+      it('should reject an unknown source', async () => {
+        connectionPort.get.mockRejectedValue(new ConnectionNotFoundException(BUY));
+
+        await expect(service.getParcelLink(BUY)).rejects.toBeInstanceOf(
+          ConnectionNotFoundException,
+        );
+      });
+    });
+
+    describe('replaceRules', () => {
+      it('should refuse a new rule that sends the locker method to another carrier, before writing', async () => {
+        const refused = service.replaceRules(BUY, [carrierRule('APM', DPD)]);
+
+        await expect(refused).rejects.toBeInstanceOf(CarrierDoesNotLinkParcelsException);
+        await expect(refused).rejects.toMatchObject({
+          sourceDeliveryMethodId: 'APM',
+          processorConnectionId: DPD,
+        });
+        expect(repository.replaceForConnection).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a carrier that declares no label carrier for the locker method', async () => {
+        await expect(service.replaceRules(BUY, [carrierRule('APM', OLD)])).rejects.toBeInstanceOf(
+          CarrierDoesNotLinkParcelsException,
+        );
+      });
+
+      it('should refuse a locker rule changed to another carrier', async () => {
+        repository.findBySourceConnectionId.mockResolvedValue([
+          makeRule({
+            sourceConnectionId: BUY,
+            sourceDeliveryMethodId: 'APM',
+            processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+            processorConnectionId: INPOST,
+          }),
+        ]);
+
+        await expect(service.replaceRules(BUY, [carrierRule('APM', DPD)])).rejects.toBeInstanceOf(
+          CarrierDoesNotLinkParcelsException,
+        );
+      });
+
+      it.each([
+        ['an InPost carrier for the locker', carrierRule('APM', INPOST)],
+        ['a broker for the locker', carrierRule('APM', BROKER)],
+        ['another carrier for the courier method', carrierRule('COURIER', DPD)],
+      ])('should save %s', async (_label, rule) => {
+        await service.replaceRules(BUY, [rule]);
+
+        expect(repository.replaceForConnection).toHaveBeenCalledWith(BUY, [rule]);
+      });
+
+      it('should not refuse an existing locker rule that does not change, so other rules still save', async () => {
+        repository.findBySourceConnectionId.mockResolvedValue([
+          makeRule({
+            sourceConnectionId: BUY,
+            sourceDeliveryMethodId: 'APM',
+            processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+            processorConnectionId: DPD,
+          }),
+        ]);
+        const rules = [carrierRule('APM', DPD), carrierRule('COURIER', INPOST)];
+
+        await service.replaceRules(BUY, rules);
+
+        expect(repository.replaceForConnection).toHaveBeenCalledWith(BUY, rules);
+      });
+
+      it('should not read the declaration when no carrier rule is new or changed', async () => {
+        declareCapabilities(PS, ['OrderProcessorManager']);
+
+        await service.replaceRules(BUY, [
+          {
+            sourceDeliveryMethodId: 'APM',
+            processorKind: FULFILLMENT_PROCESSOR_KIND.OmpFulfilled,
+            processorConnectionId: PS,
+          },
+        ]);
+
+        expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      });
+
+      it('should read the declaration once however many carrier rules change', async () => {
+        await service.replaceRules(BUY, [carrierRule('APM', INPOST), carrierRule('COURIER', DPD)]);
+
+        expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      });
+
+      it('should save the locker rule for any carrier when the source declares nothing', async () => {
+        sourceDeclares(undefined);
+
+        await service.replaceRules(BUY, [carrierRule('APM', DPD)]);
+
+        expect(repository.replaceForConnection).toHaveBeenCalled();
+        expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

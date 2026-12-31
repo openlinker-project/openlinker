@@ -109,3 +109,7 @@ export {
  */
 export { CoverageResolutionStatusValues } from './domain/types/coverage-detection.types';
 export type { CoverageResolutionStatus } from './domain/types/coverage-detection.types';
+// #4739: `mappings` reads the order source's parcel-link declaration and may not
+// value-import the main barrel (`orders` value-imports `mappings`).
+export { readChannelParcelLink } from './domain/types/channel-parcel-link.types';
+export type { ChannelParcelLink } from './domain/types/channel-parcel-link.types';

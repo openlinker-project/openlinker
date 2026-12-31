@@ -102,9 +102,12 @@ export {
 // the guard; never getCapabilityAdapter('ReturnSourceReader').
 export type { OrderFulfillmentReadback } from './domain/ports/capabilities/order-fulfillment-readback.capability';
 export {
+  channelParcelLinkOf,
   isOrderFulfillmentReadback,
   linksParcelsByItself,
 } from './domain/ports/capabilities/order-fulfillment-readback.capability';
+export { readChannelParcelLink } from './domain/types/channel-parcel-link.types';
+export type { ChannelParcelLink } from './domain/types/channel-parcel-link.types';
 export { isParcelLinkCheckDone, nextParcelLinkEntry } from './domain/types/parcel-link-check.types';
 export { MAX_PARCEL_LINK_CHECKS, PARCEL_LINK_WAIT_MS } from './domain/types/parcel-link-check.types';
 export type { ParcelLinkAnswer } from './domain/types/parcel-link-check.types';

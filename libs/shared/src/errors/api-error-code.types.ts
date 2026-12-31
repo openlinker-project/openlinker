@@ -508,6 +508,8 @@ export const ApiErrorCodeValues = [
   'ROUTING_PARCEL_PROFILE_INVALID',
   /** A routing rule names a provider service its processor does not offer. params: `sourceDeliveryMethodId`, `processorConnectionId`, `providerServiceId`. */
   'ROUTING_PROVIDER_SERVICE_UNKNOWN',
+  /** A routing rule sends a delivery method that only the sales channel's own carrier delivers (an InPost locker) to another carrier (#4739). params: `sourceDeliveryMethodId`, `processorConnectionId`. */
+  'ROUTING_CARRIER_DOES_NOT_LINK',
   /** No attribute mapping rule has this id. params: `ruleId` (when the request named one). */
   'ATTRIBUTE_MAPPING_RULE_NOT_FOUND',
   /** The connection has no source connection paired to it for the mappings page. params: `connectionId`, `connectionName`. */

@@ -8,7 +8,7 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { FormField, SegmentedControl, Select } from '@openlinker/ui';
 
 import type { Shipment, ShipmentLabelReason } from '../../shipments';
@@ -40,6 +40,8 @@ interface AdditionalLabelFieldsProps {
   carriers: readonly AdditionalLabelCarrierOption[];
   /** The parcel goes to a pickup point, so `carriers` is limited to one network. */
   pickupRestricted: boolean;
+  /** Shown under the carrier list, e.g. that the sales channel will not show the parcel (#4739). */
+  carrierNotice?: ReactNode;
 }
 
 const shortNumber = (shipment: Shipment): string =>
@@ -52,6 +54,7 @@ export function AdditionalLabelFields({
   replaceable,
   carriers,
   pickupRestricted,
+  carrierNotice,
 }: AdditionalLabelFieldsProps): ReactElement {
   const copy = useMessages('orders').generateLabelForm.additional;
   const words = useMessages('shipments').displayStatus.kinds;
@@ -143,6 +146,7 @@ export function AdditionalLabelFields({
           ))}
         </Select>
       </FormField>
+      {carrierNotice}
     </div>
   );
 }

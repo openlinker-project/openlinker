@@ -227,6 +227,11 @@
     "refunded": "Zwrócono pieniądze",
     "shipped": "Wysłane"
   },
+  "parcelLink": {
+    "brokerCarrier": "Ten kanał sprzedaży może nie pokazać tej paczki kupującemu. Łączy ze swoimi zamówieniami tylko etykiety swojego przewoźnika.",
+    "carrierOnlyMethod": "Tę metodę dostawy obsługuje tylko przewoźnik kanału sprzedaży. Wybierz tego przewoźnika.",
+    "otherCarrier": "Ten kanał sprzedaży nie pokaże tej paczki kupującemu. Łączy ze swoimi zamówieniami tylko etykiety swojego przewoźnika."
+  },
   "parcelProfile": {
     "applyAction": "Zastosuj",
     "boxIncomplete": "Podaj razem długość, szerokość i wysokość albo zostaw wszystkie trzy puste.",

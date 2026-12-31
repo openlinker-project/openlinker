@@ -319,6 +319,25 @@ export interface CandidateProcessor {
   processorConnectionId: string;
 }
 
+/**
+ * Whether a shipping connection's labels link to an order of a source that
+ * finds parcels by itself (#4739). `may-not-link` is a broker.
+ */
+export type ParcelLinkVerdict = 'links' | 'may-not-link' | 'does-not-link';
+
+export interface ParcelLinkCarrier {
+  connectionId: string;
+  verdict: ParcelLinkVerdict;
+}
+
+/** `GET /connections/:id/parcel-link`. Empty when the source sends tracking numbers. */
+export interface ParcelLink {
+  linksParcelsByItself: boolean;
+  /** Source delivery methods that only a linking carrier delivers; a new rule to another carrier is refused. */
+  carrierOnlyDeliveryMethods: string[];
+  carriers: ParcelLinkCarrier[];
+}
+
 // ── Mapping options bundle ────────────────────────────────────────────────
 
 export interface MappingOptions {

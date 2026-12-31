@@ -44,6 +44,8 @@ export const furgonetkaAdapterManifest: AdapterMetadata = {
   platformType: FURGONETKA_PLATFORM_TYPE,
   supportedCapabilities: ['ShippingProviderManager'],
   displayName: 'Furgonetka.pl',
+  // One connection buys labels from several carriers (#4501, #4739).
+  shippingBroker: true,
   version: '1.0.0',
   isDefault: true,
 };

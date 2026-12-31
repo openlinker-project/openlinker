@@ -198,6 +198,10 @@ in the worker's environment turns it off.
 - For an order without one, a parcel that InPost shows was made outside OpenLinker, and core records it.
 - No parcel has linked on Stage yet, so the waiting time of one hour before "not linked" is an assumption
   (`PARCEL_LINK_WAIT_MS` in core).
+- The declaration (`VONHALSKY_PARCEL_LINK`) says that only an `inpost` label links and that only InPost delivers
+  `APM`. Core warns before a label from another carrier, says "may not appear" for a broker, and refuses a new
+  routing rule that sends `APM` to another carrier. That only ShipX labels link is what InPost documents. No Stage
+  test proves it for another carrier yet (#4738), and the broker answer waits for the same test.
 
 ## Tokens
 

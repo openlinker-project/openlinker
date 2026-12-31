@@ -17,6 +17,7 @@ import { MappingsController } from './http/mappings.controller';
 import { MappingOptionsController } from './http/mapping-options.controller';
 import { FulfillmentRoutingController } from './http/fulfillment-routing.controller';
 import { AttributeMappingRulesController } from './http/attribute-mapping-rules.controller';
+import { ParcelLinkController } from './http/parcel-link.controller';
 
 @Module({
   // - CoreIntegrationsModule provides INTEGRATIONS_SERVICE_TOKEN — the
@@ -44,6 +45,7 @@ import { AttributeMappingRulesController } from './http/attribute-mapping-rules.
     MappingOptionsController,
     FulfillmentRoutingController,
     AttributeMappingRulesController,
+    ParcelLinkController,
   ],
 })
 export class MappingsApiModule {}

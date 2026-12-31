@@ -607,3 +607,156 @@ describe('RoutingRulesPanel carrier service (#4501)', () => {
     });
   });
 });
+
+describe('RoutingRulesPanel - a channel that links parcels by itself (#4739)', () => {
+  afterEach(cleanup);
+
+  const BUY_METHODS: MappingOption[] = [
+    { value: 'APM', label: 'Paczkomat InPost' },
+    { value: 'COURIER', label: 'Kurier InPost' },
+  ];
+  const BUY_CANDIDATES: CandidateProcessor[] = [
+    { processorKind: 'omp_fulfilled', processorConnectionId: 'conn_ps' },
+    { processorKind: 'ol_managed_carrier', processorConnectionId: 'conn_inpost' },
+    { processorKind: 'ol_managed_carrier', processorConnectionId: 'conn_dpd' },
+    { processorKind: 'ol_managed_carrier', processorConnectionId: 'conn_broker' },
+  ];
+  const BUY_CONNECTIONS: Connection[] = [
+    { ...sampleConnection, id: 'conn_buy', name: 'InPost Buy', platformType: 'inpost-vonhalsky' },
+    { ...sampleConnection, id: 'conn_ps', name: 'My Shop' },
+    { ...sampleConnection, id: 'conn_inpost', name: 'InPost labels', platformType: 'inpost' },
+    { ...sampleConnection, id: 'conn_dpd', name: 'DPD', platformType: 'dpd' },
+    { ...sampleConnection, id: 'conn_broker', name: 'Furgonetka', platformType: 'furgonetka' },
+  ];
+  const carrierRule = (method: string, connectionId: string): RoutingRule => ({
+    id: `rule-${method}`,
+    sourceConnectionId: 'conn_buy',
+    sourceDeliveryMethodId: method,
+    processorKind: 'ol_managed_carrier',
+    processorConnectionId: connectionId,
+    parcelProfile: null,
+    providerServiceId: null,
+  } as unknown as RoutingRule);
+
+  function buyClient(rules: RoutingRule[] = []): ReturnType<typeof createMockApiClient> {
+    return createMockApiClient({
+      mappings: {
+        getRoutingRules: vi.fn().mockResolvedValue(rules),
+        getRoutingCandidates: vi.fn().mockResolvedValue(BUY_CANDIDATES),
+        getParcelLink: vi.fn().mockResolvedValue({
+          linksParcelsByItself: true,
+          carrierOnlyDeliveryMethods: ['APM'],
+          carriers: [
+            { connectionId: 'conn_inpost', verdict: 'links' },
+            { connectionId: 'conn_dpd', verdict: 'does-not-link' },
+            { connectionId: 'conn_broker', verdict: 'may-not-link' },
+          ],
+        }),
+      },
+      connections: { list: vi.fn().mockResolvedValue(BUY_CONNECTIONS) },
+    });
+  }
+
+  function renderBuy(apiClient: ReturnType<typeof createMockApiClient>): void {
+    renderPanel(apiClient, {
+      connectionId: 'conn_buy',
+      sourceLabel: 'InPost Buy',
+      deliveryMethods: BUY_METHODS,
+    });
+  }
+
+  async function choose(method: string, connectionId: string): Promise<void> {
+    const select = await screen.findByRole('combobox', {
+      name: new RegExp(`Fulfilment processor for ${method}`),
+    });
+    await waitFor(() => {
+      expect(within(select).getAllByRole('option').length).toBeGreaterThan(2);
+    });
+    fireEvent.change(select, { target: { value: `ol_managed_carrier::${connectionId}` } });
+  }
+
+  it('should warn next to another carrier on the courier method and still let the operator save', async () => {
+    const replace = vi.fn().mockResolvedValue([]);
+    const apiClient = buyClient();
+    apiClient.mappings.replaceRoutingRules = replace as MappingsApi['replaceRoutingRules'];
+    renderBuy(apiClient);
+
+    await choose('Kurier InPost', 'conn_dpd');
+
+    expect(await screen.findByText(/InPost will not show this parcel to the buyer/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalled();
+    });
+  });
+
+  it('should show the same warning for a rule saved earlier', async () => {
+    renderBuy(buyClient([carrierRule('COURIER', 'conn_dpd')]));
+
+    expect(await screen.findByText(/InPost will not show this parcel to the buyer/)).toBeInTheDocument();
+  });
+
+  it('should say that a broker parcel may not appear', async () => {
+    renderBuy(buyClient());
+
+    await choose('Kurier InPost', 'conn_broker');
+
+    expect(await screen.findByText(/InPost may not show this parcel to the buyer/)).toBeInTheDocument();
+  });
+
+  it('should say that only InPost delivers to the locker for another carrier', async () => {
+    renderBuy(buyClient());
+
+    await choose('Paczkomat InPost', 'conn_dpd');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Only InPost delivers to an InPost parcel locker/);
+  });
+
+  it('should show no warning for an InPost carrier', async () => {
+    renderBuy(buyClient());
+
+    await choose('Kurier InPost', 'conn_inpost');
+
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: /Fulfilment processor for Kurier InPost/ })).toHaveValue(
+        'ol_managed_carrier::conn_inpost',
+      );
+    });
+    expect(screen.queryByTestId('parcel-link-warning')).not.toBeInTheDocument();
+  });
+
+  it('should name the refusal of a locker rule by its code', async () => {
+    const apiClient = buyClient();
+    apiClient.mappings.replaceRoutingRules = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError('refused', 400, { statusCode: 400, code: 'ROUTING_CARRIER_DOES_NOT_LINK' }),
+      ) as MappingsApi['replaceRoutingRules'];
+    renderBuy(apiClient);
+
+    await choose('Paczkomat InPost', 'conn_dpd');
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+
+    expect(
+      await screen.findByText(getMessages('errors').codes.ROUTING_CARRIER_DOES_NOT_LINK),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('RoutingRulesPanel - a channel that sends tracking numbers', () => {
+  afterEach(cleanup);
+
+  it('should show no parcel-link warning for any carrier', async () => {
+    renderPanel(buildApiClient());
+
+    const select = await screen.findByRole('combobox', {
+      name: /Fulfilment processor for Kurier24/i,
+    });
+    fireEvent.change(select, { target: { value: 'ol_managed_carrier::conn_inpost' } });
+
+    await waitFor(() => {
+      expect(select).toHaveValue('ol_managed_carrier::conn_inpost');
+    });
+    expect(screen.queryByTestId('parcel-link-warning')).not.toBeInTheDocument();
+  });
+});

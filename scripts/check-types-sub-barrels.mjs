@@ -118,6 +118,10 @@ const VALUE_EXPORT_ALLOWED = new Map([
         'CoverageResolutionStatusValues',
         'epic #2452 - AnalyticsRemediationRunRepository.isCoverageResolutionStatus (analytics) value-imports it to type-guard a DB-read string; the main barrel re-exports OrdersModule so this seam is what keeps the analytics --> orders edge from pulling that in.',
       ],
+      [
+        'readChannelParcelLink',
+        '#4739 - `FulfillmentRoutingService` (mappings) value-imports it to read the order source\'s parcel-link declaration before it judges a carrier. `orders` value-imports `mappings` (MappingsModule, tokens), so the main barrel would close a CJS module-load cycle. The alternative is a second, drifting copy of the declaration\'s shape check inside `mappings`.',
+      ],
     ]),
   ],
 ]);
