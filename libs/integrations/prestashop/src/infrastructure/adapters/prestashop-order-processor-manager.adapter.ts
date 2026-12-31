@@ -74,7 +74,11 @@ import type { PrestashopTaxRateResolver } from '../provisioners/prestashop-tax-r
 import type { PrestashopTaxRateUnknown } from '../provisioners/prestashop-tax-rate.types';
 import { allocateByLargestRemainder } from '@openlinker/shared/money';
 import { isTruthyStateFlag } from '../mappers/prestashop-order-state-semantics';
-import { toPrestashopProductAttributeId } from '../mappers/prestashop-variant-id';
+import {
+  externalProductIdOfLine,
+  toPrestashopProductAttributeId,
+} from '../mappers/prestashop-variant-id';
+import { parsePrestashopShopId } from './product-publisher/prestashop-variant-group.policy';
 import { derivePrestashopOrderReference } from '../mappers/prestashop-order-reference';
 import type { CustomerProjectionRepositoryPort } from '@openlinker/core/customers';
 import type { PrestashopConnectionConfig } from '../../domain/types/prestashop-config.types';
@@ -284,7 +288,7 @@ export class PrestashopOrderProcessorManagerAdapter
     // be booked with the right numbers under the wrong denomination.
     //
     // The check is pure - it reads only fields this method already holds on
-    // entry - so it sits ahead of guest-customer provisioning (Step 1) and
+    // entry - so it sits ahead of guest-customer provisioning (Step 2) and
     // address provisioning (Step 3). Both create real PrestaShop rows, and a
     // refusal must not leave any behind. The resolver-side refusal cannot be
     // hoisted the same way: it needs the shop read, so it stays at Step 4.
@@ -311,7 +315,16 @@ export class PrestashopOrderProcessorManagerAdapter
     const pinnedPriceIds: Array<string | number> = [];
 
     try {
-      // Step 1: Resolve or provision customer in PrestaShop
+      // Step 1: Resolve each line to the shop's product and combination. It
+      // reads only OpenLinker's own mappings, so it runs before the customer
+      // and address steps, which create shop rows a refused line would leave
+      // behind.
+      const { externalProductIds, externalVariantIds } = await this.resolveLineIds(order);
+      this.logger.debug(
+        `Resolved ${externalProductIds.size} product IDs and ${externalVariantIds.size} variant IDs`
+      );
+
+      // Step 2: Resolve or provision customer in PrestaShop
       let externalCustomerId: string | number;
       if (order.customerId) {
         const externalIds = await this.identifierMapping.getExternalIds(
@@ -385,65 +398,6 @@ export class PrestashopOrderProcessorManagerAdapter
         );
       }
 
-      // Step 2: Resolve product and variant external IDs
-      const externalProductIds = new Map<string, string | number>();
-      const externalVariantIds = new Map<string, string | number>();
-
-      for (const item of order.items) {
-        // Resolve product ID
-        const productExternalIds = await this.identifierMapping.getExternalIds(
-          CORE_ENTITY_TYPE.Product,
-          item.productId
-        );
-        const prestashopProductId = productExternalIds.find(
-          (e: { connectionId: string }) => e.connectionId === this.connection.id
-        );
-
-        if (!prestashopProductId) {
-          throw new PrestashopApiException(
-            `Product not found in PrestaShop: ${item.productId} (no external ID mapping for connection ${this.connection.id})`,
-            undefined,
-            undefined
-          );
-        }
-
-        externalProductIds.set(item.productId, prestashopProductId.externalId);
-
-        // Resolve variant ID if present
-        if (item.variantId) {
-          const variantExternalIds = await this.identifierMapping.getExternalIds(
-            CORE_ENTITY_TYPE.ProductVariant,
-            item.variantId
-          );
-          const prestashopVariantId = variantExternalIds.find(
-            (e: { connectionId: string }) => e.connectionId === this.connection.id
-          );
-
-          if (!prestashopVariantId) {
-            // #3472 — a genuinely missing mapping used to fall through silently
-            // and `toPrestashopProductAttributeId(undefined)` collapsed it to 0
-            // ("no combination"), so a size-M order for a product WITH
-            // combinations was created against the base/default combination:
-            // the wrong item, the wrong stock decrement, possibly the wrong
-            // price, with no error raised. `0` is legitimate only for the
-            // synthetic simple-product marker (#923, `product:<n>`), which
-            // always HAS a mapping — this branch is reached only when no
-            // mapping exists at all, so it is always the error case.
-            throw new PrestashopApiException(
-              `Variant not found in PrestaShop: ${item.variantId} (no external ID mapping ` +
-                `for connection ${this.connection.id}) — refusing to create the order against ` +
-                `the base product instead of the requested combination.`,
-              undefined,
-              undefined
-            );
-          }
-          externalVariantIds.set(item.variantId, prestashopVariantId.externalId);
-        }
-      }
-
-      this.logger.debug(
-        `Resolved ${externalProductIds.size} product IDs and ${externalVariantIds.size} variant IDs`
-      );
 
       // Step 3: Resolve or provision addresses in PrestaShop
       let externalShippingAddressId: string | number | undefined;
@@ -870,6 +824,96 @@ export class PrestashopOrderProcessorManagerAdapter
   }
 
   /**
+   * Resolve each order line to the shop's product and combination (#4773).
+   *
+   * A product the shop holds in its own catalogue has the `Product` /
+   * `ProductVariant` mappings its catalogue sync wrote, and that answer comes
+   * first, so such a product resolves exactly as before. A product OpenLinker
+   * published to the shop has neither: its only record is the `ShopProduct`
+   * mapping the publish wrote for the variant. It names the shop product, and
+   * for a variant published as a combination also the combination
+   * (`{productId}:{combinationId}`, #4728). That record is keyed on the variant,
+   * so a line with no variant cannot use it: the base product of a product with
+   * a choice is not the item the buyer ordered.
+   *
+   * A published variant's shop product is stored under the variant id, because
+   * two variants of one product can be two shop products
+   * (see {@link externalProductIdOfLine}).
+   */
+  private async resolveLineIds(order: OrderCreate): Promise<{
+    externalProductIds: Map<string, string | number>;
+    externalVariantIds: Map<string, string | number>;
+  }> {
+    const externalProductIds = new Map<string, string | number>();
+    const externalVariantIds = new Map<string, string | number>();
+
+    for (const item of order.items) {
+      const catalogueProductId = await this.findExternalId(
+        CORE_ENTITY_TYPE.Product,
+        item.productId
+      );
+      if (catalogueProductId !== undefined) {
+        externalProductIds.set(item.productId, catalogueProductId);
+        if (item.variantId) {
+          const catalogueVariantId = await this.findExternalId(
+            CORE_ENTITY_TYPE.ProductVariant,
+            item.variantId
+          );
+          if (catalogueVariantId === undefined) {
+            // #3472 — a genuinely missing mapping used to fall through silently
+            // and `toPrestashopProductAttributeId(undefined)` collapsed it to 0
+            // ("no combination"), so a size-M order for a product WITH
+            // combinations was created against the base/default combination:
+            // the wrong item, the wrong stock decrement, possibly the wrong
+            // price, with no error raised. `0` is legitimate only for the
+            // synthetic simple-product marker (#923, `product:<n>`), which
+            // always HAS a mapping — this branch is reached only when no
+            // mapping exists at all, so it is always the error case.
+            throw new PrestashopApiException(
+              `Variant not found in PrestaShop: ${item.variantId} (no external ID mapping ` +
+                `for connection ${this.connection.id}) — refusing to create the order against ` +
+                `the base product instead of the requested combination.`,
+              undefined,
+              undefined
+            );
+          }
+          externalVariantIds.set(item.variantId, catalogueVariantId);
+        }
+        continue;
+      }
+
+      const published = item.variantId
+        ? parsePrestashopShopId(
+            await this.findExternalId(CORE_ENTITY_TYPE.ShopProduct, item.variantId)
+          )
+        : null;
+      if (item.variantId === undefined || published === null) {
+        throw new PrestashopApiException(
+          `Product not found in PrestaShop: ${item.productId} (no external ID mapping for connection ${this.connection.id})`,
+          undefined,
+          undefined
+        );
+      }
+      externalProductIds.set(item.variantId, published.productId);
+      if (published.combinationId !== undefined) {
+        externalVariantIds.set(item.variantId, published.combinationId);
+      }
+    }
+
+    return { externalProductIds, externalVariantIds };
+  }
+
+  /** This connection's external id for an OpenLinker id, if it has one. */
+  private async findExternalId(
+    entityType: string,
+    internalId: string
+  ): Promise<string | undefined> {
+    const externalIds = await this.identifierMapping.getExternalIds(entityType, internalId);
+    return externalIds.find((e: { connectionId: string }) => e.connectionId === this.connection.id)
+      ?.externalId;
+  }
+
+  /**
    * Pin each order line to its buyer-paid (source-authoritative) price via a
    * cart-scoped `specific_prices` row, so PrestaShop values the order's
    * `order_detail` at the marketplace price instead of the catalog price
@@ -944,9 +988,9 @@ export class PrestashopOrderProcessorManagerAdapter
       if (item.quantity <= 0) {
         continue;
       }
-      const externalProductId = externalProductIds.get(item.productId);
+      const externalProductId = externalProductIdOfLine(item, externalProductIds);
       if (externalProductId === undefined) {
-        continue; // resolution already guaranteed this in Step 2
+        continue; // resolution already guaranteed this in Step 1
       }
       // Coerce the per-connection external variant id to a numeric PrestaShop
       // `id_product_attribute`. Simple products map to a synthetic-variant

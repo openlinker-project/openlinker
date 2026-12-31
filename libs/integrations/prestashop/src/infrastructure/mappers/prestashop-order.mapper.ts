@@ -24,7 +24,7 @@ import { PrestashopProvisioningException } from '@openlinker/integrations-presta
 import { PrestashopCurrencyUnknownException } from '../../domain/exceptions/prestashop-currency-unknown.exception';
 import { PrestashopParseException } from '../../domain/exceptions/prestashop-parse.exception';
 import { Logger } from '@openlinker/shared/logging';
-import { toPrestashopProductAttributeId } from './prestashop-variant-id';
+import { externalProductIdOfLine, toPrestashopProductAttributeId } from './prestashop-variant-id';
 import { splitGiftLines, type PrestashopGiftCartRule } from './prestashop-gift-split';
 
 /**
@@ -306,7 +306,7 @@ export class PrestashopOrderMapper implements IPrestashopOrderMapper {
   ): Record<string, unknown> {
     // Map cart rows (products)
     const rawCartRows = orderCreate.items.map((item) => {
-      const externalProductId = externalProductIds.get(item.productId);
+      const externalProductId = externalProductIdOfLine(item, externalProductIds);
       if (!externalProductId) {
         // Log warning before throwing to help debug mapping issues
         this.logger.warn(

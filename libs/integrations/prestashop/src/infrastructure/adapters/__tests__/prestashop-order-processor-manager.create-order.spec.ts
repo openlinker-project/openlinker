@@ -36,6 +36,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
   let mockCurrencyResolver: OrderProcessorHarness['mockCurrencyResolver'];
   let mockTaxRateResolver: OrderProcessorHarness['mockTaxRateResolver'];
   let mockCustomerProjectionRepository: OrderProcessorHarness['mockCustomerProjectionRepository'];
+  let mockCustomerProvisioner: OrderProcessorHarness['mockCustomerProvisioner'];
   let mockOpenLinkerModuleClient: OrderProcessorHarness['mockOpenLinkerModuleClient'];
   let connection: OrderProcessorHarness['connection'];
   let setCreateResourceDispatch: OrderProcessorHarness['setCreateResourceDispatch'];
@@ -49,6 +50,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
       mockCurrencyResolver,
       mockTaxRateResolver,
       mockCustomerProjectionRepository,
+      mockCustomerProvisioner,
       mockOpenLinkerModuleClient,
       connection,
       setCreateResourceDispatch,
@@ -285,8 +287,29 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
       expect(mockIdentifierMapping.createMapping).not.toHaveBeenCalled();
     });
 
+    // The lines resolve before the customer step (#4773), so a customer test
+    // needs mapped lines to reach it.
+    const mapLinesWithCustomer = (
+      customer: Array<{ connectionId: string; externalId: string; entityType: string }>
+    ): void => {
+      const lines: Record<string, Record<string, string>> = {
+        Product: { 'internal-product-456': '100', 'internal-product-789': '200' },
+        ProductVariant: { 'internal-variant-789': '300' },
+      };
+      mockIdentifierMapping.getExternalIds = jest
+        .fn()
+        .mockImplementation((entityType: string, internalId: string) => {
+          if (entityType === 'Customer') return Promise.resolve(customer);
+          const externalId = lines[entityType]?.[internalId];
+          return Promise.resolve(
+            externalId ? [{ connectionId: connection.id, externalId, entityType }] : []
+          );
+        });
+    };
+
     it('should throw error when customer ID is missing', async () => {
       const order = createTestOrder({ customerId: undefined });
+      mapLinesWithCustomer([]);
 
       await expect(adapter.createOrder(order)).rejects.toThrow(PrestashopApiException);
       await expect(adapter.createOrder(order)).rejects.toThrow('Customer ID is required');
@@ -294,7 +317,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
 
     it('should throw error when customer ID not found in PrestaShop', async () => {
       const order = createTestOrder();
-      mockIdentifierMapping.getExternalIds = jest.fn().mockResolvedValue([]);
+      mapLinesWithCustomer([]);
       // When no external ID is found, code tries to provision customer, but projection is missing
       mockCustomerProjectionRepository.findById = jest.fn().mockResolvedValue(null);
 
@@ -306,7 +329,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
 
     it('should throw error when customer ID found for different connection', async () => {
       const order = createTestOrder();
-      mockIdentifierMapping.getExternalIds = jest.fn().mockResolvedValue([
+      mapLinesWithCustomer([
         {
           connectionId: 'other-connection-id',
           externalId: '42',
@@ -403,6 +426,158 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
       expect(error).toBeInstanceOf(PrestashopApiException);
       expect((error as Error).message).toContain('Variant not found in PrestaShop');
       expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+    });
+
+    describe('a product OpenLinker published to the shop (#4773)', () => {
+      // A shop that receives the catalogue through the publisher has no
+      // `Product` / `ProductVariant` mapping for it: the publish leaves a
+      // `ShopProduct` mapping keyed on the OpenLinker variant, whose external id
+      // is `{productId}:{combinationId}` for a combination (#4728) or the bare
+      // product id for a product of its own.
+      type CreateCall = [string, Record<string, unknown>];
+      const specificPriceFor = (productId: string): Record<string, unknown> | undefined =>
+        ((mockHttpClient.createResource as jest.Mock).mock.calls as CreateCall[])
+          .filter((c) => c[0] === 'specific_prices')
+          .find((c) => c[1].id_product === productId)?.[1];
+
+      const arrangeMappings = (map: Record<string, Record<string, string>>): void => {
+        mockIdentifierMapping.getExternalIds = jest
+          .fn()
+          .mockImplementation((entityType: string, internalId: string) => {
+            const externalId = map[entityType]?.[internalId];
+            return Promise.resolve(
+              externalId ? [{ connectionId: connection.id, externalId, entityType }] : []
+            );
+          });
+        setCreateResourceDispatch(
+          { id: '123' },
+          { id: '999', reference: 'TEST-ORDER-001' } as PrestashopOrder
+        );
+      };
+
+      const singleLineOrder = (): OrderCreate =>
+        createTestOrder({
+          items: [
+            {
+              id: 'item-1',
+              productId: 'internal-product-456',
+              variantId: 'internal-variant-789',
+              quantity: 1,
+              price: 29.99,
+              sku: 'PROD-001-VAR-001',
+            },
+          ],
+          totals: {
+            subtotal: 29.99,
+            tax: 0,
+            shipping: 5.0,
+            total: 34.99,
+            currency: 'EUR',
+            taxTreatment: 'inclusive',
+          },
+        });
+
+      it('creates the order for a variant published as a combination of a shop product', async () => {
+        arrangeMappings({
+          Customer: { 'internal-customer-123': '42' },
+          ShopProduct: { 'internal-variant-789': '69:62', 'internal-product-456': '69' },
+          ShopProductVariant: { 'internal-variant-789': '62' },
+        });
+
+        await adapter.createOrder(singleLineOrder());
+
+        const [, , productIds, variantIds] = (mockOrderMapper.mapCartCreate as jest.Mock).mock
+          .calls[0] as [unknown, unknown, Map<string, string>, Map<string, string>];
+        expect(productIds.get('internal-variant-789')).toBe('69');
+        expect(variantIds.get('internal-variant-789')).toBe('62');
+        expect(specificPriceFor('69')?.id_product_attribute).toBe(62);
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalledTimes(1);
+      });
+
+      it('creates the order for a variant published as a product of its own', async () => {
+        arrangeMappings({
+          Customer: { 'internal-customer-123': '42' },
+          ShopProduct: { 'internal-variant-789': '71' },
+        });
+
+        await adapter.createOrder(singleLineOrder());
+
+        const [, , productIds, variantIds] = (mockOrderMapper.mapCartCreate as jest.Mock).mock
+          .calls[0] as [unknown, unknown, Map<string, string>, Map<string, string>];
+        expect(productIds.get('internal-variant-789')).toBe('71');
+        expect(variantIds.has('internal-variant-789')).toBe(false);
+        expect(specificPriceFor('71')?.id_product_attribute).toBe(0);
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps two variants of one product apart when each is a shop product of its own', async () => {
+        arrangeMappings({
+          Customer: { 'internal-customer-123': '42' },
+          ShopProduct: { 'internal-variant-789': '71', 'internal-variant-790': '72' },
+        });
+        const twoSizes = singleLineOrder();
+        twoSizes.items = [
+          ...twoSizes.items,
+          { ...twoSizes.items[0], id: 'item-2', variantId: 'internal-variant-790' },
+        ];
+        twoSizes.totals = { ...twoSizes.totals, subtotal: 59.98, total: 64.98 };
+
+        await adapter.createOrder(twoSizes);
+
+        expect(specificPriceFor('71')?.id_product_attribute).toBe(0);
+        expect(specificPriceFor('72')?.id_product_attribute).toBe(0);
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps using the shop catalogue mapping when the product has one', async () => {
+        arrangeMappings({
+          Customer: { 'internal-customer-123': '42' },
+          Product: { 'internal-product-456': '100' },
+          ProductVariant: { 'internal-variant-789': '300' },
+          ShopProduct: { 'internal-variant-789': '69:62' },
+        });
+
+        await adapter.createOrder(singleLineOrder());
+
+        expect(specificPriceFor('100')?.id_product_attribute).toBe(300);
+        expect(specificPriceFor('69')).toBeUndefined();
+      });
+
+      it('refuses a line the shop knows only as a choice of a product, with no variant', async () => {
+        // Only the grouped product is published; without the variant there is
+        // no combination to buy, and the base product is not the item ordered.
+        arrangeMappings({
+          Customer: { 'internal-customer-123': '42' },
+          ShopProduct: { 'internal-product-456': '69' },
+        });
+
+        await expect(adapter.createOrder(singleLineOrder())).rejects.toThrow(
+          'Product not found in PrestaShop'
+        );
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+      });
+
+      it('creates no guest customer when a line cannot be resolved', async () => {
+        // Reaching the provisioner hashes the buyer email, which needs a salt.
+        const originalSalt = process.env.OL_PII_HASH_SALT;
+        process.env.OL_PII_HASH_SALT = 'test-salt-for-hashing';
+        try {
+          arrangeMappings({});
+          mockCustomerProjectionRepository.findById = jest.fn().mockResolvedValue({
+            id: 'internal-customer-123',
+            normalizedEmail: 'buyer@example.com',
+          });
+          mockCustomerProvisioner.resolveOrCreateGuestCustomer.mockResolvedValue('77');
+
+          await expect(adapter.createOrder(singleLineOrder())).rejects.toThrow(
+            'Product not found in PrestaShop'
+          );
+          expect(mockCustomerProvisioner.resolveOrCreateGuestCustomer).not.toHaveBeenCalled();
+        } finally {
+          if (originalSalt === undefined) delete process.env.OL_PII_HASH_SALT;
+          else process.env.OL_PII_HASH_SALT = originalSalt;
+        }
+      });
     });
 
     it('should handle order creation API error', async () => {
