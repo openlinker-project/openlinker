@@ -14,6 +14,8 @@ import type {
   RefundPaymentRetrier,
 } from '@openlinker/core/orders';
 
+import type { PayVonHalskyClaim } from './vonhalsky-claim-decider';
+import { createVonHalskyClaimPayer } from './vonhalsky-claim-payer';
 import { VonHalskyOrderSourceAdapter } from './vonhalsky-order-source.adapter';
 import { VonHalskyRefundExecutor } from './vonhalsky-refund-executor';
 import { retryVonHalskyRefundPayment } from './vonhalsky-refund-payments';
@@ -22,6 +24,13 @@ export class VonHalskyRefundingOrderSourceAdapter
   extends VonHalskyOrderSourceAdapter
   implements RefundExecutor, RefundPaymentRetrier
 {
+  protected override readonly payClaim: PayVonHalskyClaim = createVonHalskyClaimPayer(
+    this.connectionId,
+    this.organizationId,
+    this.client,
+    this.refunds,
+  );
+
   executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
     return new VonHalskyRefundExecutor(
       this.connectionId,

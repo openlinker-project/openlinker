@@ -49,6 +49,7 @@ const V2 = `/inpsa/v2/organizations/${ORGANIZATION_ID}`;
 const ORDER_ID = 'VH-1001';
 const RETURN_ID = '6f1c1f0a-2f0b-4b5d-8d0a-0e6a4b2c0001';
 const REFUND_ID = '423e4567-e89b-42d3-a456-426614174003';
+const CLAIM_ID = '9b1c1f0a-2f0b-4b5d-8d0a-0e6a4b2c0009';
 const OFFER_ID = '7d0f3f52-6c0e-4a0b-9f0b-0d2f8f1f0001';
 const BUYER_PHONE = '+48500100200';
 const REFUND_CURSOR = 'inpost.refunds.updatedAtCursor';
@@ -133,6 +134,9 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
   /** What InPost holds. The stub answers from it. */
   let refund: HeldRefund | null;
   let returnStatus: string;
+  let claimState: string;
+  /** What the buyer asks for in the claim. */
+  let claimWish: string;
   /** The payment status that a new refund gets. */
   let paysAs: string;
   /** Every write that reached InPost. */
@@ -147,6 +151,8 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
   beforeEach(async () => {
     refund = null;
     returnStatus = 'NEW';
+    claimState = 'NEW';
+    claimWish = 'REFUND';
     paysAs = 'REFUNDED';
     writes = [];
     loseNextWrite = false;
@@ -190,6 +196,12 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
       if (pathname === `${V2}/refunds/${REFUND_ID}/payments/retry`) {
         return json(202);
       }
+      if (pathname.startsWith(`${V2}/claims/`)) {
+        claimState = pathname.endsWith('/reject') ? 'REJECTED' : 'APPROVED';
+        if (!pathname.endsWith('/accept')) {
+          return json(200);
+        }
+      }
       refund = {
         id: REFUND_ID,
         amount: refundAmount ?? amount,
@@ -227,6 +239,26 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
           refundPaymentStatus: held?.paymentStatus ?? null,
           refundAmount: held?.amount ?? null,
         });
+      case `${V2}/orders/${ORDER_ID}/claims/${CLAIM_ID}`:
+        return json(200, {
+          claimId: CLAIM_ID,
+          displayId: 'RE-1',
+          relatedOrder: { orderId: ORDER_ID },
+          state: claimState,
+          createdAt: '2026-12-10T10:00:00.000Z',
+          claimant: { firstName: 'Anna', lastName: 'Testowa', phoneNumber: BUYER_PHONE },
+          specification: {
+            requestedResolution: claimWish,
+            issueDescription: 'Podeszwa się odkleja',
+            claimType: { id: 'type-1', description: 'Wada produktu' },
+          },
+          claimValue: pln(49.99),
+          financialClaim: held === null ? null : { refundId: held.id },
+          decisionDueDate: '2027-01-12T12:00:00.000Z',
+          orderLines: [unit],
+        });
+      case '/inpsa/v2/dictionaries/claim-reject-reasons':
+        return json(200, [{ id: 'reason-1', code: 'NO_DEFECT', description: 'Brak wady' }]);
       case `${V2}/refunds`:
         return held === null
           ? list()
@@ -306,14 +338,14 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
     ).observeSourceRefunds(connectionId, ORDER_ID);
   }
 
-  async function syncReturn(): Promise<string> {
+  async function syncReturn(externalReturnId = RETURN_ID): Promise<string> {
     await get<IReturnIngestionService>(RETURN_INGESTION_SERVICE_TOKEN).syncReturnFromSource(
       connectionId,
-      RETURN_ID
+      externalReturnId
     );
     const [row] = await dataSource.query<Array<{ id: string }>>(
       `SELECT id FROM returns WHERE "externalReturnId" = $1`,
-      [RETURN_ID]
+      [externalReturnId]
     );
     return row.id;
   }
@@ -443,5 +475,75 @@ describe('InPost Von Halsky returns and refunds (#4695)', () => {
     expect(await recordedRefunds()).toEqual([
       { amount: '99.98', executedBy: 'operator_out_of_band' },
     ]);
+  });
+
+  describe('claims', () => {
+    const syncClaim = (): Promise<string> => syncReturn(`claim:${ORDER_ID}:${CLAIM_ID}`);
+
+    const decide = (id: string, body: Json): ReturnType<typeof post> =>
+      post(`/returns/${id}/complaint/decision`, { message: 'Odpowiedź sprzedawcy', ...body });
+
+    it('should pay a money claim once for two decisions at the same time', async () => {
+      await connect({ refundsThroughInpost: true });
+      const id = await syncClaim();
+      expect((await read(`/returns/${id}`).expect(200)).body).toMatchObject({
+        kind: 'complaint',
+        complaint: { customerWants: 'refund', asksItemReturn: false },
+      });
+      const answers = await Promise.all([
+        decide(id, { decision: 'refund' }),
+        decide(id, { decision: 'refund' }),
+      ]);
+      expect(answers.filter(({ status }) => status < 300)).toHaveLength(1);
+      expect(writes).toEqual([`/claims/${CLAIM_ID}/accept`]);
+
+      await syncOrder();
+      await syncOrder();
+      expect(await recordedRefunds()).toEqual([
+        { amount: '49.99', executedBy: 'operator_out_of_band' },
+      ]);
+    });
+
+    it('should send no money for a claim while the switch is off', async () => {
+      await connect();
+      const id = await syncClaim();
+      const refused = await decide(id, { decision: 'refund' });
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(refused.body)).toContain('Send refunds to InPost');
+      expect(writes).toEqual([]);
+    });
+
+    it('should accept a repair claim and refuse a second decision', async () => {
+      claimWish = 'REPAIR';
+      await connect();
+      const id = await syncClaim();
+      await decide(id, { decision: 'repair' }).expect((response) =>
+        expect(response.status).toBeLessThan(300)
+      );
+      const second = await decide(id, { decision: 'reject', rejectReason: 'NO_DEFECT' });
+      expect(second.status).toBeGreaterThanOrEqual(400);
+      expect(writes).toEqual([`/claims/${CLAIM_ID}/accept-non-financial`]);
+    });
+
+    it.each(['REFUND', 'REPAIR'])('should reject a %s claim with a reason of InPost', async (wish) => {
+      claimWish = wish;
+      await connect();
+      const id = await syncClaim();
+      const reasons = await read(`/returns/${id}/complaint/reject-reasons`).expect(200);
+      expect(reasons.body).toMatchObject({ choices: [{ code: 'NO_DEFECT', label: 'Brak wady' }] });
+      await decide(id, { decision: 'reject', rejectReason: 'NO_DEFECT' }).expect((response) =>
+        expect(response.status).toBeLessThan(300)
+      );
+      expect(writes).toEqual([`/claims/${CLAIM_ID}/reject`]);
+    });
+
+    it('should name the decision that somebody made in the InPost panel', async () => {
+      await connect({ refundsThroughInpost: true });
+      const id = await syncClaim();
+      claimState = 'REJECTED';
+      const refused = await decide(id, { decision: 'refund' });
+      expect(JSON.stringify(refused.body)).toContain('allows only one');
+      expect(writes).toEqual([]);
+    });
   });
 });

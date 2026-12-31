@@ -101,7 +101,10 @@
     "messagePlaceholder": "Write what the customer gets and when",
     "messageRejectPlaceholder": "Write why you do not accept the complaint",
     "partialAmount": "Refund amount ({currency})",
+    "paysNow": "{channel} pays the buyer as soon as you send this decision. This is real money, and you cannot take it back.",
     "quote": "“{text}”",
+    "rejectReason": "Reason for {channel}",
+    "rejectReasonEmpty": "Choose a reason",
     "sendDecision": "Send decision",
     "sendToBuyer": "Send to the buyer",
     "steps": {

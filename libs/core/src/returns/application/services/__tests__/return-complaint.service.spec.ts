@@ -103,4 +103,28 @@ describe('ReturnComplaintService (#4624 E4)', () => {
       reason: 'not-a-complaint',
     });
   });
+
+  describe('rejectReasonChoices (#4695)', () => {
+    const answers = { answerComplaintItemReturn: jest.fn(), decideComplaint: jest.fn() };
+
+    it("should give the channel's reasons with their labels", async () => {
+      const choices = [{ code: 'NO_DEFECT', label: 'Brak wady' }];
+      const { service } = setup(complaint(), {
+        ...answers,
+        listComplaintRejectReasons: jest.fn().mockResolvedValue(choices),
+      });
+      await expect(service.rejectReasonChoices('ol_return_1')).resolves.toEqual(choices);
+    });
+
+    it('should offer no choice when the channel has none, or cannot be read', async () => {
+      await expect(
+        setup(complaint(), answers).service.rejectReasonChoices('ol_return_1'),
+      ).resolves.toEqual([]);
+      const { service } = setup(complaint(), {
+        ...answers,
+        listComplaintRejectReasons: jest.fn().mockRejectedValue(new Error('timeout')),
+      });
+      await expect(service.rejectReasonChoices('ol_return_1')).resolves.toEqual([]);
+    });
+  });
 });

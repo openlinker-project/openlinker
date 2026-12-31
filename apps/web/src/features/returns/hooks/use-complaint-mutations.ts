@@ -7,9 +7,19 @@
  *
  * @module apps/web/src/features/returns/hooks
  */
-import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { returnsQueryKeys } from '../api/returns.query-keys';
-import type { ComplaintItemReturn, DecideComplaintInput } from '../api/returns.types';
+import type {
+  ComplaintItemReturn,
+  ComplaintRejectChoice,
+  DecideComplaintInput,
+} from '../api/returns.types';
 import { useApiClient } from '../../../app/api/api-client-provider';
 
 function useRefresh(returnId: string): () => Promise<void> {
@@ -18,6 +28,19 @@ function useRefresh(returnId: string): () => Promise<void> {
     await queryClient.invalidateQueries({ queryKey: returnsQueryKeys.detail(returnId) });
     await queryClient.invalidateQueries({ queryKey: returnsQueryKeys.all });
   };
+}
+
+/** The channel's reject reasons, read only when the operator is about to reject. */
+export function useComplaintRejectChoicesQuery(
+  returnId: string,
+  enabled: boolean
+): UseQueryResult<ComplaintRejectChoice[], Error> {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: returnsQueryKeys.complaintRejectChoices(returnId),
+    queryFn: () => apiClient.returns.complaintRejectChoices(returnId),
+    enabled,
+  });
 }
 
 export function useAnswerComplaintItemReturnMutation(

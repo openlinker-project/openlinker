@@ -25,7 +25,8 @@ const OPEN: ReturnComplaint = {
 function render(
   complaint: ReturnComplaint,
   origin: 'source_ingested' | 'operator_authored',
-  returns = {}
+  returns = {},
+  props: { channel?: string; decisionPaysBuyer?: boolean } = {}
 ): void {
   const apiClient = createMockApiClient({ returns });
   renderWithProviders(
@@ -36,6 +37,7 @@ function render(
       currency="PLN"
       canWrite
       now={new Date('2026-12-26T10:00:00.000Z')}
+      {...props}
     />,
     { apiClient }
   );
@@ -130,5 +132,57 @@ describe('ReturnComplaintCard (#4624 E4)', () => {
       })
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: copy.sendDecision })).not.toBeInTheDocument();
+  });
+
+  describe('a claim from InPost (#4695)', () => {
+    const CLAIM = { ...OPEN, customerWants: 'refund', asksItemReturn: false };
+    const INPOST = { channel: 'InPost', decisionPaysBuyer: true };
+
+    it('should go to the decision and say that a refund pays the buyer', async () => {
+      render(CLAIM, 'source_ingested', {}, INPOST);
+      expect(screen.queryByRole('heading', { name: copy.itemReturnTitle })).not.toBeInTheDocument();
+      const warning = interpolate(copy.paysNow, { channel: 'InPost' });
+      expect(screen.queryByText(warning)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: copy.decisions.refund.label }));
+      expect(screen.getByText(warning)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: copy.decisions.repair.label }));
+      expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    });
+
+    it('should ask for a reason of InPost before it rejects', async () => {
+      const decideComplaint = vi.fn().mockResolvedValue(undefined);
+      const complaintRejectChoices = vi
+        .fn()
+        .mockResolvedValue([{ code: 'NO_DEFECT', label: 'Brak wady' }]);
+      render(CLAIM, 'source_ingested', { decideComplaint, complaintRejectChoices }, INPOST);
+      expect(complaintRejectChoices).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('radio', { name: copy.decisions.reject.label }));
+      const reason = await screen.findByRole('combobox', {
+        name: interpolate(copy.rejectReason, { channel: 'InPost' }),
+      });
+      await userEvent.type(screen.getByRole('textbox', { name: copy.messageLabel }), 'Brak wady');
+      const send = screen.getByRole('button', { name: copy.sendDecision });
+      expect(send).toBeDisabled();
+      await userEvent.selectOptions(reason, 'NO_DEFECT');
+      await userEvent.click(send);
+      await waitFor(() =>
+        expect(decideComplaint).toHaveBeenCalledWith(expect.any(String), {
+          decision: 'reject',
+          message: 'Brak wady',
+          rejectReason: 'NO_DEFECT',
+        })
+      );
+    });
+  });
+
+  it('should ask for no reason when the channel offers none', async () => {
+    const complaintRejectChoices = vi.fn().mockResolvedValue([]);
+    render({ ...OPEN, itemReturn: 'not_required' }, 'source_ingested', { complaintRejectChoices });
+    await userEvent.click(screen.getByRole('radio', { name: copy.decisions.reject.label }));
+    await userEvent.type(screen.getByRole('textbox', { name: copy.messageLabel }), 'Nie');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: copy.sendDecision })).toBeEnabled()
+    );
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 });

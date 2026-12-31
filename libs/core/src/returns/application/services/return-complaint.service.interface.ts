@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/returns/application/services
  */
+import type { ComplaintRejectReason } from '@openlinker/core/orders';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import type {
   ComplaintDecision,
@@ -33,4 +34,10 @@ export interface IReturnComplaintService {
   decide(input: DecideComplaintInput): Promise<ReturnRecord>;
   /** The channel's reject reasons for this complaint; empty when it takes none. */
   rejectReasons(returnId: string): Promise<readonly string[]>;
+  /**
+   * The reasons that the operator must pick from, with the channel's labels
+   * (#4695). Empty when the channel needs no choice, and when it cannot be read:
+   * the decision then says what is wrong.
+   */
+  rejectReasonChoices(returnId: string): Promise<readonly ComplaintRejectReason[]>;
 }

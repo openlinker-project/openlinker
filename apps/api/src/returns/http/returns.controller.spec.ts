@@ -93,6 +93,7 @@ describe('ReturnsController', () => {
     getAuthorizeAvailability: jest.Mock;
     isCommissionClaimSupported: jest.Mock;
     isRefundPaymentReadable: jest.Mock;
+    findConnectionsWithoutItemReturn: jest.Mock;
   };
 
   beforeEach(() => {
@@ -136,6 +137,7 @@ describe('ReturnsController', () => {
       getAuthorizeAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
       isCommissionClaimSupported: jest.fn().mockResolvedValue(false),
       isRefundPaymentReadable: jest.fn().mockResolvedValue(false),
+      findConnectionsWithoutItemReturn: jest.fn().mockResolvedValue(new Set()),
     };
 
     custody = {

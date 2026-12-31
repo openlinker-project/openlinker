@@ -238,6 +238,14 @@ export interface AdapterMetadata {
   restocksOnSourceReturn?: boolean;
 
   /**
+   * #4695: whether the channel asks the seller, before the decision about a
+   * complaint, if the item must come back. `false` hides that question, because
+   * the channel has no call that takes the answer. Declared statically so that a
+   * page read constructs no adapter. Absent means `true`.
+   */
+  asksComplaintItemReturn?: boolean;
+
+  /**
    * Where an operator may start this adapter's ORDER feed when creating a
    * connection (#4228): `now` (only orders from here on), `from` (from a date,
    * needs the adapter's `OrderFeedDateBootstrap`) or `all` (the whole history).

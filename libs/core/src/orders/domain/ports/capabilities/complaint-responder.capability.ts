@@ -29,9 +29,20 @@ export interface ComplaintDecisionCommand {
   rejectReason?: string;
 }
 
+/** One reject reason with the channel's own label. */
+export interface ComplaintRejectReason {
+  code: string;
+  label: string;
+}
+
 export interface ComplaintResponder {
   /** The channel's own reject reasons, opaque to core; an operator picks one. */
   readonly complaintRejectReasons: readonly string[];
+  /**
+   * For a channel whose reasons can change: its reasons now, for the operator to
+   * pick one. Optional and probed. Without it nobody is asked for a reason.
+   */
+  listComplaintRejectReasons?(): Promise<ComplaintRejectReason[]>;
   answerComplaintItemReturn(command: ComplaintItemReturnCommand): Promise<void>;
   decideComplaint(command: ComplaintDecisionCommand): Promise<void>;
 }

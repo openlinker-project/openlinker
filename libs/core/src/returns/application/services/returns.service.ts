@@ -620,6 +620,25 @@ export class ReturnsService implements IReturnsService {
     }
   }
 
+  async findConnectionsWithoutItemReturn(
+    connectionIds: readonly string[]
+  ): Promise<ReadonlySet<string>> {
+    const silent = new Set<string>();
+    for (const connectionId of new Set(connectionIds)) {
+      try {
+        const adapter = await this.integrationsService.getAdapter(connectionId);
+        if (adapter.metadata.asksComplaintItemReturn === false) {
+          silent.add(connectionId);
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Cannot read the manifest of connection ${connectionId}: ${(error as Error).message}`
+        );
+      }
+    }
+    return silent;
+  }
+
   /**
    * The downstream-trigger block. See the interface docblock for the three properties
    * that make this a re-read, a return-the-record, and a throw.

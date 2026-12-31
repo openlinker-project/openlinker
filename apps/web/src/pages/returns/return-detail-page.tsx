@@ -395,6 +395,7 @@ export function ReturnDetailPage(): ReactElement {
         order={orderFacts}
         correction={correctionFacts}
         refundsThroughChannel={refundTarget !== null}
+        decisionPaysBuyer={refundTarget === 'inpost-vonhalsky'}
         shipTo={shipTo}
         canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
         onOpenDetails={() => setDetailsOpen(true)}

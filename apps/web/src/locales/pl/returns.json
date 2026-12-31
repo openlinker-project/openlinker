@@ -103,7 +103,10 @@
     "messagePlaceholder": "Napisz, co klient dostanie i kiedy",
     "messageRejectPlaceholder": "Napisz, dlaczego nie uznajesz reklamacji",
     "partialAmount": "Kwota zwrotu ({currency})",
+    "paysNow": "{channel} zapłaci kupującemu od razu po wysłaniu tej decyzji. To prawdziwe pieniądze i nie da się ich cofnąć.",
     "quote": "„{text}”",
+    "rejectReason": "Powód dla {channel}",
+    "rejectReasonEmpty": "Wybierz powód",
     "sendDecision": "Wyślij decyzję",
     "sendToBuyer": "Wyślij do kupującego",
     "steps": {

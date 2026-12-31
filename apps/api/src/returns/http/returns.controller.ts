@@ -192,9 +192,15 @@ export class ReturnsController {
       }),
     ]);
     const summaries = await this.summarise(records);
+    const withoutItemReturn = await this.returnsService.findConnectionsWithoutItemReturn(
+      complaintConnections(records)
+    );
 
     return {
-      items: records.map((record) => ({ ...this.toListItemDto(record), summary: summaries.get(record.id) })),
+      items: records.map((record) => ({
+        ...this.toListItemDto(record, withoutItemReturn),
+        summary: summaries.get(record.id),
+      })),
       // DERIVED, never a third query. The partition is exhaustive, so the
       // bucket-applied total is already one of the counts — and deriving it is
       // what stops the pagination total and the chips drifting apart, which is
@@ -523,7 +529,10 @@ export class ReturnsController {
         : await this.orderRecords.getOrderRecord(record.internalOrderId);
 
     return {
-      ...this.toListItemDto(record),
+      ...this.toListItemDto(
+        record,
+        await this.returnsService.findConnectionsWithoutItemReturn(complaintConnections([record]))
+      ),
       decline: await this.declineNote(record),
       lines: record.lines.map((line) => this.toLineDto(line)),
       declineAvailability,
@@ -642,7 +651,10 @@ export class ReturnsController {
     };
   }
 
-  private toListItemDto(record: ReturnRecord): ReturnListItemResponseDto {
+  private toListItemDto(
+    record: ReturnRecord,
+    withoutItemReturn: ReadonlySet<string>
+  ): ReturnListItemResponseDto {
     return {
       id: record.id,
       sourceConnectionId: record.sourceConnectionId,
@@ -658,7 +670,7 @@ export class ReturnsController {
       closedAt: this.toIso(record.closedAt),
       sourceCancelledAt: this.toIso(record.sourceCancelledSeenAt ?? null),
       kind: record.kind ?? 'return',
-      complaint: toComplaintDto(record),
+      complaint: toComplaintDto(record, withoutItemReturn),
       exchange: record.exchange
         ? {
             connectionId: record.exchange.connectionId,
@@ -757,8 +769,16 @@ export class ReturnsController {
   }
 }
 
+/** The connections whose manifest matters: only a complaint can carry the question. */
+export function complaintConnections(records: readonly ReturnRecord[]): string[] {
+  return records.filter((record) => record.complaint).map((record) => record.sourceConnectionId);
+}
+
 /** A complaint's state for the API (#4624 E4); null on a plain return. */
-export function toComplaintDto(record: ReturnRecord): ReturnComplaintDto | null {
+export function toComplaintDto(
+  record: ReturnRecord,
+  withoutItemReturn: ReadonlySet<string>
+): ReturnComplaintDto | null {
   const c = record.complaint;
   if (!c) return null;
   const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
@@ -766,6 +786,8 @@ export function toComplaintDto(record: ReturnRecord): ReturnComplaintDto | null 
     deadlineAt: iso(c.deadlineAt),
     deadlineEffect: c.deadlineEffect,
     customerWants: c.customerWants,
+    asksItemReturn:
+      record.origin === 'source_ingested' && !withoutItemReturn.has(record.sourceConnectionId),
     itemReturn: c.itemReturn,
     itemReturnAt: iso(c.itemReturnAt),
     decision: c.decision,

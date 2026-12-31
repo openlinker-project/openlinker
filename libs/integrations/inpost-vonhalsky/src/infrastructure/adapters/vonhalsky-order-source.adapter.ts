@@ -27,6 +27,9 @@ import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import {
   OrderSyncStartUnavailableError,
   type BuyerReturnCommentReader,
+  type ComplaintDecisionCommand,
+  type ComplaintRejectReason,
+  type ComplaintResponder,
   type IncomingOrder,
   type MappingOption,
   type OrderCancelPreflight,
@@ -52,15 +55,19 @@ import {
   type SourceRefundPayment,
   type SourceRefundPaymentQuery,
 } from '@openlinker/core/orders';
-import type {
-  IncomingReturn,
-  ReturnDeclineCommand,
-  ReturnDeclineResult,
-  ReturnFeedOutput,
+import {
+  ComplaintRefusedByChannelError,
+  ReturnDeclineRejectedBySourceError,
+  type IncomingReturn,
+  type ReturnDeclineCommand,
+  type ReturnDeclineResult,
+  type ReturnFeedItem,
+  type ReturnFeedOutput,
 } from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
+import { parseVonHalskyClaimId } from '../../domain/policies/vonhalsky-claim-id.policy';
 import { readJsonObject, readJsonText } from '../../domain/policies/vonhalsky-json.policy';
 import {
   decideVonHalskyOrderCancel,
@@ -102,7 +109,10 @@ import {
   type VonHalskyOrderHead,
 } from '../mappers/vonhalsky-order.mapper';
 import { toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
+import { VONHALSKY_FINISHED_CLAIM_STATUSES } from '../mappers/vonhalsky-claim.mapper';
 import { VONHALSKY_FINISHED_RETURN_STATUSES } from '../mappers/vonhalsky-return.mapper';
+import { VonHalskyClaimDecider, type PayVonHalskyClaim } from './vonhalsky-claim-decider';
+import { VonHalskyClaimReader } from './vonhalsky-claim-reader';
 import { readVonHalskyRefundPayment } from './vonhalsky-refund-payments';
 import { VonHalskyRefundReader } from './vonhalsky-refund-reader';
 import { VonHalskyReturnDecliner } from './vonhalsky-return-decliner';
@@ -149,13 +159,21 @@ export class VonHalskyOrderSourceAdapter
     ReturnSourceReader,
     ReturnDecliner,
     BuyerReturnCommentReader,
+    ComplaintResponder,
     OrderCancelPreflight
 {
-  readonly terminalRawStatuses = VONHALSKY_FINISHED_RETURN_STATUSES;
+  readonly terminalRawStatuses = [
+    ...new Set([...VONHALSKY_FINISHED_RETURN_STATUSES, ...VONHALSKY_FINISHED_CLAIM_STATUSES]),
+  ];
   readonly declineReasonCodes = VONHALSKY_RETURN_REJECT_CODES;
+  /** InPost's list can change, so it is read when an operator needs it. */
+  readonly complaintRejectReasons: readonly string[] = [];
 
   protected readonly refunds: VonHalskyRefundReader;
   protected readonly returns: VonHalskyReturnReader;
+  protected readonly claims: VonHalskyClaimReader;
+  /** Set only by the class that may send refunds. */
+  protected readonly payClaim: PayVonHalskyClaim | null = null;
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 
   constructor(
@@ -166,6 +184,7 @@ export class VonHalskyOrderSourceAdapter
   ) {
     this.refunds = new VonHalskyRefundReader(connectionId, organizationId, client);
     this.returns = new VonHalskyReturnReader(connectionId, organizationId, client, this.refunds);
+    this.claims = new VonHalskyClaimReader(connectionId, organizationId, client, this.refunds);
   }
 
   async listOrderFeed(input: OrderFeedInput): Promise<OrderFeedOutput> {
@@ -349,25 +368,74 @@ export class VonHalskyOrderSourceAdapter
   }
 
   readRefundPayment(query: SourceRefundPaymentQuery): Promise<SourceRefundPayment | null> {
-    return readVonHalskyRefundPayment(query, this.returns, this.refunds);
+    return readVonHalskyRefundPayment(query, this.returns, this.claims, this.refunds);
   }
 
   async listReturnFeed(): Promise<ReturnFeedOutput> {
-    return { items: await this.returns.listWaiting(), nextCursor: null };
+    const items = await this.returns.listWaiting();
+    return { items: [...items, ...(await this.listWaitingClaims())], nextCursor: null };
   }
 
   getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
-    return this.returns.readIncomingReturn(input.externalReturnId);
+    const claim = parseVonHalskyClaimId(input.externalReturnId);
+    return claim === null
+      ? this.returns.readIncomingReturn(input.externalReturnId)
+      : this.claims.readIncomingReturn(claim);
   }
 
   declineReturn(command: ReturnDeclineCommand): Promise<ReturnDeclineResult> {
+    if (parseVonHalskyClaimId(command.externalReturnId) !== null) {
+      return Promise.reject(
+        new ReturnDeclineRejectedBySourceError(
+          command.externalReturnId,
+          'This is a claim. Reject it with a decision about the claim',
+        ),
+      );
+    }
     return new VonHalskyReturnDecliner(this.organizationId, this.client, this.returns).declineReturn(
       command,
     );
   }
 
+  async listComplaintRejectReasons(): Promise<ComplaintRejectReason[]> {
+    return (await this.claimDecider().listRejectReasons()).map(({ code, description }) => ({
+      code,
+      label: description ?? code,
+    }));
+  }
+
+  /** The manifest says that InPost has no such question, so the UI does not ask it. */
+  answerComplaintItemReturn(): Promise<void> {
+    return Promise.reject(
+      new ComplaintRefusedByChannelError(
+        'InPost cannot ask the buyer to send the item back. Write to the buyer, and then decide the claim',
+      ),
+    );
+  }
+
+  decideComplaint(command: ComplaintDecisionCommand): Promise<void> {
+    return this.claimDecider().decide(command);
+  }
+
   getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
     return this.returns.readComments(input.externalOrderId);
+  }
+
+  private claimDecider(): VonHalskyClaimDecider {
+    return new VonHalskyClaimDecider(this.organizationId, this.client, this.claims, this.payClaim);
+  }
+
+  /** The claims are a second list. When only that one fails, the returns still come in. */
+  private async listWaitingClaims(): Promise<ReturnFeedItem[]> {
+    try {
+      return await this.claims.listWaiting();
+    } catch (error) {
+      this.logger.error(
+        `The InPost Von Halsky claims cannot be read, and the next poll tries again ` +
+          `[connectionId=${this.connectionId}]: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return [];
+    }
   }
 
   private async readOrder(externalOrderId: string): Promise<VonHalskyOrder> {

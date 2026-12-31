@@ -55,7 +55,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
-| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status, orders and returns)* | 🚧 In progress |
+| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status, orders, returns and claims)* | 🚧 In progress |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |

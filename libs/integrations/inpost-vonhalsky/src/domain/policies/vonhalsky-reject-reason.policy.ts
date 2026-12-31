@@ -67,6 +67,18 @@ export function findVonHalskyRejectReason(
   );
 }
 
+/** Without a code, the only reason that InPost has, or its `OTHER`. */
+export function findVonHalskyClaimRejectReason(
+  entries: readonly VonHalskyDictionaryEntry[],
+  code: string | undefined,
+): VonHalskyDictionaryEntry | null {
+  const wanted = code?.trim().toUpperCase() ?? '';
+  if (wanted !== '') {
+    return entries.find((entry) => entry.code.toUpperCase() === wanted) ?? null;
+  }
+  return entries.length === 1 ? entries[0] : findOnly(entries, FALLBACK_CODE);
+}
+
 export function describeVonHalskyReasons(entries: readonly VonHalskyDictionaryEntry[]): string {
   return entries
     .map(({ code, description }) => (description === null ? code : `${code} (${description})`))

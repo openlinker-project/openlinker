@@ -52,7 +52,9 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
     'ReturnSourceReader',
     'ReturnDecliner',
     'RefundPaymentReader',
+    'ComplaintResponder',
   ],
+  asksComplaintItemReturn: false,
   // The web app words its refund confirmation by it. It is not a secret.
   publicConfigKeys: ['refundsThroughInpost'],
   orderSyncStartModes: ['now', 'from', 'all'],
