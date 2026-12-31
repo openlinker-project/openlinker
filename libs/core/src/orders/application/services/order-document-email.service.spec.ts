@@ -140,6 +140,19 @@ describe('OrderDocumentEmailService', () => {
       );
     });
 
+    it('should send the document the caller already resolved, without reading it again (#4768)', async () => {
+      const content = new Uint8Array([9, 9]);
+
+      await service.sendInvoiceEmail({
+        invoiceId: 'inv-1',
+        actorUserId: null,
+        attachment: { state: 'pdf', content, contentType: 'application/pdf' },
+      });
+
+      expect(attachments.resolveAttachment).not.toHaveBeenCalled();
+      expect(sentMessage().attachments).toEqual([expect.objectContaining({ content })]);
+    });
+
     it('should put a link in the body, and no attachment, when only a link exists', async () => {
       attachments.resolveAttachment.mockResolvedValue({ state: 'link', url: 'https://ksef.test/v/1' });
 

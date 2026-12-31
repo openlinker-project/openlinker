@@ -1,12 +1,13 @@
 /**
  * Buyer Messaging Capabilities (#3608)
  *
- * Six declarations on `OrderSourcePort`, matching ADR-090 and
+ * Seven declarations on `OrderSourcePort`, matching ADR-090 and
  * docs/capabilities.md: five sub-capabilities, one per thing a channel can let
  * OpenLinker do with what a buyer writes (read threads, reply, send a message
- * type, write a customer note, read return comments), plus the panel-name
+ * type, write a customer note, read return comments), the panel-name
  * declaration (`BuyerMessagesElsewhere`) for a channel whose messages
- * OpenLinker cannot read. A channel implements only those its API allows (D25
+ * OpenLinker cannot read, and `OrderEmailReachesBuyer` for a channel without
+ * messages whose order email address forwards to the buyer. A channel implements only those its API allows (D25
  * in #3521): Allegro and PrestaShop read and reply, Amazon only sends the
  * message types it offers for an order, WooCommerce and Shoper only take a
  * note the buyer can see on the order, Erli reports return comments. The frontend renders from which
@@ -71,6 +72,22 @@ export interface OrderCustomerNoteWriter {
  */
 export interface BuyerMessagesElsewhere {
   readonly buyerMessagesPanelName: string;
+}
+
+/**
+ * The email address on this channel's orders reaches the buyer, so the seller
+ * may write there. Declared by a channel that has no messages in its API but
+ * forwards mail sent to the order's address (InPost Von Halsky). A channel that
+ * masks the address without forwarding it must not declare this.
+ */
+export interface OrderEmailReachesBuyer {
+  readonly orderEmailReachesBuyer: true;
+}
+
+export function isOrderEmailReachesBuyer<T extends object>(
+  adapter: T
+): adapter is T & OrderEmailReachesBuyer {
+  return (adapter as Partial<OrderEmailReachesBuyer>).orderEmailReachesBuyer === true;
 }
 
 export function isBuyerThreadReader<T extends object>(

@@ -29,7 +29,12 @@ export class InvoiceMarketplaceUploadEntryDto {
   @ApiProperty({ type: Number })
   attempts!: number;
 
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the document reached the buyer: on the marketplace order, or by email (#4768).',
+  })
   uploadedAt!: string | null;
 }
 

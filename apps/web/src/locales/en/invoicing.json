@@ -208,6 +208,10 @@
     },
     "marketplaceUpload": {
       "explanation": {
+        "email-failed": "OpenLinker tried to email this document to the buyer and the email failed. It may still have arrived, so OpenLinker does not send it again. Check the order's Activity, then send it by email from this card if needed.",
+        "email-not-sent": "OpenLinker did not email this document to the buyer. The order's Activity says why. Fix that, then try again.",
+        "emailed": "This channel cannot hold the document, so OpenLinker emailed it to the buyer.",
+        "emailing": "OpenLinker is emailing this document to the buyer. If this does not change, the order's Activity shows whether the email left.",
         "failed": "The document could not be attached to the marketplace order.",
         "no-file": "This document has no PDF OpenLinker can send - only a link, or nothing yet. Trying again checks whether a file has appeared since.",
         "pending": "The document is being attached to the marketplace order.",
@@ -224,6 +228,10 @@
       "retryFailed": "Could not queue another attempt.",
       "retrying": "Queuing…",
       "status": {
+        "email-failed": "Email to the buyer failed",
+        "email-not-sent": "Not emailed to the buyer",
+        "emailed": "Sent to the buyer by email",
+        "emailing": "Emailing the buyer",
         "failed": "Not delivered to marketplace",
         "no-file": "No file to send",
         "pending": "Sending to marketplace",

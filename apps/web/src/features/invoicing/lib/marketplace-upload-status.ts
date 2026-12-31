@@ -34,6 +34,11 @@ const STATUS_SHAPE: Record<
   failed: { tone: 'error', retryable: true },
   unsupported: { tone: 'neutral', retryable: false },
   'no-file': { tone: 'neutral', retryable: true },
+  // #4768 - a channel that cannot hold the document gets it by email instead.
+  emailing: { tone: 'info', retryable: false },
+  emailed: { tone: 'success', retryable: false },
+  'email-failed': { tone: 'error', retryable: false },
+  'email-not-sent': { tone: 'warning', retryable: true },
 };
 
 export function resolveMarketplaceUploadCopy(

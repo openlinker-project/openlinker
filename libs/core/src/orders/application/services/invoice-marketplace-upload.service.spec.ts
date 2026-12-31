@@ -10,6 +10,7 @@ import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapp
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IInvoiceAttachmentService, IInvoiceService } from '@openlinker/core/invoicing';
 import type { IOrderRecordService } from '../interfaces/order-record.service.interface';
+import type { IOrderDocumentEmailService } from '../interfaces/order-document-email.service.interface';
 import type { InvoiceMarketplaceUploadRepositoryPort } from '../../domain/ports/invoice-marketplace-upload-repository.port';
 import type { InvoiceMarketplaceUpload } from '../../domain/types/invoice-marketplace-upload.types';
 import type { JobEnqueuePort } from '@openlinker/core/sync';
@@ -37,7 +38,8 @@ describe('InvoiceMarketplaceUploadService', () => {
   let attachments: jest.Mocked<IInvoiceAttachmentService>;
   let orders: { getOrderRecord: jest.Mock };
   let mapping: { getExternalIds: jest.Mock };
-  let integrations: { getCapabilityAdapter: jest.Mock };
+  let integrations: { getCapabilityAdapter: jest.Mock; getAdapter: jest.Mock };
+  let documentEmails: { sendInvoiceEmail: jest.Mock };
   let enqueue: { enqueueJob: jest.Mock<Promise<{ jobId: string }>, [{ idempotencyKey: string }]> };
   let service: InvoiceMarketplaceUploadService;
 
@@ -52,6 +54,7 @@ describe('InvoiceMarketplaceUploadService', () => {
       findByInvoiceId: jest.fn().mockResolvedValue([]),
       claimAttempt: jest.fn().mockResolvedValue(claimedRow()),
       recordOutcome: jest.fn().mockResolvedValue(true),
+      recordEmailOutcome: jest.fn().mockResolvedValue(true),
     };
     invoices = {
       getInvoiceById: jest.fn().mockResolvedValue({
@@ -75,6 +78,12 @@ describe('InvoiceMarketplaceUploadService', () => {
       getCapabilityAdapter: jest.fn().mockResolvedValue({
         uploadBillingDocument: jest.fn().mockResolvedValue({ outcome: 'uploaded' }),
       }),
+      getAdapter: jest.fn().mockResolvedValue({ connection: { config: {} }, metadata: {} }),
+    };
+    documentEmails = {
+      sendInvoiceEmail: jest
+        .fn()
+        .mockResolvedValue({ status: 'sent', sentVia: 'openlinker', recipient: 'b@x.pl' }),
     };
     enqueue = { enqueueJob: jest.fn().mockResolvedValue({ jobId: 'j1' }) };
     service = new InvoiceMarketplaceUploadService(
@@ -84,7 +93,8 @@ describe('InvoiceMarketplaceUploadService', () => {
       orders as unknown as IOrderRecordService,
       mapping as unknown as IIdentifierMappingService,
       integrations as unknown as IIntegrationsService,
-      enqueue as unknown as JobEnqueuePort
+      enqueue as unknown as JobEnqueuePort,
+      documentEmails as unknown as IOrderDocumentEmailService
     );
   });
 
@@ -179,6 +189,165 @@ describe('InvoiceMarketplaceUploadService', () => {
       });
       expect(uploads.recordOutcome).not.toHaveBeenCalled();
     });
+  });
+
+  describe('a source that cannot hold the document but whose order email reaches the buyer (#4768)', () => {
+    beforeEach(() => {
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        getOrder: jest.fn(),
+        orderEmailReachesBuyer: true,
+      });
+    });
+
+    it('should email the PDF to the buyer once and record it as emailed', async () => {
+      const result = await service.upload('inv-1');
+
+      expect(documentEmails.sendInvoiceEmail).toHaveBeenCalledWith({
+        invoiceId: 'inv-1',
+        actorUserId: null,
+        attachment: pdf,
+      });
+      // Marked before the send, so the row is never claimed again mid-send.
+      expect(uploads.recordOutcome).toHaveBeenCalledWith('upload-1', 1, { status: 'emailing' });
+      expect(uploads.recordOutcome.mock.invocationCallOrder[0]).toBeLessThan(
+        documentEmails.sendInvoiceEmail.mock.invocationCallOrder[0]
+      );
+      expect(uploads.recordEmailOutcome).toHaveBeenCalledWith('upload-1', 1, 'emailed');
+      expect(result).toEqual({ kind: 'settled', status: 'emailed', failureCode: null });
+    });
+
+    it('should email a link a buyer can open when there is no file', async () => {
+      const link = { state: 'link' as const, url: 'https://ksef.example.pl/verify/abc' };
+      attachments.resolveAttachment.mockResolvedValue(link);
+
+      await service.upload('inv-1');
+
+      expect(documentEmails.sendInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ attachment: link })
+      );
+    });
+
+    it('should answer waiting without claiming while the document is not ready', async () => {
+      attachments.resolveAttachment.mockResolvedValue({ state: 'waiting' });
+
+      expect(await service.upload('inv-1')).toEqual({ kind: 'waiting' });
+      expect(uploads.claimAttempt).not.toHaveBeenCalled();
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a link a buyer cannot open', { state: 'link' as const, url: 'http://192.168.1.10/d.pdf' }],
+      ['nothing attachable', { state: 'none' as const }],
+    ])('should record no-file and send nothing when the document is %s', async (_l, attachment) => {
+      attachments.resolveAttachment.mockResolvedValue(attachment);
+
+      expect(await service.upload('inv-1')).toMatchObject({ status: 'no-file' });
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
+    it('should send nothing when another attempt holds or settled the row', async () => {
+      uploads.claimAttempt.mockResolvedValue(null);
+
+      expect(await service.upload('inv-1')).toEqual({ kind: 'skipped', reason: 'already-settled' });
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
+    it('should not send when the row could not be marked as emailing', async () => {
+      uploads.recordOutcome.mockResolvedValue(false);
+
+      expect(await service.upload('inv-1')).toEqual({ kind: 'skipped', reason: 'already-settled' });
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
+    it.each(['emailing', 'emailed', 'email-failed'] as const)(
+      'should not read or send the document again for a row that is %s',
+      async (status) => {
+        uploads.findByInvoiceId.mockResolvedValue([claimedRow({ status })]);
+
+        expect(await service.upload('inv-1')).toEqual({
+          kind: 'skipped',
+          reason: 'already-settled',
+        });
+        expect(attachments.resolveAttachment).not.toHaveBeenCalled();
+        expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should record email-failed, never to be retried by itself, when the send failed', async () => {
+      documentEmails.sendInvoiceEmail.mockResolvedValue({
+        status: 'refused',
+        reason: 'send-failed',
+        message: 'x',
+      });
+
+      expect(await service.upload('inv-1')).toMatchObject({ status: 'email-failed' });
+      expect(uploads.recordEmailOutcome).toHaveBeenCalledWith('upload-1', 1, 'email-failed');
+    });
+
+    it('should record email-failed when the send throws', async () => {
+      documentEmails.sendInvoiceEmail.mockRejectedValue(new Error('smtp gone'));
+
+      expect(await service.upload('inv-1')).toMatchObject({ status: 'email-failed' });
+    });
+
+    it.each(['no-recipient', 'no-mailbox', 'mailer-unavailable'] as const)(
+      'should record email-not-sent when the email was refused before any send (%s)',
+      async (reason) => {
+        documentEmails.sendInvoiceEmail.mockResolvedValue({
+          status: 'refused',
+          reason,
+          message: 'x',
+        });
+
+        expect(await service.upload('inv-1')).toMatchObject({ status: 'email-not-sent' });
+      }
+    );
+
+    it('should settle unsupported and send nothing when the connection turned it off', async () => {
+      integrations.getAdapter.mockResolvedValue({
+        connection: { config: { documentEmailToBuyer: false } },
+        metadata: {},
+      });
+
+      expect(await service.upload('inv-1')).toMatchObject({ status: 'unsupported' });
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
+    it('should record a retryable failure when the connection cannot be read', async () => {
+      integrations.getAdapter.mockRejectedValue(new Error('connection disabled'));
+
+      expect(await service.upload('inv-1')).toEqual({
+        kind: 'settled',
+        status: 'failed',
+        failureCode: 'adapter-unresolved',
+      });
+      expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should email a source without the order-email marker when the connection turned it on (#4768)', async () => {
+    integrations.getCapabilityAdapter.mockResolvedValue({ getOrder: jest.fn() });
+    integrations.getAdapter.mockResolvedValue({
+      connection: { config: { documentEmailToBuyer: true } },
+      metadata: {},
+    });
+
+    expect(await service.upload('inv-1')).toMatchObject({ status: 'emailed' });
+  });
+
+  it('should keep uploading, and never email, for a source that takes uploads (#4768)', async () => {
+    const uploader = {
+      uploadBillingDocument: jest.fn().mockResolvedValue({ outcome: 'uploaded' }),
+      orderEmailReachesBuyer: true,
+    };
+    integrations.getCapabilityAdapter.mockResolvedValue(uploader);
+    integrations.getAdapter.mockResolvedValue({
+      connection: { config: { documentEmailToBuyer: true } },
+      metadata: {},
+    });
+
+    expect(await service.upload('inv-1')).toMatchObject({ status: 'uploaded' });
+    expect(documentEmails.sendInvoiceEmail).not.toHaveBeenCalled();
   });
 
   it('should still wait for clearance when the source adapter cannot be built right now', async () => {
