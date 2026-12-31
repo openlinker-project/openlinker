@@ -137,6 +137,12 @@ export interface Connection {
    * so read it through `canArchive`.
    */
   archivable?: boolean;
+  /**
+   * Whether OpenLinker reads refunds made in the channel when the connection
+   * makes no choice of its own (#4767). `null` (or absent, from an older API)
+   * means the adapter cannot read refunds, so there is no setting to show.
+   */
+  refundObservationDefault?: boolean | null;
   adapterKey?: string;
   enabledCapabilities: string[];
   supportedCapabilities: string[];

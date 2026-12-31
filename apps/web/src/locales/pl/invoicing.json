@@ -222,6 +222,10 @@
     },
     "marketplaceUpload": {
       "explanation": {
+        "email-failed": "OpenLinker próbował wysłać ten dokument e-mailem do kupującego i wysyłka się nie udała. E-mail mógł jednak dotrzeć, więc OpenLinker nie wyśle go ponownie. Sprawdź Aktywność zamówienia i w razie potrzeby wyślij dokument e-mailem z tej karty.",
+        "email-not-sent": "OpenLinker nie wysłał tego dokumentu e-mailem do kupującego. Powód jest w Aktywności zamówienia. Usuń go i spróbuj ponownie.",
+        "emailed": "Ten kanał nie przyjmuje dokumentów, więc OpenLinker wysłał go kupującemu e-mailem.",
+        "emailing": "OpenLinker wysyła ten dokument e-mailem do kupującego. Jeśli to się nie zmienia, Aktywność zamówienia pokazuje, czy e-mail wyszedł.",
         "failed": "Nie udało się dołączyć dokumentu do zamówienia w marketplace.",
         "no-file": "Ten dokument nie ma pliku PDF, który OpenLinker mógłby wysłać - jest tylko link albo jeszcze nic. Ponowna próba sprawdzi, czy plik się pojawił.",
         "pending": "Dokument jest dołączany do zamówienia w marketplace.",
@@ -238,6 +242,10 @@
       "retryFailed": "Nie udało się zlecić kolejnej próby.",
       "retrying": "Zlecanie…",
       "status": {
+        "email-failed": "E-mail do kupującego nie wyszedł",
+        "email-not-sent": "Nie wysłano e-mailem",
+        "emailed": "Wysłano kupującemu e-mailem",
+        "emailing": "Wysyłanie e-mailem do kupującego",
         "failed": "Nie dostarczono do marketplace",
         "no-file": "Brak pliku do wysłania",
         "pending": "Wysyłanie do marketplace",

@@ -30,6 +30,15 @@
  * url is one a buyer can open ({@link isShareableBillingDocumentUrl}); the url
  * is handed over as it is and never fetched. A file still wins over a link.
  *
+ * A source that can take no billing document may get it by email to the buyer
+ * instead (#4768), when `isDocumentEmailToBuyerOn` says so for the connection:
+ * the PDF attached, or the link. The same row records it, so the order says how
+ * the document reached the buyer, and the same claim keeps it to one email per
+ * document. The row moves to `emailing` BEFORE the send and that state is never
+ * claimed again, so neither a retry nor a crash during the send can email the
+ * buyer twice. The send itself is `IOrderDocumentEmailService`, which records
+ * every attempt in `document_email_deliveries`.
+ *
  * @module libs/core/src/orders/application/services
  * @implements {IInvoiceMarketplaceUploadService}
  */
@@ -53,21 +62,27 @@ import type {
   InvoiceMarketplaceUploadResult,
 } from '../interfaces/invoice-marketplace-upload.service.interface';
 import { IOrderRecordService } from '../interfaces/order-record.service.interface';
+import { IOrderDocumentEmailService } from '../interfaces/order-document-email.service.interface';
 import type { OrderSourcePort } from '../../domain/ports/order-source.port';
 import { isOrderBillingDocumentUploader } from '../../domain/ports/capabilities/order-billing-document-uploader.capability';
 import { isOrderBillingDocumentLinker } from '../../domain/ports/capabilities/order-billing-document-linker.capability';
+import { isOrderEmailReachesBuyer } from '../../domain/ports/capabilities/buyer-messaging.capability';
 import { InvoiceMarketplaceUploadRepositoryPort } from '../../domain/ports/invoice-marketplace-upload-repository.port';
-import type {
-  InvoiceMarketplaceUpload,
-  InvoiceMarketplaceUploadFailureCode,
-  RecordInvoiceMarketplaceUploadOutcome,
+import {
+  SETTLED_UPLOAD_STATUSES,
+  type InvoiceEmailToBuyerOutcome,
+  type InvoiceMarketplaceUpload,
+  type InvoiceMarketplaceUploadFailureCode,
+  type RecordInvoiceMarketplaceUploadOutcome,
 } from '../../domain/types/invoice-marketplace-upload.types';
+import { isDocumentEmailToBuyerOn } from '../../domain/types/document-email-to-buyer.types';
 import {
   isShareableBillingDocumentUrl,
   type UploadBillingDocumentResult,
 } from '../../domain/types/order-billing-document.types';
 import {
   INVOICE_MARKETPLACE_UPLOAD_REPOSITORY_TOKEN,
+  ORDER_DOCUMENT_EMAIL_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
 } from '../../orders.tokens';
 
@@ -92,7 +107,9 @@ export class InvoiceMarketplaceUploadService implements IInvoiceMarketplaceUploa
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
     @Inject(JOB_ENQUEUE_TOKEN)
-    private readonly jobEnqueue: JobEnqueuePort
+    private readonly jobEnqueue: JobEnqueuePort,
+    @Inject(ORDER_DOCUMENT_EMAIL_SERVICE_TOKEN)
+    private readonly documentEmails: IOrderDocumentEmailService
   ) {}
 
   async enqueueUpload(
@@ -141,7 +158,7 @@ export class InvoiceMarketplaceUploadService implements IInvoiceMarketplaceUploa
       existing.some(
         (row) =>
           row.targetConnectionId === order.sourceConnectionId &&
-          (row.status === 'uploaded' || row.status === 'unsupported')
+          SETTLED_UPLOAD_STATUSES.includes(row.status)
       )
     ) {
       return { kind: 'skipped', reason: 'already-settled' };
@@ -156,6 +173,19 @@ export class InvoiceMarketplaceUploadService implements IInvoiceMarketplaceUploa
       !isOrderBillingDocumentUploader(adapter) &&
       !isOrderBillingDocumentLinker(adapter)
     ) {
+      const emailToBuyer = await this.readEmailToBuyer(order.sourceConnectionId, adapter);
+      if (emailToBuyer === 'unreadable') {
+        const claimedUnreadable = await this.uploads.claimAttempt(
+          invoiceId,
+          order.sourceConnectionId
+        );
+        if (claimedUnreadable === null) return { kind: 'skipped', reason: 'already-settled' };
+        return this.settle(claimedUnreadable, {
+          status: 'failed',
+          lastFailureCode: 'adapter-unresolved',
+        });
+      }
+      if (emailToBuyer) return this.emailToBuyer(invoiceId, order.sourceConnectionId);
       const claimedUnsupported = await this.uploads.claimAttempt(
         invoiceId,
         order.sourceConnectionId
@@ -259,6 +289,86 @@ export class InvoiceMarketplaceUploadService implements IInvoiceMarketplaceUploa
       status: outcome.status,
       failureCode: outcome.lastFailureCode ?? null,
     };
+  }
+
+  /**
+   * Email the document to the buyer (#4768). The document is read once, before
+   * the claim, so a document that is not ready yet answers `waiting` without
+   * touching the row, and the same bytes go into the email.
+   */
+  private async emailToBuyer(
+    invoiceId: string,
+    connectionId: string
+  ): Promise<InvoiceMarketplaceUploadResult> {
+    const attachment = await this.attachments.resolveAttachment(invoiceId);
+    if (attachment !== null && attachment.state === 'waiting') return { kind: 'waiting' };
+
+    const claimed = await this.uploads.claimAttempt(invoiceId, connectionId);
+    if (claimed === null) return { kind: 'skipped', reason: 'already-settled' };
+
+    if (
+      attachment === null ||
+      (attachment.state !== 'pdf' &&
+        !(attachment.state === 'link' && isShareableBillingDocumentUrl(attachment.url)))
+    ) {
+      return this.settle(claimed, { status: 'no-file' });
+    }
+
+    // Before the send: an `emailing` row is never claimed again.
+    const marked = await this.uploads.recordOutcome(claimed.id, claimed.attempts, {
+      status: 'emailing',
+    });
+    if (!marked) return { kind: 'skipped', reason: 'already-settled' };
+
+    let outcome: InvoiceEmailToBuyerOutcome;
+    try {
+      const result = await this.documentEmails.sendInvoiceEmail({
+        invoiceId,
+        actorUserId: null,
+        attachment,
+      });
+      // `send-failed` is the only refusal that can follow a send that started;
+      // every other refusal is decided before anything leaves OpenLinker.
+      outcome =
+        result.status === 'sent'
+          ? 'emailed'
+          : result.reason === 'send-failed'
+            ? 'email-failed'
+            : 'email-not-sent';
+    } catch (error) {
+      // An unmodelled throw may come after the send, so it is not retried.
+      this.logger.warn(
+        `Emailing invoice ${invoiceId} to the buyer threw on connection ${connectionId}: ` +
+          `${error instanceof Error ? error.name : 'UnknownError'}`
+      );
+      outcome = 'email-failed';
+    }
+    const applied = await this.uploads.recordEmailOutcome(claimed.id, claimed.attempts, outcome);
+    if (!applied) return { kind: 'skipped', reason: 'already-settled' };
+    return { kind: 'settled', status: outcome, failureCode: null };
+  }
+
+  /**
+   * Whether this connection emails a document it cannot hold; `'unreadable'`
+   * when the connection could not be read, which a retry can change.
+   */
+  private async readEmailToBuyer(
+    connectionId: string,
+    adapter: OrderSourcePort
+  ): Promise<boolean | 'unreadable'> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return isDocumentEmailToBuyerOn({
+        config: connection.config,
+        orderEmailReachesBuyer: isOrderEmailReachesBuyer(adapter),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not read connection ${connectionId} for the document email setting: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      return 'unreadable';
+    }
   }
 
   private async resolveExternalOrderId(

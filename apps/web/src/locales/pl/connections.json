@@ -891,6 +891,18 @@
     "nameRequired": "Nazwa połączenia jest wymagana",
     "platformTypeRequired": "Typ platformy jest wymagany"
   },
+  "documentEmailSection": {
+    "description": "Gdy ten kanał nie przyjmuje faktury w zamówieniu, OpenLinker może wysłać ją kupującemu e-mailem: z PDF-em w załączniku albo z linkiem, gdy pliku nie ma.",
+    "heading": "Dokumenty sprzedaży, których kanał nie przyjmuje",
+    "label": "Wysyłaj dokument kupującemu e-mailem",
+    "once": "Każdy dokument wychodzi e-mailem najwyżej raz, z domyślnej skrzynki tego połączenia. Każdy e-mail widać w Aktywności zamówienia.",
+    "options": {
+      "auto": "Automatycznie: włączone, gdy kanał przekazuje e-mail z zamówienia kupującemu",
+      "off": "Wyłączone",
+      "on": "Włączone"
+    },
+    "uploads": "Kanał, który przyjmuje dokumenty w zamówieniu, nadal dostaje je tam. To ustawienie tego nie zmienia."
+  },
   "dpdSetupForm": {
     "beforeYouStart": {
       "body": "Potrzebujesz <strong>loginu</strong> i <strong>hasła</strong> do DPDServices REST oraz <strong>FID płatnika</strong> (identyfikatora konta). Przed przejściem na produkcję sprawdź wszystko w środowisku sandbox.",
@@ -1072,12 +1084,14 @@
     "sections": {
       "advanced": "Zaawansowane",
       "buyerData": "Dane kupujących",
+      "documentEmail": "Dokumenty e-mailem",
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
       "paymentMethods": "Rodzaje płatności",
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
+      "refunds": "Zwroty pieniędzy",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
       "shippingNotice": "Informacja o wysyłce",
@@ -1925,6 +1939,14 @@
     "unlimited": "Bez limitu",
     "withDefault": "Zostaw limit wyłączony, aby użyć wartości domyślnej adaptera tego połączenia - <strong>{limit}</strong>.",
     "withoutDefault": "Jeśli zostawisz limit wyłączony, ten adapter nie stosuje tu własnego limitu na minutę ani limitu równoczesnych zapytań."
+  },
+  "refundObservationSection": {
+    "cost": "Każda synchronizacja opłaconego zamówienia wysyła wtedy jedno dodatkowe zapytanie do kanału.",
+    "defaultOff": "Jeśli nic nie zmienisz, jest wyłączone.",
+    "defaultOn": "Jeśli nic nie zmienisz, jest włączone.",
+    "description": "OpenLinker może odczytać zwroty pieniędzy zrobione w panelu tego kanału i zapisać je przy zamówieniu.",
+    "heading": "Zwroty pieniędzy zrobione w kanale",
+    "toggle": "Odczytuj zwroty pieniędzy z kanału"
   },
   "restoreConnectionButton": {
     "errorTitle": "Nie udało się przywrócić połączenia",

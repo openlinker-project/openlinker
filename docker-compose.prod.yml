@@ -1,7 +1,7 @@
 # Production install on a single host (#4085). Standalone: do NOT combine it
 # with docker-compose.yml / docker-compose.demo.yml.
 #
-#   cp .env.prod.example .env      # then fill it in
+#   create .env                    # see .env.prod.example
 #   docker compose -f docker-compose.prod.yml up -d
 #
 # Guide (first boot, HTTPS, upgrade, backup and restore):
@@ -29,7 +29,7 @@ x-service: &service
 # (#1497). Docker pulls the published image, and builds it from this checkout
 # when it cannot be pulled or when `--build` is given.
 x-app-image: &app-image
-  image: ghcr.io/openlinker-project/app:${OL_VERSION:-0.26.0} # x-release-please-version
+  image: ghcr.io/openlinker-project/app:${OL_VERSION:-0.26.1} # x-release-please-version
   build:
     context: .
     target: app
@@ -197,7 +197,7 @@ services:
 
   web:
     <<: *service
-    image: ghcr.io/openlinker-project/web:${OL_VERSION:-0.26.0} # x-release-please-version
+    image: ghcr.io/openlinker-project/web:${OL_VERSION:-0.26.1} # x-release-please-version
     build:
       context: .
       dockerfile: apps/web/Dockerfile

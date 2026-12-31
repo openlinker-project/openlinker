@@ -2,7 +2,7 @@
  * Invoice Marketplace Upload Repository
  *
  * TypeORM implementation of `InvoiceMarketplaceUploadRepositoryPort` (#3549).
- * Maps ORM <-> domain privately. Both writers are single guarded statements
+ * Maps ORM <-> domain privately. Every writer is a single guarded statement
  * (`affected`/`RETURNING` is the answer), never a read followed by a write: two
  * concurrent attempts on one `(invoice, target)` must not both believe they won.
  *
@@ -16,6 +16,7 @@ import { Repository } from 'typeorm';
 import type { InvoiceMarketplaceUploadRepositoryPort } from '../../../domain/ports/invoice-marketplace-upload-repository.port';
 import {
   CLAIMABLE_UPLOAD_STATUSES,
+  type InvoiceEmailToBuyerOutcome,
   UPLOAD_CLAIM_LEASE_MS,
   InvoiceMarketplaceUploadFailureCodeValues,
   InvoiceMarketplaceUploadStatusValues,
@@ -104,6 +105,26 @@ export class InvoiceMarketplaceUploadRepository implements InvoiceMarketplaceUpl
       .andWhere('"status" = :pending', { pending: 'pending' })
       // The attempt number is the fencing token: an attempt whose lease ran out
       // and was taken over must not settle the row the newer attempt owns.
+      .andWhere('"attempts" = :claimedAttempt', { claimedAttempt })
+      .execute();
+    return (result.affected ?? 0) > 0;
+  }
+
+  async recordEmailOutcome(
+    id: string,
+    claimedAttempt: number,
+    outcome: InvoiceEmailToBuyerOutcome,
+  ): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(InvoiceMarketplaceUploadOrmEntity)
+      .set({
+        status: outcome,
+        lastFailureCode: null,
+        uploadedAt: outcome === 'emailed' ? () => 'now()' : null,
+      })
+      .where('"id" = :id', { id })
+      .andWhere('"status" = :emailing', { emailing: 'emailing' })
       .andWhere('"attempts" = :claimedAttempt', { claimedAttempt })
       .execute();
     return (result.affected ?? 0) > 0;

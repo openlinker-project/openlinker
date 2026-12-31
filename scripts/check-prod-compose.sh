@@ -6,8 +6,8 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
-trap 'rm -f "$WORK"/{.env,full.env,docker-compose.prod.yml}; rmdir "$WORK"' EXIT
-cp "$ROOT/docker-compose.prod.yml" "$WORK/"
+trap 'rm -f "$WORK"/{.env,.env.prod.example,full.env,docker-compose.prod.yml}; rmdir "$WORK"' EXIT
+cp "$ROOT"/{docker-compose.prod.yml,.env.prod.example} "$WORK/"
 cd "$WORK"
 
 SECRETS=(POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET OPENLINKER_CREDENTIALS_ENCRYPTION_KEY OL_PII_HASH_SALT OL_BOOTSTRAP_ADMIN_PASSWORD)
@@ -18,7 +18,8 @@ fail() { echo "check-prod-compose: $*" >&2; exit 1; }
 cp "$ROOT/.env.prod.example" full.env
 for name in "${SECRETS[@]}"; do
   grep -q "^$name=\$" full.env || fail "$name must be listed empty in .env.prod.example"
-  sed -i "s|^$name=\$|$name=test-value|" full.env
+  sed "s|^$name=\$|$name=test-value|" full.env > .env
+  mv .env full.env
 done
 
 cp full.env .env
@@ -29,6 +30,11 @@ for name in "${SECRETS[@]}" WEB_URL API_URL; do
   if output="$(compose config -q 2>&1)"; then fail "started without $name"; fi
   [[ "$output" == *"$name"* ]] || fail "the error for a missing $name does not name it: $output"
 done
+
+rm .env
+sh "$ROOT/scripts/init-env.sh" local > /dev/null
+compose config -q || fail "the .env from init-env.sh was rejected"
+if sh "$ROOT/scripts/init-env.sh" 2> /dev/null; then fail "init-env.sh overwrote an existing .env"; fi
 
 cp full.env .env
 services="$(compose --profile proxy config --services | sort | xargs)"

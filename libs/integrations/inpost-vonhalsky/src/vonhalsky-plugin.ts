@@ -45,6 +45,8 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
   orderSyncStartModes: ['now', 'from', 'all'],
   orderWindowImport: true,
+  // An InPost order shows no refund, so reading the refund list is the only way to see one (#4767).
+  refundObservationDefault: 'on',
   displayName: VONHALSKY_BRAND,
   version: '1.0.0',
   isDefault: true,

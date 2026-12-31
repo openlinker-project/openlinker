@@ -2125,7 +2125,10 @@ export class InvoicingController {
     summary: 'Whether the document reached the marketplace order (#3549)',
     description:
       'One entry per marketplace connection the document was offered to; an empty list means no ' +
-      'upload was attempted yet. Codes only - no provider message is ever returned.',
+      'upload was attempted yet. A channel that cannot hold the document may get it by email to ' +
+      'the buyer instead (#4768): the email states (`emailing`, `emailed`, `email-failed`, ' +
+      '`email-not-sent`) are reported on the same entry. Codes only - no provider message is ' +
+      'ever returned.',
   })
   @ApiResponse({ status: 200, type: InvoiceMarketplaceUploadResponseDto })
   @ApiResponse({ status: 404, description: 'Invoice not found' })
@@ -2146,8 +2149,9 @@ export class InvoicingController {
   @ApiOperation({
     summary: 'Queue another attempt to attach the document to the marketplace order (#3549)',
     description:
-      'Queues a new upload job. Rows that already uploaded or that the marketplace cannot take ' +
-      'are left alone by the job itself, so retrying is always safe.',
+      'Queues a new upload job. Rows that already uploaded, that the marketplace cannot take, ' +
+      'or whose document was emailed or tried by email are left alone by the job itself, so ' +
+      'retrying never sends a document twice.',
   })
   @ApiResponse({ status: 202, description: 'Upload queued' })
   @ApiResponse({ status: 404, description: 'Invoice not found' })
