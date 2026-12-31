@@ -1,0 +1,110 @@
+/* WordBadge: the one status of an order or a parcel, and the panel it opens. */
+.word-badge {
+  --pill: var(--status-disabled);
+  --pill-soft: var(--status-disabled-soft);
+  --pill-border: var(--status-disabled-border);
+  --pill-text: var(--status-disabled-fg);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-control);
+  background: var(--pill-soft);
+  color: var(--pill-text);
+  font: 500 13px/1 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.word-badge__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--pill);
+}
+.word-badge--sent { --pill: var(--status-info); --pill-soft: var(--status-info-soft); --pill-border: var(--status-info-border); --pill-text: var(--status-info-fg); }
+.word-badge--done { --pill: var(--status-success); --pill-soft: var(--status-success-soft); --pill-border: var(--status-success-border); --pill-text: var(--status-success-fg); }
+.word-badge--hold { --pill: var(--status-warning); --pill-soft: var(--status-warning-soft); --pill-border: var(--status-warning-border); --pill-text: var(--status-warning-fg); }
+.word-badge--bad { --pill: var(--status-error); --pill-soft: var(--status-error-soft); --pill-border: var(--status-error-border); --pill-text: var(--status-error-fg); }
+.word-badge--off { --pill-soft: transparent; --pill-text: var(--text-muted); }
+.word-badge--todo .word-badge__dot { border: 1.5px solid currentColor; background: transparent; }
+
+/* With something to say it is a button with a chevron. Doubled to outrank the button resets. */
+.word-badge--more.word-badge--more {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 140ms ease-out;
+}
+.word-badge__chevron {
+  flex: none;
+  width: 9px;
+  height: 6px;
+  margin-left: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+.word-badge--more:hover,
+.word-badge--more[aria-expanded='true'] { border-color: var(--pill); }
+.word-badge--more:hover .word-badge__chevron,
+.word-badge--more[aria-expanded='true'] .word-badge__chevron { opacity: 1; }
+.word-badge--more:active { background: var(--pill-border); }
+.word-badge--more.word-badge--more:focus-visible { outline: 2px solid transparent; box-shadow: var(--shadow-focus); }
+/* Tall enough for a finger, with the same look. */
+.word-badge--more::before { content: ''; position: absolute; inset: -10px 0; }
+@media (prefers-reduced-motion: reduce) {
+.word-badge--more.word-badge--more { transition: none; }
+}
+.word-badge-anchor { display: inline-grid; justify-items: start; min-width: 0; }
+
+.popover__content.word-badge-panel {
+  box-sizing: border-box;
+  width: 320px;
+  min-width: 0;
+  max-height: calc(var(--radix-popover-content-available-height, 100dvh) / var(--ui-zoom, 1));
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.word-badge-panel:focus { outline: none; }
+/* Extra badges inside the panel read like the status above them. */
+.word-badge-panel .status-badge.status-badge { gap: var(--space-2); height: 26px; box-sizing: border-box; padding: 0 var(--space-2); font: 500 13px/1 var(--font-sans); letter-spacing: 0; text-transform: none; }
+.word-badge-panel .status-badge__dot { width: 7px; height: 7px; opacity: 1; }
+.word-badge-info { display: grid; gap: var(--space-3); color: var(--text-primary); font: 400 13px/1.45 var(--font-sans); }
+.word-badge-info__say { display: grid; gap: var(--space-1); }
+.word-badge-info__say strong { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.word-badge-info__say p { margin: 0; color: var(--text-secondary); text-wrap: pretty; }
+.word-badge-info__say q {
+  margin: var(--space-1) 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  quotes: none;
+}
+.word-badge-info__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.word-badge-info__facts > div { display: contents; }
+.word-badge-info__facts dt { color: var(--text-muted); }
+.word-badge-info__facts dd { display: grid; justify-items: start; gap: 2px; margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.word-badge-info__facts a { color: var(--text-link); text-decoration: underline; text-underline-offset: 2px; }
+.word-badge-info__extra { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.word-badge-info__action { display: grid; justify-items: start; }
+@media (hover: none) {
+.word-badge-info__action { justify-items: stretch; }
+.word-badge-info__action > * { min-height: 44px; }
+}

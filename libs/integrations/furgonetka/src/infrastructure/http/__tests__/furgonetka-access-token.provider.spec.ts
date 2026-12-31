@@ -7,6 +7,7 @@
  */
 import { ContendedWriteError, type SyncLockPort } from '@openlinker/core/sync';
 
+import { FurgonetkaApiException } from '../../../domain/exceptions/furgonetka-api.exception';
 import { FurgonetkaConfigException } from '../../../domain/exceptions/furgonetka-config.exception';
 import { FurgonetkaNetworkException } from '../../../domain/exceptions/furgonetka-network.exception';
 import { FurgonetkaUnauthorizedException } from '../../../domain/exceptions/furgonetka-unauthorized.exception';
@@ -173,6 +174,19 @@ describe('FurgonetkaAccessTokenProvider', () => {
     await expect(provider.renewAfterRejection('old-access')).rejects.toBeInstanceOf(FurgonetkaUnauthorizedException);
     expect(d.writer?.replace).not.toHaveBeenCalled();
     expect(d.lock?.release).toHaveBeenCalled();
+  });
+
+  it.each([429, 503])('should not read a %i with an invalid_grant body as refused credentials', async (status) => {
+    const d = deps({
+      tokenFetch: tokenReply({ error: 'invalid_grant' }, status),
+      reload: jest.fn().mockResolvedValue(credentials()),
+    });
+    const provider = new FurgonetkaAccessTokenProvider(BASE, 'c1', credentials(), d);
+
+    const error: unknown = await provider.renewAfterRejection('old-access').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(FurgonetkaApiException);
+    expect(error).toMatchObject({ statusCode: status });
   });
 
   it('should refuse to refresh without a lock or without a writer', async () => {

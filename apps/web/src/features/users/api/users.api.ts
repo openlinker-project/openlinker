@@ -23,6 +23,8 @@ export interface UsersApi {
   updateRole: (userId: string, input: { role: string }) => Promise<void>;
   /** `PATCH /users/:id/pack-station-label` (#3404) — admin only. */
   updatePackStationLabel: (userId: string, input: UpdatePackStationLabelInput) => Promise<void>;
+  /** `null` is all of them, also the ones added later. */
+  updatePackSalesSpaces: (userId: string, salesSpaceIds: string[] | null) => Promise<void>;
   deactivate: (userId: string) => Promise<void>;
   reactivate: (userId: string) => Promise<void>;
   delete: (userId: string) => Promise<void>;
@@ -72,6 +74,12 @@ export function createUsersApi(request: ApiRequest): UsersApi {
       return request<void>(`/users/${userId}/pack-station-label`, {
         method: 'PATCH',
         body: JSON.stringify(input),
+      });
+    },
+    updatePackSalesSpaces(userId, salesSpaceIds): Promise<void> {
+      return request<void>(`/users/${userId}/pack-sales-spaces`, {
+        method: 'PATCH',
+        body: JSON.stringify({ salesSpaceIds }),
       });
     },
     deactivate(userId): Promise<void> {

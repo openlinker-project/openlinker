@@ -2,8 +2,8 @@
  * OMS Attention Badges
  *
  * The ONE row-badge renderer for spec §4.2's inert states, shared verbatim by a
- * desktop table cell and a mobile card — the `OrderInvoicingCell` / `OrderPhaseBadge`
- * shape (#2100/#2310). Two renderers would be two chances to describe one state
+ * desktop table cell and a mobile card — the `OrderInvoicingCell`
+ * shape (#2100). Two renderers would be two chances to describe one state
  * differently, which is the defect §4 exists to close.
  *
  * ## It renders NOTHING for an empty list
@@ -17,8 +17,7 @@
  *
  * The badge label is the four-value short code (`Stopped` / `At risk` / …),
  * which is scannable and says nothing on its own. The sentence rides in `title`
- * for a pointer and in an `sr-only` span for a screen reader — the
- * `OrderPhaseBadge` attribution treatment, for the same reason: "who said this,
+ * for a pointer and in an `sr-only` span for a screen reader: "who said this,
  * and about what" is the load-bearing half, not a hover nicety.
  *
  * @module apps/web/src/features/fulfillment-authority/components

@@ -20,6 +20,10 @@ export * from './application/interfaces/customer-projection.service.interface';
 export * from './application/services/customer-projection.service';
 export * from './application/interfaces/order-customer-projection-updater.service.interface';
 export * from './application/services/order-customer-projection-updater.service';
+export * from './domain/entities/buyer-blocklist-entry.entity';
+export * from './domain/types/buyer-blocklist.types';
+export * from './domain/exceptions/buyer-blocklist.exception';
+export * from './application/interfaces/buyer-blocklist.service.interface';
 export * from './customers.tokens';
 export * from './customers.module';
 

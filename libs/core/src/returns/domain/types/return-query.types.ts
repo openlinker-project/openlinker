@@ -49,6 +49,8 @@ import type { RefundReason } from '@openlinker/core/orders/types';
 export interface ReturnListFilter {
   /** One source connection. Absent = every connection. */
   sourceConnectionId?: string;
+  /** Every connection of one sales space (#4667). Absent = every space. */
+  salesSpaceId?: string;
   /** Which side of the attribution partition. Absent = both. */
   bucket?: ReturnBucket;
   /**

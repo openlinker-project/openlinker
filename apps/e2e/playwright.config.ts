@@ -67,6 +67,9 @@
  *                      product page, orders status popover, Help, connection
  *                      chip. Mutating (Postgres seed, one bundle definition,
  *                      both removed after); `retries: 0`.
+ *   - `price-screens` - price changes, price rules, purchase costs and the bell
+ *                      (#3152), desktop and phone. Seeds Postgres; run without a
+ *                      worker. `retries: 0`.
  *   - `perf`         - resolve-step latency + progress measurement for the bulk
  *                      publish wizard (#2205). Every OL route the wizard touches
  *                      is stubbed in-test, so it needs no seeded catalogue and
@@ -487,6 +490,22 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Price changes, a channel's price rules, purchase costs and the bell
+      // (#3152): every state, desktop and phone, each with a named screenshot.
+      // Seeds its own rows in Postgres (`E2E_DATABASE_URL`) and removes them.
+      // Run it without a worker: the seeded channels have no credentials, so a
+      // worker would only fail their jobs mid-test. `retries: 0`: it mutates.
+      name: 'price-screens',
+      testMatch: /price-screens\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+    {
       // One price followed from PrestaShop to a live Allegro offer, recorded at
       // every hop (net vs gross). Creates a PS product and a real sandbox offer,
       // so `retries: 0`.
@@ -701,6 +720,24 @@ export default defineConfig({
       retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // One status word on orders and shipments (#4661, mockup in
+      // docs/plans/mockups/order-shipment-status/). Seeds the mockup's orders
+      // into `E2E_DATABASE_URL` and removes them again. `live.spec.ts` buys a
+      // real sandbox label and runs only with `E2E_OSS_LIVE_ORDER_ID`.
+      // MUTATING, `retries: 0`: a retry would re-seed mid-run.
+      name: 'order-shipment-status',
+      testMatch: /order-shipment-status\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+        locale: 'pl-PL',
+        timezoneId: 'Europe/Warsaw',
+        viewport: { width: 1440, height: 1000 },
+      },
     },
   ],
 });

@@ -264,6 +264,10 @@ export class FulfillmentWorklistService implements IFulfillmentWorklistService {
     // — an ordinary, pre-existing no-op (nothing to clear, row gone since).
   }
 
+  async releaseUnstarted(userId: string, keepSources: readonly string[]): Promise<number> {
+    return await this.works.releaseUnstarted(userId, keepSources);
+  }
+
   async claimAssignment(
     workId: string,
     userId: string

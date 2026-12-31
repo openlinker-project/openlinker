@@ -622,6 +622,7 @@ export class ProductsController {
       taxRateState: query.taxRateState,
       unlistedOnConnectionIds: this.parseUnlistedOn(query.unlistedOn),
       sourceConnectionId: query.connectionId,
+      salesSpaceId: query.salesSpaceId,
       hideFullyStale: query.hideFullyStale,
       bundleFilter: query.bundles,
       productId: query.productId,

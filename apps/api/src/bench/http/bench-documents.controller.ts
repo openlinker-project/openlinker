@@ -55,7 +55,8 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus } from '@nestjs/common';
+import {
+  Query, Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -87,10 +88,10 @@ import {
   SHIPMENT_LABEL_SERVICE_TOKEN,
   type IShipmentLabelService,
 } from '@openlinker/core/shipping';
-import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
 
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { hasPermission } from '../../auth/has-permission';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { extensionForContentType } from '../../shipping/http/shipment.controller';
@@ -115,6 +116,9 @@ import {
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { benchInvoiceNotPrintable, benchParcelNotFound, benchSlipNotAvailable } from './bench-errors';
 import { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
+import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
+import { BenchAccessGuard } from './bench-access.guard';
+import { HideOriginInterceptor } from './hide-origin.interceptor';
 
 // The invoice and receipt Content-Type is adapter-declared, ultimately a
 // provider's own value. Only types a browser displays without executing
@@ -132,6 +136,8 @@ const INLINE_SAFE_CONTENT_TYPES: ReadonlySet<string> = new Set([
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
+@UseGuards(BenchAccessGuard)
+@UseInterceptors(HideOriginInterceptor)
 export class BenchDocumentsController {
   private readonly logger = new Logger(BenchDocumentsController.name);
 
@@ -492,8 +498,11 @@ export class BenchDocumentsController {
       'that text.',
   })
   @ApiResponse({ status: 200, type: BenchUnlabelledParcelListResponseDto })
-  async listUnlabelled(): Promise<BenchUnlabelledParcelListResponseDto> {
-    return this.toUnlabelledDto(await this.documents.listUnlabelled());
+  async listUnlabelled(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
+  ): Promise<BenchUnlabelledParcelListResponseDto> {
+    return this.toUnlabelledDto(await this.documents.listUnlabelled(user.id, salesSpaceId));
   }
 
   /**
@@ -541,8 +550,7 @@ export class BenchDocumentsController {
    * unknown value indexes to `undefined`.
    */
   private hasShipmentsWrite(user: AuthenticatedUser | undefined): boolean {
-    const permissions = user ? ROLE_PERMISSIONS[user.role] : undefined;
-    return permissions?.includes('shipments:write') ?? false;
+    return hasPermission(user, 'shipments:write');
   }
 
   private toDto(view: BenchDocumentsView): BenchDocumentsResponseDto {

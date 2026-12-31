@@ -33,8 +33,8 @@
  * @implements {ISalesDocumentViewService}
  * @see docs/architecture/adrs/065-sales-document-read-surface.md
  */
-import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
-import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN, ISalesSpaceScopeService } from '@openlinker/core/sales-spaces';
+import { keepDecisionsWithinSalesSpaces, withChosenIssuers } from './sales-space-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
@@ -142,8 +142,8 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     private readonly salesDocumentRules: ISalesDocumentRulesService,
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
     private readonly refunds: IOrderRefundService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   async getForOrders(orderIds: readonly string[]): Promise<Map<string, SalesDocumentView>> {
@@ -494,10 +494,10 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     }
     const orderIds = [...entries.keys()];
     const traces = await this.salesDocumentRules.traceRoutingBatch(
-      await withChosenIssuers(this.firmScope, [...entries.values()]),
+      await withChosenIssuers(this.salesSpaceScope, [...entries.values()]),
       now,
     );
-    const decisions = await this.withinFirms(
+    const decisions = await this.withinSalesSpaces(
       traces.map((trace, index) => ({
         sourceConnectionId: entries.get(orderIds[index])?.sourceConnectionId ?? '',
         decision: trace.decision,
@@ -508,11 +508,11 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     );
   }
 
-  private withinFirms(
-    entries: Parameters<typeof keepDecisionsWithinFirms>[1],
+  private withinSalesSpaces(
+    entries: Parameters<typeof keepDecisionsWithinSalesSpaces>[1],
   ): Promise<SalesDocumentDecision[]> {
-    return keepDecisionsWithinFirms(
-      { firmScope: this.firmScope, connections: this.connections },
+    return keepDecisionsWithinSalesSpaces(
+      { salesSpaceScope: this.salesSpaceScope, connections: this.connections },
       entries,
     );
   }
@@ -587,13 +587,13 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
 
     const [candidates, rawDecisions] = await Promise.all([
       this.loadRoutingCandidates(),
-      withChosenIssuers(this.firmScope, withFacts).then((facts) =>
+      withChosenIssuers(this.salesSpaceScope, withFacts).then((facts) =>
         this.salesDocumentRules.resolveRoutingBatch(facts),
       ),
     ]);
 
     // A batch shorter than its input means "the engine was not asked".
-    const ruleDecisions = await this.withinFirms(
+    const ruleDecisions = await this.withinSalesSpaces(
       rawDecisions.map((decision, index) => ({
         sourceConnectionId: withFacts[index].sourceConnectionId,
         decision,

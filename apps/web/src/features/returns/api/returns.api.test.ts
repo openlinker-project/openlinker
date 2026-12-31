@@ -34,6 +34,7 @@ describe('createReturnsApi.list', () => {
     const filters: Required<ReturnFilters> = {
       bucket: 'orphan',
       sourceConnectionId: 'conn_1',
+      salesSpaceId: 'space_1',
       internalOrderId: 'ol_order_1',
       createdFrom: '2026-01-01T00:00:00.000Z',
       createdTo: '2026-02-01T00:00:00.000Z',

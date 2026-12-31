@@ -102,6 +102,10 @@ export const benchChannelSchema = z
     connectionId: z.string(),
     name: z.string(),
     platformType: z.string(),
+    salesSpace: z
+      .object({ id: z.string(), name: z.string().nullable(), color: z.string() })
+      .nullish()
+      .transform((value) => value ?? null),
   })
   .nullish()
   .transform((value) => value ?? null);

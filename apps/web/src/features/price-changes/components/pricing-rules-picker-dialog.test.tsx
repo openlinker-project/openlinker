@@ -10,7 +10,7 @@ function conn(id: string, name: string): Connection {
 }
 
 describe('PricingRulesPickerDialog', () => {
-  it('lists every destination connection with its default rule and override count', async () => {
+  it('lists every destination connection with its rule', async () => {
     const get = vi.fn().mockImplementation((connectionId: string) =>
       Promise.resolve({
         default: { mode: 'manual', rule: { type: 'margin', percent: 22, rounding: 'endingIn99' } },
@@ -40,11 +40,11 @@ describe('PricingRulesPickerDialog', () => {
       { apiClient },
     );
 
-    expect(await screen.findByText(/Default: Manual review · 22% margin/)).toBeInTheDocument();
-    expect(screen.getByText(/1 source with their own mode or rule/)).toBeInTheDocument();
+    expect(await screen.findByText('22% margin, ends in .99')).toBeInTheDocument();
+    expect(screen.getByText('asks first')).toBeInTheDocument();
   });
 
-  it('shows "no adjustment" for a destination with no pricing rule (rule: null)', async () => {
+  it('shows the shop price for a destination with no pricing rule (rule: null)', async () => {
     const apiClient = createMockApiClient({
       pricingSync: {
         get: vi.fn().mockResolvedValue({ default: { mode: 'manual', rule: null }, sources: [] }),
@@ -60,7 +60,7 @@ describe('PricingRulesPickerDialog', () => {
       { apiClient },
     );
 
-    expect(await screen.findByText(/Default: Manual review · no adjustment/)).toBeInTheDocument();
+    expect(await screen.findByText('Same as the shop')).toBeInTheDocument();
   });
 
   it('links to the connection pricing-sync page and closes the dialog on click (#3167 review, finding 4b)', async () => {
@@ -83,12 +83,12 @@ describe('PricingRulesPickerDialog', () => {
       { apiClient },
     );
 
-    const openLink = await screen.findByRole('link', { name: 'Open' });
+    const openLink = await screen.findByRole('link', { name: /Allegro/ });
     expect(openLink).toHaveAttribute('href', '/connections/dest-1/pricing-sync');
 
     // Not an ARIA nested-interactive violation: the row itself carries no
     // `role="button"`, only the real link is a focusable/actionable element.
-    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Allegro/ })).not.toBeInTheDocument();
 
     await userEvent.click(openLink);
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -108,9 +108,9 @@ describe('PricingRulesPickerDialog', () => {
       { apiClient },
     );
 
-    expect(await screen.findByText(/Couldn't load this connection's rule/)).toBeInTheDocument();
+    expect(await screen.findByText('Unable to load')).toBeInTheDocument();
     // The row still links out — a failed read must not block navigation.
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Allegro/ })).toHaveAttribute(
       'href',
       '/connections/dest-1/pricing-sync',
     );
@@ -124,6 +124,6 @@ describe('PricingRulesPickerDialog', () => {
       { apiClient },
     );
 
-    expect(screen.getByText('No pricing destinations yet')).toBeInTheDocument();
+    expect(screen.getByText('No channels with prices')).toBeInTheDocument();
   });
 });

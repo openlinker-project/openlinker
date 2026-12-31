@@ -28,6 +28,7 @@ import {
 } from 'typeorm';
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
+import { displayStatusParams, shipmentDisplayKindSql } from '@openlinker/core/orders';
 
 import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
@@ -44,10 +45,12 @@ import {
   SHIPMENT_STATUS,
   TerminalShipmentStatusValues,
 } from '../../../domain/types/shipment-status.types';
-import type {
-  PaginatedShipments,
-  ShipmentFilters,
-  ShipmentPagination,
+import {
+  ShipmentViewValues,
+  type PaginatedShipments,
+  type ShipmentFilters,
+  type ShipmentPagination,
+  type ShipmentView,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
 import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
@@ -65,6 +68,11 @@ import type {
   UpdateShipmentInput,
 } from '../../../domain/types/shipment.types';
 import { ShipmentOrmEntity } from '../entities/shipment.orm-entity';
+
+/** {@link ShipmentView} of a row, from the same status its badge shows. */
+const shipmentViewSql = (row: string): string => `(CASE ${shipmentDisplayKindSql(row)}
+  WHEN 'hold' THEN 'held' WHEN 'bad' THEN 'failed' WHEN 'done' THEN 'delivered' WHEN 'off' THEN 'cancelled'
+  ELSE ${row}."status" END)`;
 
 @Injectable()
 export class ShipmentRepository implements ShipmentRepositoryPort {
@@ -95,6 +103,20 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
 
   async count(filters: ShipmentFilters): Promise<number> {
     return this.repository.count({ where: this.buildWhere(filters) });
+  }
+
+  async countByView(filters: ShipmentFilters): Promise<Record<ShipmentView, number>> {
+    const rows = await this.repository
+      .createQueryBuilder('shipment')
+      .select(shipmentViewSql('"shipment"'), 'view')
+      .addSelect('COUNT(*)', 'count')
+      .where(this.buildWhere(filters))
+      .groupBy('1')
+      .setParameters(displayStatusParams(new Date()))
+      .getRawMany<{ view: ShipmentView; count: string }>();
+    const counts = Object.fromEntries(ShipmentViewValues.map((view) => [view, 0]));
+    for (const row of rows) counts[row.view] = Number(row.count);
+    return counts as Record<ShipmentView, number>;
   }
 
   async listConnectionIds(): Promise<string[]> {
@@ -157,6 +179,18 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
 
     const entities = await this.repository.find({
       where: { fulfillmentWorkId: In([...workIds]), direction },
+      order: { createdAt: 'ASC' },
+    });
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
+  async findByOrderIds(
+    orderIds: readonly string[],
+    direction: ShipmentDirection,
+  ): Promise<readonly Shipment[]> {
+    if (orderIds.length === 0) return [];
+    const entities = await this.repository.find({
+      where: { orderId: In([...orderIds]), direction },
       order: { createdAt: 'ASC' },
     });
     return entities.map((entity) => this.toDomain(entity));
@@ -479,6 +513,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
 
   private buildWhere(filters: ShipmentFilters): FindOptionsWhere<ShipmentOrmEntity> {
     const where: FindOptionsWhere<ShipmentOrmEntity> = {};
+    /** Predicates over the whole row, given its alias. */
+    const onRow: ((row: string) => string)[] = [];
     if (filters.orderId !== undefined) where.orderId = filters.orderId;
     if (filters.direction !== undefined) where.direction = filters.direction;
     // `statuses` (multi-status IN) takes precedence over `status` when both
@@ -522,9 +558,25 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       where.status = In(outboundAsked ? waiting.filter((s) => asked === null || asked.includes(s)) : []);
       where.providerShipmentId = Not(IsNull());
       where.supersededAt = IsNull();
+      onRow.push(
+        (row) =>
+          `NOT EXISTS (SELECT 1 FROM "courier_handover_shipments" h WHERE h."shipmentId" = ${row}."id")`,
+        // A label its order stops must not go out (#4664); `handOver` refuses it too.
+        (row) => `(${row}."status" = 'dispatched' OR ${shipmentDisplayKindSql(row)} = 'todo')`,
+      );
+    }
+    if (filters.views !== undefined) {
+      const { length } = filters.views;
+      onRow.push((row) => (length > 0 ? `${shipmentViewSql(row)} IN (:...shipmentViews)` : 'FALSE'));
+    }
+    if (onRow.length > 0) {
       where.id = Raw(
-        (alias) =>
-          `NOT EXISTS (SELECT 1 FROM "courier_handover_shipments" h WHERE h."shipmentId" = ${alias})`,
+        (id) => {
+          // TypeORM passes `Alias.id`, unquoted; quoted, the alias keeps its capitals.
+          const row = `"${id.slice(0, id.lastIndexOf('.')).replaceAll('"', '')}"`;
+          return onRow.map((predicate) => `(${predicate(row)})`).join(' AND ');
+        },
+        { ...displayStatusParams(new Date()), shipmentViews: [...(filters.views ?? [])] },
       );
     }
     const { createdFrom, createdTo } = filters;

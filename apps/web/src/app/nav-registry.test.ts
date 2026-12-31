@@ -112,7 +112,7 @@ describe('buildNavGroups', () => {
           'Customers',
           'Sales documents',
         ],
-        ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
+        ['Products > Products, Cost prices, Bundles', 'Listings > Listings, Price changes', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments > Shipments, Courier pickup', 'Stock movements'],
         [
           'Automations > Automations, Run history',
@@ -367,7 +367,7 @@ describe('buildNavGroups', () => {
         'Shipments',
         'Courier pickup',
         'Connections',
-        'Adapters',
+        'Available integrations',
         'Jobs & Logs',
         'Webhooks',
         'Sync progress',

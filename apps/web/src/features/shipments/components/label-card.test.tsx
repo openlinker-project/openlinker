@@ -46,7 +46,7 @@ describe('LabelCard, panel variant', () => {
     render(<LabelCard variant="panel" input={input()} addressText="ul. Długa 5/2" />);
     const card = screen.getByTestId('label-card-panel');
     expect(within(card).getByRole('heading', { name: 'Label' })).toBeInTheDocument();
-    expect(within(card).getByText('Label ready')).toBeInTheDocument();
+    expect(within(card).getByText('To send')).toBeInTheDocument();
     expect(within(card).getByRole('list', { name: 'Stages' })).toBeInTheDocument();
     expect(within(card).getByText('620123456789')).toBeInTheDocument();
     expect(within(card).getByText('KRA01M')).toBeInTheDocument();

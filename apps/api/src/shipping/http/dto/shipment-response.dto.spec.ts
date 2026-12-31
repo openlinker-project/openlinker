@@ -41,7 +41,7 @@ function makeShipment(): Shipment {
 
 describe('ShipmentResponseDto.fromDomain', () => {
   it('sets orderSummary to null when no summary is supplied', () => {
-    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, null, 3, null);
+    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, null, 3, null, null);
     expect(dto.orderSummary).toBeNull();
   });
 
@@ -53,8 +53,18 @@ describe('ShipmentResponseDto.fromDomain', () => {
       itemCount: 2,
     };
 
-    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, summary, 3, null);
+    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, summary, 3, null, null);
 
     expect(dto.orderSummary).toEqual(summary);
+  });
+
+  it('should say the parcel must wait when its order is held', () => {
+    const context = { stop: 'held', deliverBy: new Date('2026-06-01T12:00:00.000Z') } as const;
+
+    const dto = ShipmentResponseDto.fromDomain(makeShipment(), null, true, null, 3, null, context);
+
+    expect(dto.displayStatus).toEqual({ kind: 'hold', reason: 'held-with-label' });
+    expect(dto.doNotSend).toBe('held');
+    expect(dto.deliverBy).toBe('2026-06-01T12:00:00.000Z');
   });
 });

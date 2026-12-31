@@ -23,6 +23,7 @@ describe('FulfillmentWorkRouteHandler — dispatching routed work (#2955)', () =
   let routingCommit: jest.Mocked<Pick<IRoutingCommitService, 'route'>>;
   let connections: jest.Mocked<Pick<ConnectionPort, 'list'>>;
   let routerResolver: { resolve: jest.Mock };
+  let orderHolds: { getOpenHold: jest.Mock };
 
   /** Drive only the private producer — the surrounding `execute` chain is not this spec's subject. */
   const dispatch = async (outcome: RoutingCommitOutcome): Promise<void> => {
@@ -39,13 +40,16 @@ describe('FulfillmentWorkRouteHandler — dispatching routed work (#2955)', () =
     connections = { list: jest.fn().mockResolvedValue([]) };
     routerResolver = { resolve: jest.fn().mockResolvedValue(null) };
 
+    orderHolds = { getOpenHold: jest.fn().mockResolvedValue(null) };
+
     handler = new FulfillmentWorkRouteHandler(
       routingCommit as unknown as IRoutingCommitService,
       connections as unknown as ConnectionPort,
       {} as IOrderRecordService,
       {} as SyncLockPort,
       routerResolver,
-      jobEnqueue as unknown as JobEnqueuePort
+      jobEnqueue as unknown as JobEnqueuePort,
+      orderHolds as never
     );
   });
 
@@ -165,5 +169,30 @@ describe('FulfillmentWorkRouteHandler — dispatching routed work (#2955)', () =
         payload: { workId: 'w-1', orderId: 'ol_order_1', expectedAssignmentAttempt: null },
       })
     );
+  });
+
+  it('should not route or dispatch an order waiting for a fraud review (#3597)', async () => {
+    connections.list.mockResolvedValue([
+      {
+        id: 'holder-1',
+        status: 'active',
+        enabledCapabilities: [],
+        config: { sourcingAuthority: { enabled: true } },
+      },
+    ] as never);
+    routerResolver.resolve.mockResolvedValue({} as never);
+    orderHolds.getOpenHold.mockResolvedValue({ needsFraudReview: true });
+
+    const result = await handler.execute({
+      id: 'job-1',
+      jobType: 'fulfillment.work.route',
+      connectionId: 'conn-1',
+      payload: { schemaVersion: 1, orderId: 'ol_order_1' },
+    } as unknown as SyncJob);
+
+    expect(result).toEqual({ outcome: 'ok' });
+    expect(orderHolds.getOpenHold).toHaveBeenCalledWith('ol_order_1');
+    expect(routingCommit.route).not.toHaveBeenCalled();
+    expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
   });
 });

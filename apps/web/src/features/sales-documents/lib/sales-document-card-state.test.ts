@@ -123,6 +123,15 @@ describe('resolveSalesDocumentCardState', () => {
       ).toBe('issued');
     });
 
+    it('should never show an invoice that was not sent to KSeF as accepted there (#4702)', () => {
+      const state = resolveSalesDocumentCardState(
+        input({ ...KSEF, regulatoryStatus: 'not-applicable', ksefNumber: null }),
+      );
+      expect(state.rail).toBeNull();
+      expect(state.facts.ksefNumber).toBe('none');
+      expect(state.actions.map((action) => action.id)).not.toContain('downloadUpo');
+    });
+
     it('should draw the rail at the step the clearance has reached', () => {
       const at = (over: Partial<SalesDocumentCardInput>): number | undefined =>
         resolveSalesDocumentCardState(input({ ...KSEF, ...over })).rail?.at;
