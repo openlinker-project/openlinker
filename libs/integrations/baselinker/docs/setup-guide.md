@@ -57,7 +57,9 @@ Shopify product that is already published keeps its old choices and refuses the 
   **Edit connection** and turn on **Send attributes without a mapping too** under **Product attributes**.
 - The price is the gross price from the price group you picked. A product with the price `0` in Base has no price
   in OpenLinker.
-- A bundle is read as an ordinary product.
+- A bundle is read as a product. To copy its components into OpenLinker, open the bundle under **Products > Bundles**
+  and choose **Sync composition from Base**. A component that is not in OpenLinker yet, or that Base names
+  incompletely, is shown by its Base id and nothing is changed.
 - A product you delete in Base is marked as deleted in OpenLinker, and its offers are paused. OpenLinker checks
   about 100 products per hour for this, so on a large catalogue it takes time.
 

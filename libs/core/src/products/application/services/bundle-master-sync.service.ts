@@ -22,7 +22,12 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import { BundleMasterSyncRefusedError } from '../../domain/exceptions/bundle-definition.errors';
 import type { ProductMasterPort } from '../../domain/ports/product-master.port';
-import { isBundleReader } from '../../domain/ports/capabilities/bundle-reader.capability';
+import { MasterBundleUnreadableError } from '../../domain/exceptions/master-bundle-unreadable.error';
+import {
+  isBundleReader,
+  type BundleReader,
+  type ExternalBundleComposition,
+} from '../../domain/ports/capabilities/bundle-reader.capability';
 import type { BundleDefinition } from '../../domain/types/bundle.types';
 import {
   BUNDLE_DEFINITION_SERVICE_TOKEN,
@@ -117,7 +122,7 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
         'This product master cannot read bundle compositions'
       );
     }
-    const composition = await binding.adapter.readBundleComposition(binding.externalProductId);
+    const composition = await this.readComposition(binding.adapter, binding.externalProductId);
     if (composition === null || composition.components.length === 0) {
       throw new BundleMasterSyncRefusedError(
         'not-a-bundle-in-master',
@@ -167,6 +172,26 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
     return existing === null
       ? this.bundles.create(variantId, inputs)
       : this.bundles.update(variantId, inputs);
+  }
+
+  /**
+   * The master's composition. A component the master states but OpenLinker cannot
+   * use becomes a refusal naming it, so the operator sees which one to fix.
+   */
+  private async readComposition(
+    adapter: ProductMasterPort & BundleReader,
+    externalProductId: string
+  ): Promise<ExternalBundleComposition | null> {
+    try {
+      return await adapter.readBundleComposition(externalProductId);
+    } catch (error) {
+      if (error instanceof MasterBundleUnreadableError) {
+        throw new BundleMasterSyncRefusedError('component-unreadable', error.message, [
+          ...error.componentIds,
+        ]);
+      }
+      throw error;
+    }
   }
 
   /** The master connection that maps this variant, with its adapter and the product's id there. */

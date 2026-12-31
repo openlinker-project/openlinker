@@ -466,6 +466,7 @@
     "syncMasterUnavailable": "{name} could not be reached, so the composition was not read. Nothing was changed. Try again later.",
     "syncNotPack": "This product is not a bundle in {name}. Nothing was changed.",
     "syncUnmapped": "These components are not in OpenLinker yet: {ids}. Sync them first.",
+    "syncUnreadable": "{name} states components OpenLinker cannot use: {ids}. Nothing was changed. Fix the bundle in {name} and sync again.",
     "syncing": "Syncing...",
     "tooManyComponents": "This bundle has a lot of components - check whether it should be two bundles.",
     "undo": "Undo",

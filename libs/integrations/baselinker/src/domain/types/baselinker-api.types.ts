@@ -88,6 +88,13 @@ export interface BaselinkerProduct {
   readonly reservations?: BaselinkerMap<BaselinkerNumber>;
   /** Present only on a main product that has variants. */
   readonly variants?: BaselinkerMap<BaselinkerVariantEntry>;
+  /** `true` on a bundle. */
+  readonly is_bundle?: boolean;
+  /**
+   * Present only on a bundle: units of each component, keyed by the component's Base
+   * id. A component is a product without variants or one variant (measured 2026-12-31).
+   */
+  readonly bundle_products?: BaselinkerMap<BaselinkerNumber>;
 }
 
 /**

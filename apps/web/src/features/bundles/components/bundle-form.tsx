@@ -550,6 +550,11 @@ export function BundleForm({
           description:
             details.reason === 'component-unmapped'
               ? interpolate(copy.form.syncUnmapped, { ids: unmapped.join(', ') })
+              : details.reason === 'component-unreadable'
+                ? interpolate(copy.form.syncUnreadable, {
+                    name: master.connectionName,
+                    ids: unmapped.join(', '),
+                  })
               : details.reason === 'not-a-bundle-in-master'
                 ? interpolate(copy.form.syncNotPack, { name: master.connectionName })
                 : details.reason === 'master-unavailable'
