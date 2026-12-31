@@ -21,6 +21,8 @@ import type {
   RetryClassifierRegistryService,
 } from '@openlinker/core/sync';
 import type { IdentifierMappingQueryPort } from '@openlinker/core/identifier-mapping';
+import type { IBundleStockWriteBackService } from '@openlinker/core/inventory';
+import type { IOrderProvisioningResumeService } from '@openlinker/core/orders';
 import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
 
 describe('MasterProductSyncHandler', () => {
@@ -37,8 +39,14 @@ describe('MasterProductSyncHandler', () => {
   };
 
   let retryRegistry: { isNonRetryable: jest.Mock; resolveRetryDeferral: jest.Mock };
+  let bundleStock: { requestRepublish: jest.Mock };
+  let provisioningResume: { resumeMultipackHeldOrders: jest.Mock };
 
   beforeEach(() => {
+    bundleStock = { requestRepublish: jest.fn().mockResolvedValue(undefined) };
+    provisioningResume = {
+      resumeMultipackHeldOrders: jest.fn().mockResolvedValue({ enqueued: 0 }),
+    };
     retryRegistry = {
       isNonRetryable: jest.fn().mockReturnValue(false),
       resolveRetryDeferral: jest.fn().mockReturnValue(null),
@@ -62,7 +70,9 @@ describe('MasterProductSyncHandler', () => {
       jobEnqueue as unknown as JobEnqueuePort,
       identifierMapping as unknown as IdentifierMappingQueryPort,
       jobRepository as unknown as SyncJobRepositoryPort,
-      retryRegistry as unknown as RetryClassifierRegistryService
+      retryRegistry as unknown as RetryClassifierRegistryService,
+      bundleStock as unknown as IBundleStockWriteBackService,
+      provisioningResume as unknown as IOrderProvisioningResumeService
     );
   });
 
@@ -102,6 +112,25 @@ describe('MasterProductSyncHandler', () => {
     masterProductSync.syncFromMasterByExternalId.mockResolvedValueOnce(result(false));
 
     await expect(handler.execute(createJob())).resolves.toEqual({ outcome: 'ok' });
+  });
+
+  it('republishes a bundle the sync imported and continues orders held for it (#4770)', async () => {
+    masterProductSync.syncFromMasterByExternalId.mockResolvedValueOnce({
+      ...result(false),
+      bundlesImported: [
+        { variantId: 'ol_variant_pack', productId: 'ol_product_abc', version: 1, created: true },
+      ],
+    });
+
+    await expect(handler.execute(createJob())).resolves.toEqual({ outcome: 'ok' });
+    expect(bundleStock.requestRepublish).toHaveBeenCalledWith({
+      productId: 'ol_product_abc',
+      variantId: 'ol_variant_pack',
+      changeRef: 'v1',
+    });
+    expect(provisioningResume.resumeMultipackHeldOrders).toHaveBeenCalledWith({
+      variantId: 'ol_variant_pack',
+    });
   });
 
   it('returns outcome=business_failure with outcomeReason=master_deleted when the product was deleted at the master', async () => {
@@ -282,6 +311,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false), result(false)],
         failures: [],
         prefetched: true,
+        bundlesImported: [],
       });
 
       await expect(handler.execute(claimerJob())).resolves.toEqual({ outcome: 'ok' });
@@ -299,6 +329,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: 'boom' }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await expect(handler.execute(claimerJob())).resolves.toEqual({ outcome: 'ok' });
@@ -317,6 +348,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: 'boom' }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await handler.execute(claimerJob());
@@ -331,6 +363,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: 'invalid_grant', error: credError }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await handler.execute(claimerJob());
@@ -353,6 +386,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: '429', error: throttled }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await handler.execute(claimerJob());
@@ -373,6 +407,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: 'busy', error: contended }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await handler.execute(claimerJob());
@@ -389,6 +424,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-1', message: '429', error: new Error('429') }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await handler.execute(claimerJob());
@@ -404,6 +440,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-9', message: '503 from shop', error: original }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       const thrown = await handler.execute(claimerJob()).catch((e: unknown) => e);
@@ -418,6 +455,7 @@ describe('MasterProductSyncHandler', () => {
         results: [result(false)],
         failures: [{ externalId: 'ext-9', message: 'boom' }],
         prefetched: false,
+        bundlesImported: [],
       });
 
       await expect(handler.execute(claimerJob())).rejects.toBeInstanceOf(SyncJobExecutionError);

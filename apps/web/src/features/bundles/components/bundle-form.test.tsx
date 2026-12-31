@@ -511,7 +511,7 @@ describe('BundleForm (#3624)', () => {
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
       const button = await screen.findByTestId('bundle-form-sync-from-master');
-      expect(button).toHaveTextContent('Sync composition from PrestaShop');
+      expect(button).toHaveTextContent('Sync now from PrestaShop');
       expect(syncFromMaster).not.toHaveBeenCalled();
       await user.click(button);
       await waitFor(() => {

@@ -38,6 +38,7 @@ import {
 } from 'react';
 import { resolveSelectionBundle } from './selection-bundle';
 import { BundleGuide } from '../../features/bundles/components/bundle-guide';
+import { BundleMasterImportProblems } from '../../features/bundles';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, SortField, SortStack, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
@@ -893,6 +894,8 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
           {bundleCopy.list.readonlyNotice}
         </Alert>
       ) : null}
+
+      {isBundles ? <BundleMasterImportProblems /> : null}
 
       {/*
         #2356 — A1-U (`availability-unknown`) renders on PRODUCT rows per its

@@ -73,6 +73,7 @@ import { BundleGuide, BundleGuideButton } from './bundle-guide';
 import { BundleHistory } from './bundle-history';
 import { BundleLeaveGuard } from './bundle-leave-guard';
 import { BundleLoadError } from './bundle-load-error';
+import { BundleMasterImportNotice } from './bundle-master-import-notice';
 import { BundleStepComponents } from './bundle-step-components';
 import { BundleStepGifts } from './bundle-step-gifts';
 import { BundleStepProduct, suggestedBundleName } from './bundle-step-product';
@@ -1154,6 +1155,13 @@ export function BundleForm({
             <Alert tone="info" title={copy.list.readonlyTitle} data-testid="bundle-form-readonly-notice">
               {copy.form.viewOnlyReason}
             </Alert>
+          ) : null}
+
+          {editing ? (
+            <BundleMasterImportNotice
+              status={detail.data?.masterImport}
+              masterName={master?.connectionName ?? copy.masterImport.masterFallback}
+            />
           ) : null}
 
           {saveError !== null || partialPending ? (

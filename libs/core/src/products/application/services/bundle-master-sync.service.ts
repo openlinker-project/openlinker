@@ -1,10 +1,16 @@
 /**
- * Bundle Master Sync Service (#3932)
+ * Bundle Master Sync Service (#3932, #4770)
  *
  * Reads a bundle's composition from the product master (through the optional
  * `BundleReader` capability), maps the master's identifiers to OL variants and
  * hands the result to `BundleDefinitionService`, which owns every rule a
  * definition must satisfy (nesting, positive quantities, versioning).
+ *
+ * Two callers: the operator's "sync now" (`syncFromMaster`), and the product
+ * sync, which imports every bundle it has just written
+ * (`importAfterProductSync`). The import never overwrites a definition whose
+ * parts or quantities were changed in OpenLinker, and never recreates one that
+ * was deleted there; it records why instead.
  *
  * @module libs/core/src/products/application/services
  */
@@ -20,7 +26,11 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   type IIdentifierMappingService,
 } from '@openlinker/core/identifier-mapping';
-import { BundleMasterSyncRefusedError } from '../../domain/exceptions/bundle-definition.errors';
+import {
+  BundleDefinitionInvalidError,
+  BundleMasterSyncRefusedError,
+  BundleNestingError,
+} from '../../domain/exceptions/bundle-definition.errors';
 import type { ProductMasterPort } from '../../domain/ports/product-master.port';
 import { MasterBundleUnreadableError } from '../../domain/exceptions/master-bundle-unreadable.error';
 import {
@@ -28,14 +38,29 @@ import {
   type BundleReader,
   type ExternalBundleComposition,
 } from '../../domain/ports/capabilities/bundle-reader.capability';
-import type { BundleDefinition } from '../../domain/types/bundle.types';
+import type {
+  BundleDefinition,
+  BundleDefinitionVersion,
+} from '../../domain/types/bundle.types';
+import {
+  sameBundleComposition,
+  type BundleDefinitionSource,
+  type BundleMasterImportReason,
+  type BundleMasterImportStatus,
+  type ImportedBundleDefinition,
+  type SyncedMasterProduct,
+} from '../../domain/types/bundle-master-import.types';
 import {
   BUNDLE_DEFINITION_SERVICE_TOKEN,
+  BUNDLE_MASTER_IMPORT_REPOSITORY_TOKEN,
   PRODUCT_VARIANT_REPOSITORY_TOKEN,
 } from '../../products.tokens';
 import { ProductVariantRepositoryPort } from '../../domain/ports/product-variant-repository.port';
+import { BundleMasterImportRepositoryPort } from '../../domain/ports/bundle-master-import-repository.port';
 import { IBundleDefinitionService } from './bundle-definition.service.interface';
+import type { BundleComponentInput } from './bundle-definition.service.interface';
 import type {
+  BundleMasterImportAttention,
   BundleReadingMaster,
   IBundleMasterSyncService,
   MasterBundleComposition,
@@ -46,6 +71,15 @@ interface MasterBinding {
   externalProductId: string;
   adapter: ProductMasterPort;
 }
+
+interface MappedComposition {
+  components: MasterBundleComposition['components'];
+  /** The master's product ids of the components not in OpenLinker yet. */
+  unmapped: string[];
+}
+
+/** What one import did: `null` when the master does not sell the product as a bundle. */
+type ImportOneResult = { imported: ImportedBundleDefinition | null } | null;
 
 @Injectable()
 export class BundleMasterSyncService implements IBundleMasterSyncService {
@@ -59,7 +93,9 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
     @Inject(PRODUCT_VARIANT_REPOSITORY_TOKEN)
     private readonly variants: ProductVariantRepositoryPort,
     @Inject(BUNDLE_DEFINITION_SERVICE_TOKEN)
-    private readonly bundles: IBundleDefinitionService
+    private readonly bundles: IBundleDefinitionService,
+    @Inject(BUNDLE_MASTER_IMPORT_REPOSITORY_TOKEN)
+    private readonly imports: BundleMasterImportRepositoryPort
   ) {}
 
   async findBundleReadingMaster(variantId: string): Promise<BundleReadingMaster | null> {
@@ -130,13 +166,214 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
       );
     }
 
+    const { components, unmapped } = await this.mapComposition(binding.connectionId, composition);
+    if (unmapped.length > 0) {
+      throw new BundleMasterSyncRefusedError(
+        'component-unmapped',
+        unmappedDetail(unmapped),
+        unmapped
+      );
+    }
+    return { connectionId: binding.connectionId, components };
+  }
+
+  async syncFromMaster(variantId: string): Promise<BundleDefinition> {
+    const preview = await this.previewComposition(variantId);
+    // The definition service refuses nesting and versions the write; it never
+    // overwrites a stored version, so open orders keep the composition they froze.
+    const existing = await this.bundles.get(variantId);
+    const inputs = withGiftSettings(preview.components, existing);
+    const source: BundleDefinitionSource = { kind: 'master', connectionId: preview.connectionId };
+    return existing === null
+      ? this.bundles.create(variantId, inputs, source)
+      : this.bundles.update(variantId, inputs, source);
+  }
+
+  async importAfterProductSync(
+    connectionId: string,
+    adapter: ProductMasterPort,
+    products: readonly SyncedMasterProduct[]
+  ): Promise<ImportedBundleDefinition[]> {
+    if (!isBundleReader(adapter) || products.length === 0) {
+      return [];
+    }
+    const imported: ImportedBundleDefinition[] = [];
+    const notBundles: string[] = [];
+    for (const product of products) {
+      try {
+        const result = await this.importOne(connectionId, adapter, product);
+        if (result === null) {
+          notBundles.push(product.externalProductId);
+        } else if (result.imported !== null) {
+          imported.push(result.imported);
+        }
+      } catch (error) {
+        // A failed read says nothing about the composition, so the last result
+        // stays as it was and the next product sync asks again.
+        this.logger.warn(
+          `bundle_master_import_failed connectionId=${connectionId} ` +
+            `externalProductId=${product.externalProductId} productId=${product.productId}: ` +
+            `${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+    try {
+      await this.imports.removeForProducts(connectionId, notBundles);
+    } catch (error) {
+      this.logger.warn(
+        `bundle_master_import_cleanup_failed connectionId=${connectionId} ` +
+          `products=${String(notBundles.length)}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    return imported;
+  }
+
+  async getImportStatus(variantId: string): Promise<BundleMasterImportStatus | null> {
+    const [status] = await this.imports.findByVariantIds([variantId]);
+    return status ?? null;
+  }
+
+  async listImportsNeedingAttention(limit: number): Promise<BundleMasterImportAttention> {
+    const [items, total] = await Promise.all([
+      this.imports.listNeedingAttention(limit),
+      this.imports.countNeedingAttention(),
+    ]);
+    return { items, total };
+  }
+
+  /**
+   * Import one product the sync has just written. Returns `null` when the master
+   * does not sell it as a bundle. A composition that cannot be used, or a
+   * definition changed or deleted in OpenLinker, leaves the definition as it is
+   * and records why.
+   */
+  private async importOne(
+    connectionId: string,
+    adapter: ProductMasterPort & BundleReader,
+    product: SyncedMasterProduct
+  ): Promise<ImportOneResult> {
+    let composition: ExternalBundleComposition | null = null;
+    let unreadable: MasterBundleUnreadableError | null = null;
+    try {
+      composition = await adapter.readBundleComposition(product.externalProductId);
+    } catch (error) {
+      if (!(error instanceof MasterBundleUnreadableError)) {
+        throw error;
+      }
+      unreadable = error;
+    }
+    if (unreadable === null && (composition === null || composition.components.length === 0)) {
+      return null;
+    }
+
+    const record = async (
+      variantId: string | null,
+      outcome: BundleMasterImportStatus['outcome'],
+      reason: BundleMasterImportReason | null = null,
+      detail: string | null = null,
+      componentIds: string[] = []
+    ): Promise<void> => {
+      await this.imports.record({
+        connectionId,
+        externalProductId: product.externalProductId,
+        productId: product.productId,
+        variantId,
+        outcome,
+        reason,
+        detail,
+        componentIds,
+        checkedAt: new Date(),
+      });
+    };
+
+    const live = (await this.variants.findByProductId(product.productId)).filter(
+      (variant) => variant.isStale !== true
+    );
+    if (live.length === 0) {
+      return { imported: null };
+    }
+    if (live.length > 1) {
+      await record(
+        null,
+        'refused',
+        'bundle-has-variants',
+        `Product ${product.externalProductId} has ${String(live.length)} variants`
+      );
+      return { imported: null };
+    }
+    const variantId = live[0].id;
+    if (unreadable !== null) {
+      await record(variantId, 'refused', 'component-unreadable', unreadable.message, [
+        ...unreadable.componentIds,
+      ]);
+      return { imported: null };
+    }
+
+    const mapped = await this.mapComposition(connectionId, composition as ExternalBundleComposition);
+    if (mapped.unmapped.length > 0) {
+      await record(variantId, 'refused', 'component-unmapped', unmappedDetail(mapped.unmapped), [
+        ...mapped.unmapped,
+      ]);
+      return { imported: null };
+    }
+
+    const current = await this.bundles.get(variantId);
+    if (current !== null && sameBundleComposition(current.components, mapped.components)) {
+      await record(variantId, 'unchanged');
+      return { imported: null };
+    }
+    const history = await this.bundles.history(variantId);
+    if (current === null && history.length > 0) {
+      await record(variantId, 'kept', 'deleted-in-openlinker');
+      return { imported: null };
+    }
+    if (current !== null && !followsMaster(current, history)) {
+      await record(variantId, 'kept', 'edited-in-openlinker');
+      return { imported: null };
+    }
+
+    const inputs = withGiftSettings(mapped.components, current);
+    const source: BundleDefinitionSource = { kind: 'master', connectionId };
+    let written: BundleDefinition;
+    try {
+      written =
+        current === null
+          ? await this.bundles.create(variantId, inputs, source)
+          : await this.bundles.update(variantId, inputs, source);
+    } catch (error) {
+      if (error instanceof BundleNestingError) {
+        await record(variantId, 'refused', 'nesting', error.message);
+        return { imported: null };
+      }
+      if (error instanceof BundleDefinitionInvalidError) {
+        await record(variantId, 'refused', 'invalid-composition', error.message);
+        return { imported: null };
+      }
+      throw error;
+    }
+    await record(variantId, 'imported');
+    return {
+      imported: {
+        variantId,
+        productId: product.productId,
+        version: written.version,
+        created: current === null,
+      },
+    };
+  }
+
+  /** The master's components as OL variants; the ones not in OpenLinker yet are named. */
+  private async mapComposition(
+    connectionId: string,
+    composition: ExternalBundleComposition
+  ): Promise<MappedComposition> {
     const unmapped: string[] = [];
     const components: MasterBundleComposition['components'] = [];
     for (const component of composition.components) {
       const internalVariantId = await this.identifierMapping.getInternalId(
         CORE_ENTITY_TYPE.ProductVariant,
         component.externalVariantId,
-        binding.connectionId
+        connectionId
       );
       if (internalVariantId === null) {
         unmapped.push(component.externalProductId);
@@ -153,25 +390,7 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
         quantity: component.quantity,
       });
     }
-    if (unmapped.length > 0) {
-      throw new BundleMasterSyncRefusedError(
-        'component-unmapped',
-        `Component product(s) ${unmapped.join(', ')} are not synced into OpenLinker yet`,
-        unmapped
-      );
-    }
-    return { connectionId: binding.connectionId, components };
-  }
-
-  async syncFromMaster(variantId: string): Promise<BundleDefinition> {
-    const preview = await this.previewComposition(variantId);
-    const inputs = preview.components.map((c) => ({ variantId: c.variantId, quantity: c.quantity }));
-    // The definition service refuses nesting and versions the write; it never
-    // overwrites a stored version, so open orders keep the composition they froze.
-    const existing = await this.bundles.get(variantId);
-    return existing === null
-      ? this.bundles.create(variantId, inputs)
-      : this.bundles.update(variantId, inputs);
+    return { components, unmapped };
   }
 
   /**
@@ -242,4 +461,52 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
     }
     return null;
   }
+}
+
+function unmappedDetail(unmapped: readonly string[]): string {
+  return `Component product(s) ${unmapped.join(', ')} are not synced into OpenLinker yet`;
+}
+
+/**
+ * Whether the current definition still holds what the master last gave it, so
+ * an import may replace it. True when an import wrote the current version, or
+ * when an operator changed only gift settings after the last import (the parts
+ * and quantities are the imported ones).
+ */
+function followsMaster(
+  current: BundleDefinition,
+  history: readonly BundleDefinitionVersion[]
+): boolean {
+  const currentVersion = history.find((version) => version.version === current.version);
+  if (currentVersion?.source.kind === 'master') {
+    return true;
+  }
+  const lastImported = [...history]
+    .reverse()
+    .find((version) => version.version < current.version && version.source.kind === 'master');
+  return lastImported !== undefined && sameBundleComposition(current.components, lastImported.components);
+}
+
+/**
+ * The master's components, with the gift settings an operator gave a component
+ * in OpenLinker kept for each component that is still in the bundle. The master
+ * has no gift settings, so a sync must not erase them.
+ */
+function withGiftSettings(
+  components: readonly { variantId: string; quantity: number }[],
+  current: BundleDefinition | null
+): BundleComponentInput[] {
+  return components.map((component) => {
+    const before = current?.components.find(
+      (candidate) => candidate.variantId === component.variantId && candidate.giftSlot === true
+    );
+    return before === undefined
+      ? { variantId: component.variantId, quantity: component.quantity }
+      : {
+          variantId: component.variantId,
+          quantity: component.quantity,
+          giftSlot: true,
+          ...(before.documentForm !== undefined && { documentForm: before.documentForm }),
+        };
+  });
 }

@@ -5,7 +5,14 @@
  */
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { bundlesQueryKeys } from '../api/bundles.query-keys';
-import type { BundleCreationTarget, BundleDefinition, BundleDetail, BundleHistoryEntry, BundleUsedIn } from '../api/bundles.types';
+import type {
+  BundleCreationTarget,
+  BundleDefinition,
+  BundleDetail,
+  BundleHistoryEntry,
+  BundleMasterImportAttention,
+  BundleUsedIn,
+} from '../api/bundles.types';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import type { ApiError } from '../../../shared/api/api-error';
 
@@ -85,6 +92,20 @@ export function useBundleCreationTargetsQuery(): UseQueryResult<BundleCreationTa
   return useQuery<BundleCreationTarget[], ApiError>({
     queryKey: bundlesQueryKeys.creationTargets,
     queryFn: () => apiClient.bundles.creationTargets(),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+/** The master bundles the last automatic import refused or kept (#4770). */
+export function useBundleMasterImportsQuery(
+  enabled: boolean
+): UseQueryResult<BundleMasterImportAttention, ApiError> {
+  const apiClient = useApiClient();
+  return useQuery<BundleMasterImportAttention, ApiError>({
+    queryKey: bundlesQueryKeys.masterImports,
+    queryFn: () => apiClient.bundles.masterImports(),
+    enabled,
     retry: false,
     staleTime: 60_000,
   });

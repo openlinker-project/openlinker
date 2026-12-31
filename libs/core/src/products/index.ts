@@ -58,8 +58,29 @@ export {
   isBundleGiftDocumentForm,
 } from './domain/types/bundle.types';
 export type { BundleDefinitionRepositoryPort } from './domain/ports/bundle-definition-repository.port';
+// Automatic import of bundle compositions from the product master (#4770)
+export type {
+  BundleDefinitionSource,
+  BundleDefinitionSourceKind,
+  BundleMasterImportOutcome,
+  BundleMasterImportReason,
+  BundleMasterImportStatus,
+  ImportedBundleDefinition,
+  SyncedMasterProduct,
+} from './domain/types/bundle-master-import.types';
+export {
+  BundleDefinitionSourceKindValues,
+  BundleMasterImportOutcomeValues,
+  BundleMasterImportReasonValues,
+  OPERATOR_BUNDLE_SOURCE,
+  isBundleMasterImportOutcome,
+  isBundleMasterImportReason,
+  sameBundleComposition,
+} from './domain/types/bundle-master-import.types';
+export type { BundleMasterImportRepositoryPort } from './domain/ports/bundle-master-import-repository.port';
 export type {
   IBundleMasterSyncService,
+  BundleMasterImportAttention,
   BundleReadingMaster,
   MasterBundleComposition,
   MasterBundleComponentPreview,

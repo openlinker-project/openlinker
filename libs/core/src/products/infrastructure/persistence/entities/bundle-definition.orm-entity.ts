@@ -26,6 +26,18 @@ export class BundleDefinitionOrmEntity {
   @Column({ type: 'jsonb' })
   components!: Record<string, unknown>[];
 
+  /**
+   * Who wrote the version (#4770): `operator`, or `master` for an import from the
+   * product master. `NULL` on a version written before this was recorded, read as
+   * `operator`.
+   */
+  @Column({ type: 'text', nullable: true })
+  source!: string | null;
+
+  /** The product master an imported version was read from; `NULL` otherwise. */
+  @Column({ type: 'uuid', nullable: true })
+  sourceConnectionId!: string | null;
+
   /** Set on every version of a variant when the bundle is deleted; history stays. */
   @Column({ type: 'timestamptz', nullable: true })
   retiredAt!: Date | null;

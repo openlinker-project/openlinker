@@ -60,7 +60,7 @@ connection for a second catalogue.
 | Categories | `category_id` and `getInventoryCategories` | The full path from the root. |
 | Features | `text_fields.features` | The manufacturer is added as a feature (`Producent` when the language is `pl`, else `Manufacturer`) unless the features already name one. |
 | Photos | `images` | Photos uploaded to Base and external links, in gallery order. |
-| Bundle composition | `is_bundle`, `bundle_products` | On demand, see [Bundles](#bundles). |
+| Bundle composition | `is_bundle`, `bundle_products` | After each product sync, see [Bundles](#bundles). |
 
 ### Variant attributes
 
@@ -81,8 +81,11 @@ The adapter does not guess: one name that does not fit moves the whole product t
 ### Bundles
 
 A bundle in Base is synced as an ordinary product. The adapter also reads its composition (`BundleReader`, ADR-083):
-the components and the units of each. OpenLinker copies it into the bundle definition when an operator chooses
-**Sync composition from Base** on the bundle. It does not copy it by itself.
+the components and the units of each. After each product sync, OpenLinker writes it into the bundle definition by
+itself (#4770). It does not overwrite a definition whose components or quantities were changed in OpenLinker, and it
+does not create again a definition deleted in OpenLinker. A composition it cannot use changes nothing; the bundles
+page lists it with the reason. **Sync now from Base** on the bundle writes the composition at once, also over a
+definition changed in OpenLinker. The components of a bundle that are not in the same page are read in one call.
 
 Base keeps the composition on the bundle as `bundle_products`: units by the Base id of the component. A component
 is a product without variants or one variant. A product without variants is named by its synthetic variant

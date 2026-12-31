@@ -60,8 +60,17 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   CORE_ENTITY_TYPE,
 } from '@openlinker/core/identifier-mapping';
+import {
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  type IBundleStockWriteBackService,
+} from '@openlinker/core/inventory';
+import {
+  ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
+  type IOrderProvisioningResumeService,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 import { propagateTaxRateChanges } from './tax-rate-propagation';
+import { followUpImportedBundles } from './bundle-import-follow-up';
 
 type SyncJob = SyncJobEntity;
 
@@ -75,7 +84,12 @@ export class MasterProductSyncBatchHandler implements SyncJobHandler {
     @Inject(JOB_ENQUEUE_TOKEN)
     private readonly jobEnqueue: JobEnqueuePort,
     @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
-    private readonly identifierMapping: IdentifierMappingQueryPort
+    private readonly identifierMapping: IdentifierMappingQueryPort,
+    // #4770 - the bundle definitions the sync imported get their stock republished.
+    @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
+    private readonly bundleStock: IBundleStockWriteBackService,
+    @Inject(ORDER_PROVISIONING_RESUME_SERVICE_TOKEN)
+    private readonly provisioningResume: IOrderProvisioningResumeService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -150,6 +164,16 @@ export class MasterProductSyncBatchHandler implements SyncJobHandler {
         one.taxRateChanges
       );
     }
+
+    await followUpImportedBundles(
+      {
+        bundleStock: this.bundleStock,
+        provisioningResume: this.provisioningResume,
+        logger: this.logger,
+      },
+      job.connectionId,
+      result.bundlesImported
+    );
 
     const requeued = await this.requeueFailures(job, result.failures);
 

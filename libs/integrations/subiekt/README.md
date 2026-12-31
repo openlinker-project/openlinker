@@ -80,6 +80,12 @@ or writes anything. Behaviour worth knowing:
 - Like `ModifiedProductLister`, this capability is guard-only: it is not listed in
   the manifest and not in the core capability set, it is found by checking the
   adapter.
+- After each product sync, OpenLinker reads the komplet of every synced towar and
+  writes it into the bundle definition by itself (#4770). That costs one bridge
+  call per towar. A definition whose components or quantities were changed in
+  OpenLinker is not overwritten, and a komplet OpenLinker cannot use changes
+  nothing and is listed on the bundles page with the reason. **Sync now** on the
+  bundle writes the komplet at once.
 - **Watch for a double decrement.** Subiekt itself takes the components out of
   stock when a komplet is sold. If OpenLinker also decrements the components for
   the same sale (because it knows the bundle composition), the same units would be

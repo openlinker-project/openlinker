@@ -16,6 +16,10 @@ import {
   type BundleDefinitionVersion,
   type MultipackConfirmation,
 } from '../../../domain/types/bundle.types';
+import {
+  OPERATOR_BUNDLE_SOURCE,
+  type BundleDefinitionSource,
+} from '../../../domain/types/bundle-master-import.types';
 
 @Injectable()
 export class BundleDefinitionRepository implements BundleDefinitionRepositoryPort {
@@ -74,6 +78,7 @@ export class BundleDefinitionRepository implements BundleDefinitionRepositoryPor
       ...this.toDomain(row),
       createdAt: row.createdAt,
       retired: row.retiredAt !== null && row.retiredAt !== undefined,
+      source: readSource(row),
     }));
   }
 
@@ -88,15 +93,21 @@ export class BundleDefinitionRepository implements BundleDefinitionRepositoryPor
 
   async insertNextVersion(
     variantId: string,
-    components: BundleComponent[]
+    components: BundleComponent[],
+    source: BundleDefinitionSource
   ): Promise<BundleDefinition> {
     try {
       const rows = (await this.repository.query(
-        `INSERT INTO "bundle_definitions" ("variantId", "version", "components")
-         SELECT $1, COALESCE(MAX("version"), 0) + 1, $2::jsonb
+        `INSERT INTO "bundle_definitions" ("variantId", "version", "components", "source", "sourceConnectionId")
+         SELECT $1, COALESCE(MAX("version"), 0) + 1, $2::jsonb, $3, $4
            FROM "bundle_definitions" WHERE "variantId" = $1
          RETURNING "variantId", "version", "components"`,
-        [variantId, JSON.stringify(components)]
+        [
+          variantId,
+          JSON.stringify(components),
+          source.kind,
+          source.kind === 'master' ? source.connectionId : null,
+        ]
       )) as RawRow[];
       return this.rowToDomain(rows[0]);
     } catch (error) {
@@ -177,6 +188,13 @@ export class BundleDefinitionRepository implements BundleDefinitionRepositoryPor
   private toDomain(entity: BundleDefinitionOrmEntity): BundleDefinition {
     return this.rowToDomain(entity);
   }
+}
+
+/** A version with no recorded writer, or one this build does not know, reads as `operator`. */
+function readSource(row: BundleDefinitionOrmEntity): BundleDefinitionSource {
+  return row.source === 'master' && typeof row.sourceConnectionId === 'string'
+    ? { kind: 'master', connectionId: row.sourceConnectionId }
+    : OPERATOR_BUNDLE_SOURCE;
 }
 
 interface RawRow {

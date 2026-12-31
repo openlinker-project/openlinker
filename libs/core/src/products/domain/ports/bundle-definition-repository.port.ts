@@ -10,6 +10,7 @@ import type {
   BundleDefinitionVersion,
   MultipackConfirmation,
 } from '../types/bundle.types';
+import type { BundleDefinitionSource } from '../types/bundle-master-import.types';
 
 export interface BundleDefinitionRepositoryPort {
   /** The latest version of each variant's definition, retired ones excluded. */
@@ -36,13 +37,14 @@ export interface BundleDefinitionRepositoryPort {
   withVariantsLocked<T>(variantIds: readonly string[], work: () => Promise<T>): Promise<T>;
 
   /**
-   * Insert version `max + 1` (1 for a variant with no history) and return it.
-   * The unique `(variantId, version)` index is the last-resort guard; a violation
-   * is raised as `BundleDefinitionConcurrentWriteError`.
+   * Insert version `max + 1` (1 for a variant with no history) and return it,
+   * recording who wrote it. The unique `(variantId, version)` index is the
+   * last-resort guard; a violation is raised as `BundleDefinitionConcurrentWriteError`.
    */
   insertNextVersion(
     variantId: string,
-    components: BundleDefinition['components']
+    components: BundleDefinition['components'],
+    source: BundleDefinitionSource
   ): Promise<BundleDefinition>;
 
   /** Which of the given (variant, pack quantity) pairs an operator has confirmed. */

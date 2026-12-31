@@ -62,6 +62,14 @@ respectively. Both are referenced in the
 [plugin author guide](../../../docs/plugin-author-guide.md) as the
 canonical examples.
 
+## Packs
+
+`PrestashopProductMasterAdapter` reads the components of a PrestaShop pack (`BundleReader`, ADR-083) from the same
+product resource the sync already read. After each product sync, OpenLinker writes the composition into the bundle
+definition by itself (#4770). A definition whose components or quantities were changed in OpenLinker is not
+overwritten, and a pack OpenLinker cannot use changes nothing and is listed on the bundles page with the reason.
+**Sync now** on the bundle writes the composition at once.
+
 ## Operator / runtime docs
 
 For setting up a PrestaShop connection in production (PHP module

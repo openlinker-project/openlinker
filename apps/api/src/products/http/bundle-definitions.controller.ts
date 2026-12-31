@@ -44,6 +44,7 @@ import {
   BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
   type IBundleMasterSyncService,
   type BundleDefinition,
+  type BundleMasterImportStatus,
   type IBundleDefinitionService,
 } from '@openlinker/core/products';
 import {
@@ -59,9 +60,12 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { productImageProxyPath } from './product-image-path';
 import type {
-  BundleProductSummaryDto} from './dto/bundle-definition.dto';
+  BundleMasterImportStatusDto,
+  BundleProductSummaryDto,
+} from './dto/bundle-definition.dto';
 import {
   BundleCreatedResponseDto,
+  BundleMasterImportAttentionResponseDto,
   BundleDefinitionResponseDto,
   BundleHistoryEntryResponseDto,
   BundleUsedInResponseDto,
@@ -86,6 +90,23 @@ function toDto(definition: BundleDefinition): BundleDefinitionResponseDto {
     })),
   };
 }
+
+/** The detail text stays out: it is a log line, and a surface shows its own copy per reason. */
+function toImportStatusDto(status: BundleMasterImportStatus): BundleMasterImportStatusDto {
+  return {
+    connectionId: status.connectionId,
+    externalProductId: status.externalProductId,
+    productId: status.productId,
+    variantId: status.variantId,
+    outcome: status.outcome,
+    reason: status.reason,
+    componentIds: status.componentIds,
+    checkedAt: status.checkedAt.toISOString(),
+  };
+}
+
+const MASTER_IMPORTS_DEFAULT_LIMIT = 50;
+const MASTER_IMPORTS_MAX_LIMIT = 200;
 
 /** Domain error -> HTTP, with the stable machine-readable `code` an operator surface branches on. */
 function mapError(error: unknown): never {
@@ -136,6 +157,29 @@ export class BundleDefinitionsController {
     @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
     private readonly bundleStock: IBundleStockWriteBackService
   ) {}
+
+  /** Name, SKU and gross price per product, for a row that names no variant. */
+  private async summariseProducts(
+    productIds: readonly string[]
+  ): Promise<Map<string, BundleProductSummaryDto>> {
+    const unique = [...new Set(productIds)];
+    if (unique.length === 0) {
+      return new Map();
+    }
+    const productList = await this.products.getProductsByIds(unique);
+    return new Map(
+      productList.map((product) => [
+        product.id,
+        {
+          name: product.name ?? null,
+          sku: product.sku ?? null,
+          price: product.price ?? null,
+          currency: product.currency ?? null,
+          imageUrl: productImageProxyPath(product),
+        },
+      ])
+    );
+  }
 
   /** Name, SKU and gross price per variant, in one batched read (never per row). */
   private async summarise(
@@ -247,6 +291,40 @@ export class BundleDefinitionsController {
       variantId: body.variantId,
       packQuantity: body.packQuantity,
       releasedOrders: released.enqueued,
+    };
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('master-imports')
+  @ApiOperation({
+    summary: 'Bundles in the product master the automatic import did not take',
+    description:
+      'The bundles whose last import was refused (the composition cannot be used) or kept (the definition was changed or deleted in OpenLinker), newest first (#4770). ' +
+      '`limit` defaults to 50, at most 200; `total` counts them all.',
+  })
+  @ApiResponse({ status: 200, type: BundleMasterImportAttentionResponseDto })
+  async masterImports(@Query('limit') limit?: string): Promise<BundleMasterImportAttentionResponseDto> {
+    const parsed = Number(limit);
+    const take =
+      Number.isInteger(parsed) && parsed > 0
+        ? Math.min(parsed, MASTER_IMPORTS_MAX_LIMIT)
+        : MASTER_IMPORTS_DEFAULT_LIMIT;
+    const { items, total } = await this.masterSync.listImportsNeedingAttention(take);
+    const byVariant = await this.summarise(
+      items.flatMap((item) => (item.variantId === null ? [] : [item.variantId]))
+    );
+    const byProduct = await this.summariseProducts(
+      items.filter((item) => item.variantId === null).map((item) => item.productId)
+    );
+    const empty: BundleProductSummaryDto = { name: null, sku: null, price: null, currency: null, imageUrl: null };
+    return {
+      total,
+      items: items.map((item) => ({
+        ...toImportStatusDto(item),
+        product:
+          (item.variantId === null ? byProduct.get(item.productId) : byVariant.get(item.variantId)) ??
+          empty,
+      })),
     };
   }
 
@@ -384,6 +462,7 @@ export class BundleDefinitionsController {
       // resolved reads as "cannot sync", not as a failed detail read.
       this.masterSync.findBundleReadingMaster(variantId).catch(() => null),
     ]);
+    const masterImport = await this.masterSync.getImportStatus(variantId).catch(() => null);
     const emptySummary: BundleProductSummaryDto = { name: null, sku: null, price: null, currency: null, imageUrl: null };
     const atpByVariant = new Map(rows.map((row) => [row.productVariantId, row.availableToPromise]));
     const componentAvailability = definition.components.map((c) => {
@@ -403,6 +482,7 @@ export class BundleDefinitionsController {
       ...toDto(definition),
       productId: bundleVariant?.productId ?? null,
       composedByMaster: master,
+      masterImport: masterImport === null ? null : toImportStatusDto(masterImport),
       bundle: summaries.get(variantId) ?? emptySummary,
       openOrdersOnOlderComposition: versionCounts
         .filter((entry) => entry.version < definition.version)
@@ -436,7 +516,8 @@ export class BundleDefinitionsController {
   @ApiOperation({
     summary: 'Write the master\'s composition as the next version of this bundle',
     description:
-      'Runs only on this explicit call. Never edits an existing version, so open orders keep the composition they were frozen with. ' +
+      'Runs now. The product sync also imports the composition by itself (#4770); this call takes the master\'s composition even over a definition changed in OpenLinker, and the next automatic import then follows the master again. ' +
+      'Never edits an existing version, so open orders keep the composition they were frozen with. Gift settings of components still in the bundle are kept. ' +
       '422 BUNDLE_MASTER_SYNC_REFUSED when the master cannot read bundles, the product is not a pack there, or a component is not synced into OpenLinker (#3932).',
   })
   @ApiResponse({ status: 200, type: BundleDefinitionResponseDto })

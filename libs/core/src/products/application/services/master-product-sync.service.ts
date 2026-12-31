@@ -19,7 +19,17 @@ import {
 } from '@openlinker/core/integrations';
 import { IIdentifierMappingService, IDENTIFIER_MAPPING_SERVICE_TOKEN, CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import { EventPublisherPort, EVENT_PUBLISHER_TOKEN } from '@openlinker/core/events';
-import { PRODUCTS_SERVICE_TOKEN, TAX_RATE_JOURNAL_SERVICE_TOKEN, PRICE_CHANGE_OBSERVER_TOKEN } from '../../products.tokens';
+import {
+  BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
+  PRODUCTS_SERVICE_TOKEN,
+  TAX_RATE_JOURNAL_SERVICE_TOKEN,
+  PRICE_CHANGE_OBSERVER_TOKEN,
+} from '../../products.tokens';
+import type {
+  ImportedBundleDefinition,
+  SyncedMasterProduct,
+} from '../../domain/types/bundle-master-import.types';
+import { IBundleMasterSyncService } from './bundle-master-sync.service.interface';
 import type { PriceBaseline } from '../types/price-baseline.types';
 import { PriceChangeObserverPort } from '../../domain/ports/price-change-observer.port';
 import { ITaxRateJournalService } from './tax-rate-journal.service.interface';
@@ -75,7 +85,12 @@ export class MasterProductSyncService implements IMasterProductSyncService {
     // never a boot failure.
     @Optional()
     @Inject(PRICE_CHANGE_OBSERVER_TOKEN)
-    private readonly priceChangeObserver?: PriceChangeObserverPort
+    private readonly priceChangeObserver?: PriceChangeObserverPort,
+    // Automatic import of bundle compositions (#4770). Provided by this module;
+    // optional only so a test or host that builds the sync by hand needs no stub.
+    @Optional()
+    @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
+    private readonly bundleImport?: IBundleMasterSyncService
   ) {}
 
   async syncFromMasterByExternalId(
@@ -94,13 +109,20 @@ export class MasterProductSyncService implements IMasterProductSyncService {
     const priceBaseline = this.priceChangeObserver
       ? await this.fetchPriceBaseline([internalProductId])
       : null;
-    return this.syncOneFromMaster(
+    const result = await this.syncOneFromMaster(
       connectionId,
       externalId,
       productAdapter,
       internalProductId,
       priceBaseline
     );
+    if (result.masterDeleted || this.bundleImport === undefined) {
+      return result;
+    }
+    const bundlesImported = await this.importBundles(connectionId, productAdapter, [
+      { externalProductId: externalId, productId: internalProductId },
+    ]);
+    return { ...result, bundlesImported };
   }
 
   /**
@@ -182,19 +204,22 @@ export class MasterProductSyncService implements IMasterProductSyncService {
       ? await this.fetchPriceBaseline([...internalIdByExternalId.values()])
       : null;
 
+    const synced: SyncedMasterProduct[] = [];
     for (const [externalId, internalProductId] of internalIdByExternalId) {
       // Per product, so one failure costs one product rather than the page. The
       // caller re-enqueues what failed as an ordinary per-product job.
       try {
-        results.push(
-          await this.syncOneFromMaster(
-            connectionId,
-            externalId,
-            productAdapter,
-            internalProductId,
-            priceBaseline
-          )
+        const result = await this.syncOneFromMaster(
+          connectionId,
+          externalId,
+          productAdapter,
+          internalProductId,
+          priceBaseline
         );
+        results.push(result);
+        if (!result.masterDeleted) {
+          synced.push({ externalProductId: externalId, productId: internalProductId });
+        }
       } catch (error) {
         failures.push({
           externalId,
@@ -204,7 +229,35 @@ export class MasterProductSyncService implements IMasterProductSyncService {
       }
     }
 
-    return { results, failures, prefetched };
+    // After the whole page, so a bundle whose components sit later in the same
+    // page finds them already in OpenLinker.
+    const bundlesImported = await this.importBundles(connectionId, productAdapter, synced);
+
+    return { results, failures, prefetched, bundlesImported };
+  }
+
+  /**
+   * Import the bundle compositions of the products just synced (#4770), through
+   * the same adapter instance. Best-effort: the products are already saved, so a
+   * failure here is logged and never fails the sync.
+   */
+  private async importBundles(
+    connectionId: string,
+    productAdapter: ProductMasterPort,
+    products: readonly SyncedMasterProduct[]
+  ): Promise<ImportedBundleDefinition[]> {
+    if (this.bundleImport === undefined || products.length === 0) {
+      return [];
+    }
+    try {
+      return await this.bundleImport.importAfterProductSync(connectionId, productAdapter, products);
+    } catch (error) {
+      this.logger.warn(
+        `bundle_master_import_failed connectionId=${connectionId} products=${String(products.length)}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      return [];
+    }
   }
 
   /**

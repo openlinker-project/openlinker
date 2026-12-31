@@ -20,7 +20,7 @@ describe('BundleDefinitionRepository', () => {
     const orm = { query: jest.fn().mockRejectedValue(uniqueViolation('UQ_bundle_definitions_variant_version')) };
     const repository = new BundleDefinitionRepository(orm as never);
 
-    await expect(repository.insertNextVersion('v-set', [])).rejects.toBeInstanceOf(
+    await expect(repository.insertNextVersion('v-set', [], { kind: 'operator' })).rejects.toBeInstanceOf(
       BundleDefinitionConcurrentWriteError
     );
   });
@@ -30,6 +30,6 @@ describe('BundleDefinitionRepository', () => {
     const orm = { query: jest.fn().mockRejectedValue(boom) };
     const repository = new BundleDefinitionRepository(orm as never);
 
-    await expect(repository.insertNextVersion('v-set', [])).rejects.toBe(boom);
+    await expect(repository.insertNextVersion('v-set', [], { kind: 'operator' })).rejects.toBe(boom);
   });
 });

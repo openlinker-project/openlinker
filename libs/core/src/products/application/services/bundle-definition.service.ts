@@ -17,6 +17,10 @@ import {
   BundleNestingError,
 } from '../../domain/exceptions/bundle-definition.errors';
 import { isBundleGiftDocumentForm } from '../../domain/types/bundle.types';
+import {
+  OPERATOR_BUNDLE_SOURCE,
+  type BundleDefinitionSource,
+} from '../../domain/types/bundle-master-import.types';
 import type {
   BundleComponent,
   BundleDefinition,
@@ -38,12 +42,20 @@ export class BundleDefinitionService implements IBundleDefinitionService {
     private readonly variants: ProductVariantRepositoryPort
   ) {}
 
-  async create(variantId: string, components: BundleComponentInput[]): Promise<BundleDefinition> {
-    return this.write(variantId, components, 'create');
+  async create(
+    variantId: string,
+    components: BundleComponentInput[],
+    source: BundleDefinitionSource = OPERATOR_BUNDLE_SOURCE
+  ): Promise<BundleDefinition> {
+    return this.write(variantId, components, 'create', source);
   }
 
-  async update(variantId: string, components: BundleComponentInput[]): Promise<BundleDefinition> {
-    return this.write(variantId, components, 'update');
+  async update(
+    variantId: string,
+    components: BundleComponentInput[],
+    source: BundleDefinitionSource = OPERATOR_BUNDLE_SOURCE
+  ): Promise<BundleDefinition> {
+    return this.write(variantId, components, 'update', source);
   }
 
   async delete(variantId: string): Promise<void> {
@@ -102,17 +114,19 @@ export class BundleDefinitionService implements IBundleDefinitionService {
   private async write(
     variantId: string,
     inputs: BundleComponentInput[],
-    mode: 'create' | 'update'
+    mode: 'create' | 'update',
+    source: BundleDefinitionSource
   ): Promise<BundleDefinition> {
     return this.bundles.withVariantsLocked([variantId, ...inputs.map((i) => i.variantId)], () =>
-      this.writeLocked(variantId, inputs, mode)
+      this.writeLocked(variantId, inputs, mode, source)
     );
   }
 
   private async writeLocked(
     variantId: string,
     inputs: BundleComponentInput[],
-    mode: 'create' | 'update'
+    mode: 'create' | 'update',
+    source: BundleDefinitionSource
   ): Promise<BundleDefinition> {
     const [existing] = await this.bundles.findCurrentByVariantIds([variantId]);
     if (mode === 'create' && existing !== undefined) {
@@ -188,6 +202,6 @@ export class BundleDefinitionService implements IBundleDefinitionService {
       }
     }
     const components = [...merged.values()];
-    return this.bundles.insertNextVersion(variantId, components);
+    return this.bundles.insertNextVersion(variantId, components, source);
   }
 }

@@ -8,6 +8,8 @@ import { SyncJobExecutionError } from '@openlinker/core/sync';
 import type { JobEnqueuePort, SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import type { IMasterProductSyncService, MasterProductSyncResult } from '@openlinker/core/products';
 import type { IdentifierMappingQueryPort } from '@openlinker/core/identifier-mapping';
+import type { IBundleStockWriteBackService } from '@openlinker/core/inventory';
+import type { IOrderProvisioningResumeService } from '@openlinker/core/orders';
 
 const syncedProduct = (overrides: Partial<MasterProductSyncResult> = {}): MasterProductSyncResult => ({
   internalProductId: 'ol_product_1',
@@ -25,14 +27,21 @@ describe('MasterProductSyncBatchHandler', () => {
   let masterProductSync: jest.Mocked<IMasterProductSyncService>;
   let jobEnqueue: jest.Mocked<JobEnqueuePort>;
   let identifierMapping: jest.Mocked<IdentifierMappingQueryPort>;
+  let bundleStock: { requestRepublish: jest.Mock };
+  let provisioningResume: { resumeMultipackHeldOrders: jest.Mock };
 
   beforeEach(() => {
+    bundleStock = { requestRepublish: jest.fn().mockResolvedValue(undefined) };
+    provisioningResume = {
+      resumeMultipackHeldOrders: jest.fn().mockResolvedValue({ enqueued: 0 }),
+    };
     masterProductSync = {
       syncFromMasterByExternalId: jest.fn(),
       syncFromMasterByExternalIds: jest.fn().mockResolvedValue({
         results: [syncedProduct()],
         failures: [],
         prefetched: true,
+        bundlesImported: [],
       }),
       markProductDeletedAtMaster: jest.fn(),
     } as unknown as jest.Mocked<IMasterProductSyncService>;
@@ -46,7 +55,9 @@ describe('MasterProductSyncBatchHandler', () => {
     handler = new MasterProductSyncBatchHandler(
       masterProductSync,
       jobEnqueue,
-      identifierMapping
+      identifierMapping,
+      bundleStock as unknown as IBundleStockWriteBackService,
+      provisioningResume as unknown as IOrderProvisioningResumeService
     );
   });
 
@@ -80,6 +91,7 @@ describe('MasterProductSyncBatchHandler', () => {
       results: [syncedProduct()],
       failures: [{ externalId: '2', message: 'read timeout' }],
       prefetched: true,
+      bundlesImported: [],
     });
 
     const result = await handler.execute(
@@ -104,6 +116,7 @@ describe('MasterProductSyncBatchHandler', () => {
       results: [],
       failures: [{ externalId: '2', message: 'read timeout' }],
       prefetched: false,
+      bundlesImported: [],
     });
     jobEnqueue.enqueueJob.mockRejectedValue(new Error('queue down'));
 
@@ -117,6 +130,7 @@ describe('MasterProductSyncBatchHandler', () => {
       results: [syncedProduct({ taxRateChanges: [{ variantId: 'ol_variant_1', taxRate: '23' }] })],
       failures: [],
       prefetched: true,
+      bundlesImported: [],
     });
     identifierMapping.getExternalIds = jest
       .fn()
@@ -151,5 +165,52 @@ describe('MasterProductSyncBatchHandler', () => {
       handler.execute(createJob({ schemaVersion: 1, externalIds: [1, 2] }))
     ).rejects.toThrow(SyncJobExecutionError);
     expect(masterProductSync.syncFromMasterByExternalIds).not.toHaveBeenCalled();
+  });
+
+  it('should republish the bundles the sync imported and continue orders held for a new one (#4770)', async () => {
+    masterProductSync.syncFromMasterByExternalIds.mockResolvedValue({
+      results: [syncedProduct()],
+      failures: [],
+      prefetched: true,
+      bundlesImported: [
+        { variantId: 'ol_variant_new', productId: 'ol_product_new', version: 1, created: true },
+        { variantId: 'ol_variant_upd', productId: 'ol_product_upd', version: 4, created: false },
+      ],
+    });
+
+    const result = await handler.execute(createJob({ schemaVersion: 1, externalIds: ['1'] }));
+
+    expect(result).toEqual({ outcome: 'ok' });
+    expect(bundleStock.requestRepublish).toHaveBeenCalledWith({
+      productId: 'ol_product_new',
+      variantId: 'ol_variant_new',
+      changeRef: 'v1',
+    });
+    expect(bundleStock.requestRepublish).toHaveBeenCalledWith({
+      productId: 'ol_product_upd',
+      variantId: 'ol_variant_upd',
+      changeRef: 'v4',
+    });
+    expect(provisioningResume.resumeMultipackHeldOrders).toHaveBeenCalledTimes(1);
+    expect(provisioningResume.resumeMultipackHeldOrders).toHaveBeenCalledWith({
+      variantId: 'ol_variant_new',
+    });
+  });
+
+  it('should stay ok when republishing an imported bundle fails (#4770)', async () => {
+    masterProductSync.syncFromMasterByExternalIds.mockResolvedValue({
+      results: [syncedProduct()],
+      failures: [],
+      prefetched: true,
+      bundlesImported: [
+        { variantId: 'ol_variant_new', productId: 'ol_product_new', version: 1, created: true },
+      ],
+    });
+    bundleStock.requestRepublish.mockRejectedValue(new Error('queue down'));
+    provisioningResume.resumeMultipackHeldOrders.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      handler.execute(createJob({ schemaVersion: 1, externalIds: ['1'] }))
+    ).resolves.toEqual({ outcome: 'ok' });
   });
 });

@@ -33,8 +33,17 @@ import {
   IdentifierMappingQueryPort,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
 } from '@openlinker/core/identifier-mapping';
+import {
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  type IBundleStockWriteBackService,
+} from '@openlinker/core/inventory';
+import {
+  ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
+  type IOrderProvisioningResumeService,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 import { propagateTaxRateChanges } from './tax-rate-propagation';
+import { followUpImportedBundles } from './bundle-import-follow-up';
 import {
   MAX_DEFERRED_TOTAL_SECONDS_DEFAULT,
   RATE_LIMIT_TIMEOUT_REQUEUE_DELAY_SECONDS,
@@ -95,7 +104,12 @@ export class MasterProductSyncHandler implements SyncJobHandler {
     // Drained peers are settled here, so they need the same classifier the
     // runner applies to its own job.
     @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
-    private readonly retryClassifierRegistry: RetryClassifierRegistryService
+    private readonly retryClassifierRegistry: RetryClassifierRegistryService,
+    // #4770 - the bundle definitions the sync imported get their stock republished.
+    @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
+    private readonly bundleStock: IBundleStockWriteBackService,
+    @Inject(ORDER_PROVISIONING_RESUME_SERVICE_TOKEN)
+    private readonly provisioningResume: IOrderProvisioningResumeService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -179,6 +193,7 @@ export class MasterProductSyncHandler implements SyncJobHandler {
         job.connectionId,
         result.taxRateChanges
       );
+      await followUpImportedBundles(this.bundleFollowUpDeps(), job.connectionId, result.bundlesImported);
 
       return { outcome: 'ok' };
     } catch (error) {
@@ -324,6 +339,7 @@ export class MasterProductSyncHandler implements SyncJobHandler {
         one.taxRateChanges
       );
     }
+    await followUpImportedBundles(this.bundleFollowUpDeps(), job.connectionId, batch.bundlesImported);
 
     const ownFailure = failureById.get(ownExternalId);
     if (ownFailure !== undefined) {
@@ -342,6 +358,14 @@ export class MasterProductSyncHandler implements SyncJobHandler {
       return { outcome: 'business_failure', outcomeReason: 'master_deleted' };
     }
     return { outcome: 'ok' };
+  }
+
+  private bundleFollowUpDeps(): Parameters<typeof followUpImportedBundles>[0] {
+    return {
+      bundleStock: this.bundleStock,
+      provisioningResume: this.provisioningResume,
+      logger: this.logger,
+    };
   }
 
   private async succeedPeer(peer: SyncJob, one: MasterProductSyncResult): Promise<void> {

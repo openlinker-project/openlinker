@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/products/application/services
  */
+import type { ImportedBundleDefinition } from '../../domain/types/bundle-master-import.types';
 
 export interface MasterProductSyncResult {
   internalProductId: string;
@@ -75,6 +76,12 @@ export interface MasterProductSyncResult {
    * call that never happened).
    */
   priceChangeObserverFailures: number;
+  /**
+   * The bundle definition versions the automatic import wrote after this sync
+   * (#4770). Set by the single-product path only; the page path reports them
+   * once for the page. The caller republishes their stock.
+   */
+  bundlesImported?: readonly ImportedBundleDefinition[];
 }
 
 /** One variant whose effective rate moved, as the sync observed it (#2263). */
@@ -123,6 +130,11 @@ export interface MasterProductBatchSyncResult {
   failures: readonly MasterProductBatchSyncFailure[];
   /** True when the master's bulk-read rung answered, so the page was warmed. */
   prefetched: boolean;
+  /**
+   * The bundle definition versions the automatic import wrote after the page
+   * (#4770). The caller republishes their stock.
+   */
+  bundlesImported: readonly ImportedBundleDefinition[];
 }
 
 export interface IMasterProductSyncService {

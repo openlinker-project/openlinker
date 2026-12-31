@@ -1,7 +1,8 @@
 /**
- * Sync a bundle's composition from its product master (#3932). The result is a
- * NEW version, so the same reads a save invalidates are invalidated here; it
- * never runs unless the operator clicks.
+ * Sync a bundle's composition from its product master now (#3932). The product
+ * sync also imports it by itself (#4770); this one also takes the master's
+ * composition over a definition changed in OpenLinker. The result is a NEW
+ * version, so the same reads a save invalidates are invalidated here.
  */
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { bundlesQueryKeys } from '../api/bundles.query-keys';

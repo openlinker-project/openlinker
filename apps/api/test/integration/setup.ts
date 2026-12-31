@@ -91,6 +91,8 @@ const harness = createIntegrationTestHarness({
     'bundle_definitions',
     // #3624 - multipack confirmations, keyed by value like the definitions.
     'multipack_confirmations',
+    // #4770 - results of the automatic bundle import, keyed by value too.
+    'bundle_master_imports',
     // #3565 — the stock movement ledger. No foreign key (an audit record
     // outlives what it names), so the CASCADE walk cannot reach it.
     'inventory_movements',

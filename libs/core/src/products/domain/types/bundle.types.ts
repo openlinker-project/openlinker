@@ -9,6 +9,8 @@
  * @module libs/core/src/products/domain/types
  */
 
+import type { BundleDefinitionSource } from './bundle-master-import.types';
+
 /**
  * The gift forms on a document: the ONE vocabulary orders, promotions and
  * bundles share (restated here because `products` cannot import `orders`, which
@@ -80,6 +82,8 @@ export interface BundleDefinitionVersion extends BundleDefinition {
   createdAt: Date;
   /** The version was retired (the bundle was deleted); it is no longer in force. */
   retired?: boolean;
+  /** Who wrote the version: an operator, or an import from the product master (#4770). */
+  source: BundleDefinitionSource;
 }
 
 /** Separator between the bundle line id and the component variant id. */
