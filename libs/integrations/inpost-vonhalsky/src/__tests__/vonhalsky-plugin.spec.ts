@@ -21,7 +21,7 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+      supportedCapabilities: ['OfferManager', 'OfferPriceBatchUpdater', 'OrderSource', 'OrderCancelPreflight'],
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
       isDefault: true,

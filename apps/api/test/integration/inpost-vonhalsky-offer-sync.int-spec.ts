@@ -34,9 +34,12 @@ import { VONHALSKY_PLATFORM_TYPE } from '@openlinker/integrations-inpost-vonhals
 import { FakeInPostOffers } from '@openlinker/integrations-inpost-vonhalsky/__tests__/fake-inpost-offers';
 import { ORGANIZATION_ID } from '@openlinker/integrations-inpost-vonhalsky/__tests__/vonhalsky-test.helper';
 import type { VonHalskyExpectedStock } from '@openlinker/integrations-inpost-vonhalsky/domain/types/vonhalsky-stock-write.types';
+import { VonHalskyPriceWriteOrmEntity } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/entities/vonhalsky-price-write.orm-entity';
 import { VonHalskyStockWriteOrmEntity } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/entities/vonhalsky-stock-write.orm-entity';
+import { VonHalskyPriceWriteRepository } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/repositories/vonhalsky-price-write.repository';
 import { VonHalskyStockWriteRepository } from '@openlinker/integrations-inpost-vonhalsky/infrastructure/persistence/repositories/vonhalsky-stock-write.repository';
 import { CreateInpostVonhalskyStockWrites1968501000000 } from '@openlinker/integrations-inpost-vonhalsky/migrations/1968501000000-create-inpost-vonhalsky-stock-writes';
+import { CreateInpostVonhalskyPriceWrites1969100000000 } from '@openlinker/integrations-inpost-vonhalsky/migrations/1969100000000-create-inpost-vonhalsky-price-writes';
 import type { DataSource } from 'typeorm';
 
 import { createTestOrderRecord } from './fixtures/order.fixtures';
@@ -45,6 +48,7 @@ import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
 import type { IntegrationTestHarness } from './setup';
 
 const TABLE = 'inpost_vonhalsky_stock_writes';
+const PRICE_TABLE = 'inpost_vonhalsky_price_writes';
 
 describe('InPost Von Halsky offer sync (#4693)', () => {
   let harness: IntegrationTestHarness;
@@ -332,6 +336,100 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
     });
   });
 
+  describe('the price table (#4764)', () => {
+    const repository = (): VonHalskyPriceWriteRepository =>
+      new VonHalskyPriceWriteRepository(dataSource.getRepository(VonHalskyPriceWriteOrmEntity));
+
+    it('should replace the expected price, and ignore a late answer or read of the old one', async () => {
+      const connectionId = randomUUID();
+      const [old] = await repository().expect(connectionId, [
+        { offerId: 'a', amountMinor: 1250, amountBeforeMinor: 1000 },
+      ]);
+      const [current] = await repository().expect(connectionId, [
+        { offerId: 'a', amountMinor: 1300, amountBeforeMinor: null },
+      ]);
+      expect(current).toMatchObject({ id: old.id, version: 2, amountMinor: 1300, status: 'pending' });
+
+      await repository().markSent([{ id: old.id, version: old.version, commandId: 'late' }]);
+      expect(
+        await repository().settle([
+          { id: old.id, version: old.version, status: 'failed', amountReadMinor: 1, reason: 'late' },
+        ]),
+      ).toEqual([]);
+
+      const outcome = {
+        id: current.id,
+        version: current.version,
+        status: 'confirmed' as const,
+        amountReadMinor: 1300,
+        reason: null,
+      };
+      const settled = await Promise.all([repository().settle([outcome]), repository().settle([outcome])]);
+      expect(settled.flat()).toEqual([current.id]);
+      expect(
+        await dataSource.getRepository(VonHalskyPriceWriteOrmEntity).find({ where: { connectionId } }),
+      ).toMatchObject([{ offerId: 'a', status: 'confirmed', amountReadMinor: 1300, commandId: null }]);
+    });
+
+    it('should keep one row per offer when writes run at the same time', async () => {
+      const connectionId = randomUUID();
+      const offers = ['a', 'b', 'c'];
+      await Promise.all(
+        Array.from({ length: 10 }, (_, index) =>
+          repository().expect(
+            connectionId,
+            (index % 2 === 0 ? offers : [...offers].reverse()).map((offerId) => ({
+              offerId,
+              amountMinor: 100 + index,
+              amountBeforeMinor: null,
+            })),
+          ),
+        ),
+      );
+      const saved = await dataSource
+        .getRepository(VonHalskyPriceWriteOrmEntity)
+        .find({ where: { connectionId }, order: { offerId: 'ASC' } });
+      expect(saved.map(({ offerId, version }) => [offerId, version])).toEqual(
+        offers.map((offerId) => [offerId, 10]),
+      );
+    });
+
+    it('should get the same shape from the migration as from the entity', async () => {
+      const schema = 'vonhalsky_price_migration_check';
+      const migration = new CreateInpostVonhalskyPriceWrites1969100000000();
+      const runner = dataSource.createQueryRunner();
+      const shapeOf = async (name: string): Promise<unknown> => ({
+        columns: (await runner.query(
+          `SELECT column_name, data_type, is_nullable, column_default
+             FROM information_schema.columns
+            WHERE table_schema = $1 AND table_name = $2 ORDER BY column_name`,
+          [name, PRICE_TABLE],
+        )) as unknown[],
+        indexes: (
+          (await runner.query(
+            `SELECT indexdef FROM pg_indexes
+              WHERE schemaname = $1 AND tablename = $2 AND indexname NOT LIKE 'PK_%' ORDER BY indexname`,
+            [name, PRICE_TABLE],
+          )) as Array<{ indexdef: string }>
+        ).map(({ indexdef }) => indexdef.replace(`${name}.`, '')),
+      });
+      try {
+        await runner.query(`CREATE SCHEMA "${schema}"`);
+        await runner.query(`SET search_path TO "${schema}", public`);
+        await migration.up(runner);
+        const migrated = (await shapeOf(schema)) as { columns: unknown[]; indexes: string[] };
+        expect(migrated.columns).toHaveLength(13);
+        expect(migrated).toEqual(await shapeOf('public'));
+        await migration.down(runner);
+        expect(await shapeOf(schema)).toEqual({ columns: [], indexes: [] });
+      } finally {
+        await runner.query(`SET search_path TO DEFAULT`);
+        await runner.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        await runner.release();
+      }
+    });
+  });
+
   describe('with a linked offer', () => {
     async function linkOffer(
       connectionId: string,
@@ -450,6 +548,43 @@ describe('InPost Von Halsky offer sync (#4693)', () => {
 
       expect(result).toMatchObject({ outcome });
       expect(inpost.callsTo('PATCH').map(({ path }) => path)).toEqual(live ? ['/offers/offer-new'] : []);
+    });
+
+    it('should send the prices of many changes in one call and settle each by a read-back (#4764)', async () => {
+      const connectionId = await createConnection();
+      const one = await linkOffer(connectionId, 'offer-1', 5);
+      const two = await linkOffer(connectionId, 'offer-2', 5);
+      inpost.add('offer-1').add('offer-2');
+      inpost.ignored.add('offer-2');
+      const service = get<IPriceChangeApplyService>(PRICE_CHANGE_APPLY_SERVICE_TOKEN);
+      const change = (productVariantId: string, amount: number): Parameters<typeof service.applyPriceChanges>[0][number] => ({
+        productVariantId,
+        destinationConnectionId: connectionId,
+        sourceConnectionId: randomUUID(),
+        amount,
+        currency: 'PLN',
+        automatic: false,
+      });
+
+      expect(await service.supportsBatchedApply(connectionId)).toBe(true);
+      expect(await service.applyPriceChanges([change(one.variantId, 12.5), change(two.variantId, 30)])).toEqual([
+        { outcome: 'ok' },
+        { outcome: 'ok' },
+      ]);
+      expect(inpost.callsTo('PATCH').map(({ path }) => path)).toEqual(['/offers/prices']);
+
+      await dataSource.query(
+        `UPDATE "${PRICE_TABLE}" SET "sentAt" = "sentAt" - interval '5 minutes' WHERE "connectionId" = $1`,
+        [connectionId],
+      );
+      expect(await readBack(connectionId)).toMatchObject({ reconciled: 2 });
+      const settled = await dataSource
+        .getRepository(VonHalskyPriceWriteOrmEntity)
+        .find({ where: { connectionId }, order: { offerId: 'ASC' } });
+      expect(settled.map(({ offerId, status, amountReadMinor }) => [offerId, status, amountReadMinor])).toEqual([
+        ['offer-1', 'confirmed', 1250],
+        ['offer-2', 'failed', 1000],
+      ]);
     });
   });
 });

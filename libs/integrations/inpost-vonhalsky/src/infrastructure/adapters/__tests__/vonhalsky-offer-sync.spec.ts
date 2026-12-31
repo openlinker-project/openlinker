@@ -9,6 +9,7 @@
 import {
   isOfferCurrencyDeclarer,
   isOfferFieldUpdater,
+  isOfferPriceBatchUpdater,
   isOfferQuantityBatchUpdater,
   isOfferStatusReader,
   isOfferStockRestorer,
@@ -19,6 +20,7 @@ import {
 import type { HostServices } from '@openlinker/plugin-sdk';
 
 import { FakeInPostOffers } from '../../../__tests__/fake-inpost-offers';
+import { InMemoryPriceWriteRepository } from '../../../__tests__/in-memory-price-write.repository';
 import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
 import {
   answer,
@@ -36,10 +38,14 @@ const LAST_PAGE = '/offers?limit=30&offset=0&sort=createdAt';
 describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
   let inpost: FakeInPostOffers;
   let writes: InMemoryStockWriteRepository;
+  let priceWrites: InMemoryPriceWriteRepository;
   let adapter: VonHalskyOfferManagerAdapter;
 
   function newAdapter(): Promise<VonHalskyOfferManagerAdapter> {
-    return createVonHalskyPlugin({ stockWrites: () => writes }).createCapabilityAdapter(
+    return createVonHalskyPlugin({
+      stockWrites: () => writes,
+      priceWrites: () => priceWrites,
+    }).createCapabilityAdapter(
       connectionFixture(),
       'OfferManager',
       {
@@ -52,6 +58,7 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
   beforeEach(async () => {
     inpost = new FakeInPostOffers();
     writes = new InMemoryStockWriteRepository();
+    priceWrites = new InMemoryPriceWriteRepository();
     adapter = await newAdapter();
   });
 
@@ -417,6 +424,130 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
     it('should fail a price for an offer that does not exist', async () => {
       const error = await caught(adapter.updateOfferFields({ externalOfferId: 'ghost', fields: { price } }));
       expect(error).toMatchObject({ refusal: 'offer_not_found' });
+    });
+
+    it('should confirm a single price from the answer of InPost', async () => {
+      inpost.add('a');
+      await adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } });
+      expect(priceWrites.row('a')).toMatchObject({ status: 'confirmed', amountMinor: 1250, amountBeforeMinor: 1000 });
+    });
+  });
+
+  describe('batch price (#4764)', () => {
+    const item = (externalOfferId: string, amount: string): {
+      externalOfferId: string;
+      price: { amount: string; currency: string };
+      idempotencyKey: string;
+    } => ({ externalOfferId, price: { amount, currency: 'PLN' }, idempotencyKey: `key-${externalOfferId}` });
+
+    const writePrices = (
+      ...items: Array<[string, string]>
+    ): ReturnType<typeof adapter.updateOfferPricesBatch> =>
+      adapter.updateOfferPricesBatch({ items: items.map(([id, amount]) => item(id, amount)) });
+
+    it('should declare the batch price write', () => {
+      expect(isOfferPriceBatchUpdater(adapter)).toBe(true);
+    });
+
+    it('should send many prices in one call with the amount only, and keep them pending', async () => {
+      ['a', 'b'].forEach((id) => inpost.add(id));
+
+      expect(await writePrices(['a', '12.50'], ['b', '20'])).toEqual({
+        succeeded: ['a', 'b'],
+        frozen: [],
+        failed: [],
+      });
+
+      expect(inpost.callsTo('PATCH')).toEqual([
+        {
+          method: 'PATCH',
+          path: '/offers/prices',
+          body: [
+            { offerId: 'a', price: { amount: 12.5, currency: 'PLN' } },
+            { offerId: 'b', price: { amount: 20, currency: 'PLN' } },
+          ],
+        },
+      ]);
+      expect(priceWrites.row('a')).toMatchObject({
+        status: 'pending',
+        amountMinor: 1250,
+        commandId: 'price-command-a',
+      });
+    });
+
+    it('should confirm a written price and fail a lost one, although InPost reports success', async () => {
+      ['a', 'b'].forEach((id) => inpost.add(id));
+      inpost.ignored.add('b');
+      await writePrices(['a', '12.50'], ['b', '30']);
+      priceWrites.age(VONHALSKY_READ_LAG_MS);
+
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 2, stillPending: 0 });
+
+      expect(priceWrites.row('a')).toMatchObject({ status: 'confirmed', amountReadMinor: 1250 });
+      expect(priceWrites.row('b')).toMatchObject({ status: 'failed', amountReadMinor: 1000 });
+      expect(priceWrites.row('b')?.reason).toContain('did not apply it');
+    });
+
+    it('should wait for a price that InPost may still show late', async () => {
+      inpost.add('a');
+      inpost.ignored.add('a');
+      await writePrices(['a', '12.50']);
+
+      expect(await adapter.reconcilePendingQuantityAcks(50)).toEqual({ reconciled: 0, stillPending: 1 });
+      expect(priceWrites.row('a')).toMatchObject({ status: 'pending' });
+    });
+
+    it('should never write a price to a closed or rejected offer', async () => {
+      inpost.add('closed', { status: 'CLOSED' }).add('rejected', { status: 'REJECTED' }).add('live');
+
+      const result = await writePrices(['closed', '5'], ['rejected', '6'], ['live', '7']);
+
+      expect(result.frozen).toEqual([
+        { externalOfferId: 'closed', currentValue: '10.00' },
+        { externalOfferId: 'rejected', currentValue: '10.00' },
+      ]);
+      expect(result.succeeded).toEqual(['live']);
+      expect(inpost.callsTo('PATCH')).toEqual([
+        { method: 'PATCH', path: '/offers/prices', body: [{ offerId: 'live', price: { amount: 7, currency: 'PLN' } }] },
+      ]);
+    });
+
+    it('should fail an invalid price or a missing offer and still send the others', async () => {
+      inpost.add('a');
+
+      const result = await writePrices(['a', '7'], ['ghost', '8'], ['a2', '1.005']);
+
+      expect(result.succeeded).toEqual(['a']);
+      expect(result.failed.map(({ externalOfferId, errorCode }) => [externalOfferId, errorCode])).toEqual([
+        ['a2', 'price_not_valid'],
+        ['ghost', 'offer_not_found'],
+      ]);
+    });
+
+    it('should send the prices one by one when InPost refuses the batch call', async () => {
+      ['a', 'b'].forEach((id) => inpost.add(id));
+      inpost.invalid.add('b');
+
+      const result = await writePrices(['a', '12.50'], ['b', '30']);
+
+      expect(result.succeeded).toEqual(['a']);
+      expect(result.failed.map(({ externalOfferId }) => externalOfferId)).toEqual(['b']);
+      expect(inpost.callsTo('PATCH').map(({ path }) => path)).toEqual([
+        '/offers/prices',
+        '/offers/a',
+        '/offers/b',
+      ]);
+      expect(priceWrites.row('a')).toMatchObject({ status: 'confirmed' });
+      expect(priceWrites.row('b')).toMatchObject({ status: 'failed' });
+    });
+
+    it('should let a newer price replace an older one that is still pending', async () => {
+      inpost.add('a');
+      await writePrices(['a', '12.50']);
+      const older = priceWrites.row('a');
+      await writePrices(['a', '13']);
+
+      expect(priceWrites.row('a')).toMatchObject({ amountMinor: 1300, version: (older?.version ?? 0) + 1 });
     });
   });
 

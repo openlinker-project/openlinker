@@ -13,7 +13,7 @@ price, reads their live status, and reads orders. It does not create offers yet.
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferPriceBatchUpdater`, `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
 
 ## Setup
 
@@ -112,9 +112,37 @@ OpenLinker writes the current quantity to the offer.
 
 ## Price
 
-A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
-rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN. A `CLOSED` or
-`REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers of the product.
+Every price write reads the offer first. The price must be in PLN, with at most two decimals. A `CLOSED` or
+`REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers.
+
+| | One offer | Two or more offers |
+|---|---|---|
+| Call | `PATCH /offers/{offerId}` with the regular gross price, the offer's own tax rate and its container deposits | `PATCH /offers/prices` with the amount only, at most 100 offers per call |
+| Proof | The answer shows the changed offer | A later read of the offer |
+
+Core sends many prices in one call when several price changes for the connection wait in the queue. The
+first job takes up to 50 of them (`OL_PRICE_APPLY_DRAIN_BATCH_SIZE`, 1 turns this off) and settles each one
+as if it had run alone.
+
+When InPost refuses the batch call, OpenLinker sends its offers one by one. The worker log says so once per
+connection.
+
+The table `inpost_vonhalsky_price_writes` holds the newest expected price of each offer, in grosze. A newer
+write replaces it, and a late answer or read of the older one changes nothing. The
+`inpost-vonhalsky-stock-readback` task settles the open prices in the same pass as the open quantities:
+
+| InPost shows | Result |
+|---|---|
+| The same regular price (`grossPrice`) | `confirmed` |
+| Another price, or no such offer | `failed`, with the reason in the worker log |
+
+Nothing on InPost changes the regular price by itself, so a different price is a failure. The reason says when
+the price is the same as before the write. A promotion changes only the final price, not the regular one. The
+price change in OpenLinker is already accepted when the batch is sent, so a failed read-back does not reopen it.
+Change the price again or check the offer in the InPost panel.
+
+**Not checked on Stage yet:** the batch price write through OpenLinker. The spike sent one batch price call on
+Stage by hand (it worked, and a batch item for an unknown offer also ended as `SUCCESS`).
 
 A change of the title, the description or the tax rate is refused with a message, and nothing is written.
 

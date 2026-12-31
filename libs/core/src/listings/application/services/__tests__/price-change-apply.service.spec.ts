@@ -900,4 +900,135 @@ describe('PriceChangeApplyService', () => {
       expect(bulkProgress.advanceBatchStatus).toHaveBeenCalledWith('batch-1', 'ep-1', 'succeeded');
     });
   });
+
+  describe('batched apply (#4764)', () => {
+    let batchAdapter: { updateOfferFields: jest.Mock; updateOfferPricesBatch: jest.Mock };
+
+    const inputFor = (variant: string, extra: Partial<PriceChangeApplyInput> = {}): PriceChangeApplyInput => ({
+      ...validInput,
+      productVariantId: variant,
+      ...extra,
+    });
+
+    beforeEach(() => {
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        adapterKey: 'inpost.vonhalsky.v1',
+        platformType: 'inpost-vonhalsky',
+        supportedCapabilities: ['OfferManager', 'OfferPriceBatchUpdater'],
+      });
+      batchAdapter = {
+        updateOfferFields: jest.fn().mockResolvedValue(undefined),
+        updateOfferPricesBatch: jest.fn((cmd: { items: Array<{ externalOfferId: string }> }) =>
+          Promise.resolve({
+            succeeded: cmd.items.map((item) => item.externalOfferId),
+            frozen: [],
+            failed: [],
+          })
+        ),
+      };
+      integrationsService.getCapabilityAdapter.mockResolvedValue(batchAdapter);
+      offerMappings.findForVariant.mockImplementation((_connection: string, variant: string) =>
+        Promise.resolve({ items: [{ externalId: `offer-${variant}` }], total: 1 })
+      );
+    });
+
+    it('should say whether the destination writes prices in batches, from metadata only', async () => {
+      expect(await service.supportsBatchedApply('dest-1')).toBe(true);
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+
+      connections.get.mockResolvedValue(buildConnection({ enabledCapabilities: [] }));
+      expect(await service.supportsBatchedApply('dest-1')).toBe(false);
+    });
+
+    it('should send every price in one call and finish each change', async () => {
+      episodes.findById.mockImplementation((id: string) => Promise.resolve(buildEpisode({ id })));
+
+      const results = await service.applyPriceChanges([
+        inputFor('v1', { episodeId: 'ep-1', amount: 12.5 }),
+        inputFor('v2', { episodeId: 'ep-2', amount: 20 }),
+      ]);
+
+      expect(results).toEqual([{ outcome: 'ok' }, { outcome: 'ok' }]);
+      expect(batchAdapter.updateOfferPricesBatch).toHaveBeenCalledTimes(1);
+      expect(batchAdapter.updateOfferPricesBatch).toHaveBeenCalledWith({
+        items: [
+          {
+            externalOfferId: 'offer-v1',
+            price: { amount: '12.50', currency: 'PLN' },
+            idempotencyKey: 'pricing:apply:v1:dest-1:offer-v1:episode:ep-1',
+          },
+          {
+            externalOfferId: 'offer-v2',
+            price: { amount: '20.00', currency: 'PLN' },
+            idempotencyKey: 'pricing:apply:v2:dest-1:offer-v2:episode:ep-2',
+          },
+        ],
+      });
+      expect(batchAdapter.updateOfferFields).not.toHaveBeenCalled();
+      expect(episodes.resolve).toHaveBeenCalledTimes(2);
+      expect(autoAppliedLog.record).toHaveBeenCalledTimes(2);
+    });
+
+    it('should send a later price for the same offer in a later call', async () => {
+      await service.applyPriceChanges([
+        inputFor('v1', { amount: 10 }),
+        inputFor('v2', { amount: 11 }),
+        inputFor('v1', { amount: 12 }),
+      ]);
+
+      const calls = batchAdapter.updateOfferPricesBatch.mock.calls.map(
+        ([cmd]: [{ items: Array<{ externalOfferId: string; price: { amount: string } }> }]) =>
+          cmd.items.map((item) => `${item.externalOfferId}=${item.price.amount}`)
+      );
+      expect(calls).toEqual([['offer-v1=10.00', 'offer-v2=11.00'], ['offer-v1=12.00']]);
+    });
+
+    it('should report a failed offer as an error and a frozen one as a business failure', async () => {
+      const cause = new Error('InPost did not answer');
+      batchAdapter.updateOfferPricesBatch.mockResolvedValue({
+        succeeded: ['offer-v1'],
+        frozen: [{ externalOfferId: 'offer-v2', currentValue: '9.99' }],
+        failed: [{ externalOfferId: 'offer-v3', errorCode: 'write_failed', cause }],
+      });
+
+      const results = await service.applyPriceChanges([inputFor('v1'), inputFor('v2'), inputFor('v3')]);
+
+      expect(results[0]).toEqual({ outcome: 'ok' });
+      expect(results[1]).toMatchObject({ outcome: 'business_failure' });
+      expect(results[2]).toEqual({ outcome: 'error', error: cause });
+      expect(autoAppliedLog.record).toHaveBeenCalledTimes(1);
+    });
+
+    it('should end a change without an offer mapping and still send the others', async () => {
+      offerMappings.findForVariant.mockImplementation((_connection: string, variant: string) =>
+        Promise.resolve(
+          variant === 'v-none' ? { items: [], total: 0 } : { items: [{ externalId: `offer-${variant}` }], total: 1 }
+        )
+      );
+
+      const results = await service.applyPriceChanges([inputFor('v-none'), inputFor('v1')]);
+
+      expect(results[0]).toMatchObject({ outcome: 'business_failure' });
+      expect(results[1]).toEqual({ outcome: 'ok' });
+    });
+
+    it('should give every change of the call an error when the call throws', async () => {
+      const error = new Error('database gone');
+      batchAdapter.updateOfferPricesBatch.mockRejectedValue(error);
+
+      expect(await service.applyPriceChanges([inputFor('v1'), inputFor('v2')])).toEqual([
+        { outcome: 'error', error },
+        { outcome: 'error', error },
+      ]);
+    });
+
+    it('should write one by one when the adapter has no batch write', async () => {
+      integrationsService.getCapabilityAdapter.mockResolvedValue(marketplaceAdapter);
+
+      const results = await service.applyPriceChanges([inputFor('v1'), inputFor('v2')]);
+
+      expect(results).toEqual([{ outcome: 'ok' }, { outcome: 'ok' }]);
+      expect(marketplaceAdapter.updateOfferFields).toHaveBeenCalledTimes(2);
+    });
+  });
 });

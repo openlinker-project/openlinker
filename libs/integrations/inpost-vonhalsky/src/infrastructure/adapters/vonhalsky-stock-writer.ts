@@ -25,10 +25,6 @@ import type {
 import { Logger } from '@openlinker/shared/logging';
 
 import type { VonHalskyStockWrite } from '../../domain/entities/vonhalsky-stock-write.entity';
-import { VonHalskyApiException } from '../../domain/exceptions/vonhalsky-api.exception';
-import { VonHalskyNetworkException } from '../../domain/exceptions/vonhalsky-network.exception';
-import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
-import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
 import {
   requireVonHalskyStockUnit,
   requireWritableVonHalskyOffer,
@@ -40,6 +36,13 @@ import {
   type IVonHalskyHttpClient,
 } from '../http/vonhalsky-http-client.interface';
 import { readVonHalskyOffer } from '../mappers/vonhalsky-offer.mapper';
+import {
+  isVonHalskyRefusedBatch,
+  mayVonHalskyWriteHaveBeenApplied,
+  readVonHalskyCommandIds,
+  readVonHalskyWriteErrorCode,
+  toError,
+} from './vonhalsky-offer-write-answer';
 import type { VonHalskyOfferLookup, VonHalskyOfferReader } from './vonhalsky-offer-reader';
 
 /** InPost publishes no limit. Stage accepted 101 items in one call. */
@@ -47,9 +50,6 @@ export const VONHALSKY_MAX_STOCK_BATCH = 100;
 
 /** The largest quantity in the InPost specification. A higher one is written as this. */
 export const VONHALSKY_MAX_STOCK_QUANTITY = 999_999;
-
-/** InPost refuses the whole call with these when one item is invalid. */
-const REFUSED_DATA_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
 
 interface PreparedWrite {
   readonly offerId: string;
@@ -156,7 +156,7 @@ export class VonHalskyStockWriter {
         { idempotent: true },
       );
     } catch (error) {
-      if (error instanceof VonHalskyApiException && REFUSED_DATA_STATUSES.has(error.statusCode)) {
+      if (isVonHalskyRefusedBatch(error)) {
         this.logger.warn(
           `InPost Von Halsky refused a stock call, so its offers are sent one by one ` +
             `[connectionId=${this.connectionId}, status=${error.statusCode}, offers=${items.length}]`,
@@ -166,7 +166,7 @@ export class VonHalskyStockWriter {
       await this.settleIfRefused(items, error);
       return { succeeded: [], failed: items.map(({ offerId }) => toFailure(offerId, error)) };
     }
-    const commands = readCommandIds(answer);
+    const commands = readVonHalskyCommandIds(answer);
     await this.writes.markSent(
       items.map(({ offerId, expected }) => ({
         id: expected.id,
@@ -217,7 +217,7 @@ export class VonHalskyStockWriter {
 
   /** A write without a clear answer stays pending, so that a later read decides. */
   private async settleIfRefused(items: readonly PreparedWrite[], error: unknown): Promise<void> {
-    if (mayHaveBeenApplied(error)) {
+    if (mayVonHalskyWriteHaveBeenApplied(error)) {
       return;
     }
     const reason = error instanceof Error ? error.message : String(error);
@@ -237,14 +237,6 @@ function capQuantity(quantity: number): number {
   return Math.min(quantity, VONHALSKY_MAX_STOCK_QUANTITY);
 }
 
-function mayHaveBeenApplied(error: unknown): boolean {
-  return (
-    error instanceof VonHalskyNetworkException ||
-    error instanceof VonHalskyUnreadableAnswerException ||
-    (error instanceof VonHalskyApiException && error.statusCode >= 500)
-  );
-}
-
 function readQuantity(answer: unknown): number | null {
   try {
     return readVonHalskyOffer(answer).stockQuantity;
@@ -253,31 +245,7 @@ function readQuantity(answer: unknown): number | null {
   }
 }
 
-/** `[{ commandId, offerId, status }]`. An unreadable row costs only its early signal. */
-function readCommandIds(answer: unknown): Map<string, string> {
-  const commands = new Map<string, string>();
-  for (const row of Array.isArray(answer) ? (answer as unknown[]) : []) {
-    const { commandId, offerId } = (typeof row === 'object' && row !== null ? row : {}) as {
-      commandId?: unknown;
-      offerId?: unknown;
-    };
-    if (typeof commandId === 'string' && typeof offerId === 'string') {
-      commands.set(offerId, commandId);
-    }
-  }
-  return commands;
-}
-
 function toFailure(offerId: string, error: unknown): UpdateOfferQuantitiesBatchFailure {
-  const cause = error instanceof Error ? error : new Error(String(error));
-  return { offerId, errorCode: readErrorCode(cause), message: cause.message, cause };
-}
-
-function readErrorCode(error: Error): string {
-  if (error instanceof VonHalskyOfferWriteRefusedException) {
-    return error.refusal;
-  }
-  return error instanceof VonHalskyApiException && REFUSED_DATA_STATUSES.has(error.statusCode)
-    ? 'refused_by_inpost'
-    : 'write_failed';
+  const cause = toError(error);
+  return { offerId, errorCode: readVonHalskyWriteErrorCode(cause), message: cause.message, cause };
 }

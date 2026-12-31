@@ -83,9 +83,9 @@ export class FakeInPostOffers {
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     }
     if (method === 'PATCH') {
-      return Promise.resolve(
-        path === '/offers/stocks' ? this.patchStocks(body) : this.patchOffer(path, body),
-      );
+      if (path === '/offers/stocks') return Promise.resolve(this.patchStocks(body));
+      if (path === '/offers/prices') return Promise.resolve(this.patchPrices(body));
+      return Promise.resolve(this.patchOffer(path, body));
     }
     if (path === '/offers') {
       return Promise.resolve(this.list(Number(searchParams.get('offset')), Number(searchParams.get('limit'))));
@@ -129,6 +129,25 @@ export class FakeInPostOffers {
     return answer(
       200,
       items.map(({ offerId }) => ({ offerId, commandId: `command-${offerId}`, status: 'PENDING' })),
+    );
+  }
+
+  private patchPrices(body: unknown): Response {
+    const items = body as Array<{ offerId: string; price: { amount: number; currency: string } }>;
+    const wrong = items.findIndex(({ offerId }) => this.invalid.has(offerId));
+    if (wrong >= 0) {
+      return answer(400, {
+        errorCode: 'CONSTRAINT_VIOLATION',
+        details: [{ field: `[${wrong}].price.amount`, detail: 'niepoprawna wartość' }],
+      });
+    }
+    for (const { offerId, price } of items) {
+      const offer = this.offers.get(offerId);
+      if (offer && !this.ignored.has(offerId)) offer.price = { ...offer.price, grossPrice: price };
+    }
+    return answer(
+      200,
+      items.map(({ offerId }) => ({ offerId, commandId: `price-command-${offerId}`, status: 'PENDING' })),
     );
   }
 

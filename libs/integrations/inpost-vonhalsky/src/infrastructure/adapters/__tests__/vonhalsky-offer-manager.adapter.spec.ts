@@ -13,6 +13,7 @@ import {
 } from '@openlinker/core/listings';
 import type { HostServices } from '@openlinker/plugin-sdk';
 
+import { InMemoryPriceWriteRepository } from '../../../__tests__/in-memory-price-write.repository';
 import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
 import {
   answer,
@@ -70,8 +71,10 @@ async function setup(
     http: { forConnection: () => fetchMock },
   } as unknown as HostServices;
   const stockWrites = new InMemoryStockWriteRepository();
+  const priceWrites = new InMemoryPriceWriteRepository();
   const adapter = await createVonHalskyPlugin({
     stockWrites: () => stockWrites,
+    priceWrites: () => priceWrites,
   }).createCapabilityAdapter<OfferManagerPort>(
     connectionFixture(),
     'OfferManager',

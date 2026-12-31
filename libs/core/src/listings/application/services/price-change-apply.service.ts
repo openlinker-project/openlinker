@@ -71,6 +71,14 @@ import {
   isOfferFieldUpdater,
   type OfferFieldUpdater,
 } from '../../domain/ports/capabilities/offer-field-updater.capability';
+import {
+  isOfferPriceBatchUpdater,
+  type OfferPriceBatchUpdater,
+} from '../../domain/ports/capabilities/offer-price-batch-updater.capability';
+import type {
+  UpdateOfferPricesBatchItem,
+  UpdateOfferPricesBatchResult,
+} from '../../domain/types/offer-price-batch-update.types';
 import type { UpdateOfferFieldsReport } from '../../domain/types/offer-fields-update.types';
 import type { ShopProductManagerPort } from '../../domain/ports/shop-product-manager.port';
 import {
@@ -103,6 +111,7 @@ import { IBulkListingProgressService } from './bulk-listing-progress.service.int
 import type {
   PriceChangeApplyInput,
   PriceChangeApplyResult,
+  PriceChangeBatchApplyResult,
 } from '../../domain/types/price-change-apply.types';
 import type { ShopPublishRequestSnapshot } from '../../domain/types/listing-creation-record.types';
 import type { IPriceChangeApplyService } from './price-change-apply.service.interface';
@@ -151,35 +160,9 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
   ) {}
 
   async applyPriceChange(input: PriceChangeApplyInput): Promise<PriceChangeApplyResult> {
-    let episode: PriceChangeEpisode | null = null;
-    if (input.episodeId) {
-      episode = await this.episodes.findById(input.episodeId);
-      if (!episode) {
-        // Nothing to release — a claim needs a row, and there is none.
-        return this.terminal(
-          input,
-          `Price-change episode not found: ${input.episodeId}`
-        );
-      }
-      if (input.claimedAt !== undefined && !this.holdsClaim(episode, input.claimedAt)) {
-        // No episode id: the claim on the row, if any, is not this job's to release.
-        return this.terminal(
-          input,
-          `episode ${input.episodeId} was decided again after this job was queued`
-        );
-      }
-      // Defensive re-check (ADR-072 decision 8): a currency-mismatch block
-      // must never retry 10x before dead-lettering — it can never succeed.
-      // The detection service never enqueues a blocked pair, and #3145's
-      // accept endpoint must refuse to enqueue one either, but this stays as
-      // a belt-and-braces check against either drifting.
-      if (episode.blockReason) {
-        return this.terminal(
-          input,
-          `episode ${input.episodeId} carries blockReason=${episode.blockReason}`,
-          input.episodeId
-        );
-      }
+    const start = await this.loadEpisode(input);
+    if ('result' in start) {
+      return start.result;
     }
 
     try {
@@ -196,6 +179,285 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
       throw error;
     }
 
+    return this.finishApplied(input, start.episode);
+  }
+
+  /**
+   * True when the destination declares a batch price write (#4764), read from
+   * metadata only: no adapter is built, so a caller may ask once per job.
+   * `applyPriceChanges` still narrows the built adapter, and falls back to
+   * one write per input when the probe fails.
+   */
+  async supportsBatchedApply(destinationConnectionId: string): Promise<boolean> {
+    const connection = await this.connections.get(destinationConnectionId);
+    const metadata = await this.integrationsService.resolveAdapterMetadata({
+      platformType: connection.platformType,
+      adapterKey: connection.adapterKey,
+    });
+    return (
+      metadata.supportedCapabilities.includes('OfferManager') &&
+      connection.enabledCapabilities.includes('OfferManager') &&
+      metadata.supportedCapabilities.includes('OfferPriceBatchUpdater')
+    );
+  }
+
+  /**
+   * Applies many price changes of one destination (#4764). Each input keeps
+   * the rules of `applyPriceChange`: its own episode, terminal outcome, bulk
+   * progress and auto-applied log entry. Only the write differs: the prices go
+   * out in one `updateOfferPricesBatch` call per round. Two inputs for the same
+   * offer go to separate rounds, in input order, so the later price is sent
+   * last.
+   *
+   * Never throws. A throw that `applyPriceChange` would raise for one input is
+   * returned as that input's `error`, so the caller settles each job as the
+   * runner would have settled it alone. A destination without the batch write
+   * gets one `applyPriceChange` per input.
+   */
+  async applyPriceChanges(
+    inputs: readonly PriceChangeApplyInput[]
+  ): Promise<PriceChangeBatchApplyResult[]> {
+    const destination = inputs[0]?.destinationConnectionId;
+    const adapter =
+      inputs.length > 1 && destination !== undefined
+        ? await this.resolveBatchAdapter(destination)
+        : null;
+    if (adapter === null) {
+      return this.applyOneByOne(inputs);
+    }
+
+    const results: Array<PriceChangeBatchApplyResult | undefined> = inputs.map(() => undefined);
+    const prepared: PreparedBatchInput[] = [];
+    for (const [index, input] of inputs.entries()) {
+      if (input.destinationConnectionId !== destination) {
+        results[index] = await this.applyOneSafely(input);
+        continue;
+      }
+      const outcome = await this.prepareBatchInput(input, index);
+      if ('result' in outcome) {
+        results[index] = outcome.result;
+      } else {
+        prepared.push(outcome.prepared);
+      }
+    }
+
+    const outcomes = await this.sendPriceRounds(adapter, prepared);
+    for (const entry of prepared) {
+      results[entry.index] = await this.settleBatchInput(entry, outcomes);
+    }
+    return results.map(
+      (result) =>
+        result ?? { outcome: 'error', error: new Error('No result for a batched price change') }
+    );
+  }
+
+  private async applyOneByOne(
+    inputs: readonly PriceChangeApplyInput[]
+  ): Promise<PriceChangeBatchApplyResult[]> {
+    const results: PriceChangeBatchApplyResult[] = [];
+    for (const input of inputs) {
+      results.push(await this.applyOneSafely(input));
+    }
+    return results;
+  }
+
+  private async applyOneSafely(input: PriceChangeApplyInput): Promise<PriceChangeBatchApplyResult> {
+    try {
+      return await this.applyPriceChange(input);
+    } catch (error) {
+      return { outcome: 'error', error };
+    }
+  }
+
+  /** The marketplace adapter of `publishPrice`, when it also writes in batches. */
+  private async resolveBatchAdapter(
+    destinationConnectionId: string
+  ): Promise<(OfferManagerPort & OfferFieldUpdater & OfferPriceBatchUpdater) | null> {
+    try {
+      if (!(await this.supportsBatchedApply(destinationConnectionId))) {
+        return null;
+      }
+      const adapter = await this.integrationsService.getCapabilityAdapter<OfferManagerPort>(
+        destinationConnectionId,
+        'OfferManager'
+      );
+      return isOfferFieldUpdater(adapter) && isOfferPriceBatchUpdater(adapter) ? adapter : null;
+    } catch (error) {
+      // The one-by-one path meets the same error per input and reports it there.
+      this.logger.warn(
+        `[price-change-apply] batch write unavailable for connection=${destinationConnectionId}; ` +
+          `applying one by one: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return null;
+    }
+  }
+
+  private async prepareBatchInput(
+    input: PriceChangeApplyInput,
+    index: number
+  ): Promise<{ prepared: PreparedBatchInput } | { result: PriceChangeBatchApplyResult }> {
+    try {
+      const start = await this.loadEpisode(input);
+      if ('result' in start) {
+        return { result: start.result };
+      }
+      const page = await this.offerMappings.findForVariant(
+        input.destinationConnectionId,
+        input.productVariantId
+      );
+      if (page.items.length === 0) {
+        return {
+          result: await this.terminal(input, noOfferMappingReason(input), input.episodeId),
+        };
+      }
+      const amount = input.amount.toFixed(minorUnitExponentFor(input.currency));
+      const offerIds = [...new Set(page.items.map((item) => item.externalId))];
+      return {
+        prepared: {
+          index,
+          input,
+          episode: start.episode,
+          items: offerIds.map((externalOfferId) => ({
+            externalOfferId,
+            price: { amount, currency: input.currency },
+            idempotencyKey: priceApplyIdempotencyKey(input, externalOfferId),
+          })),
+        },
+      };
+    } catch (error) {
+      return { result: { outcome: 'error', error } };
+    }
+  }
+
+  /**
+   * One batch call per round. An input lands one round after the last round
+   * that holds any of its offers, so a repeated offer is written in input
+   * order and every input is sent in one call.
+   */
+  private async sendPriceRounds(
+    adapter: OfferPriceBatchUpdater,
+    prepared: readonly PreparedBatchInput[]
+  ): Promise<Map<PreparedBatchInput, BatchOfferOutcomes>> {
+    const rounds: PreparedBatchInput[][] = [];
+    const lastRound = new Map<string, number>();
+    for (const entry of prepared) {
+      const round =
+        Math.max(-1, ...entry.items.map((item) => lastRound.get(item.externalOfferId) ?? -1)) + 1;
+      (rounds[round] ??= []).push(entry);
+      for (const item of entry.items) {
+        lastRound.set(item.externalOfferId, round);
+      }
+    }
+
+    const outcomes = new Map<PreparedBatchInput, BatchOfferOutcomes>();
+    for (const round of rounds) {
+      let answer: UpdateOfferPricesBatchResult | { error: unknown };
+      try {
+        answer = await adapter.updateOfferPricesBatch({
+          items: round.flatMap((entry) => entry.items),
+        });
+      } catch (error) {
+        answer = { error };
+      }
+      for (const entry of round) {
+        outcomes.set(entry, toOfferOutcomes(entry, answer));
+      }
+    }
+    return outcomes;
+  }
+
+  private async settleBatchInput(
+    entry: PreparedBatchInput,
+    outcomes: ReadonlyMap<PreparedBatchInput, BatchOfferOutcomes>
+  ): Promise<PriceChangeBatchApplyResult> {
+    const { input } = entry;
+    const outcome = outcomes.get(entry);
+    try {
+      if (outcome === undefined) {
+        throw new Error('The batched price write returned nothing for this change');
+      }
+      if ('error' in outcome) {
+        return { outcome: 'error', error: outcome.error };
+      }
+      const { succeeded, frozen, failed } = outcome;
+      if (failed.length > 0) {
+        // One failed offer retries the whole change, as a throw from one
+        // `updateOfferFields` would; the price is absolute, so a repeat is safe.
+        const [first] = failed;
+        return {
+          outcome: 'error',
+          error:
+            first.cause ??
+            new Error(
+              `Price write failed for offer ${first.externalOfferId} on ` +
+                `connection=${input.destinationConnectionId}: ${first.message ?? first.errorCode}`
+            ),
+        };
+      }
+      if (frozen.length > 0 && succeeded.length === 0) {
+        return await this.terminal(
+          input,
+          frozenPriceReason(frozen, input.destinationConnectionId),
+          input.episodeId
+        );
+      }
+      if (frozen.length > 0) {
+        this.logger.warn(partialFrozenMessage(input, succeeded, frozen));
+      }
+      return await this.finishApplied(input, entry.episode);
+    } catch (error) {
+      return { outcome: 'error', error };
+    }
+  }
+
+  /**
+   * Loads the episode an apply resolves, or the terminal result that ends the
+   * apply before anything is written.
+   */
+  private async loadEpisode(
+    input: PriceChangeApplyInput
+  ): Promise<{ episode: PriceChangeEpisode | null } | { result: PriceChangeApplyResult }> {
+    let episode: PriceChangeEpisode | null = null;
+    if (input.episodeId) {
+      episode = await this.episodes.findById(input.episodeId);
+      if (!episode) {
+        // Nothing to release — a claim needs a row, and there is none.
+        return {
+          result: await this.terminal(input, `Price-change episode not found: ${input.episodeId}`),
+        };
+      }
+      if (input.claimedAt !== undefined && !this.holdsClaim(episode, input.claimedAt)) {
+        // No episode id: the claim on the row, if any, is not this job's to release.
+        return {
+          result: await this.terminal(
+            input,
+            `episode ${input.episodeId} was decided again after this job was queued`
+          ),
+        };
+      }
+      // Defensive re-check (ADR-072 decision 8): a currency-mismatch block
+      // must never retry 10x before dead-lettering — it can never succeed.
+      // The detection service never enqueues a blocked pair, and #3145's
+      // accept endpoint must refuse to enqueue one either, but this stays as
+      // a belt-and-braces check against either drifting.
+      if (episode.blockReason) {
+        return {
+          result: await this.terminal(
+            input,
+            `episode ${input.episodeId} carries blockReason=${episode.blockReason}`,
+            input.episodeId
+          ),
+        };
+      }
+    }
+    return { episode };
+  }
+
+  /** Everything after a successful write: the episode, the auto-applied log, the bulk progress. */
+  private async finishApplied(
+    input: PriceChangeApplyInput,
+    episode: PriceChangeEpisode | null
+  ): Promise<PriceChangeApplyResult> {
     const appliedAt = new Date();
 
     if (input.episodeId && episode) {
@@ -377,9 +639,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
       input.productVariantId
     );
     if (page.items.length === 0) {
-      throw new PriceChangeApplyPermanentError(
-        `No offer mapping found for variant=${input.productVariantId} on connection=${input.destinationConnectionId}`
-      );
+      throw new PriceChangeApplyPermanentError(noOfferMappingReason(input));
     }
 
     // #3161 re-review, IMPORTANT — `toFixed(2)` hardcoded two minor units.
@@ -394,24 +654,10 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     const frozenOffers: string[] = [];
     const succeededOffers: string[] = [];
     for (const externalOfferId of externalOfferIds) {
-      // #3161 re-review, SUGGESTION — the key must be stable across a RETRY
-      // of the same apply (so adapter-side dedup can fire) and DISTINCT from
-      // any earlier or later apply for the same offer. `episodeId` is that
-      // identity for the overwhelming majority of applies (present on every
-      // automatic-mode apply since #3159, and on every review-queue
-      // accept/edit); the `amount:currency` fallback exists only for the
-      // type's residual `episodeId?:` case and still varies with the actual
-      // price rather than with wall-clock time. Namespaced `pricing:apply:`
-      // — distinct from `PriceChangeDetectionService`'s own
-      // `pricing:episode:{id}:auto` SYNC-JOB dedup key (a different layer,
-      // but kept textually unambiguous rather than merely non-colliding).
-      const applyKeyPart = input.episodeId
-        ? `episode:${input.episodeId}`
-        : `amount:${input.amount}:${input.currency}`;
       const report = await adapter.updateOfferFields({
         externalOfferId,
         fields: { price: { amount: priceAmount, currency: input.currency } },
-        idempotencyKey: `pricing:apply:${input.productVariantId}:${input.destinationConnectionId}:${externalOfferId}:${applyKeyPart}`,
+        idempotencyKey: priceApplyIdempotencyKey(input, externalOfferId),
       });
       // #3161 review, IMPORTANT — a destination that DROPS the field it was
       // asked to change (a seller-frozen price, #988 / ADR-025 §4b) reports
@@ -435,9 +681,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
       // Every mapped offer refused the write — nothing changed on the
       // channel, so this is a genuine total failure exactly as before.
       throw new PriceChangeApplyPermanentError(
-        `Price frozen by the seller on the destination for offer(s) ` +
-          `${frozenOffers.join(', ')} on connection=${input.destinationConnectionId} — the ` +
-          `destination reported the price field as frozen and did not apply it`
+        frozenPriceReason(frozenOffers, input.destinationConnectionId)
       );
     }
 
@@ -452,11 +696,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     // There is no per-offer slot on the episode or the auto-applied-log to
     // persist the frozen subset against today (out of scope for this pass);
     // a warning is the honest limit of what this call can report.
-    this.logger.warn(
-      `[price-change-apply] partial price write for variant=${input.productVariantId} on ` +
-        `connection=${input.destinationConnectionId}: applied on ${succeededOffers.join(', ')}; ` +
-        `seller-frozen (not applied) on ${frozenOffers.join(', ')}`
-    );
+    this.logger.warn(partialFrozenMessage(input, succeededOffers, frozenOffers));
   }
 
   private findFrozenPriceField(report: UpdateOfferFieldsReport | void): boolean {
@@ -778,4 +1018,94 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
       input.episodeId ?? `automatic:${input.productVariantId}:${input.destinationConnectionId}`;
     await this.bulkProgress.advanceBatchStatus(input.batchId, childId, outcome);
   }
+}
+
+/** One input of a batched apply, ready to send. */
+interface PreparedBatchInput {
+  readonly index: number;
+  readonly input: PriceChangeApplyInput;
+  readonly episode: PriceChangeEpisode | null;
+  readonly items: readonly UpdateOfferPricesBatchItem[];
+}
+
+/** What the batch call said about the offers of one input, or why it said nothing. */
+type BatchOfferOutcomes =
+  | {
+      readonly succeeded: string[];
+      readonly frozen: string[];
+      readonly failed: UpdateOfferPricesBatchResult['failed'];
+    }
+  | { readonly error: unknown };
+
+function toOfferOutcomes(
+  entry: PreparedBatchInput,
+  answer: UpdateOfferPricesBatchResult | { error: unknown }
+): BatchOfferOutcomes {
+  if ('error' in answer) {
+    return { error: answer.error };
+  }
+  const succeeded = new Set(answer.succeeded);
+  const frozen = new Set(answer.frozen.map((item) => item.externalOfferId));
+  const failed = new Map(answer.failed.map((item) => [item.externalOfferId, item]));
+  const outcomes: { succeeded: string[]; frozen: string[]; failed: UpdateOfferPricesBatchResult['failed'] } =
+    { succeeded: [], frozen: [], failed: [] };
+  for (const { externalOfferId } of entry.items) {
+    const failure = failed.get(externalOfferId);
+    if (failure !== undefined) {
+      outcomes.failed.push(failure);
+    } else if (frozen.has(externalOfferId)) {
+      outcomes.frozen.push(externalOfferId);
+    } else if (succeeded.has(externalOfferId)) {
+      outcomes.succeeded.push(externalOfferId);
+    } else {
+      // An adapter that forgot an item has not confirmed it.
+      outcomes.failed.push({
+        externalOfferId,
+        errorCode: 'missing_from_result',
+        message: 'The destination reported no outcome for this offer',
+      });
+    }
+  }
+  return outcomes;
+}
+
+/**
+ * #3161 re-review, SUGGESTION — the key must be stable across a RETRY of the
+ * same apply (so adapter-side dedup can fire) and DISTINCT from any earlier or
+ * later apply for the same offer. `episodeId` is that identity for the
+ * overwhelming majority of applies; the `amount:currency` fallback exists only
+ * for the type's residual `episodeId?:` case and still varies with the actual
+ * price rather than with wall-clock time. Namespaced `pricing:apply:` —
+ * distinct from `PriceChangeDetectionService`'s own `pricing:episode:{id}:auto`
+ * SYNC-JOB dedup key (a different layer, but kept textually unambiguous).
+ */
+function priceApplyIdempotencyKey(input: PriceChangeApplyInput, externalOfferId: string): string {
+  const applyKeyPart = input.episodeId
+    ? `episode:${input.episodeId}`
+    : `amount:${input.amount}:${input.currency}`;
+  return `pricing:apply:${input.productVariantId}:${input.destinationConnectionId}:${externalOfferId}:${applyKeyPart}`;
+}
+
+function noOfferMappingReason(input: PriceChangeApplyInput): string {
+  return `No offer mapping found for variant=${input.productVariantId} on connection=${input.destinationConnectionId}`;
+}
+
+function frozenPriceReason(frozenOffers: readonly string[], connectionId: string): string {
+  return (
+    `Price frozen by the seller on the destination for offer(s) ` +
+    `${frozenOffers.join(', ')} on connection=${connectionId} — the ` +
+    `destination reported the price field as frozen and did not apply it`
+  );
+}
+
+function partialFrozenMessage(
+  input: PriceChangeApplyInput,
+  succeededOffers: readonly string[],
+  frozenOffers: readonly string[]
+): string {
+  return (
+    `[price-change-apply] partial price write for variant=${input.productVariantId} on ` +
+    `connection=${input.destinationConnectionId}: applied on ${succeededOffers.join(', ')}; ` +
+    `seller-frozen (not applied) on ${frozenOffers.join(', ')}`
+  );
 }

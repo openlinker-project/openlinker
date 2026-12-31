@@ -2,8 +2,8 @@
  * Job failure policy
  *
  * The pure half of how a failed job is classified and backed off. Shared by
- * `SyncJobRunner` (its own job) and `MasterProductSyncHandler` (drained peer
- * jobs it settles itself, #3986), so a peer failure takes exactly the path it
+ * `SyncJobRunner` (its own job) and `DrainedPeerSettler` (the peer jobs that
+ * a draining handler settles itself, #3986), so a peer failure takes exactly the path it
  * would have taken had it run alone, and the retry ladder exists once.
  *
  * @module apps/worker/src/sync
