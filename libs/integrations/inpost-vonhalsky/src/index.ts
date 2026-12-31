@@ -21,6 +21,7 @@ export { VonHalskyAuthenticationException } from './domain/exceptions/vonhalsky-
 export { VonHalskyConfigException } from './domain/exceptions/vonhalsky-config.exception';
 export { VonHalskyMissingScopeException } from './domain/exceptions/vonhalsky-missing-scope.exception';
 export { VonHalskyNetworkException } from './domain/exceptions/vonhalsky-network.exception';
+export { VonHalskyOfferWriteRefusedException } from './domain/exceptions/vonhalsky-offer-write-refused.exception';
 export { VonHalskyOrganizationAccessException } from './domain/exceptions/vonhalsky-organization-access.exception';
 export { VonHalskyUnreadableAnswerException } from './domain/exceptions/vonhalsky-unreadable-answer.exception';
 

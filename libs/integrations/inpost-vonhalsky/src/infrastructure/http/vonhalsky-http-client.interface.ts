@@ -12,6 +12,11 @@
 
 export type VonHalskyQuery = Readonly<Record<string, string | number | undefined>>;
 
+export interface VonHalskyReadOptions {
+  /** False sends the read once, for a caller that must stay short. */
+  readonly retry?: boolean;
+}
+
 export interface VonHalskyWriteOptions {
   /**
    * Sending the write twice leaves the same result, for example a stock write
@@ -28,7 +33,7 @@ export interface VonHalskyPatchOptions extends VonHalskyWriteOptions {
 }
 
 export interface IVonHalskyHttpClient {
-  get(path: string, query?: VonHalskyQuery): Promise<unknown>;
+  get(path: string, query?: VonHalskyQuery, options?: VonHalskyReadOptions): Promise<unknown>;
   post(path: string, body: unknown, options?: VonHalskyWriteOptions): Promise<unknown>;
   patch(path: string, body: unknown, options?: VonHalskyPatchOptions): Promise<unknown>;
 }

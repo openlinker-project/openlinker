@@ -1,70 +1,133 @@
 /**
  * InPost Von Halsky Offer Manager Adapter
  *
- * Lists the seller's offers so that core can link them to variants, and writes
- * the stock of one offer.
+ * Everything OpenLinker does with an existing offer: link it, write its stock
+ * and price, and read its live status.
  *
- * Listing: the walk reads offers of every status, oldest first, and drops the
- * ones that cannot be linked. InPost never deletes an offer, so this order only
- * grows at its end and an offset stays valid during a scan. A status filter in
- * the request would let an offer leave the list during a scan, and the next
- * page would then skip another one.
+ * Listing: the walk reads offers of every status and drops the ones that cannot
+ * be linked. A status filter in the request would let an offer leave the list
+ * during a scan, and the next page would then skip another one.
  *
- * Stock: `PATCH /offers/{offerId}` answers at once, and its 200 is the
- * confirmation. InPost refuses a quantity without a unit, so the offer is read
- * first and its own unit is sent back. The quantity is absolute, so the write
- * is safe to repeat.
+ * Stock: see `VonHalskyStockWriter` and `VonHalskyStockReconciler`.
+ *
+ * Price: `PATCH /offers/{offerId}` answers with the changed offer, and its 200
+ * is the confirmation. InPost refuses a price without the tax rate, so the
+ * offer's own tax rate and container deposits go back unchanged.
+ *
+ * Stock and price are never written to a closed or rejected offer. A price for
+ * one is reported as frozen and not thrown: the offer stays linked, and a throw
+ * would stop core before the other offers of the same product.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OfferManagerPort}
  */
-import type {
-  OfferFeedInput,
-  OfferFeedOutput,
-  OfferLister,
-  OfferManagerPort,
-  UpdateOfferQuantityCommand,
+import {
+  OfferNotFoundOnMarketplaceException,
+  type DescriptionFormat,
+  type OfferCurrencyDeclarer,
+  type OfferFeedInput,
+  type OfferFeedOutput,
+  type OfferFieldUpdater,
+  type OfferLister,
+  type OfferManagerPort,
+  type OfferQuantityBatchUpdater,
+  type OfferStatusReader,
+  type OfferStatusReadResult,
+  type OfferStockRestorer,
+  type OfferStockRestoreTarget,
+  type PendingQuantityAckReconcileResult,
+  type PendingQuantityAckReconciler,
+  type UpdateOfferFieldsCommand,
+  type UpdateOfferFieldsReport,
+  type UpdateOfferQuantitiesBatchCommand,
+  type UpdateOfferQuantitiesBatchResult,
+  type UpdateOfferQuantityCommand,
 } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 
+import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
 import {
   formatVonHalskyOfferScanCursor,
   readVonHalskyOfferScanCursor,
 } from '../../domain/policies/vonhalsky-offer-scan-cursor.policy';
-import { mapVonHalskyRecords, readVonHalskyPageTotal } from '../../domain/policies/vonhalsky-page.policy';
+import { mapVonHalskyOfferStatus } from '../../domain/policies/vonhalsky-offer-status.policy';
 import {
-  vonHalskyOrganizationPath,
-  type IVonHalskyHttpClient,
-} from '../http/vonhalsky-http-client.interface';
-import {
-  isLinkableVonHalskyOffer,
-  readVonHalskyOffer,
-  toVonHalskyOfferFeedItem,
-} from '../mappers/vonhalsky-offer.mapper';
+  readVonHalskyPriceAmount,
+  requireWritableVonHalskyOffer,
+  VONHALSKY_CURRENCY,
+} from '../../domain/policies/vonhalsky-offer-write.policy';
+import type { VonHalskyStockWriteRepositoryPort } from '../../domain/ports/vonhalsky-stock-write-repository.port';
+import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
+import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
+import { VonHalskyOfferCommandReader } from '../http/vonhalsky-offer-command.reader';
+import { isLinkableVonHalskyOffer, toVonHalskyOfferFeedItem } from '../mappers/vonhalsky-offer.mapper';
+import { VONHALSKY_MAX_OFFER_PAGE, VonHalskyOfferReader } from './vonhalsky-offer-reader';
+import { VonHalskyRetryClassifierAdapter } from './vonhalsky-retry-classifier.adapter';
+import { VonHalskyStockReconciler } from './vonhalsky-stock-reconciler';
+import { VonHalskyStockWriter } from './vonhalsky-stock-writer';
 
-/** InPost answers 400 above this page size. */
-export const VONHALSKY_MAX_OFFER_PAGE = 30;
+/**
+ * The status sync asks for one offer at a time. A list of up to this many pages
+ * (300 offers) is read once and answers every question of the pass. The status
+ * of an offer in a longer list costs one call each.
+ */
+const MAX_STATUS_LIST_PAGES = 10;
 
-export class VonHalskyOfferManagerAdapter implements OfferManagerPort, OfferLister {
+/**
+ * InPost documents the description as text of at most 100 000 characters and
+ * names no HTML. The cap counts bytes, so it is never the looser one.
+ */
+const VONHALSKY_DESCRIPTION_FORMAT: DescriptionFormat = {
+  shape: 'plain-text',
+  allowedTags: [],
+  maxBytes: 100_000,
+};
+
+export class VonHalskyOfferManagerAdapter
+  implements
+    OfferManagerPort,
+    OfferLister,
+    OfferQuantityBatchUpdater,
+    PendingQuantityAckReconciler,
+    OfferFieldUpdater,
+    OfferCurrencyDeclarer,
+    OfferStatusReader,
+    OfferStockRestorer
+{
   private readonly logger = new Logger(VonHalskyOfferManagerAdapter.name);
+  private readonly offers: VonHalskyOfferReader;
+  private readonly stockWriter: VonHalskyStockWriter;
+  private readonly stockReconciler: VonHalskyStockReconciler;
+  private statusReads = 0;
+  private statusList: Promise<Map<string, VonHalskyOffer> | null> | null = null;
 
   constructor(
     private readonly connectionId: string,
-    private readonly organizationId: string,
+    organizationId: string,
     private readonly client: IVonHalskyHttpClient,
-  ) {}
+    stockWrites: VonHalskyStockWriteRepositoryPort,
+  ) {
+    this.offers = new VonHalskyOfferReader(client, organizationId);
+    this.stockWriter = new VonHalskyStockWriter(
+      client,
+      organizationId,
+      connectionId,
+      this.offers,
+      stockWrites,
+    );
+    this.stockReconciler = new VonHalskyStockReconciler(
+      connectionId,
+      this.offers,
+      new VonHalskyOfferCommandReader(client, organizationId),
+      stockWrites,
+    );
+  }
 
   async listOffers(input: OfferFeedInput): Promise<OfferFeedOutput> {
     const { scanId, offset } = readVonHalskyOfferScanCursor(input.cursor, Date.now());
     const limit = Math.min(Math.max(input.limit, 1), VONHALSKY_MAX_OFFER_PAGE);
-    const page = await this.client.get(vonHalskyOrganizationPath(this.organizationId, '/offers'), {
-      limit,
-      offset,
-      sort: 'createdAt',
-    });
-
-    const { records, skipped } = mapVonHalskyRecords(page, readVonHalskyOffer);
+    const { records, skipped, total } = await this.offers.readPage(offset, limit);
     for (const row of skipped) {
       this.logger.warn(
         `Skipped an unreadable offer in the InPost Von Halsky list ` +
@@ -73,7 +136,6 @@ export class VonHalskyOfferManagerAdapter implements OfferManagerPort, OfferList
     }
 
     const rows = records.length + skipped.length;
-    const total = readVonHalskyPageTotal(page);
     const nextOffset = offset + rows;
     const hasMore = rows > 0 && (total === null ? rows >= limit : nextOffset < total);
     return {
@@ -83,18 +145,126 @@ export class VonHalskyOfferManagerAdapter implements OfferManagerPort, OfferList
   }
 
   async updateOfferQuantity(cmd: UpdateOfferQuantityCommand): Promise<void> {
-    const path = vonHalskyOrganizationPath(
-      this.organizationId,
-      `/offers/${encodeURIComponent(cmd.offerId)}`,
+    await this.stockWriter.writeOne(cmd.offerId, cmd.quantity);
+  }
+
+  updateOfferQuantitiesBatch(
+    cmd: UpdateOfferQuantitiesBatchCommand,
+  ): Promise<UpdateOfferQuantitiesBatchResult> {
+    return this.stockWriter.writeMany(cmd);
+  }
+
+  reconcilePendingQuantityAcks(limit: number): Promise<PendingQuantityAckReconcileResult> {
+    return this.stockReconciler.reconcile(limit);
+  }
+
+  /**
+   * A failure of one offer does not stop the others. The thrown error names every
+   * failed offer. Its cause is a failure that a retry can fix when there is one, so
+   * a closed offer never ends the job for the offer beside it.
+   */
+  async restoreStockOnCancellation(targets: readonly OfferStockRestoreTarget[]): Promise<void> {
+    const { failed } = await this.stockWriter.writeMany({
+      items: targets.map(({ externalOfferId, quantity }) => ({ offerId: externalOfferId, quantity })),
+    });
+    if (failed.length === 0) {
+      return;
+    }
+    const classifier = new VonHalskyRetryClassifierAdapter();
+    const causes = failed.map(({ cause, message }) => cause ?? new Error(message));
+    const cause = causes.find((candidate) => !classifier.isNonRetryable(candidate)) ?? causes[0];
+    throw new Error(
+      `The stock of ${failed.length} of ${targets.length} InPost Von Halsky offers was not restored: ` +
+        failed.map(({ offerId, message }) => `${offerId}: ${message}`).join('; '),
+      { cause },
     );
-    const { stockUnit } = readVonHalskyOffer(await this.client.get(path));
-    if (stockUnit === null) {
-      throw new VonHalskyUnreadableAnswerException(`the offer ${cmd.offerId} has no stock unit`);
+  }
+
+  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
+    const { price, ...others } = cmd.fields;
+    const unsupported = Object.entries(others)
+      .filter(([, value]) => value !== undefined)
+      .map(([field]) => field);
+    if (unsupported.length > 0) {
+      throw new VonHalskyOfferWriteRefusedException(
+        'field_not_supported',
+        `OpenLinker can change only the price of an InPost Von Halsky offer. ` +
+          `Nothing was written. Not supported: ${unsupported.join(', ')}`,
+      );
+    }
+    if (price === undefined) {
+      return {};
+    }
+    const amount = readVonHalskyPriceAmount(price);
+    const found = await this.offers.read(cmd.externalOfferId);
+    if (found !== null && !isLinkableVonHalskyOffer(found)) {
+      this.logger.warn(
+        `No price written to the ${found.status} InPost Von Halsky offer ${found.id} ` +
+          `[connectionId=${this.connectionId}]`,
+      );
+      const currentValue = found.price?.grossAmount.toFixed(2);
+      return {
+        frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
+      };
+    }
+    const offer = requireWritableVonHalskyOffer(cmd.externalOfferId, found);
+    if (offer.taxRateInfo === null) {
+      throw new VonHalskyUnreadableAnswerException(`the offer ${offer.id} has no tax rate`);
     }
     await this.client.patch(
-      path,
-      { stock: { quantity: cmd.quantity, unit: stockUnit } },
+      this.offers.offerPath(offer.id),
+      {
+        price: {
+          grossPrice: { amount, currency: VONHALSKY_CURRENCY },
+          taxRateInfo: offer.taxRateInfo,
+          ...(offer.deposits === null ? {} : { deposits: offer.deposits }),
+        },
+      },
       { mergePatch: true, idempotent: true },
     );
+    return {};
+  }
+
+  getDescriptionFormat(): DescriptionFormat {
+    return VONHALSKY_DESCRIPTION_FORMAT;
+  }
+
+  /** InPost Von Halsky sells in PLN only. */
+  getDestinationCurrency(): string {
+    return VONHALSKY_CURRENCY;
+  }
+
+  async getOfferStatus(externalOfferId: string): Promise<OfferStatusReadResult> {
+    const offer = await this.readOfferForStatus(externalOfferId);
+    if (offer === null) {
+      throw new OfferNotFoundOnMarketplaceException(externalOfferId, this.connectionId);
+    }
+    return {
+      ...mapVonHalskyOfferStatus(offer),
+      commercial: {
+        price:
+          offer.price === null
+            ? null
+            : { amount: offer.price.grossAmount.toFixed(2), currency: offer.price.currency },
+        availableQuantity: offer.stockQuantity,
+      },
+    };
+  }
+
+  /**
+   * The first question reads the offer itself, because a manual refresh asks
+   * only one. A second question means a status sync, so the list is read then.
+   * The host builds a new adapter for each job, so the list never gets old.
+   */
+  private async readOfferForStatus(offerId: string): Promise<VonHalskyOffer | null> {
+    this.statusReads += 1;
+    if (this.statusReads > 1) {
+      this.statusList ??= this.offers.readAll(MAX_STATUS_LIST_PAGES);
+      const listed = (await this.statusList)?.get(offerId);
+      if (listed !== undefined) {
+        return listed;
+      }
+    }
+    return this.offers.read(offerId);
   }
 }

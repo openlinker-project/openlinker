@@ -8,12 +8,21 @@
  * The payload has no `cursorKey`, so every tick starts a new scan. The job
  * enqueues its own further pages.
  *
+ * `inpost-vonhalsky-stock-readback` reads offers back after a batch stock write.
+ * Default ON, every 2 minutes. Without a pending write it makes no call.
+ *
+ * `inpost-vonhalsky-offer-status-sync` refreshes the status, price and quantity
+ * that InPost shows. Default ON, every hour.
+ *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/scheduler
  */
 import type { SchedulerTaskConfig } from '@openlinker/core/sync';
 
 import { VONHALSKY_PLATFORM_TYPE } from '../../vonhalsky.constants';
-import { VONHALSKY_MAX_OFFER_PAGE } from '../adapters/vonhalsky-offer-manager.adapter';
+import { VONHALSKY_MAX_OFFER_PAGE } from '../adapters/vonhalsky-offer-reader';
+
+const STOCK_READBACK_LIMIT = 200;
+const OFFER_STATUS_LIMIT = 100;
 
 export function buildVonHalskySchedulerTasks(): SchedulerTaskConfig[] {
   return [
@@ -32,6 +41,32 @@ export function buildVonHalskySchedulerTasks(): SchedulerTaskConfig[] {
       }),
       generateIdempotencyKey: (connection, timestamp) =>
         `marketplace:${connection.id}:offers:sync:${timestamp}`,
+    },
+    {
+      taskId: 'inpost-vonhalsky-stock-readback',
+      platformType: VONHALSKY_PLATFORM_TYPE,
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offerQuantity.reconcile',
+      cronExpression: '*/2 * * * *',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED',
+      generatePayload: () => ({ schemaVersion: 1, limit: STOCK_READBACK_LIMIT }),
+      generateIdempotencyKey: (connection, timestamp) =>
+        `marketplace:${connection.id}:offerQuantity:reconcile:${timestamp}`,
+    },
+    {
+      taskId: 'inpost-vonhalsky-offer-status-sync',
+      platformType: VONHALSKY_PLATFORM_TYPE,
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offer.statusSync',
+      cronExpression: '45 * * * *',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED',
+      generatePayload: () => ({
+        schemaVersion: 1,
+        limit: OFFER_STATUS_LIMIT,
+        cursorKey: 'inpost-vonhalsky.offerStatus.scanOffset',
+      }),
+      generateIdempotencyKey: (connection, timestamp) =>
+        `marketplace:${connection.id}:offer:status:sync:${timestamp}`,
     },
   ];
 }

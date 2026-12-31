@@ -144,4 +144,18 @@ An InPost refund does not cancel the order in OpenLinker by itself.
   the same sale is not subtracted twice.
 - The unit of the offer (`UNIT`, `PAIR`, `SET`, `OTHER`) does not change.
 - Quantity 0 stops the sale (`SOLDOUT`). A positive quantity starts it again.
-- A write to an offer that does not exist fails, and the job shows the error.
+- A write to an offer that does not exist, is closed or is rejected fails, and the job shows the error.
+- InPost does not put the units back after a refund. When you cancel the refunded order in OpenLinker,
+  OpenLinker writes the current quantity to the offer.
+
+## How prices work
+
+- OpenLinker writes the gross price in PLN. Other currencies are refused.
+- The tax rate, the stock and the unit do not change.
+- OpenLinker does not change titles, descriptions or tax rates of InPost offers yet. Change them in the
+  InPost Merchant Portal.
+
+## Offer status
+
+OpenLinker reads the status, the price and the quantity of your offers every hour. The listings page shows why
+InPost holds or rejects an offer. A sold-out offer is inactive, but it is not an error.

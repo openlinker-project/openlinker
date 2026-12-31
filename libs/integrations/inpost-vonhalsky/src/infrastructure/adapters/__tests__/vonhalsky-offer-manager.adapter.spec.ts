@@ -13,6 +13,7 @@ import {
 } from '@openlinker/core/listings';
 import type { HostServices } from '@openlinker/plugin-sdk';
 
+import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
 import {
   answer,
   API_URL,
@@ -68,7 +69,10 @@ async function setup(
     credentialsResolver: credentialsResolver(),
     http: { forConnection: () => fetchMock },
   } as unknown as HostServices;
-  const adapter = await createVonHalskyPlugin().createCapabilityAdapter<OfferManagerPort>(
+  const stockWrites = new InMemoryStockWriteRepository();
+  const adapter = await createVonHalskyPlugin({
+    stockWrites: () => stockWrites,
+  }).createCapabilityAdapter<OfferManagerPort>(
     connectionFixture(),
     'OfferManager',
     host,
@@ -178,16 +182,27 @@ describe('VonHalskyOfferManagerAdapter', () => {
     it('should not write when the offer does not exist', async () => {
       const { adapter, fetchMock } = await setup(answer(404, { errorCode: 'NOT_FOUND' }));
       const error = await caught(adapter.updateOfferQuantity({ offerId: OFFER_ID, quantity: 3 }));
-      expect(error).toMatchObject({ name: 'VonHalskyApiException', statusCode: 404 });
+      expect(error).toMatchObject({ refusal: 'offer_not_found' });
       expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(true);
       expect(apiCalls(fetchMock)).toHaveLength(1);
     });
 
     it('should report a write that InPost refuses', async () => {
-      const { adapter } = await setup(answer(200, offerRow({ status: 'REJECTED' })), answer(404));
+      const { adapter } = await setup(answer(200, offerRow()), answer(404));
       expect(
         await caught(adapter.updateOfferQuantity({ offerId: OFFER_ID, quantity: 3 })),
       ).toMatchObject({ statusCode: 404 });
+    });
+
+    it.each([
+      ['CLOSED', 'offer_closed'],
+      ['REJECTED', 'offer_rejected'],
+    ])('should not write to a %s offer', async (status, refusal) => {
+      const { adapter, fetchMock } = await setup(answer(200, offerRow({ status })));
+      expect(
+        await caught(adapter.updateOfferQuantity({ offerId: OFFER_ID, quantity: 3 })),
+      ).toMatchObject({ refusal });
+      expect(apiCalls(fetchMock)).toHaveLength(1);
     });
 
     it('should not guess a missing unit', async () => {

@@ -7,7 +7,7 @@ import { connectionFixture } from '../../../__tests__/vonhalsky-test.helper';
 import { buildVonHalskySchedulerTasks } from '../vonhalsky-scheduler-tasks';
 
 describe('buildVonHalskySchedulerTasks', () => {
-  const [task, ...others] = buildVonHalskySchedulerTasks();
+  const [task, readback, status, ...others] = buildVonHalskySchedulerTasks();
 
   it('should link offers of connections that have OfferManager on', () => {
     expect(others).toEqual([]);
@@ -26,5 +26,37 @@ describe('buildVonHalskySchedulerTasks', () => {
     expect(task.generateIdempotencyKey(connectionFixture(), '2026-12-29-10-30')).toBe(
       'marketplace:connection-1:offers:sync:2026-12-29-10-30',
     );
+  });
+
+  it('should read pending stock writes back every two minutes', () => {
+    expect(readback).toMatchObject({
+      platformType: 'inpost-vonhalsky',
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offerQuantity.reconcile',
+      cronExpression: '*/2 * * * *',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED',
+    });
+    expect(readback.generatePayload(connectionFixture())).toEqual({ schemaVersion: 1, limit: 200 });
+  });
+
+  it('should refresh the offer status every hour with its own cursor', () => {
+    expect(status).toMatchObject({
+      platformType: 'inpost-vonhalsky',
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offer.statusSync',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED',
+    });
+    expect(status.generatePayload(connectionFixture())).toEqual({
+      schemaVersion: 1,
+      limit: 100,
+      cursorKey: 'inpost-vonhalsky.offerStatus.scanOffset',
+    });
+  });
+
+  it('should give each task its own job key', () => {
+    const keys = buildVonHalskySchedulerTasks().map((each) =>
+      each.generateIdempotencyKey(connectionFixture(), '2026-12-29-10-30'),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

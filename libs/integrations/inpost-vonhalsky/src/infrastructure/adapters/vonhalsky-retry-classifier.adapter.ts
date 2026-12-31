@@ -11,6 +11,7 @@
  *     terminal error, so without this the connection never becomes
  *     `needs_reauth`;
  *   - a missing scope, a wrong organization, an unusable config;
+ *   - an offer write that the plugin refused to send;
  *   - every refusal below 500, except 408 and 429.
  *
  * Deferred without spending an attempt: 429 and 503, for `Retry-After` when
@@ -27,6 +28,7 @@ import { VonHalskyApiException } from '../../domain/exceptions/vonhalsky-api.exc
 import { VonHalskyAuthenticationException } from '../../domain/exceptions/vonhalsky-authentication.exception';
 import { VonHalskyConfigException } from '../../domain/exceptions/vonhalsky-config.exception';
 import { VonHalskyMissingScopeException } from '../../domain/exceptions/vonhalsky-missing-scope.exception';
+import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
 import { VonHalskyOrganizationAccessException } from '../../domain/exceptions/vonhalsky-organization-access.exception';
 import { findInCauseChain } from '../../domain/policies/vonhalsky-cause-chain.policy';
 
@@ -71,6 +73,7 @@ function isTerminal(error: unknown): error is Error {
     error instanceof VonHalskyMissingScopeException ||
     error instanceof VonHalskyOrganizationAccessException ||
     error instanceof VonHalskyConfigException ||
+    error instanceof VonHalskyOfferWriteRefusedException ||
     (error instanceof VonHalskyApiException &&
       error.statusCode < 500 &&
       !RETRYABLE_REFUSALS.has(error.statusCode))
