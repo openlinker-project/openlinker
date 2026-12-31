@@ -165,6 +165,7 @@ export function OrderDeliveryPanel({
 }: OrderDeliveryPanelProps): ReactElement {
   // Resolved unconditionally (never inside a branch) — see #893.
   const sourcePlatform = usePlatform(sourcePlatformType ?? undefined);
+  const sourcePlatformName = sourcePlatform?.shortLabel ?? sourcePlatform?.displayName;
   const routeCopy = useShippingRouteCopy();
   const routeOrigin = useMessages('orders').shippingRouteOrigin;
   const copy = useMessages('orders').orderDeliveryPanel;
@@ -310,7 +311,9 @@ export function OrderDeliveryPanel({
 
   const pickupCaption =
     sourcePlatform?.pickupPointResolvesAsync === true
-      ? interpolate(copy.pickup.buyerSelectedVia, { provider: sourcePlatform.displayName })
+      ? interpolate(copy.pickup.buyerSelectedVia, {
+          provider: sourcePlatformName ?? '',
+        })
       : copy.pickup.operatorSelected;
 
   // Point-kind label (#1433) — Paczkomat (apm) vs PaczkoPunkt (pop). Absent

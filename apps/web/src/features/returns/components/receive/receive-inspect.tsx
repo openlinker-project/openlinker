@@ -231,7 +231,7 @@ export function ReceiveInspect({
           </span>
           {platform || view.channelName ? (
             <span className="rv-kind rv-kind--plain">
-              {platform?.displayName ?? view.channelName}
+              {platform?.shortLabel ?? platform?.displayName ?? view.channelName}
             </span>
           ) : null}
           {view.buyerName ? <b>{view.buyerName}</b> : null}

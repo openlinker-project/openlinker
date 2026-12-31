@@ -69,7 +69,7 @@ import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
-import { resolvePlatformLabel } from '../../features/mappings';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
@@ -118,7 +118,7 @@ function ReauthRequiredBanner({ connection }: { connection: Connection }): React
   // One click to the provider login, no wizard (#4569).
   if (platform?.oauthReauth) return <OAuthReauthBanner connection={connection} />;
 
-  const platformLabel = resolvePlatformLabel(platforms, connection);
+  const platformLabel = resolvePlatformShortLabel(platforms, connection);
   const oauthReauthTo =
     platform?.requiresExternalAuthRedirect && platform.setupCard?.to
       ? `${platform.setupCard.to}?reauth=${connection.id}`
@@ -674,7 +674,7 @@ export function ConnectionDetailPage(): ReactElement {
       {connection && !isOms ? (
         <MissingPermissionBanner
           missing={missingPermission}
-          platformName={resolvePlatformLabel(platforms, connection)}
+          platformName={resolvePlatformShortLabel(platforms, connection)}
           onCheck={() => handleTabChange('actions')}
         />
       ) : null}
@@ -785,7 +785,7 @@ export function ConnectionDetailPage(): ReactElement {
                                 <span className="mono-text">{connection.adapterKey}</span>
                               ) : (
                                 interpolate(copy.overview.defaultAdapter, {
-                                  platform: resolvePlatformLabel(platforms, connection),
+                                  platform: resolvePlatformShortLabel(platforms, connection),
                                 })
                               ),
                             },

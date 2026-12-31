@@ -51,6 +51,7 @@ import { fakturowniaPlugin } from './fakturownia';
 import { furgonetkaPlugin } from './furgonetka';
 import { infaktPlugin } from './infakt';
 import { inpostPlugin } from './inpost';
+import { inpostVonHalskyPlugin } from './inpost-vonhalsky';
 import { ksefPlugin } from './ksef';
 import { omsPlugin } from './oms';
 import { prestashopPlugin } from './prestashop';
@@ -71,6 +72,7 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   woocommercePlugin,
   erliPlugin,
   amazonPlugin,
+  inpostVonHalskyPlugin,
   subiektPlugin,
   subiektNexoPlugin,
   ksefPlugin,

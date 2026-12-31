@@ -165,6 +165,7 @@
 .channel-pill[data-channel='prestashop']::before { background: var(--channel-prestashop); }
 .channel-pill[data-channel='amazon']::before     { background: var(--channel-amazon); }
 .channel-pill[data-channel='shopify']::before    { background: var(--channel-shopify); }
+.channel-pill[data-channel='inpost-vonhalsky']::before { background: var(--channel-inpost-vonhalsky); }
 /* Erli and WooCommerce had their hues defined but never wired, so both rendered
    the grey fallback dot on every surface using the pill (#2028). */
 .channel-pill[data-channel='erli']::before        { background: var(--channel-erli); }

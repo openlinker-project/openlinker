@@ -6,6 +6,7 @@
   "inpostWebhookRunbook.generate": 36,
   "inpostWebhookRunbook.generating": 36,
   "inpostWebhookRunbook.rotate": 36,
+  "plugin.name": 44,
   "plugin.setupCard.badge": 24,
   "settings.environment.production": 20,
   "settings.environment.sandbox": 20,

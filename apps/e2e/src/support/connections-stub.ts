@@ -64,6 +64,7 @@ const CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   erli: ['OrderSource', 'OfferManager'],
   amazon: ['OrderSource', 'OfferManager'],
   inpost: ['ShippingProviderManager'],
+  'inpost-vonhalsky': ['OfferManager'],
   dpd: ['ShippingProviderManager'],
   dhl: ['ShippingProviderManager'],
   furgonetka: ['ShippingProviderManager'],
@@ -82,6 +83,7 @@ const ALSO_SUPPORTS: Readonly<Record<string, readonly string[]>> = {
 };
 const CHOOSES_CARRIER = new Set(['allegro', 'erli', 'shoper', 'shopify']);
 const ADAPTER_KEYS: Readonly<Record<string, string>> = {
+  'inpost-vonhalsky': 'inpost.vonhalsky.v1',
   'subiekt-gt': 'subiekt.gt.v1',
   'subiekt-nexo': 'subiekt.nexo.v1',
 };

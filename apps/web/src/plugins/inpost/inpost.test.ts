@@ -35,7 +35,8 @@ describe('inpostPlugin', () => {
 
   describe('platform contributions', () => {
     it('declares the display name', () => {
-      expect(inpostPlugin.platform?.displayName).toBe('InPost');
+      expect(inpostPlugin.platform?.displayName).toBe('InPost - shipping labels');
+      expect(inpostPlugin.platform?.shortLabel).toBe('InPost');
     });
     it('contributes the setup card pointing to the guided wizard', () => {
       expect(inpostPlugin.platform?.setupCard?.to).toBe('/connections/new/inpost');

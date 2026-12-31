@@ -40,7 +40,8 @@
   .c-mark[data-p='erli'] { --h: var(--channel-erli); }
   .c-mark[data-p='woocommerce'], .c-mark[data-p='shopify'] { --h: var(--channel-woocommerce); }
   .c-mark[data-p='amazon'] { --h: var(--channel-amazon); }
-  .c-mark:is([data-p='allegro'], [data-p='prestashop'], [data-p='erli'], [data-p='woocommerce'], [data-p='shopify'], [data-p='amazon']) { background: color-mix(in oklch, var(--h) 22%, var(--bg-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--h) 45%, var(--bg-surface)); }
+  .c-mark[data-p='inpost-vonhalsky'] { --h: var(--channel-inpost-vonhalsky); }
+  .c-mark:is([data-p='allegro'], [data-p='prestashop'], [data-p='erli'], [data-p='woocommerce'], [data-p='shopify'], [data-p='amazon'], [data-p='inpost-vonhalsky']) { background: color-mix(in oklch, var(--h) 22%, var(--bg-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--h) 45%, var(--bg-surface)); }
   &.c-page :is(.page-description, .form-field__description, .platform-picker__card-description, .alert__description, .fold__description, .seller-defaults__description, .seller-defaults__group-description) { font-size: 1rem; }
 
   /* the way of an order, one row per way: who sells, then who serves it */

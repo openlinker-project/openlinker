@@ -283,7 +283,7 @@ describe('OMS setup return link', () => {
       'href',
       '/settings/packing?step=shipping'
     );
-    expect(screen.getByRole('link', { name: /^InPost\b/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^InPost - shipping labels/ })).toHaveAttribute(
       'href',
       '/connections/new/inpost?from=oms-setup'
     );

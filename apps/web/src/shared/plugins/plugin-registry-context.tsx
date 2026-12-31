@@ -47,7 +47,10 @@ export function PluginRegistryProvider({
         );
       }
       seen.add(p.platformType);
-      view.push({ platformType: p.platformType, ...p.platform });
+      // Descriptors, not a spread: a plugin writes its localised copy as
+      // getters, and a spread would freeze the language of the first render.
+      const platform: Platform = { platformType: p.platformType, displayName: '' };
+      view.push(Object.defineProperties(platform, Object.getOwnPropertyDescriptors(p.platform)));
     }
     return view;
   }, [plugins]);
