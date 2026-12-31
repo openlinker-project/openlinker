@@ -172,9 +172,15 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
   useEffect(() => setFollowIndex(0), [state.index, onFollowPage]);
   const followTargets = stop?.follow?.targets ?? [];
   const followLast = followIndex >= followTargets.length - 1;
+  // A stop that opens the page with a query waits for it: pointing earlier would scroll to where the target was before.
+  // Once there, the operator may open something else on the page without losing the stop.
+  const [arrivedAt, setArrivedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (stop?.search === undefined || stop.search === location.search) setArrivedAt(state.index);
+  }, [stop?.search, location.search, state.index]);
   const target = useTourTarget(
     onFollowPage ? (followTargets[followIndex] ?? null) : (stop?.target ?? null),
-    state.active,
+    state.active && arrivedAt === state.index,
     state.index * 100 + (onFollowPage ? followIndex + 1 : 0)
   );
 

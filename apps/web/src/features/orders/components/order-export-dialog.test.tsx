@@ -4,7 +4,7 @@
  * Covers every `data-mk-state` the mockup declares that this component itself
  * renders (`default`, `selected`, `preparing`, `ready`, `large`, `error` —
  * `background`/`viewer` are the page toast and a role state), plus the PR 8
- * contract: the 7 default columns start ticked, "Selected orders" is always
+ * contract: the 8 default columns start ticked, "Selected orders" is always
  * offered, a PII column raises the warning, an unknown count is never 0, and
  * "Try again" re-sends the request that failed.
  */
@@ -93,7 +93,7 @@ const summary = (): string => screen.getByTestId('order-export-summary').textCon
 afterEach(cleanup);
 
 describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
-  it('data-mk-state="default": starts with the 7 default columns ticked and the count in the footer', async () => {
+  it('data-mk-state="default": starts with the 8 default columns ticked and the count in the footer', async () => {
     renderDialog();
 
     expect(await screen.findByRole('heading', { name: 'Export orders' })).toBeInTheDocument();
@@ -105,8 +105,8 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
       if ((ORDER_EXPORT_DEFAULT_COLUMNS as readonly string[]).includes(id)) expect(box).toBeChecked();
       else expect(box).not.toBeChecked();
     }
-    expect(screen.getByText(`7 of ${ORDER_EXPORT_COLUMN_IDS.length}`)).toBeInTheDocument();
-    expect(summary()).toBe('100 rows · 7 columns · CSV');
+    expect(screen.getByText(`8 of ${ORDER_EXPORT_COLUMN_IDS.length}`)).toBeInTheDocument();
+    expect(summary()).toBe('100 rows · 8 columns · CSV');
     expect(screen.getByRole('button', { name: 'Export 100 orders' })).toBeInTheDocument();
   });
 
@@ -138,7 +138,7 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     await user.click(screen.getByRole('radio', { name: 'Selected orders' }));
 
     expect(dialog()).toHaveAttribute('data-mk-state', 'selected');
-    expect(summary()).toBe('2 rows · 7 columns · CSV');
+    expect(summary()).toBe('2 rows · 8 columns · CSV');
     await user.click(screen.getByRole('button', { name: 'Export 2 orders' }));
     await waitFor(() => { expect(requestExport).toHaveBeenCalled(); });
     expect(requestExport.mock.calls[0][0]).toMatchObject({
@@ -161,7 +161,7 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     const user = userEvent.setup();
 
     await screen.findByRole('heading', { name: 'Export orders' });
-    // "Buyer name" is one of the 7 defaults, so the file starts with PII in it.
+    // "Buyer name" is one of the 8 defaults, so the file starts with PII in it.
     expect(screen.getByText('This file will contain personal data')).toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Buyer name' }));
@@ -180,7 +180,7 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     renderDialog({ filteredCount: null });
 
     await screen.findByRole('heading', { name: 'Export orders' });
-    expect(summary()).toBe('Counting… · 7 columns · CSV');
+    expect(summary()).toBe('Counting… · 8 columns · CSV');
     expect(screen.getByRole('button', { name: 'Export orders' })).toBeInTheDocument();
     expect(screen.queryByText(/^0 rows/)).toBeNull();
   });
@@ -228,7 +228,7 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     expect(dialog()).toHaveAttribute('data-mk-state', 'ready');
     const list = dialog().querySelector('dl') as HTMLElement;
     expect(within(list).getByText('42')).toBeInTheDocument();
-    expect(within(list).getByText('7, Default preset')).toBeInTheDocument();
+    expect(within(list).getByText('8, Default preset')).toBeInTheDocument();
     expect(within(list).getByText('Not included')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Jobs & Logs' })).toHaveAttribute(
       'href',
@@ -281,6 +281,6 @@ describe('OrderExportDialog (#3534/#3535, D35, #3507 PR 8)', () => {
     await user.click(screen.getByRole('button', { name: 'Change settings' }));
     expect(await screen.findByRole('heading', { name: 'Export orders' })).toBeInTheDocument();
     expect(dialog()).toHaveAttribute('data-mk-state', 'default');
-    expect(summary()).toBe('100 rows · 7 columns · Excel');
+    expect(summary()).toBe('100 rows · 8 columns · Excel');
   });
 });

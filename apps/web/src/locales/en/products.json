@@ -1,38 +1,26 @@
 {
   "costPricesPage": {
-    "amountError": "Enter 0 or more, with up to 2 decimals.",
+    "amountError": "Enter an amount, such as 12.50.",
     "bulk": {
-      "appliesTo": "Applies to",
       "cancel": "Cancel",
-      "clearSelection": "Clear selection",
       "currencyLabel": "Cost currency",
-      "description": "Use this when the variants cost you the same, like two colours of one cup.",
-      "dialogLabel": "Set one cost",
-      "inputDescription": "Excluding VAT. Counts toward margin for orders placed after you save. Earlier orders keep no cost.",
-      "inputLabel": "Cost price, net per unit",
-      "neverOverwrites": "Variants that already have a cost are never selected here, so nothing gets overwritten.",
-      "open": "Set one cost for selected",
-      "preview": "no cost → {cost}",
-      "save": {
-        "one": "Save cost for {n} variant",
-        "other": "Save cost for {n} variants"
-      },
+      "description": "Counts from the next order.",
+      "inputLabel": "Cost per unit, excluding VAT",
+      "open": "Enter one cost",
+      "save": "Save",
       "selectedLabel": {
         "one": "{n} variant selected",
         "other": "{n} variants selected"
       },
       "title": {
-        "one": "Set one cost for {n} variant",
-        "other": "Set one cost for {n} variants"
+        "one": "One cost for {n} variant",
+        "other": "One cost for {n} variants"
       }
     },
     "cost": {
-      "add": "Add cost",
-      "currencyLabel": "Currency",
-      "inputLabel": "Net cost for {variant}",
-      "notRecorded": "Not recorded",
-      "save": "Save",
-      "saved": "{cost} net · saved, counts from the next order"
+      "inputLabel": "Cost: {variant}",
+      "notRecorded": "None",
+      "saved": "Saved"
     },
     "demoReadOnlyMessage": "This is a read-only demo, so cost prices cannot be changed.",
     "doneEmpty": {
@@ -48,88 +36,44 @@
       },
       "title": "Every variant you sold has a cost"
     },
-    "footnote": {
-      "enterSaves": "Enter saves a row and moves to the next.",
-      "sortedAll": "Sorted by net sales in the last 30 days, then by name.",
-      "sortedSold": "Sorted by net sales in the last 30 days.",
-      "topShare": {
-        "one": "The first {n} variant is {share} of the sales left out of margin.",
-        "other": "The first {n} variants are {share} of the sales left out of margin."
-      }
-    },
     "header": {
       "back": "Products",
-      "description": "What you pay for each variant, excluding VAT. Used only for margin on Analytics.",
-      "eyebrow": "Products",
+      "complete": "Margin covers all sales from the last 30 days.",
+      "partial": {
+        "one": "Margin covers {share} of sales from the last 30 days. {n} cost is missing.",
+        "other": "Margin covers {share} of sales from the last 30 days. {n} costs are missing."
+      },
       "title": "Cost prices"
-    },
-    "kpis": {
-      "expected": {
-        "label": "Share of net sales with a cost",
-        "metric": "Last 30 days; a cost counts from the next order"
-      },
-      "gapAmount": {
-        "label": "Net sales not in margin",
-        "metric": "Last 30 days, these variants"
-      },
-      "regionLabel": "Cost coverage",
-      "soldMissing": {
-        "allCovered": "All sold variants have a cost",
-        "label": "Sold in 30 days, no cost",
-        "ofSold": {
-          "one": "Of {n} variant sold",
-          "other": "Of {n} variants sold"
-        }
-      },
-      "unsoldMissing": {
-        "label": "Never sold, no cost",
-        "metric": "Not urgent: they do not affect margin yet"
-      }
     },
     "loadError": "Unable to load the cost list",
     "loading": {
       "message": "Fetching the work list…",
       "title": "Loading variants"
     },
-    "meter": {
-      "ariaLabel": "With a cost: {share} of net sales",
-      "eyebrow": "Last 30 days",
-      "meta": "Costs count from the next order on, so past orders stay as they are.",
-      "notInMargin": "Not in margin: {share}",
-      "title": "Share of net sales with a cost",
-      "withCost": "With a cost: {share} of net sales"
-    },
-    "netSuffix": "net",
     "noMatch": {
       "emptyList": "There is nothing in this list.",
-      "filtered": "Nothing matches this search or channel. Clear a filter to see more.",
+      "filtered": "Check the spelling or clear the search.",
       "title": "No variants match"
     },
-    "readOnly": {
-      "message": "Only an admin can add or change a cost price. Send them this page: the list is already sorted by what matters most.",
-      "title": "You can see cost prices but not change them"
-    },
+    "readOnlyNote": "You have read-only access. An admin enters the costs.",
     "retry": "Retry",
     "table": {
-      "caption": "Variants by net sales in the last 30 days, with their cost price",
+      "caption": "Purchase costs of variants, excluding VAT",
       "columns": {
-        "cost": "Cost, net",
+        "cost": "Cost per unit, excl. VAT",
         "netSales": "Net sales",
-        "netSalesWithCurrency": "Net sales, {currency}",
-        "runningShare": "Running share",
-        "soldOn": "Sold on",
         "units": "Units, 30 d",
         "variant": "Variant"
       },
-      "regionLabel": "Variants (scrollable)",
+      "phoneSales": "{units} units, {sales}",
       "selectAll": "Select all on this page",
       "selectRow": "Select {variant}"
     },
     "tabs": {
       "all": "All without cost",
-      "hasCost": "Has cost",
+      "hasCost": "Filled in",
       "label": "Which variants",
-      "sold": "Sold, no cost"
+      "sold": "To fill in"
     },
     "toasts": {
       "bulkCountsFromNext": "It counts toward margin from the next order.",
@@ -143,12 +87,12 @@
       }
     },
     "toolbar": {
-      "allChannels": "All channels",
-      "channelLabel": "Channel",
+      "more": "More",
+      "pickSeveral": "Select several",
       "searchLabel": "Search variants",
-      "searchPlaceholder": "Search variant, SKU"
+      "searchPlaceholder": "Name or SKU"
     },
-    "trackingOff": "Margin tracking is off. Cost prices you enter here are still saved and copied onto new orders; the Margin panel and the reminders stay hidden until an admin turns tracking back on in Analytics settings."
+    "trackingOff": "Margin tracking is off. Costs are still saved, but you will not see margin until an admin turns it on."
   },
   "externalIdChips": {
     "empty": "No external mappings",
@@ -401,6 +345,7 @@
       "allConnections": "All connections",
       "allFiltersTitle": "All filters",
       "allProducts": "All products",
+      "allSalesSpaces": "All spaces",
       "anyListing": "Any listing state",
       "anyStock": "Any stock",
       "anyTax": "Any",
@@ -412,6 +357,7 @@
       "groups": {
         "deleted": "Deleted at source",
         "listings": "Listings",
+        "salesSpace": "Space",
         "source": "Source",
         "stock": "Stock",
         "taxRate": "Tax rate"
@@ -422,6 +368,7 @@
         "anyMarketplace": "any marketplace",
         "deleted": "Deleted at source",
         "hidden": "Hidden",
+        "salesSpace": "Space",
         "search": "Search",
         "source": "Source",
         "taxRate": "Tax rate",
@@ -452,6 +399,7 @@
         "missing": "Missing",
         "notChecked": "Never checked"
       },
+      "unknownSalesSpace": "Unknown space",
       "unlistedAnyMarketplace": "Unlisted on any marketplace"
     },
     "loading": "Loading products…",
@@ -550,7 +498,6 @@
     },
     "syncNow": {
       "action": "Sync now",
-      "menuLabel": "Sync from",
       "noPermission": "You do not have permission to start a sync."
     },
     "tableCaption": "Products",

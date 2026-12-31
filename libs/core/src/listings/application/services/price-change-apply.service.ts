@@ -161,6 +161,13 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
           `Price-change episode not found: ${input.episodeId}`
         );
       }
+      if (input.claimedAt !== undefined && !this.holdsClaim(episode, input.claimedAt)) {
+        // No episode id: the claim on the row, if any, is not this job's to release.
+        return this.terminal(
+          input,
+          `episode ${input.episodeId} was decided again after this job was queued`
+        );
+      }
       // Defensive re-check (ADR-072 decision 8): a currency-mismatch block
       // must never retry 10x before dead-lettering — it can never succeed.
       // The detection service never enqueues a blocked pair, and #3145's
@@ -243,6 +250,14 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     await this.advanceBulkProgress(input, 'succeeded');
 
     return { outcome: 'ok' };
+  }
+
+  /** An accepted episode still counts: that is this job's own earlier attempt being retried. */
+  private holdsClaim(episode: PriceChangeEpisode, claimedAt: string): boolean {
+    return (
+      episode.resolution !== 'ignored' &&
+      episode.claimedAt?.getTime() === new Date(claimedAt).getTime()
+    );
   }
 
   private async terminal(

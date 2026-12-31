@@ -10,7 +10,7 @@ const meta: Meta = { title: 'Components/SettingsGlyph', component: SettingsGlyph
 export default meta;
 type Story = StoryObj;
 
-const names: SettingsGlyphName[] = ['sliders', 'coins', 'pin', 'route', 'document', 'users', 'tag', 'mail', 'send', 'key', 'window', 'chart', 'sparkle'];
+const names: SettingsGlyphName[] = ['sliders', 'coins', 'pin', 'route', 'document', 'users', 'tag', 'mail', 'send', 'key', 'window', 'chart', 'sparkle', 'blocklist'];
 const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' };
 
 export const AllGlyphs: Story = {

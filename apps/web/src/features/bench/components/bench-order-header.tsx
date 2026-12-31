@@ -14,13 +14,13 @@ import type { ReactElement } from 'react';
 import { useSession } from '../../../shared/auth/use-session';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
-import { PlatformChip } from '../../../shared/ui';
 import { CopyCode } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
 import { formatQueueRelative } from './bench-queue-row';
 import { OrderNumber, formatOrderNumber } from '../../orders';
+import { BenchChannelChip } from './bench-channel-chip';
 import { BenchIcon } from './bench-icons';
 
 export type BenchOrderState = 'open' | 'closed' | 'held' | 'done';
@@ -71,7 +71,7 @@ export function BenchOrderHeader({
         />
       )}
       {parcel.channel == null ? null : (
-        <PlatformChip platform={parcel.channel.platformType} name={parcel.channel.name} />
+        <BenchChannelChip channel={parcel.channel} />
       )}
       {parcel.buyerName === null ? null : (
         <span className="bench-order__buyer">{parcel.buyerName}</span>
@@ -92,7 +92,7 @@ export function BenchOrderHeader({
       {parcel.dispatchByAt === null ? null : (
         <span className="bench-order__due">
           <BenchIcon.Clock size={15} />
-          {interpolate(stage.shipBy, { time: due.time })}
+          {interpolate(stage.shipBy, { time: due.at })}
           {phone ? null : (
             <span className={due.tone === 'late' ? 'bench-order__late' : undefined}>
               {interpolate(stage.shipIn, {

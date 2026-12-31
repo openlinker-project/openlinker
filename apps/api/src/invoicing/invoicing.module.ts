@@ -14,7 +14,7 @@
  *
  * @module apps/api/src/invoicing
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { IntegrationsModule as CoreIntegrationsModule } from '@openlinker/core/integrations';
 import { InvoicingModule } from '@openlinker/core/invoicing';
@@ -34,7 +34,7 @@ import { NumberingSeriesController } from './http/numbering-series.controller';
     CoreIntegrationsModule,
     IntegrationsModule,
     IdentifierMappingModule,
-    FirmsModule,
+    SalesSpacesModule,
     // DOCUMENT_EMAIL_DELIVERY_SERVICE_TOKEN for the order timeline read (#3550).
     SalesDocumentsModule,
   ],

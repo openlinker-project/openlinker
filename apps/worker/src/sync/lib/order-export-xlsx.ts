@@ -18,6 +18,7 @@ import {
   ORDER_EXPORT_COLUMN_LABELS,
   resolveOrderExportCell,
   type OrderExportColumnId,
+  type OrderExportStatuses,
 } from '@openlinker/core/orders';
 import type { OrderRecord } from '@openlinker/core/orders';
 
@@ -31,7 +32,8 @@ import type { OrderRecord } from '@openlinker/core/orders';
 export async function buildOrderExportXlsx(
   orders: readonly OrderRecord[],
   columns: readonly OrderExportColumnId[],
-  storePii = true
+  storePii = true,
+  statuses?: OrderExportStatuses
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Orders');
@@ -45,7 +47,7 @@ export async function buildOrderExportXlsx(
   for (const order of orders) {
     const row: Record<string, string | number | boolean | null> = {};
     for (const column of columns) {
-      row[column] = resolveOrderExportCell(order, column, storePii);
+      row[column] = resolveOrderExportCell(order, column, storePii, statuses);
     }
     sheet.addRow(row);
   }

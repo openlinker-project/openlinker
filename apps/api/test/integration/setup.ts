@@ -126,6 +126,8 @@ const harness = createIntegrationTestHarness({
     'customer_address_projections',
     'destination_address_mappings',
     'customer_projections',
+    // #3597: no foreign key, so nothing cascades into it.
+    'buyer_blocklist_entries',
     'order_records',
     // buyer_message_threads (#3608) - buyer-message thread metadata. No ORM
     // foreign key (a thread outlives its order and connection by value), so the
@@ -408,9 +410,9 @@ const harness = createIntegrationTestHarness({
     // across the whole run via the cross-realm container reuse above.
     'connection_cursors',
     'connections',
-    // firms (#4670): the foreign keys are migration-only, so nothing cascades.
-    'connection_firm_shares',
-    'firms',
+    // sales spaces (#4670): the foreign keys are migration-only, so nothing cascades.
+    'connection_sales_space_shares',
+    'sales_spaces',
     'users',
   ],
   env: {

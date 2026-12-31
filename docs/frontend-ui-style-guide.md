@@ -96,7 +96,7 @@ The left navigation is persistent and grouped **by the operator's work** ("varia
 
 **Sales**: Orders ▸ (Failed, At risk); Returns; Customers; Sales documents.
 
-**Catalog**: Products ▸ (Cost prices); Listings; Promotions.
+**Catalog**: Products ▸ (Cost prices); Listings ▸ (Price changes); Promotions.
 
 **Warehouse & shipping**: Fulfilment; Pack bench; Shipments; Stock movements.
 
@@ -105,7 +105,9 @@ The left navigation is persistent and grouped **by the operator's work** ("varia
 What's new is not in the menu: it lives under the bell in the top bar.
 
 Submenus:
-- At most two levels. Group headings are fixed, never collapsible; submenus expand in place.
+- At most two levels. Submenus expand in place.
+- Group headings fold their group in the desktop sidebar. Every group starts open; the closed ones are kept in `localStorage` (`ol.nav.groups.closed.v1`). A closed group shows its attention count and is tinted when it holds the open page. The phone drawer keeps plain headings.
+- Any row can be pinned with its star, a row with a submenu as a whole (`menu:<id>`). The top block (Start, Analytics) cannot: it is always first and never folds.
 - A submenu with its own page is a split row: the name links to that page and opens the submenu, the chevron (`aria-expanded`, `aria-controls`) only toggles. Its landing page is not repeated inside.
 - The submenu holding the open page opens on navigation. Open state is kept in `localStorage` (`ol.nav.open.v1`).
 - A closed submenu shows the sum of its children's attention counts (failed jobs, failed webhooks, failed orders, dispatch risk) as a warning pill. Totals (orders, customers, listings, connections) never roll up.
@@ -117,7 +119,8 @@ Rules:
 - No CTAs in the nav (`Add connection` belongs on `/connections`, not in the sidebar).
 - Active item: 2px inset accent-primary shadow on the left edge + `--bg-surface-muted` background + semibold weight.
 - Route label, page title, and URL should use the same noun — either "Connections" or "Integrations" throughout, not both.
-- Nav width: `240px`. Group labels are `10px / 600 / 0.11em tracking / uppercase` in `--text-muted`.
+- Nav width: `240px`, or `56px` folded to the icon strip (desktop only, `ol.nav.collapsed.v1`). Rows keep their height in both, so icons never move. On the strip every icon opens a menu beside it in the `DropdownMenu` popover, and only attention counts stay visible. The page widens into the freed space: its right edge never moves.
+- Group labels are `10px / 600 / 0.11em tracking / uppercase` in `--text-muted`.
 
 ### Top Utility Bar
 
@@ -548,7 +551,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 
 ### Controls (unstyled wrappers over native HTML)
 
-- `Button` — tones: `primary` (signal orange + `--text-on-primary`), `secondary` (surface + border), `ghost`, `danger`. Sizes via `className="button--{xs|sm|md|lg}"` (24 / 28 / 32 / 38 px). Icon-only via `button--icon`. Trailing keyboard shortcut affordance via `<span className="button__shortcut">⌘K</span>`.
+- `Button` — tones: `primary` (signal orange + `--text-on-primary`), `secondary` (surface + border), `ghost`, `danger`, `text` (a word in its line that opens something: no box, inherits font and colour, takes no size class). Sizes via `className="button--{xs|sm|md|lg}"` (24 / 28 / 32 / 38 px). Icon-only via `button--icon`. Trailing keyboard shortcut affordance via `<span className="button__shortcut">⌘K</span>`.
 - `Input` / `Textarea` / native `Select` — 32 px height (`var(--control-h)`), `var(--radius-control)`. Invalid state via `aria-invalid` or the `invalid` prop (mirrors danger-tone focus ring).
 - Native `<input type="checkbox|radio">` — styled via `accent-color: var(--accent-primary)`. The form-controls rule excludes non-text input types so checkboxes keep their native 14 px size.
 - `FormField` — label + control + description + error wiring (`aria-invalid`, `aria-describedby`). **Two contracts** (#2435): a single control element (`Input`, `Select`, `Textarea`, or a wrapper that forwards `id` / `aria-*` to the native element) is cloned with the wiring, as always. Anything else — a fragment, an array, several controls on one row, a conditional that can render `null` — is rendered as-is and nothing is cloned; the one control the label and error belong to takes its props from `useFormFieldControl()`, called in a child component and spread onto it. A control wrapped in a `div` alongside a sibling is NOT a single control (the `div` would receive the props), so use a fragment instead. `/dev/ui` → Primitives → Form controls shows both.
@@ -589,7 +592,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 - `Dialog` / `ConfirmDialog` — wraps `@radix-ui/react-dialog`
 - `Select` (enhanced) — wraps `@radix-ui/react-select` when native select's options can't carry rich content
 - `DropdownMenu` — wraps `@radix-ui/react-dropdown-menu`
-- `Tooltip` — wraps `@radix-ui/react-tooltip`
+- `Tooltip` — wraps `@radix-ui/react-tooltip`. `TooltipAnimatedContent` gives it the dropdown menu's box, row and entrance, for controls that sit beside ones that open a menu (the sidebar's fold button).
 - `Popover` — wraps `@radix-ui/react-popover`
 - `Tabs` — wraps `@radix-ui/react-tabs`
 - `Toast` — wraps `@radix-ui/react-toast`
@@ -714,8 +717,9 @@ Defaults (FE-002):
 | Analytics trust-header row (`.trust-header__row`) | auto, ~52 px | `var(--space-3) var(--space-4)` padding. Per-connection freshness list, denser than a status banner because it repeats per row. Collapses to one column, auto height on mobile. |
 | Who-decides question row (`.who-decides-row`, #2354) | auto, ~76 px | Documented **non-`DataTable`** carve-out — question + answer + why-line + optional extras + badge. See the carve-out below. |
 | Sales-document market row (`.sales-document-market-row`, #2540) | `4.25 rem` min | Settings list row, not a `DataTable` row. Status dot + market identity (name + meta line) + outcome (headline + optional reason line) + one action, in a 4-column grid; the floor keeps a one-line row the same height as a row carrying a reason, so the list does not step as rows resolve. Collapses to a single column, auto height below 768 px. |
-| Source pricing rollup row (`.pricing-rollup__row`, #3150) | auto, ~52 px | Documented **non-`DataTable`** carve-out — a read-only two-line row on a SOURCE connection's page: destination name + `Manage` on the first line, the rule summary on the second. `var(--space-3)` padding, `var(--space-2)` between the lines. Not a `DataTable` row because the list is a settings summary of at most a handful of destinations, with one action each. |
-| Price-changes queue mobile card (`.price-changes-queue` `tbody tr` below 768 px, #3223) | auto — content-driven, no measured figure | Documented **non-`DataTable`** carve-out — below 768 px each `<tr>` becomes a two-column CSS-grid card: checkbox, product identity, four labelled blocks, action footer. Desktop and tablet keep the scrolled full table, which has no entry here yet (#3147's debt). See the carve-out below. |
+| Price rule row (`.prices-rules a`, #3150, #3152) | `52 px` min, `64 px` below 720 px | Documented **non-`DataTable`** carve-out: one link per channel (name, rule, asks or publishes, chevron), used by the source connection's page and by the "Price rules" dialog. |
+| Price-change queue row (`.prices-queue`, #3152) | `48 px`, `68 px` for a product with one channel; auto below 720 px | Documented **non-`DataTable`** carve-out: the product cell spans its channels' rows. See the carve-out below. |
+| Purchase cost row (`.prices-cost`, #3152) | `60 px`, auto below 720 px | Documented **non-`DataTable`** carve-out: a list form. Every row holds an open cost field that saves when it is left, and Enter moves to the next row's field. |
 | Orphan-returns worklist row (`.orphan-returns-worklist__row`, #3081) | auto, content-driven | Documented **non-`DataTable`** carve-out — a flex row (wraps at phone width) pairing the return's mono-text external id with one primary `Link` action. Not a `DataTable` row: each group is a short, unpaginated worklist (a bounded server-side read or a client-side scan of at most `RETURNS_MAX_LIMIT` rows), not a sortable/filterable table. See the carve-out below. |
 | Saved-views columns panel row (`.sv-colrow`, #4241) | `28 px` field row, `48 px` on touch | Documented non-`DataTable` carve-out: checkbox + label + move buttons. A field of a stacked column (`.sv-colrow--sub`) is `28 px`; under `pointer: coarse` rows are `48 px` with a `44 px` label hit area. |
 | Saved-views drag grip (`.sv-grip`, #4241) | `24 px` (`44 px` on touch) | Dragging is never the only way: every row also has move up/down buttons (WCAG 2.5.7). |
@@ -830,34 +834,16 @@ Three primitives support it and belong in `shared/ui`: `DocumentKindGlyph` (a di
 
 Gap this carve-out depended on, now closed: `DataTableSkeleton` used to render fixed 36 px rows, so a table using this cell grew on load - measured at ~61 px skeleton against 65-100 px loaded. Tracked as #2152 and closed by #2538, which made the 36 px a floor and had the skeleton read `DataTableColumn.lines`; a table adopting this cell must declare `lines` on the column that sets the height, or the growth comes back.
 
-**Documented carve-out — the price-changes queue mobile card (#3223).** Below 768 px `/price-changes`'s
-review queue stops being a table: `tbody` becomes a flex column of cards and each `<tr>` a two-column CSS
-grid — the selection checkbox in column 1, the product identity beside it, then one `data-label`-ed block
-per remaining column stacked full width, then the action strip as a full-width footer. It is registered as
-a **non-`DataTable`** row for the same reason `.who-decides-row` and `.sales-document-market-row` are: it
-is a row shape with its own composition and its own height, and this section's standing instruction is to
-register one before shipping it.
+**Documented carve-out: the price-change queue (#3152).** One product usually goes to several channels, so the
+queue names it once and lets that cell span its channels' rows (`rowSpan`, one `tbody` per product).
+`DataTable` renders one independent row per record and cannot do that. What to keep when copying it:
 
-Four things are worth knowing before copying it:
-
-- **No height is quoted because none was measured.** The card takes its height from six stacked blocks, and
-  how many of them wrap depends on the connection names and price strings in the row. What is fixed is the
-  tap-target floor below, not a row height — so this entry registers the SHAPE, and anyone quoting a number
-  should measure it first.
-- **The 44 px floor is applied per control and is keyed on WIDTH.** The global `≥ 44 px` rule fires under
-  `(hover: none) and (pointer: coarse)` — a POINTER test — so a 767 px desktop window gets nothing from it,
-  while § Responsive's requirement is unconditional. The branch therefore raises the action button *and* the
-  selection checkbox itself. The two per-card links stay uncovered; that is inherited from the global rule,
-  not introduced here.
-- **The desktop row treatments have to be neutralised by name, never by a reset.** `tbody td { border: 0 }`
-  is specificity (0,2,2) and every `tr.is-<state> td` rule is (0,3,3) — a media query adds none — so the
-  group-start hairline, the grouped accent (a `box-shadow`, which no `border` value clears at any
-  specificity) and the resolved/flagged tints each need an explicit override inside the branch. The two
-  tints additionally move from the cell to the card, or they paint per-cell rectangles with the card's own
-  surface showing through the grid gutters, on exactly the rows an operator triages.
-- **It is hand-rolled rather than `DataTableCardView`** because the primitive hard-codes its `<tr>` classes
-  with no per-row hook, and this table hangs both its grouping treatment and its `data-state` handles on the
-  row element. The migration is tracked as #3237 and is blocked on the primitive, not merely unscheduled.
+- **One markup for both layouts.** Below 720 px each `tr` becomes a grid; there is no second card component.
+- **One visible action per row.** The rest is in the row's menu, so a list of forty rows is not a wall of buttons.
+- **The 44 px floor is keyed on width.** The global rule tests the pointer, so a narrow desktop window gets
+  nothing from it; the 720 px branch raises every control itself.
+- **On a phone, checkboxes appear only after "Select several"**, and the list then gets bottom padding so the
+  last row scrolls clear of the fixed action bar.
 
 **Documented carve-out — the orphan-returns worklist row (#3081).** `/returns` renders two named
 groups ("Needs an order", "Waiting for your OK"), each a short list of `.orphan-returns-worklist__row`
@@ -871,8 +857,7 @@ Two things worth knowing:
 - **It is content-driven, not a fixed height.** `display: flex; flex-wrap: wrap` lets a long
   `externalReturnId` (`min-width: 0; overflow-wrap: anywhere` on the id span) wrap onto its own line at
   phone width instead of compressing the action beside it, so no single row-height figure applies.
-- **The action's 44 px tap-target floor is width-keyed, matching the price-changes queue precedent
-  above.** `.button--sm` is 28 px, and the global `(hover: none) and (pointer: coarse)` rule covers a real
+- **The action's 44 px tap-target floor is width-keyed, matching the price-change queue above.** `.button--sm` is 28 px, and the global `(hover: none) and (pointer: coarse)` rule covers a real
   phone but not a narrow desktop window, so `@media (max-width: 767px) { .orphan-returns-worklist__row .button { min-height: 44px } }`
   raises the row's one control at any viewport § Responsive actually asks for.
 
@@ -924,7 +909,7 @@ Parity matrix — what changes across sizes:
 
 | Surface | Mobile (≤ 767) | Tablet (768–1023) | Desktop (≥ 1024) |
 |---|---|---|---|
-| Nav | drawer · hamburger trigger in topbar | drawer *or* persistent rail | persistent 240 px sidebar |
+| Nav | drawer · hamburger trigger in topbar | drawer *or* persistent rail | persistent 240 px sidebar, foldable to a 56 px icon strip |
 | Topbar | logo + hamburger + search icon + user | full minus workspace crumb | full |
 | Tables | **card view** (one card per row, key columns stacked) | full table, scrolled horizontally within its container as needed | full table |
 | Detail pages | single-column stack | 1-col or 60/40 split | 65/35 grid |

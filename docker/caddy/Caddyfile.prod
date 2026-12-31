@@ -1,0 +1,13 @@
+# HTTPS for docker-compose.prod.yml (`--profile proxy`, #4085): the panel and
+# the API, nothing else. WEB_URL / API_URL are full `https://` addresses from
+# `.env`; Caddy obtains and renews a certificate for each. For a `*.localhost`
+# name it uses its own local CA, so the same file works for a local check.
+
+{$WEB_URL} {
+	# 8080, not 80: nginx in the `web` image runs as a non-root user (#1411).
+	reverse_proxy web:8080
+}
+
+{$API_URL} {
+	reverse_proxy api:3000
+}

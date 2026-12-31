@@ -27,7 +27,7 @@ const VIP: OrderTag = {
 };
 
 const ctx: OrderFilterChipContext = {
-  firmName: (id: string) => (id === 'firm_a' ? 'Sklep Ani' : undefined),
+  salesSpaceName: (id: string) => (id === 'sales_space_a' ? 'Sklep Ani' : undefined),
   connectionName: (id) => (id === 'conn-1' ? 'Allegro – Sklep główny' : undefined),
   tagById: (id) => (id === VIP.id ? VIP : undefined),
   formatDay: (ymd) => ymd,
@@ -60,6 +60,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'hold',
         'invoicing',
         'openReturn',
+        // #4666 - the status the badge shows.
+        'orderStatus',
         'packBench',
         'packed',
         'paymentNotSent',
@@ -70,7 +72,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'routing',
         'search',
         'slaState',
-        'firmId',
+        'salesSpaceId',
         'sourceConnectionId',
         'tag',
         'taxRate',
@@ -95,8 +97,9 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
     const qsByKey: Record<string, string> = {
       search: 'search=kulus',
       health: 'health=synced',
+      orderStatus: 'orderStatus=bad',
       phase: 'phase=ready',
-      firmId: 'firmId=firm_a',
+      salesSpaceId: 'salesSpaceId=sales_space_a',
       sourceConnectionId: 'sourceConnectionId=conn-1',
       createdFrom: 'createdFrom=2026-09-01',
       createdTo: 'createdTo=2026-09-25',
@@ -250,7 +253,7 @@ describe('buildOrderFilterChips', () => {
 describe('describeOrderFilterScope', () => {
   it('should describe every narrowing axis including status and search when filtered', () => {
     expect(describeOrderFilterScope(parse('health=needs_attention&sourceConnectionId=conn-1'), ctx)).toBe(
-      'Status Needs attention · Source Allegro – Sklep główny',
+      'Status Problem: not in the shop · Source Allegro – Sklep główny',
     );
   });
 
@@ -272,10 +275,10 @@ describe('isToFulfilPresetActive', () => {
   });
 });
 
-describe('the firm filter (#4667)', () => {
-  it('should travel from the address to the request and show the name of the firm', () => {
-    const state = parseOrderListFilterState(new URLSearchParams('firmId=firm_a'));
-    expect(toOrderQueryFilters(state, { dueBefore: undefined, search: '' }).firmId).toBe('firm_a');
+describe('the sales space filter (#4667)', () => {
+  it('should travel from the address to the request and show the name of the sales space', () => {
+    const state = parseOrderListFilterState(new URLSearchParams('salesSpaceId=sales_space_a'));
+    expect(toOrderQueryFilters(state, { dueBefore: undefined, search: '' }).salesSpaceId).toBe('sales_space_a');
     expect(buildOrderFilterChips(state, ctx).map((chip) => chip.valueText)).toEqual(['Sklep Ani']);
   });
 });

@@ -48,6 +48,9 @@ export class User {
     // Set when an admin creates the account with a one-time password (#3456),
     // cleared by the user's own password change. Enforced server-side by
     // `PasswordChangeRequiredGuard`, never by the UI alone.
-    public readonly mustChangePassword: boolean = false
+    public readonly mustChangePassword: boolean = false,
+    // The sales spaces a packer may pack for (#4667). `null` is all of them, the
+    // ones added later too. Read only while the role is `packer`.
+    public readonly packSalesSpaceIds: readonly string[] | null = null
   ) {}
 }

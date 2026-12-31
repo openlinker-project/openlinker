@@ -81,7 +81,7 @@ export class AutomationRunsReadService implements IAutomationRunsReadService {
       limit: capped,
       // A full page means older runs MAY exist. Deliberately not a count query:
       // the answer only decides whether a consumer offers paging, and paying for
-      // a second scan of the whole partition to firm up a "maybe" is not a trade
+      // a second scan of the whole partition to sales space up a "maybe" is not a trade
       // §5.6 asks for.
       hasMore: runs.length === capped,
       recordingAvailable: this.isRecordingPersisted(),

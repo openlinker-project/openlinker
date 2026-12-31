@@ -1,9 +1,22 @@
 import { chooseOrderShop } from './order-shop-choice.types';
 
-const choose = (config: Record<string, unknown>, isShop = false) =>
+const asIs = (config: Record<string, unknown>, isShop = false) =>
   chooseOrderShop({ connectionId: 'me', config, isShop });
+const choose = (config: Record<string, unknown>, isShop = false) =>
+  asIs({ orderDestination: 'one-shop', ...config }, isShop);
 
 describe('chooseOrderShop', () => {
+  // The name is older than the rule. Reading it as "only there" would stop the
+  // orders of the other shops on the day of an update.
+  it.each([
+    [{ masterCatalogConnectionId: 'shop' }, false],
+    [{ masterCatalogConnectionId: 'shop', orderDestination: null }, false],
+    [{ masterCatalogConnectionId: 'shop' }, true],
+    [{}, true],
+  ])('should send to every shop while nobody asked for one: %j, a shop: %s', (config, isShop) => {
+    expect(asIs(config, isShop)).toEqual({ kind: 'every-shop' });
+  });
+
   it('should name the chosen shop, also for a shop that sells products of another', () => {
     const named = { kind: 'named', connectionId: 'shop' };
     expect(choose({ masterCatalogConnectionId: 'shop' })).toEqual(named);

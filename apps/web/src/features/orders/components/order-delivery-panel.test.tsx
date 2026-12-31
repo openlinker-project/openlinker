@@ -221,6 +221,28 @@ describe('OrderDeliveryPanel', () => {
       expect(await screen.findByRole('button', { name: 'Change who ships it' })).toBeInTheDocument();
     });
 
+    it('should not offer to change who ships a cancelled order (#4286)', () => {
+      renderWithProviders(
+        <OrderDeliveryPanel
+          cancelled
+          shipping={{ methodId: 'm1', methodName: 'InPost Paczkomat' }}
+          deliveryOwner={CARRIER_OWNER}
+          deliveryResolution={{
+            source: 'rule',
+            processorKind: 'ol_managed_carrier',
+            processorConnectionId: 'conn-inpost',
+            processorAvailable: true,
+            parcelProfile: null,
+          }}
+          sourceConnectionId="conn_1"
+          channelName="Allegro"
+        />,
+        { sessionAdapter: createAuthenticatedSessionAdapter() },
+      );
+      expect(screen.getByTestId('order-delivery-route-origin')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Change who ships it' })).toBeNull();
+    });
+
     it('should say the shop ships it by default and offer to choose a carrier in a dialog', async () => {
       const user = userEvent.setup();
       renderWithProviders(

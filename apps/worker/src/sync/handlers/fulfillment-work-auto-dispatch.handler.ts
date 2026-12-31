@@ -61,7 +61,7 @@
  *
  * @module apps/worker/src/sync/handlers
  */
-import { ConnectionsOfDifferentFirmsError } from '@openlinker/core/firms';
+import { ConnectionsOfDifferentSalesSpacesError } from '@openlinker/core/sales-spaces';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
@@ -307,8 +307,8 @@ export class FulfillmentWorkAutoDispatchHandler implements SyncJobHandler {
       }
       if (
         error instanceof UndispatchableResolutionException ||
-        // The rule names a carrier of another firm (ADR-093); time does not change that.
-        error instanceof ConnectionsOfDifferentFirmsError
+        // The rule names a carrier of another sales space (ADR-093); time does not change that.
+        error instanceof ConnectionsOfDifferentSalesSpacesError
       ) {
         // `no-delivery-method` — a routing/config fact (the resolved
         // processor cannot fulfil this delivery shape at all), not a timing

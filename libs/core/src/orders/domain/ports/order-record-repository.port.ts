@@ -18,6 +18,7 @@ import type {
   PersonalDataErasureResult,
 } from '../types/buyer-data-retention.types';
 import type { LineExpansion } from '@openlinker/core/products';
+import type { DisplayStatusKind } from '../types/display-status.types';
 import type { OrderRecord } from '../entities/order-record.entity';
 import type { OrderLineItemDraft } from '../order-analytics-projection';
 import type {
@@ -344,7 +345,7 @@ export interface OrderRecordRepositoryPort {
 
   /**
    * One keyset page of the orders of a connection that wait for its shop or its
-   * firm (ADR-093), or had no document because it belonged to no firm. Orders
+   * sales space (ADR-093), or had no document because it belonged to no sales space. Orders
    * cancelled meanwhile are left out. Same paging as {@link findHeldByReasonCode}.
    */
   findAwaitingShop(
@@ -439,6 +440,12 @@ export interface OrderRecordRepositoryPort {
    * date subset only — `health` itself is intentionally not a valid input.
    */
   countByHealth(filters: OrderHealthSummaryFilters): Promise<OrderHealthSummary>;
+
+  /** How many orders in scope show each status (#4664). The six add up to all of them. */
+  /** The status each order's badge shows, by order id (#4666). */
+  findDisplayStatuses(internalOrderIds: string[]): Promise<Map<string, DisplayStatusKind>>;
+
+  countByDisplayStatus(filters: OrderHealthSummaryFilters): Promise<Record<DisplayStatusKind, number>>;
 
   /**
    * Count order records per ship-by SLA bucket (#1108) for the list KPI strip.

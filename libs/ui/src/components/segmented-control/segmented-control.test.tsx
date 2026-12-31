@@ -17,6 +17,17 @@ describe('SegmentedControl', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(3);
   });
 
+  it('should take the quiet look only when asked', () => {
+    const { rerender } = render(
+      <SegmentedControl aria-label="Size" options={options} value="medium" onChange={() => {}} />,
+    );
+    expect(screen.getByRole('radiogroup')).not.toHaveClass('segmented-control--quiet');
+    rerender(
+      <SegmentedControl aria-label="Size" tone="quiet" options={options} value="medium" onChange={() => {}} />,
+    );
+    expect(screen.getByRole('radiogroup')).toHaveClass('segmented-control', 'segmented-control--quiet');
+  });
+
   it('should mark the active option checked and the others not', () => {
     render(<SegmentedControl aria-label="Size" options={options} value="medium" onChange={() => {}} />);
     expect(screen.getByRole('radio', { name: /medium/i })).toHaveAttribute('aria-checked', 'true');

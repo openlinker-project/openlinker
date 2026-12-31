@@ -78,6 +78,7 @@ import type {
   BenchUnlabelledParcelListView,
   BenchUnlabelledParcelView,
 } from '../types/bench-parcel.types';
+import { BenchAccessService } from './bench-access.service';
 import { BenchExecutorResolver } from './bench-executor.resolver';
 import { BenchRouteResolver } from './bench-route.resolver';
 import { readBenchLabel } from '../bench-label-shipment';
@@ -132,7 +133,8 @@ export class BenchDocumentsService implements IBenchDocumentsService {
     private readonly shipments: IShipmentQueryService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
     private readonly salesDocuments: ISalesDocumentViewService,
-    private readonly routes: BenchRouteResolver
+    private readonly routes: BenchRouteResolver,
+    private readonly access: BenchAccessService
   ) {}
 
   async getDocuments(work: FulfillmentWorkView, canSeeCarrierText: boolean): Promise<BenchDocumentsView> {
@@ -432,7 +434,10 @@ export class BenchDocumentsService implements IBenchDocumentsService {
     }
   }
 
-  async listUnlabelled(): Promise<BenchUnlabelledParcelListView> {
+  async listUnlabelled(
+    viewerId: string,
+    salesSpaceId?: string
+  ): Promise<BenchUnlabelledParcelListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { parcels: [], total: 0, truncated: false };
 
@@ -467,6 +472,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       assignedConnectionId: executors.map((executor) => executor.id),
       status: BENCH_WORK_STATUSES,
       requestStatus: BENCH_WORK_REQUEST_STATUSES,
+      ...(await this.access.filterFor(viewerId, salesSpaceId)),
       parcelClosed: true,
       orderBy: 'createdAt_ASC',
       limit: BENCH_UNLABELLED_HARD_CAP,

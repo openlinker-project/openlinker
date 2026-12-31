@@ -18,20 +18,17 @@ export class OrdersListPage {
     await expect(this.page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
   }
 
-  /**
-   * The one-word status button of a row (#4562). It opens the "Status details"
-   * popover, which holds every other badge and, for a failed sync, Retry.
-   */
-  statusWord(rowText: string): Locator {
+  /** The status badge of a row (#4661), when it has a panel to open. */
+  statusBadge(rowText: string): Locator {
     return this.row(rowText).getByRole('button', { name: /^Status: .+\. Show details$/ });
   }
 
-  /** Opens a row's status popover and returns it. */
-  async openStatusDetails(rowText: string): Promise<Locator> {
-    await this.statusWord(rowText).click();
-    const popover = this.page.locator('.order-status-pop');
-    await expect(popover).toBeVisible();
-    return popover;
+  /** Pins a row's status panel with a click and returns it. */
+  async openStatusPanel(rowText: string): Promise<Locator> {
+    await this.statusBadge(rowText).click();
+    const panel = this.page.locator('.word-badge-panel[data-state="open"]');
+    await expect(panel).toBeVisible();
+    return panel;
   }
 
   /** A row locator matched by visible text (order id/number/customer). */

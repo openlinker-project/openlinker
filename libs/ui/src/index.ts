@@ -18,6 +18,8 @@ export { Alert } from './components/alert/alert';
 export type { AlertDensity, AlertTone } from './components/alert/alert';
 export { StatusBadge } from './components/status-badge/status-badge';
 export type { StatusBadgeTone } from './components/status-badge/status-badge';
+export { WordBadge, WordBadgeInfo } from './components/word-badge/word-badge';
+export type { WordBadgeFact, WordBadgeInfoProps, WordBadgeKind, WordBadgeProps } from './components/word-badge/word-badge';
 export { AccessDeniedState, EmptyState, ErrorState, LoadingState } from './components/feedback-state/feedback-state';
 export { StructuredErrorList } from './components/structured-error-list/structured-error-list';
 
@@ -34,7 +36,7 @@ export type { SwitchProps } from './components/switch/switch';
 export { Combobox } from './components/combobox/combobox';
 export type { ComboboxOption, ComboboxValue } from './components/combobox/combobox';
 export { SegmentedControl } from './components/segmented-control/segmented-control';
-export type { SegmentedControlOption, SegmentedControlProps } from './components/segmented-control/segmented-control';
+export type { SegmentedControlOption, SegmentedControlProps, SegmentedControlTone } from './components/segmented-control/segmented-control';
 
 // ── Filters (#3507 — the style guide's FilterBar, as composable parts) ──
 export { Chip } from './components/chip/chip';
@@ -246,5 +248,5 @@ export type { SelectProps } from './components/select/select';
 export { SortField, SortStack, StaticSortLabel } from './components/sort-field/sort-field';
 export { Sparkline } from './components/sparkline/sparkline';
 export type { SparklineTone } from './components/sparkline/sparkline';
-export { TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip/tooltip';
+export { TooltipAnimatedContent, TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip/tooltip';
 export { useMediaQuery } from './hooks/use-media-query';
