@@ -7,7 +7,7 @@
  *
  * @module apps/api/src/orders/application/errors
  */
-import type { KnownApiErrorCode } from '@openlinker/shared/errors';
+import type { ApiErrorParams, KnownApiErrorCode } from '@openlinker/shared/errors';
 
 export const OrderCancellationRefusalCodeValues = [
   'ORDER_ALREADY_CANCELLED',
@@ -19,6 +19,10 @@ export const OrderCancellationRefusalCodeValues = [
   'ORDER_CANCEL_CONTENDED',
   'LABEL_NOT_VOIDABLE',
   'CHANNEL_REFUSED_CANCEL',
+  'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+  'CHANNEL_REFUND_NOT_SETTLED',
+  'CHANNEL_CANCEL_CHECK_FAILED',
+  'CHANNEL_CONNECTION_NOT_READY',
   'CHANGE_ALREADY_CONFIRMED',
   'CHANGE_EXPIRED',
   'CHANGE_NOT_OPEN',
@@ -33,7 +37,9 @@ export type OrderCancellationRefusalCode = (typeof OrderCancellationRefusalCodeV
 export class OrderCancellationRefusedError extends Error {
   constructor(
     public readonly code: OrderCancellationRefusalCode,
-    message: string
+    message: string,
+    /** Values for the operator copy, e.g. the channel's name. */
+    public readonly params?: ApiErrorParams
   ) {
     super(message);
     this.name = 'OrderCancellationRefusedError';

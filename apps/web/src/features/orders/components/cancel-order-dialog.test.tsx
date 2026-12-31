@@ -250,6 +250,57 @@ describe('CancelOrderDialog (#3541)', () => {
     expect(screen.getByTestId('order-cancel-submit')).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+      'Test Channel does not allow cancelling a paid order. Refund it in the Test Channel panel, then cancel it here.',
+      'Refund the order first',
+    ],
+    [
+      'CHANNEL_REFUND_NOT_SETTLED',
+      'The refund for this order is still in progress in Test Channel.',
+      'The refund is still in progress',
+    ],
+    [
+      'CHANNEL_CANCEL_CHECK_FAILED',
+      'OpenLinker could not check with Test Channel whether this order can be cancelled',
+      'The sales channel could not be checked',
+    ],
+    [
+      'CHANNEL_CONNECTION_NOT_READY',
+      'OpenLinker cannot ask Test Channel whether this order can be cancelled, because its connection is not ready.',
+      'The connection is not ready',
+    ],
+  ] as const)('should name the channel and the remedy for %s', async (code, sentence, title) => {
+    const error = new ApiError('server words', 409, {
+      statusCode: 409,
+      error: code,
+      code,
+      message: 'server words',
+      params: { channel: 'Test Channel' },
+    });
+    renderDialog(vi.fn().mockRejectedValue(error));
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId('order-cancel-submit'));
+
+    const alert = await screen.findByTestId('order-cancel-error');
+    expect(alert).toHaveTextContent(sentence);
+    expect(alert).toHaveTextContent(title);
+    expect(alert).not.toHaveTextContent('server words');
+  });
+
+  it('should fall back to the general sentence when the server names no channel', async () => {
+    renderDialog(vi.fn().mockRejectedValue(refusal('CHANNEL_CANNOT_CANCEL_PAID_ORDER', 'x')));
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId('order-cancel-submit'));
+
+    expect(await screen.findByTestId('order-cancel-error')).toHaveTextContent(
+      codes.CHANNEL_CANNOT_CANCEL_PAID_ORDER,
+    );
+  });
+
   it('should disable Cancel order until the pack-bench box is ticked when work is already accepted', async () => {
     const { cancelOrder } = renderDialog(undefined, { acceptedWork: true });
     const user = userEvent.setup();

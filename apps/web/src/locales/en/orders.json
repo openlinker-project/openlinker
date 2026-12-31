@@ -76,6 +76,12 @@
       "short": "Part refunded"
     }
   },
+  "apiErrors": {
+    "CHANNEL_CANCEL_CHECK_FAILED": "OpenLinker could not check with {channel} whether this order can be cancelled, so nothing was changed. Try again in a moment. If it happens again, test the connection.",
+    "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "{channel} does not allow cancelling a paid order. Refund it in the {channel} panel, then cancel it here.",
+    "CHANNEL_CONNECTION_NOT_READY": "OpenLinker cannot ask {channel} whether this order can be cancelled, because its connection is not ready. Nothing was changed. Open the connection and check that it is on, that Order source is on and that the connection test passes. Then cancel the order again.",
+    "CHANNEL_REFUND_NOT_SETTLED": "The refund for this order is still in progress in {channel}. Wait until it is paid, then cancel the order here. Do not refund it again."
+  },
   "automationTimeline": {
     "actions": {
       "dispatch-shipment": "Bought the shipping label",
@@ -1538,6 +1544,10 @@
       "proposal-failed": "OpenLinker could not draft the correction invoice. Issue the correction from the invoice panel."
     },
     "inlineTitles": {
+      "CHANNEL_CANCEL_CHECK_FAILED": "The sales channel could not be checked",
+      "CHANNEL_CANNOT_CANCEL_PAID_ORDER": "Refund the order first",
+      "CHANNEL_CONNECTION_NOT_READY": "The connection is not ready",
+      "CHANNEL_REFUND_NOT_SETTLED": "The refund is still in progress",
       "CHANNEL_REFUSED_CANCEL": "The sales channel refused the cancellation",
       "INVOICE_NOT_SETTLED": "The invoice has not finished issuing",
       "ORDER_ALREADY_CANCELLED": "This order is already cancelled",

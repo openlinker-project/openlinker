@@ -21,13 +21,15 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: ['OfferManager'],
+      supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+      orderSyncStartModes: ['now', 'from', 'all'],
+      orderWindowImport: true,
       isDefault: true,
     });
     expect(manifest.defaultRateLimit).toBeUndefined();
   });
 
-  it('should register the tester, both validators, both classifiers and its scheduler task', () => {
+  it('should register the tester, both validators, both classifiers and its scheduler tasks', () => {
     const registries = {
       connectionTesterRegistry: { register: jest.fn() },
       connectionConfigShapeValidatorRegistry: { register: jest.fn() },
@@ -41,7 +43,7 @@ describe('createVonHalskyPlugin', () => {
       schedulerTaskRegistry,
       ...registries,
     } as unknown as HostServices);
-    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(1);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(2);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }
@@ -51,11 +53,11 @@ describe('createVonHalskyPlugin', () => {
     const error = await caught(
       createVonHalskyPlugin().createCapabilityAdapter(
         connectionFixture(),
-        'OrderSource',
+        'ProductMaster',
         {} as HostServices,
       ),
     );
-    expect((error as Error).message).toContain('does not support capability: OrderSource');
+    expect((error as Error).message).toContain('does not support capability: ProductMaster');
   });
 });
 

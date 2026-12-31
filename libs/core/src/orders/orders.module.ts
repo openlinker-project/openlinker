@@ -45,6 +45,7 @@ import { OrderRecordOrmEntity } from './infrastructure/persistence/entities/orde
 import { OrderParcelContextService } from './application/services/order-parcel-context.service';
 import { OrderRefundService } from './application/services/order-refund.service';
 import { OrderRefundObservationService } from './application/services/order-refund-observation.service';
+import { OrderCancelPreflightService } from './application/services/order-cancel-preflight.service';
 import { OrderRefundRelayService } from './application/services/order-refund-relay.service';
 import { RefundRecordRepository } from './infrastructure/persistence/repositories/refund-record.repository';
 import { RefundRecordOrmEntity } from './infrastructure/persistence/entities/refund-record.orm-entity';
@@ -107,6 +108,7 @@ import {
   ORDER_REFUND_RECORD_REPOSITORY_TOKEN,
   ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
   ORDER_REFUND_SERVICE_TOKEN,
+  ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN,
   ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
   ORDER_REFUND_RELAY_SERVICE_TOKEN,
   ORDER_FX_READ_SERVICE_TOKEN,
@@ -263,6 +265,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderLifecycleRelayService,
     PaymentWritebackService,
     OrderShippingNoticeService,
+    OrderCancelPreflightService,
     OrderCancellationEffectsService,
     OrderSourceAmendmentEffectsService,
     FulfillmentDispatchRelayService,
@@ -406,6 +409,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_REFUND_SERVICE_TOKEN,
       useExisting: OrderRefundService,
+    },
+    {
+      provide: ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN,
+      useExisting: OrderCancelPreflightService,
     },
     {
       provide: ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
@@ -570,6 +577,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     // Exported for the worker's writeback handler and the API's retry routes (#3963).
     PAYMENT_WRITEBACK_SERVICE_TOKEN,
     ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
+    ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN,
     // Exported so the API's "Check again" / "Keep as is" routes reach it (#3961).
     ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
     FULFILLMENT_DISPATCH_RELAY_SERVICE_TOKEN,

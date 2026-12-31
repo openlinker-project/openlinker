@@ -67,6 +67,9 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
           get offers(): string {
             return getVonHalskyMessages().plugin.tile.offers;
           },
+          get orders(): string {
+            return getVonHalskyMessages().plugin.tile.orders;
+          },
         },
       },
     },

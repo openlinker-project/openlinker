@@ -1,6 +1,7 @@
 # InPost Von Halsky (InPost Buy) setup guide
 
-How to connect an InPost Von Halsky store to OpenLinker, link its offers and keep their stock correct.
+How to connect an InPost Von Halsky store to OpenLinker, link its offers, keep their stock correct and
+handle its orders.
 
 Von Halsky is a sales channel only. Products and stock come from your shop or your ERP.
 
@@ -8,7 +9,7 @@ OpenLinker has two InPost connections. They do different work, and most sellers 
 
 | Name in OpenLinker | What it does |
 |---|---|
-| *InPost Buy - sales in the InPost app* | This guide. It keeps the stock of your InPost offers up to date. |
+| *InPost Buy - sales in the InPost app* | This guide. It keeps the stock of your InPost offers up to date and imports their orders. |
 | *InPost - shipping labels* | Buys InPost labels through ShipX. |
 
 ## Before you start
@@ -49,9 +50,19 @@ If the test fails, OpenLinker says what to correct:
 The test cannot check the scopes `api:offers:write` and `api:orders:write`. InPost shows a missing one only
 when OpenLinker writes.
 
-The connection needs the `OfferManager` capability. A new connection has it on. A connection that you
-created before this capability existed does not get it by itself. Turn it on in the connection's
-capabilities.
+### Roles of the connection
+
+The connection page shows two roles under *Overview -> Connection roles*: *Marketplace offers* (`OfferManager`) for the
+offer link and the stock, and *Order source* (`OrderSource`) for orders. A new connection has both on.
+
+A connection keeps the roles that existed when you created it. If you created it before OpenLinker could read
+InPost Buy orders, turn orders on yourself:
+
+1. Open the connection and go to *Overview -> Connection roles*.
+2. Turn on *Order source*.
+3. Choose which orders to import first, then select *Enable order reading*.
+
+The keys do not change if the application already has all five scopes.
 
 ## 2. Select the product catalog
 
@@ -69,7 +80,10 @@ OpenLinker must know which product an offer sells before the first order for it 
 2. Wait for the offer scan. It runs every 30 minutes.
 3. Open the listings page and make sure that your InPost offers are there. An offer whose status OpenLinker
    has not read yet is on the *Unsynced* tab.
-4. Turn on orders only after that.
+
+A new connection reads orders at once. To wait for the offers, turn off *Order source* right after you create
+the connection, and turn it on again when the offers are there. Then open the *Orders* tab. If orders from the
+time between are missing, use *Get a chosen period* to import them.
 
 An order for an offer that is not linked waits as *Awaiting mapping*. Open the order and use *Match product*. This
 links the offer and also starts the other orders that wait for it.
@@ -88,16 +102,41 @@ InPost warns that a lower stock may not stop a purchase that is already in progr
 you from selling an item twice. To stop the sale of an offer at once, close the offer in the InPost
 Merchant Portal.
 
-## 5. Send orders with InPost labels
+## 5. Choose where orders start
+
+The form asks which orders OpenLinker imports: only new ones, the ones from a date, or all of them. OpenLinker
+reads orders by their last change. An older order that changed after your date also comes in.
+
+## 6. Send orders with InPost labels
 
 InPost links a parcel to its order by itself. OpenLinker cannot send a tracking number to InPost Buy. The
 link works only when both are true:
 
 - the label is an InPost label, bought through the *InPost - shipping labels* connection;
-- the label carries the email of that order. InPost makes a new address for each order. Do not change it on
-  the label form.
+- the label carries the email of that order. InPost makes a new address for each order, a long random text.
+  Do not change it on the label form.
 
 A parcel with another carrier does not show on the InPost order.
+
+Mail to this address reaches the buyer. With `OL_STORE_PII=false`, OpenLinker does not store the email, so it
+cannot create a label automatically. Create the label by hand, with the email that InPost has for this order.
+
+## 7. Close an order that you cannot send
+
+InPost does not allow anyone to cancel a paid order. Refund it instead.
+
+1. Open the order in the InPost Merchant Portal and refund the full amount, delivery included.
+2. Wait until InPost has paid the refund. On Stage this took about 10 seconds.
+3. Open the order in OpenLinker and cancel it.
+
+OpenLinker then releases the reserved stock and cancels the packing work. If you cancel before the refund,
+OpenLinker refuses, and a label that you already bought stays valid. If the refund is still in progress, wait.
+Do not refund the order again.
+
+OpenLinker asks InPost through this connection. If it says that the connection is not ready, open the connection
+and make sure that it is on, that *Order source* is on and that the connection test passes. Then cancel again.
+
+An InPost refund does not cancel the order in OpenLinker by itself.
 
 ## How stock works
 

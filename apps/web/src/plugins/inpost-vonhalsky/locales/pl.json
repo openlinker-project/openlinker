@@ -25,7 +25,8 @@
       "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
     },
     "tile": {
-      "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany."
+      "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany.",
+      "orders": "Pobieramy opłacone zamówienia."
     }
   },
   "schema": {
@@ -83,7 +84,7 @@
     }
   },
   "setupPage": {
-    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami i pilnuje ich stanów magazynowych.",
+    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami, pilnuje ich stanów magazynowych i pobiera zamówienia.",
     "eyebrow": "Integracje",
     "title": "Połącz InPost Buy"
   },

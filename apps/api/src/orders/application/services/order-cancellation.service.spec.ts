@@ -6,10 +6,11 @@
 import {
   DuplicateRefundRecordException,
   OPERATOR_ORDER_ORIGIN_ID,
+  ORDER_CANCEL_PREFLIGHT_BUDGET_MS,
   orderStockRestoreDedupeKey,
   RefundCeilingExceededException,
 } from '@openlinker/core/orders';
-import { OrderCancellationService } from './order-cancellation.service';
+import { ORDER_CANCEL_LOCK_TTL_MS, OrderCancellationService } from './order-cancellation.service';
 import {
   CancelCorrectionFailedError,
   OrderCancellationInvalidReasonError,
@@ -102,6 +103,7 @@ describe('OrderCancellationService (#3540)', () => {
   let lock: Mocked<{ acquire: unknown; release: unknown }>;
   let effects: Mocked<{ applyEffects: unknown }>;
   let refunds: Mocked<{ recordRefund: unknown; getRefundsForOrder: unknown }>;
+  let preflight: Mocked<{ check: unknown }>;
   let service: OrderCancellationService;
 
   const input = {
@@ -166,6 +168,7 @@ describe('OrderCancellationService (#3540)', () => {
         correctionUnavailableReason: null,
       }),
     };
+    preflight = { check: jest.fn().mockResolvedValue({ status: 'allowed' }) };
     service = new OrderCancellationService(
       orderRecords as never,
       changes as never,
@@ -178,8 +181,82 @@ describe('OrderCancellationService (#3540)', () => {
       jobQueue as never,
       lock as never,
       effects as never,
-      refunds as never
+      refunds as never,
+      preflight as never
     );
+  });
+
+  describe("the channel's own cancel rule", () => {
+    const CHANNEL = 'Test Channel';
+
+    beforeEach(() => {
+      shipmentQuery.getOutboundByOrderId.mockResolvedValue([shipment('s1', 'generated')]);
+    });
+
+    it.each([
+      [
+        { status: 'blocked', reason: 'refund-required', channelName: CHANNEL },
+        'CHANNEL_CANNOT_CANCEL_PAID_ORDER',
+      ],
+      [
+        { status: 'blocked', reason: 'refund-in-progress', channelName: CHANNEL },
+        'CHANNEL_REFUND_NOT_SETTLED',
+      ],
+      [{ status: 'unknown', channelName: CHANNEL }, 'CHANNEL_CANCEL_CHECK_FAILED'],
+      [{ status: 'not-ready', channelName: CHANNEL }, 'CHANNEL_CONNECTION_NOT_READY'],
+    ] as const)('should refuse and change nothing when it answers %j', async (verdict, code) => {
+      preflight.check.mockResolvedValue(verdict);
+
+      const error = await service.cancelOrder(input).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderCancellationRefusedError);
+      expect((error as OrderCancellationRefusedError).code).toBe(code);
+      expect((error as OrderCancellationRefusedError).params).toEqual({ channel: CHANNEL });
+      expect((error as Error).message).toContain(CHANNEL);
+      expect(shipmentCancellation.cancel).not.toHaveBeenCalled();
+      expect(changes.openOrReuse).not.toHaveBeenCalled();
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(orderRecords.markCancelled).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should refuse with a code and change nothing when the check itself fails', async () => {
+      preflight.check.mockRejectedValue(new Error('database is down'));
+
+      const error = await service.cancelOrder(input).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderCancellationRefusedError);
+      expect((error as OrderCancellationRefusedError).code).toBe('CHANNEL_CANCEL_CHECK_FAILED');
+      expect((error as OrderCancellationRefusedError).params).toBeUndefined();
+      expect(shipmentCancellation.cancel).not.toHaveBeenCalled();
+      expect(orderRecords.markCancelled).not.toHaveBeenCalled();
+    });
+
+    it('should ask the source before the label is voided and then cancel in full', async () => {
+      const result = await service.cancelOrder(input);
+
+      expect(preflight.check).toHaveBeenCalledWith({
+        internalOrderId: ORDER_ID,
+        sourceConnectionId: SOURCE,
+      });
+      expect(preflight.check.mock.invocationCallOrder[0]).toBeLessThan(
+        shipmentCancellation.cancel.mock.invocationCallOrder[0]
+      );
+      expect(result.status).toBe('cancelled');
+      expect(result.voidedShipmentIds).toEqual(['s1']);
+      expect(effects.applyEffects).toHaveBeenCalled();
+    });
+
+    it('should not ask the channel when a gate in OpenLinker already refuses', async () => {
+      shipmentQuery.getOutboundByOrderId.mockResolvedValue([shipment('s1', 'in-transit')]);
+
+      expect(await refusal(service.cancelOrder(input))).toBe('ORDER_ALREADY_SHIPPED');
+      expect(preflight.check).not.toHaveBeenCalled();
+    });
+
+    it('should hold the lock for longer than the channel may take to answer', () => {
+      expect(ORDER_CANCEL_LOCK_TTL_MS).toBeGreaterThan(ORDER_CANCEL_PREFLIGHT_BUDGET_MS);
+    });
   });
 
   describe('gates', () => {

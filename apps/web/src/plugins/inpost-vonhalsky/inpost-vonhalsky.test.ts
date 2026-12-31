@@ -27,7 +27,7 @@ describe('inpostVonHalskyPlugin', () => {
     const tile = inpostVonHalskyPlugin.platform?.setupCard?.tile;
     expect(tile?.place).toBe('sales');
     expect(tile?.wizard).toBe(inpostVonHalskyPlugin.build?.routes?.[0]);
-    expect(Object.keys(tile?.jobs ?? {})).toEqual(['offers']);
+    expect(Object.keys(tile?.jobs ?? {})).toEqual(['offers', 'orders']);
     expect(tile?.loginFields?.map(({ key, secret }) => [key, secret === true])).toEqual([
       ['clientId', false],
       ['clientSecret', true],

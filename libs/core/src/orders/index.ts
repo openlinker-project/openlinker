@@ -749,6 +749,28 @@ export type {
 } from './application/interfaces/order-refund-relay.service.interface';
 export { OrderRefundRelayService } from './application/services/order-refund-relay.service';
 export type { SourceRefundObservation } from './domain/types/source-refund-observation.types';
+export type { OrderCancelPreflight } from './domain/ports/capabilities/order-cancel-preflight.capability';
+export {
+  isOrderCancelPreflight,
+  ORDER_CANCEL_PREFLIGHT_CAPABILITY,
+} from './domain/ports/capabilities/order-cancel-preflight.capability';
+export {
+  OrderCancelBlockReasonValues,
+  readOrderCancelPreflightAnswer,
+} from './domain/types/order-cancel-preflight.types';
+export type {
+  OrderCancelBlockReason,
+  OrderCancelPreflightAnswer,
+  OrderCancelPreflightVerdict,
+} from './domain/types/order-cancel-preflight.types';
+export type {
+  IOrderCancelPreflightService,
+  OrderCancelPreflightInput,
+} from './application/interfaces/order-cancel-preflight.service.interface';
+export {
+  ORDER_CANCEL_PREFLIGHT_BUDGET_MS,
+  OrderCancelPreflightService,
+} from './application/services/order-cancel-preflight.service';
 export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
 export {
