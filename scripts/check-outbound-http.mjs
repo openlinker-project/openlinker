@@ -60,6 +60,7 @@ const SCAN_ROOTS = [
   'libs/integrations/infakt',
   'libs/integrations/fakturownia',
   'libs/integrations/inpost',
+  'libs/integrations/inpost-vonhalsky',
   'libs/integrations/ksef',
   'libs/integrations/subiekt',
   'libs/integrations/subiekt-nexo',

@@ -33,6 +33,8 @@
       "@openlinker/integrations-prestashop/*": ["../../libs/integrations/prestashop/src/*"],
       "@openlinker/integrations-inpost": ["../../libs/integrations/inpost/src/index.ts"],
       "@openlinker/integrations-inpost/*": ["../../libs/integrations/inpost/src/*"],
+      "@openlinker/integrations-inpost-vonhalsky": ["../../libs/integrations/inpost-vonhalsky/src/index.ts"],
+      "@openlinker/integrations-inpost-vonhalsky/*": ["../../libs/integrations/inpost-vonhalsky/src/*"],
       "@openlinker/integrations-woocommerce": ["../../libs/integrations/woocommerce/src/index.ts"],
       "@openlinker/integrations-woocommerce/*": ["../../libs/integrations/woocommerce/src/*"],
       "@openlinker/integrations-dhl-parcel": ["../../libs/integrations/dhl-parcel/src/index.ts"],

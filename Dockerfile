@@ -39,6 +39,7 @@ COPY libs/integrations/fx/package.json ./libs/integrations/fx/
 COPY libs/integrations/infakt/package.json ./libs/integrations/infakt/
 COPY libs/integrations/fakturownia/package.json ./libs/integrations/fakturownia/
 COPY libs/integrations/inpost/package.json ./libs/integrations/inpost/
+COPY libs/integrations/inpost-vonhalsky/package.json ./libs/integrations/inpost-vonhalsky/
 COPY libs/integrations/ksef/package.json ./libs/integrations/ksef/
 COPY libs/integrations/prestashop/package.json ./libs/integrations/prestashop/
 COPY libs/integrations/shoper/package.json ./libs/integrations/shoper/
@@ -107,6 +108,7 @@ COPY --from=base --chown=node:node /app/libs/integrations/furgonetka/dist ./libs
 COPY --from=base --chown=node:node /app/libs/integrations/infakt/dist ./libs/integrations/infakt/dist
 COPY --from=base --chown=node:node /app/libs/integrations/fakturownia/dist ./libs/integrations/fakturownia/dist
 COPY --from=base --chown=node:node /app/libs/integrations/inpost/dist ./libs/integrations/inpost/dist
+COPY --from=base --chown=node:node /app/libs/integrations/inpost-vonhalsky/dist ./libs/integrations/inpost-vonhalsky/dist
 COPY --from=base --chown=node:node /app/libs/integrations/ksef/dist ./libs/integrations/ksef/dist
 COPY --from=base --chown=node:node /app/libs/integrations/prestashop/dist ./libs/integrations/prestashop/dist
 COPY --from=base --chown=node:node /app/libs/integrations/shoper/dist ./libs/integrations/shoper/dist

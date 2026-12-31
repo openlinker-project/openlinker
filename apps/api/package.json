@@ -56,6 +56,7 @@
     "@openlinker/integrations-furgonetka": "workspace:*",
     "@openlinker/integrations-shopify": "workspace:*",
     "@openlinker/integrations-inpost": "workspace:*",
+    "@openlinker/integrations-inpost-vonhalsky": "workspace:*",
     "@openlinker/integrations-ksef": "workspace:*",
     "@openlinker/integrations-prestashop": "workspace:*",
     "@openlinker/integrations-subiekt": "workspace:*",

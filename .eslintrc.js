@@ -894,6 +894,7 @@ module.exports = {
         'libs/integrations/infakt/**/*.ts',
         'libs/integrations/fakturownia/**/*.ts',
         'libs/integrations/inpost/**/*.ts',
+        'libs/integrations/inpost-vonhalsky/**/*.ts',
         'libs/integrations/ksef/**/*.ts',
         'libs/integrations/subiekt/**/*.ts',
         'libs/integrations/subiekt-nexo/**/*.ts',
