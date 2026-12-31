@@ -111,6 +111,9 @@ Base publishes little about these, so they were measured on a live catalogue of 
   (`ERROR_STORAGE_ID`) is a configuration error and never counts as a deletion.
 - **Errors come with HTTP 200** and `status: "ERROR"`. See [Errors](#errors).
 - **There is no "changed since" filter**, so changes are found by the full sweep and there is no delta pass.
+  `getInventoryProductsList` filters by id, category, tag, EAN, SKU, name, price, stock and location, never by date, and
+  `getInventoryProductLogs` reads the change log of one product: it refuses a call without `product_id`
+  (`ERROR_PRODUCT_ID`). Neither can name the products that changed since a time.
 
 ## Requests and the limit
 
