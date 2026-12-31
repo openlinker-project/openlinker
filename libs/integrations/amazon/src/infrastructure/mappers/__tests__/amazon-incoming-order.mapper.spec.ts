@@ -20,6 +20,7 @@ describe('mapAmazonOrderToIncomingOrder', () => {
       sourcePaymentMethod: 'CreditCard',
       shipping: { methodId: 'STANDARD', methodName: 'STANDARD' },
       dispatchTime: { from: '2026-11-16T09:00:00Z', to: '2026-11-18T22:59:59Z' },
+      deliveryTime: { to: '2026-11-21T22:59:59Z' },
       placedAt: '2026-11-16T09:00:00Z',
       totals: { subtotal: 59.9, shipping: 4.99, tax: 10.36, total: 64.89, currency: 'EUR', totalTaxTreatment: 'inclusive' },
       shippingAddress: {

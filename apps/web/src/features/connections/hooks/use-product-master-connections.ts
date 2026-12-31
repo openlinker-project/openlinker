@@ -15,14 +15,14 @@ export interface ProductMasterConnectionsResult {
  */
 export function useProductMasterConnections(): ProductMasterConnectionsResult {
   const connectionsQuery = useConnectionsQuery();
-  // Inside a firm's setup only that firm's shops can be the source of products.
-  const firmId = useEmbeddedSetup()?.firmId;
+  // Inside a sales space's setup only that sales space's shops can be the source of products.
+  const salesSpaceId = useEmbeddedSetup()?.salesSpaceId;
 
   const productMasterConnections = (connectionsQuery.data ?? []).filter(
     (c) => 
       c.status === 'active' &&
       c.enabledCapabilities.includes('ProductMaster') &&
-      (firmId === undefined || c.firmId === firmId),
+      (salesSpaceId === undefined || c.salesSpaceId === salesSpaceId),
   );
 
   const autoSelectedConnectionId =

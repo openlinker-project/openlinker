@@ -7,7 +7,7 @@
  * `showcases.<id>.{title,why,stops.<n>.{title,body}}`, never here.
  * `scripts/check-release-center-catalog.mjs` reads this file textually, so keep
  * each entry's `id` and `introducedIn` as plain string literals and write every
- * stop as one `{ routePattern: '...', target: '...' }` object on its own line.
+ * stop as one `{ routePattern: '...', target: '...' }` object on its own line (`search` and `follow` go after).
  * Array order is the order on the release card and in "Start the guide".
  *
  * @module features/release-center
@@ -96,6 +96,51 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
       { routePattern: 'returns', target: 'returns-views' },
       { routePattern: 'returns', target: 'returns-actions' },
     ],
+  },
+  {
+    id: 'order-status',
+    introducedIn: '0.26.0',
+    appliesWhen: (ctx) => ctx.can('orders:read'),
+    stops: [{ routePattern: 'orders', target: 'orders-table' }],
+  },
+  {
+    id: 'sales-spaces',
+    introducedIn: '0.26.0',
+    appliesWhen: (ctx) => ctx.can('connections:read'),
+    // `?space=` folds every space and `?space=default` opens one, so both views show with one space or many.
+    stops: [
+      { routePattern: 'connections', target: 'spaces-list', search: '?space=' },
+      { routePattern: 'connections', target: 'space', search: '?space=default' },
+      { routePattern: 'connections', target: 'space-connection' },
+    ],
+  },
+  {
+    id: 'add-connections',
+    introducedIn: '0.26.0',
+    // The platforms to tick unfold only for somebody who may add a connection.
+    appliesWhen: (ctx) => ctx.can('connections:read') && ctx.can('connections:write'),
+    stops: [{ routePattern: 'connections', target: 'space', search: '?space=default&add=all' }],
+  },
+  {
+    id: 'packer-view',
+    introducedIn: '0.26.0',
+    // A packer has no tour, so the admin is told what changed on the packer's screen.
+    appliesWhen: (ctx) => ctx.oms === 'on' && ctx.role === 'admin',
+    stops: [{ routePattern: 'fulfillment', target: 'packing-work' }],
+  },
+  {
+    id: 'buyer-blocklist',
+    introducedIn: '0.26.0',
+    // The page is for an admin only.
+    appliesWhen: (ctx) => ctx.role === 'admin',
+    stops: [{ routePattern: 'settings/buyer-blocklist', target: 'buyer-blocklist' }],
+  },
+  {
+    id: 'price-changes',
+    introducedIn: '0.26.0',
+    // The menu shows it to everybody but a packer, as here.
+    appliesWhen: (ctx) => ctx.role !== 'packer' && ctx.can('listings:read'),
+    stops: [{ routePattern: 'listings/price-changes', target: 'price-changes' }],
   },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {

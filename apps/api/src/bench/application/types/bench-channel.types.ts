@@ -10,4 +10,16 @@ export interface BenchChannelView {
   readonly connectionId: string;
   readonly name: string;
   readonly platformType: string;
+  /**
+   * The sales space the connection belongs to (#4667), `null` when there is only
+   * one or none. Its `name` is `null` for the default one nobody has named. It
+   * travels with the parcel because a packer may not read sales spaces.
+   */
+  readonly salesSpace: BenchSalesSpaceView | null;
+}
+
+export interface BenchSalesSpaceView {
+  readonly id: string;
+  readonly name: string | null;
+  readonly color: string;
 }

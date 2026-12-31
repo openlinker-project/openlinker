@@ -1,0 +1,42 @@
+/* /adapters: what each integration can do. The platform marks come with .c-page (75). */
+.ad-panel { min-width: 0; border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--elev-soft-1); }
+.c-page .ad-panel > h3 { padding: var(--space-4) var(--space-5) var(--space-3); font-size: 1rem; font-weight: 600; }
+.c-page .ad-wrap { position: relative; max-width: 100%; overflow-x: auto; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+.c-page .ad-wrap:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.ad-table { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+.ad-table :is(th, td) { height: 48px; padding: 0 var(--space-2); border-top: 1px solid var(--border-subtle); text-align: center; vertical-align: middle; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ad-table thead :is(th, td) { height: auto; border-top: 0; color: var(--text-secondary); font-size: 0.8125rem; }
+.ad-table thead tr:first-child > * { border-top: 1px solid var(--border-subtle); }
+.ad-table thead [scope='colgroup'] { padding-top: var(--space-3); color: var(--text-primary); font-weight: 600; }
+.ad-table thead [scope='col'] { padding-block: 2px var(--space-3); vertical-align: top; }
+.ad-table :is(.ad-start, [scope='colgroup']) { border-left: 1px solid var(--border-subtle); }
+.ad-table .ad-name { position: sticky; left: 0; z-index: 1; width: 13rem; padding-inline: var(--space-5) var(--space-3); background: var(--bg-surface); text-align: left; }
+.ad-table tbody tr:hover > * { background: var(--bg-surface-hover); }
+.ad-table tbody tr:last-child > .ad-name { border-bottom-left-radius: var(--radius-panel); }
+.ad-table td svg { display: block; width: 18px; height: 18px; margin: 0 auto; color: var(--status-success); }
+
+.ad-service { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: var(--space-2) var(--space-6); padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border-subtle); }
+.ad-service h4 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.c-page .ad-service p { margin: 2px 0 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; max-width: 48ch; }
+.ad-service ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; }
+/* Not a page band but where the names stop fitting: three columns beside the text leave about 100px for one. */
+@media (max-width: 1099.98px) { .ad-service ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) {
+  .ad-service { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
+  .ad-service:first-child { border-top: 0; }
+  .ad-service .ad-who { min-height: 44px; }
+}
+
+.ad-who { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; max-width: 100%; min-height: 36px; font-size: 0.875rem; font-weight: 500; line-height: 1; color: var(--text-primary); white-space: nowrap; }
+.ad-who .c-mark { width: 26px; height: 26px; }
+.ad-who > span:last-child { overflow: hidden; text-overflow: ellipsis; line-height: 1.6; }
+.ad-term { padding: 2px; line-height: 1.35; }
+.ad-who > span:last-child { text-decoration: underline transparent; text-underline-offset: 3px; }
+/* dotted: a word with an explanation */
+.ad-term > span { text-decoration: underline dotted var(--border-strong); text-underline-offset: 4px; }
+.ad-who:is(:hover, [aria-expanded='true']) > span:last-child, .ad-term:is(:hover, [aria-expanded='true']) > span { color: var(--text-primary); text-decoration-color: currentColor; text-decoration-style: solid; }
+
+.ad-help { display: grid; gap: var(--space-2); font-size: 0.875rem; line-height: 1.5; text-align: left; }
+.ad-help :is(p, ul) { margin: 0; }
+.ad-help ul { display: grid; gap: 2px; max-height: 45vh; overflow-y: auto; padding-left: 1.5em; }
+.ad-help .ad-code { color: var(--text-secondary); font-size: 0.8125rem; overflow-wrap: anywhere; }

@@ -495,12 +495,17 @@ textarea,
    the bar and the sidebar as the window is resized, and the brand light
    (.dashboard-glow) shows around the box instead of stopping at a hard rule.
 
-     --shell-side = the sidebar column: 12px gap + the 240px box. The box sits
+     --shell-side = the sidebar column: --shell-gutter + --shell-box. Folding the
+     sidebar (77-sidebar-rail.css) changes --shell-box and nothing else; the bar
+     is laid out from --shell-box-wide, so nothing in it moves. The box sits
      at the column's right edge, right beside the content, whose own 32px
      padding is the gap on that side. */
 @media (min-width: 1024px) {
   .shell {
-    --shell-side: 252px;
+    --shell-gutter: 12px;
+    --shell-box-wide: 240px;
+    --shell-box: var(--shell-box-wide);
+    --shell-side: calc(var(--shell-gutter) + var(--shell-box));
     /* Where the top bar's own box starts: the main column here, the left edge
        on the pack bench (.shell--no-sidebar), whose bar spans the full width.
        Every bar offset below subtracts it, so the bench's bar lays out the
@@ -515,14 +520,14 @@ textarea,
     --shell-bar-x: 0px;
   }
 
-  /* The bar's content starts where the page content does: the main column
-     plus the content's own 32px padding. */
+  /* The bar's content starts where the page content does beside the wide
+     sidebar: its box plus the content's own 32px padding. */
   .shell .shell-topbar {
-    padding-left: calc(var(--shell-side) + 32px - var(--shell-bar-x));
+    padding-left: calc(var(--shell-gutter) + var(--shell-box-wide) + 32px - var(--shell-bar-x));
   }
 
-  /* The brand sits in the bar above the sidebar box: the box starts 240px
-     left of the main column, and 16px is the box's own inner padding. The
+  /* The brand sits in the bar above the sidebar box: the box starts at
+     the gutter, and 16px is the box's own inner padding. The
      bench has no sidebar, so its one brand copy takes the same place. */
   .shell .shell-topbar > .shell-brand--wide,
   .shell.shell--no-sidebar .shell-topbar > .shell-brand {
@@ -530,7 +535,7 @@ textarea,
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--shell-side) - 240px - var(--shell-bar-x));
+    left: calc(var(--shell-gutter) - var(--shell-bar-x));
     z-index: 1;
     align-items: center;
     padding: 0 0 0 16px;
@@ -560,7 +565,7 @@ textarea,
     display: flex;
     flex-direction: column;
     justify-self: end;
-    width: 240px;
+    width: var(--shell-box);
     background: var(--bg-shell);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-surface);
@@ -575,7 +580,7 @@ textarea,
     position: fixed;
     top: calc(var(--shell-topbar-height) + 12px);
     bottom: 12px;
-    left: calc(var(--shell-side) - 240px);
+    left: var(--shell-gutter);
     z-index: 1;
     overflow: hidden;
   }
@@ -585,10 +590,9 @@ textarea,
    centred block (#4026 follow-up). The sidebar column absorbs the left half
    of the spare width:
 
-     block = --layout-max-width = 240px (box) + 32px (content padding) + content
-     side  = (100vw - block) / 2 + 240px   so that the outer gaps are equal:
-     left  = side - 240px
-     right = 100vw - side - (block - 240px)
+     block  = --layout-max-width = box + 32px (content padding) + content
+     gutter = (100vw - block) / 2          so that the outer gaps are equal:
+     right  = 100vw - side - (block - box)
 
    The top bar keeps its full width, but its content is padded to line up
    with the content block's edges. */
@@ -596,7 +600,7 @@ textarea,
    read a custom property). */
 @media (min-width: 2560px) {
   .shell {
-    --shell-side: max(264px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2 + 240px));
+    --shell-gutter: max(24px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2));
   }
 
   .shell .page-layout,
@@ -607,7 +611,7 @@ textarea,
   /* Measured from the viewport's right edge, which both bars share, so the
      pack bench takes the same rule. */
   .shell .shell-topbar {
-    padding-right: max(16px, calc(calc(100 * var(--ui-vw)) - var(--shell-side) - var(--layout-max-width) + 240px));
+    padding-right: max(16px, calc(calc(100 * var(--ui-vw)) - var(--shell-side) - var(--layout-max-width) + var(--shell-box)));
   }
 }
 

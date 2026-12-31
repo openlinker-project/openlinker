@@ -27,6 +27,7 @@ import {
   type HandoverParcel,
   type HandoverShipmentOutcome,
 } from '@openlinker/core/shipping';
+import { DoNotSendReasonValues, type DoNotSendReason } from '@openlinker/core/orders';
 import type { OrderSummary } from '@openlinker/core/orders';
 
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
@@ -162,6 +163,11 @@ export class CourierHandoverResponseDto {
 export class HandoverShipmentResultDto {
   @ApiProperty() shipmentId!: string;
   @ApiProperty({ enum: HandoverShipmentOutcomeValues }) outcome!: HandoverShipmentOutcome;
+  @ApiPropertyOptional({
+    enum: DoNotSendReasonValues,
+    description: 'Why the parcel must stay. With `do-not-send` only (#4664).',
+  })
+  doNotSend?: DoNotSendReason;
   @ApiProperty({ description: 'A notice to the sales channels waiting for the handover was queued.' })
   relayQueued!: boolean;
 }

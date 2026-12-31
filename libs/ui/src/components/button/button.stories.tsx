@@ -43,6 +43,15 @@ const DisabledRender = () => (
   </div>
 );
 
+const TextRender = () => (
+  <p style={{ margin: 0 }}>
+    <Button tone="text">
+      <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>Order source</span>
+    </Button>{' '}
+    fetches new and changed orders.
+  </p>
+);
+
 const meta: Meta = {
   title: 'Components/Button',
   component: Button,
@@ -56,3 +65,4 @@ export const Tones: Story = { render: () => <TonesRender /> };
 export const Sizes: Story = { render: () => <SizesRender /> };
 export const WithLeadingGlyph: Story = { render: () => <WithLeadingGlyphRender /> };
 export const Disabled: Story = { render: () => <DisabledRender /> };
+export const Text: Story = { render: () => <TextRender /> };

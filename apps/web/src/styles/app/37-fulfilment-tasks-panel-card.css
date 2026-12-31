@@ -180,7 +180,7 @@
   margin-bottom: var(--space-5);
 }
 
-.assign-packing-work-toolbar__filter {
+.assign-packing-work-toolbar .assign-packing-work-toolbar__filter {
   flex: none;
   width: min(20rem, 100%);
 }
@@ -320,13 +320,6 @@
  * reader needs: a reference is recognisable from its first characters, and
  * `title` carries the full value for the hover a desk surface affords. */
 .assign-packing-work-card__ref {
-  /* The mockup's `.lane-card__ref` is `flex: 0 0 72px`, sized for `OL-4471`.
-     Ours is wider because a real reference here is frequently the order's
-     internal id — 36 characters — where the source supplied none, and 72px
-     would ellipsise every one of those to `ec6e…`. Fixed rather than
-     growable for the mockup's own reason: a column that sizes to its own
-     row's content puts every row's next column at a different x. */
-  flex: 0 0 9rem;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -353,8 +346,9 @@
    ragged edge is what reads as unfinished. `justify-content: flex-start` keeps
    a short badge from stretching. */
 .assign-packing-work-card__flag {
-  flex: 0 0 7.5rem;
+  flex: 0 0 9rem;
   display: flex;
+  align-items: center;
   justify-content: flex-start;
   min-width: 0;
 }
@@ -367,7 +361,6 @@
      badge would have. `__actions`' own `margin-left: auto` is what absorbs
      the row's leftover space instead, so every fixed column keeps the
      same x on every row. */
-  flex: 0 0 10rem;
   min-width: 0;
   font-size: 0.8125rem;
   overflow: hidden;
@@ -375,8 +368,18 @@
   white-space: nowrap;
 }
 
+/* Two facts, one above the other: the order and where it was sold, the buyer and
+   how much there is to scan (#4667). A fixed width keeps the next column in line. */
+.assign-packing-work-card__cell {
+  display: grid;
+  flex: 0 1 12.5rem;
+  gap: var(--space-1);
+  justify-items: start;
+  min-width: 0;
+}
+.assign-packing-work-card__cell > * { max-width: 100%; }
+
 .assign-packing-work-card__meta {
-  flex: 0 0 13rem;
   min-width: 0;
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -405,12 +408,10 @@
     gap: var(--space-3);
   }
 
-  .assign-packing-work-card__ref,
-  .assign-packing-work-card__buyer {
-    flex: 1 1 auto;
+  .assign-packing-work-card__cell {
+    flex: 1 1 40%;
   }
 
-  .assign-packing-work-card__meta,
   .assign-packing-work-card__actions {
     flex: 1 1 100%;
   }
@@ -613,6 +614,13 @@
   margin: 0;
 }
 
+/* On a phone what a packer packs for takes its own line (#4667). At 599.98px,
+   where the task rows of this board wrap too; a tablet lane has room for it. */
+@media (max-width: 599.98px) {
+  .assign-packing-work-lane__head { flex-wrap: wrap; }
+  .assign-packing-work-lane__head > .pack-spaces-field { order: 1; flex: 1 1 100%; }
+}
+
 .assign-packing-work-lane__load {
   display: flex;
   align-items: center;
@@ -695,7 +703,7 @@
   /* The mockup's `.lane-card__pickable { flex: 0 0 168px }`: a fixed slot, so
      the menu button after it starts at the same x on every row whichever of
      the two label lengths the row carries. */
-  flex: 0 0 11rem;
+  flex: 0 1 12.5rem;
   /* Quieter than the row it sits on, deliberately. It renders on EVERY card,
      and on a board of fourteen unassigned parcels it was fourteen identical
      ticks and fourteen copies of the same five words running down the page -

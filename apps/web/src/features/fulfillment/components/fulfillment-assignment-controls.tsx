@@ -35,6 +35,8 @@ import type { ReactElement } from 'react';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
+import { useConnectionsQuery } from '../../connections';
+import { useSalesSpacesQuery } from '../../sales-spaces';
 import type { PackerSummary } from '../../users';
 import type { FulfillmentTask } from '../api/fulfillment.types';
 import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
@@ -79,6 +81,13 @@ export function FulfillmentAssignmentControls({
   // The task's own packer is not a destination; "move to where it already is"
   // would send a write that changes nothing.
   const destinations = packers.filter((packer) => packer.id !== task.assignedToUserId);
+  // A packer of other sales spaces stays in the list, switched off and with the
+  // reason, or a supervisor would look for a missing person (#4667). Unknown
+  // sales space: let the server answer.
+  const salesSpaceId = useConnectionsQuery().data?.find(({ id }) => id === task.sourceConnectionId)?.salesSpaceId;
+  const severalSalesSpaces = (useSalesSpacesQuery().data?.length ?? 0) > 1;
+  const mayPack = (packer: PackerSummary): boolean =>
+    !severalSalesSpaces || !salesSpaceId || !packer.packSalesSpaceIds || packer.packSalesSpaceIds.includes(salesSpaceId);
 
   const menu = (
     <ReadOnlyLock active={readOnly} message={demoReadOnlyActionMessage()}>
@@ -97,6 +106,13 @@ export function FulfillmentAssignmentControls({
         <DropdownMenuContent align="end" className="fulfilment-assignment__menu">
           {destinations.map((packer) => {
             const queued = queueCounts?.get(packer.id);
+            if (!mayPack(packer)) {
+              return (
+                <DropdownMenuItem key={packer.id} disabled>
+                  {interpolate(rowCopy.packerOtherSalesSpace, { name: packer.username })}
+                </DropdownMenuItem>
+              );
+            }
             return (
               <DropdownMenuItem
                 key={packer.id}

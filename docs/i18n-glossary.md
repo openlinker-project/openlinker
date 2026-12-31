@@ -31,6 +31,7 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Ship by | Termin wysyłki | the deadline for sending an order; never "Wyślij do", which reads as an address |
 | Clearance | Przyjęcie | a tax authority accepting an invoice (KSeF); "Czeka na przyjęcie" while it waits, never "rozliczenie", which reads as payment |
 | Connection | Połączenie | a configured integration instance |
+| Sales space | Przestrzeń sprzedaży | one shop or brand with its own connections. Say it in full where the term is introduced (a guide, an error, the name of a list); everywhere else the short form "space" / "przestrzeń", as in "Wszystkie przestrzenie". Belonging to none is "No space" / "Bez przestrzeni"; connections grouped outside any space are "Other connections" / "Inne połączenia". Never "firma" |
 | Integration | Integracja | the product type (Allegro, PrestaShop, ...) |
 | Marketplace | Marketplace | kept in English, common in Polish e-commerce |
 | Online shop | Sklep internetowy | |
@@ -68,6 +69,8 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Warehouse location | Lokalizacja magazynowa | |
 | Reservation | Rezerwacja | |
 | Hold | Wstrzymanie | verb: wstrzymaj |
+| Blocklist (of buyers) | Czarna lista | the page is "Czarna lista kupujących"; one row is an "entry" / "wpis" |
+| Fraud review | Weryfikacja nadużyć | the hold a blocklisted buyer's order waits in. `automation.json`, `bench.json` and the hold hint in `orders.json` still say "Risk review" / "weryfikacja ryzyka" |
 | Ask to stop (cancel fulfilment work) | Przerwanie pracy | never "wstrzymanie", which is a hold |
 | Sales document | Dokument sprzedaży | invoice or receipt |
 | Invoice | Faktura | |

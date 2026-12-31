@@ -50,7 +50,6 @@ export const amazonPlugin: OpenLinkerPlugin = definePlugin({
         wizard: amazonSetupRoute,
         code: 'AM',
         place: 'sales',
-        counts: 'accounts',
         order: 3,
         ordersStartOff: true,
         separateProducts: true,

@@ -35,7 +35,7 @@ import { IShipmentLineService } from '../interfaces/shipment-line.service.interf
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import { deriveFulfillmentRollup } from '../../domain/fulfillment-rollup';
 import { countsForOrder } from '../../domain/types/shipment-label-reason.types';
-import { hasKnownTrackingNumber } from '../../domain/shipped-announcement';
+import { hasLeftWithTrackingNumber } from '../../domain/shipped-announcement';
 import { SHIPMENT_LINE_SERVICE_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 
 @Injectable()
@@ -75,10 +75,10 @@ export class OrderFulfillmentProjectionService implements IOrderFulfillmentProje
         shipments.map((s) => s.status),
         coverage,
       );
-      // #3554: tell the orders context whether the tracking number is known,
-      // so `order.shipped` can wait for it instead of announcing it without one.
+      // #3554: `order.shipped` waits until a parcel has left with a tracking
+      // number, instead of telling the buyer "shipped" for a printed label.
       await this.orderRecords.updateFulfillmentState(orderId, rollup, {
-        trackingKnown: hasKnownTrackingNumber(shipments),
+        readyToAnnounce: hasLeftWithTrackingNumber(shipments),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

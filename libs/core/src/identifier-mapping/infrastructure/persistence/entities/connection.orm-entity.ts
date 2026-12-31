@@ -21,7 +21,7 @@ import {
 @Index(['platformType'])
 @Index(['status'])
 @Index(['adapterKey'])
-@Index('IDX_connections_firm', ['firmId'])
+@Index('IDX_connections_sales_space', ['salesSpaceId'])
 export class ConnectionOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -47,9 +47,9 @@ export class ConnectionOrmEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   enabledCapabilities!: string[];
 
-  /** FK to `firms`, declared in the migration only: this context does not name that entity. */
+  /** FK to `sales_spaces`, declared in the migration only: this context does not name that entity. */
   @Column({ type: 'uuid', nullable: true })
-  firmId!: string | null;
+  salesSpaceId!: string | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   statusChangedAt!: Date | null;
