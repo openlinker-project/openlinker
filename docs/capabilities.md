@@ -323,6 +323,10 @@ path would look healthy while silently skipping every variant-level change
 (measured in #2221 — see the ADR-048 amendment). A master declaring nothing stays
 on the base port's enumerate-only behaviour, which is correct rather than degraded.
 
+Base does not declare `ModifiedProductLister` either: its product list has no date filter, and
+`getInventoryProductLogs` reads the log of one product (`product_id` is required), so no call names
+the products changed since a time. The full sweep finds its changes.
+
 **Guard-only**, unlike the advertised-without-dispatch sub-capabilities above: the
 `ModifiedProductLister` name is absent from every adapter manifest and from `CoreCapabilityValues`, and is
 resolved solely by narrowing a dispatched `ProductMaster` adapter. A connection's
