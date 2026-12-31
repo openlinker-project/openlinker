@@ -8,6 +8,11 @@
  * The payload has no `cursorKey`, so every tick starts a new scan. The job
  * enqueues its own further pages.
  *
+ * `inpost-vonhalsky-offer-events-sync` reads the offer events since its cursor
+ * and links the offers that they name. Default ON, every 5 minutes. Without a
+ * new event it makes one call. The full scan stays, because InPost keeps
+ * events for 72 hours only.
+ *
  * `inpost-vonhalsky-stock-readback` reads offers back after a batch stock write.
  * Default ON, every 2 minutes. Without a pending write it makes no call.
  *
@@ -20,6 +25,9 @@ import type { SchedulerTaskConfig } from '@openlinker/core/sync';
 
 import { VONHALSKY_PLATFORM_TYPE } from '../../vonhalsky.constants';
 import { VONHALSKY_MAX_OFFER_PAGE } from '../adapters/vonhalsky-offer-reader';
+
+/** Starts with `inpost`, the first part of the platform type, as the sync progress page expects. */
+export const VONHALSKY_OFFER_EVENT_CURSOR_KEY = 'inpost.offers.lastEventId';
 
 const STOCK_READBACK_LIMIT = 200;
 const OFFER_STATUS_LIMIT = 100;
@@ -41,6 +49,23 @@ export function buildVonHalskySchedulerTasks(): SchedulerTaskConfig[] {
       }),
       generateIdempotencyKey: (connection, timestamp) =>
         `marketplace:${connection.id}:offers:sync:${timestamp}`,
+    },
+    {
+      taskId: 'inpost-vonhalsky-offer-events-sync',
+      platformType: VONHALSKY_PLATFORM_TYPE,
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offers.sync',
+      cronExpression: '*/5 * * * *',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_OFFER_EVENTS_SCHEDULER_ENABLED',
+      generatePayload: () => ({
+        schemaVersion: 1,
+        limit: VONHALSKY_MAX_OFFER_PAGE,
+        cursor: null,
+        cursorKey: VONHALSKY_OFFER_EVENT_CURSOR_KEY,
+        feedType: 'events',
+      }),
+      generateIdempotencyKey: (connection, timestamp) =>
+        `marketplace:${connection.id}:offers:events:${timestamp}`,
     },
     {
       taskId: 'inpost-vonhalsky-stock-readback',

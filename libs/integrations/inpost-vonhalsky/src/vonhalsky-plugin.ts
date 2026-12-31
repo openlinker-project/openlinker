@@ -6,9 +6,10 @@
  * tester, both shape validators, both error classifiers and the scheduler tasks.
  *
  * A capability name enters the manifest together with the adapter that
- * delivers it. The parts of `OfferManager` (batch stock, price, status, stock
+ * delivers it. Most parts of `OfferManager` (batch stock, price, status, stock
  * restore, currency) are not in the manifest: core finds them with a type guard
- * on the adapter.
+ * on the adapter. A part is in the manifest only when something reads the name
+ * before it builds an adapter.
  *
  * No `defaultRateLimit`: InPost publishes no numbers, and a guessed limit would
  * slow every call for nothing. The transport honours `Retry-After`, and an
@@ -45,7 +46,15 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   // `OrderCancelPreflight` is reached through the order source, but core reads its name here first.
   // `OfferPriceBatchUpdater` is narrowed off the offer manager. Core reads its name here before it
   // gathers price changes into one call, so that check builds no adapter (#4764).
-  supportedCapabilities: ['OfferManager', 'OfferPriceBatchUpdater', 'OrderSource', 'OrderCancelPreflight'],
+  // `OfferEventReader` is narrowed off the offer manager too (#4765). The manual offer sync and the
+  // sales space page look for its name.
+  supportedCapabilities: [
+    'OfferManager',
+    'OfferPriceBatchUpdater',
+    'OfferEventReader',
+    'OrderSource',
+    'OrderCancelPreflight',
+  ],
   orderSyncStartModes: ['now', 'from', 'all'],
   orderWindowImport: true,
   displayName: VONHALSKY_BRAND,

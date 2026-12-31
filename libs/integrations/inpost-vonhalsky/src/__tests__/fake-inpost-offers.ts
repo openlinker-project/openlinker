@@ -12,9 +12,18 @@ import { answer, API_URL, login, ORGANIZATION_ID, TOKEN_URL } from './vonhalsky-
 interface FakeOffer {
   readonly id: string;
   status: string;
+  externalId?: string;
+  product?: { ean?: string };
   stock: { quantity: number; unit?: string };
   price: Record<string, unknown>;
   readonly metadata: Record<string, unknown>;
+}
+
+export interface FakeOfferEvent {
+  readonly id: string;
+  readonly offer: { readonly id: string; readonly externalId?: string };
+  readonly offerEventType: string;
+  readonly occurredAt: string;
 }
 
 export interface RecordedCall {
@@ -29,6 +38,10 @@ const OFFERS_ROOT = `${API_URL}/v1/organizations/${ORGANIZATION_ID}`;
 export class FakeInPostOffers {
   readonly calls: RecordedCall[] = [];
   readonly offers = new Map<string, FakeOffer>();
+  /** Newest first, as InPost lists them. */
+  readonly events: FakeOfferEvent[] = [];
+  /** InPost answers a page of events with at most this many. */
+  eventPageCap = 1_000;
   /** Batch writes to these offers are accepted and then lost. */
   readonly ignored = new Set<string>();
   /** Batch items that InPost calls invalid. */
@@ -51,6 +64,18 @@ export class FakeInPostOffers {
       ...overrides,
     });
     return this;
+  }
+
+  /** Adds an event as the newest one. */
+  addEvent(offerId: string, offerEventType: string, occurredAt: string, externalId?: string): FakeOfferEvent {
+    const event = {
+      id: `event-${this.events.length + 1}`,
+      offer: { id: offerId, ...(externalId === undefined ? {} : { externalId }) },
+      offerEventType,
+      occurredAt,
+    };
+    this.events.unshift(event);
+    return event;
   }
 
   offer(id: string): FakeOffer {
@@ -87,6 +112,11 @@ export class FakeInPostOffers {
       if (path === '/offers/prices') return Promise.resolve(this.patchPrices(body));
       return Promise.resolve(this.patchOffer(path, body));
     }
+    if (path === '/offers/events') {
+      return Promise.resolve(
+        this.listEvents(Number(searchParams.get('limit')), searchParams.get('untilId')),
+      );
+    }
     if (path === '/offers') {
       return Promise.resolve(this.list(Number(searchParams.get('offset')), Number(searchParams.get('limit'))));
     }
@@ -111,6 +141,13 @@ export class FakeInPostOffers {
       data: all.slice(offset, offset + limit).map(toRow),
       page: { limit, offset, total: all.length },
     });
+  }
+
+  /** `untilId` leaves out that event and every newer one. */
+  private listEvents(limit: number, untilId: string | null): Response {
+    const start = untilId === null ? 0 : this.events.findIndex(({ id }) => id === untilId) + 1;
+    const rows = start === 0 && untilId !== null ? [] : this.events.slice(start);
+    return answer(200, { data: rows.slice(0, Math.min(limit, this.eventPageCap)) });
   }
 
   private patchStocks(body: unknown): Response {

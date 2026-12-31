@@ -155,6 +155,10 @@
         "name": "Offer changes",
         "text": "Reads changes to your Allegro offers, such as an offer ended or edited on Allegro, so OpenLinker shows the same state."
       },
+      "s-offer-events": {
+        "name": "InPost Buy offer events",
+        "text": "Reads the offer events of InPost Buy and links an offer that was added or changed since the last read. The full offer scan still runs every 30 minutes."
+      },
       "s-orders": {
         "name": "New orders",
         "text": "Reads new and changed orders from the marketplace feed and creates them in OpenLinker."

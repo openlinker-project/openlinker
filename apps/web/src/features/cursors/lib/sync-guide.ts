@@ -63,6 +63,7 @@ const LAYOUT: readonly { id: string; items: readonly ItemMeta[] }[] = [
       },
       { id: 's-changed-orders', everyMinutes: 10, key: 'prestashop.orders.dateUpd' },
       { id: 's-offer-changes', everyMinutes: 15, key: 'allegro.offers.lastEventId' },
+      { id: 's-offer-events', everyMinutes: 5, key: 'inpost.offers.lastEventId' },
       { id: 's-returns', everyMinutes: 30, key: 'allegro.customerReturns.lastReturnId' },
       {
         id: 's-returns-check',

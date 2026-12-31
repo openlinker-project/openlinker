@@ -58,7 +58,7 @@ const ROWS: readonly CatalogueRow[] = [
     rewind: null,
   },
   {
-    match: /^allegro\.offers\.lastEventId$/,
+    match: /^[a-z]+\.offers\.lastEventId$/,
     family: 'event-bookmark',
     writerJobType: 'marketplace.offers.sync',
     rewind: null,

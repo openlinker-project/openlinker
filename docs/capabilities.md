@@ -138,7 +138,8 @@ implements `OfferCreator`, `OfferLister`, `OfferFieldUpdater`, `OfferStatusReade
 `CatalogProductReader`, `CategoryBrowser`, `CategoryParametersReader`,
 `EanCategoryMatcher` and `TaxonomyIdentityProvider`. WooCommerce and Shopify
 carry only the base `updateOfferQuantity` (stock write-back to products they
-published). InPost Von Halsky implements `OfferLister`, `OfferQuantityBatchUpdater`,
+published). InPost Von Halsky implements `OfferLister`, `OfferEventReader` (its offer
+events, which it reads back to a cursor of at most 72 hours), `OfferQuantityBatchUpdater`,
 `PendingQuantityAckReconciler` (it settles pending prices too), `OfferFieldUpdater` (price
 only), `OfferPriceBatchUpdater`, `OfferStatusReader`, `OfferStockRestorer` and
 `OfferCurrencyDeclarer`.

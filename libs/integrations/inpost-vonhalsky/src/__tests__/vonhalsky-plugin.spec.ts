@@ -21,7 +21,13 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: ['OfferManager', 'OfferPriceBatchUpdater', 'OrderSource', 'OrderCancelPreflight'],
+      supportedCapabilities: [
+        'OfferManager',
+        'OfferPriceBatchUpdater',
+        'OfferEventReader',
+        'OrderSource',
+        'OrderCancelPreflight',
+      ],
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
       isDefault: true,
@@ -43,7 +49,7 @@ describe('createVonHalskyPlugin', () => {
       schedulerTaskRegistry,
       ...registries,
     } as unknown as HostServices);
-    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(4);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(5);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }

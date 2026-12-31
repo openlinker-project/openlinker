@@ -78,6 +78,14 @@ const ROWS: readonly Row[] = [
     runNow: feed('marketplace.orders.poll'),
   },
   {
+    match: /^inpost\.offers\.lastEventId$/,
+    labelKey: 'offerChanges',
+    cadence: 5,
+    guideId: 's-offer-events',
+    platformFromKey: true,
+    runNow: feed('marketplace.offers.sync'),
+  },
+  {
     match: /^allegro\.offers\.lastEventId$/,
     labelKey: 'offerChanges',
     cadence: 15,
