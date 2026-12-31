@@ -21,6 +21,7 @@ import type { VonHalskyEvent, VonHalskyEventPosition } from '../../domain/types/
 import {
   vonHalskyOrganizationPath,
   type IVonHalskyHttpClient,
+  type VonHalskyQuery,
 } from '../http/vonhalsky-http-client.interface';
 
 export const VONHALSKY_EVENT_PAGE = 100;
@@ -31,6 +32,8 @@ export interface VonHalskyEventStream {
   /** For the log, for example `offer`. */
   readonly name: string;
   readonly read: (row: unknown) => VonHalskyEvent;
+  /** Sent with every page, for example `{ eventType: 'RETURN_CREATED' }`. */
+  readonly query?: VonHalskyQuery;
 }
 
 export interface VonHalskyNewEvents {
@@ -88,7 +91,7 @@ export class VonHalskyEventReader {
   ): Promise<VonHalskyRecords<VonHalskyEvent>> {
     const page = await this.client.get(
       vonHalskyOrganizationPath(this.organizationId, this.stream.path),
-      { limit, untilId },
+      { ...this.stream.query, limit, untilId },
     );
     const records = mapVonHalskyRecords(page, this.stream.read);
     for (const row of records.skipped) {
