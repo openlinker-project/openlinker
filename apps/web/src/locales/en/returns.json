@@ -845,6 +845,33 @@
     "triggerLabel": "+ Record a return",
     "whatReturns": "What comes back"
   },
+  "refundPayment": {
+    "confirm": "Send the payment again",
+    "confirmBody": "{channel} will try to pay the buyer once more. This is real money. Make sure that you have enough money on your balance there.",
+    "confirmTitle": "Pay the buyer again?",
+    "declineReasons": {
+      "MERCHANT_INSUFFICIENT_BALANCE": "There is not enough money on your balance at the channel.",
+      "TOTAL_ORDER_REFUNDS_AMOUNT_EXCEEDED": "All refunds of this order together are higher than its value."
+    },
+    "declinedTitle": "{channel} declined the payment. The buyer did not get the money.",
+    "errors": {
+      "already-sent": "A retry was already sent for this payment. Wait for its result.",
+      "in-doubt": "It is not known whether the retry reached the channel. Check the payment in the channel's panel. OpenLinker will not send it again by itself.",
+      "not-declined": "The payment is not declined any more, so nothing was sent.",
+      "refused": "The channel refused to try the payment again.",
+      "unreadable": "The channel did not say what state the payment is in, so nothing was sent. Try again in a moment.",
+      "unsupported": "OpenLinker cannot send this payment again. Do it in the channel's panel."
+    },
+    "none": "{channel} shows no refund for this return.",
+    "pending": "{channel} accepted the refund and did not confirm the payment yet.",
+    "refunded": "{channel} shows that the buyer got the money.",
+    "retry": "Try the payment again",
+    "retryHint": "Remove the cause first, then try the payment again.",
+    "retrySent": "A retry was sent. {channel} did not report its result yet.",
+    "retryToast": "Sent to {channel}. The result can take a few minutes.",
+    "retryUnavailable": "OpenLinker cannot send this payment again. Do it in the panel of {channel}.",
+    "unreadable": "{channel} did not say what happened to the refund. Check it in the channel's panel before you refund again."
+  },
   "restockAttested": {
     "byOther": "Stock added manually by another operator on {date}.",
     "byYou": "Stock added manually by you on {date}.",

@@ -101,6 +101,21 @@ const ROWS: readonly Row[] = [
     runNow: feed('marketplace.returns.statusSync'),
   },
   {
+    match: /^inpost\.returns\.scanOffset$/,
+    labelKey: 'openReturnsCheck',
+    cadence: 60,
+    guideId: 's-returns-check',
+    runNow: feed('marketplace.returns.statusSync'),
+  },
+  {
+    match: /^inpost\.refunds\.updatedAtCursor$/,
+    labelKey: 'channelRefunds',
+    cadence: 15,
+    guideId: null,
+    platformFromKey: true,
+    runNow: feed('marketplace.refunds.poll'),
+  },
+  {
     match: /\.offerStatus\.scanOffset$/,
     labelKey: 'listingStatus',
     cadence: 60,

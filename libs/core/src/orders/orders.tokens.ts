@@ -35,6 +35,8 @@ export const ORDER_REFUND_RECORD_REPOSITORY_TOKEN = Symbol('RefundRecordReposito
 export const ORDER_PARCEL_CONTEXT_SERVICE_TOKEN = Symbol('IOrderParcelContextService');
 export const ORDER_REFUND_SERVICE_TOKEN = Symbol('IOrderRefundService');
 export const ORDER_REFUND_OBSERVATION_SERVICE_TOKEN = Symbol('IOrderRefundObservationService');
+/** Starts an order sync for an order that the source refunded (#4695). */
+export const ORDER_REFUND_FEED_SERVICE_TOKEN = Symbol('IOrderRefundFeedService');
 export const ORDER_REFUND_RELAY_SERVICE_TOKEN = Symbol('IOrderRefundRelayService');
 export const ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN = Symbol('IOrderCancelPreflightService');
 export const ORDER_LINE_ITEM_REPOSITORY_TOKEN = Symbol('OrderLineItemRepositoryPort');

@@ -278,6 +278,27 @@ export type {
   RecordRefundObservationInput,
 } from './application/services/return-refund.service.interface';
 
+// The payment behind a refund that the source accepted and pays later (#4695).
+export {
+  ReturnRefundPaymentRetryValues,
+  ReturnRefundPaymentStatusValues,
+} from './application/services/return-refund-payment.service.interface';
+export type {
+  IReturnRefundPaymentService,
+  ReturnRefundPaymentRetry,
+  ReturnRefundPaymentStatus,
+  ReturnRefundPaymentView,
+} from './application/services/return-refund-payment.service.interface';
+export {
+  ReturnRefundPaymentRetryError,
+  ReturnRefundPaymentRetryReasonValues,
+} from './domain/exceptions/return-refund-payment-retry.error';
+export type { ReturnRefundPaymentRetryReason } from './domain/exceptions/return-refund-payment-retry.error';
+export type {
+  RefundPaymentRetryClaim,
+  ReturnRefundPaymentTrace,
+} from './domain/types/return-refund-payment.types';
+
 // The authorize WRITE, the orphan MATCH and the operator-authored CREATE
 // (#2372, `W2-35`, ADR-060/ADR-044).
 //

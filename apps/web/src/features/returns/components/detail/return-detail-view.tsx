@@ -42,6 +42,7 @@ import {
 import { deriveReturnNowCard } from '../../lib/return-now-card';
 import { daysLeft } from '../../lib/return-list-row';
 import { Thumb } from '../receive/receive-shared';
+import { ReturnRefundPaymentNotice } from '../return-refund-payment-notice';
 import { ReturnComplaintCard } from './return-complaint-card';
 import { ReturnPhotosCard } from './return-photos-card';
 import { ReturnMessagesCard } from './return-messages-card';
@@ -149,6 +150,7 @@ export function ReturnDetailView(props: Props): ReactElement {
               canWrite={props.canWrite}
             />
           ) : null}
+          <ReturnRefundPaymentNotice detail={detail} channel={channel} canWrite={props.canWrite} />
           {inDispute && detail.internalOrderId !== null ? (
             <ReturnMessagesCard
               variant="dispute"

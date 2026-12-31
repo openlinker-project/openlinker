@@ -39,6 +39,8 @@ export const JobTypeValues = [
   'marketplace.returns.poll',
   'marketplace.return.sync',
   'marketplace.returns.statusSync',
+  // Refunds that a source paid out without a change of the order (#4695).
+  'marketplace.refunds.poll',
   // Buyer messages (#3608): one bounded sweep of a connection's recently changed
   // threads. One job per connection, no child per thread: the thread list carries
   // the metadata, bodies are fetched only when a thread is opened.
@@ -449,6 +451,7 @@ export const ConnectionWideJobTypeValues = [
   'marketplace.order.fxStampSweep',
   'marketplace.returns.poll',
   'marketplace.returns.statusSync',
+  'marketplace.refunds.poll',
   'marketplace.buyerMessages.poll',
   'returns.orphan.reconcile',
   'automation.trigger.deadlineSweep',

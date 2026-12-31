@@ -8,7 +8,8 @@
  * A capability name enters the manifest together with the adapter that
  * delivers it. The parts of `OfferManager` (batch stock, price, status, stock
  * restore, currency) are not in the manifest: core finds them with a type guard
- * on the adapter.
+ * on the adapter. The parts of `OrderSource` that are in the manifest are read
+ * from there before core builds an adapter.
  *
  * No `defaultRateLimit`: InPost publishes no numbers, and a guessed limit would
  * slow every call for nothing. The transport honours `Retry-After`, and an
@@ -30,10 +31,12 @@ import { VonHalskyConnectionCredentialsShapeValidatorAdapter } from './infrastru
 import { VonHalskyConnectionTesterAdapter } from './infrastructure/adapters/vonhalsky-connection-tester.adapter';
 import { VonHalskyOfferManagerAdapter } from './infrastructure/adapters/vonhalsky-offer-manager.adapter';
 import { VonHalskyOrderSourceAdapter } from './infrastructure/adapters/vonhalsky-order-source.adapter';
+import { VonHalskyRefundingOrderSourceAdapter } from './infrastructure/adapters/vonhalsky-refunding-order-source.adapter';
 import { VonHalskyRetryClassifierAdapter } from './infrastructure/adapters/vonhalsky-retry-classifier.adapter';
 import { createVonHalskyTokenStore } from './infrastructure/http/vonhalsky-access-token.provider';
 import { buildVonHalskyClient } from './infrastructure/http/vonhalsky-client.builder';
 import { buildVonHalskyOrderSchedulerTasks } from './infrastructure/scheduler/vonhalsky-order-scheduler-tasks';
+import { buildVonHalskyReturnSchedulerTasks } from './infrastructure/scheduler/vonhalsky-return-scheduler-tasks';
 import { buildVonHalskySchedulerTasks } from './infrastructure/scheduler/vonhalsky-scheduler-tasks';
 import { VONHALSKY_ADAPTER_KEY, VONHALSKY_BRAND, VONHALSKY_PLATFORM_TYPE } from './vonhalsky.constants';
 
@@ -42,7 +45,16 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   adapterKey: VONHALSKY_ADAPTER_KEY,
   platformType: VONHALSKY_PLATFORM_TYPE,
   // `OrderCancelPreflight` is reached through the order source, but core reads its name here first.
-  supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+  supportedCapabilities: [
+    'OfferManager',
+    'OrderSource',
+    'OrderCancelPreflight',
+    'ReturnSourceReader',
+    'ReturnDecliner',
+    'RefundPaymentReader',
+  ],
+  // The web app words its refund confirmation by it. It is not a secret.
+  publicConfigKeys: ['refundsThroughInpost'],
   orderSyncStartModes: ['now', 'from', 'all'],
   orderWindowImport: true,
   displayName: VONHALSKY_BRAND,
@@ -90,7 +102,11 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
         VONHALSKY_ADAPTER_KEY,
         new VonHalskyAuthFailureClassifierAdapter(),
       );
-      for (const task of [...buildVonHalskySchedulerTasks(), ...buildVonHalskyOrderSchedulerTasks()]) {
+      for (const task of [
+        ...buildVonHalskySchedulerTasks(),
+        ...buildVonHalskyOrderSchedulerTasks(),
+        ...buildVonHalskyReturnSchedulerTasks(),
+      ]) {
         host.schedulerTaskRegistry.register(task);
       }
     },
@@ -132,7 +148,10 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
               host.http.forConnection(connection),
               tokenStore,
             );
-            return new VonHalskyOrderSourceAdapter(connection.id, config.organizationId, client);
+            const OrderSource = config.refundsThroughInpost
+              ? VonHalskyRefundingOrderSourceAdapter
+              : VonHalskyOrderSourceAdapter;
+            return new OrderSource(connection.id, config.organizationId, client);
           },
         },
         VONHALSKY_BRAND,

@@ -916,6 +916,10 @@ export const ApiErrorCodeValues = [
   'RETURN_REFUND_CONTENDED',
   /** The refund observation is refused. params: `returnId`. */
   'RETURN_REFUND_OBSERVATION_INVALID',
+  /** A declined refund payment was not tried again. params: `returnId`, `reason` (`unsupported`, `unreadable`, `not-declined`, `already-sent`, `refused`). */
+  'RETURN_REFUND_PAYMENT_RETRY_REFUSED',
+  /** The answer to a retried refund payment got lost; the channel may have paid. params: `returnId`, `reason` (`in-doubt`). */
+  'RETURN_REFUND_PAYMENT_RETRY_IN_DOUBT',
   /** The action cannot follow this trigger. params: `trigger`, `action`, `index`. */
   'AUTOMATION_TRIGGER_ACTION_ILLEGAL',
   /** The condition field is not offered for this trigger. params: `trigger`, `field`, `index`. */

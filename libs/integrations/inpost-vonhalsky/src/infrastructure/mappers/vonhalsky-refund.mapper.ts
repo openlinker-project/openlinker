@@ -1,8 +1,8 @@
 /**
  * InPost Von Halsky Refund Mapper
  *
- * Reads one row of the refund list, and turns a settled refund into core's
- * observation. A payment status that this plugin does not know throws: a cancel
+ * Reads a refund, from the list or by its id, and turns a settled refund into
+ * core's observation. A payment status that this plugin does not know throws: a cancel
  * decision depends on it, and a guess could make the seller pay the buyer twice.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/mappers
@@ -19,6 +19,7 @@ import {
 import {
   VonHalskyRefundPaymentStatusValues,
   type VonHalskyRefund,
+  type VonHalskyRefundDetail,
   type VonHalskyRefundPaymentStatus,
 } from '../../domain/types/vonhalsky-order.types';
 
@@ -29,7 +30,8 @@ export function readVonHalskyRefund(answer: unknown): VonHalskyRefund {
     throw new VonHalskyUnreadableAnswerException('a refund has no id');
   }
   // It could belong to another order, and counting it could allow a wrong cancel.
-  const orderId = readJsonText(source?.orderId);
+  const orderId =
+    readJsonText(source?.orderId) ?? readJsonText(readJsonObject(source?.order)?.orderId);
   if (orderId === null) {
     throw new VonHalskyUnreadableAnswerException(`the refund ${id} has no order id`);
   }
@@ -41,6 +43,13 @@ export function readVonHalskyRefund(answer: unknown): VonHalskyRefund {
     amount: readJsonMoney(source?.refundAmount),
     submittedAt: readJsonInstant(source?.dateSubmitted),
     updatedAt: readJsonInstant(source?.updatedAt),
+  };
+}
+
+export function readVonHalskyRefundDetail(answer: unknown): VonHalskyRefundDetail {
+  return {
+    ...readVonHalskyRefund(answer),
+    declineReason: readJsonText(readJsonObject(answer)?.paymentDeclinedReason),
   };
 }
 

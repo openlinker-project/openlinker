@@ -110,6 +110,7 @@ describe('ReturnRefundService', () => {
       }),
       settleRefundState: jest.fn().mockResolvedValue(1),
       listLineMoneyStates: jest.fn().mockResolvedValue(['not_refundable']),
+      recordProviderRefund: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<ReturnRepositoryPort>;
 
     returns = {
@@ -320,6 +321,34 @@ describe('ReturnRefundService', () => {
 
       expect(executeRefund).not.toHaveBeenCalled();
       expect(repository.claimRefundAttempt).not.toHaveBeenCalled();
+    });
+
+    it("should keep the source's refund id, so that its payment can be asked about", async () => {
+      withExecutor(() =>
+        Promise.resolve({
+          outcome: 'accepted',
+          providerRefundId: 'refund-1',
+          refundedAt: null,
+          providerMessage: null,
+        })
+      );
+      await service.triggerRefund(RETURN_ID, INPUT);
+      expect(repository.recordProviderRefund).toHaveBeenCalledWith(RETURN_ID, 'refund-1');
+    });
+
+    it('should not fail a sent refund when its id cannot be saved', async () => {
+      repository.recordProviderRefund = jest.fn().mockRejectedValue(new Error('db'));
+      withExecutor(() =>
+        Promise.resolve({
+          outcome: 'accepted',
+          providerRefundId: 'refund-1',
+          refundedAt: null,
+          providerMessage: null,
+        })
+      );
+      await expect(service.triggerRefund(RETURN_ID, INPUT)).resolves.toMatchObject({
+        moneyState: 'triggered',
+      });
     });
 
     it('should refuse a second attempt once a line is in doubt, naming the reason', async () => {

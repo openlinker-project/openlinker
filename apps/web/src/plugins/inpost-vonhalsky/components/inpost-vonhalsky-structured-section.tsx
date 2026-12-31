@@ -2,13 +2,13 @@
  * InPost Von Halsky structured section
  *
  * The environment and the organization ID on the edit-connection page, with
- * the same help as the setup form.
+ * the same help as the setup form, and the switch that sends refunds to InPost.
  *
  * @module plugins/inpost-vonhalsky/components
  */
 import type { ReactElement } from 'react';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
-import { FormField, Input, Select } from '@openlinker/ui';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import { useVonHalskyMessages } from '../messages';
 
 export function VonHalskyStructuredSection({
@@ -20,6 +20,7 @@ export function VonHalskyStructuredSection({
   const { fields, environments } = messages.setupForm;
   const errors = form.formState.errors;
   const environment = form.watch('vonHalskyEnvironment') ?? '';
+  const refundsOn = form.watch('vonHalskyRefundsThroughInpost') === 'true';
 
   return (
     <>
@@ -57,6 +58,28 @@ export function VonHalskyStructuredSection({
           invalid={Boolean(errors.vonHalskyOrganizationId)}
         />
       </FormField>
+
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={refundsOn}
+          disabled={!configIsParseable}
+          onChange={(event) =>
+            syncStructuredToJson('vonHalskyRefundsThroughInpost', event.target.checked ? 'true' : '')
+          }
+        />
+        <span>
+          {messages.refunds.label}
+          <small className="text-muted" style={{ display: 'block' }}>
+            {messages.refunds.description}
+          </small>
+        </span>
+      </label>
+      {refundsOn ? (
+        <Alert tone="warning" density="compact">
+          {messages.refunds.warning}
+        </Alert>
+      ) : null}
     </>
   );
 }

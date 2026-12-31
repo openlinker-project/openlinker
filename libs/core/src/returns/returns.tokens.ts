@@ -14,6 +14,8 @@ export const RETURN_REATTRIBUTION_SERVICE_TOKEN = Symbol('IReturnReattributionSe
 export const RETURN_CUSTODY_SERVICE_TOKEN = Symbol('IReturnCustodyService');
 // The money WRITE (#2371) — the refund trigger and its observation.
 export const RETURN_REFUND_SERVICE_TOKEN = Symbol('IReturnRefundService');
+// The payment behind a refund that the source accepted, and its retry (#4695).
+export const RETURN_REFUND_PAYMENT_SERVICE_TOKEN = Symbol('IReturnRefundPaymentService');
 export const RETURN_COMPLAINT_SERVICE_TOKEN = Symbol('IReturnComplaintService');
 // The authorize WRITE (#2372) — restricted to operator-authored returns.
 export const RETURN_AUTHORIZE_SERVICE_TOKEN = Symbol('IReturnAuthorizeService');

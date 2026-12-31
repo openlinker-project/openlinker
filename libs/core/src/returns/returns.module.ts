@@ -82,6 +82,7 @@ import { ReturnGiftDecisionService } from './application/services/return-gift-de
 import { ReturnPhotoService } from './application/services/return-photo.service';
 import { ReturnLinePhotoOrmEntity } from './infrastructure/persistence/entities/return-line-photo.orm-entity';
 import { ReturnPhotoRepository } from './infrastructure/persistence/repositories/return-photo.repository';
+import { ReturnRefundPaymentService } from './application/services/return-refund-payment.service';
 import { ReturnRefundService } from './application/services/return-refund.service';
 import { ReturnComplaintService } from './application/services/return-complaint.service';
 import { ReturnExchangeService } from './application/services/return-exchange.service';
@@ -97,6 +98,7 @@ import {
   RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN,
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURN_DECLINE_SERVICE_TOKEN,
+  RETURN_REFUND_PAYMENT_SERVICE_TOKEN,
   RETURN_REFUND_SERVICE_TOKEN,
   RETURN_COMPLAINT_SERVICE_TOKEN,
   RETURN_EXCHANGE_SERVICE_TOKEN,
@@ -201,6 +203,8 @@ import { AutomationModule } from '@openlinker/core/automation';
     // of this graph and the `returns -> orders` edge one-way.
     ReturnRefundService,
     { provide: RETURN_REFUND_SERVICE_TOKEN, useExisting: ReturnRefundService },
+    ReturnRefundPaymentService,
+    { provide: RETURN_REFUND_PAYMENT_SERVICE_TOKEN, useExisting: ReturnRefundPaymentService },
     ReturnComplaintService,
     { provide: RETURN_COMPLAINT_SERVICE_TOKEN, useExisting: ReturnComplaintService },
     // #4624 E5 the exchange. Adds NO module edge: products, integrations and the
@@ -236,6 +240,7 @@ import { AutomationModule } from '@openlinker/core/automation';
     RETURN_COMPLAINT_SERVICE_TOKEN,
     RETURN_EXCHANGE_SERVICE_TOKEN,
     RETURN_REFUND_SERVICE_TOKEN,
+    RETURN_REFUND_PAYMENT_SERVICE_TOKEN,
     RETURN_AUTHORIZE_SERVICE_TOKEN,
     RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN,
   ],

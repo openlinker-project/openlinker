@@ -7,12 +7,22 @@ import {
   InvalidConnectionConfigException,
   InvalidCredentialsShapeException,
 } from '@openlinker/core/integrations';
+import {
+  isRefundExecutor,
+  isRefundPaymentRetrier,
+  type OrderSourcePort,
+} from '@openlinker/core/orders';
 import type { HostServices } from '@openlinker/plugin-sdk';
 
 import { VonHalskyConnectionConfigShapeValidatorAdapter } from '../infrastructure/adapters/vonhalsky-connection-config-shape-validator.adapter';
 import { VonHalskyConnectionCredentialsShapeValidatorAdapter } from '../infrastructure/adapters/vonhalsky-connection-credentials-shape-validator.adapter';
 import { createVonHalskyPlugin, vonHalskyAdapterManifest } from '../vonhalsky-plugin';
-import { caught, connectionFixture, ORGANIZATION_ID } from './vonhalsky-test.helper';
+import {
+  caught,
+  connectionFixture,
+  credentialsResolver,
+  ORGANIZATION_ID,
+} from './vonhalsky-test.helper';
 
 describe('createVonHalskyPlugin', () => {
   it('should advertise the capability it delivers and no guessed rate limit', () => {
@@ -21,7 +31,15 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+      supportedCapabilities: [
+        'OfferManager',
+        'OrderSource',
+        'OrderCancelPreflight',
+        'ReturnSourceReader',
+        'ReturnDecliner',
+        'RefundPaymentReader',
+      ],
+      publicConfigKeys: ['refundsThroughInpost'],
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
       isDefault: true,
@@ -43,10 +61,27 @@ describe('createVonHalskyPlugin', () => {
       schedulerTaskRegistry,
       ...registries,
     } as unknown as HostServices);
-    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(4);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(7);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }
+  });
+
+  it.each([
+    ['is not set', {}, false],
+    ['is off', { refundsThroughInpost: false }, false],
+    ['is on', { refundsThroughInpost: true }, true],
+  ])('should let core find a refund executor only when the switch %s', async (_name, change, pays) => {
+    const connection = connectionFixture();
+    const adapter = await createVonHalskyPlugin().createCapabilityAdapter<OrderSourcePort>(
+      { ...connection, config: { ...connection.config, ...change } },
+      'OrderSource',
+      {
+        credentialsResolver: credentialsResolver(),
+        http: { forConnection: () => jest.fn() },
+      } as unknown as HostServices,
+    );
+    expect([isRefundExecutor(adapter), isRefundPaymentRetrier(adapter)]).toEqual([pays, pays]);
   });
 
   it('should not build an offer manager without the table that traces stock writes', async () => {

@@ -29,6 +29,11 @@
       "orders": "Pobieramy opłacone zamówienia."
     }
   },
+  "refunds": {
+    "description": "Włączone: gdy potwierdzisz zwrot pieniędzy w OpenLinkerze, InPost zapłaci kupującemu. Wyłączone: OpenLinker tylko zapisuje zwrot pieniędzy, a robisz go w panelu InPost.",
+    "label": "Wysyłaj zwroty pieniędzy do InPost",
+    "warning": "To prawdziwe pieniądze, a InPost nie może cofnąć zwrotu pieniędzy. Przy zwrocie z InPost to samo kliknięcie przyjmuje też zwrot towaru."
+  },
   "schema": {
     "clientIdRequired": "Wpisz Client ID",
     "clientSecretRequired": "Wpisz Client secret",

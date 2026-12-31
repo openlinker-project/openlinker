@@ -19,6 +19,7 @@ import { MarketplaceOrderFxStampSweepHandler } from './marketplace-order-fx-stam
 import { MarketplaceReturnsPollHandler } from './marketplace-returns-poll.handler';
 import { MarketplaceBuyerMessagesPollHandler } from './marketplace-buyer-messages-poll.handler';
 import { MarketplaceReturnSyncHandler } from './marketplace-return-sync.handler';
+import { MarketplaceRefundsPollHandler } from './marketplace-refunds-poll.handler';
 import { MarketplaceReturnsStatusSyncHandler } from './marketplace-returns-status-sync.handler';
 import { ReturnsOrphanReconcileHandler } from './returns-orphan-reconcile.handler';
 import { OrdersTaxRateBackfillHandler } from './orders-tax-rate-backfill.handler';
@@ -108,6 +109,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceBuyerMessagesPollHandler: MarketplaceBuyerMessagesPollHandler,
     private readonly marketplaceReturnSyncHandler: MarketplaceReturnSyncHandler,
     private readonly marketplaceReturnsStatusSyncHandler: MarketplaceReturnsStatusSyncHandler,
+    private readonly marketplaceRefundsPollHandler: MarketplaceRefundsPollHandler,
     private readonly returnsOrphanReconcileHandler: ReturnsOrphanReconcileHandler,
     private readonly ordersTaxRateBackfillHandler: OrdersTaxRateBackfillHandler,
     private readonly analyticsCurrencyRecalculateHandler: AnalyticsCurrencyRecalculateHandler,
@@ -253,6 +255,13 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'marketplace.returns.poll',
       this.marketplaceReturnsPollHandler,
+      'fan-out'
+    );
+    // Refunds made at the source (#4695): one list read that enqueues `realtime`
+    // order syncs, cron-paced like the polls beside it.
+    this.handlerRegistry.register(
+      'marketplace.refunds.poll',
+      this.marketplaceRefundsPollHandler,
       'fan-out'
     );
     // Buyer messages (#3608): one sweep per connection, cron-paced like the

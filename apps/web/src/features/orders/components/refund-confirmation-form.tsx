@@ -174,7 +174,9 @@ export function RefundConfirmationForm({
               ? copy.preambleAllegro
               : sendTarget === 'woocommerce'
                 ? copy.preambleWooCommerce
-                : copy.preamble}
+                : sendTarget === 'inpost-vonhalsky'
+                  ? copy.preambleInpost
+                  : copy.preamble}
       </p>
 
       <FormErrorSummary errors={messages} title={copy.heading} />

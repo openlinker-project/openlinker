@@ -55,7 +55,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
-| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status and orders)* | 🚧 In progress |
+| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status, orders and returns)* | 🚧 In progress |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |
@@ -88,7 +88,7 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 | **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Shopify · Subiekt GT · Amazon *(FBA stock)* |
 | **Orders** | Ingest from any source *(event journal or watermark)*; create + manage them in a destination shop | PrestaShop *(source + destination)* · WooCommerce *(source + destination)* · Shoper *(source + destination)* · Shopify *(source + destination)* · Subiekt GT *(source + destination)* · Allegro *(source)* · Erli *(source)* · Amazon *(source)* |
 | **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · InPost Von Halsky *(stock, price and status)* · WooCommerce and Shopify *(stock write-back only)* |
-| **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |
+| **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · InPost Von Halsky · Amazon *(read only)* |
 | **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS · Amazon *(Multi-Channel Fulfillment)* |
 | **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD · DHL Parcel · Furgonetka |
 | **Invoicing** | Issue fiscal documents and, where supported, submit them to a tax authority for clearance *(via `InvoicingPort`)* | Subiekt GT · Subiekt nexo · KSeF · Infakt · Fakturownia · eparagony.pl |
@@ -121,7 +121,7 @@ OpenLinker ships its own order management system as an optional module, [`libs/o
 | Stock promises | Orders record a stock hold (unless reservations are switched off). Holds lower the stock you publish only for orders OpenLinker routes or ships itself. Holds are released on cancel and on dispatch; expiry does not release them yet. | ⚠️ |
 | Labels | The bench prints the parcel's label and can replace it with another size. The first label is bought from the order page or automatically; automatic labels stay opt-in per connection. | ⚠️ |
 
-**What it is not.** It is not a warehouse management system (no bin locations or pick paths), and in practice it runs one warehouse (plus Amazon FBA stock, if you set that up): shop stock is not split per location yet. It does not move money on its own: refunds are recorded, and only Shopify and Amazon connections that opt in send the refund to the channel. It is not a tax engine: tax rates come from your shop.
+**What it is not.** It is not a warehouse management system (no bin locations or pick paths), and in practice it runs one warehouse (plus Amazon FBA stock, if you set that up): shop stock is not split per location yet. It does not move money on its own: refunds are recorded, and only Shopify, Amazon and InPost Von Halsky connections that opt in send the refund to the channel. It is not a tax engine: tax rates come from your shop.
 
 ---
 
@@ -211,8 +211,8 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |
-| Returns pulled in from the channel | ⚠️ | Allegro on by default, Amazon and Shopify off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
-| Refunds | ⚠️ | Recorded by default: you refund on the channel, OpenLinker records it. Shopify and Amazon connections can opt in to have a return refund sent to the channel. Capped at what the order was worth unless you override. |
+| Returns pulled in from the channel | ⚠️ | Allegro and InPost Von Halsky on by default, Amazon and Shopify off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
+| Refunds | ⚠️ | Recorded by default: you refund on the channel, OpenLinker records it. Shopify, Amazon and InPost Von Halsky connections can opt in to have a return refund sent to the channel. Capped at what the order was worth unless you override. |
 | Payment provider integrations *(Stripe, P24, …)* | 🛣️ | `PaymentProcessorPort` planned |
 | **Operations** | | |
 | Multiple shops + marketplaces in one instance | ✅ | Host-provided connection model |

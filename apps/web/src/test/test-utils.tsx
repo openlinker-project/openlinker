@@ -1476,6 +1476,17 @@ export function createMockApiClient(
       photos: vi.fn().mockResolvedValue([]),
       ...overrides.returnReceive,
     } as ApiClient['returnReceive'],
+    returnRefundPayment: {
+      getRefundPayment: vi.fn().mockResolvedValue({
+        status: 'none',
+        retry: 'unavailable',
+        providerRefundId: null,
+        changedAt: null,
+        declineReason: null,
+      }),
+      retryRefundPayment: vi.fn(),
+      ...overrides.returnRefundPayment,
+    } as ApiClient['returnRefundPayment'],
     returns: {
       // A plain (non-bundle) line: the preview answers, and nothing blocks the restock.
       getBundleReturnPreview: vi.fn().mockResolvedValue({

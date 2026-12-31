@@ -46,6 +46,7 @@ import { OrderParcelContextService } from './application/services/order-parcel-c
 import { OrderRefundService } from './application/services/order-refund.service';
 import { OrderRefundObservationService } from './application/services/order-refund-observation.service';
 import { OrderCancelPreflightService } from './application/services/order-cancel-preflight.service';
+import { OrderRefundFeedService } from './application/services/order-refund-feed.service';
 import { OrderRefundRelayService } from './application/services/order-refund-relay.service';
 import { RefundRecordRepository } from './infrastructure/persistence/repositories/refund-record.repository';
 import { RefundRecordOrmEntity } from './infrastructure/persistence/entities/refund-record.orm-entity';
@@ -110,6 +111,7 @@ import {
   ORDER_REFUND_SERVICE_TOKEN,
   ORDER_CANCEL_PREFLIGHT_SERVICE_TOKEN,
   ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
+  ORDER_REFUND_FEED_SERVICE_TOKEN,
   ORDER_REFUND_RELAY_SERVICE_TOKEN,
   ORDER_FX_READ_SERVICE_TOKEN,
   ORDER_LINE_ITEM_REPOSITORY_TOKEN,
@@ -273,6 +275,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderFxReadService,
     OrderRefundService,
     OrderRefundObservationService,
+    OrderRefundFeedService,
     OrderRefundRelayService,
     RefundRecordRepository,
     OrderLineItemRepository,
@@ -417,6 +420,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
       useExisting: OrderRefundObservationService,
+    },
+    {
+      provide: ORDER_REFUND_FEED_SERVICE_TOKEN,
+      useExisting: OrderRefundFeedService,
     },
     {
       provide: ORDER_REFUND_RELAY_SERVICE_TOKEN,
@@ -584,6 +591,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     ORDER_PARCEL_CONTEXT_SERVICE_TOKEN,
     ORDER_REFUND_SERVICE_TOKEN,
     ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
+    ORDER_REFUND_FEED_SERVICE_TOKEN,
     ORDER_FX_READ_SERVICE_TOKEN,
     // Exported so the worker's `orders.taxRate.backfill` handler can inject
     // the backfill seam (#2440).

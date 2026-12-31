@@ -138,6 +138,25 @@ and make sure that it is on, that *Order source* is on and that the connection t
 
 An InPost refund does not cancel the order in OpenLinker by itself.
 
+## 8. Handle returns and refunds
+
+A buyer opens a return in the InPost app. It appears on the *Returns* page within 15 minutes, with the reason and
+the comment of the buyer. You can reject it there.
+
+You decide who pays the buyer:
+
+- **You, in the InPost panel** (the default). OpenLinker only records the refund.
+- **OpenLinker**. Open the connection settings and turn on *Send refunds to InPost*. When you confirm a refund on a
+  return, InPost pays the buyer. This is real money, and InPost cannot take it back. Keep enough money on your
+  InPost balance.
+
+| OpenLinker shows | What to do |
+|---|---|
+| InPost declined the payment | Add money to your InPost balance, then select *Try the payment again*. |
+| The result of the refund is unknown | Open the order in the InPost panel first. Do not refund again before you know the result. |
+
+Also turn on *Order source*, or no return comes in.
+
 ## How stock works
 
 - OpenLinker writes the full quantity, not a difference. InPost lowers the stock by itself at a sale, so

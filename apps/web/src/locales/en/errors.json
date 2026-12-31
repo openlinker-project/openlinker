@@ -371,6 +371,8 @@
     "RETURN_REFUND_BLOCKED": "A refund cannot be started for this return.",
     "RETURN_REFUND_CONTENDED": "Someone else is refunding this return. Try again in a moment.",
     "RETURN_REFUND_OBSERVATION_INVALID": "The refund details are not valid.",
+    "RETURN_REFUND_PAYMENT_RETRY_IN_DOUBT": "It is not known whether the refund payment was sent again. Check it at the channel.",
+    "RETURN_REFUND_PAYMENT_RETRY_REFUSED": "The refund payment was not sent again.",
     "RETURN_RESTOCK_ALREADY_BLOCKED": "A restock of this line is already blocked. Resolve it first.",
     "RETURN_RESTOCK_ATTESTATION_INVALID": "This line has no blocked restock to confirm.",
     "ROUTING_DECISION_NOT_FOUND": "No fulfilment decision has been made for this order yet.",

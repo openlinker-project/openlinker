@@ -25,6 +25,7 @@ import {
   ReturnRefundBlockedError,
   ReturnRefundContendedError,
   ReturnRefundObservationInvalidError,
+  ReturnRefundPaymentRetryError,
   ReturnRestockAlreadyBlockedError,
   ReturnRestockAttestationInvalidError,
   ReturnExchangeRefusedError,
@@ -343,5 +344,32 @@ describe('ReturnsExceptionFilter - the #4624 E5 exchange refusals', () => {
       code: 'RETURN_EXCHANGE_IN_DOUBT',
       params: { reason: 'record-failed', externalOrderId: 'PS-77' },
     });
+  });
+});
+
+describe('ReturnsExceptionFilter - a refund payment that was not retried (#4695)', () => {
+  const filter = new ReturnsExceptionFilter();
+
+  it.each([
+    ['unsupported', 409, 'RETURN_REFUND_PAYMENT_RETRY_REFUSED'],
+    ['unreadable', 409, 'RETURN_REFUND_PAYMENT_RETRY_REFUSED'],
+    ['not-declined', 409, 'RETURN_REFUND_PAYMENT_RETRY_REFUSED'],
+    ['already-sent', 409, 'RETURN_REFUND_PAYMENT_RETRY_REFUSED'],
+    ['refused', 422, 'RETURN_REFUND_PAYMENT_RETRY_REFUSED'],
+    ['in-doubt', 502, 'RETURN_REFUND_PAYMENT_RETRY_IN_DOUBT'],
+  ] as const)('should answer %s with %i and %s', (reason, status, code) => {
+    const { host, captured } = createHost();
+    filter.catch(new ReturnRefundPaymentRetryError('ol_return_1', reason), host);
+    expect(captured.status).toHaveBeenCalledWith(status);
+    expect(captured.body).toMatchObject({ code, params: { returnId: 'ol_return_1', reason } });
+  });
+
+  it('should pass on the words of the channel when it refused', () => {
+    const { host, captured } = createHost();
+    filter.catch(
+      new ReturnRefundPaymentRetryError('ol_return_1', 'refused', 'Brak środków'),
+      host
+    );
+    expect(captured.body).toMatchObject({ providerMessage: 'Brak środków' });
   });
 });

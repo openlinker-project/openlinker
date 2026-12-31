@@ -35,11 +35,11 @@
  * `fulfillment.routing.reapSweep` joined `bulk` with #2731.
  * `salesDocument.batch.tick` and `salesDocument.batch.run` joined `bulk` with
  * #3583: cron-paced orchestration whose documents are the `fiscal` jobs it
- * enqueues.
+ * enqueues. `marketplace.refunds.poll` joined `fan-out` with #4695.
  *
  * @module apps/worker/src/sync/handlers
  */
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 75 interchangeable dummy handlers */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 76 interchangeable dummy handlers */
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { JobTypeValues, SyncJobLaneValues } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../sync-job-handler.registry';
@@ -50,13 +50,13 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
 
   beforeEach(() => {
     registry = new SyncJobHandlerRegistry();
-    // The constructor takes the registry followed by 75 handler instances.
+    // The constructor takes the registry followed by 76 handler instances.
     // The dummies are DISTINCT objects so that "these two job types share one
     // handler instance" (#2594) is a real assertion rather than a tautology;
     // the partition under test keys on jobType, so they are otherwise
     // interchangeable.
     const handlers = Array.from(
-      { length: 75 },
+      { length: 76 },
       () => ({ execute: jest.fn() }) as unknown as SyncJobHandler
     );
     const service = new (HandlerRegistrationService as any)(registry, ...handlers);
@@ -68,7 +68,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(() => registry.assertFullLaneCoverage()).not.toThrow();
   });
 
-  it('should partition the 78 job types 21/43/5/9 per ADR-050 decision 1', () => {
+  it('should partition the job types 21/44/5/10 per ADR-050 decision 1', () => {
     // 17: four of the SIX fulfilment job types are `realtime` by
     // cost-of-starvation. The other two, #2712's
     // `fulfillment.work.timeoutSweep` and #2728's
@@ -181,7 +181,9 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // poll it shortens, one cron-paced read that enqueues `realtime` children.
     // #3608's `marketplace.buyerMessages.poll` is the ninth: a cron-paced sweep
     // of each order source's buyer threads, metadata only.
-    expect(registry.getJobTypesByLane('fan-out')).toHaveLength(9);
+    // #4695's `marketplace.refunds.poll` is the tenth: one list read that
+    // enqueues an order sync for each order that the source refunded.
+    expect(registry.getJobTypesByLane('fan-out')).toHaveLength(10);
   });
 
   it('should lane the routing reaper bulk and its re-route child realtime (#2731)', () => {
@@ -272,6 +274,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // Discovery fans out; the per-return child is what a buyer waits on; the
     // lifecycle re-read is a paced sweep whose lateness costs nobody a request.
     expect(registry.getLane('marketplace.returns.poll')).toBe('fan-out');
+    expect(registry.getLane('marketplace.refunds.poll')).toBe('fan-out');
     expect(registry.getLane('marketplace.return.sync')).toBe('realtime');
     expect(registry.getLane('marketplace.returns.statusSync')).toBe('bulk');
     // The #2317 backfill is bulk, NOT fan-out: it enqueues no children at

@@ -133,3 +133,9 @@ export interface VonHalskyRefund {
   readonly submittedAt: string | null;
   readonly updatedAt: string | null;
 }
+
+/** One refund read by its id. The list does not carry the reason. */
+export interface VonHalskyRefundDetail extends VonHalskyRefund {
+  /** Why InPost declined the payment, verbatim. */
+  readonly declineReason: string | null;
+}

@@ -65,8 +65,22 @@ export function parseVonHalskyConfig(raw: unknown): VonHalskyConfigParseResult {
     issues.push({ path: 'masterCatalogConnectionId', message: 'must be a valid UUID' });
   }
 
-  if (!isEnvironment(environment) || organizationId === null || issues.length > 0) {
+  // Real money depends on it, so a value that only looks like "yes" is refused.
+  const refundsThroughInpost = source.refundsThroughInpost ?? false;
+  if (typeof refundsThroughInpost !== 'boolean') {
+    issues.push({ path: 'refundsThroughInpost', message: 'must be true or false' });
+  }
+
+  if (
+    !isEnvironment(environment) ||
+    organizationId === null ||
+    typeof refundsThroughInpost !== 'boolean' ||
+    issues.length > 0
+  ) {
     return { ok: false, issues };
   }
-  return { ok: true, config: { environment, organizationId, masterCatalogConnectionId } };
+  return {
+    ok: true,
+    config: { environment, organizationId, masterCatalogConnectionId, refundsThroughInpost },
+  };
 }

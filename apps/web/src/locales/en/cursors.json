@@ -267,6 +267,7 @@
       "changedOrders": "Changed orders (backup check)",
       "changedProducts": "Changed products",
       "channelOrderStatus": "Channel order status check",
+      "channelRefunds": "Refunds made at the channel",
       "deletedProducts": "Deleted products check",
       "listingStatus": "Listing status check",
       "newOrders": "New orders",

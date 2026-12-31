@@ -37,6 +37,10 @@ import {
 import { createGiftReportApi, type GiftReportApi } from '../../features/gift-report/api/gift-report.api';
 import { createReleaseStateApi, type ReleaseStateApi } from '../../features/release-center/api/release-state.api';
 import { createReturnGiftsApi, type ReturnGiftsApi } from '../../features/returns/api/return-gifts.api';
+import {
+  createReturnRefundPaymentApi,
+  type ReturnRefundPaymentApi,
+} from '../../features/returns/api/return-refund-payment.api';
 import { createReturnReceiveApi, type ReturnReceiveApi } from '../../features/returns/api/return-receive.api';
 import { createAnalyticsApi, type AnalyticsApi } from '../../features/analytics/api/sales-analytics.api';
 import {
@@ -318,6 +322,7 @@ export interface CoreApiClient {
   returns: ReturnsApi;
   returnGifts: ReturnGiftsApi;
   returnReceive: ReturnReceiveApi;
+  returnRefundPayment: ReturnRefundPaymentApi;
   salesDocumentList: SalesDocumentListApi;
   salesDocumentBatch: SalesDocumentBatchApi;
   salesDocumentRules: SalesDocumentRulesApi;
@@ -604,6 +609,7 @@ export function createApiClient({
     returns: createReturnsApi(request),
     returnGifts: createReturnGiftsApi(request),
     returnReceive: createReturnReceiveApi(request),
+    returnRefundPayment: createReturnRefundPaymentApi(request),
     shipments: createShipmentsApi(request, requestBlob),
     syncJobs: createSyncJobsApi(request),
     streamDeadLetters: createStreamDeadLettersApi(request),

@@ -9,11 +9,10 @@
  * Idempotency is the key `observed:{connectionId}:{externalRefundId}`, enforced
  * by `OrderRefundService.recordRefund` under the per-order lock, so a re-poll
  * writes nothing. Each observed refund is then mirrored onto destination copies
- * of the order by `OrderRefundRelayService`. A refund OL executed itself cannot be echoed here today: no
- * source adapter implements both `RefundSourceReader` and `RefundExecutor`
- * (Shopify executes as a destination, Allegro only observes), so the two never
- * describe one movement of money. When an adapter ever does both, its executor
- * must record under the same `observed:` key so the echo dedupes.
+ * of the order by `OrderRefundRelayService`. A refund that OL executed itself on
+ * the source comes back through the same list. It is recorded under the same
+ * `observed:` key when it is sent, so the echo dedupes. For that the executor
+ * must report the source's own refund id.
  *
  * @module application/services
  */

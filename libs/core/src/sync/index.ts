@@ -160,6 +160,7 @@ export type {
   MarketplaceReturnsPollPayloadV1,
   MarketplaceReturnSyncPayloadV1,
   MarketplaceReturnsStatusSyncPayloadV1,
+  MarketplaceRefundsPollPayloadV1,
   ReturnsOrphanReconcilePayloadV1,
 } from './domain/types/returns-job-payloads.types';
 export type {

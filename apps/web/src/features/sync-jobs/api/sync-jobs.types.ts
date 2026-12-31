@@ -90,6 +90,7 @@ export const JOB_TYPE_VALUES = [
   'marketplace.buyerMessages.poll', // Buyer messages sweep per connection (#3608).
   'marketplace.return.sync', // Internal job — the per-return hydrate child of the returns poll (#2330).
   'marketplace.returns.statusSync', // Internal job — re-reads OL's own non-terminal returns (#2330).
+  'marketplace.refunds.poll', // Refunds made at the source, turned into order syncs (#4695).
   'returns.orphan.reconcile', // Internal job — re-attributes orphan returns; no marketplace call (#2332).
   'automation.trigger.deadlineSweep', // Internal job — the time-based automation trigger (#2360).
   'marketplace.offers.sync',

@@ -29,6 +29,7 @@ import { ReturnWritesController } from './http/return-writes.controller';
 import { ReturnComplaintsController } from './http/return-complaints.controller';
 import { ReturnLabelController } from './http/return-label.controller';
 import { ReturnExchangeController } from './http/return-exchange.controller';
+import { ReturnRefundPaymentController } from './http/return-refund-payment.controller';
 import { ReturnPhotosController } from './http/return-photos.controller';
 
 @Module({
@@ -58,6 +59,7 @@ import { ReturnPhotosController } from './http/return-photos.controller';
     ReturnExchangeController,
     ReturnGiftsController,
     ReturnPhotosController,
+    ReturnRefundPaymentController,
   ],
 })
 export class ReturnActionsApiModule {}

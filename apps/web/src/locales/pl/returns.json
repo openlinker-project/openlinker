@@ -857,6 +857,33 @@
     "triggerLabel": "+ Zapisz zwrot",
     "whatReturns": "Co wraca"
   },
+  "refundPayment": {
+    "confirm": "Wyślij płatność ponownie",
+    "confirmBody": "{channel} jeszcze raz spróbuje zapłacić kupującemu. To prawdziwe pieniądze. Upewnij się, że masz tam wystarczające środki na saldzie.",
+    "confirmTitle": "Zapłacić kupującemu ponownie?",
+    "declineReasons": {
+      "MERCHANT_INSUFFICIENT_BALANCE": "Na Twoim saldzie w kanale brakuje środków.",
+      "TOTAL_ORDER_REFUNDS_AMOUNT_EXCEEDED": "Wszystkie zwroty pieniędzy dla tego zamówienia razem przekraczają jego wartość."
+    },
+    "declinedTitle": "{channel} odrzucił płatność. Kupujący nie dostał pieniędzy.",
+    "errors": {
+      "already-sent": "Ponowna próba tej płatności została już wysłana. Poczekaj na jej wynik.",
+      "in-doubt": "Nie wiadomo, czy ponowna próba dotarła do kanału. Sprawdź płatność w panelu kanału. OpenLinker nie wyśle jej sam jeszcze raz.",
+      "not-declined": "Płatność nie jest już odrzucona, więc nic nie wysłano.",
+      "refused": "Kanał odmówił ponowienia płatności.",
+      "unreadable": "Kanał nie podał stanu płatności, więc nic nie wysłano. Spróbuj ponownie za chwilę.",
+      "unsupported": "OpenLinker nie może ponowić tej płatności. Zrób to w panelu kanału."
+    },
+    "none": "{channel} nie pokazuje zwrotu pieniędzy dla tego zwrotu.",
+    "pending": "{channel} przyjął zwrot pieniędzy, ale nie potwierdził jeszcze płatności.",
+    "refunded": "{channel} pokazuje, że kupujący dostał pieniądze.",
+    "retry": "Ponów płatność",
+    "retryHint": "Najpierw usuń przyczynę, a potem ponów płatność.",
+    "retrySent": "Ponowna próba została wysłana. {channel} nie podał jeszcze jej wyniku.",
+    "retryToast": "Wysłano do {channel}. Na wynik trzeba czasem poczekać kilka minut.",
+    "retryUnavailable": "OpenLinker nie może ponowić tej płatności. Zrób to w panelu {channel}.",
+    "unreadable": "{channel} nie podał, co stało się ze zwrotem pieniędzy. Sprawdź to w panelu kanału, zanim zwrócisz pieniądze ponownie."
+  },
   "restockAttested": {
     "byOther": "Towar dodany na stan ręcznie przez innego operatora {date}.",
     "byYou": "Towar dodany na stan ręcznie przez Ciebie {date}.",

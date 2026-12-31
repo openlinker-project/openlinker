@@ -1,8 +1,8 @@
 /**
  * InPost Von Halsky connection-config contribution
  *
- * The non-render half of the edit section: `config.environment` and
- * `config.organizationId`. The product catalog is a host field, so it is not
+ * The non-render half of the edit section: `config.environment`,
+ * `config.organizationId` and `config.refundsThroughInpost`. The product catalog is a host field, so it is not
  * here. Each keystroke arrives as a one-field patch, so only the keys on the
  * patch change.
  *
@@ -19,6 +19,8 @@ declare module '../../shared/plugins/plugin.types' {
     vonHalskyEnvironment?: string;
     /** `config.organizationId`. */
     vonHalskyOrganizationId?: string;
+    /** `config.refundsThroughInpost`, `'true'` or `''`. */
+    vonHalskyRefundsThroughInpost?: string;
   }
 }
 
@@ -27,6 +29,7 @@ const schemaShape: ConnectionConfigContribution['schemaShape'] = {
   // '' is the honest read of a config without an environment. The API refuses that save.
   vonHalskyEnvironment: z.union([z.enum(VONHALSKY_ENVIRONMENT_VALUES), z.literal('')]).optional(),
   vonHalskyOrganizationId: vonHalskyOrganizationIdRule.optional(),
+  vonHalskyRefundsThroughInpost: z.enum(['', 'true']).optional(),
 };
 
 export const vonHalskyConnectionConfig: ConnectionConfigContribution = {
@@ -34,6 +37,7 @@ export const vonHalskyConnectionConfig: ConnectionConfigContribution = {
   readConfigToForm: (config) => ({
     vonHalskyEnvironment: readConfigString(config, 'environment'),
     vonHalskyOrganizationId: readConfigString(config, 'organizationId'),
+    vonHalskyRefundsThroughInpost: config.refundsThroughInpost === true ? 'true' : '',
   }),
   applyToConfig: (config, patch) => {
     const next: Record<string, unknown> = { ...config };
@@ -46,6 +50,8 @@ export const vonHalskyConnectionConfig: ConnectionConfigContribution = {
     }
     const organizationId = readOptionalConfigString(patch, 'vonHalskyOrganizationId');
     if (organizationId !== undefined) next.organizationId = organizationId.trim();
+    const refunds = readOptionalConfigString(patch, 'vonHalskyRefundsThroughInpost');
+    if (refunds !== undefined) next.refundsThroughInpost = refunds === 'true';
     return next;
   },
 };

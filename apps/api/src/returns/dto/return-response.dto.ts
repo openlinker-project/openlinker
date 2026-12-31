@@ -574,6 +574,12 @@ export class ReturnResponseDto extends ReturnListItemResponseDto {
   commissionClaimSupported!: boolean;
 
   @ApiProperty({
+    description:
+      'Whether the channel pays a refund later and can be asked about it (`GET /returns/:returnId/refund-payment`).',
+  })
+  refundPaymentSupported!: boolean;
+
+  @ApiProperty({
     type: ReturnRestockTargetDto,
     additionalProperties: { $ref: '#/components/schemas/ReturnRestockTargetDto' },
     description:

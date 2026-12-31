@@ -210,6 +210,7 @@ export class ReturnRefundService implements IReturnRefundService {
         await this.repository.settleRefundState(returnId, claimedLineIds, outcome.moneyState, [
           'in_doubt',
         ]);
+        await this.keepProviderRefundId(returnId, outcome);
       }
 
       this.report(returnId, outcome, claimedLineIds.length);
@@ -517,13 +518,30 @@ export class ReturnRefundService implements IReturnRefundService {
   }
 
   /**
+   * The id is how the source is asked later about the payment (#4695). The money
+   * is already settled here, so a failure is logged and never thrown.
+   */
+  private async keepProviderRefundId(returnId: string, outcome: RefundOutcome): Promise<void> {
+    if (outcome.providerRefundId === null) {
+      return;
+    }
+    try {
+      await this.repository.recordProviderRefund(returnId, outcome.providerRefundId);
+    } catch (error) {
+      this.logger.error(
+        `Return ${returnId}: the source's refund id ${outcome.providerRefundId} was not saved: ` +
+          (error instanceof Error ? error.message : String(error))
+      );
+    }
+  }
+
+  /**
    * Resolve the source connection's `RefundExecutor`, or `null`.
    *
    * Narrowed off the dispatched `OrderSource` adapter with the guard — never
    * `getCapabilityAdapter(id, 'RefundExecutor')`, which passes the manifest gate
-   * and then fails inside `dispatchCapability`. **No adapter implements it
-   * today**, so `null` is the shipped answer and the out-of-band path is the
-   * shipped behaviour.
+   * and then fails inside `dispatchCapability`. An adapter has it only on a
+   * connection whose operator turned refunds on, so `null` is the usual answer.
    *
    * A resolution failure degrades to `null` rather than throwing: it happens
    * BEFORE any claim or boundary crossing, so the worst case is that an operator
