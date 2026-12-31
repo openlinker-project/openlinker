@@ -12,6 +12,13 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.26.1](https://github.com/openlinker-project/openlinker/compare/v0.26.0...v0.26.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deploy:** build releases without buildx and make the install work on Windows ([#4762](https://github.com/openlinker-project/openlinker/issues/4762)) ([106a777](https://github.com/openlinker-project/openlinker/commit/106a777d1313d6434b4884791c85b22e7a4db9d0))
+
 ## [0.26.0](https://github.com/openlinker-project/openlinker/compare/v0.25.0...v0.26.0) (2026-12-30)
 
 
