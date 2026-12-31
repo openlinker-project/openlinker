@@ -4,3 +4,4 @@
  * @module libs/core/src/buyer-messages
  */
 export { BuyerMessageThreadOrmEntity } from './infrastructure/persistence/entities/buyer-message-thread.orm-entity';
+export { BuyerOrderEmailOrmEntity } from './infrastructure/persistence/entities/buyer-order-email.orm-entity';

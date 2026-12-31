@@ -5,7 +5,7 @@
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters/__tests__
  */
-import { OrderSyncStartUnavailableError } from '@openlinker/core/orders';
+import { isOrderEmailReachesBuyer, OrderSyncStartUnavailableError } from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 
 import {
@@ -214,6 +214,11 @@ describe('VonHalskyOrderSourceAdapter', () => {
       const { adapter } = await setup(answer(200, { message: 'maintenance' }));
       await expect(adapter.listOrderFeed({ fromCursor: at(0), limit: 90 })).rejects.toThrow('cannot be read');
     });
+  });
+
+  it('should declare that mail to the order address reaches the buyer', async () => {
+    const { adapter } = await setup();
+    expect(isOrderEmailReachesBuyer(adapter)).toBe(true);
   });
 
   describe('start of sync', () => {

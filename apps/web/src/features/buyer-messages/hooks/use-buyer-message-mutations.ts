@@ -1,13 +1,13 @@
 /**
  * Buyer-message writes (#3609): reply, mark read, Amazon message type,
- * customer note, check now. Each refreshes what it changed.
+ * customer note, email, check now. Each refreshes what it changed.
  *
  * @module apps/web/src/features/buyer-messages/hooks
  */
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { buyerMessagesQueryKeys } from '../api/buyer-messages.query-keys';
-import type { BuyerReplyResponse, OpenedBuyerThread } from '../api/buyer-messages.types';
+import type { BuyerReplyResponse, OpenedBuyerThread, OrderEmail } from '../api/buyer-messages.types';
 
 export function useReplyToBuyerMutation(
   threadId: string,
@@ -84,6 +84,21 @@ export function useWriteCustomerNoteMutation(
   return useMutation({
     mutationFn: (text) => api.buyerMessages.writeCustomerNote(internalOrderId, text),
     onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
+      }),
+  });
+}
+
+export function useSendOrderEmailMutation(
+  internalOrderId: string
+): UseMutationResult<OrderEmail, Error, { requestId: string; subject: string; text: string }> {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => api.buyerMessages.sendEmail(internalOrderId, input),
+    // A refused send is recorded too, so the list changes either way.
+    onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
       }),

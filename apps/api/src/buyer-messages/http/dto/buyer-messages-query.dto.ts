@@ -13,6 +13,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -22,7 +23,12 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
-import { BuyerInboxFilterValues, type BuyerInboxFilter } from '@openlinker/core/buyer-messages';
+import {
+  BuyerInboxFilterValues,
+  ORDER_EMAIL_SUBJECT_MAX,
+  ORDER_EMAIL_TEXT_MAX,
+  type BuyerInboxFilter,
+} from '@openlinker/core/buyer-messages';
 
 export class BuyerInboxQueryDto {
   @ApiPropertyOptional({ enum: BuyerInboxFilterValues, default: 'all' })
@@ -117,5 +123,29 @@ export class OrderCustomerNoteBodyDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(5000)
+  text!: string;
+}
+
+export class OrderEmailBodyDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Made by the client for one press of "Send". A repeated request with the same id never sends a second email.',
+  })
+  @IsUUID()
+  requestId!: string;
+
+  @ApiProperty({ maxLength: ORDER_EMAIL_SUBJECT_MAX, description: 'One line.' })
+  @IsString()
+  @Matches(/\S/)
+  // A line break in a subject starts a new mail header.
+  @Matches(/^[^\r\n]*$/)
+  @MaxLength(ORDER_EMAIL_SUBJECT_MAX)
+  subject!: string;
+
+  @ApiProperty({ maxLength: ORDER_EMAIL_TEXT_MAX, description: 'Plain text.' })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(ORDER_EMAIL_TEXT_MAX)
   text!: string;
 }

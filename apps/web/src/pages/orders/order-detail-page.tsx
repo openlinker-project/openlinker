@@ -1190,6 +1190,7 @@ export function OrderDetailPage(): ReactElement {
           only what the channel left on the order. */}
       <BuyerContactCard
         internalOrderId={order.internalOrderId}
+        orderNumber={snapshot.orderNumber ?? null}
         channelLabel={
           sourcePlatformType === null ? '' : resolvePlatformLabel(platforms, sourcePlatformType)
         }

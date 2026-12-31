@@ -13,6 +13,7 @@ import type {
   OpenedBuyerThread,
   OrderBuyerContact,
 } from '../../domain/types/buyer-message.types';
+import type { OrderEmailRecord, SendOrderEmailInput } from '../../domain/types/order-email.types';
 
 export interface IBuyerMessagesService {
   /**
@@ -51,4 +52,10 @@ export interface IBuyerMessagesService {
     }
   ): Promise<void>;
   writeOrderCustomerNote(internalOrderId: string, text: string): Promise<void>;
+  /** Email the buyer, where the channel forwards mail sent to the order's address. */
+  sendOrderEmail(
+    internalOrderId: string,
+    input: SendOrderEmailInput,
+    userId: string
+  ): Promise<OrderEmailRecord>;
 }

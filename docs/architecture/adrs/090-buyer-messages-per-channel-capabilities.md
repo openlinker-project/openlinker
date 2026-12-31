@@ -28,3 +28,14 @@ Buyer contact is modelled as six optional, guard-narrowed sub-capabilities of `O
 - Opening a thread costs a channel request, and an unreachable channel cannot show its history.
 - PrestaShop replies need the OpenLinker module 1.12.0 (`controller=buyermessage`), because only the module can write as a shop employee and send the shop's reply email.
 - Files are sent only where the channel takes them in one call (Allegro); Amazon types that need a file are sent in Seller Central.
+
+## Amendment: email to the address on the order (#4735)
+
+InPost Von Halsky has no messages in its API. It gives each order its own email address and forwards mail in both directions between that address and the buyer (checked on the InPost test environment on 2026-12-30, #4658).
+
+A seventh declaration, `OrderEmailReachesBuyer`, says this about a channel. The contact card then offers an email form (`reply: 'email'`), but only when the channel has no messages, message types or customer notes of its own. A channel that masks the address without forwarding mail must not declare it.
+
+- **OpenLinker sends the email** from the default mailbox of the order's connection. The recipient is always the address on the order. The request cannot name one, so the endpoint cannot be used to mail anyone else.
+- **OpenLinker keeps the text**, in `buyer_order_emails`. This departs from the metadata-only rule above, because no channel holds a copy that could be fetched. The recipient, the subject and the text are stored only with `OL_STORE_PII=true`, and both buyer data retention passes clear them.
+- **One request sends one email.** The row is written under the client's request id before the mail server is called. A repeat finds the row. A row that stays `sending` is reported as "not known", never as sent or as not sent.
+- **The buyer's answer goes to the mailbox**, not to OpenLinker, and the form names that address. Its sender is the address on the order, so a later change can match answers to orders.

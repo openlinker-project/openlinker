@@ -235,6 +235,10 @@ describe('Buyer data retention (integration)', () => {
         `INSERT INTO document_email_deliveries ("internalOrderId", "documentKind", "documentId", outcome, recipient) VALUES ($1, 'invoice', 'd1', 'sent', 'jan@example.com')`,
         [id]
       );
+      await ds.query(
+        `INSERT INTO buyer_order_emails (id, "internalOrderId", "connectionId", "mailboxId", status, recipient, subject, text, "sentByUserId") VALUES (uuid_generate_v4(), $1, $2, 'mb-1', 'sent', 'jan@example.com', 'Order', 'Hello Jan', 'user-1')`,
+        [id, CONNECTION_ID]
+      );
     }
     await repository.erasePersonalDataForRetention(
       [
@@ -262,6 +266,15 @@ describe('Buyer data retention (integration)', () => {
         'jan@example.com'
       );
     }
+    // The seller's own emails to the buyer (#4735) also lose what was written.
+    expect(
+      await ds.query(
+        `SELECT recipient, subject, text FROM buyer_order_emails ORDER BY "internalOrderId"`
+      )
+    ).toEqual([
+      { recipient: null, subject: null, text: null },
+      { recipient: 'jan@example.com', subject: 'Order', text: 'Hello Jan' },
+    ]);
   });
 
   it('should erase an order and its delivery-log recipients all-or-nothing', async () => {

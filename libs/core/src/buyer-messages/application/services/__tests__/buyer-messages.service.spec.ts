@@ -72,6 +72,7 @@ describe('BuyerMessagesService', () => {
   let integrations: { getCapabilityAdapter: jest.Mock; getAdapter: jest.Mock; listCapabilityAdapters: jest.Mock };
   let identifierMapping: { getInternalId: jest.Mock; getExternalIds: jest.Mock };
   let orderRecords: { getOrderRecord: jest.Mock; findByIds: jest.Mock; setUnreadBuyerMessages: jest.Mock };
+  let orderEmails: { describe: jest.Mock; send: jest.Mock };
   let service: BuyerMessagesService;
   const upserted: BuyerThreadRecordInput[] = [];
 
@@ -113,6 +114,7 @@ describe('BuyerMessagesService', () => {
       findByIds: jest.fn().mockResolvedValue([]),
       setUnreadBuyerMessages: jest.fn().mockResolvedValue(undefined),
     };
+    orderEmails = { describe: jest.fn(), send: jest.fn() };
     service = new BuyerMessagesService(
       threads,
       integrations as never,
@@ -125,12 +127,73 @@ describe('BuyerMessagesService', () => {
           return Promise.resolve();
         }),
       } as never,
-      { enqueue: jest.fn() } as never
+      { enqueue: jest.fn() } as never,
+      orderEmails
     );
   });
 
   afterEach(() => {
     delete process.env.OL_STORE_PII;
+  });
+
+  describe('order email', () => {
+    const INPUT = { requestId: 'r-1', subject: 'Order', text: 'Hello' };
+    const CONTACT = { availability: 'ready', answersGoTo: 'shop@example.com', emails: [] };
+
+    it('should offer email only for a channel that declares its order email reaches the buyer', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({ orderEmailReachesBuyer: true });
+      orderEmails.describe.mockResolvedValue(CONTACT);
+
+      const contact = await service.orderContact('ol_order_1');
+
+      expect(contact.capabilities?.reply).toBe('email');
+      expect(contact.email).toBe(CONTACT);
+    });
+
+    it('should keep the channel own messages when it has both', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        orderEmailReachesBuyer: true,
+        getOrderCustomerNotes: jest.fn().mockResolvedValue({ mode: 'append', notes: [], privateNote: null }),
+        writeOrderCustomerNote: jest.fn(),
+      });
+
+      const contact = await service.orderContact('ol_order_1');
+
+      expect(contact.capabilities?.reply).toBe('customer-note');
+      expect(contact.email).toBeNull();
+      expect(orderEmails.describe).not.toHaveBeenCalled();
+    });
+
+    it('should report the part as failed when it could not be read', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({ orderEmailReachesBuyer: true });
+      orderEmails.describe.mockRejectedValue(new Error('db down'));
+
+      const contact = await service.orderContact('ol_order_1');
+
+      expect(contact.email).toBeNull();
+      expect(contact.failedParts).toEqual(['email']);
+    });
+
+    it('should refuse to email through a channel that does not declare it', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({});
+
+      await expect(service.sendOrderEmail('ol_order_1', INPUT, 'user-1')).rejects.toBeInstanceOf(
+        BuyerMessageActionNotOfferedError
+      );
+      expect(orderEmails.send).not.toHaveBeenCalled();
+    });
+
+    it('should send with the order it read, not with anything from the request', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue({ orderEmailReachesBuyer: true });
+
+      await service.sendOrderEmail('ol_order_1', INPUT, 'user-1');
+
+      expect(orderEmails.send).toHaveBeenCalledWith(
+        { internalOrderId: 'ol_order_1', sourceConnectionId: 'conn-1' },
+        INPUT,
+        'user-1'
+      );
+    });
   });
 
   describe('pollConnection', () => {

@@ -137,6 +137,11 @@ describe('buyer data retention SQL (integration)', () => {
           internalOrderId: seeded.internalOrderId,
         });
 
+      await harness.getDataSource().query(
+        `INSERT INTO buyer_order_emails (id, "internalOrderId", "connectionId", "mailboxId", status, recipient, subject, text, "sentByUserId") VALUES (uuid_generate_v4(), $1, $2, 'mb-1', 'sent', 'jan@example.com', 'Order', 'Hello Jan', 'user-1')`,
+        [seeded.internalOrderId, AMAZON]
+      );
+
       const first = await orders.redactBuyerData({
         internalOrderId: seeded.internalOrderId,
         orderSnapshot: { items: [], orderNumber: '302-1', shippingAddress: { country: 'DE' } },
@@ -156,6 +161,9 @@ describe('buyer data retention SQL (integration)', () => {
         });
       expect(first).toBe(true);
       expect(second).toBe(false);
+      expect(
+        await harness.getDataSource().query(`SELECT recipient, subject, text FROM buyer_order_emails`)
+      ).toEqual([{ recipient: null, subject: null, text: null }]);
       expect(row.orderSnapshot).toEqual({
         items: [],
         orderNumber: '302-1',

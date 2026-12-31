@@ -12,6 +12,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BuyerMessageAuthorValues,
   BuyerThreadKindValues,
+  OrderEmailAvailabilityValues,
+  OrderEmailStatusValues,
   type BuyerContactCapabilities,
   type BuyerInboxFilter,
   type BuyerInboxPage,
@@ -23,6 +25,9 @@ import {
   type IncomingBuyerMessage,
   type OpenedBuyerThread,
   type OrderBuyerContact,
+  type OrderEmailAvailability,
+  type OrderEmailRecord,
+  type OrderEmailStatus,
 } from '@openlinker/core/buyer-messages';
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -49,7 +54,7 @@ export class BuyerContactCapabilitiesDto {
   @ApiProperty() connectionName!: string;
   @ApiProperty() platformType!: string;
   @ApiProperty() readsThreads!: boolean;
-  @ApiProperty({ enum: ['message', 'message-types', 'customer-note', 'none'] })
+  @ApiProperty({ enum: ['message', 'message-types', 'customer-note', 'email', 'none'] })
   reply!: BuyerContactCapabilities['reply'];
   @ApiProperty({ type: BuyerReplyLimitsByKindDto, nullable: true })
   replyLimits!: BuyerReplyLimitsByKindDto | null;
@@ -169,6 +174,39 @@ export class BuyerReturnCommentDto {
   @ApiProperty({ type: String, nullable: true }) createdAt!: string | null;
 }
 
+export class OrderEmailDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({
+    enum: OrderEmailStatusValues,
+    description: '`sending` that stays: the mail server never answered, so nobody knows whether it went out.',
+  })
+  status!: OrderEmailStatus;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'NULL when OL_STORE_PII=false or the buyer data was removed.',
+  })
+  subject!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'NULL when OL_STORE_PII=false or the buyer data was removed.',
+  })
+  text!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Who sent it; NULL when the user is gone.' })
+  sentByName!: string | null;
+  @ApiProperty() createdAt!: string;
+}
+
+export class OrderEmailContactDto {
+  @ApiProperty({ enum: OrderEmailAvailabilityValues }) availability!: OrderEmailAvailability;
+  @ApiProperty({ type: String, nullable: true, description: "Where the buyer's answer goes." })
+  answersGoTo!: string | null;
+  @ApiProperty() maxSubjectLength!: number;
+  @ApiProperty() maxTextLength!: number;
+  @ApiProperty({ type: [OrderEmailDto], description: 'Newest first.' }) emails!: OrderEmailDto[];
+}
+
 export class OrderBuyerContactResponseDto {
   @ApiProperty() internalOrderId!: string;
   @ApiProperty({ type: BuyerContactCapabilitiesDto, nullable: true })
@@ -181,9 +219,15 @@ export class OrderBuyerContactResponseDto {
   @ApiPropertyOptional({ type: [BuyerReturnCommentDto], nullable: true })
   returnComments!: BuyerReturnCommentDto[] | null;
   @ApiProperty({
-    enum: ['customerNotes', 'messageTypes', 'returnComments'],
+    type: OrderEmailContactDto,
+    nullable: true,
+    description: "Set only where the seller reaches the buyer by email (`capabilities.reply` is `email`).",
+  })
+  email!: OrderEmailContactDto | null;
+  @ApiProperty({
+    enum: ['customerNotes', 'messageTypes', 'returnComments', 'email'],
     isArray: true,
-    description: 'Parts the channel did not answer this time; never returned as empty.',
+    description: 'Parts that could not be read this time; never returned as empty.',
   })
   failedParts!: OrderBuyerContact['failedParts'];
 }
@@ -291,7 +335,24 @@ export function toReplyDto(o: BuyerReplyOutcome): BuyerReplyResponseDto {
   return { ...toThreadDto(o.thread), buyerEmailed: o.buyerEmailed };
 }
 
-export function toOrderContactDto(c: OrderBuyerContact): OrderBuyerContactResponseDto {
+export function toOrderEmailDto(
+  e: OrderEmailRecord,
+  userNames: ReadonlyMap<string, string>
+): OrderEmailDto {
+  return {
+    id: e.id,
+    status: e.status,
+    subject: e.subject,
+    text: e.text,
+    sentByName: userNames.get(e.sentByUserId) ?? null,
+    createdAt: e.createdAt.toISOString(),
+  };
+}
+
+export function toOrderContactDto(
+  c: OrderBuyerContact,
+  userNames: ReadonlyMap<string, string>
+): OrderBuyerContactResponseDto {
   return {
     internalOrderId: c.internalOrderId,
     capabilities: c.capabilities ? toCapabilitiesDto(c.capabilities) : null,
@@ -313,6 +374,15 @@ export function toOrderContactDto(c: OrderBuyerContact): OrderBuyerContactRespon
       : null,
     returnComments: c.returnComments
       ? c.returnComments.map((r) => ({ text: r.text, reason: r.reason, createdAt: r.createdAt }))
+      : null,
+    email: c.email
+      ? {
+          availability: c.email.availability,
+          answersGoTo: c.email.answersGoTo,
+          maxSubjectLength: c.email.maxSubjectLength,
+          maxTextLength: c.email.maxTextLength,
+          emails: c.email.emails.map((e) => toOrderEmailDto(e, userNames)),
+        }
       : null,
     failedParts: [...c.failedParts],
   };

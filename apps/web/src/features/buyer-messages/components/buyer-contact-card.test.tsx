@@ -12,6 +12,8 @@ import type {
   BuyerThread,
   OpenedBuyerThread,
   OrderBuyerContact,
+  OrderEmail,
+  OrderEmailContact,
 } from '../api/buyer-messages.types';
 import { BuyerContactCard } from './buyer-contact-card';
 
@@ -80,6 +82,7 @@ function contact(over: Partial<OrderBuyerContact>): OrderBuyerContact {
     customerNotes: null,
     messageTypes: null,
     returnComments: null,
+    email: null,
     failedParts: [],
     ...over,
   };
@@ -106,7 +109,7 @@ function render(
       ...extra,
     },
   });
-  renderWithProviders(<BuyerContactCard internalOrderId="ol_order_1" channelLabel="Allegro" />, {
+  renderWithProviders(<BuyerContactCard internalOrderId="ol_order_1" channelLabel="Allegro" orderNumber="KP9" />, {
     apiClient,
     sessionAdapter,
   });
@@ -358,5 +361,152 @@ describe('BuyerContactCard (#3609)', () => {
     const api = render(contact({ capabilities: null }));
     await waitFor(() => expect(api.buyerMessages.orderContact).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByTestId('contact-card')).toBeNull());
+  });
+});
+
+describe('BuyerContactCard email to the buyer (#4735)', () => {
+  const sent: OrderEmail = {
+    id: 'e-1',
+    status: 'sent',
+    subject: 'Order KP9',
+    text: 'Your parcel leaves today.',
+    sentByName: 'Anna',
+    createdAt: '2026-12-30T10:00:00.000Z',
+  };
+  const emailContact = (over: Partial<OrderEmailContact> = {}): OrderBuyerContact =>
+    contact({
+      capabilities: caps({ readsThreads: false, reply: 'email', replyLimits: null }),
+      email: {
+        availability: 'ready',
+        answersGoTo: 'shop@example.com',
+        maxSubjectLength: 200,
+        maxTextLength: 5000,
+        emails: [],
+        ...over,
+      },
+    });
+  const write = async (text: string): Promise<HTMLElement> => {
+    const field = await screen.findByLabelText('Email to the buyer');
+    await waitFor(() => expect(field).toBeEnabled());
+    fireEvent.change(field, { target: { value: text } });
+    return screen.getByRole('button', { name: 'Send email' });
+  };
+
+  it('should send the email with the order number as subject and say where the answer goes', async () => {
+    const sendEmail = vi.fn().mockResolvedValue(sent);
+    render(emailContact(), { sendEmail });
+
+    const button = await write('Hello');
+    expect(screen.getByText(/answer goes to shop@example.com/)).toBeInTheDocument();
+    fireEvent.click(button);
+
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+    const [orderId, input] = sendEmail.mock.calls[0] as [string, Record<string, string>];
+    expect(orderId).toBe('ol_order_1');
+    expect(input).toMatchObject({ subject: 'Order KP9', text: 'Hello' });
+    expect(input.requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent.');
+    expect(screen.getByLabelText('Email to the buyer')).toHaveValue('');
+  });
+
+  it('should send one email on a double click', async () => {
+    const sendEmail = vi.fn().mockReturnValue(new Promise(() => undefined));
+    render(emailContact(), { sendEmail });
+
+    const form = (await write('Hello')).closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(sendEmail).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('should repeat the same request after no answer, and a new one once the text changed', async () => {
+    const sendEmail = vi.fn().mockRejectedValue(new Error('network'));
+    render(emailContact(), { sendEmail });
+    const ids = (): string[] =>
+      sendEmail.mock.calls.map((c) => (c[1] as { requestId: string }).requestId);
+
+    fireEvent.click(await write('Hello'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('never goes out twice');
+    fireEvent.click(await write('Hello'));
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(2));
+    fireEvent.click(await write('Hello again'));
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(3));
+
+    expect(ids()[1]).toBe(ids()[0]);
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
+  it('should keep the text and make a new request after a refused send', async () => {
+    const refused = new ApiError('refused', 422, {
+      code: 'BUYER_MESSAGE_REFUSED',
+      params: { reason: 'email-not-sent' },
+    });
+    const sendEmail = vi.fn().mockRejectedValue(refused);
+    render(emailContact(), { sendEmail });
+
+    fireEvent.click(await write('Hello'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('mail server did not take the email');
+    expect(screen.getByLabelText('Email to the buyer')).toHaveValue('Hello');
+    fireEvent.click(await write('Hello'));
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(2));
+
+    const [first, second] = sendEmail.mock.calls.map((c) => (c[1] as { requestId: string }).requestId);
+    expect(second).not.toBe(first);
+  });
+
+  it('should show sent emails oldest first, with who sent them and how it ended', async () => {
+    render(
+      emailContact({
+        emails: [
+          { ...sent, id: 'e-3', status: 'sending', text: 'Third' },
+          { ...sent, id: 'e-2', status: 'failed', text: 'Second' },
+          { ...sent, id: 'e-1', subject: null, text: null },
+        ],
+      })
+    );
+
+    const rows = await screen.findAllByTestId('message');
+    expect(rows[0]).toHaveTextContent('does not keep the text');
+    expect(rows[0]).toHaveTextContent('Anna');
+    expect(rows[1]).toHaveTextContent('Not sent');
+    expect(rows[2]).toHaveTextContent('not known whether this email went out');
+  });
+
+  it('should link to the connection when it has no mailbox', async () => {
+    render(emailContact({ availability: 'no-mailbox', answersGoTo: null, emails: [sent] }));
+
+    expect(await screen.findByRole('link', { name: 'Choose a mailbox' })).toHaveAttribute(
+      'href',
+      '/connections/conn-1'
+    );
+    expect(screen.queryByTestId('message-composer')).toBeNull();
+    expect(screen.getByText('Your parcel leaves today.')).toBeInTheDocument();
+  });
+
+  it('should say why there is no form when the order has no address', async () => {
+    render(emailContact({ availability: 'no-buyer-email' }));
+
+    expect(await screen.findByTestId('email-unavailable')).toHaveTextContent('no email address of the buyer');
+    expect(screen.queryByTestId('message-composer')).toBeNull();
+  });
+
+  it('should show a viewer the emails and a locked form', async () => {
+    render(emailContact({ emails: [sent] }), {}, viewer);
+
+    expect(await screen.findByText('Your parcel leaves today.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email to the buyer')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send email' })).toBeDisabled();
+  });
+
+  it('should show an error, not an empty form, when the emails could not be read', async () => {
+    render({ ...emailContact(), email: null, failedParts: ['email'] });
+
+    expect(await screen.findByText('Could not load the emails for this order.')).toBeInTheDocument();
+    expect(screen.queryByTestId('message-composer')).toBeNull();
   });
 });

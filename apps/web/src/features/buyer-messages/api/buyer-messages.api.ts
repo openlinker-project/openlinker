@@ -11,6 +11,7 @@ import type {
   BuyerReplyResponse,
   OpenedBuyerThread,
   OrderBuyerContact,
+  OrderEmail,
 } from './buyer-messages.types';
 
 export interface BuyerMessagesApi {
@@ -31,6 +32,11 @@ export interface BuyerMessagesApi {
     }
   ) => Promise<void>;
   writeCustomerNote: (internalOrderId: string, text: string) => Promise<void>;
+  /** The same `requestId` never sends a second email. */
+  sendEmail: (
+    internalOrderId: string,
+    input: { requestId: string; subject: string; text: string }
+  ) => Promise<OrderEmail>;
   checkNow: (connectionId: string) => Promise<void>;
 }
 
@@ -84,6 +90,12 @@ export function createBuyerMessagesApi(request: ApiRequest): BuyerMessagesApi {
       await request<unknown>(`/buyer-messages/orders/${enc(internalOrderId)}/customer-note`, {
         method: 'PUT',
         body: JSON.stringify({ text }),
+      });
+    },
+    sendEmail(internalOrderId, input): Promise<OrderEmail> {
+      return request<OrderEmail>(`/buyer-messages/orders/${enc(internalOrderId)}/email`, {
+        method: 'POST',
+        body: JSON.stringify(input),
       });
     },
     async checkNow(connectionId): Promise<void> {

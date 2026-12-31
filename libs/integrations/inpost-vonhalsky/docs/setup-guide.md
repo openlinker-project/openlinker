@@ -121,7 +121,22 @@ A parcel with another carrier does not show on the InPost order.
 Mail to this address reaches the buyer. With `OL_STORE_PII=false`, OpenLinker does not store the email, so it
 cannot create a label automatically. Create the label by hand, with the email that InPost has for this order.
 
-## 7. Close an order that you cannot send
+## 7. Write to a buyer
+
+InPost Buy has no messages in its API, but it forwards email. You can write to the buyer from the order in
+OpenLinker.
+
+1. Open the connection in OpenLinker and set the default mailbox for buyer emails.
+2. Open the order and find the *Contact with the buyer* card.
+3. Write the email and send it.
+
+The buyer's answer comes to your mailbox, not to OpenLinker. The buyer sees an InPost address that contains the
+address of your mailbox, so use a company mailbox and not a private one.
+
+If the card says that the order has no email address, OpenLinker does not store personal data
+(`OL_STORE_PII=false`), or the data of this buyer was removed.
+
+## 8. Close an order that you cannot send
 
 InPost does not allow anyone to cancel a paid order. Refund it instead.
 

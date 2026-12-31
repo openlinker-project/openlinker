@@ -59,6 +59,7 @@ async function failure(run: () => Promise<unknown>): Promise<{ status: number; b
 
 describe('BuyerMessagesController', () => {
   let service: jest.Mocked<IBuyerMessagesService>;
+  let users: { getDisplayNames: jest.Mock };
   let controller: BuyerMessagesController;
 
   beforeEach(() => {
@@ -74,8 +75,10 @@ describe('BuyerMessagesController', () => {
       reply: jest.fn(),
       sendOrderMessageType: jest.fn(),
       writeOrderCustomerNote: jest.fn(),
+      sendOrderEmail: jest.fn(),
     };
-    controller = new BuyerMessagesController(service);
+    users = { getDisplayNames: jest.fn().mockResolvedValue(new Map([['user-1', 'Anna']])) };
+    controller = new BuyerMessagesController(service, users as never);
   });
 
   describe('error mapping', () => {
@@ -181,6 +184,38 @@ describe('BuyerMessagesController', () => {
         { fileName: 'f.pdf', mimeType: 'application/pdf', content: new Uint8Array(Buffer.from('pdf')) },
       ]);
       expect(result).toMatchObject({ id: THREAD_ID, buyerEmailed: false });
+    });
+
+    it('should email the buyer as the acting user and name the sender', async () => {
+      service.sendOrderEmail.mockResolvedValue({
+        id: THREAD_ID,
+        internalOrderId: 'ol_order_1',
+        status: 'sent',
+        subject: 'Order',
+        text: 'Hi',
+        sentByUserId: 'user-1',
+        createdAt: new Date('2026-12-30T10:00:00.000Z'),
+      });
+
+      const result = await controller.sendEmail(
+        'ol_order_1',
+        { requestId: THREAD_ID, subject: ' Order ', text: 'Hi\n' },
+        USER
+      );
+
+      expect(service.sendOrderEmail).toHaveBeenCalledWith(
+        'ol_order_1',
+        { requestId: THREAD_ID, subject: 'Order', text: 'Hi' },
+        'user-1'
+      );
+      expect(result).toEqual({
+        id: THREAD_ID,
+        status: 'sent',
+        subject: 'Order',
+        text: 'Hi',
+        sentByName: 'Anna',
+        createdAt: '2026-12-30T10:00:00.000Z',
+      });
     });
 
     it('should pass the coverage dates only when both are given', async () => {

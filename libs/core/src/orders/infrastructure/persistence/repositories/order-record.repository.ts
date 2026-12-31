@@ -234,6 +234,14 @@ const BUYER_DATA_PROTECTED_SQL = `(
 /** Orders at or past this many 30-day months share the last histogram bucket. */
 const BUYER_DATA_HISTOGRAM_CAP_MONTHS = 120;
 
+/**
+ * Emails the seller wrote to the buyer (#4735). Another context's table, by name
+ * (ADR-036): that context imports this one, so it cannot be called from here.
+ */
+const CLEAR_BUYER_ORDER_EMAILS_SQL = `UPDATE "buyer_order_emails"
+  SET "recipient" = NULL, "subject" = NULL, "text" = NULL
+  WHERE "internalOrderId" = $1`;
+
 /** The placeholder source an order with no real source carries (`toSalesDocumentSourceConnectionId`). */
 const SYSTEM_SOURCE_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -2277,6 +2285,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * to itself, as in `rewriteSearchText`: nothing about the order changed.
    */
   async redactBuyerData(redaction: OrderBuyerDataRedaction): Promise<boolean> {
+    // Before the marker below: it takes the order out of the candidate set, so
+    // anything cleared after it would be left behind if that write failed.
+    await this.dataSource.query(CLEAR_BUYER_ORDER_EMAILS_SQL, [redaction.internalOrderId]);
     const result = await this.repository
       .createQueryBuilder()
       .update(OrderRecordOrmEntity)
@@ -4551,6 +4562,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
                WHERE "internalOrderId" = $1 AND "recipient" IS NOT NULL`,
               [erasure.internalOrderId]
             );
+            await manager.query(CLEAR_BUYER_ORDER_EMAILS_SQL, [erasure.internalOrderId]);
           }
           return updated;
         }
