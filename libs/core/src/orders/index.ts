@@ -101,7 +101,13 @@ export {
 // Advertised-without-dispatch — narrow the dispatched OrderSource adapter with
 // the guard; never getCapabilityAdapter('ReturnSourceReader').
 export type { OrderFulfillmentReadback } from './domain/ports/capabilities/order-fulfillment-readback.capability';
-export { isOrderFulfillmentReadback } from './domain/ports/capabilities/order-fulfillment-readback.capability';
+export {
+  isOrderFulfillmentReadback,
+  linksParcelsByItself,
+} from './domain/ports/capabilities/order-fulfillment-readback.capability';
+export { isParcelLinkCheckDone, nextParcelLinkEntry } from './domain/types/parcel-link-check.types';
+export { MAX_PARCEL_LINK_CHECKS, PARCEL_LINK_WAIT_MS } from './domain/types/parcel-link-check.types';
+export type { ParcelLinkAnswer } from './domain/types/parcel-link-check.types';
 export type {
   SourceFulfillmentReadback,
   SourceFulfillmentReadbackOutcome,

@@ -43,7 +43,7 @@ describe('createVonHalskyPlugin', () => {
       schedulerTaskRegistry,
       ...registries,
     } as unknown as HostServices);
-    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(4);
+    expect(schedulerTaskRegistry.register).toHaveBeenCalledTimes(5);
     for (const registry of Object.values(registries)) {
       expect(registry.register.mock.calls).toEqual([['inpost.vonhalsky.v1', expect.any(Object)]]);
     }

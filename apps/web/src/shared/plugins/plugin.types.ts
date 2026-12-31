@@ -1109,6 +1109,16 @@ export interface PlatformContribution {
    */
   shippingNoticeEffect?: string | ComponentType<ShippingNoticeEffectProps>;
   /**
+   * Set when this sales channel finds the order's parcel by itself, from the
+   * data on the carrier's label, and takes no tracking number from OpenLinker
+   * (#4692). The browser side of the adapter's `linksParcelsByItself`. The
+   * connection page then offers no moment for the number and shows only
+   * `shippingNoticeEffect`, and an order says whether the channel shows the
+   * parcel. `notLinked` is the full reason shown when it does not. Write it as a
+   * getter, so the copy follows the language.
+   */
+  parcelLink?: { readonly notLinked: string };
+  /**
    * `true` when this CARRIER reports the courier pickup by itself (#4465), so a
    * shop on the "handed over" moment gets the number without anyone clicking.
    * The carrier's shipping-notice section says so. Omit when not verified.

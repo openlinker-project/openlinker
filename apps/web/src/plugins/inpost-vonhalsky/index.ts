@@ -73,6 +73,14 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
         },
       },
     },
+    get shippingNoticeEffect(): string {
+      return getVonHalskyMessages().plugin.shippingNoticeEffect;
+    },
+    parcelLink: {
+      get notLinked(): string {
+        return getVonHalskyMessages().plugin.parcelNotLinked;
+      },
+    },
     get sectionTitle(): string {
       return getVonHalskyMessages().connectionConfig.sectionTitle;
     },

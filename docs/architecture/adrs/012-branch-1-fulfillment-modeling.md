@@ -49,6 +49,12 @@ The routing rule carries an explicit, **stored** `processorKind` discriminator (
 
 **Consequences.** A parcel shipped outside OpenLinker in the source is recorded, rolls the order up as dispatched, and its tracking number reaches every destination shop. Not covered, deliberately: a third-party dispatch without a tracking number (indistinguishable from OL's own tracking-less relay); later states of a source-observed row (the readback carries no delivered state, so the row stays `dispatched`); the waybill's carrier name (`CreateShipmentInput` has no carrier field, and the relay's carrier hint means a shipping-provider connection, not a marketplace's carrier label). A known race remains: if OL's own waybill relay to the source lands while OL records it as failed (tracking withheld), the source can report that number before OL stores it; the read-back then records it as a source-observed parcel and relays it to the destinations, which receive the same tracking number again once the carrier poll succeeds, and the order carries two rows for one parcel - a duplicate record and notification of one parcel, never a second parcel.
 
+### A source that links parcels by itself (#4692)
+
+**Context.** InPost Von Halsky finds an order's parcel from the data on the InPost label and takes no tracking number. Point 2 above skips every order with a known OpenLinker parcel, which is exactly the order whose link must be checked. A second risk: InPost can show the parcel before OpenLinker knows its number, and the pass would record OpenLinker's own label as a foreign parcel.
+
+**Decision.** The adapter declares `linksParcelsByItself` on `OrderFulfillmentReadback`. For such a source, an order with a live OpenLinker shipment never creates a source-observed row. The pass compares the reported waybills with OpenLinker's own and stores the answer in the order's shipping notice. OpenLinker writes nothing into such a source, so there is no echo to guard against. Every source without the declaration keeps points 1 to 5 unchanged.
+
 ## References
 
 - Related issues: #832, #732, #834 (`FulfillmentStatusReader`), #835 (InPost convergence), #833 (Allegro Delivery), #763, #3365 (`OrderFulfillmentReadback`), #1947 (waybill relay claim)

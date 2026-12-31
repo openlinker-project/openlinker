@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { renderWithProviders } from '../../../test/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
 import { getMessages } from '../../../shared/i18n';
 import { ShippingNoticeList } from './shipping-notice-list';
 
@@ -115,5 +115,52 @@ describe('ShippingNoticeList', () => {
       '/connections/chan/edit',
     );
     expect(screen.queryByTestId('shipping-notice-warning')).toBeNull();
+  });
+});
+
+describe('ShippingNoticeList for a channel that finds the parcel by itself (#4692)', () => {
+  afterEach(cleanup);
+
+  const REASON =
+    "InPost does not show this parcel. Labels link only when they are bought through InPost with the order's own email.";
+
+  async function showInpost(row: ShippingNoticeRow): Promise<void> {
+    const apiClient = createMockApiClient({
+      connections: {
+        list: vi.fn().mockResolvedValue([
+          { ...sampleConnection, id: 'chan', name: 'InPost store', platformType: 'inpost-vonhalsky' },
+        ]),
+      },
+    });
+    renderWithProviders(<ShippingNoticeList entries={[row]} showErrorDetail />, { apiClient });
+    await screen.findByText(noticeCopy.roleParcelLink);
+  }
+
+  it('should say that the channel does not show the parcel, and why', async () => {
+    await showInpost(source('not-linked'));
+    expect(screen.getByText(noticeCopy.states['not-linked'])).toBeInTheDocument();
+    expect(screen.getByTestId('shipping-notice-not-linked')).toHaveTextContent(REASON);
+  });
+
+  it('should show a linked parcel without the reason', async () => {
+    await showInpost(source('linked'));
+    expect(screen.getByText(noticeCopy.states.linked)).toBeInTheDocument();
+    expect(screen.queryByTestId('shipping-notice-not-linked')).toBeNull();
+  });
+
+  it.each(['unsupported', 'awaiting-handover', null] as const)(
+    'should not ask the seller to act on the channel for a relay outcome (%s)',
+    async (state) => {
+      await showInpost(source(state));
+      expect(screen.getByText(noticeCopy.leadParcelLink)).toBeInTheDocument();
+      expect(screen.queryByText(noticeCopy.leadUnsupported)).toBeNull();
+      expect(screen.queryByText(noticeCopy.fineAwaitingHandover)).toBeNull();
+      expect(screen.queryByText(noticeCopy.states.unsupported)).toBeNull();
+    },
+  );
+
+  it('should give a general reason while the platform is unknown', () => {
+    show([source('not-linked')]);
+    expect(screen.getByText(noticeCopy.fineNotLinked)).toBeInTheDocument();
   });
 });

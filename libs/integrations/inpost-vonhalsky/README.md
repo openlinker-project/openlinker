@@ -185,6 +185,20 @@ the order:
 | InPost does not answer, or a refund cannot be read | Refused, and nothing changes |
 | *Order source* is off, the connection is off, or InPost refuses the keys | Refused: fix the connection first |
 
+## Parcels
+
+InPost links a parcel to its order by itself, from the hashed `delivery.email` on the InPost label. There is no call
+for a tracking number, so the adapter declares `linksParcelsByItself` and core checks the result. The
+`inpost-vonhalsky-parcel-check` task runs every 15 minutes. `OL_INPOST_VONHALSKY_PARCEL_CHECK_SCHEDULER_ENABLED=false`
+in the worker's environment turns it off.
+
+- Only `delivery.parcels[].trackingNumber` is read. InPost deprecated the parcel `status`.
+- For an order with an OpenLinker label, core compares the numbers and shows the result in the shipping notice. It
+  reads one order at most 48 times.
+- For an order without one, a parcel that InPost shows was made outside OpenLinker, and core records it.
+- No parcel has linked on Stage yet, so the waiting time of one hour before "not linked" is an assumption
+  (`PARCEL_LINK_WAIT_MS` in core).
+
 ## Tokens
 
 - A token lives about 10 minutes. There is no refresh token, so OpenLinker logs in again.

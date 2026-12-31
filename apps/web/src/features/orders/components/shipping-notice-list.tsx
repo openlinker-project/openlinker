@@ -11,6 +11,9 @@
  * status (`status-not-changed`). That refusal is named per channel with a link
  * to the channel's settings, separately from the tracking number.
  *
+ * #4692: a channel that finds the parcel by itself gets no notice at all. Its
+ * row says whether the channel shows the parcel, and why it may not.
+ *
  * With `retry` (the order page), a refused source row opens into the answer, the
  * most common cause and "Wyślij numer ponownie" (#4464); without it (the bench)
  * the refusal keeps its one line of fine print.
@@ -20,6 +23,8 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { useParcelLinkChannels } from '../hooks/use-parcel-link-channels';
+import { toParcelLinkRow } from '../lib/shipping-notice-rows';
 import { OrderConnectionChip } from './order-connection-chip';
 import { ShippingNoticeRetry } from './shipping-notice-retry';
 import type { ShippingNoticeRow } from './shipping-notice-list.types';
@@ -34,10 +39,13 @@ const STATE_TONE = {
   retry: 'warn',
   stale: 'warn',
   unsupported: 'off',
+  'awaiting-link': 'wait',
+  linked: 'ok',
+  'not-linked': 'err',
 } as const satisfies Record<NonNullable<ShippingNoticeRow['state']>, Tone>;
 
 export function ShippingNoticeList({
-  entries,
+  entries: storedEntries,
   showErrorDetail,
   title,
   awaitingLabel = false,
@@ -54,10 +62,14 @@ export function ShippingNoticeList({
 }): ReactElement | null {
   const copy = useMessages('orders').shippingNotice;
   const format = useFormat();
-  if (entries.length === 0) return null;
+  const parcelLinks = useParcelLinkChannels();
+  if (storedEntries.length === 0) return null;
+  const entries = storedEntries.map((row) => (parcelLinks.has(row.connectionId) ? toParcelLinkRow(row) : row));
 
   const stored = entries.some((row) => row.state !== null);
   const source = entries.find((row) => row.role === 'source');
+  const sourceLinks = source !== undefined && parcelLinks.has(source.connectionId);
+  const notLinked = entries.filter((row) => row.state === 'not-linked');
   const waiting = entries.some((row) => row.state === 'awaiting-handover');
   const sourceRejected = entries.find((row) => row.role === 'source' && row.state === 'rejected');
   const mirrorRejected = entries.find((row) => row.role === 'mirror' && row.state === 'rejected');
@@ -72,11 +84,13 @@ export function ShippingNoticeList({
           ? copy.leadMirrorRejected
           : waiting
             ? copy.leadAwaitingHandover
-            : stored
-              ? copy.leadAfter
-              : awaitingLabel
-                ? copy.leadAwaitingLabel
-                : copy.leadBefore;
+            : sourceLinks
+              ? copy.leadParcelLink
+              : stored
+                ? copy.leadAfter
+                : awaitingLabel
+                  ? copy.leadAwaitingLabel
+                  : copy.leadBefore;
 
   const outcome = (row: ShippingNoticeRow): { tone: Tone; text: string } | null => {
     if (row.state === null) return null;
@@ -111,7 +125,13 @@ export function ShippingNoticeList({
             <>
               <span className="shipping-notice__name">
                 <OrderConnectionChip connectionId={row.connectionId} />
-                <small>{row.role === 'source' ? copy.roleSource : copy.roleMirror}</small>
+                <small>
+                  {parcelLinks.has(row.connectionId)
+                    ? copy.roleParcelLink
+                    : row.role === 'source'
+                      ? copy.roleSource
+                      : copy.roleMirror}
+                </small>
               </span>
               {result ? (
                 <span className="shipping-notice__result">
@@ -148,6 +168,11 @@ export function ShippingNoticeList({
           {showErrorDetail && sourceRejected.errorDetail ? <code> {sourceRejected.errorDetail}</code> : null}
         </p>
       ) : null}
+      {notLinked.map((row) => (
+        <p key={row.connectionId} className="shipping-notice__fine" data-testid="shipping-notice-not-linked">
+          {parcelLinks.get(row.connectionId) ?? copy.fineNotLinked}
+        </p>
+      ))}
       {waiting ? <p className="shipping-notice__fine">{copy.fineAwaitingHandover}</p> : null}
       {statusRefused.map((row) => (
         <p key={row.connectionId} className="shipping-notice__fine" data-testid="shipping-notice-status-refused">

@@ -188,7 +188,7 @@ export class BenchSalesSpaceResponseDto {
 export class BenchShippingNoticeEntryResponseDto {
   @ApiProperty() connectionId!: string;
   @ApiProperty({ enum: ['source', 'mirror'] }) role!: 'source' | 'mirror';
-  @ApiProperty({ description: 'pending | ok | rejected | retry | unsupported' }) state!: string;
+  @ApiProperty({ description: 'pending | ok | rejected | retry | unsupported | awaiting-link | linked | not-linked' }) state!: string;
   @ApiProperty({ description: 'When this entry last changed (ISO 8601)' }) at!: string;
 }
 

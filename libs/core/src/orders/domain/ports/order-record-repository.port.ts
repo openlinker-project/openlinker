@@ -773,8 +773,22 @@ export interface OrderRecordRepositoryPort {
    * single-key `jsonb_set`, leaving every other connection's entry untouched
    * (no read-modify-write, so two connections answering at once both survive).
    * `entry.detail` is cut to 200 characters before the write.
+   *
+   * Leaves an entry of the parcel link check alone (#4692): the relay has
+   * nothing to say about a channel that links parcels by itself, and its
+   * `unsupported` must not hide the answer of the check.
    */
   recordShippingNotice(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void>;
+
+  /**
+   * Overwrite ONE connection's entry with the answer of the parcel link check
+   * (#4692), whatever the entry holds now. Other connections are untouched.
+   */
+  recordParcelLink(
     internalOrderId: string,
     connectionId: string,
     entry: ShippingNoticeEntry

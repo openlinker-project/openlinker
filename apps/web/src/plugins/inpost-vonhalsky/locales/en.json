@@ -20,10 +20,12 @@
   },
   "plugin": {
     "name": "InPost Buy - sales in the InPost app",
+    "parcelNotLinked": "InPost does not show this parcel. Labels link only when they are bought through InPost with the order's own email.",
     "setupCard": {
       "badge": "Sales channel",
       "description": "Connect your store on InPost Buy (InPost Von Halsky), the marketplace in the InPost Mobile app. This does not buy shipping labels."
     },
+    "shippingNoticeEffect": "InPost learns about the parcel from the label. OpenLinker does not send the tracking number.",
     "tile": {
       "offers": "You list offers in the InPost panel and we keep their stock up to date.",
       "orders": "We fetch paid orders."

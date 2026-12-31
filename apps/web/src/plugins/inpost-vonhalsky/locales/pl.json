@@ -20,10 +20,12 @@
   },
   "plugin": {
     "name": "InPost Buy - sprzedaż w aplikacji InPost",
+    "parcelNotLinked": "InPost nie widzi tej paczki. Etykieta łączy się z zamówieniem tylko wtedy, gdy kupisz ją przez InPost z adresem e-mail z zamówienia.",
     "setupCard": {
       "badge": "Kanał sprzedaży",
       "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
     },
+    "shippingNoticeEffect": "InPost dowiaduje się o paczce z etykiety. OpenLinker nie wysyła numeru przesyłki.",
     "tile": {
       "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany.",
       "orders": "Pobieramy opłacone zamówienia."

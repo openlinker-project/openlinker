@@ -118,6 +118,29 @@ link works only when both are true:
 
 A parcel with another carrier does not show on the InPost order.
 
+### Why a parcel is missing in the InPost app
+
+After you buy a label, OpenLinker reads the order every 15 minutes and shows the result under *Shipping notice* on the
+order page and at the packing station:
+
+| Text | Meaning |
+|---|---|
+| Does not show the parcel yet, checking again | InPost has not linked the parcel yet. |
+| Shows the parcel | The parcel is on the InPost order. |
+| Does not show the parcel | InPost did not link the parcel in about an hour. The buyer does not see the shipment. |
+
+When InPost does not show the parcel, check the carrier and the email of the label. If the parcel has not left yet,
+cancel the label and buy a new one through *InPost - shipping labels*, with the email of the order. You cannot add
+the tracking number by hand in the InPost Merchant Portal.
+
+On the InPost test environment, a correct label did not link when the shipping account belonged to another company
+than the store. InPost has not confirmed that this is the cause. If your labels are correct and no parcel links, ask
+InPost whether both accounts belong to the same company.
+
+OpenLinker stops checking an order after 48 tries. This takes 12 hours or more. A new label starts the check again.
+
+The connection page has no choice of when InPost gets the tracking number, because OpenLinker does not send it.
+
 Mail to this address reaches the buyer. With `OL_STORE_PII=false`, OpenLinker does not store the email, so it
 cannot create a label automatically. Create the label by hand, with the email that InPost has for this order.
 

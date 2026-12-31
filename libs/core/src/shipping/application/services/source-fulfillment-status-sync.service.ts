@@ -70,6 +70,24 @@
  * closed in `FulfillmentStatusSyncService`, which suppresses its source relay
  * when the order already carries a source-observed row for that waybill.
  *
+ * ## A channel that links parcels by itself (#4692)
+ *
+ * Such a channel takes no tracking number from OpenLinker, so nothing OL writes
+ * can echo back and the question is the opposite one: did OL's own label link?
+ * The adapter declares it (`OrderFulfillmentReadback.linksParcelsByItself`).
+ * For an order with a live OL shipment this pass then
+ *
+ *  - reads the order and stores whether the channel shows every tracking number,
+ *    in the channel's shipping-notice entry (`parcel-link-check.types.ts` owns
+ *    the waiting time and the limit of reads);
+ *  - never records a shipment. The parcel the channel shows can be OL's own
+ *    label whose number the carrier has not issued yet, so while a live
+ *    shipment has no number the pass only waits.
+ *
+ * An order without a live OL shipment takes the ordinary path below. It reads
+ * the shipments again right before it records one, because a label bought
+ * during the call to the channel can already be in the answer.
+ *
  * ## Relay
  *
  * Through `relayWaybillUnderClaim`, i.e. the role-agnostic lifecycle relay with
@@ -111,14 +129,20 @@ import {
 import {
   type IOrderLifecycleRelayService,
   type IOrderRecordService,
+  type IOrderShippingNoticeService,
   type OrderFulfillmentReadback,
   type OrderRecord,
   type OrderSourcePort,
+  type ParcelLinkAnswer,
   type SourceFulfillmentReadback,
   type SourceFulfillmentWaybill,
   isOrderFulfillmentReadback,
+  isParcelLinkCheckDone,
+  linksParcelsByItself,
+  nextParcelLinkEntry,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
+  ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
 } from '@openlinker/core/orders';
 
 import type { ISourceFulfillmentStatusSyncService } from '../interfaces/source-fulfillment-status-sync.service.interface';
@@ -209,6 +233,8 @@ export class SourceFulfillmentStatusSyncService implements ISourceFulfillmentSta
     private readonly fulfillmentProjection: IOrderFulfillmentProjectionService,
     @Inject(ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN)
     private readonly orderLifecycleRelay: IOrderLifecycleRelayService,
+    @Inject(ORDER_SHIPPING_NOTICE_SERVICE_TOKEN)
+    private readonly shippingNotice: IOrderShippingNoticeService,
   ) {}
 
   async sync(
@@ -308,6 +334,20 @@ export class SourceFulfillmentStatusSyncService implements ISourceFulfillmentSta
         (s) => s.connectionId === connectionId && s.providerShipmentId === null,
       ) ?? null;
 
+    const channelLinksParcels = linksParcelsByItself(reader);
+    if (channelLinksParcels) {
+      const ownParcels = this.liveOwnShipments(orderShipments, sourceRow);
+      if (ownParcels.length > 0) {
+        await this.checkParcelLink(connectionId, reader, record, ownParcels);
+        // A parcel the source reported before the label was bought can still owe its relay.
+        const relayed =
+          sourceRow !== null && sourceRow.trackingNumber !== null
+            ? await this.relayIfOwed(record, sourceRow, sourceRow.trackingNumber)
+            : false;
+        return { kind: 'skipped', relayed };
+      }
+    }
+
     // A source-observed row that already holds its waybill has nothing more to
     // learn from the source; it may still owe its destinations the relay.
     if (sourceRow !== null && sourceRow.trackingNumber !== null) {
@@ -349,6 +389,13 @@ export class SourceFulfillmentStatusSyncService implements ISourceFulfillmentSta
       return SKIPPED;
     }
 
+    if (channelLinksParcels) {
+      const current = await this.shipments.findByOrderId(record.internalOrderId, 'outbound');
+      if (this.liveOwnShipments(current, sourceRow).length > 0) {
+        return SKIPPED;
+      }
+    }
+
     const waybill = this.firstUnknownWaybill(readback.waybills, orderShipments);
     if (waybill === null) {
       return this.recordSourceShippedWithoutWaybill(connectionId, record, sourceRow);
@@ -381,6 +428,71 @@ export class SourceFulfillmentStatusSyncService implements ISourceFulfillmentSta
     }
 
     return { kind, relayed: await this.relayIfOwed(record, row, waybill) };
+  }
+
+  /** Parcels that OL knows from anywhere but the source: its labels and the shops' own dispatches. */
+  private liveOwnShipments(
+    orderShipments: readonly Shipment[],
+    sourceRow: Shipment | null,
+  ): Shipment[] {
+    return orderShipments.filter(
+      (s) => s.id !== sourceRow?.id && !DEAD_SHIPMENT_STATUSES.includes(s.status),
+    );
+  }
+
+  /**
+   * Read whether the channel shows OL's own parcels, and store the answer
+   * (#4692). Every parcel must be there: the buyer does not see a missing one.
+   * A label that a replacement took over from does not travel, so it is left out.
+   */
+  private async checkParcelLink(
+    connectionId: string,
+    reader: OrderFulfillmentReadback,
+    record: OrderRecord,
+    ownParcels: readonly Shipment[],
+  ): Promise<void> {
+    const travelling = ownParcels.filter((s) => s.supersededAt === null);
+    const waybills = travelling.flatMap((s) =>
+      s.trackingNumber === null ? [] : [normaliseWaybill(s.trackingNumber)],
+    );
+    if (waybills.length === 0 || waybills.length < travelling.length) {
+      // The carrier has not issued every number yet, so there is nothing to compare.
+      return;
+    }
+    const previous = record.shippingNotice[connectionId];
+    if (isParcelLinkCheckDone(previous, waybills)) {
+      return;
+    }
+    const externalOrderId = await this.resolveSourceExternalOrderId(
+      record.internalOrderId,
+      connectionId,
+    );
+    if (externalOrderId === null) {
+      return;
+    }
+    const readback = await this.readSafely(reader, externalOrderId, connectionId);
+    await this.shippingNotice.recordParcelLink(
+      record.internalOrderId,
+      connectionId,
+      nextParcelLinkEntry({
+        previous,
+        waybills,
+        answer: this.parcelLinkAnswer(readback, waybills),
+        now: new Date(),
+      }),
+    );
+  }
+
+  /** `waybills: null` means "not reported", so it is no answer. Only `[]` says that there is none. */
+  private parcelLinkAnswer(
+    readback: SourceFulfillmentReadback | null,
+    waybills: readonly string[],
+  ): ParcelLinkAnswer {
+    if (readback === null || readback.outcome !== 'read' || readback.waybills === null) {
+      return 'unreadable';
+    }
+    const shown = new Set(readback.waybills.map((entry) => normaliseWaybill(entry.waybill)));
+    return waybills.every((waybill) => shown.has(waybill)) ? 'found' : 'missing';
   }
 
   /**

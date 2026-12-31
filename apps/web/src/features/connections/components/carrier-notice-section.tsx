@@ -12,7 +12,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import type { Connection } from '../api/connections.types';
 import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 
@@ -25,6 +25,10 @@ export function CarrierNoticeSection({
 }): ReactElement {
   const copy = useMessages('connections').shippingNoticeSection.carrier;
   const platform = usePlatform(connection.platformType);
+  const platforms = usePlatforms();
+  // A channel that finds the parcel by itself has no moment (#4692).
+  const linksParcels = (shop: Connection): boolean =>
+    platforms.some((p) => p.platformType === shop.platformType && p.parcelLink !== undefined);
   const shops = allConnections.filter((c) => c.id !== connection.id && isShippingNoticeChannel(c));
 
   return (
@@ -37,7 +41,9 @@ export function CarrierNoticeSection({
           {shops.map((shop) => (
             <li key={shop.id}>
               <Link to={`/connections/${shop.id}/edit`}>{shop.name}</Link>
-              <span>{copy.moments[readTrackingNoticeMoment(shop.config)]}</span>
+              <span>
+                {linksParcels(shop) ? copy.fromLabel : copy.moments[readTrackingNoticeMoment(shop.config)]}
+              </span>
             </li>
           ))}
         </ul>

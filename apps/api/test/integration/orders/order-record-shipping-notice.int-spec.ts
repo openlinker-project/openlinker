@@ -27,6 +27,11 @@ interface ShippingNoticeWriter {
     connectionId: string,
     entry: ShippingNoticeEntry
   ): Promise<void>;
+  recordParcelLink(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void>;
   upsert(record: never): Promise<unknown>;
   findById(id: string): Promise<{ shippingNotice: Record<string, ShippingNoticeEntry> } | null>;
 }
@@ -106,6 +111,33 @@ describe('Shipping notice column (integration, #4383)', () => {
     const order = await createTestOrderRecord(harness.getDataSource());
     const record = await repository.findById(order.internalOrderId);
     expect(record?.shippingNotice).toEqual({});
+  });
+
+  describe('parcel link check (#4692)', () => {
+    const linkCheck = { waybills: ['6200'], checks: 3 };
+    const read = async (id: string): Promise<ShippingNoticeEntry | undefined> =>
+      (await repository.findById(id))?.shippingNotice[SOURCE];
+
+    it('should replace what a relay wrote, and keep the count of reads', async () => {
+      const { internalOrderId: id } = await createTestOrderRecord(harness.getDataSource());
+      await repository.recordShippingNotice(id, SOURCE, { state: 'unsupported', at: AT });
+      await repository.recordParcelLink(id, SOURCE, { state: 'not-linked', at: AT, linkCheck });
+      expect(await read(id)).toEqual({ state: 'not-linked', at: AT, linkCheck });
+    });
+
+    it.each(['awaiting-link', 'linked', 'not-linked'] as const)(
+      'should not let a later relay replace "%s", while another connection is still written',
+      async (state) => {
+        const { internalOrderId: id } = await createTestOrderRecord(harness.getDataSource());
+        await repository.recordParcelLink(id, SOURCE, { state, at: AT, linkCheck });
+        await repository.recordShippingNotice(id, SOURCE, { state: 'pending', at: AT });
+        await repository.recordShippingNotice(id, SOURCE, { state: 'unsupported', at: AT });
+        await repository.recordShippingNotice(id, SHOP, { state: 'ok', at: AT });
+
+        expect(await read(id)).toEqual({ state, at: AT, linkCheck });
+        expect((await repository.findById(id))?.shippingNotice[SHOP]).toEqual({ state: 'ok', at: AT });
+      }
+    );
   });
 
   describe('GET /orders/:id (#4385)', () => {

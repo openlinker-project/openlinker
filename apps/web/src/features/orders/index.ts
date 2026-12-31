@@ -36,6 +36,7 @@ export { useOrderRefundsQuery } from './hooks/use-order-refunds-query';
 export { ShippingNoticeList } from './components/shipping-notice-list';
 export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
 export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
+export { ShippingNoticeStateValues } from './api/orders.types';
 // #2254 — the invoice panel needs the parsed lines to decide WHICH remedy a
 // missing rate calls for; the reason alone cannot say.
 export { parseOrderSnapshot, PaymentMethodValues } from './api/order-snapshot.schema';

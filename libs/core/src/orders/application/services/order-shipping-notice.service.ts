@@ -6,6 +6,9 @@
  * logged and swallowed, because the relay result and the relay claim are the
  * authority and this is only what the order page shows.
  *
+ * A relay write never replaces an answer of the parcel link check (#4692). The
+ * repository enforces it in SQL, because the two run in different jobs.
+ *
  * Mapping from the relay's target result: `applied -> ok`;
  * `unsupported + no-capability -> unsupported`; `rejected` and
  * `unsupported + adapter-unresolved -> rejected` (the detail is kept).
@@ -84,6 +87,18 @@ export class OrderShippingNoticeService implements IOrderShippingNoticeService {
     );
   }
 
+  async recordParcelLink(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void> {
+    try {
+      await this.orderRecords.recordParcelLink(internalOrderId, connectionId, entry);
+    } catch (error) {
+      this.warnNotRecorded(internalOrderId, connectionId, entry, error);
+    }
+  }
+
   private entry(state: ShippingNoticeState, detail?: string): ShippingNoticeEntry {
     return { state, at: new Date().toISOString(), ...(detail ? { detail } : {}) };
   }
@@ -96,11 +111,20 @@ export class OrderShippingNoticeService implements IOrderShippingNoticeService {
       try {
         await this.orderRecords.recordShippingNotice(internalOrderId, connectionId, entry);
       } catch (error) {
-        this.logger.warn(
-          `Shipping notice: could not record '${entry.state}' for connection ${connectionId} ` +
-            `(order ${internalOrderId}): ${error instanceof Error ? error.message : String(error)}`
-        );
+        this.warnNotRecorded(internalOrderId, connectionId, entry, error);
       }
     }
+  }
+
+  private warnNotRecorded(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry,
+    error: unknown
+  ): void {
+    this.logger.warn(
+      `Shipping notice: could not record '${entry.state}' for connection ${connectionId} ` +
+        `(order ${internalOrderId}): ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }

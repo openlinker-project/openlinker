@@ -12,12 +12,18 @@ import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type {
   IOrderLifecycleRelayService,
   IOrderRecordService,
+  IOrderShippingNoticeService,
   OrderRecord,
   SourceFulfillmentReadback,
 } from '@openlinker/core/orders';
 
 import { Shipment } from '../../domain/entities/shipment.entity';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
+import {
+  MAX_PARCEL_LINK_CHECKS,
+  PARCEL_LINK_WAIT_MS,
+  type ShippingNoticeEntry,
+} from '@openlinker/core/orders';
 import {
   SOURCE_SHIPPED_WAYBILL_WAIT_MS,
   SourceFulfillmentStatusSyncService,
@@ -33,6 +39,7 @@ function makeRecord(
     cancelled?: boolean;
     fulfilledBySource?: boolean;
     syncedTo?: Array<{ destinationConnectionId: string; externalOrderId?: string }>;
+    notice?: ShippingNoticeEntry;
   } = {},
 ): OrderRecord {
   return {
@@ -44,6 +51,7 @@ function makeRecord(
     orderSnapshot: {},
     isCancelled: overrides.cancelled ?? false,
     isFulfilledBySource: overrides.fulfilledBySource ?? false,
+    shippingNotice: overrides.notice ? { [SHOPER]: overrides.notice } : {},
   } as unknown as OrderRecord;
 }
 
@@ -107,9 +115,11 @@ describe('SourceFulfillmentStatusSyncService', () => {
   let readFulfillment: jest.Mock;
   let recompute: jest.Mock;
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
+  let shippingNotice: { recordParcelLink: jest.Mock };
   let service: SourceFulfillmentStatusSyncService;
 
   beforeEach(() => {
+    shippingNotice = { recordParcelLink: jest.fn().mockResolvedValue(undefined) };
     shipments = {
       findByOrderId: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockImplementation((input: { trackingNumber?: string }) =>
@@ -154,6 +164,7 @@ describe('SourceFulfillmentStatusSyncService', () => {
       integrations as unknown as IIntegrationsService,
       { recompute, announceShippedWithoutTracking: jest.fn() },
       relay,
+      shippingNotice as unknown as IOrderShippingNoticeService,
     );
   });
 
@@ -582,5 +593,222 @@ describe('SourceFulfillmentStatusSyncService', () => {
       const end = await service.sync(SHOPER, { limit: 1, offset: 4 });
       expect(end.nextOffset).toBe(0);
     });
+  });
+
+  describe('a channel that links parcels by itself (#4692)', () => {
+    const LABEL = {
+      id: 'ol_shipment_label',
+      connectionId: 'conn-carrier',
+      providerShipmentId: 'shipx-1',
+      status: 'generated' as const,
+    };
+    const minutesAgo = (minutes: number): string =>
+      new Date(Date.now() - minutes * 60_000).toISOString();
+    const shows = (...waybills: string[]): SourceFulfillmentReadback =>
+      readback({ dispatched: waybills.length > 0, waybills: waybills.map((waybill) => ({ waybill })) });
+    const written = (): ShippingNoticeEntry =>
+      (shippingNotice.recordParcelLink.mock.calls[0] as [string, string, ShippingNoticeEntry])[2];
+
+    function declare(linksParcelsByItself: unknown): void {
+      integrations.getCapabilityAdapter.mockResolvedValue({ readFulfillment, linksParcelsByItself });
+    }
+    function given(input: { shipments: Shipment[]; notice?: ShippingNoticeEntry }): void {
+      shipments.findByOrderId.mockResolvedValue(input.shipments);
+      orderRecords.findMany.mockResolvedValue({
+        items: [makeRecord({ notice: input.notice })],
+        total: 1,
+      });
+    }
+    const label = (overrides: Partial<Shipment> = {}): Shipment =>
+      makeShipment({ ...LABEL, trackingNumber: '6200', ...overrides });
+
+    beforeEach(() => {
+      declare(true);
+    });
+
+    it('should store "linked" as soon as the channel shows a label that is not handed over yet', async () => {
+      given({ shipments: [label()] });
+      readFulfillment.mockResolvedValue(shows(' 6200 '));
+
+      const result = await service.sync(SHOPER, { limit: 100 });
+
+      expect(shippingNotice.recordParcelLink).toHaveBeenCalledWith(ORDER, SHOPER, {
+        state: 'linked',
+        at: expect.any(String),
+        linkCheck: { waybills: ['6200'], checks: 1 },
+      });
+      expect(shipments.create).not.toHaveBeenCalled();
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(result.skipped).toBe(1);
+    });
+
+    it('should wait first, then store "not linked" after the waiting time', async () => {
+      given({ shipments: [label()] });
+      readFulfillment.mockResolvedValue(shows());
+      await service.sync(SHOPER, { limit: 100 });
+      expect(written().state).toBe('awaiting-link');
+
+      shippingNotice.recordParcelLink.mockClear();
+      given({
+        shipments: [label()],
+        notice: {
+          state: 'awaiting-link',
+          at: minutesAgo(PARCEL_LINK_WAIT_MS / 60_000 + 1),
+          linkCheck: { waybills: ['6200'], checks: 4 },
+        },
+      });
+      await service.sync(SHOPER, { limit: 100 });
+      expect(written()).toEqual(
+        expect.objectContaining({ state: 'not-linked', linkCheck: { waybills: ['6200'], checks: 5 } }),
+      );
+    });
+
+    it('should not call an order linked while one of its two parcels is missing', async () => {
+      given({ shipments: [label(), label({ id: 'ol_shipment_2', trackingNumber: '6201' })] });
+      readFulfillment.mockResolvedValue(shows('6200'));
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(written().state).toBe('awaiting-link');
+    });
+
+    it('should never record a second shipment while its own label has no number yet', async () => {
+      given({ shipments: [label({ trackingNumber: null })] });
+      readFulfillment.mockResolvedValue(shows('6200'));
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(readFulfillment).not.toHaveBeenCalled();
+      expect(shipments.create).not.toHaveBeenCalled();
+      expect(shippingNotice.recordParcelLink).not.toHaveBeenCalled();
+    });
+
+    it('should not record a label that was bought while the channel answered', async () => {
+      shipments.findByOrderId
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([label({ trackingNumber: null })]);
+      readFulfillment.mockResolvedValue(shows('6200'));
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(shipments.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an unavailable answer', readback({ outcome: 'unavailable', dispatched: null, waybills: null })],
+      ['an answer without a parcel list', readback({ waybills: null })],
+    ])('should keep the last known answer after %s', async (_name, answer) => {
+      const at = minutesAgo(PARCEL_LINK_WAIT_MS / 60_000 + 60);
+      given({
+        shipments: [label()],
+        notice: { state: 'awaiting-link', at, linkCheck: { waybills: ['6200'], checks: 2 } },
+      });
+      readFulfillment.mockResolvedValue(answer);
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(written()).toEqual({
+        state: 'awaiting-link',
+        at,
+        linkCheck: { waybills: ['6200'], checks: 3 },
+      });
+    });
+
+    it('should keep the last known answer when the adapter throws', async () => {
+      const at = minutesAgo(300);
+      given({
+        shipments: [label()],
+        notice: { state: 'not-linked', at, linkCheck: { waybills: ['6200'], checks: 9 } },
+      });
+      readFulfillment.mockRejectedValue(new Error('down'));
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(written()).toEqual(expect.objectContaining({ state: 'not-linked', at }));
+    });
+
+    it('should correct "not linked" when the parcel links late', async () => {
+      given({
+        shipments: [label()],
+        notice: {
+          state: 'not-linked',
+          at: minutesAgo(90),
+          linkCheck: { waybills: ['6200'], checks: 9 },
+        },
+      });
+      readFulfillment.mockResolvedValue(shows('6200'));
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(written().state).toBe('linked');
+    });
+
+    it.each([
+      ['the parcel linked', 'linked' as const, 1],
+      ['the reads are used up', 'not-linked' as const, MAX_PARCEL_LINK_CHECKS],
+    ])('should stop reading once %s', async (_name, state, checks) => {
+      given({
+        shipments: [label()],
+        notice: { state, at: minutesAgo(90), linkCheck: { waybills: ['6200'], checks } },
+      });
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(readFulfillment).not.toHaveBeenCalled();
+      expect(shippingNotice.recordParcelLink).not.toHaveBeenCalled();
+    });
+
+    it('should start again for a new label, and leave the cancelled one out', async () => {
+      given({
+        shipments: [
+          label({ status: 'cancelled' }),
+          label({ id: 'ol_shipment_2', trackingNumber: '6201' }),
+        ],
+        notice: {
+          state: 'not-linked',
+          at: minutesAgo(900),
+          linkCheck: { waybills: ['6200'], checks: MAX_PARCEL_LINK_CHECKS },
+        },
+      });
+      readFulfillment.mockResolvedValue(shows());
+
+      await service.sync(SHOPER, { limit: 100 });
+
+      expect(written()).toEqual(
+        expect.objectContaining({
+          state: 'awaiting-link',
+          linkCheck: { waybills: ['6201'], checks: 1 },
+        }),
+      );
+    });
+
+    it('should still record a parcel made outside OpenLinker for an order without a label', async () => {
+      given({ shipments: [] });
+      readFulfillment.mockResolvedValue(shows('OUTSIDE-1'));
+
+      const result = await service.sync(SHOPER, { limit: 100 });
+
+      expect(shipments.create.mock.calls[0][0].trackingNumber).toBe('OUTSIDE-1');
+      expect(shippingNotice.recordParcelLink).not.toHaveBeenCalled();
+      expect(result.created).toBe(1);
+    });
+
+    it.each([undefined, false, 'yes'])(
+      'should leave every other channel as it was (declaration: %s)',
+      async (declaration) => {
+        declare(declaration);
+        given({ shipments: [label()] });
+        await service.sync(SHOPER, { limit: 100 });
+        // A label with a number: the source is not even asked.
+        expect(readFulfillment).not.toHaveBeenCalled();
+
+        given({ shipments: [label({ trackingNumber: null })] });
+        await service.sync(SHOPER, { limit: 100 });
+        // A label without a number: the reported waybill is recorded, from one shipment read.
+        expect(shipments.create).toHaveBeenCalledTimes(1);
+        expect(shipments.findByOrderId).toHaveBeenCalledTimes(2);
+        expect(shippingNotice.recordParcelLink).not.toHaveBeenCalled();
+      },
+    );
   });
 });

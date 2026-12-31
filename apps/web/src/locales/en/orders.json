@@ -3385,12 +3385,14 @@
   "shippingNotice": {
     "fineAwaitingHandover": "The courier already has the parcel and the carrier has not reported it? Click \"Mark dispatched\".",
     "fineMirrorRejected": "The shop did not accept the shipping notice. The parcel is packed. Change the status in the shop by hand.",
+    "fineNotLinked": "The sales channel does not show this parcel, so the buyer does not see the shipment.",
     "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
     "leadAfter": "The shipping notice is being sent. No action needed.",
     "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
     "leadAwaitingLabel": "The sales channel gets the shipping notice once this box has a label.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
     "leadMirrorRejected": "The shop did not accept the shipping notice. The parcel is fine.",
+    "leadParcelLink": "This channel finds the parcel by itself, from the label. OpenLinker does not send it a tracking number, but checks whether it shows the parcel.",
     "leadSourceRejected": "The sales channel did not accept the shipping notice. The parcel is fine.",
     "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
     "pickOtherStatus": "Choose another status",
@@ -3412,9 +3414,13 @@
       "viewer": "An administrator or operator can send it again."
     },
     "roleMirror": "status \"Shipped\" on the order copy in the shop",
+    "roleParcelLink": "finds the parcel by itself, from the label",
     "roleSource": "status \"Shipped\", with the tracking number if there is a label",
     "states": {
       "awaiting-handover": "waiting for the parcel to be posted",
+      "awaiting-link": "does not show the parcel yet, checking again",
+      "linked": "shows the parcel ✓",
+      "not-linked": "does not show the parcel",
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",

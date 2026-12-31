@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PARCEL_LINK_LIVE_MS,
   buildShippingNoticeRows,
   hasPendingShippingNotice,
   isPastShippingNoticeClose,
   shouldShowShippingNotice,
+  toParcelLinkRow,
 } from './shipping-notice-rows';
 
 const sync = [
@@ -173,5 +175,27 @@ describe('shouldShowShippingNotice while a channel waits for the handover (#4465
         pastClose: true,
       }),
     ).toBe(true);
+  });
+});
+
+describe('toParcelLinkRow (#4692)', () => {
+  const at = '2026-12-30T08:00:00.000Z';
+  const row = { connectionId: 'chan', role: 'source' as const, at };
+
+  it('should drop every outcome of the relay and keep the parcel answer', () => {
+    expect(toParcelLinkRow({ ...row, state: 'rejected', errorDetail: 'x' })).toEqual({
+      connectionId: 'chan',
+      role: 'source',
+      state: null,
+    });
+    const linked = { ...row, state: 'linked' as const };
+    expect(toParcelLinkRow(linked)).toBe(linked);
+  });
+
+  it('should stop saying "waiting" when no answer ever came', () => {
+    const waiting = { ...row, state: 'awaiting-link' as const };
+    const start = Date.parse(at);
+    expect(toParcelLinkRow(waiting, start + PARCEL_LINK_LIVE_MS - 1).state).toBe('awaiting-link');
+    expect(toParcelLinkRow(waiting, start + PARCEL_LINK_LIVE_MS).state).toBe('stale');
   });
 });

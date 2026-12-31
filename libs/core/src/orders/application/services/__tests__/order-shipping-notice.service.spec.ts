@@ -7,11 +7,14 @@ import type { OrderRecordRepositoryPort } from '../../../domain/ports/order-reco
 import { OrderShippingNoticeService } from '../order-shipping-notice.service';
 
 describe('OrderShippingNoticeService', () => {
-  let repository: { recordShippingNotice: jest.Mock };
+  let repository: { recordShippingNotice: jest.Mock; recordParcelLink: jest.Mock };
   let service: OrderShippingNoticeService;
 
   beforeEach(() => {
-    repository = { recordShippingNotice: jest.fn().mockResolvedValue(undefined) };
+    repository = {
+      recordShippingNotice: jest.fn().mockResolvedValue(undefined),
+      recordParcelLink: jest.fn().mockResolvedValue(undefined),
+    };
     service = new OrderShippingNoticeService(repository as unknown as OrderRecordRepositoryPort);
   });
 
@@ -87,5 +90,15 @@ describe('OrderShippingNoticeService', () => {
     repository.recordShippingNotice.mockRejectedValue(new Error('db down'));
     await expect(service.markPending('ol_order_1', ['a', 'b'])).resolves.toBeUndefined();
     expect(repository.recordShippingNotice).toHaveBeenCalledTimes(2);
+  });
+
+  it('should store a parcel link answer through its own write, and swallow a failure (#4692)', async () => {
+    const entry = { state: 'linked' as const, at: 't', linkCheck: { waybills: ['1'], checks: 1 } };
+    await service.recordParcelLink('ol_order_1', 'a', entry);
+    expect(repository.recordParcelLink).toHaveBeenCalledWith('ol_order_1', 'a', entry);
+    expect(repository.recordShippingNotice).not.toHaveBeenCalled();
+
+    repository.recordParcelLink.mockRejectedValue(new Error('db down'));
+    await expect(service.recordParcelLink('ol_order_1', 'a', entry)).resolves.toBeUndefined();
   });
 });

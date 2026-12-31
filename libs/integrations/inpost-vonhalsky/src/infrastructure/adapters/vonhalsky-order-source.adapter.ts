@@ -15,7 +15,7 @@
  * same list answers whether the seller may cancel an order.
  *
  * There is no `OrderStatusWriteback`: InPost has no call for a dispatch or for a
- * cancellation.
+ * cancellation. InPost links parcels by itself, so the order is read back instead.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OrderSourcePort}
@@ -31,11 +31,13 @@ import {
   type OrderFeedInput,
   type OrderFeedItem,
   type OrderFeedOutput,
+  type OrderFulfillmentReadback,
   type OrderSourcePort,
   type OrderWindowInput,
   type OrderWindowPage,
   type OrderWindowReader,
   type RefundSourceReader,
+  type SourceFulfillmentReadback,
   type SourceOptionsReader,
   type SourceRefundObservation,
 } from '@openlinker/core/orders';
@@ -83,6 +85,7 @@ import {
   type VonHalskyOrderHead,
 } from '../mappers/vonhalsky-order.mapper';
 import { readVonHalskyRefund, toVonHalskyRefundObservation } from '../mappers/vonhalsky-refund.mapper';
+import { VonHalskyFulfillmentReader } from './vonhalsky-fulfillment.reader';
 
 /** InPost answers 400 above this page size. */
 export const VONHALSKY_MAX_ORDER_PAGE = 30;
@@ -123,8 +126,11 @@ export class VonHalskyOrderSourceAdapter
     OrderWindowReader,
     SourceOptionsReader,
     RefundSourceReader,
-    OrderCancelPreflight
+    OrderCancelPreflight,
+    OrderFulfillmentReadback
 {
+  readonly linksParcelsByItself = true as const;
+
   private readonly logger = new Logger(VonHalskyOrderSourceAdapter.name);
 
   constructor(
@@ -308,6 +314,12 @@ export class VonHalskyOrderSourceAdapter
       this.readRefunds(input.externalOrderId),
     ]);
     return decideVonHalskyOrderCancel(order, refunds);
+  }
+
+  readFulfillment(input: { externalOrderId: string }): Promise<SourceFulfillmentReadback> {
+    return new VonHalskyFulfillmentReader(this.connectionId, this.organizationId, this.client).read(
+      input.externalOrderId,
+    );
   }
 
   private async readOrder(externalOrderId: string): Promise<VonHalskyOrder> {
