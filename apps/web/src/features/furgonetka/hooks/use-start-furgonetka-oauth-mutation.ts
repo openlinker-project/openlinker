@@ -1,5 +1,5 @@
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
-import { firmTarget, rememberSetupReturn, useEmbeddedSetup } from '../../connections';
+import { salesSpaceTarget, rememberSetupReturn, useEmbeddedSetup } from '../../connections';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import type {
   StartFurgonetkaOAuthInput,
@@ -15,7 +15,7 @@ export function useStartFurgonetkaOAuthMutation(): UseMutationResult<
   const setup = useEmbeddedSetup();
   return useMutation({
     mutationFn: (input: StartFurgonetkaOAuthInput) =>
-      apiClient.furgonetka.startOAuth({ ...input, ...firmTarget(setup) }),
+      apiClient.furgonetka.startOAuth({ ...input, ...salesSpaceTarget(setup) }),
     onSuccess: ({ state }) => rememberSetupReturn(setup, state),
   });
 }

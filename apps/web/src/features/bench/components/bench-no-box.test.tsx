@@ -36,7 +36,7 @@ function work(ref: string, id: string): BenchWork {
   };
 }
 
-function mount(works: BenchWork[], asPacker = false, scanKind: 'waybill' | 'unknown' = 'unknown') {
+function mount(works: BenchWork[], asPacker = false, scanKind: 'waybill' | 'other-sales-space' | 'unknown' = 'unknown') {
   const onOpenParcel = vi.fn();
   const onNarrow = vi.fn();
   const apiClient = createMockApiClient({
@@ -144,6 +144,18 @@ describe('BenchNoBox (#4350)', () => {
     await typeCode('602200000000027');
 
     expect(await screen.findByText('That is a tracking number')).toBeInTheDocument();
+    expect(onOpenParcel).not.toHaveBeenCalled();
+  });
+
+  it('should say a parcel of another sales space is one, not an unknown code (#4667)', async () => {
+    const { onOpenParcel } = mount([work('123456789', 'w1')], true, 'other-sales-space');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    await typeCode('100200300');
+
+    expect(await screen.findByText('This parcel is from another space')).toBeInTheDocument();
     expect(onOpenParcel).not.toHaveBeenCalled();
   });
 

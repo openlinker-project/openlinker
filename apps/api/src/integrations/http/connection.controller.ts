@@ -12,7 +12,7 @@
  * this way (`connection-sync-status` and `catalog-trust` are deliberately
  * `admin,operator,viewer`). Behaviourally identical for every role today.
  */
-import { FIRMS_SERVICE_TOKEN, IFirmsService, type ConnectionFirmShare } from '@openlinker/core/firms';
+import { SALES_SPACES_SERVICE_TOKEN, ISalesSpacesService, type ConnectionSalesSpaceShare } from '@openlinker/core/sales-spaces';
 import {
   Controller,
   Get,
@@ -112,8 +112,8 @@ export class ConnectionController {
     private readonly demoModeService: IDemoModeService,
     @Inject(CONNECTION_DIAGNOSTICS_SERVICE_TOKEN)
     private readonly connectionDiagnosticsService: IConnectionDiagnosticsService,
-    @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService
+    @Inject(SALES_SPACES_SERVICE_TOKEN)
+    private readonly salesSpaces: ISalesSpacesService
   ) {}
 
   private async toResponse(
@@ -121,7 +121,7 @@ export class ConnectionController {
     user?: AuthenticatedUser,
     warnings?: string[],
     // A list passes the shares it read once for every row.
-    shares?: readonly ConnectionFirmShare[]
+    shares?: readonly ConnectionSalesSpaceShare[]
   ): Promise<ConnectionResponseDto> {
     let supported: string[] = [];
     let variantGrouping: VariantGroupingModel = resolveVariantGroupingModel(undefined);
@@ -165,9 +165,9 @@ export class ConnectionController {
       warnings,
       publicConfigKeys
     );
-    dto.sharedWithFirmIds = (shares ?? (await this.firms.listShares()))
+    dto.sharedWithSalesSpaceIds = (shares ?? (await this.salesSpaces.listShares()))
       .filter((share) => share.connectionId === connection.id)
-      .map((share) => share.firmId);
+      .map((share) => share.salesSpaceId);
     return dto;
   }
 
@@ -211,11 +211,11 @@ export class ConnectionController {
     const filters: ConnectionFilters = {
       ...(filtersDto.platformType && { platformType: filtersDto.platformType }),
       ...(filtersDto.status && { status: filtersDto.status }),
-      ...(filtersDto.firmId && { firmId: filtersDto.firmId }),
+      ...(filtersDto.salesSpaceId && { salesSpaceId: filtersDto.salesSpaceId }),
     };
     const [connections, shares] = await Promise.all([
       this.connectionService.list(filters),
-      this.firms.listShares(),
+      this.salesSpaces.listShares(),
     ]);
     return Promise.all(
       connections.map((connection) => this.toResponse(connection, user, undefined, shares))

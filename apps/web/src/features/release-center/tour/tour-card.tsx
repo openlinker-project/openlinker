@@ -40,7 +40,7 @@ import { applyChoice, readChoice, TOUR_CHOICES } from './tour-choices';
 import type { TourStepInput } from './tour-context';
 import type { TourAction, TourState } from './tour-reducer';
 import { bottomReserve, chooseDock, RING_PADDING, ringBoxInDocument, type TourDock } from './tour-geometry';
-import { isAtTourStop, resolveTourStop, tourItemKey, tourItemMinor } from './tour-stop';
+import { isAtTourStop, resolveTourStop, showsTourStopQuery, tourItemKey, tourItemMinor } from './tour-stop';
 import { oncePerFrame } from './once-per-frame';
 import { useTourTarget } from './use-tour-target';
 
@@ -172,9 +172,15 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
   useEffect(() => setFollowIndex(0), [state.index, onFollowPage]);
   const followTargets = stop?.follow?.targets ?? [];
   const followLast = followIndex >= followTargets.length - 1;
+  // A stop that opens the page with a query waits for it: pointing earlier would scroll to where the target was before.
+  // Once there, the operator may open something else on the page without losing the stop.
+  const [arrivedAt, setArrivedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (showsTourStopQuery(stop?.search, location.search)) setArrivedAt(state.index);
+  }, [stop?.search, location.search, state.index]);
   const target = useTourTarget(
     onFollowPage ? (followTargets[followIndex] ?? null) : (stop?.target ?? null),
-    state.active,
+    state.active && arrivedAt === state.index,
     state.index * 100 + (onFollowPage ? followIndex + 1 : 0)
   );
 
@@ -448,7 +454,7 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
   const groupIndex = groups.findIndex((group) => group.key === tourItemKey(step));
   const isLast = state.index === state.steps.length - 1;
   const stepStop = resolveTourStop(step);
-  const stepHref = stepStop ? `${stepStop.path}${stepStop.search}` : null;
+  const stepHref = stepStop ? `${stepStop.path}${stepStop.search ?? ''}` : null;
   const awayFromStep = stepStop !== null && !isAtTourStop(stepStop, location);
   const blocked = !showcase && canConfig && step.importance === 'required' && !done;
   const choiceLabels = tour.choices as Record<string, string>;

@@ -50,6 +50,14 @@ export class UserOrmEntity {
   packStationLabel!: string | null;
 
   /**
+   * The sales spaces a packer may pack for (#4667); NULL is all of them. No
+   * foreign key: a deleted sales space must leave the packer with less, and
+   * emptying a link table would read as "all".
+   */
+  @Column({ name: 'pack_sales_space_ids', type: 'uuid', array: true, nullable: true })
+  packSalesSpaceIds!: string[] | null;
+
+  /**
    * Best-effort online-presence heartbeat for the Assign Packing Work board
    * (#3424). Bumped by the bench's own activity, never a login/session
    * event — a signed-in-but-idle packer must read as offline after the

@@ -11,9 +11,9 @@
  *
  * @module libs/core/src/orders/application/services
  */
-import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN, ISalesSpaceScopeService } from '@openlinker/core/sales-spaces';
 import { CONNECTION_PORT_TOKEN, ConnectionPort } from '@openlinker/core/identifier-mapping';
-import { keepDecisionsWithinFirms, withChosenIssuers } from './firm-scoped-decisions';
+import { keepDecisionsWithinSalesSpaces, withChosenIssuers } from './sales-space-scoped-decisions';
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTO_ISSUE_TRIGGER_SERVICE_TOKEN, IAutoIssueTriggerService } from '@openlinker/core/invoicing';
 import {
@@ -112,8 +112,8 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
     private readonly jobEnqueue: JobEnqueuePort,
     @Inject(CONNECTION_PORT_TOKEN)
     private readonly connections: ConnectionPort,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   async previewRule(
@@ -353,7 +353,7 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
       });
       const decisions = await this.rules.resolveRoutingBatch(
         await withChosenIssuers(
-          this.firmScope,
+          this.salesSpaceScope,
           withFacts.map(({ record, facts }) => ({
             sourceConnectionId: record.sourceConnectionId,
             facts,
@@ -362,8 +362,8 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
         now,
         candidate,
       );
-      const kept = await keepDecisionsWithinFirms(
-        { firmScope: this.firmScope, connections: this.connections },
+      const kept = await keepDecisionsWithinSalesSpaces(
+        { salesSpaceScope: this.salesSpaceScope, connections: this.connections },
         withFacts.map(({ record }, index) => ({
           sourceConnectionId: record.sourceConnectionId,
           decision: decisions[index],

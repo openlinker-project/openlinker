@@ -60,6 +60,8 @@ import {
   BenchNoBox,
   BenchParcelView,
   BenchQueue,
+  BenchSalesSpaceContext,
+  useBenchSalesSpaceState,
   BenchQueueRail,
   BenchSurface,
   useBenchKeymap,
@@ -278,6 +280,7 @@ function BenchStation(): ReactElement {
   const [drawerOpen, setDrawerOpen] = useBenchQueueDrawer();
   const layout = useBenchStationLayout();
   const [rail, toggleRail] = useQueueRail();
+  const salesSpace = useBenchSalesSpaceState();
   const [searchSeed, setSearchSeed] = useState<{ value: string; nonce: number } | undefined>(undefined);
   const [boxSlot, setBoxSlot] = useState<HTMLElement | null>(null);
   const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
@@ -331,6 +334,7 @@ function BenchStation(): ReactElement {
 
   return (
     <BenchSurface>
+      <BenchSalesSpaceContext.Provider value={salesSpace}>
       <BenchBoxSlotContext.Provider value={hasBox ? boxSlot : null}>
       <BenchSwapContext.Provider value={swap.phase}>
       <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
@@ -427,6 +431,7 @@ function BenchStation(): ReactElement {
       </div>
       </BenchSwapContext.Provider>
       </BenchBoxSlotContext.Provider>
+      </BenchSalesSpaceContext.Provider>
     </BenchSurface>
   );
 }

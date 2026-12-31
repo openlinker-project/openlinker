@@ -55,7 +55,6 @@ export const subiektNexoPlugin: OpenLinkerPlugin = definePlugin({
         wizard: subiektNexoSetupRoute,
         code: 'NX',
         place: 'invoices',
-        counts: 'accounts',
         order: 4,
         loginFields: [
           {

@@ -62,11 +62,15 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     'c833ce2', // a mailbox per shop, picked per connection by automation rules (#4596)
     '3cd866b', // component and bundle stock stays right for bundles sold under their own SKU (#4573)
   ],
+  // The squash commit of the sales spaces (branch 4667-packing-and-firm-filter) joins once it is on main.
   '0.26': [
-    '8f61b54', // one page for all connections, grouped by company (#4699)
-    '5244c89', // automatic labels: what was refused, a preview, and a label from the pack bench (#3786)
-    'c290ece', // the complete Polish interface (#4655)
-    '72ecd4d', // a notice when a new version is out (#4697)
+    '2b1ea37', // one clear status for every order and parcel (#4698)
+    '8f61b54', // one page for all connections (#4699)
+    '9436542', // buyer blocklist page, fraud review card and hold filter (#4719)
+    '96da7b3', // simpler price screens, with price changes in the menu (#4720)
+    '9a9cce1', // invoices and corrections in Fakturownia, with KSeF status (#4717)
+    '2bf1852', // PrestaShop 1.7.6 and later in the module (#4648)
+    'd268026', // the order page works on a phone (#4716)
   ],
 };
 

@@ -350,12 +350,12 @@
 /* Content width, once for every screen (#4026 follow-up): whatever a route
    renders into the shell is capped, so an ultrawide monitor does not stretch it
    edge to edge and a new page cannot forget to opt in. The cap is the layout
-   block minus the sidebar box (240px) and the content padding (32px). The
+   block minus the sidebar box (--shell-box) and the content padding (32px). The
    flush layout (pack bench) and the login scenes are full-bleed on purpose.
    `.page-layout` stays as the same rule for markup rendered outside a shell. */
 .shell-content:not(.shell-content--flush):not(.login-backdrop__scenes) > * {
   width: 100%;
-  max-width: calc(var(--layout-max-width) - 272px);
+  max-width: calc(var(--layout-max-width) - 32px - var(--shell-box, 240px));
   margin-inline: auto;
 }
 

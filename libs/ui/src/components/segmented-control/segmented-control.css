@@ -84,14 +84,24 @@
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text-on-primary) 16%, transparent);
 }
+.segmented-control--quiet .segmented-control__thumb {
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--border-default), var(--elev-soft-1);
+}
+.segmented-control--quiet.segmented-control .segmented-control__option--active { color: var(--text-primary); }
+.segmented-control--quiet .segmented-control__option--active .segmented-control__hint {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
 @media (prefers-reduced-motion: reduce) {
 .segmented-control .segmented-control__option { transition: none; }
 }
 @media (forced-colors: active) {
-.segmented-control__thumb { background: Highlight; }
+.segmented-control__thumb,
+.segmented-control--quiet .segmented-control__thumb { background: Highlight; }
 }
 @media (forced-colors: active) {
-.segmented-control__option--active { color: HighlightText; }
+.segmented-control__option--active,
+.segmented-control--quiet.segmented-control .segmented-control__option--active { color: HighlightText; }
 }
 .segmented-control__option--disabled {
   cursor: not-allowed;

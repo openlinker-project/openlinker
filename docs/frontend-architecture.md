@@ -329,6 +329,8 @@ State ownership rules:
 
 Locale passes the global-store test without a store: it is client-owned, app-wide, must survive route changes and is kept out of the URL on purpose. It is a single scalar context, like the theme, so it needs no general-purpose store. The "must not assume localStorage" rule below is about the session and does not apply to it.
 
+The pack bench keeps the choices of the station itself in `localStorage`, under `ol.bench.*`: printing and sound settings, the folded queue, and the sales space the bench is narrowed to (`ol.bench.salesSpace`). The last one is a filter, and every other sales space filter (orders, products, returns, the connection archive) is URL state. The bench is the exception on purpose: the choice belongs to the station, has to outlive a reload, the idle lock and a change of shift, and nobody opens a bench from a shared link.
+
 ### Server State
 
 Use TanStack Query for all API-backed data:

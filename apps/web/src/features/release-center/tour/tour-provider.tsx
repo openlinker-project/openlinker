@@ -175,10 +175,10 @@ export function TourProvider({ children }: PropsWithChildren): ReactElement {
 
   const current = state.active ? state.steps[state.index] : undefined;
   const stop = current ? resolveTourStop(current) : null;
-  const href = stop ? `${stop.path}${stop.search}` : null;
+  const href = stop ? `${stop.path}${stop.search ?? ''}` : null;
 
   useEffect(() => {
-    if (stop && href && !isAtTourStop(stop, location)) void navigate(href);
+    if (stop && !isAtTourStop(stop, location)) void navigate({ pathname: stop.path, search: stop.search });
     // Only a step change navigates; the user wandering off must not be pulled back.
   }, [href, state.index, state.active]);
 

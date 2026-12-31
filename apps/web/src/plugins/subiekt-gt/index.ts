@@ -69,7 +69,6 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
         wizard: subiektSetupRoute,
         code: 'GT',
         place: 'products',
-        counts: 'accounts',
         order: 5,
         loginFields: [
           {

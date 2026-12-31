@@ -14,9 +14,12 @@ import type { TourStepInput } from './tour-context';
 
 export interface TourStop {
   path: string;
-  /** Query the page needs to show the target, e.g. `?tab=actions`. Empty when it needs none. */
-  search: string;
   target: string;
+  /**
+   * The query the page needs to show the target, e.g. `?tab=actions`; `''` clears the query.
+   * Undefined leaves the one it has.
+   */
+  search?: string;
   /** The page a link in the step leads to, and what to highlight there. */
   follow?: { path: string; targets: readonly string[]; prefix?: boolean };
 }
@@ -28,8 +31,8 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
     return stop
       ? {
           path: generatePath(`/${stop.routePattern}`),
-          search: '',
           target: stop.target,
+          search: stop.search,
           follow: stop.follow ? { path: `/${stop.follow.pathPrefix}`, targets: [stop.follow.target], prefix: true } : undefined,
         }
       : null;
@@ -45,20 +48,29 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
   });
   return {
     path: generatePath(`/${entry.routePattern}`, params),
-    search: entry.search ?? '',
+    search: entry.search,
     target: entry.target,
     follow: entry.follow ? { path: generatePath(`/${entry.follow.routePattern}`), targets: entry.follow.targets } : undefined,
   };
 }
 
-/** Whether the browser shows the page of this stop, on the tab it asks for. */
+/**
+ * Whether the query shown has what the stop asks for. Other keys may stay (`?tab=actions&from=bell`
+ * shows `?tab=actions`); `''` asks for no query at all; undefined asks for nothing.
+ */
+export function showsTourStopQuery(search: string | undefined, shownSearch: string): boolean {
+  if (search === undefined) return true;
+  if (search === '') return shownSearch === '';
+  const shown = new URLSearchParams(shownSearch);
+  return [...new URLSearchParams(search)].every(([key, value]) => shown.get(key) === value);
+}
+
+/** Whether the browser shows the page of this stop, with the query it asks for. */
 export function isAtTourStop(
   stop: Pick<TourStop, 'path' | 'search'>,
   location: { pathname: string; search: string }
 ): boolean {
-  if (stop.path !== location.pathname) return false;
-  const shown = new URLSearchParams(location.search);
-  return [...new URLSearchParams(stop.search)].every(([key, value]) => shown.get(key) === value);
+  return stop.path === location.pathname && showsTourStopQuery(stop.search, location.search);
 }
 
 /** Whether a person without the right to change settings can open this step's page (the view tour skips the rest). */

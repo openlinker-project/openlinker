@@ -17,12 +17,9 @@ async function findByName(ol: OlApi, name: string): Promise<{ id: string } | nul
   return list.find((c) => c.name === name) ?? null;
 }
 
-test('P001 catalogue lists the Amazon card', async ({ page }) => {
+test('P001 adding a connection offers Amazon', async ({ page }) => {
   await page.goto('/connections/new');
-  const card = page.getByText('Amazon', { exact: true }).first();
-  await expect(card).toBeVisible();
-  await expect(page.getByText('Sell on Amazon: import orders, link and publish listings, keep stock and prices in sync.')).toBeVisible();
-  await expect(page.getByText('Marketplace').first()).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Amazon/ })).toBeVisible();
 });
 
 test('P002 setup page states one connection is one account in one region', async ({ page }) => {

@@ -73,7 +73,7 @@ describe('completedStepItemKeys', () => {
       completedStepItemKeys(
         { mutationKey: ['connections', 'test'], variables: A, meta: undefined, before, result },
         RELEASE_STEPS,
-        '0.26.0'
+        '0.27.0'
       );
 
     it('should complete when the test passes and no permission is missing', () => {

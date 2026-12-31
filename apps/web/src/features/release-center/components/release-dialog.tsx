@@ -2,7 +2,7 @@
  * Release dialog (#4147, ADR-086)
  *
  * Two steps on the Radix `Dialog` (focus trap, focus restore and Esc come from
- * it): the highlighted changelog entries, then the setup steps of this update.
+ * it): the highlighted changelog entries, then the setup steps and the guides of this update.
  * Presentational: the host decides when it opens and what closing writes.
  * "Don't show again" exists only on the changelog step, and an operator or
  * viewer sees "Needs an administrator" with no write control.
@@ -26,6 +26,8 @@ export interface ReleaseDialogProps {
   highlights: readonly ChangelogEntry[];
   overflow: number;
   rows: readonly ReleaseStepRow[];
+  /** Guides of this update not seen yet: walked after the setup steps. */
+  guideIds?: readonly string[];
   /** Admin: may complete installation steps. Everyone else is only shown where. */
   canWriteSteps: boolean;
   /** Closing without leaving: writes the cursor (and `skipDialog` when ticked). */
@@ -41,12 +43,17 @@ export function ReleaseDialog({
   highlights,
   overflow,
   rows,
+  guideIds = [],
   canWriteSteps,
   onClose,
   onFullChangelog,
   onStartGuide,
 }: ReleaseDialogProps): ReactElement {
-  const copy = useMessages('release-center').dialog;
+  const messages = useMessages('release-center');
+  const copy = messages.dialog;
+  const guideCopy = messages.showcases;
+  // A guide without copy is a catalog bug the invariants catch; its id is never shown.
+  const guides = guideIds.filter((id): id is keyof typeof guideCopy => id in guideCopy);
   const stepCopy = useStepCopy();
   const plural = usePlural();
   const [step, setStep] = useState<0 | 1>(0);
@@ -87,7 +94,8 @@ export function ReleaseDialog({
     }
   }, [open]);
   const openRows = rows.filter((row) => !row.done);
-  const hasGuide = openRows.length > 0;
+  const hasSteps = openRows.length > 0;
+  const hasGuide = hasSteps || guides.length > 0;
   const total = hasGuide ? 2 : 1;
 
   return (
@@ -188,10 +196,11 @@ export function ReleaseDialog({
             </div>
           ) : (
             <div className="release-dialog__pane" key="guide" data-dir={direction} ref={setPane}>
-              <DialogTitle className="release-dialog__title">{copy.guideTitle}</DialogTitle>
+              <DialogTitle className="release-dialog__title">{hasSteps ? copy.guideTitle : copy.newsTitle}</DialogTitle>
               <DialogDescription id="release-dialog-desc" className="release-dialog__lead">
-                {canWriteSteps ? copy.guideLeadAdmin : copy.guideLeadReadOnly}
+                {!hasSteps ? copy.newsLead : canWriteSteps ? copy.guideLeadAdmin : copy.guideLeadReadOnly}
               </DialogDescription>
+              {hasSteps ? (
               <ul className="release-dialog__steplist">
                 {openRows.map((row, index) => {
                   const text = stepCopy(row.step.id);
@@ -223,6 +232,17 @@ export function ReleaseDialog({
                   );
                 })}
               </ul>
+              ) : null}
+              {guides.length > 0 ? (
+                <div className="release-dialog__group">
+                  {hasSteps ? <h4>{copy.newsTitle}</h4> : null}
+                  <ul className="release-dialog__news">
+                    {guides.map((id) => (
+                      <li key={id}>{guideCopy[id].title}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           )}
         </motion.div>
@@ -259,7 +279,7 @@ export function ReleaseDialog({
                   {copy.later}
                 </Button>
                 <Button ref={primaryRef} onClick={() => onStartGuide(openRows, false)}>
-                  {canWriteSteps ? copy.startGuide : copy.showWhere}{' '}
+                  {canWriteSteps || guides.length > 0 ? copy.startGuide : copy.showWhere}{' '}
                   <ReleaseIcon name="arrow-right" size={14} />
                 </Button>
               </div>
