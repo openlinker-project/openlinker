@@ -35,26 +35,39 @@ function Harness({
 afterEach(cleanup);
 
 describe('VonHalskyStructuredSection', () => {
-  it('should show the stored settings and sync each to its own field', () => {
+  it('should show a saved store read-only and say that another store is a new connection', () => {
     const sync = vi.fn();
     renderWithProviders(<Harness sync={sync} />);
 
-    expect(screen.getByLabelText('Environment')).toHaveValue('stage');
+    expect(screen.getByLabelText('Environment')).toHaveValue('Test environment (Stage)');
+    expect(screen.getByLabelText('Environment')).toBeDisabled();
     expect(screen.getByLabelText('Organization ID')).toHaveValue(STORED.organizationId);
+    expect(screen.getByLabelText('Organization ID')).toBeDisabled();
+    expect(screen.getByText(/Another environment needs a new connection/)).toBeInTheDocument();
+    expect(screen.getByText(/To use another store, add a new connection/)).toBeInTheDocument();
+    expect(sync).not.toHaveBeenCalled();
+  });
 
+  it('should let the operator fill in a store that was never saved and sync each field', () => {
+    const sync = vi.fn();
+    renderWithProviders(<Harness sync={sync} config={{}} />);
+
+    expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Environment'), { target: { value: 'production' } });
     fireEvent.change(screen.getByLabelText('Organization ID'), { target: { value: 'abc' } });
     expect(sync).toHaveBeenCalledWith('vonHalskyEnvironment', 'production');
     expect(sync).toHaveBeenCalledWith('vonHalskyOrganizationId', 'abc');
   });
 
-  it('should offer "Not set" only when the config has no environment', () => {
-    renderWithProviders(<Harness config={{}} />);
-    expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();
+  it('should keep an unreadable organization ID editable while the environment stays fixed', () => {
+    renderWithProviders(<Harness config={{ environment: 'production', organizationId: '12345' }} />);
+    expect(screen.getByLabelText('Environment')).toBeDisabled();
+    expect(screen.getByLabelText('Organization ID')).toBeEnabled();
+    expect(screen.getByLabelText('Organization ID')).toHaveValue('12345');
   });
 
-  it('should disable the inputs while the raw config cannot be read', () => {
-    renderWithProviders(<Harness configIsParseable={false} />);
+  it('should disable the editable inputs while the raw config cannot be read', () => {
+    renderWithProviders(<Harness configIsParseable={false} config={{}} />);
     expect(screen.getByLabelText('Environment')).toBeDisabled();
     expect(screen.getByLabelText('Organization ID')).toBeDisabled();
   });

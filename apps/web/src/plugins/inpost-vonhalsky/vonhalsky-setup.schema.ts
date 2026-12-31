@@ -45,6 +45,10 @@ function msg(key: SchemaKey): { error: () => string } {
 
 export const vonHalskyOrganizationIdRule = z.string().trim().regex(UUID, msg('organizationIdFormat'));
 
+export function isVonHalskyOrganizationId(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value.trim());
+}
+
 export const vonHalskySetupSchema = z.object({
   name: z.string().trim().min(1, msg('nameRequired')),
   environment: z.enum(VONHALSKY_ENVIRONMENT_VALUES),

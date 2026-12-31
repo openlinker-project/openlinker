@@ -11,7 +11,11 @@
 import { z } from 'zod';
 import type { ConnectionConfigContribution } from '../../shared/plugins';
 import { readConfigString, readOptionalConfigString } from '../../shared/plugins';
-import { VONHALSKY_ENVIRONMENT_VALUES, vonHalskyOrganizationIdRule } from './vonhalsky-setup.schema';
+import {
+  VONHALSKY_ENVIRONMENT_VALUES,
+  isVonHalskyOrganizationId,
+  vonHalskyOrganizationIdRule,
+} from './vonhalsky-setup.schema';
 
 declare module '../../shared/plugins/plugin.types' {
   interface PluginEditConnectionFields {
@@ -49,3 +53,25 @@ export const vonHalskyConnectionConfig: ConnectionConfigContribution = {
     return next;
   },
 };
+
+export type VonHalskyEnvironment = (typeof VONHALSKY_ENVIRONMENT_VALUES)[number];
+
+/**
+ * The store fields of a saved connection that can no longer change, read from
+ * the persisted config. A missing or unreadable value is null and stays
+ * editable, so a connection saved without one can be repaired. The API applies
+ * the same rule.
+ */
+export function readFixedVonHalskyStore(config: Readonly<Record<string, unknown>>): {
+  environment: VonHalskyEnvironment | null;
+  organizationId: string | null;
+} {
+  const environment = config.environment;
+  const organizationId = config.organizationId;
+  return {
+    environment: (VONHALSKY_ENVIRONMENT_VALUES as readonly unknown[]).includes(environment)
+      ? (environment as VonHalskyEnvironment)
+      : null,
+    organizationId: isVonHalskyOrganizationId(organizationId) ? organizationId.trim() : null,
+  };
+}

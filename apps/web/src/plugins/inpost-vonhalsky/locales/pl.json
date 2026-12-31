@@ -1,6 +1,8 @@
 {
   "connectionConfig": {
+    "environmentFixed": "Ustawione przy tworzeniu połączenia. Inne środowisko wymaga nowego połączenia.",
     "environmentUnset": "Nie ustawiono",
+    "organizationIdFixed": "Ustawione przy tworzeniu połączenia. Aby użyć innego sklepu, dodaj nowe połączenie.",
     "sectionTitle": "Ustawienia InPost Buy"
   },
   "credentials": {
@@ -99,11 +101,11 @@
     "allScopes": "InPost odrzucił uprawnienia aplikacji. W panelu Merchant Portal otwórz Integrations → API i zaznacz wszystkie pięć uprawnień. Jeśli nie można ich zmienić, utwórz nową aplikację i wpisz jej klucze w ustawieniach połączenia.",
     "keys": "InPost odrzucił Client ID lub Client secret. Sprawdź oba oraz to, czy pochodzą z wybranego środowiska. Jeśli nie masz już sekretu, utwórz nową aplikację w panelu Merchant Portal.",
     "noAnswer": "InPost nie odpowiedział. Przetestuj ponownie za kilka minut.",
-    "organization": "Klucze działają, ale nie mają dostępu do tej organizacji. Skopiuj Organization ID jeszcze raz z Integrations → API w panelu Merchant Portal. To nie jest pierwszy identyfikator w adresie panelu.",
+    "organization": "Klucze działają, ale nie mają dostępu do tej organizacji. Porównaj Organization ID z tym na stronie Integrations → API w panelu Merchant Portal. To nie jest pierwszy identyfikator w adresie panelu. Jeśli jest inny, dodaj nowe połączenie z poprawnym ID.",
     "scopes": "Klucze działają, ale aplikacja nie ma uprawnienia {scopes}. W panelu Merchant Portal otwórz Integrations → API i zaznacz wszystkie pięć uprawnień. Jeśli nie można ich zmienić, utwórz nową aplikację i wpisz jej klucze w ustawieniach połączenia.",
     "settings": "Brakuje środowiska, Organization ID lub klucza. Otwórz ustawienia połączenia i uzupełnij je.",
     "status": "InPost odpowiedział błędem (HTTP {status}). Przetestuj ponownie za kilka minut.",
-    "statusRefused": "InPost odrzucił zapytanie (HTTP {status}). Ten sam test znowu się nie uda. Otwórz ustawienia połączenia i sprawdź środowisko oraz Organization ID.",
+    "statusRefused": "InPost odrzucił zapytanie (HTTP {status}). Ten sam test znowu się nie uda. Sprawdź środowisko oraz Organization ID w ustawieniach połączenia. Jeśli któreś z nich jest błędne, dodaj nowe połączenie.",
     "unknown": "OpenLinker nie rozumie odpowiedzi InPost. Przetestuj ponownie za kilka minut."
   }
 }
