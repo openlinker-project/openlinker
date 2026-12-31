@@ -76,6 +76,28 @@ export function unitLine(price = 49.99, offer: Json = {}): Json {
   };
 }
 
+/**
+ * One unit on a price program ('Cenowy Sztos'), shaped as `OrderOfferInfo` and
+ * `OrderOfferInfoProgramPrice` in OpenAPI 1.7.12: base 59.99, promotion 49.99,
+ * program discount 10.00 (InPost 6.00, the seller 4.00), final 39.99.
+ */
+export function programLine(offer: Json = {}): Json {
+  return unitLine(39.99, {
+    basePrice: pln(59.99),
+    promotionPrice: pln(49.99),
+    programPrice: {
+      price: pln(39.99),
+      discount: pln(10),
+      discountSplit: {
+        totalDiscount: pln(10),
+        inpostShare: pln(6),
+        merchantShare: pln(4),
+      },
+    },
+    ...offer,
+  });
+}
+
 function order(overrides: Json): Json {
   return {
     id: 'VH-1001',

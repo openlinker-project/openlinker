@@ -11,6 +11,7 @@ import { Logger } from '@openlinker/shared/logging';
 import {
   lockerOrder,
   pln,
+  programLine,
   refundRow,
 } from '../../../__tests__/vonhalsky-order.fixture';
 import {
@@ -287,6 +288,26 @@ describe('VonHalskyOrderSourceAdapter', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toContain('-4.98 PLN');
       expect(warn.mock.calls[0][0]).not.toMatch(/Testowa|@/);
+      expect(warn.mock.calls[0][0]).not.toContain('InPost share');
+    });
+
+    it('should name the InPost share of the price program when the gap equals it', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      // The total counts the InPost share of 6.00, the line does not.
+      const order = lockerOrder({ orderLines: [programLine()], finalPrice: pln(55.98) });
+      const { adapter } = await setup(answer(200, order));
+      expect((await adapter.getOrder({ externalOrderId: 'VH-1001' })).items[0].price).toBe(39.99);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('difference: 6.00 PLN');
+      expect(warn.mock.calls[0][0]).toContain('InPost share of the price program discount (6.00 PLN)');
+    });
+
+    it('should not warn about a program order whose parts add up', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      const order = lockerOrder({ orderLines: [programLine()], finalPrice: pln(49.98) });
+      const { adapter } = await setup(answer(200, order));
+      await adapter.getOrder({ externalOrderId: 'VH-1001' });
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 

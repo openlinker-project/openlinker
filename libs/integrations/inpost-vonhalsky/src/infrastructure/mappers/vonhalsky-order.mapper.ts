@@ -6,6 +6,10 @@
  * throws. Everything else is optional: buyer data exists only after InPost
  * accepted the order.
  *
+ * The price of a line is `offer.finalPrice`, what the buyer paid. The base
+ * price, the promotion price and the price program are read only to explain a
+ * total that does not add up.
+ *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/mappers
  */
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
@@ -19,9 +23,11 @@ import type {
   VonHalskyAddress,
   VonHalskyCustomer,
   VonHalskyDelivery,
+  VonHalskyDiscountSplit,
   VonHalskyInvoiceRequest,
   VonHalskyOrder,
   VonHalskyOrderUnit,
+  VonHalskyProgramPrice,
 } from '../../domain/types/vonhalsky-order.types';
 
 /** What the feed needs from a list row. */
@@ -90,7 +96,30 @@ function readUnit(line: unknown): VonHalskyOrderUnit {
     externalId: readJsonText(offer?.externalId),
     name: readJsonText(readJsonObject(offer?.product)?.name),
     price: required(readJsonMoney(offer?.finalPrice), 'price on a line'),
+    basePrice: readJsonMoney(offer?.basePrice),
+    promotionPrice: readJsonMoney(offer?.promotionPrice),
+    program: readProgramPrice(offer?.programPrice),
   };
+}
+
+/** Read only to explain a total that does not add up, so a field that cannot be read gives null. */
+function readProgramPrice(value: unknown): VonHalskyProgramPrice | null {
+  const source = readJsonObject(value);
+  const price = readJsonMoney(source?.price);
+  const discount = readJsonMoney(source?.discount);
+  return price === null || discount === null
+    ? null
+    : { price, discount, split: readDiscountSplit(source?.discountSplit) };
+}
+
+function readDiscountSplit(value: unknown): VonHalskyDiscountSplit | null {
+  const source = readJsonObject(value);
+  const total = readJsonMoney(source?.totalDiscount);
+  const inpostShare = readJsonMoney(source?.inpostShare);
+  const merchantShare = readJsonMoney(source?.merchantShare);
+  return total === null || inpostShare === null || merchantShare === null
+    ? null
+    : { total, inpostShare, merchantShare };
 }
 
 function readCustomer(value: unknown): VonHalskyCustomer | null {

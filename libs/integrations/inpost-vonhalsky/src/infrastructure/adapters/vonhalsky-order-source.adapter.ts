@@ -42,7 +42,11 @@ import {
 import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
-import { readJsonObject, readJsonText } from '../../domain/policies/vonhalsky-json.policy';
+import {
+  readJsonObject,
+  readJsonText,
+  toVonHalskyMinorUnits,
+} from '../../domain/policies/vonhalsky-json.policy';
 import {
   decideVonHalskyOrderCancel,
   isClosedVonHalskyOrderStatus,
@@ -75,6 +79,7 @@ import {
 import {
   toVonHalskyIncomingOrder,
   VONHALSKY_DELIVERY_NAMES,
+  vonHalskyProgramInpostShare,
   vonHalskyTotalDifference,
 } from '../mappers/vonhalsky-incoming-order.mapper';
 import {
@@ -181,13 +186,31 @@ export class VonHalskyOrderSourceAdapter
     const order = await this.readOrder(input.externalOrderId);
     const difference = vonHalskyTotalDifference(order);
     if (difference !== 0) {
-      this.logger.warn(
-        `The lines and the delivery of the InPost Von Halsky order ${order.id} do not add up to its ` +
-          `total: ${difference.toFixed(2)} ${order.finalPrice.currency} is missing, so a sales ` +
-          `document can be refused [connectionId=${this.connectionId}]`,
-      );
+      this.warnTotalGap(order, difference);
     }
     return toVonHalskyIncomingOrder(order);
+  }
+
+  /**
+   * The specification says that a line price includes the price program
+   * discount. A gap equal to the InPost share of that discount shows that
+   * InPost counts the share on one side only (see "Price program" in the
+   * README).
+   */
+  private warnTotalGap(order: VonHalskyOrder, difference: number): void {
+    const { currency } = order.finalPrice;
+    const share = vonHalskyProgramInpostShare(order);
+    const isShare =
+      share !== null && toVonHalskyMinorUnits(Math.abs(difference)) === toVonHalskyMinorUnits(share);
+    const cause = isShare
+      ? ` The difference equals the InPost share of the price program discount ` +
+        `(${share.toFixed(2)} ${currency}).`
+      : '';
+    this.logger.warn(
+      `The lines and the delivery of the InPost Von Halsky order ${order.id} do not add up to its ` +
+        `total (difference: ${difference.toFixed(2)} ${currency}), so a sales document can be ` +
+        `refused.${cause} [connectionId=${this.connectionId}]`,
+    );
   }
 
   async headCursor(): Promise<string | null> {

@@ -17,9 +17,14 @@ import {
   lockerOrder,
   OFFER_ID,
   pln,
+  programLine,
   unitLine,
 } from '../../../__tests__/vonhalsky-order.fixture';
-import { toVonHalskyIncomingOrder, vonHalskyTotalDifference } from '../vonhalsky-incoming-order.mapper';
+import {
+  toVonHalskyIncomingOrder,
+  vonHalskyProgramInpostShare,
+  vonHalskyTotalDifference,
+} from '../vonhalsky-incoming-order.mapper';
 import { readVonHalskyOrder } from '../vonhalsky-order.mapper';
 
 type Json = Record<string, unknown>;
@@ -313,6 +318,84 @@ describe('toVonHalskyIncomingOrder', () => {
     ])('should compare the total with the parts for %s', (_name, price, expected) => {
       const order = readVonHalskyOrder(withDelivery(courierOrder(), { price }));
       expect(vonHalskyTotalDifference(order)).toBe(expected);
+    });
+  });
+
+  describe('price program', () => {
+    // Two program units by courier with free delivery, as the specification describes them.
+    const programOrder = (overrides: Json = {}): Json =>
+      courierOrder({ orderLines: [programLine(), programLine()], finalPrice: pln(79.98), ...overrides });
+
+    it('should read the base price, the promotion price and the split of the program discount', () => {
+      expect(readVonHalskyOrder(programOrder()).units[0]).toMatchObject({
+        price: { amount: 39.99, currency: 'PLN' },
+        basePrice: { amount: 59.99, currency: 'PLN' },
+        promotionPrice: { amount: 49.99, currency: 'PLN' },
+        program: {
+          price: { amount: 39.99, currency: 'PLN' },
+          discount: { amount: 10, currency: 'PLN' },
+          split: {
+            total: { amount: 10, currency: 'PLN' },
+            inpostShare: { amount: 6, currency: 'PLN' },
+            merchantShare: { amount: 4, currency: 'PLN' },
+          },
+        },
+      });
+    });
+
+    it('should keep the line at the price that the buyer paid, so that the totals add up', () => {
+      const order = readVonHalskyOrder(programOrder());
+      const incoming = toVonHalskyIncomingOrder(order);
+      expect(incoming.items).toEqual([expect.objectContaining({ quantity: 2, price: 39.99 })]);
+      expect(incoming.totals).toMatchObject({ subtotal: 79.98, shipping: 0, total: 79.98 });
+      expect(incoming.totals).not.toHaveProperty('discountTotal');
+      expect(vonHalskyTotalDifference(order)).toBe(0);
+    });
+
+    it('should add up the InPost share of all units', () => {
+      expect(vonHalskyProgramInpostShare(readVonHalskyOrder(programOrder()))).toBe(12);
+    });
+
+    it.each([
+      ['no unit is on a program', courierOrder()],
+      [
+        'the program has no split',
+        courierOrder({
+          orderLines: [programLine({ programPrice: { price: pln(39.99), discount: pln(10) } })],
+        }),
+      ],
+      [
+        'the split is in another currency',
+        courierOrder({
+          orderLines: [
+            programLine({
+              programPrice: {
+                price: pln(39.99),
+                discount: pln(10),
+                discountSplit: {
+                  totalDiscount: { amount: 10, currency: 'EUR' },
+                  inpostShare: { amount: 6, currency: 'EUR' },
+                  merchantShare: { amount: 4, currency: 'EUR' },
+                },
+              },
+            }),
+          ],
+        }),
+      ],
+    ])('should report no InPost share when %s', (_name, answer) => {
+      expect(vonHalskyProgramInpostShare(readVonHalskyOrder(answer))).toBeNull();
+    });
+
+    it('should still read an order whose program cannot be read', () => {
+      const answer = courierOrder({
+        orderLines: [programLine({ basePrice: null, programPrice: { price: pln(39.99) } })],
+        finalPrice: pln(39.99),
+      });
+      expect(readVonHalskyOrder(answer).units[0]).toMatchObject({
+        price: { amount: 39.99, currency: 'PLN' },
+        basePrice: null,
+        program: null,
+      });
     });
   });
 
