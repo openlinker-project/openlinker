@@ -185,6 +185,25 @@ the order:
 | InPost does not answer, or a refund cannot be read | Refused, and nothing changes |
 | *Order source* is off, the connection is off, or InPost refuses the keys | Refused: fix the connection first |
 
+### Price program
+
+InPost can lower the price of an offer through a price program ("Cenowy Sztos"). InPost and the seller each pay
+a part of that discount. The order line then carries `basePrice`, `promotionPrice`, `finalPrice` and
+`programPrice`, with `discountSplit` (`totalDiscount`, `inpostShare`, `merchantShare`).
+
+- **Line price**: OpenLinker uses `offer.finalPrice`, which is what the buyer paid. According to OpenAPI 1.7.12,
+  it includes the promotion and the whole program discount, and the order `finalPrice` includes all discounts and
+  the delivery. The lines and the delivery then add up to the order total, so a sales document is issued at the
+  price that the buyer paid.
+- **InPost share**: OpenLinker does not put it on the order or on the sales document.
+- **Not seen on Stage yet**: no order with a price program has been seen, and the specification has no example.
+  When the lines and the delivery of an order do not add up to its total, the order source logs a warning. When
+  the difference equals the InPost share, the warning says so. Such a warning shows that InPost counts the share
+  in one amount and not in the other. Tell the OpenLinker team, with the order id.
+
+Open question for InPost: does InPost pay `inpostShare` to the seller, and what must the seller's invoice or
+receipt to the buyer show for it?
+
 ## Tokens
 
 - A token lives about 10 minutes. There is no refresh token, so OpenLinker logs in again.

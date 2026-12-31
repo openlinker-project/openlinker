@@ -86,13 +86,35 @@ export interface VonHalskyInvoiceRequest {
   readonly address: VonHalskyAddress | null;
 }
 
+/** How the price program split its discount between InPost and the seller, for one unit. */
+export interface VonHalskyDiscountSplit {
+  readonly total: VonHalskyMoney;
+  readonly inpostShare: VonHalskyMoney;
+  readonly merchantShare: VonHalskyMoney;
+}
+
+/** The price program ('Cenowy Sztos') on one unit. */
+export interface VonHalskyProgramPrice {
+  readonly price: VonHalskyMoney;
+  readonly discount: VonHalskyMoney;
+  /** Null when InPost sent no split, or one that cannot be read. */
+  readonly split: VonHalskyDiscountSplit | null;
+}
+
 /** One unit. InPost sends two units of an offer as two equal lines, without a line id. */
 export interface VonHalskyOrderUnit {
   readonly offerId: string;
   /** The seller's own reference on the offer. */
   readonly externalId: string | null;
   readonly name: string | null;
+  /** What the buyer paid for the unit, after the promotion and the price program. */
   readonly price: VonHalskyMoney;
+  /** The price without discounts. Null when InPost sent none. */
+  readonly basePrice: VonHalskyMoney | null;
+  /** The price after the promotion. Null when no promotion applies. */
+  readonly promotionPrice: VonHalskyMoney | null;
+  /** Null when no price program applies, or when it cannot be read. */
+  readonly program: VonHalskyProgramPrice | null;
 }
 
 export interface VonHalskyOrder {

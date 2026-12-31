@@ -15,6 +15,13 @@
  * `customerEmail` is the hashed `delivery.email`, unchanged, because InPost
  * links the parcel to the order by it.
  *
+ * Lines. The price of a line is `offer.finalPrice`: what the buyer paid,
+ * after the promotion and the price program ('Cenowy Sztos'). The InPost share
+ * of the program discount is not on the order. The specification says that the
+ * lines and the delivery then add up to `finalPrice`. No order with a program
+ * has been seen on Stage, so `vonHalskyProgramInpostShare` lets the order
+ * source name the share when they do not add up.
+ *
  * Not set: a ship-by date (`expectedDeliveryDate` is the buyer's delivery date,
  * so a late order would look on time) and a tax rate (InPost reports none, so
  * the catalogue rate applies).
@@ -113,6 +120,19 @@ export function vonHalskyTotalDifference(order: VonHalskyOrder): number {
   const parts =
     sumMinorUnits(order.units) + toVonHalskyMinorUnits(order.delivery?.price?.amount ?? 0);
   return (toVonHalskyMinorUnits(order.finalPrice.amount) - parts) / 100;
+}
+
+/**
+ * The InPost share of the price program discount on all units, in the order's
+ * currency. Null when no unit carries a split. A share in another currency is
+ * left out.
+ */
+export function vonHalskyProgramInpostShare(order: VonHalskyOrder): number | null {
+  const shares = order.units.flatMap((unit) => {
+    const share = unit.program?.split?.inpostShare;
+    return share?.currency === order.finalPrice.currency ? [toVonHalskyMinorUnits(share.amount)] : [];
+  });
+  return shares.length === 0 ? null : shares.reduce((sum, share) => sum + share, 0) / 100;
 }
 
 function sumMinorUnits(units: readonly VonHalskyOrderUnit[]): number {
