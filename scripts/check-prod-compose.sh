@@ -18,7 +18,8 @@ fail() { echo "check-prod-compose: $*" >&2; exit 1; }
 cp "$ROOT/.env.prod.example" full.env
 for name in "${SECRETS[@]}"; do
   grep -q "^$name=\$" full.env || fail "$name must be listed empty in .env.prod.example"
-  sed -i "s|^$name=\$|$name=test-value|" full.env
+  sed "s|^$name=\$|$name=test-value|" full.env > .env
+  mv .env full.env
 done
 
 cp full.env .env

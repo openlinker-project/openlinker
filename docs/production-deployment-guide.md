@@ -20,7 +20,8 @@ Everything runs from one file, [`docker-compose.prod.yml`](../docker-compose.pro
 ## 1. Before you start
 
 - A Linux server with Docker and the Docker Compose plugin (2.24 or newer), and `git`.
-  No other Docker plugin is needed.
+  An amd64 server needs no other Docker plugin. An arm64 server also needs
+  `buildx`, to build the images.
 - Two host names on the **same domain** pointing at the server, for example
   `panel.example.com` and `api.example.com`.
 - HTTPS. Browsers refuse the login cookies over plain HTTP everywhere except
@@ -170,6 +171,10 @@ docker compose up -d
 ```
 
 ## 9. Upgrade
+
+Check first that `.env` has the line `COMPOSE_FILE=docker-compose.prod.yml`, and
+add it if it is missing. Without it the last command below starts the development
+stack instead of upgrading yours.
 
 ```bash
 docker compose exec backup bash /scripts/pg-backup-once.sh

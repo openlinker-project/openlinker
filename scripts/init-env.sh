@@ -23,9 +23,11 @@ tr -d '\r' < .env.prod.example | sed \
   -e "s|^OL_BOOTSTRAP_ADMIN_PASSWORD=\$|&$(hex 12)|" > .env
 
 if [ "${1:-}" = local ]; then
-  sed -i -e 's|^WEB_URL=.*|WEB_URL=http://localhost:8090|' \
+  # No `sed -i`: it differs on macOS, where check-prod-compose.sh runs this too.
+  sed -e 's|^WEB_URL=.*|WEB_URL=http://localhost:8090|' \
     -e 's|^API_URL=.*|API_URL=http://localhost:3000|' \
-    -e 's|^OL_COOKIE_DOMAIN=.*|OL_COOKIE_DOMAIN=|' .env
+    -e 's|^OL_COOKIE_DOMAIN=.*|OL_COOKIE_DOMAIN=|' .env > .env.tmp
+  mv .env.tmp .env
 else
   echo "Now set WEB_URL, API_URL and OL_COOKIE_DOMAIN in .env."
 fi

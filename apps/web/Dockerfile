@@ -30,7 +30,8 @@
 # default for every self-hosted instance — emits `noindex` (#3709).
 # On the build machine's own platform: the output is static files, so a
 # multi-arch build (#1497) compiles once.
-# The default is for builds without buildx, where BUILDPLATFORM is empty.
+# The default is for builds without buildx, where BUILDPLATFORM is empty. It is not
+# the host's platform: an arm64 host without buildx needs amd64 emulation.
 FROM --platform=${BUILDPLATFORM:-linux/amd64} node:22.24.0-alpine3.24 AS build
 
 # Pinned to match the repo's packageManager field (package.json).

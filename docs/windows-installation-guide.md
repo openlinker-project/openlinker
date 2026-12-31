@@ -81,8 +81,9 @@ in**.
 
 > **`docker compose down -v` deletes the database and all backups.**
 
-Upgrading and restoring a backup work as in the
-[Linux guide](./production-deployment-guide.md#8-restore), with the same commands.
+[Restoring a backup](./production-deployment-guide.md#8-restore) and
+[upgrading](./production-deployment-guide.md#9-upgrade) work as on Linux, with the
+same commands.
 
 ## 5. When something is wrong
 
@@ -91,6 +92,6 @@ Upgrading and restoring a backup work as in the
 | `error during connect` or `cannot find the file specified` | Docker Desktop is not running. Start it and wait until it says it is running. |
 | `no configuration file provided` | You are in another folder. Run `cd $HOME\openlinker` first. |
 | `ports are not available` or `port is already allocated` | Another program uses the port. Set `WEB_HOST_PORT` or `API_HOST_PORT` in `.env`, and the same port in `WEB_URL` or `API_URL`. |
-| `web` or `backup` keeps restarting, the log says `not found` or `\r` | The scripts have Windows line endings. Clone the newest version into a new folder. |
+| `web` or `backup` keeps restarting, the log says `not found` or `\r` | The scripts have Windows line endings. Clone the newest version into a new folder. You need to do this only once. |
 | Login shows a network error | Open the panel at exactly the address in `WEB_URL`. |
 | The build stops or the computer freezes | Not enough memory. Close other programs and run `docker compose up -d` again. |

@@ -812,8 +812,16 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.migrate_image == 'true') }}
     steps:
       - uses: actions/checkout@v4
+      # DOCKER_BUILDKIT=0, as in the smoke test above. The worker stage adds a few
+      # steps on the same layers. Together they cover every stage cd.yml builds here.
       - name: Build migrate stage
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build --target migrate -f Dockerfile . --tag ol-migrate-smoke
+      - name: Build worker stage
+        env:
+          DOCKER_BUILDKIT: '0'
+        run: docker build --target worker -f Dockerfile .
       - name: Start Postgres
         run: |
           docker network create ol-migrate-smoke

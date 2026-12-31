@@ -177,9 +177,11 @@ Each is built for `linux/amd64` and `linux/arm64` and tagged `X.Y.Z`, `X.Y`,
 **Publishing is off** until the repository variable `PUBLISH_IMAGES` is `true`.
 While it is off, a tag builds none of these images. To switch it on:
 
-1. Set the variable: `gh variable set PUBLISH_IMAGES --body true`.
-2. Cut a release. GHCR creates both packages as private.
-3. Make each package public in the organisation's package settings, otherwise
+1. Run `bash scripts/release-images.sh check 0.0.0-test`. It builds both platforms
+   and scans them, which no pull request does.
+2. Set the variable: `gh variable set PUBLISH_IMAGES --body true`.
+3. Cut a release. GHCR creates both packages as private.
+4. Make each package public in the organisation's package settings, otherwise
    nobody outside can pull it.
 
 If a release tag has no images (its run was lost, or the tag push started nothing),
