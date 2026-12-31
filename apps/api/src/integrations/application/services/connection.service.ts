@@ -149,8 +149,11 @@ import {
   SYNC_JOBS_SERVICE_TOKEN,
   jobTypesToDiscardOnCapabilityOff,
   ORDER_SYNC_START_CURSOR_KEY,
+  ORDERS_PLACED_FROM_CURSOR_KEY,
   OrderSyncStartModeValues,
   describeInvalidOrderSyncStartDate,
+  describeInvalidOrdersPlacedFrom,
+  parseOrdersPlacedFrom,
   resolveOrderSyncStartModes,
   serializeOrderSyncStart,
 } from '@openlinker/core/sync';
@@ -1594,6 +1597,20 @@ export class ConnectionService implements IConnectionService {
         );
       }
     }
+    // An order the import reads from before the floor would be skipped one by
+    // one (#4776), so the import would look done while it imported nothing of
+    // that part. Refuse it here, where the operator can still move the floor.
+    const floor = parseOrdersPlacedFrom(
+      await this.syncCursors.getCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY)
+    );
+    if (floor !== null && (fromMs === null || fromMs < floor.getTime())) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_IMPORT_BEFORE_PLACED_FROM',
+        `The range starts before the connection's floor "orders placed from" (${floor.toISOString()}); move the floor back first`,
+        { placedFrom: floor.toISOString() }
+      );
+    }
     const runId = `manual:${connectionId}:${generateOrdersImportNonce()}`;
     const first = buildOrdersImportRequest(connectionId, {
       schemaVersion: 1,
@@ -1622,6 +1639,44 @@ export class ConnectionService implements IConnectionService {
       `Started order import ${runId} for connection ${connectionId} (direction: ${request.direction}, from: ${from ?? '-'}, to: ${to ?? '-'})`
     );
     return { runId };
+  }
+
+  /**
+   * Set or remove the floor "orders placed from" (#4776): orders the source
+   * placed before it are not imported unless OpenLinker already holds them.
+   * Null removes the floor, so every order is imported again. A future floor is
+   * refused, because it would skip every new order until then.
+   *
+   * @throws 400 ORDER_SOURCE_NOT_ENABLED / ORDERS_PLACED_FROM_INVALID.
+   */
+  async setOrdersPlacedFrom(
+    connectionId: string,
+    placedFrom: string | null
+  ): Promise<{ placedFrom: string | null }> {
+    const connection = await this.get(connectionId);
+    if (!connection.enabledCapabilities.includes('OrderSource')) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_SOURCE_NOT_ENABLED',
+        'This connection does not import orders',
+        { connectionId }
+      );
+    }
+    if (placedFrom === null) {
+      await this.syncCursors.deleteCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY);
+      this.logger.log(`Removed the orders placed-from floor of connection ${connectionId}`);
+      return { placedFrom: null };
+    }
+    const problem = describeInvalidOrdersPlacedFrom(placedFrom, new Date());
+    if (problem !== null) {
+      throw codedHttpError(HttpStatus.BAD_REQUEST, 'ORDERS_PLACED_FROM_INVALID', problem, {
+        reason: problem.includes('future') ? 'in-future' : 'unparseable',
+      });
+    }
+    const floor = new Date(placedFrom.trim()).toISOString();
+    await this.syncCursors.advanceCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY, floor);
+    this.logger.log(`Set the orders placed-from floor of connection ${connectionId} to ${floor}`);
+    return { placedFrom: floor };
   }
 
   async testConnection(

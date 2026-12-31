@@ -34,7 +34,11 @@ import {
   orderFeedSeededAtCursorKey,
   ORDER_SYNC_START_CURSOR_KEY,
   ORDER_SYNC_STARTED_CURSOR_KEY,
+  ORDERS_PLACED_FROM_CURSOR_KEY,
+  isPlacedBeforeFloor,
+  ordersPlacedFromForStart,
   parseOrderSyncStart,
+  parseOrdersPlacedFrom,
   serializeOrderSyncStarted,
   buildOrdersImportRequest,
   generateOrdersImportNonce,
@@ -187,6 +191,7 @@ import { diffOrderAmendment } from '../../domain/order-amendment-diff';
 import { applyOrderEditsToOrder } from '../../domain/types/order-edits.types';
 import { MissingOrderItemMappingError } from '../../domain/exceptions/missing-order-item-mapping.error';
 import { OrderSyncStartUnavailableError } from '../../domain/exceptions/order-sync-start-unavailable.error';
+import { OrderPlacedBeforeSyncStartError } from '../../domain/exceptions/order-placed-before-sync-start.error';
 import { NoOrderDestinationsAvailableException } from '../../domain/exceptions/no-order-destinations-available.exception';
 
 /**
@@ -429,6 +434,7 @@ export class OrderIngestionService implements IOrderIngestionService {
     if (mode === 'all') {
       // Only the marker: the history poll below then reads from the beginning,
       // and the marker stops a later cursor-less poll from seeding "now".
+      await this.writeOrdersPlacedFrom(connectionId, null);
       await this.syncCursors.advanceCursor(connectionId, seededKey, new Date().toISOString());
       await this.recordAppliedStart(connectionId, { mode: 'all' });
       await this.syncCursors.deleteCursor(connectionId, ORDER_SYNC_START_CURSOR_KEY);
@@ -436,6 +442,9 @@ export class OrderIngestionService implements IOrderIngestionService {
       return null;
     }
 
+    // Taken before the head is read: an order placed after this instant is after
+    // the head too, so the floor can never hide an order the feed reads on from it.
+    const headReadAt = new Date();
     let startCursor: string | null;
     if (intent?.mode === 'from') {
       if (!isOrderFeedDateBootstrap(orderSource)) {
@@ -477,6 +486,10 @@ export class OrderIngestionService implements IOrderIngestionService {
       return null;
     }
 
+    await this.writeOrdersPlacedFrom(
+      connectionId,
+      ordersPlacedFromForStart(intent ?? { mode: 'now' }, headReadAt)
+    );
     await this.syncCursors.advanceCursor(connectionId, cursorKey, startCursor);
     await this.syncCursors.advanceCursor(connectionId, seededKey, new Date().toISOString());
     await this.recordAppliedStart(connectionId, intent ?? { mode: 'now' });
@@ -559,6 +572,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       );
     }
 
+    await this.writeOrdersPlacedFrom(connectionId, ordersPlacedFromForStart(intent, new Date()));
     await this.syncCursors.advanceCursor(connectionId, cursorKey, head);
     await this.syncCursors.advanceCursor(connectionId, seededKey, new Date().toISOString());
     await this.recordAppliedStart(connectionId, intent);
@@ -579,11 +593,76 @@ export class OrderIngestionService implements IOrderIngestionService {
     seededKey: string,
     cursorKey: string
   ): Promise<void> {
+    // The poll reads from the beginning of the feed, so no order may be held back.
+    await this.writeOrdersPlacedFrom(connectionId, null);
     await this.syncCursors.advanceCursor(connectionId, seededKey, new Date().toISOString());
     await this.recordAppliedStart(connectionId, { mode: 'now' });
     await this.syncCursors.deleteCursor(connectionId, ORDER_SYNC_START_CURSOR_KEY);
     this.logger.log(
       `Order source has no orders yet; starting from the beginning of the feed. cursorKey=${cursorKey} (connection: ${connectionId})`
+    );
+  }
+
+  /**
+   * Set the floor "orders placed from" for the start being applied (#4776), or
+   * remove it when the start reads the whole history. Written before the feed is
+   * seeded and NOT best-effort: a seed without its floor would let the older
+   * orders in, so a failure leaves the intent in place and the poll retries.
+   */
+  private async writeOrdersPlacedFrom(connectionId: string, floor: Date | null): Promise<void> {
+    if (floor === null) {
+      await this.syncCursors.deleteCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY);
+      return;
+    }
+    await this.syncCursors.advanceCursor(
+      connectionId,
+      ORDERS_PLACED_FROM_CURSOR_KEY,
+      floor.toISOString()
+    );
+  }
+
+  /**
+   * Refuse an order the connection's floor holds back (#4776): one OpenLinker
+   * does not hold yet, placed before the floor. An order OpenLinker already holds
+   * keeps syncing, because it is OpenLinker's to finish, and an order with no
+   * placed time is ingested, because skipping it would be a guess.
+   *
+   * @throws OrderPlacedBeforeSyncStartError when the order is held back.
+   */
+  private async assertPlacedOnOrAfterFloor(
+    connectionId: string,
+    incoming: IncomingOrder
+  ): Promise<void> {
+    const floor = parseOrdersPlacedFrom(
+      await this.syncCursors.getCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY)
+    );
+    if (floor === null) {
+      return;
+    }
+    const before = isPlacedBeforeFloor(incoming.placedAt, floor);
+    if (before === null) {
+      this.logger.debug(
+        `Order ${incoming.externalOrderId} has no placed time; ingesting it despite the floor ` +
+          `${floor.toISOString()} (connection: ${connectionId})`
+      );
+      return;
+    }
+    if (!before) {
+      return;
+    }
+    const known = await this.identifierMapping.getInternalId(
+      CORE_ENTITY_TYPE.Order,
+      incoming.externalOrderId,
+      connectionId
+    );
+    if (known !== null) {
+      return;
+    }
+    throw new OrderPlacedBeforeSyncStartError(
+      connectionId,
+      incoming.externalOrderId,
+      incoming.placedAt ?? '',
+      floor
     );
   }
 
@@ -866,6 +945,10 @@ export class OrderIngestionService implements IOrderIngestionService {
       );
       return [];
     }
+
+    // #4776: before any id is minted, so an order the floor holds back leaves
+    // no trace in OpenLinker: no hold, routing, destination, document or automation.
+    await this.assertPlacedOnOrAfterFloor(connectionId, incoming);
 
     // Step 1: resolve order + customer IDs (no item mapping yet)
     const internalOrderId = await this.identifierMapping.getOrCreateInternalId(
@@ -2765,6 +2848,10 @@ export class OrderIngestionService implements IOrderIngestionService {
     if (!incoming) {
       return;
     }
+    // #4776: a cancelled order placed before the floor stays with the system that
+    // handled it; only the cancellation signal above is kept, so the order is
+    // still cancelled if the floor is later moved back and it is imported.
+    await this.assertPlacedOnOrAfterFloor(connectionId, incoming);
 
     const internalOrderId = await this.identifierMapping.getOrCreateInternalId(
       CORE_ENTITY_TYPE.Order,

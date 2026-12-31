@@ -31,6 +31,7 @@ function status(overrides: Partial<ConnectionSyncStatus> = {}): ConnectionSyncSt
     orderSyncStartedAt: null,
     orderImport: null,
     orderStart: null,
+    ordersPlacedFrom: null,
     observationWindowMs: HOUR,
     alertHorizonMs: 24 * HOUR,
     historyWindowMs: 7 * 24 * HOUR,
@@ -111,8 +112,10 @@ describe('ConnectionSyncStatusController', () => {
   it('should project the order import figures with ISO dates, and keep an unreadable read null', async () => {
     service.getConnectionSyncStatus.mockResolvedValue(
       status({
+        ordersPlacedFrom: new Date('2026-08-20T07:00:00.000Z'),
         orderImport: {
           importedLast24h: 12,
+          skippedBeforeStartLast7d: 2,
           lastPolledAt: new Date('2026-08-20T09:55:00.000Z'),
           failedLast7d: 1,
           failures: [
@@ -140,8 +143,10 @@ describe('ConnectionSyncStatusController', () => {
 
     const dto = await controller.getSyncStatus('conn-1');
 
+    expect(dto.ordersPlacedFrom).toBe('2026-08-20T07:00:00.000Z');
     expect(dto.orderImport).toEqual({
       importedLast24h: 12,
+      skippedBeforeStartLast7d: 2,
       lastPolledAt: '2026-08-20T09:55:00.000Z',
       failedLast7d: 1,
       failures: [

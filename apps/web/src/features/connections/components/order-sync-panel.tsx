@@ -2,7 +2,8 @@
  * Order Sync Panel
  *
  * Orders-tab panel for the order import (#4228): where it started, when the
- * shop was last checked and how the import is doing. "Check for new orders" runs
+ * shop was last checked and how the import is doing, and the floor "orders
+ * placed from" (#4776). "Check for new orders" runs
  * the check from here; "Get orders from a period…" is a one-off sync, so it takes the operator
  * to Actions -> Trigger sync with the period option chosen, and "Change where syncing starts…"
  * opens the start setting. Presentation only - the read is the existing
@@ -45,6 +46,7 @@ import { deriveOrderImportVerdict } from '../lib/order-import-verdict';
 import { CREDENTIALS_FOCUS_STATE } from '../lib/credentials-focus';
 import { OrderImportHealth } from './order-import-health';
 import { OrderSyncRestartDialog } from './order-sync-restart-dialog';
+import { OrdersPlacedFromRow } from './orders-placed-from-row';
 
 /** How long the press plays before the operator is taken to the Actions tab. */
 
@@ -343,6 +345,13 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               ) : null}
             </div>
           ) : null}
+          <OrdersPlacedFromRow
+            connectionId={connectionId}
+            placedFrom={data.ordersPlacedFrom ?? null}
+            skippedLast7d={data.orderImport?.skippedBeforeStartLast7d ?? null}
+            canSeeChange={write.visible}
+            changeDisabled={write.demoReadOnly}
+          />
         </>
       ) : null}
       <OrderSyncRestartDialog

@@ -83,6 +83,7 @@ describe('ConnectionService', () => {
   let syncCursors: {
     getCursor: jest.Mock;
     advanceCursor: jest.Mock;
+    deleteCursor: jest.Mock;
     deleteOrderFeedCursors: jest.Mock;
     hasOrderFeedCursor: jest.Mock;
   };
@@ -253,6 +254,7 @@ describe('ConnectionService', () => {
     const mockSyncCursors = {
       getCursor: jest.fn().mockResolvedValue(null),
       advanceCursor: jest.fn().mockResolvedValue(undefined),
+      deleteCursor: jest.fn().mockResolvedValue(undefined),
       deleteOrderFeedCursors: jest.fn().mockResolvedValue(['prestashop.orders.dateUpd']),
       hasOrderFeedCursor: jest.fn().mockResolvedValue(true),
     };
@@ -3439,6 +3441,102 @@ describe('ConnectionService', () => {
       });
 
       await expect(service.testConnection('connection-999')).rejects.toThrow(/not supported/);
+    });
+  });
+
+  describe('the floor "orders placed from" (#4776)', () => {
+    const orderConnection = (capabilities: string[] = ['OrderSource']): Connection =>
+      new Connection(
+        'connection-123',
+        'prestashop',
+        'Shop',
+        'active',
+        {},
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        capabilities
+      );
+
+    /** The machine code a refused call answers with. */
+    const errorCode = async (call: Promise<unknown>): Promise<unknown> => {
+      try {
+        await call;
+      } catch (error) {
+        return ((error as BadRequestException).getResponse() as { code?: unknown }).code;
+      }
+      return undefined;
+    };
+
+    it('should store a past floor as an ISO instant', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+
+      const result = await service.setOrdersPlacedFrom('connection-123', '2026-12-01T09:00:00+01:00');
+
+      expect(result).toEqual({ placedFrom: '2026-12-01T08:00:00.000Z' });
+      expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+        'connection-123',
+        'orders.placedFrom',
+        '2026-12-01T08:00:00.000Z'
+      );
+    });
+
+    it('should remove the floor on null', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+
+      const result = await service.setOrdersPlacedFrom('connection-123', null);
+
+      expect(result).toEqual({ placedFrom: null });
+      expect(syncCursors.deleteCursor).toHaveBeenCalledWith('connection-123', 'orders.placedFrom');
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a future floor and write nothing', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+      expect(await errorCode(service.setOrdersPlacedFrom('connection-123', future))).toBe(
+        'ORDERS_PLACED_FROM_INVALID'
+      );
+      expect(syncCursors.advanceCursor).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a connection that does not import orders', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection(['ProductMaster']));
+
+      expect(
+        await errorCode(service.setOrdersPlacedFrom('connection-123', '2026-12-01T08:00:00.000Z'))
+      ).toBe('ORDER_SOURCE_NOT_ENABLED');
+    });
+
+    it('should refuse a range import that starts before the floor, and queue nothing', async () => {
+      connectionPort.get.mockResolvedValue(orderConnection());
+      integrationsService.resolveAdapterMetadata.mockResolvedValue({
+        adapterKey: 'prestashop.webservice.v1',
+        platformType: 'prestashop',
+        supportedCapabilities: ['OrderSource'],
+        orderWindowImport: true,
+      });
+      syncCursors.getCursor.mockImplementation((_c: string, key: string) =>
+        Promise.resolve(key === 'orders.placedFrom' ? '2026-12-01T08:00:00.000Z' : null)
+      );
+
+      for (const request of [
+        { from: '2026-11-01', direction: 'oldest-first' as const },
+        { direction: 'newest-first' as const },
+      ]) {
+        expect(await errorCode(service.startOrderImport('connection-123', request))).toBe(
+          'ORDER_IMPORT_BEFORE_PLACED_FROM'
+        );
+      }
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+
+      await service.startOrderImport('connection-123', {
+        from: '2026-12-02',
+        direction: 'oldest-first',
+      });
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(1);
     });
   });
 

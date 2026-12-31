@@ -63,6 +63,10 @@ export const ApiErrorCodeValues = [
   'ORDER_SOURCE_NOT_ENABLED',
   /** `from`/`to` are not valid dates, or `to` is before `from`. params: `reason`. */
   'ORDER_IMPORT_RANGE_INVALID',
+  /** The range starts before the connection's "orders placed from" floor (#4776). params: `placedFrom`. */
+  'ORDER_IMPORT_BEFORE_PLACED_FROM',
+  /** The "orders placed from" floor is not a past ISO date-time. params: `reason`. */
+  'ORDERS_PLACED_FROM_INVALID',
   /** The first page of a manual order import was not queued (a run with the same id already exists). params: `connectionId`. */
   'ORDER_IMPORT_NOT_QUEUED',
   /** The order sync start could not be saved; the connection keeps its previous start. params: `connectionId`. */

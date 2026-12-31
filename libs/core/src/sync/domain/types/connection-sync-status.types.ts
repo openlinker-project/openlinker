@@ -219,6 +219,12 @@ export interface ConnectionSyncStatus {
    * null when none was recorded (a connection that predates the record).
    */
   orderStart: OrderStartStatus | null;
+  /**
+   * The floor "orders placed from" (#4776): orders the source placed before it
+   * are not imported unless OpenLinker already holds them. Null when the
+   * connection has no floor (it imports every order), or when it could not be read.
+   */
+  ordersPlacedFrom: Date | null;
   /** The observation window used, so a consumer can state what the rates are over. */
   observationWindowMs: number;
   /** The alert horizon used, for the same reason. */
@@ -265,6 +271,11 @@ export interface OrderImportFailureReason {
 export interface OrderImportStats {
   /** Distinct orders the feed delivered and OpenLinker processed in the last 24 hours. */
   importedLast24h: number;
+  /**
+   * Distinct orders skipped in the last 7 days because the source placed them
+   * before the floor "orders placed from" (#4776). Not part of `importedLast24h`.
+   */
+  skippedBeforeStartLast7d: number;
   /** When the shop was last polled for orders by a poll that succeeded (last 7 days), or null. */
   lastPolledAt: Date | null;
   /** Distinct orders whose import ended dead in the last 7 days and has not succeeded since; cancelled jobs excluded. */

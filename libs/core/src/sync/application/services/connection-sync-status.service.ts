@@ -34,7 +34,9 @@ import type {
 import {
   ORDER_SYNC_START_CURSOR_KEY,
   ORDER_SYNC_STARTED_CURSOR_KEY,
+  ORDERS_PLACED_FROM_CURSOR_KEY,
   parseOrderSyncStart,
+  parseOrdersPlacedFrom,
   parseOrderSyncStarted,
   type OrderSyncStart,
 } from '../../domain/types/order-sync-start.types';
@@ -66,13 +68,14 @@ export class ConnectionSyncStatusService implements IConnectionSyncStatusService
     const windowStart = new Date(now.getTime() - BACKLOG_OBSERVATION_WINDOW_MS);
     const historyStart = new Date(now.getTime() - BACKLOG_HISTORY_WINDOW_MS);
 
-    const [stats, lastCursorAdvanceAt, orderSyncStartedAt, orderImport, orderStart] =
+    const [stats, lastCursorAdvanceAt, orderSyncStartedAt, orderImport, orderStart, placedFrom] =
       await Promise.all([
         this.readStatsSafely(connectionId, windowStart, historyStart, now),
         this.readCursorSafely(connectionId),
         this.readOrderSyncStartSafely(connectionId),
         this.readOrderImportSafely(connectionId, now),
         this.readOrderStartSafely(connectionId),
+        this.readOrdersPlacedFromSafely(connectionId),
       ]);
 
     if (stats === null) {
@@ -101,6 +104,7 @@ export class ConnectionSyncStatusService implements IConnectionSyncStatusService
         orderSyncStartedAt,
         orderImport,
         orderStart,
+        ordersPlacedFrom: placedFrom,
         observationWindowMs: BACKLOG_OBSERVATION_WINDOW_MS,
         alertHorizonMs: BACKLOG_ALERT_HORIZON_MS,
         historyWindowMs: BACKLOG_HISTORY_WINDOW_MS,
@@ -136,6 +140,7 @@ export class ConnectionSyncStatusService implements IConnectionSyncStatusService
       orderSyncStartedAt,
       orderImport,
       orderStart,
+      ordersPlacedFrom: placedFrom,
       observationWindowMs: BACKLOG_OBSERVATION_WINDOW_MS,
       alertHorizonMs: BACKLOG_ALERT_HORIZON_MS,
       historyWindowMs: BACKLOG_HISTORY_WINDOW_MS,
@@ -218,6 +223,21 @@ export class ConnectionSyncStatusService implements IConnectionSyncStatusService
     } catch (error) {
       this.logger.warn(
         `Could not read order import figures for connection ${connectionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return null;
+    }
+  }
+
+  private async readOrdersPlacedFromSafely(connectionId: string): Promise<Date | null> {
+    try {
+      return parseOrdersPlacedFrom(
+        await this.cursors.getCursor(connectionId, ORDERS_PLACED_FROM_CURSOR_KEY)
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not read the orders placed-from floor for connection ${connectionId}: ${
           error instanceof Error ? error.message : String(error)
         }`
       );

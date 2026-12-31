@@ -124,6 +124,12 @@ export interface IConnectionService {
   /** Import orders for a chosen range on demand; returns the run id of the first queued page (#4228). */
   startOrderImport(connectionId: string, request: OrderImportRequest): Promise<{ runId: string }>;
 
+  /** Set the floor "orders placed from" (ISO date-time), or remove it with null (#4776). */
+  setOrdersPlacedFrom(
+    connectionId: string,
+    placedFrom: string | null
+  ): Promise<{ placedFrom: string | null }>;
+
   /**
    * Disable a connection
    * @param connectionId - The connection identifier (UUID)

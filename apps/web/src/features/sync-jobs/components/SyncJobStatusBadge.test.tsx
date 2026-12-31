@@ -60,6 +60,19 @@ describe('SyncJobStatusBadge', () => {
     expect(badge).toHaveClass('status-badge--success');
   });
 
+  it('renders succeeded + outcome=ok with a skip reason as that reason, neutral (#4776)', () => {
+    render(
+      <SyncJobStatusBadge
+        status="succeeded"
+        outcome="ok"
+        outcomeReason="order_placed_before_sync_start"
+      />,
+    );
+    const badge = screen.getByText('skipped: older order').closest('.status-badge');
+    expect(badge).toHaveClass('status-badge--neutral');
+    expect(badge).not.toHaveClass('status-badge--success');
+  });
+
   it('renders dead with error tone', () => {
     render(<SyncJobStatusBadge status="dead" outcome={null} />);
     const badge = screen.getByText('failed').closest('.status-badge');

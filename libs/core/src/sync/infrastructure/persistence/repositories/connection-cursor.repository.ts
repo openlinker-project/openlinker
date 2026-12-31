@@ -27,7 +27,11 @@ import type {
   PaginatedConnectionCursors,
 } from '../../../domain/types/connection-cursor.types';
 import { Logger } from '@openlinker/shared/logging';
-import { ORDER_SYNC_START_CURSOR_KEY } from '../../../domain/types/order-sync-start.types';
+import {
+  ORDER_SYNC_START_CURSOR_KEY,
+  ORDER_SYNC_STARTED_CURSOR_KEY,
+  ORDERS_PLACED_FROM_CURSOR_KEY,
+} from '../../../domain/types/order-sync-start.types';
 import { ORDER_FEED_SEEDED_AT_SUFFIX } from '../../../domain/types/order-feed-seed-cursor.types';
 
 @Injectable()
@@ -232,14 +236,21 @@ export class ConnectionCursorRepository implements ConnectionCursorRepositoryPor
   }
 
   async findMostRecentUpdate(connectionId: string): Promise<Date | null> {
-    // The #4228 start intent and the `.seededAt` marker are written at create /
-    // seed time, not by feed progress, so counting them would make a connection
-    // that never ingested anything look recently active.
+    // The #4228 start intent, the applied-start record, the #4776 floor and the
+    // `.seededAt` marker are written at create / seed time or by an operator, not
+    // by feed progress, so counting them would make a connection that never
+    // ingested anything look recently active.
     const entity = await this.repository
       .createQueryBuilder('c')
       .select('c.updatedAt', 'updatedAt')
       .where('c.connectionId = :connectionId', { connectionId })
-      .andWhere('c.cursorKey <> :syncStartKey', { syncStartKey: ORDER_SYNC_START_CURSOR_KEY })
+      .andWhere('c.cursorKey NOT IN (:...startKeys)', {
+        startKeys: [
+          ORDER_SYNC_START_CURSOR_KEY,
+          ORDER_SYNC_STARTED_CURSOR_KEY,
+          ORDERS_PLACED_FROM_CURSOR_KEY,
+        ],
+      })
       .andWhere("c.cursorKey NOT LIKE :seededSuffix ESCAPE '\\'", {
         seededSuffix: `%${escapeLike(ORDER_FEED_SEEDED_AT_SUFFIX)}`,
       })

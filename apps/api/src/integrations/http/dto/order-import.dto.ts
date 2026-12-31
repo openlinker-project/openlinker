@@ -8,7 +8,7 @@
  *
  * @module apps/api/src/integrations/http/dto
  */
-import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderSyncStartOrderValues } from '@openlinker/core/sync';
 import { OrderSyncStartOrder } from '@openlinker/core/sync';
@@ -64,4 +64,25 @@ export class OrderSyncRestartResponseDto {
 
   @ApiPropertyOptional({ description: 'Why nothing was reset.', enum: ['already-following-feed'] })
   reason?: 'already-following-feed';
+}
+
+/** The floor "orders placed from" of a connection (#4776). */
+export class OrdersPlacedFromDto {
+  @ApiProperty({
+    description:
+      'ISO date-time; orders the source placed before it are not imported unless OpenLinker already holds them. Null removes the floor.',
+    example: '2026-12-31T09:00:00.000Z',
+    nullable: true,
+    type: String,
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(ORDER_IMPORT_DATE_MAX_LENGTH)
+  @Matches(ORDER_IMPORT_DATE_PATTERN, { message: 'placedFrom must be an ISO date-time' })
+  placedFrom!: string | null;
+}
+
+export class OrdersPlacedFromResponseDto {
+  @ApiProperty({ description: 'The floor now in force, or null for none.', nullable: true, type: String })
+  placedFrom!: string | null;
 }

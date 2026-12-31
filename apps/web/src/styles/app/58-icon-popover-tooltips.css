@@ -471,3 +471,15 @@
   100% { transform: scaleX(1); opacity: 0; }
 }
 
+
+/* ── Orders placed from (#4776): inline edit of the floor ── */
+.orders-placed-from__form {
+  display: grid;
+  gap: var(--space-3);
+  flex-basis: 100%;
+}
+.orders-placed-from__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

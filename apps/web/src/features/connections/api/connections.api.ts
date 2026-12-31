@@ -16,6 +16,7 @@ import type {
   InstallWebhooksResult,
   OrderImportRequest,
   OrderImportStarted,
+  OrdersPlacedFromResult,
   OrderSyncStart,
   RestartOrderSyncResult,
   RateLimitStatus,
@@ -46,6 +47,10 @@ export interface ConnectionsApi {
     start: OrderSyncStart,
   ) => Promise<RestartOrderSyncResult>;
   importOrders: (connectionId: string, input: OrderImportRequest) => Promise<OrderImportStarted>;
+  setOrdersPlacedFrom: (
+    connectionId: string,
+    placedFrom: string | null,
+  ) => Promise<OrdersPlacedFromResult>;
   rotateWebhookSecret: (connectionId: string) => Promise<RotateWebhookSecretResult>;
   setWebhookSecret: (connectionId: string, secret: string) => Promise<void>;
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
@@ -160,6 +165,12 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
         method: 'POST',
         body: JSON.stringify(input),
       });
+    },
+    setOrdersPlacedFrom(connectionId, placedFrom): Promise<OrdersPlacedFromResult> {
+      return request<OrdersPlacedFromResult>(
+        `/connections/${connectionId}/order-sync/placed-from`,
+        { method: 'PUT', body: JSON.stringify({ placedFrom }) },
+      );
     },
     installWebhooks(connectionId): Promise<InstallWebhooksResult> {
       return request<InstallWebhooksResult>(`/connections/${connectionId}/webhooks/install`, {

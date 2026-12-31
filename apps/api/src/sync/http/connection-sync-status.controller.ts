@@ -79,6 +79,7 @@ export class ConnectionSyncStatusController {
         ? null
         : {
             importedLast24h: status.orderImport.importedLast24h,
+            skippedBeforeStartLast7d: status.orderImport.skippedBeforeStartLast7d,
             lastPolledAt: status.orderImport.lastPolledAt?.toISOString() ?? null,
             failedLast7d: status.orderImport.failedLast7d,
             failures: status.orderImport.failures.map((f) => ({
@@ -99,6 +100,7 @@ export class ConnectionSyncStatusController {
       status.orderStart === null
         ? null
         : { ...status.orderStart, appliedAt: status.orderStart.appliedAt?.toISOString() ?? null };
+    dto.ordersPlacedFrom = status.ordersPlacedFrom?.toISOString() ?? null;
     dto.observationWindowMs = status.observationWindowMs;
     dto.alertHorizonMs = status.alertHorizonMs;
     dto.historyWindowMs = status.historyWindowMs;

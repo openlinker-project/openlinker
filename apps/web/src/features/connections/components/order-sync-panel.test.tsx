@@ -238,6 +238,40 @@ describe('OrderSyncPanel', () => {
     expect(await screen.findByText('The start was not recorded.')).toBeInTheDocument();
   });
 
+  it('shows the floor "orders placed from" and the older orders it skipped (#4776)', async () => {
+    renderPanel(
+      vi.fn<GetSyncStatus>().mockResolvedValue(
+        makeStatus({
+          ordersPlacedFrom: '2026-12-31T09:00:00.000Z',
+          orderImport: {
+            importedLast24h: 4,
+            skippedBeforeStartLast7d: 2,
+            lastPolledAt: '2026-11-18T09:55:00.000Z',
+            failedLast7d: 0,
+            failures: [],
+            waiting: 0,
+            lastImportedAt: null,
+            activeImport: null,
+          },
+        }),
+      ),
+    );
+
+    expect(await screen.findByText('Orders placed from')).toBeInTheDocument();
+    expect(screen.getByText(/are not imported, even when they change later/)).toBeInTheDocument();
+    expect(screen.getByTestId('orders-placed-from-skipped')).toHaveTextContent(
+      '2 older orders skipped in the last 7 days.',
+    );
+  });
+
+  it('says every order is imported when the connection has no floor (#4776)', async () => {
+    renderPanel(vi.fn<GetSyncStatus>().mockResolvedValue(makeStatus()));
+
+    expect(
+      await screen.findByText(/No limit: every order the shop reports is imported/),
+    ).toBeInTheDocument();
+  });
+
   it('checks for new orders straight from the Orders tab', async () => {
     const user = userEvent.setup();
     const enqueue = vi.fn().mockResolvedValue({ jobId: 'job_9' });
