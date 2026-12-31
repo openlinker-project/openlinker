@@ -371,7 +371,12 @@ export interface ShoperVariantAttributesResult {
   readonly problem?: string;
 }
 
-function translatedText(
+/**
+ * The text of one translated `field` in `language`, else in any language that
+ * has it, else `null`. Shared by the reader and the variant publisher, so a name
+ * the publisher matches is the name the reader maps.
+ */
+export function translatedText(
   translations: Readonly<Record<string, Record<string, string | null | undefined>>>,
   field: string,
   language: string,

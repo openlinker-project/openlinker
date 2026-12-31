@@ -106,6 +106,10 @@ describe('Shoper plugin', () => {
     expect(createShoperPlugin().manifest).toBe(shoperAdapterManifest);
   });
 
+  it('should take part in the catalogue stream, because the publisher keeps the shop state (#4731)', () => {
+    expect(shoperAdapterManifest.acceptsCatalogueStream).toBe(true);
+  });
+
   it('should register the tester, both shape validators and both classifiers under its adapter key', () => {
     const { host, registries } = hostWithRegistries();
 

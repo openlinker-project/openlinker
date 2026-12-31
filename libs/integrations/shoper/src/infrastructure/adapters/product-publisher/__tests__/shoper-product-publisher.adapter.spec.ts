@@ -124,6 +124,32 @@ describe('ShoperProductPublisherAdapter', () => {
       expect(body.translations.pl_PL?.name).toBeUndefined();
     });
 
+    it('should keep the stock and send the current visibility back when the shop owns them (keepShopState)', async () => {
+      const { adapter, put, get } = setup();
+      get.mockResolvedValue({
+        status: 200,
+        data: { translations: { pl_PL: { active: '0' } }, main_image: null, stock: { stock_id: '418' } },
+      });
+
+      const result = await adapter.publishProduct(command({ externalProductId: '130', keepShopState: true }));
+
+      const body = bodyOf(put);
+      expect(body.stock).not.toHaveProperty('stock');
+      expect(body.stock?.price).toBe(12.34);
+      expect(body.translations.pl_PL?.active).toBe(0);
+      expect(result.status).toBe('draft');
+    });
+
+    it('should write the opening stock and visibility of a product it creates, even with keepShopState', async () => {
+      const { adapter, post } = setup();
+
+      await adapter.publishProduct(command({ keepShopState: true }));
+
+      const body = bodyOf(post);
+      expect(body.stock?.stock).toBe(5);
+      expect(body.translations.pl_PL?.active).toBe(1);
+    });
+
     it('should report a stale mapping when Shoper says the product is gone', async () => {
       const { adapter, put } = setup();
       put.mockRejectedValue(new ShoperApiError(404, 'invalid_request', 'Resource not found'));
@@ -208,8 +234,8 @@ describe('ShoperProductPublisherAdapter', () => {
       return error as ProductPublishRejectedException;
     }
 
-    it('should refuse a multi-variant product without calling the shop', async () => {
-      const { adapter, post, put } = setup();
+    it('should refuse a variant with no choice that tells it apart, without calling the shop', async () => {
+      const { adapter, post, put, get } = setup();
 
       const error = await refusal(
         adapter.publishProduct(
@@ -217,9 +243,10 @@ describe('ShoperProductPublisherAdapter', () => {
         ),
       );
 
-      expect(error.errors[0]?.code).toBe('shoper_variants_unsupported');
+      expect(error.errors[0]?.code).toBe('shoper_variant_choice_missing');
       expect(post).not.toHaveBeenCalled();
       expect(put).not.toHaveBeenCalled();
+      expect(get).not.toHaveBeenCalled();
     });
 
     it('should refuse a create with no category, because Shoper requires one', async () => {

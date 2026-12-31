@@ -9,7 +9,8 @@ six capabilities: `ProductMaster` (#3640: products, variants, categories, tax ra
 `InventoryMaster` are enabled by default on a new connection; the other four are opt-in. #3806 completed the
 capability map on top of that: the shop's category tree, attributes and product status for the publish pickers
 (`ShopCategoryBrowser`, `ShopAttributeReader`, `ShopProductStatusReader`), delta and bulk catalogue reads,
-fulfilment read-back, signed webhooks (#3644), one shared request budget per shop and product GPSR data. A guided
+fulfilment read-back, signed webhooks (#3644), one shared request budget per shop and product GPSR data.
+The publisher writes products with variants and can follow the catalogue (#4731, see the ProductPublisher section). A guided
 setup wizard is in the web UI (#3702). See "Known gaps" for what is still open. Evidence base:
 `docs/plans/analysis/SPIKE-3638-shoper-rest-api.md` and the live findings recorded in
 `docs/plans/implementation-plan-shoper-product-master-read.md`.
@@ -53,7 +54,7 @@ write - "dodawanie/edycja" - for a capability that writes):
 | Area | Resources called | Needed by |
 |---|---|---|
 | Produkty | `products`, `product-images`*, `product-safety-*`* | ProductMaster, InventoryMaster, ProductPublisher |
-| Warianty produktów | `product-stocks`, `options`*, `option-values`* | ProductMaster, InventoryMaster |
+| Warianty produktów | `product-stocks`, `options`*, `option-values`*, `option-groups`* | ProductMaster, InventoryMaster, ProductPublisher (variants) |
 | Kategorie | `categories`, `categories-tree` | ProductMaster, ProductPublisher, CategoryProvisioner |
 | Stawki VAT | `taxes` | ProductMaster, OrderProcessorManager |
 | Atrybuty produktów | `attributes`, `attribute-groups` | ProductPublisher |
@@ -499,6 +500,75 @@ update channel; until it exists, a status change in the shop reaches OpenLinker 
 
 **Not mapped**: pickup point (locker) data, and the order's payment / delivery method ids beyond the delivery
 method label.
+
+## ProductPublisher: products with variants (#4731)
+
+A product with variants reaches Shoper as ONE product with choices. The adapter declares
+`ShopVariantGroupPublisher`, so core sends each variant with its `variantGroup` (the axes and this variant's
+values) and does not send the axes again as attributes.
+
+- **One product per `variantGroup.groupId`**, bound to an option group (`products.group_id`). Its base row
+  carries the price of the first variant, a stock of 0, and no code or EAN: a buyer cannot pick the base row of a
+  product with variants, and a code there would collide with a variant's code.
+- **One `product-stocks` row per variant** (`extended: 1`) with its own SKU (`code`), EAN, price
+  (`price_type: 1`), weight (`weight_type: 1`) and stock, and `options` naming one value per axis.
+- **Order of writes.** The options are resolved first. A new product is created hidden, the variant row is
+  created, read back (its `options` must be what was sent) and switched on (`active: 1`, because Shoper creates a
+  variant row inactive), and only then is the product made visible. When the row cannot be written, a product
+  created in the same call is deleted again.
+- **Option group.** A product already bound to a group keeps it; the group must have exactly the product's axes
+  as stock options and nothing else, otherwise the publish is refused (`shoper_variant_group_mismatch`) and names
+  the group. A new product takes the lowest-id group that has exactly its axes. When no group has, a new group is
+  created, named after the axes (`Kolor / Rozmiar`), with one `select` stock option per axis. An option is never
+  added to an existing group.
+- **Values.** A value is found by its text in the shop language (case and spaces ignored). A missing value is
+  created in its option and reported as a publish warning, because the option may be shared with other products.
+- **Creates are serialised per shop.** Many products share colour and size, and the catalogue stream publishes
+  several at once. A publish that must create a group, an option or a value takes a marker in the host cache
+  (`shoper:variant-options-write:<host>`) and looks up again before it creates. A publish that finds the marker
+  waits (`ContendedWriteError`, deferred without a retry penalty). After a create, the adapter reads again and
+  takes the lowest id, so two publishes that still raced settle on one record.
+- **Refusals name what to do.** When Shoper refuses a create, the publish names the choices to add in the panel
+  (`shoper_variant_option_create_refused`). A variant without a value for an axis is refused before any request
+  (`shoper_variant_choice_missing`), and so is a choice another catalogue variant already uses
+  (`shoper_variant_choice_already_used`). A group or row that Shoper did not keep as written is removed again and
+  refused (`shoper_variant_options_not_saved`).
+- **Ids.** `stock_id` and `product_id` are separate numbers and can be equal, so a variant's `ShopProduct` id is
+  `{productId}:{stockId}` and the bare `stock_id` is reported as `externalVariantId` (`ShopProductVariant`),
+  which an order line names. The parent product is mapped separately, by `groupId`. The status read and the
+  visibility write accept the composite id.
+- **Records published before.** A variant published as a separate product before its siblings existed stays a
+  separate product, with a warning: moving it would change its address. A variant row whose product lost its other
+  variants keeps its row and its choice.
+- **Automatic publishing (`keepShopState`, #4710).** The plugin declares `acceptsCatalogueStream`. A product or
+  row the call creates gets its opening stock and visibility. On an existing product the current visibility is read
+  and sent back unchanged, so the result does not depend on how Shoper treats a left-out flag; on an existing row
+  `stock` and `active` are not sent. The same rule applies to a product without variants.
+- **Photos.** The product's gallery is sent only to a product that has none, as before. A variant's own photo
+  (`gfx_id`) is not assigned.
+
+### What the API documentation says (step 1 of #4731)
+
+The REST documentation on developers.shoper.pl needs a login. These answers come from Shoper's OpenAPI
+description as published in the official PHP SDK, [`shoper/sdk`](https://github.com/dreamcommerce/shoper-sdk-php)
+(commit `716e79eb`, 2026-11-16; files `src/Rest/{OptionGroups,ProductOptions,OptionValues,ProductStocks,Products}`),
+read on 2026-12-31. **None of them is checked on a live shop.** The stock-row facts marked "live" were checked on a
+trial shop on 2026-10-07 (`docs/plans/implementation-plan-shoper-product-publisher.md`).
+
+| Question | Answer from the documentation | Live |
+|---|---|---|
+| Can the API create an option group? | Yes: `POST /webapi/rest/option-groups`, required `translations.<lang>.name`. | not checked |
+| Can the API create an option? | Yes: `POST /webapi/rest/options`, required `group_id` and `translations.<lang>.name`. `type` is `select` (default), `radio`, `color`, `text`, `file` or `checkbox`. `stock: true` makes the option create stock rows, "only for select, radio, color". | not checked |
+| Can the API create an option value? | Yes: `POST /webapi/rest/option-values` with `option_id` and `translations.<lang>.value` (required). | not checked |
+| Must the product belong to an option group first? | A product is bound to one group (`products.group_id`, writable on insert and update; `0` or empty unbinds). An option belongs to one group, and a stock row with `extended: 1` is "extended by options group". The documentation does not say that Shoper refuses a row whose options are outside the product's group. OpenLinker binds the product first and reads every new row back. | not checked |
+| Does the shop accept a second value with the same name? | Not stated. OpenLinker looks the value up before a create and serialises creates per shop. | not checked |
+| Shape of `options` on a stock row | Read: `{ "<option_id>": <ovalue_id> }`. The insert description models it as an array of `{option_id, value_id}`; the object form is the one seen working. | object form: live |
+| A new variant row | `POST /product-stocks` creates it; it is inactive until `PUT /product-stocks/:id {active: 1}`. | live |
+| `price_type` / `weight_type` | `0` from the product, `1` own value, `2` added to the base, `3` subtracted from the base. | read: live |
+
+What the operator prepares in the panel: nothing, when the integration has write access to "Warianty
+produktów" and the API creates as documented. Otherwise the refusal names the values to add as stock options of
+one option group.
 
 ## Webhooks
 
