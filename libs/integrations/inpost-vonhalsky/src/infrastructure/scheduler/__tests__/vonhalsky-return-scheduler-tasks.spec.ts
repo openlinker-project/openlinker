@@ -46,7 +46,15 @@ describe('buildVonHalskyReturnSchedulerTasks', () => {
     ]);
   });
 
+  it('should read the return events every 2 minutes, 30 orders at a time', () => {
+    expect(tasks[0].cronExpression).toBe('1-59/2 * * * *');
+    expect(tasks[0].generatePayload(connectionFixture())).toMatchObject({ limit: 30 });
+  });
+
   it('should use cursor keys that the sync progress page can explain', () => {
+    expect(resolveCursorCatalogueEntry(VONHALSKY_RETURN_CURSOR_KEY)?.writerJobType).toBe(
+      'marketplace.returns.poll',
+    );
     expect(resolveCursorCatalogueEntry(VONHALSKY_RETURN_SCAN_CURSOR_KEY)?.writerJobType).toBe(
       'marketplace.returns.statusSync',
     );

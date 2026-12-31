@@ -76,10 +76,17 @@ describe('InPost Von Halsky returns', () => {
     ]).toEqual([true, true, true]);
   });
 
+  // A first read: no return event yet, so only the full list finds returns.
   describe('listReturnFeed', () => {
-    it('should report the returns that wait for a decision and keep no position', async () => {
-      const { adapter, calls } = await setup({ 'GET /v2/returns': listOf(returnRow()) });
-      await expect(adapter.listReturnFeed()).resolves.toEqual({
+    const FIRST_READ = { fromCursor: null, limit: 30 };
+    const NO_EVENTS = { 'GET /v1/orders/events': answer(200, { data: [] }) };
+
+    it('should report the returns that wait for a decision', async () => {
+      const { adapter, calls } = await setup({
+        ...NO_EVENTS,
+        'GET /v2/returns': listOf(returnRow()),
+      });
+      await expect(adapter.listReturnFeed(FIRST_READ)).resolves.toMatchObject({
         items: [
           {
             externalReturnId: RETURN_ID,
@@ -88,9 +95,11 @@ describe('InPost Von Halsky returns', () => {
             eventKey: RETURN_ID,
           },
         ],
-        nextCursor: null,
       });
-      expect(calls).toEqual(['GET /v2/returns?status=NEW&limit=30&offset=0']);
+      expect(calls).toEqual([
+        'GET /v1/orders/events?eventType=RETURN_CREATED&limit=1',
+        'GET /v2/returns?status=NEW&limit=30&offset=0',
+      ]);
     });
 
     it('should read every page and report a return once', async () => {
@@ -100,17 +109,20 @@ describe('InPost Von Halsky returns', () => {
           page: { total: 31 },
         });
       const first = Array.from({ length: 30 }, (_, index) => index);
-      const { adapter } = await setup({ 'GET /v2/returns': [page(first), page([29, 30])] });
-      expect((await adapter.listReturnFeed()).items).toHaveLength(31);
+      const { adapter } = await setup({
+        ...NO_EVENTS,
+        'GET /v2/returns': [page(first), page([29, 30])],
+      });
+      expect((await adapter.listReturnFeed(FIRST_READ)).items).toHaveLength(31);
     });
 
     it('should leave out a row that cannot be read and say so', async () => {
       const { adapter } = await setup({
+        ...NO_EVENTS,
         'GET /v2/returns': listOf(returnRow({ status: null }), returnRow({ id: 'r-2' })),
       });
-      expect((await adapter.listReturnFeed()).items.map((item) => item.externalReturnId)).toEqual([
-        'r-2',
-      ]);
+      const { items } = await adapter.listReturnFeed(FIRST_READ);
+      expect(items.map((item) => item.externalReturnId)).toEqual(['r-2']);
       expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining(RETURN_ID));
     });
   });

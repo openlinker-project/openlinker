@@ -28,6 +28,7 @@ describe('resolveCursorCatalogueEntry', () => {
       'marketplace.shipment.statusSync',
       'restart-check',
     ],
+    ['inpost.returns.cursor', 'event-bookmark', 'marketplace.returns.poll', null],
     [
       masterSweepCursorKey('product', 'c1'),
       'sweep-cycle',

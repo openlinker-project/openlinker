@@ -6,6 +6,7 @@
  *
  * @module libs/integrations/inpost-vonhalsky/src/domain/types
  */
+import type { VonHalskyEventPosition } from './vonhalsky-event.types';
 import type { VonHalskyMoney } from './vonhalsky-order.types';
 
 /** `ACCEPTED` means that InPost also created the refund: it has no separate approval. */
@@ -44,4 +45,12 @@ export interface VonHalskyReturn {
   /** Verbatim. */
   readonly refundPaymentStatus: string | null;
   readonly refundAmount: VonHalskyMoney | null;
+}
+
+/** What the return feed keeps in its cursor. */
+export interface VonHalskyReturnFeedCursor {
+  /** The newest `RETURN_CREATED` order event that the feed took. */
+  readonly position: VonHalskyEventPosition;
+  /** When the feed last read the whole list of returns that wait for a decision. */
+  readonly listedAt: string;
 }

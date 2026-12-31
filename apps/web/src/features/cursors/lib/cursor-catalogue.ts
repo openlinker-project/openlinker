@@ -94,6 +94,14 @@ const ROWS: readonly Row[] = [
     runNow: feed('marketplace.returns.poll'),
   },
   {
+    match: /^inpost\.returns\.cursor$/,
+    labelKey: 'newReturns',
+    cadence: 2,
+    guideId: 's-inpost-returns',
+    platformFromKey: true,
+    runNow: feed('marketplace.returns.poll'),
+  },
+  {
     match: /^allegro\.customerReturns\.scanOffset$/,
     labelKey: 'openReturnsCheck',
     cadence: 60,

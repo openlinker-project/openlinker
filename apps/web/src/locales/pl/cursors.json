@@ -147,6 +147,10 @@
         "name": "Kontrola usuniętych produktów",
         "text": "Szuka produktów usuniętych z katalogu, żeby ich oferty przestały sprzedawać."
       },
+      "s-inpost-returns": {
+        "name": "Zwroty InPost Buy",
+        "text": "Co 2 minuty odczytuje zdarzenia zwrotów InPost Buy i dodaje nowe zwroty do OpenLinkera. Co 15 minut odczytuje też wszystkie zwroty, które czekają na decyzję."
+      },
       "s-listing-status": {
         "name": "Kontrola statusu ofert",
         "text": "Ponownie sprawdza, czy każda oferta jest aktywna, zakończona albo zablokowana na marketplace, jedną stronę na uruchomienie."

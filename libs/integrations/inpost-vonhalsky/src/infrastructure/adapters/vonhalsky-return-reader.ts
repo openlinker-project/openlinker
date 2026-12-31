@@ -4,9 +4,10 @@
  * Every read of returns, for the order source.
  *
  * Discovery: InPost gives the return list no date filter and no promised order,
- * so each poll reads every page of the returns that wait for a decision
- * (`status=NEW`). Core lets each return id through once, so a repeat costs
- * nothing. There is no cursor to keep.
+ * so `listWaiting` reads every page of the returns that wait for a decision
+ * (`status=NEW`). `listForOrder` reads the returns of one order, for the
+ * return feed. Core lets each return id through once, so a repeat costs
+ * nothing.
  *
  * One return: the detail has the refund but not the reason. The list of the
  * order's returns has the reason but not the refund. So both are read.
@@ -32,6 +33,23 @@ const PAGE_SIZE = 30;
 /** 3 000 returns that wait for a decision. The rest comes in after these are decided. */
 const MAX_LIST_PAGES = 100;
 
+/** The key is the return id, so a return found twice is synced once. */
+function toFeedItems(
+  rows: readonly VonHalskyReturn[],
+  externalOrderId: string | null = null,
+): ReturnFeedItem[] {
+  const items = new Map<string, ReturnFeedItem>();
+  for (const row of rows) {
+    items.set(row.id, {
+      externalReturnId: row.id,
+      externalOrderId: row.orderId ?? externalOrderId,
+      occurredAt: row.createdAt ?? '',
+      eventKey: row.id,
+    });
+  }
+  return [...items.values()];
+}
+
 export class VonHalskyReturnReader {
   private readonly logger = new Logger(VonHalskyReturnReader.name);
 
@@ -43,16 +61,12 @@ export class VonHalskyReturnReader {
   ) {}
 
   async listWaiting(): Promise<ReturnFeedItem[]> {
-    const items = new Map<string, ReturnFeedItem>();
-    for (const row of await this.readList('/returns', { status: 'NEW' })) {
-      items.set(row.id, {
-        externalReturnId: row.id,
-        externalOrderId: row.orderId,
-        occurredAt: row.createdAt ?? '',
-        eventKey: row.id,
-      });
-    }
-    return [...items.values()];
+    return toFeedItems(await this.readList('/returns', { status: 'NEW' }));
+  }
+
+  /** Every return of one order, whatever its status. */
+  async listForOrder(externalOrderId: string): Promise<ReturnFeedItem[]> {
+    return toFeedItems(await this.readOrderReturns(externalOrderId), externalOrderId);
   }
 
   async readReturn(returnId: string): Promise<VonHalskyReturn> {

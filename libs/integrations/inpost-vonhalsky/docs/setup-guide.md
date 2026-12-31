@@ -140,7 +140,7 @@ An InPost refund does not cancel the order in OpenLinker by itself.
 
 ## 8. Handle returns and refunds
 
-A buyer opens a return in the InPost app. It appears on the *Returns* page within 15 minutes, with the reason and
+A buyer opens a return in the InPost app. It appears on the *Returns* page within a few minutes, with the reason and
 the comment of the buyer. You can reject it there.
 
 You decide who pays the buyer:
