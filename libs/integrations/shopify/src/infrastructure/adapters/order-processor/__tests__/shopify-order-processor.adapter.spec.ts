@@ -53,6 +53,8 @@ function build(
     deliveryMethods?: string[];
     /** Shipping codes the store's recent orders carry. */
     seenCodes?: string[];
+    /** Identifier mappings on this connection, as `[entityType, internalId, externalId]`. */
+    mappings?: Array<[string, string, string]>;
   } = {},
 ): Harness {
   // One mock for every read, answering by the operation the document names.
@@ -91,9 +93,14 @@ function build(
   });
   const mutate = jest.fn();
   const write = jest.fn().mockResolvedValue({ outcome: 'applied' });
+  const mappings = options.mappings ?? [['ProductVariant', 'v1', '9']];
   const identifierMapping = {
-    getExternalIds: jest.fn((_type: string, internalId: string) =>
-      Promise.resolve(internalId === 'v1' ? [{ connectionId: 'c1', externalId: '9' }] : []),
+    getExternalIds: jest.fn((type: string, internalId: string) =>
+      Promise.resolve(
+        mappings
+          .filter(([entityType, id]) => entityType === type && id === internalId)
+          .map(([, , externalId]) => ({ connectionId: 'c1', externalId })),
+      ),
     ),
   } as unknown as IdentifierMappingPort;
   const shopContext = {
@@ -358,6 +365,50 @@ describe('ShopifyOrderProcessorAdapter', () => {
       h.mutate.mockResolvedValueOnce({ order: null });
 
       await expect(h.adapter.createOrder(ORDER)).rejects.toBeInstanceOf(ShopifyUserErrorsException);
+    });
+  });
+
+  describe('a product OpenLinker published to the store (#4795)', () => {
+    async function sentLines(mappings: Array<[string, string, string]>): Promise<unknown[]> {
+      const h = build({ mappings });
+      h.mutate.mockResolvedValueOnce(created());
+      await h.adapter.createOrder(ORDER);
+      const [, variables] = h.mutate.mock.calls[0] as [string, { order: { lineItems: unknown[] } }];
+      return variables.order.lineItems;
+    }
+
+    it('should create a product published on its own against the variant the publish reported', async () => {
+      const lines = await sentLines([
+        ['ShopProduct', 'v1', '101'],
+        ['ShopProductVariant', 'v1', '9'],
+      ]);
+
+      expect(lines[0]).toEqual(expect.objectContaining({ variantId: 'gid://shopify/ProductVariant/9' }));
+    });
+
+    it('should create a variant published into a product with a choice against that variant', async () => {
+      const lines = await sentLines([
+        ['ShopProduct', 'v1', '9'],
+        ['ShopProduct', 'p1', '100'],
+      ]);
+
+      expect(lines[0]).toEqual(expect.objectContaining({ variantId: 'gid://shopify/ProductVariant/9' }));
+    });
+
+    it('should not read a published product id as a variant id', async () => {
+      const lines = await sentLines([['ShopProduct', 'v1', '101']]);
+
+      expect(lines[0]).toEqual(expect.objectContaining({ title: 'Shirt' }));
+      expect(lines[0]).not.toHaveProperty('variantId');
+    });
+
+    it('should keep resolving through the store catalogue when it has the variant', async () => {
+      const lines = await sentLines([
+        ['ProductVariant', 'v1', '8'],
+        ['ShopProductVariant', 'v1', '9'],
+      ]);
+
+      expect(lines[0]).toEqual(expect.objectContaining({ variantId: 'gid://shopify/ProductVariant/8' }));
     });
   });
 

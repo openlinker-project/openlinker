@@ -44,7 +44,8 @@ compares it with those two configuration keys. A pack line or a legacy `depends_
 as does any read failure, and an adapter that created no order (core also asks after a skipped create) answers
 `false` too - the order's holds then stay until dispatch, an under-sell and never an oversell.
 
-The order processor finds the shop product of each order line in this sequence:
+The order processor finds the shop product of each order line with the core rule `resolveDestinationLineIds`, which
+every order destination uses (#4795). The sequence is:
 
 1. The `Product` and `ProductVariant` mappings that the catalogue sync of this shop wrote. A product that the shop had
    before OpenLinker uses them.

@@ -191,8 +191,11 @@ required) and an offline token, which every supported credential mode gives.
   `np` or a missing rate), buyer addresses, phone and email, and `sourceIdentifier` = the OpenLinker order id. The
   order is tagged `openlinker`, Shopify sends the buyer no receipt, and `inventoryBehaviour:
   DECREMENT_OBEYING_POLICY` makes Shopify lower its own stock (`lowersStockOnOrderCreate` answers `true`).
-- **Lines.** A line whose variant this connection mapped is created against that variant; any other line becomes a
-  custom line (title, SKU, price) that ships but moves no stock, and is logged. `requiresShipping` defaults to false
+- **Lines.** A line whose variant this connection knows is created against that variant. The core rule
+  `resolveDestinationLineIds` finds it (#4795): first the `ProductVariant` mapping of the store catalogue, then the
+  mappings of a publish to this store. A product published on its own gives its variant as the `ShopProductVariant`
+  mapping. A variant published into a product with a choice of variants is the `ShopProduct` mapping itself. Any
+  other line becomes a custom line (title, SKU, price) that ships but moves no stock, and is logged. `requiresShipping` defaults to false
   on EVERY `orderCreate` line, so every line states it: a variant line takes its own inventory item's
   `requiresShipping` (read in one query; a digital product stays unshipped), a custom line `true`. Without it the
   order reads "shipping not required" and no label can be bought for it (D1).

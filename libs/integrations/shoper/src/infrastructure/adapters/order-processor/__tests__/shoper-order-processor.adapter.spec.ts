@@ -212,6 +212,70 @@ describe('ShoperOrderProcessorAdapter', () => {
       expect(lines[0]).not.toHaveProperty('product_id');
     });
 
+    describe('a product OpenLinker published to the shop (#4795)', () => {
+      const publishedLine = {
+        id: 'line-1',
+        productId: 'ol_product_pub',
+        variantId: 'ol_variant_pub',
+        quantity: 1,
+        price: 49.99,
+        taxRate: '23',
+      };
+
+      function answer(mapping: { getExternalIds: jest.Mock }, rows: Array<[string, string, string]>): void {
+        mapping.getExternalIds.mockImplementation((type: string, id: string) =>
+          Promise.resolve(
+            rows
+              .filter(([entityType, internalId]) => entityType === type && internalId === id)
+              .map(([, , externalId]) => ({ connectionId: 'conn-1', externalId })),
+          ),
+        );
+      }
+
+      it('should book the line on the stock row the publish reported', async () => {
+        const { adapter, post, mapping } = setup();
+        answer(mapping, [
+          ['ShopProduct', 'ol_variant_pub', '161'],
+          ['ShopProductVariant', 'ol_variant_pub', '266'],
+        ]);
+
+        await adapter.createOrder(order({ items: [publishedLine] }));
+
+        const lines = post.mock.calls
+          .filter(([path]) => path === '/order-products')
+          .map(([, body]) => body as Record<string, unknown>);
+        expect(lines).toHaveLength(1);
+        expect(lines[0].stock_id).toBe(266);
+        expect(lines[0]).not.toHaveProperty('product_id');
+      });
+
+      it('should refuse a published product whose stock row is not known, before the customer step', async () => {
+        const { adapter, post, mapping, resolveOrCreateCustomer } = setup();
+        answer(mapping, [['ShopProduct', 'ol_variant_pub', '161']]);
+
+        await expect(adapter.createOrder(order({ items: [publishedLine] }))).rejects.toBeInstanceOf(
+          ShoperNotMappedException,
+        );
+        expect(resolveOrCreateCustomer).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
+      });
+
+      it('should keep resolving through the shop catalogue when it has the variant', async () => {
+        const { adapter, post, mapping } = setup();
+        answer(mapping, [
+          ['ProductVariant', 'ol_variant_pub', '271'],
+          ['ShopProductVariant', 'ol_variant_pub', '266'],
+        ]);
+
+        await adapter.createOrder(order({ items: [publishedLine] }));
+
+        const lines = post.mock.calls
+          .filter(([path]) => path === '/order-products')
+          .map(([, body]) => body as Record<string, unknown>);
+        expect(lines[0].stock_id).toBe(271);
+      });
+    });
+
     it('should still return the order when the post-create stock check fails', async () => {
       const { adapter, del } = setup(undefined, true, true);
 

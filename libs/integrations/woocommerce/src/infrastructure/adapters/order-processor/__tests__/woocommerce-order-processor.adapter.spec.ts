@@ -1364,6 +1364,139 @@ describe('WooCommerceOrderProcessorAdapter — createOrder', () => {
   });
 });
 
+// ─── a product OpenLinker published to the store (#4795) ──────────────────
+
+describe('WooCommerceOrderProcessorAdapter — a product OpenLinker published to the store (#4795)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  type MappingRow = [entityType: string, internalId: string, externalId: string];
+
+  /** Answers `getExternalIds` from a list of rows on this connection; a customer is always known. */
+  function mappingsFrom(identifierMapping: jest.Mocked<IdentifierMappingPort>, rows: MappingRow[]): void {
+    identifierMapping.getExternalIds.mockImplementation((entityType: string, id: string) => {
+      if (entityType === CORE_ENTITY_TYPE.Customer) {
+        return Promise.resolve([{ externalId: '7', connectionId: CONNECTION_ID, platformType: 'woocommerce', entityType }]);
+      }
+      return Promise.resolve(
+        rows
+          .filter(([type, internalId]) => type === entityType && internalId === id)
+          .map(([, , externalId]) => ({ externalId, connectionId: CONNECTION_ID, platformType: 'woocommerce', entityType })),
+      );
+    });
+  }
+
+  const variantLine = (id: string, variantId: string): OrderItem => ({
+    id,
+    productId: 'ol-prod-1',
+    variantId,
+    quantity: 1,
+    price: 10,
+    taxRate: '0',
+  });
+
+  async function sentLineItems(
+    httpClient: jest.Mocked<IWooCommerceHttpClient>,
+    identifierMapping: jest.Mocked<IdentifierMappingPort>,
+    items: OrderItem[],
+  ): Promise<unknown> {
+    httpClient.post.mockResolvedValue({ id: 99, number: 'WC-99' });
+    await makeAdapter(httpClient, identifierMapping).createOrder(makeOrder({ items }));
+    const [, payload] = httpClient.post.mock.calls.find(([path]) => path === '/wp-json/wc/v3/orders') ?? [];
+    return (payload as { line_items: unknown }).line_items;
+  }
+
+  it('should send a variation of a published variable product under its parent', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-var-m', '5800'],
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-prod-1', '5799'],
+    ]);
+
+    const lineItems = await sentLineItems(httpClient, identifierMapping, [variantLine('i1', 'ol-var-m')]);
+
+    expect(lineItems).toEqual([expect.objectContaining({ product_id: 5799, variation_id: 5800 })]);
+  });
+
+  it('should send a published simple product as the product itself', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [[CORE_ENTITY_TYPE.ShopProduct, 'ol-var-only', '5810']]);
+
+    const lineItems = await sentLineItems(httpClient, identifierMapping, [variantLine('i1', 'ol-var-only')]);
+
+    expect(lineItems).toEqual([expect.objectContaining({ product_id: 5810 })]);
+    expect((lineItems as Array<Record<string, unknown>>)[0]).not.toHaveProperty('variation_id');
+  });
+
+  it('should send each variation of one published product to its own variation', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-var-s', '5801'],
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-var-m', '5800'],
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-prod-1', '5799'],
+    ]);
+
+    const lineItems = await sentLineItems(httpClient, identifierMapping, [
+      variantLine('i1', 'ol-var-s'),
+      variantLine('i2', 'ol-var-m'),
+    ]);
+
+    expect(lineItems).toEqual([
+      expect.objectContaining({ product_id: 5799, variation_id: 5801 }),
+      expect.objectContaining({ product_id: 5799, variation_id: 5800 }),
+    ]);
+  });
+
+  it('should keep resolving through the store catalogue when it has the product', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [
+      [CORE_ENTITY_TYPE.Product, 'ol-prod-1', '42'],
+      [CORE_ENTITY_TYPE.ProductVariant, 'ol-var-m', '43'],
+      [CORE_ENTITY_TYPE.ShopProduct, 'ol-var-m', '5800'],
+    ]);
+
+    const lineItems = await sentLineItems(httpClient, identifierMapping, [variantLine('i1', 'ol-var-m')]);
+
+    expect(lineItems).toEqual([expect.objectContaining({ product_id: 42, variation_id: 43 })]);
+  });
+
+  it('should refuse a line without a variant even when its product was published', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [[CORE_ENTITY_TYPE.ShopProduct, 'ol-prod-1', '5799']]);
+
+    await expect(makeAdapter(httpClient, identifierMapping).createOrder(makeOrder())).rejects.toBeInstanceOf(
+      WooCommerceResourceNotFoundException,
+    );
+    expect(httpClient.post).not.toHaveBeenCalled();
+  });
+
+  it('should refuse a corrupted published id', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    mappingsFrom(identifierMapping, [[CORE_ENTITY_TYPE.ShopProduct, 'ol-var-m', 'abc']]);
+
+    await expect(
+      makeAdapter(httpClient, identifierMapping).createOrder(makeOrder({ items: [variantLine('i1', 'ol-var-m')] })),
+    ).rejects.toBeInstanceOf(WooCommerceResourceNotFoundException);
+  });
+
+  it('should refuse an order with an unknown line before a customer is created', async () => {
+    const httpClient = makeHttpClient();
+    const identifierMapping = makeIdentifierMapping();
+    // No customer mapping either, so a customer step that ran first would POST /customers.
+    identifierMapping.getExternalIds.mockResolvedValue([]);
+
+    await expect(
+      makeAdapter(httpClient, identifierMapping).createOrder(makeOrder({ items: [variantLine('i1', 'ol-var-m')] })),
+    ).rejects.toBeInstanceOf(WooCommerceResourceNotFoundException);
+    expect(httpClient.post).not.toHaveBeenCalled();
+  });
+});
+
 // ─── updateFulfillment ─────────────────────────────────────────────────────
 
 describe('WooCommerceOrderProcessorAdapter — updateFulfillment', () => {

@@ -52,9 +52,8 @@
  * @implements {OrderContactRefresher}
  */
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
-import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
-import { FULFILLMENT_STATUS } from '@openlinker/core/orders';
+import { FULFILLMENT_STATUS, resolveDestinationLineIds } from '@openlinker/core/orders';
 import { minorUnitExponentFor } from '@openlinker/core/sales-documents';
 import type {
   DestinationOptionsReader,
@@ -573,23 +572,32 @@ export class ShoperOrderProcessorAdapter
     return reduced;
   }
 
+  /**
+   * The Shoper stock row an order line names, through the shared
+   * {@link resolveDestinationLineIds} rule (#4795). A product the shop holds in
+   * its own catalogue resolves through its `ProductVariant` mapping. A product
+   * OpenLinker published to the shop resolves through the `ShopProductVariant`
+   * mapping, which the publish writes with the stock id of each variant.
+   */
   private async externalVariantId(item: OrderItem): Promise<string> {
     // A simple product needs no special case: the product master keeps its base
     // stock row as its single ProductVariant (`partitionSellableShoperStocks`),
-    // so this mapping resolves straight to that row's `stock_id`.
+    // and the publisher reports the default stock row of a simple product, so
+    // either mapping resolves straight to that row's `stock_id`.
     if (item.variantId === undefined) {
       throw new ShoperNotMappedException(item.productId, this.connection.id);
     }
-    return this.externalId(CORE_ENTITY_TYPE.ProductVariant, item.variantId);
-  }
-
-  private async externalId(entityType: string, internalId: string): Promise<string> {
-    const mappings = await this.identifierMapping.getExternalIds(entityType, internalId);
-    const mapping = mappings.find((m) => m.connectionId === this.connection.id);
-    if (mapping === undefined) {
-      throw new ShoperNotMappedException(internalId, this.connection.id);
+    const ids = await resolveDestinationLineIds(this.identifierMapping, this.connection.id, item);
+    const stockId =
+      ids.source === 'catalogue'
+        ? ids.variantId
+        : ids.source === 'published'
+          ? ids.variantGrainId
+          : undefined;
+    if (stockId === undefined) {
+      throw new ShoperNotMappedException(item.variantId, this.connection.id);
     }
-    return mapping.externalId;
+    return stockId;
   }
 
   private async resolveShippingId(order: OrderCreate, defaults: ShoperOrderDefaults): Promise<number> {

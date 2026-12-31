@@ -41,7 +41,6 @@
  * @implements {OrderProcessorManagerPort}
  */
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
-import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
 import type {
   DestinationOptionsReader,
@@ -61,7 +60,7 @@ import type {
   OrderStatusWriteback,
   OrderWritebackResult,
 } from '@openlinker/core/orders';
-import { FULFILLMENT_STATUS } from '@openlinker/core/orders';
+import { FULFILLMENT_STATUS, resolveDestinationLineIds } from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 
 import { ShopifyOrderNotFoundException } from '../../../domain/exceptions/shopify-order-not-found.exception';
@@ -76,7 +75,6 @@ import {
   type ShopifyOrderMappedOptions,
   type ShopifyResolvedLine,
 } from '../../mappers/shopify-order-input.mapper';
-import { findShopifyExternalId } from '../../readers/shopify-external-id';
 import { ShopifyMappingOptionsReader } from '../../readers/shopify-mapping-options.reader';
 import {
   FULFILLMENT_ORDER_MOVE_MUTATION,
@@ -392,15 +390,7 @@ export class ShopifyOrderProcessorAdapter
   private async resolveLines(order: OrderCreate): Promise<ShopifyResolvedLine[]> {
     const resolved: Array<{ item: OrderCreate['items'][number]; variantGid: string | null }> = [];
     for (const item of order.items) {
-      const variantExternalId =
-        item.variantId === undefined
-          ? null
-          : await findShopifyExternalId(
-              this.identifierMapping,
-              this.connection.id,
-              CORE_ENTITY_TYPE.ProductVariant,
-              item.variantId,
-            );
+      const variantExternalId = await this.variantExternalIdOf(item);
       if (variantExternalId === null) {
         this.logger.warn(
           `Order line ${item.id} (${item.sku ?? item.productId}) has no Shopify variant on this connection; ` +
@@ -419,6 +409,35 @@ export class ShopifyOrderProcessorAdapter
       ...line,
       requiresShipping: line.variantGid === null ? true : (shipping.get(line.variantGid) ?? true),
     }));
+  }
+
+  /**
+   * The Shopify variant an order line names, through the shared
+   * {@link resolveDestinationLineIds} rule (#4795), or `null` when this
+   * connection holds none.
+   *
+   * A product the store holds in its own catalogue resolves through the
+   * `ProductVariant` mapping its catalogue sync wrote. A product OpenLinker
+   * published to the store resolves through the publish: a product published on
+   * its own reports its variant as the `ShopProductVariant` mapping, while a
+   * variant published into a product with a choice of variants is the
+   * `ShopProduct` mapping itself, next to the product's own `ShopProduct`
+   * mapping that names the parent.
+   */
+  private async variantExternalIdOf(item: OrderCreate['items'][number]): Promise<string | null> {
+    const ids = await resolveDestinationLineIds(this.identifierMapping, this.connection.id, item);
+    if (ids.source === 'catalogue') {
+      return ids.variantId ?? null;
+    }
+    if (ids.source === 'none') {
+      return null;
+    }
+    if (ids.variantGrainId !== undefined) {
+      return ids.variantGrainId;
+    }
+    const grouped =
+      ids.listingId !== undefined && ids.parentListingId !== undefined && ids.parentListingId !== ids.listingId;
+    return grouped ? (ids.listingId ?? null) : null;
   }
 
   private async readRequiresShipping(variantGids: readonly string[]): Promise<Map<string, boolean>> {

@@ -11,10 +11,11 @@
  *
  * "Knows" is deliberately the WIDEST reading, so the rule can only ever skip a
  * create that was certain to fail. Adapters disagree on which mapping they
- * need (Subiekt reads `Product`, PrestaShop `Product` and then a published
- * `ShopProduct`, WooCommerce `Product` and `ProductVariant`, Shoper
- * `ProductVariant`), and a publish leaves `ShopProduct` / `ShopProductVariant`
- * behind. Any of them on the destination counts. A published product that an
+ * need: Subiekt reads `Product`, and PrestaShop, WooCommerce, Shopify and
+ * Shoper read the catalogue `Product` / `ProductVariant` and then the
+ * `ShopProduct` / `ShopProductVariant` a publish left behind
+ * (`resolveDestinationLineIds`, #4795), each keeping only the ids its shop can
+ * use. Any of them on the destination counts. A published product that an
  * adapter cannot resolve therefore still fails loudly rather than disappearing
  * behind a neutral skip.
  *

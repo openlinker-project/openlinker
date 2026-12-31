@@ -32,6 +32,16 @@ export {
   isOrderCreateStockEffect,
   lowersStockOnOrderCreate,
 } from './domain/ports/capabilities/order-create-stock-effect.capability';
+// Which of a destination's products an order line names (#4795): the catalogue
+// mappings first, then the mappings of a publish.
+export type {
+  CatalogueDestinationLineIds,
+  DestinationLine,
+  DestinationLineIds,
+  PublishedDestinationLineIds,
+  UnknownDestinationLineIds,
+} from './domain/types/destination-line-ids.types';
+export { resolveDestinationLineIds } from './application/services/destination-line-ids';
 // Contact write-back for an order the destination already holds (#3814 review):
 // asked on the create-skip path only, best-effort.
 export type { OrderContactRefresher } from './domain/ports/capabilities/order-contact-refresher.capability';

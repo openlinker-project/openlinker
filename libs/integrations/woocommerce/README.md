@@ -185,6 +185,22 @@ yet auto-heal the way a stale *variation* target does (see Publish correctness
 below) — it propagates for investigation/retry rather than silently
 mis-linking.
 
+### Orders for a published product (#4795)
+
+The order processor finds the product of each order line with the core rule
+`resolveDestinationLineIds`, which every order destination uses:
+
+1. The `Product` and `ProductVariant` mappings that the catalogue sync of this
+   store wrote. A product that the store had before OpenLinker uses them.
+2. The `ShopProduct` mapping that a publish to this store wrote for the
+   variant. When the variants were published as one variable product, it names
+   the variation, and the product's own `ShopProduct` mapping names the parent.
+   Otherwise it names a simple product.
+
+A line that neither mapping knows is refused, and so is a line without a
+variant that only a publish knows. The adapter finds the lines before it
+creates a customer, so a refused order leaves no customer in the store.
+
 ### SEO title & description
 
 Core WooCommerce has **no native product SEO title/description field** — those are

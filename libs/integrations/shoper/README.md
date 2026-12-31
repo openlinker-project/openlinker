@@ -287,6 +287,11 @@ created: user, variants, taxes, the three required ids, currency and prices are 
 Then `POST /orders` (header) and one `POST /order-products` per line, at the buyer-paid **gross** price (ADR-014;
 a Shoper line `price` is gross). The result is the Shoper-native order id.
 
+Each line names its stock row (`stock_id`), found with the core rule `resolveDestinationLineIds` (#4795): first the
+`ProductVariant` mapping that the catalogue sync of this shop wrote, then the `ShopProductVariant` mapping that a
+publish to this shop wrote with the stock id of the variant. A line that neither mapping knows is refused before the
+user step, so a refused order leaves no user in the shop.
+
 The adapter also declares `OrderCreateStockEffect`: `lowersStockOnOrderCreate()` answers from the shop's own
 `shopping_update_stock_on_buy` setting (the cached shop context). Core reads it after the create to decide whether
 the order's advisory holds on this shop's stock can be consumed as already absorbed. With the setting on, the shop
