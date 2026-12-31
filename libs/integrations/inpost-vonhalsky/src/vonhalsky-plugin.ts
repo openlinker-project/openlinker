@@ -23,6 +23,7 @@ import type { AdapterMetadata } from '@openlinker/core/integrations';
 import { dispatchCapability, type AdapterPlugin, type HostServices } from '@openlinker/plugin-sdk';
 
 import { VonHalskyConfigException } from './domain/exceptions/vonhalsky-config.exception';
+import type { VonHalskyPriceWriteRepositoryPort } from './domain/ports/vonhalsky-price-write-repository.port';
 import type { VonHalskyStockWriteRepositoryPort } from './domain/ports/vonhalsky-stock-write-repository.port';
 import { VonHalskyAuthFailureClassifierAdapter } from './infrastructure/adapters/vonhalsky-auth-failure-classifier.adapter';
 import { VonHalskyConnectionConfigShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-config-shape-validator.adapter';
@@ -42,7 +43,9 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   adapterKey: VONHALSKY_ADAPTER_KEY,
   platformType: VONHALSKY_PLATFORM_TYPE,
   // `OrderCancelPreflight` is reached through the order source, but core reads its name here first.
-  supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+  // `OfferPriceBatchUpdater` is narrowed off the offer manager. Core reads its name here before it
+  // gathers price changes into one call, so that check builds no adapter (#4764).
+  supportedCapabilities: ['OfferManager', 'OfferPriceBatchUpdater', 'OrderSource', 'OrderCancelPreflight'],
   orderSyncStartModes: ['now', 'from', 'all'],
   orderWindowImport: true,
   displayName: VONHALSKY_BRAND,
@@ -56,6 +59,8 @@ export interface VonHalskyPluginDeps {
    * providers. The host fills it before it registers the plugin.
    */
   readonly stockWrites?: () => VonHalskyStockWriteRepositoryPort | undefined;
+  /** The price write table (#4764), filled the same way as `stockWrites`. */
+  readonly priceWrites?: () => VonHalskyPriceWriteRepositoryPort | undefined;
 }
 
 export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPlugin {
@@ -107,9 +112,10 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
         {
           OfferManager: async () => {
             const stockWrites = deps.stockWrites?.();
-            if (stockWrites === undefined) {
+            const priceWrites = deps.priceWrites?.();
+            if (stockWrites === undefined || priceWrites === undefined) {
               throw new VonHalskyConfigException(
-                'The InPost Von Halsky plugin was built without its stock write table',
+                'The InPost Von Halsky plugin was built without its stock or price write table',
               );
             }
             const { client, config } = await buildVonHalskyClient(
@@ -123,6 +129,7 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
               config.organizationId,
               client,
               stockWrites,
+              priceWrites,
             );
           },
           OrderSource: async () => {

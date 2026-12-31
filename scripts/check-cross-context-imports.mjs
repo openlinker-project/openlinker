@@ -189,6 +189,9 @@ const ALLOW_LIST = new Map([
   ['apps/worker/src/sync/sync-job.runner.ts', new Set(['SyncJobRepositoryPort'])],
   // #3986: the webhook drain claims queued peer jobs through the same port the runner uses.
   ['apps/worker/src/sync/handlers/master-product-sync.handler.ts', new Set(['SyncJobRepositoryPort'])],
+  // #4764: the price-change drain claims and settles its peers through the same port.
+  ['apps/worker/src/sync/handlers/drained-peer-settler.ts', new Set(['SyncJobRepositoryPort'])],
+  ['apps/worker/src/sync/handlers/price-change-apply.handler.ts', new Set(['SyncJobRepositoryPort'])],
   [
     'apps/worker/src/sync/handlers/__tests__/master-product-sync.handler.spec.ts',
     new Set(['SyncJobRepositoryPort']),

@@ -90,7 +90,7 @@ runtime gate validates a connection's request against the adapter's
 Each is an independent interface + co-located `is{Capability}` guard. Adapters
 declare what they support via `implements <BasePort>, <SubCapability>, …`.
 
-### `OfferManagerPort` (listings) - 26
+### `OfferManagerPort` (listings) - 27
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -102,6 +102,7 @@ declare what they support via `implements <BasePort>, <SubCapability>, …`.
 | `OfferStatusReader` | Read an offer's live publication status. | `getOfferStatus` | `isOfferStatusReader` |
 | `OfferStockRestorer` | Restore offer stock after a cancellation. | `restoreStockOnCancellation` | `isOfferStockRestorer` |
 | `OfferQuantityBatchUpdater` | Bulk-update quantities for many offers in one call. | `updateOfferQuantitiesBatch` | `isOfferQuantityBatchUpdater` |
+| `OfferPriceBatchUpdater` | Write the price of many offers in one call (#4764). `PriceChangeApplyService` gathers queued price changes of one destination into one call when the adapter's manifest names it and the guard passes; without it, each price goes through `OfferFieldUpdater`. | `updateOfferPricesBatch` | `isOfferPriceBatchUpdater` |
 | `PendingQuantityAckReconciler` | Reconcile outstanding asynchronously-acknowledged quantity writes against a destination's authoritative status (#2621) - a destination that acknowledges a quantity write synchronously simply doesn't implement this. | `reconcilePendingQuantityAcks` | `isPendingQuantityAckReconciler` |
 | `OfferSmartClassificationReader` | Fetch the marketplace's smart/auto classification for an offer. | `getOfferSmartClassification` | `isOfferSmartClassificationReader` |
 | `CategoryBrowser` | Browse the marketplace category tree. | `fetchCategories` | `isCategoryBrowser` |
@@ -138,8 +139,9 @@ implements `OfferCreator`, `OfferLister`, `OfferFieldUpdater`, `OfferStatusReade
 `EanCategoryMatcher` and `TaxonomyIdentityProvider`. WooCommerce and Shopify
 carry only the base `updateOfferQuantity` (stock write-back to products they
 published). InPost Von Halsky implements `OfferLister`, `OfferQuantityBatchUpdater`,
-`PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferStatusReader`,
-`OfferStockRestorer` and `OfferCurrencyDeclarer`.
+`PendingQuantityAckReconciler` (it settles pending prices too), `OfferFieldUpdater` (price
+only), `OfferPriceBatchUpdater`, `OfferStatusReader`, `OfferStockRestorer` and
+`OfferCurrencyDeclarer`.
 
 ### `ShopProductManagerPort` (listings) - 7
 

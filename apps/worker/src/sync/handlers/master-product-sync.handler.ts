@@ -35,35 +35,13 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 import { propagateTaxRateChanges } from './tax-rate-propagation';
-import {
-  MAX_DEFERRED_TOTAL_SECONDS_DEFAULT,
-  RATE_LIMIT_TIMEOUT_REQUEUE_DELAY_SECONDS,
-  calculateRetryBackoffSeconds,
-  isNonRetryableFailure,
-  isRateLimitTimeoutFailure,
-  resolveFailureDeferral,
-} from '../job-failure-policy';
+import { DrainedPeerSettler } from './drained-peer-settler';
 
 type SyncJob = SyncJobEntity;
 
 /** Peers claimed per drain (#3986). 1 disables the drain; clamped to 1..100. */
 const DRAIN_BATCH_SIZE_DEFAULT = 50;
 const DRAIN_BATCH_SIZE_MAX = 100;
-/**
- * Peers are claimed `running` with `lockedAt = now`; stuck-job recovery requeues
- * a row whose lock is older than its timeout (15 min). A drain of 100 products
- * can outlast that, so the peers are heartbeated while the sync runs (the
- * runner's own cadence, `heartbeat` is guarded on `lockedBy`).
- */
-const PEER_HEARTBEAT_INTERVAL_MS = 3 * 60 * 1000;
-
-function resolveMaxDeferredTotalSeconds(raw: string | undefined): number {
-  const parsed = Number(raw);
-  return raw === undefined || raw === '' || !Number.isFinite(parsed) || parsed < 1
-    ? MAX_DEFERRED_TOTAL_SECONDS_DEFAULT
-    : Math.round(parsed);
-}
-
 /** Read per call so a change needs no restart; invalid values fall back to the default. */
 export function resolveHookDrainBatchSize(
   raw: string | undefined = process.env.OL_HOOK_SYNC_DRAIN_BATCH_SIZE
@@ -78,6 +56,7 @@ export function resolveHookDrainBatchSize(
 @Injectable()
 export class MasterProductSyncHandler implements SyncJobHandler {
   private readonly logger = new Logger(MasterProductSyncHandler.name);
+  private readonly peerSettler: DrainedPeerSettler;
 
   constructor(
     @Inject(MASTER_PRODUCT_SYNC_SERVICE_TOKEN)
@@ -95,8 +74,10 @@ export class MasterProductSyncHandler implements SyncJobHandler {
     // Drained peers are settled here, so they need the same classifier the
     // runner applies to its own job.
     @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
-    private readonly retryClassifierRegistry: RetryClassifierRegistryService
-  ) {}
+    retryClassifierRegistry: RetryClassifierRegistryService
+  ) {
+    this.peerSettler = new DrainedPeerSettler(jobRepository, retryClassifierRegistry, this.logger);
+  }
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
     const payload = this.getPayload(job);
@@ -239,7 +220,7 @@ export class MasterProductSyncHandler implements SyncJobHandler {
       ) {
         peers.push({ job: peer, externalId });
       } else {
-        await this.failPeer(peer, 'Invalid payload for master product sync');
+        await this.peerSettler.fail(peer, 'Invalid payload for master product sync');
       }
     }
 
@@ -249,28 +230,20 @@ export class MasterProductSyncHandler implements SyncJobHandler {
     );
 
     const startedAt = Date.now();
-    const heartbeat = setInterval(() => {
-      for (const peer of peers) {
-        void this.jobRepository.heartbeat(peer.job.id, peer.job.lockedBy ?? '').catch((error) => {
-          this.logger.warn(
-            `Heartbeat failed for drained peer ${peer.job.id}: ${error instanceof Error ? error.message : String(error)}`
-          );
-        });
-      }
-    }, PEER_HEARTBEAT_INTERVAL_MS);
-    if (typeof heartbeat.unref === 'function') {
-      heartbeat.unref();
-    }
+    const stopHeartbeat = this.peerSettler.startHeartbeat(peers.map((peer) => peer.job));
 
     let batch;
     try {
       batch = await this.masterProductSync.syncFromMasterByExternalIds(job.connectionId, ids);
     } catch (error) {
-      clearInterval(heartbeat);
+      stopHeartbeat();
       // Whole-page failure (adapter/credentials): hand the peers straight back
       // so each runs on its own ladder, and fail only this job.
       for (const peer of peers) {
-        await this.releasePeer(peer.job);
+        await this.peerSettler.release(
+          peer.job,
+          'Released: drain batch failed as a whole, re-queued to run alone (#3986)'
+        );
       }
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
@@ -281,7 +254,7 @@ export class MasterProductSyncHandler implements SyncJobHandler {
         error instanceof Error ? error : undefined
       );
     }
-    clearInterval(heartbeat);
+    stopHeartbeat();
     const attemptDurationMs = Date.now() - startedAt;
 
     // `results` carries no id, but holds one entry per NON-failed id in input
@@ -302,14 +275,16 @@ export class MasterProductSyncHandler implements SyncJobHandler {
       const failure = failureById.get(peer.externalId);
       const one = resultById.get(peer.externalId);
       if (failure !== undefined || !one) {
-        await this.failPeer(
+        await this.peerSettler.fail(
           peer.job,
           failure?.message ?? 'No result returned for drained product',
           failure?.error,
           attemptDurationMs
         );
       } else {
-        await this.succeedPeer(peer.job, one);
+        await (one.masterDeleted
+          ? this.peerSettler.succeed(peer.job, 'business_failure', 'master_deleted')
+          : this.peerSettler.succeed(peer.job, 'ok'));
       }
     }
 
@@ -342,103 +317,6 @@ export class MasterProductSyncHandler implements SyncJobHandler {
       return { outcome: 'business_failure', outcomeReason: 'master_deleted' };
     }
     return { outcome: 'ok' };
-  }
-
-  private async succeedPeer(peer: SyncJob, one: MasterProductSyncResult): Promise<void> {
-    try {
-      if (one.masterDeleted) {
-        await this.jobRepository.markSucceeded(peer.id, 'business_failure', 'master_deleted');
-      } else {
-        await this.jobRepository.markSucceeded(peer.id, 'ok');
-      }
-    } catch (error) {
-      // The sync is idempotent: leaving the row `running` lets stuck-job
-      // recovery requeue it, which re-runs harmlessly.
-      this.logger.error(
-        `Could not mark drained peer ${peer.id} succeeded: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-  }
-
-  /**
-   * Per-peer failure, classified exactly as `SyncJobRunner.handleJobFailure`
-   * would have classified it had the peer run alone: limiter timeout and
-   * 429/503/contended deferrals are penalty-free (inside the deferral budget),
-   * a non-retryable error dies at once, anything else takes the ordinary ladder.
-   * With no original `error` (an invalid payload) it is the ladder alone.
-   * Unlike the runner, a credential rejection does not flag the connection
-   * `needs_reauth` here: the own job of the same drain fails on the same
-   * credentials and the runner flags it from that.
-   */
-  private async failPeer(
-    peer: SyncJob,
-    message: string,
-    error?: unknown,
-    attemptDurationMs?: number
-  ): Promise<void> {
-    try {
-      if (error !== undefined) {
-        if (isRateLimitTimeoutFailure(error)) {
-          await this.jobRepository.requeueWithoutPenalty(
-            peer.id,
-            message,
-            new Date(Date.now() + RATE_LIMIT_TIMEOUT_REQUEUE_DELAY_SECONDS * 1000),
-            { lastAttemptDurationMs: null }
-          );
-          return;
-        }
-        const registries = { retry: this.retryClassifierRegistry };
-        if (isNonRetryableFailure(error, registries)) {
-          await this.jobRepository.markDead(peer.id, message, attemptDurationMs);
-          return;
-        }
-        const deferral = resolveFailureDeferral(error, registries);
-        if (deferral !== null) {
-          const budgetMs =
-            resolveMaxDeferredTotalSeconds(process.env.OL_JOB_MAX_DEFERRED_WAIT_SECONDS) * 1000;
-          const deferredTotalMs = (peer.deferredTotalMs ?? 0) + deferral.delaySeconds * 1000;
-          if (deferredTotalMs <= budgetMs) {
-            await this.jobRepository.requeueWithoutPenalty(
-              peer.id,
-              `${deferral.reason} (deferred ${Math.round(deferredTotalMs / 1000)}s of ` +
-                `${Math.round(budgetMs / 1000)}s budget): ${message}`,
-              new Date(Date.now() + deferral.delaySeconds * 1000),
-              { lastAttemptDurationMs: attemptDurationMs ?? null, deferredTotalMs }
-            );
-            return;
-          }
-        }
-      }
-      if (peer.attempts + 1 >= peer.maxAttempts) {
-        await this.jobRepository.markDead(peer.id, message, attemptDurationMs);
-        return;
-      }
-      const delaySeconds = calculateRetryBackoffSeconds(peer.attempts + 1);
-      await this.jobRepository.markFailed(
-        peer.id,
-        message,
-        new Date(Date.now() + delaySeconds * 1000),
-        attemptDurationMs
-      );
-    } catch (error) {
-      this.logger.error(
-        `Could not record failure of drained peer ${peer.id}: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-  }
-
-  private async releasePeer(peer: SyncJob): Promise<void> {
-    try {
-      await this.jobRepository.requeueWithoutPenalty(
-        peer.id,
-        'Released: drain batch failed as a whole, re-queued to run alone (#3986)',
-        new Date()
-      );
-    } catch (error) {
-      this.logger.error(
-        `Could not release drained peer ${peer.id}: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
   }
 
   private getPayload(job: SyncJob): MasterProductSyncByExternalIdPayloadV1 {

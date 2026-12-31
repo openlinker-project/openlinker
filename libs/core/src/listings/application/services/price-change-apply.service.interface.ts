@@ -6,6 +6,7 @@
 import type {
   PriceChangeApplyInput,
   PriceChangeApplyResult,
+  PriceChangeBatchApplyResult,
 } from '../../domain/types/price-change-apply.types';
 
 export interface IPriceChangeApplyService {
@@ -23,4 +24,22 @@ export interface IPriceChangeApplyService {
    * remember to do so on every exit path.
    */
   applyPriceChange(input: PriceChangeApplyInput): Promise<PriceChangeApplyResult>;
+
+  /**
+   * True when the destination declares `OfferPriceBatchUpdater` and has
+   * `OfferManager` enabled (#4764). Reads metadata only, so a caller may ask
+   * once per job before it gathers more applies for one call.
+   */
+  supportsBatchedApply(destinationConnectionId: string): Promise<boolean>;
+
+  /**
+   * Applies many price changes of one destination with as few price writes as
+   * the destination allows (#4764). The results are in input order, and each
+   * follows the rules of `applyPriceChange`. Never throws: a throw for one
+   * input is returned as its `error`. Without a batch price write on the
+   * destination, it is one `applyPriceChange` per input.
+   */
+  applyPriceChanges(
+    inputs: readonly PriceChangeApplyInput[]
+  ): Promise<PriceChangeBatchApplyResult[]>;
 }

@@ -10,9 +10,11 @@
  *
  * Stock: see `VonHalskyStockWriter` and `VonHalskyStockReconciler`.
  *
- * Price: `PATCH /offers/{offerId}` answers with the changed offer, and its 200
- * is the confirmation. InPost refuses a price without the tax rate, so the
- * offer's own tax rate and container deposits go back unchanged.
+ * Price: see `VonHalskyPriceWriter` and `VonHalskyPriceReconciler`. One price
+ * goes through `updateOfferFields`, many through `updateOfferPricesBatch`
+ * (#4764). The read-back pass that core runs for the stock
+ * (`reconcilePendingQuantityAcks`) settles the pending prices too, so a batch
+ * price needs no job of its own.
  *
  * Stock and price are never written to a closed or rejected offer. A price for
  * one is reported as frozen and not thrown: the offer stays linked, and a throw
@@ -30,6 +32,7 @@ import {
   type OfferFieldUpdater,
   type OfferLister,
   type OfferManagerPort,
+  type OfferPriceBatchUpdater,
   type OfferQuantityBatchUpdater,
   type OfferStatusReader,
   type OfferStatusReadResult,
@@ -39,6 +42,8 @@ import {
   type PendingQuantityAckReconciler,
   type UpdateOfferFieldsCommand,
   type UpdateOfferFieldsReport,
+  type UpdateOfferPricesBatchCommand,
+  type UpdateOfferPricesBatchResult,
   type UpdateOfferQuantitiesBatchCommand,
   type UpdateOfferQuantitiesBatchResult,
   type UpdateOfferQuantityCommand,
@@ -46,23 +51,21 @@ import {
 import { Logger } from '@openlinker/shared/logging';
 
 import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
-import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
 import {
   formatVonHalskyOfferScanCursor,
   readVonHalskyOfferScanCursor,
 } from '../../domain/policies/vonhalsky-offer-scan-cursor.policy';
 import { mapVonHalskyOfferStatus } from '../../domain/policies/vonhalsky-offer-status.policy';
-import {
-  readVonHalskyPriceAmount,
-  requireWritableVonHalskyOffer,
-  VONHALSKY_CURRENCY,
-} from '../../domain/policies/vonhalsky-offer-write.policy';
+import { VONHALSKY_CURRENCY } from '../../domain/policies/vonhalsky-offer-write.policy';
+import type { VonHalskyPriceWriteRepositoryPort } from '../../domain/ports/vonhalsky-price-write-repository.port';
 import type { VonHalskyStockWriteRepositoryPort } from '../../domain/ports/vonhalsky-stock-write-repository.port';
 import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
 import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
 import { VonHalskyOfferCommandReader } from '../http/vonhalsky-offer-command.reader';
 import { isLinkableVonHalskyOffer, toVonHalskyOfferFeedItem } from '../mappers/vonhalsky-offer.mapper';
 import { VONHALSKY_MAX_OFFER_PAGE, VonHalskyOfferReader } from './vonhalsky-offer-reader';
+import { VonHalskyPriceReconciler } from './vonhalsky-price-reconciler';
+import { VonHalskyPriceWriter } from './vonhalsky-price-writer';
 import { VonHalskyRetryClassifierAdapter } from './vonhalsky-retry-classifier.adapter';
 import { VonHalskyStockReconciler } from './vonhalsky-stock-reconciler';
 import { VonHalskyStockWriter } from './vonhalsky-stock-writer';
@@ -91,6 +94,7 @@ export class VonHalskyOfferManagerAdapter
     OfferQuantityBatchUpdater,
     PendingQuantityAckReconciler,
     OfferFieldUpdater,
+    OfferPriceBatchUpdater,
     OfferCurrencyDeclarer,
     OfferStatusReader,
     OfferStockRestorer
@@ -99,16 +103,20 @@ export class VonHalskyOfferManagerAdapter
   private readonly offers: VonHalskyOfferReader;
   private readonly stockWriter: VonHalskyStockWriter;
   private readonly stockReconciler: VonHalskyStockReconciler;
+  private readonly priceWriter: VonHalskyPriceWriter;
+  private readonly priceReconciler: VonHalskyPriceReconciler;
   private statusReads = 0;
   private statusList: Promise<Map<string, VonHalskyOffer> | null> | null = null;
 
   constructor(
     private readonly connectionId: string,
     organizationId: string,
-    private readonly client: IVonHalskyHttpClient,
+    client: IVonHalskyHttpClient,
     stockWrites: VonHalskyStockWriteRepositoryPort,
+    priceWrites: VonHalskyPriceWriteRepositoryPort,
   ) {
     this.offers = new VonHalskyOfferReader(client, organizationId);
+    const commands = new VonHalskyOfferCommandReader(client, organizationId);
     this.stockWriter = new VonHalskyStockWriter(
       client,
       organizationId,
@@ -119,8 +127,21 @@ export class VonHalskyOfferManagerAdapter
     this.stockReconciler = new VonHalskyStockReconciler(
       connectionId,
       this.offers,
-      new VonHalskyOfferCommandReader(client, organizationId),
+      commands,
       stockWrites,
+    );
+    this.priceWriter = new VonHalskyPriceWriter(
+      client,
+      organizationId,
+      connectionId,
+      this.offers,
+      priceWrites,
+    );
+    this.priceReconciler = new VonHalskyPriceReconciler(
+      connectionId,
+      this.offers,
+      commands,
+      priceWrites,
     );
   }
 
@@ -154,8 +175,14 @@ export class VonHalskyOfferManagerAdapter
     return this.stockWriter.writeMany(cmd);
   }
 
-  reconcilePendingQuantityAcks(limit: number): Promise<PendingQuantityAckReconcileResult> {
-    return this.stockReconciler.reconcile(limit);
+  /** Settles the pending stock writes, then the pending price writes, each up to `limit`. */
+  async reconcilePendingQuantityAcks(limit: number): Promise<PendingQuantityAckReconcileResult> {
+    const stock = await this.stockReconciler.reconcile(limit);
+    const price = await this.priceReconciler.reconcile(limit);
+    return {
+      reconciled: stock.reconciled + price.reconciled,
+      stillPending: stock.stillPending + price.stillPending,
+    };
   }
 
   /**
@@ -195,34 +222,11 @@ export class VonHalskyOfferManagerAdapter
     if (price === undefined) {
       return {};
     }
-    const amount = readVonHalskyPriceAmount(price);
-    const found = await this.offers.read(cmd.externalOfferId);
-    if (found !== null && !isLinkableVonHalskyOffer(found)) {
-      this.logger.warn(
-        `No price written to the ${found.status} InPost Von Halsky offer ${found.id} ` +
-          `[connectionId=${this.connectionId}]`,
-      );
-      const currentValue = found.price?.grossAmount.toFixed(2);
-      return {
-        frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
-      };
-    }
-    const offer = requireWritableVonHalskyOffer(cmd.externalOfferId, found);
-    if (offer.taxRateInfo === null) {
-      throw new VonHalskyUnreadableAnswerException(`the offer ${offer.id} has no tax rate`);
-    }
-    await this.client.patch(
-      this.offers.offerPath(offer.id),
-      {
-        price: {
-          grossPrice: { amount, currency: VONHALSKY_CURRENCY },
-          taxRateInfo: offer.taxRateInfo,
-          ...(offer.deposits === null ? {} : { deposits: offer.deposits }),
-        },
-      },
-      { mergePatch: true, idempotent: true },
-    );
-    return {};
+    return this.priceWriter.writeOne(cmd.externalOfferId, price);
+  }
+
+  updateOfferPricesBatch(cmd: UpdateOfferPricesBatchCommand): Promise<UpdateOfferPricesBatchResult> {
+    return this.priceWriter.writeMany(cmd);
   }
 
   getDescriptionFormat(): DescriptionFormat {

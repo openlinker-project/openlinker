@@ -275,6 +275,13 @@ export type {
   UpdateOfferFieldsCommand,
   UpdateOfferFieldsReport,
 } from './domain/types/offer-fields-update.types';
+export type {
+  UpdateOfferPricesBatchCommand,
+  UpdateOfferPricesBatchFailure,
+  UpdateOfferPricesBatchFrozen,
+  UpdateOfferPricesBatchItem,
+  UpdateOfferPricesBatchResult,
+} from './domain/types/offer-price-batch-update.types';
 export type { OfferCategory, CategoryPathSegment } from './domain/types/category.types';
 export { CreateOfferResultStatusValues, OfferConditionValues } from './domain/types/offer-create.types';
 export type {
@@ -309,6 +316,8 @@ export type { PendingQuantityAckReconciler } from './domain/ports/capabilities/p
 export { isPendingQuantityAckReconciler } from './domain/ports/capabilities/pending-quantity-ack-reconciler.capability';
 export type { OfferFieldUpdater } from './domain/ports/capabilities/offer-field-updater.capability';
 export { isOfferFieldUpdater } from './domain/ports/capabilities/offer-field-updater.capability';
+export type { OfferPriceBatchUpdater } from './domain/ports/capabilities/offer-price-batch-updater.capability';
+export { isOfferPriceBatchUpdater } from './domain/ports/capabilities/offer-price-batch-updater.capability';
 export type { OfferStockRestorer } from './domain/ports/capabilities/offer-stock-restorer.capability';
 export { isOfferStockRestorer } from './domain/ports/capabilities/offer-stock-restorer.capability';
 export type { OfferStockRestoreTarget } from './domain/types/offer-stock-restore.types';
@@ -467,6 +476,7 @@ export type { RecordAutoAppliedPriceChangeInput } from './domain/types/price-cha
 export type {
   PriceChangeApplyInput,
   PriceChangeApplyResult,
+  PriceChangeBatchApplyResult,
 } from './domain/types/price-change-apply.types';
 export type { IPriceChangeApplyService } from './application/services/price-change-apply.service.interface';
 export { PriceChangeEpisodeNotFoundException } from './domain/exceptions/price-change-episode-not-found.exception';

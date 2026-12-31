@@ -59,3 +59,12 @@ export interface PriceChangeApplyResult {
    * reason naming which deterministic condition was hit. */
   reason?: string;
 }
+
+/**
+ * The result of one input of `IPriceChangeApplyService.applyPriceChanges`
+ * (#4764). `error` is what `applyPriceChange` would have thrown for that input
+ * alone, so a caller settles its job as the runner would have.
+ */
+export type PriceChangeBatchApplyResult =
+  | PriceChangeApplyResult
+  | { outcome: 'error'; error: unknown };
