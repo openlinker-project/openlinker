@@ -367,7 +367,7 @@ describe('buildNavGroups', () => {
         'Shipments',
         'Courier pickup',
         'Connections',
-        'Adapters',
+        'Available integrations',
         'Jobs & Logs',
         'Webhooks',
         'Sync progress',

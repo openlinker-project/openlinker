@@ -53,7 +53,6 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
         wizard: shopifySetupRoute,
         code: 'SF',
         place: 'products',
-        counts: 'shops',
         order: 4,
         jobs: {
           get products(): string {

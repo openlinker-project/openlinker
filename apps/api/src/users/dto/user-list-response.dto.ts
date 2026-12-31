@@ -45,6 +45,13 @@ export class UserSummaryDto {
   })
   mustChangePassword!: boolean;
 
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description: 'The sales spaces they may pack for (#4667); null is all of them.',
+  })
+  packSalesSpaceIds!: string[] | null;
+
   static fromDomain(user: User): UserSummaryDto {
     const dto = new UserSummaryDto();
     dto.id = user.id;
@@ -54,6 +61,7 @@ export class UserSummaryDto {
     dto.status = user.status;
     dto.createdAt = user.createdAt;
     dto.packStationLabel = user.packStationLabel;
+    dto.packSalesSpaceIds = user.packSalesSpaceIds === null ? null : [...user.packSalesSpaceIds];
     dto.displayName = user.displayName;
     dto.mustChangePassword = user.mustChangePassword;
     return dto;
