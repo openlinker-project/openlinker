@@ -15,9 +15,10 @@ import type {
   SyncJob as SyncJobEntity,
   MarketplaceOrderSyncPayloadV1,
 } from '@openlinker/core/sync';
-import { SyncJobExecutionError } from '@openlinker/core/sync';
+import { ORDER_PLACED_BEFORE_SYNC_START_REASON, SyncJobExecutionError } from '@openlinker/core/sync';
 import {
   IOrderIngestionService,
+  OrderPlacedBeforeSyncStartError,
   ORDER_INGESTION_SERVICE_TOKEN,
   ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
   type IOrderRefundObservationService,
@@ -78,6 +79,12 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
 
       return { outcome: 'ok' };
     } catch (error) {
+      if (error instanceof OrderPlacedBeforeSyncStartError) {
+        // #4776: a deliberate skip, not a failure. No refund or return is
+        // observed either: the order is left to the system that handled it.
+        this.logger.log(error.message);
+        return { outcome: 'ok', outcomeReason: ORDER_PLACED_BEFORE_SYNC_START_REASON };
+      }
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
         `Marketplace order sync failed: ${message}`,

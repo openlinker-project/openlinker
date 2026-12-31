@@ -166,3 +166,82 @@ export function parseOrderSyncStarted(
     return null;
   }
 }
+
+/**
+ * The per-connection floor "orders placed from" (#4776): an order the source
+ * reports as placed before this instant is not ingested, even when it changes
+ * later, so a channel moving to OpenLinker from another system leaves the older
+ * orders with that system. An order OpenLinker already holds is never affected.
+ *
+ * Stored as an ISO instant in its own `connection_cursors` row, never in the
+ * connection config: the first poll writes it when the start is applied, and a
+ * core write to the config would race the operator's own config edits. No row
+ * means no floor, which is how every connection created before this behaves.
+ */
+export const ORDERS_PLACED_FROM_CURSOR_KEY = 'orders.placedFrom';
+
+/**
+ * The earliest UTC offset in use. A start DATE is a calendar day in the shop's
+ * time zone, which core does not know, so the floor for it is the first instant
+ * of that day anywhere: the floor never hides an order the start itself reads.
+ */
+const EARLIEST_UTC_OFFSET = '+14:00';
+
+/**
+ * The floor a start sets: the moment the feed was seeded for "now", the first
+ * instant of the start day for "from", and none for "all", which asks for the
+ * whole history.
+ */
+export function ordersPlacedFromForStart(start: OrderSyncStart, seededAt: Date): Date | null {
+  if (start.mode === 'now') {
+    return seededAt;
+  }
+  if (start.mode === 'from') {
+    const day = canonicalOrderSyncStartDate(start.from);
+    const floor = new Date(`${day}T00:00:00.000${EARLIEST_UTC_OFFSET}`);
+    return Number.isNaN(floor.getTime()) ? null : floor;
+  }
+  return null;
+}
+
+/** Read a stored floor back; anything unreadable is no floor, never a guess. */
+export function parseOrdersPlacedFrom(raw: string | null | undefined): Date | null {
+  if (!raw) return null;
+  const floor = new Date(raw);
+  return Number.isNaN(floor.getTime()) ? null : floor;
+}
+
+/**
+ * Why an operator-entered floor is unusable, or null when it is fine. A future
+ * floor is refused: it would skip every new order until that moment.
+ */
+export function describeInvalidOrdersPlacedFrom(value: unknown, now: Date): string | null {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return 'placedFrom must be an ISO date-time';
+  }
+  const floor = new Date(value.trim());
+  if (Number.isNaN(floor.getTime())) {
+    return 'placedFrom must be an ISO date-time';
+  }
+  if (floor.getTime() > now.getTime()) {
+    return 'placedFrom must not be in the future';
+  }
+  return null;
+}
+
+/**
+ * Whether an order was placed before the floor: `true` or `false` when the
+ * source reported a readable placed time, `null` when it did not. The caller
+ * ingests an order whose placed time is unknown, because skipping it would drop
+ * an order on a guess.
+ */
+export function isPlacedBeforeFloor(placedAt: string | undefined, floor: Date): boolean | null {
+  if (placedAt === undefined || placedAt.trim() === '') {
+    return null;
+  }
+  const placed = new Date(placedAt);
+  if (Number.isNaN(placed.getTime())) {
+    return null;
+  }
+  return placed.getTime() < floor.getTime();
+}

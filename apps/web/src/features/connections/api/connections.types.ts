@@ -620,6 +620,11 @@ export interface OrderImportFailureReason {
 
 export interface OrderImportStatus {
   importedLast24h: number;
+  /**
+   * Orders skipped in the last 7 days because they were placed before `ordersPlacedFrom`
+   * (#4776). Absent from an API older than #4776.
+   */
+  skippedBeforeStartLast7d?: number;
   /** Last successful poll of the shop for orders (last 7 days), or null. */
   lastPolledAt: string | null;
   failedLast7d: number;
@@ -662,6 +667,12 @@ export interface ConnectionSyncStatus {
   orderImport: OrderImportStatus | null;
   /** The start choice for order import; null when none was recorded. */
   orderStart: OrderStartStatus | null;
+  /**
+   * The floor "orders placed from" (#4776): orders placed before it are not
+   * imported unless OpenLinker already holds them. Null means no floor; absent
+   * from an API older than #4776.
+   */
+  ordersPlacedFrom?: string | null;
   observationWindowMs: number;
   alertHorizonMs: number;
   historyWindowMs: number;
@@ -720,4 +731,9 @@ export function hasMissingCredentials(
 /** Whether the Archive action applies: a disabled connection on an adapter that allows it (#3657). */
 export function canArchive(connection: Pick<Connection, 'status' | 'archivable'>): boolean {
   return connection.status === 'disabled' && connection.archivable !== false;
+}
+
+/** The floor "orders placed from" in force after a change (#4776). */
+export interface OrdersPlacedFromResult {
+  placedFrom: string | null;
 }

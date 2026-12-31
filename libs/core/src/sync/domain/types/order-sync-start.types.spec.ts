@@ -3,6 +3,10 @@
  */
 import {
   describeInvalidOrderSyncStartDate,
+  describeInvalidOrdersPlacedFrom,
+  isPlacedBeforeFloor,
+  ordersPlacedFromForStart,
+  parseOrdersPlacedFrom,
   parseOrderSyncStart,
   resolveOrderSyncStartModes,
   serializeOrderSyncStart,
@@ -98,6 +102,42 @@ describe('order sync start intent', () => {
 
     it('should read an unknown order as the default', () => {
       expect(parseOrderSyncStart('{"mode":"all","order":"sideways"}')).toEqual({ mode: 'all' });
+    });
+  });
+
+  describe('the floor "orders placed from" (#4776)', () => {
+    it('should be the seed moment for now, the first instant of the day anywhere for from, and none for all', () => {
+      expect(ordersPlacedFromForStart({ mode: 'now' }, NOW)).toEqual(NOW);
+      expect(ordersPlacedFromForStart({ mode: 'from', from: '2026-10-01' }, NOW)?.toISOString()).toBe(
+        '2026-09-30T10:00:00.000Z'
+      );
+      expect(
+        ordersPlacedFromForStart({ mode: 'from', from: '2026-10-01T15:30:00Z' }, NOW)?.toISOString()
+      ).toBe('2026-09-30T10:00:00.000Z');
+      expect(ordersPlacedFromForStart({ mode: 'all', order: 'newest-first' }, NOW)).toBeNull();
+    });
+
+    it('should read a stored floor back and treat anything unreadable as no floor', () => {
+      expect(parseOrdersPlacedFrom('2026-12-31T09:00:00.000Z')?.toISOString()).toBe(
+        '2026-12-31T09:00:00.000Z'
+      );
+      expect(parseOrdersPlacedFrom('garbage')).toBeNull();
+      expect(parseOrdersPlacedFrom(null)).toBeNull();
+      expect(parseOrdersPlacedFrom('')).toBeNull();
+    });
+
+    it('should refuse an unreadable or future floor from the operator', () => {
+      expect(describeInvalidOrdersPlacedFrom('2026-11-18T11:00:00Z', NOW)).toBeNull();
+      expect(describeInvalidOrdersPlacedFrom('2026-11-18T13:00:00Z', NOW)).toMatch(/future/);
+      expect(describeInvalidOrdersPlacedFrom('tomorrow', NOW)).toMatch(/ISO/);
+      expect(describeInvalidOrdersPlacedFrom(42, NOW)).toMatch(/ISO/);
+    });
+
+    it('should compare a placed time with the floor, and know nothing without one', () => {
+      expect(isPlacedBeforeFloor('2026-11-18T11:59:59Z', NOW)).toBe(true);
+      expect(isPlacedBeforeFloor('2026-11-18T12:00:00Z', NOW)).toBe(false);
+      expect(isPlacedBeforeFloor(undefined, NOW)).toBeNull();
+      expect(isPlacedBeforeFloor('not a date', NOW)).toBeNull();
     });
   });
 });

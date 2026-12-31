@@ -65,6 +65,8 @@ export const JOB_OUTCOME_REASON_VALUES = [
   'auto_dispatch_preflight_failed',
   'auto_dispatch_outcome_unknown',
   'notification_queue_not_configured',
+  // #4776: carried by an `ok` job (an order held back by the floor).
+  'order_placed_before_sync_start',
 ] as const;
 export type JobOutcomeReason = (typeof JOB_OUTCOME_REASON_VALUES)[number];
 

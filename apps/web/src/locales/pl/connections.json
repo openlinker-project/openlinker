@@ -1472,6 +1472,29 @@
         "verdict": "Wymagane logowanie"
       }
     },
+    "placedFrom": {
+      "cancel": "Anuluj",
+      "change": "Zmień",
+      "inputHint": "Twój czas lokalny. Zamówienia, które OpenLinker już ma, nadal się synchronizują.",
+      "inputLabel": "Pobieraj zamówienia złożone od",
+      "invalid": "Podaj datę i godzinę, które nie są w przyszłości.",
+      "label": "Zamówienia złożone od",
+      "none": "Bez ograniczenia: pobierane jest każde zamówienie ze sklepu.",
+      "remove": "Usuń ograniczenie",
+      "removedMessage": "Każde zamówienie ze sklepu jest znowu pobierane.",
+      "removedTitle": "Ograniczenie usunięte",
+      "save": "Zapisz",
+      "savedMessage": "Starsze zamówienia nie są pobierane, nawet gdy się zmienią.",
+      "savedTitle": "Ograniczenie zapisane",
+      "saving": "Zapisywanie…",
+      "set": "Zamówienia złożone przed {date} nie są pobierane, nawet gdy później się zmienią.",
+      "skipped": {
+        "few": "Pominięto {n} starsze zamówienia w ostatnich 7 dniach.",
+        "many": "Pominięto {n} starszych zamówień w ostatnich 7 dniach.",
+        "one": "Pominięto {n} starsze zamówienie w ostatnich 7 dniach.",
+        "other": "Pominięto {n} starszego zamówienia w ostatnich 7 dniach."
+      }
+    },
     "restart": {
       "alreadyFollowingHint": "Połączenie już czyta zamówienia ze sklepu.",
       "alreadyFollowingNote": "To połączenie już czyta zamówienia ze sklepu. Aby sięgnąć dalej wstecz, wybierz datę albo wszystkie zamówienia.",

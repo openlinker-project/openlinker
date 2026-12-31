@@ -1434,6 +1434,27 @@
         "verdict": "Sign-in needed"
       }
     },
+    "placedFrom": {
+      "cancel": "Cancel",
+      "change": "Change",
+      "inputHint": "Your local time. Orders OpenLinker already has keep syncing.",
+      "inputLabel": "Import orders placed from",
+      "invalid": "Enter a date and time that is not in the future.",
+      "label": "Orders placed from",
+      "none": "No limit: every order the shop reports is imported.",
+      "remove": "Remove the limit",
+      "removedMessage": "Every order the shop reports is imported again.",
+      "removedTitle": "Limit removed",
+      "save": "Save",
+      "savedMessage": "Older orders are not imported, even when they change.",
+      "savedTitle": "Limit saved",
+      "saving": "Saving…",
+      "set": "Orders placed before {date} are not imported, even when they change later.",
+      "skipped": {
+        "one": "{n} older order skipped in the last 7 days.",
+        "other": "{n} older orders skipped in the last 7 days."
+      }
+    },
     "restart": {
       "alreadyFollowingHint": "Already reading orders from the shop.",
       "alreadyFollowingNote": "This connection is already reading orders from the shop. To go further back, choose a date or every order.",

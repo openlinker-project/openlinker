@@ -43,6 +43,7 @@ import type { IncomingOrder } from '../../../domain/types/incoming-order.types';
 import { OrderAlreadyOnHoldError } from '../../../domain/exceptions/order-already-on-hold.error';
 import { MissingOrderItemMappingError } from '../../../domain/exceptions/missing-order-item-mapping.error';
 import { OrderSyncStartUnavailableError } from '../../../domain/exceptions/order-sync-start-unavailable.error';
+import { OrderPlacedBeforeSyncStartError } from '../../../domain/exceptions/order-placed-before-sync-start.error';
 import { NoOrderDestinationsAvailableException } from '../../../domain/exceptions/no-order-destinations-available.exception';
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
 
@@ -1087,6 +1088,11 @@ describe('OrderIngestionService', () => {
         expect(jobQueue.enqueueDetailed).toHaveBeenCalledWith(
           expect.objectContaining({ payload: expect.objectContaining({ from: '2026-10-01' }) })
         );
+        expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+          connectionId,
+          'orders.placedFrom',
+          '2026-09-30T10:00:00.000Z'
+        );
       });
 
       it('should start no import and read the live feed from the beginning when the head is empty', async () => {
@@ -1333,11 +1339,60 @@ describe('OrderIngestionService', () => {
         await service.ingestOrders(connectionId, { cursorKey, limit: 10 });
 
         expect(order).toEqual([
+          'advance:orders.placedFrom',
           `advance:${cursorKey}`,
           `advance:${seededKey}`,
           'advance:orders.syncStarted',
           'delete',
         ]);
+      });
+
+      it('should set the floor "orders placed from" to the moment the head was read (#4776)', async () => {
+        headCursor.mockResolvedValue('event-900');
+        const before = Date.now();
+
+        await service.ingestOrders(connectionId, { cursorKey, limit: 10 });
+
+        const floorCall = syncCursors.advanceCursor.mock.calls.find(
+          ([, key]) => key === 'orders.placedFrom'
+        );
+        expect(floorCall).toBeDefined();
+        const floor = new Date(floorCall?.[2] as string).getTime();
+        expect(floor).toBeGreaterThanOrEqual(before);
+        expect(floor).toBeLessThanOrEqual(Date.now());
+      });
+
+      it('should not seed when the floor cannot be written, so the poll retries with the intent (#4776)', async () => {
+        headCursor.mockResolvedValue('event-900');
+        syncCursors.advanceCursor.mockImplementation((_c: string, key: string) =>
+          key === 'orders.placedFrom' ? Promise.reject(new Error('db down')) : Promise.resolve()
+        );
+
+        await expect(service.ingestOrders(connectionId, { cursorKey, limit: 10 })).rejects.toThrow(
+          'db down'
+        );
+
+        expect(syncCursors.advanceCursor).not.toHaveBeenCalledWith(
+          connectionId,
+          cursorKey,
+          expect.anything()
+        );
+        expect(syncCursors.deleteCursor).not.toHaveBeenCalled();
+      });
+
+      it('should remove the floor when the source has no orders, since every order is read (#4776)', async () => {
+        headCursor.mockResolvedValue(null);
+        orderSource.listOrderFeed.mockResolvedValue({ items: [], nextCursor: null });
+        jobQueue.enqueueBulk.mockResolvedValue([]);
+
+        await service.ingestOrders(connectionId, { cursorKey, limit: 10 });
+
+        expect(syncCursors.deleteCursor).toHaveBeenCalledWith(connectionId, 'orders.placedFrom');
+        expect(syncCursors.advanceCursor).not.toHaveBeenCalledWith(
+          connectionId,
+          'orders.placedFrom',
+          expect.anything()
+        );
       });
 
       it('should keep reading history, seeding nothing, for a legacy connection with no intent', async () => {
@@ -1483,6 +1538,8 @@ describe('OrderIngestionService', () => {
             expect.stringContaining('"mode":"all"')
           );
           expect(syncCursors.deleteCursor).toHaveBeenCalledWith(connectionId, intentKey);
+          // Every order is asked for, so no floor holds any back (#4776).
+          expect(syncCursors.deleteCursor).toHaveBeenCalledWith(connectionId, 'orders.placedFrom');
           expect(orderSource.listOrderFeed).toHaveBeenCalledWith(
             expect.objectContaining({ fromCursor: null })
           );
@@ -1508,6 +1565,13 @@ describe('OrderIngestionService', () => {
             expect.any(String)
           );
           expect(syncCursors.deleteCursor).toHaveBeenCalledWith(connectionId, intentKey);
+          // The first instant of the day anywhere (UTC+14), so the floor never
+          // hides an order the date read itself takes in (#4776).
+          expect(syncCursors.advanceCursor).toHaveBeenCalledWith(
+            connectionId,
+            'orders.placedFrom',
+            '2026-09-30T10:00:00.000Z'
+          );
           expect(result.committed).toBe(true);
         });
 
@@ -2300,6 +2364,105 @@ describe('OrderIngestionService', () => {
 
       expect(customerProjectionUpdater.updateProjectionsForOrder).not.toHaveBeenCalled();
       expect(orderSyncService.syncOrder).toHaveBeenCalled();
+    });
+  });
+
+  describe('syncOrderFromSource – the floor "orders placed from" (#4776)', () => {
+    const externalOrderId = 'allegro-order-1';
+    const floor = '2026-12-31T09:00:00.000Z';
+    const baseIncoming = {
+      externalOrderId,
+      orderNumber: externalOrderId,
+      status: 'BOUGHT',
+      items: [],
+      totals: { subtotal: 0, tax: 0, shipping: 0, total: 0, currency: 'PLN' },
+      createdAt: '2026-12-31T10:00:00Z',
+      updatedAt: '2026-12-31T10:00:00Z',
+    };
+
+    const withFloor = (value: string | null): void => {
+      syncCursors.getCursor.mockImplementation((_c: string, key: string) =>
+        Promise.resolve(key === 'orders.placedFrom' ? value : null)
+      );
+    };
+
+    beforeEach(() => {
+      identifierMapping.getOrCreateInternalId.mockResolvedValue('ol_order_new');
+      identifierMapping.getInternalId.mockResolvedValue(null);
+      orderRecordService.getOrderRecord.mockResolvedValue(null);
+      orderSyncService.syncOrder.mockResolvedValue([]);
+      integrationsService.getCapabilityAdapter.mockResolvedValue(orderSource);
+    });
+
+    it('should skip an order placed before the floor that OpenLinker does not hold, minting no id', async () => {
+      withFloor(floor);
+      orderSource.getOrder.mockResolvedValue({ ...baseIncoming, placedAt: '2026-12-30T22:00:00Z' });
+
+      await expect(
+        service.syncOrderFromSource(connectionId, externalOrderId, 'evt-1', 'updated')
+      ).rejects.toBeInstanceOf(OrderPlacedBeforeSyncStartError);
+
+      expect(identifierMapping.getOrCreateInternalId).not.toHaveBeenCalled();
+      expect(orderRecordService.persistIncomingSnapshot).not.toHaveBeenCalled();
+      expect(orderRecordService.persistOrder).not.toHaveBeenCalled();
+      expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+    });
+
+    it('should keep syncing an order placed before the floor that OpenLinker already holds', async () => {
+      withFloor(floor);
+      identifierMapping.getInternalId.mockResolvedValue('ol_order_known');
+      orderSource.getOrder.mockResolvedValue({ ...baseIncoming, placedAt: '2026-12-30T22:00:00Z' });
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(orderRecordService.persistIncomingSnapshot).toHaveBeenCalled();
+      expect(orderSyncService.syncOrder).toHaveBeenCalled();
+    });
+
+    it('should ingest an order placed on or after the floor', async () => {
+      withFloor(floor);
+      orderSource.getOrder.mockResolvedValue({ ...baseIncoming, placedAt: floor });
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(identifierMapping.getInternalId).not.toHaveBeenCalled();
+      expect(orderSyncService.syncOrder).toHaveBeenCalled();
+    });
+
+    it('should ingest an order whose placed time the source did not report', async () => {
+      withFloor(floor);
+      orderSource.getOrder.mockResolvedValue(baseIncoming);
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(orderSyncService.syncOrder).toHaveBeenCalled();
+    });
+
+    it('should ingest every order when the connection has no floor', async () => {
+      withFloor(null);
+      orderSource.getOrder.mockResolvedValue({ ...baseIncoming, placedAt: '2020-01-01T00:00:00Z' });
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(identifierMapping.getInternalId).not.toHaveBeenCalled();
+      expect(orderSyncService.syncOrder).toHaveBeenCalled();
+    });
+
+    it('should keep only the cancellation signal for a cancelled order placed before the floor', async () => {
+      withFloor(floor);
+      orderSource.getOrder.mockResolvedValue({
+        ...baseIncoming,
+        status: 'cancelled',
+        placedAt: '2026-12-30T22:00:00Z',
+      });
+
+      await expect(
+        service.syncOrderFromSource(connectionId, externalOrderId, 'evt-2', 'cancelled')
+      ).rejects.toBeInstanceOf(OrderPlacedBeforeSyncStartError);
+
+      expect(orderRecordService.recordEarlyCancellationSignal).toHaveBeenCalled();
+      expect(identifierMapping.getOrCreateInternalId).not.toHaveBeenCalled();
+      expect(orderRecordService.persistIncomingSnapshot).not.toHaveBeenCalled();
     });
   });
 

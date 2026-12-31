@@ -51,6 +51,7 @@ import {
   JobOutcomeReasonValues,
   JobStatusValues,
   JobTypeValues,
+  ORDER_PLACED_BEFORE_SYNC_START_REASON,
   SyncJobRetentionStatusValues,
 } from '../../../domain/types/sync-job.types';
 import { HOOK_SYNC_SCOPE_SUFFIX_BY_JOB_TYPE } from '../../../domain/types/sync-job-lane.types';
@@ -830,16 +831,22 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
     since24h: Date,
     since7d: Date
   ): Promise<OrderImportStats> {
+    // An order the floor "orders placed from" held back (#4776) ends `succeeded`,
+    // but it was not imported, so it counts apart.
+    const NOT_HELD_BACK = `"outcomeReason" IS DISTINCT FROM $4`;
     // Two small aggregates. The order-job one is bounded by the 7 day floor on the
     // (connectionId, createdAt) index; the active-import one reads only queued and
     // running rows, so it scales with the live queue, never with history.
     const ordersSql = `
       SELECT
         COUNT(DISTINCT "payloadJson"->>'externalOrderId') FILTER (
-          WHERE status = 'succeeded' AND "updatedAt" >= $2
+          WHERE status = 'succeeded' AND "updatedAt" >= $2 AND ${NOT_HELD_BACK}
         )::int AS imported_24h,
+        COUNT(DISTINCT "payloadJson"->>'externalOrderId') FILTER (
+          WHERE status = 'succeeded' AND "outcomeReason" = $4
+        )::int AS skipped_before_start_7d,
         COUNT(*) FILTER (WHERE status IN ('queued', 'running'))::int AS waiting,
-        MAX("updatedAt") FILTER (WHERE status = 'succeeded') AS last_imported_at
+        MAX("updatedAt") FILTER (WHERE status = 'succeeded' AND ${NOT_HELD_BACK}) AS last_imported_at
       FROM sync_jobs
       WHERE "connectionId" = $1
         AND "jobType" = 'marketplace.order.sync'
@@ -924,6 +931,7 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
         connectionId,
         since24h,
         since7d,
+        ORDER_PLACED_BEFORE_SYNC_START_REASON,
       ]),
       // The run's pages are only counted back to the 7 day floor: a run still
       // going after a week is reported with the pages it has shown this week.
@@ -942,6 +950,7 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
     }));
     return {
       importedLast24h: Number(o.imported_24h ?? 0),
+      skippedBeforeStartLast7d: Number(o.skipped_before_start_7d ?? 0),
       lastPolledAt: pollRows[0]?.last_polled_at
         ? new Date(pollRows[0].last_polled_at as string)
         : null,

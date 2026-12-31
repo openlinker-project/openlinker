@@ -67,6 +67,12 @@ export class OrderImportStatusDto {
   @ApiProperty({ description: 'Orders imported in the last 24 hours' })
   importedLast24h!: number;
 
+  @ApiProperty({
+    description:
+      'Orders skipped in the last 7 days because the source placed them before the floor "orders placed from"',
+  })
+  skippedBeforeStartLast7d!: number;
+
   @ApiProperty({ nullable: true, type: String, description: 'ISO timestamp of the last successful poll of the shop for orders (last 7 days), or null' })
   lastPolledAt!: string | null;
 
@@ -221,6 +227,15 @@ export class ConnectionSyncStatusResponseDto {
     description: 'The start choice for order import, or null when none was recorded.',
   })
   orderStart!: OrderStartStatusDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'ISO timestamp of the floor "orders placed from": orders the source placed before it are not ' +
+      'imported unless OpenLinker already holds them. Null when the connection has no floor.',
+  })
+  ordersPlacedFrom!: string | null;
 
   @ApiProperty({ description: 'Observation window used for the rate figures, in ms' })
   observationWindowMs!: number;

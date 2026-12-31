@@ -57,6 +57,8 @@ import {
   OrderImportDto,
   OrderImportResponseDto,
   OrderSyncRestartResponseDto,
+  OrdersPlacedFromDto,
+  OrdersPlacedFromResponseDto,
 } from './dto/order-import.dto';
 import type { OrderSyncStart } from '@openlinker/core/sync';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
@@ -569,6 +571,27 @@ export class ConnectionController {
       ...(dto.to !== undefined ? { to: dto.to } : {}),
       direction: dto.direction,
     });
+  }
+
+  /**
+   * Set or remove the floor "orders placed from" (#4776). See
+   * `ConnectionService.setOrdersPlacedFrom`.
+   */
+  @Roles('admin')
+  @Put(':id/order-sync/placed-from')
+  @ApiOperation({ summary: 'Set or remove the floor "orders placed from" (#4776)' })
+  @ApiResponse({ status: 200, description: 'The floor in force', type: OrdersPlacedFromResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'The connection does not import orders, or the floor is invalid or in the future',
+  })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  async setOrdersPlacedFrom(
+    @Param('id') id: string,
+    @Body() dto: OrdersPlacedFromDto
+  ): Promise<OrdersPlacedFromResponseDto> {
+    return this.connectionService.setOrdersPlacedFrom(id, dto.placedFrom);
   }
 
   @Roles('admin')

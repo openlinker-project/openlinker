@@ -595,6 +595,10 @@ export const JobOutcomeReasonValues = [
   // queue reader (no queue URL or no AWS access key). A configuration fact
   // only an operator edit changes, so the job ends instead of retrying.
   'notification_queue_not_configured',
+  // #4776: an `ok` outcome, not a failure. The order sync skipped an order the
+  // source placed before the connection's "orders placed from" floor, so the
+  // Jobs surface tells a held-back order apart from an imported one.
+  'order_placed_before_sync_start',
 ] as const;
 
 /**
@@ -603,6 +607,10 @@ export const JobOutcomeReasonValues = [
  * Derived union type from JobOutcomeReasonValues.
  */
 export type JobOutcomeReason = (typeof JobOutcomeReasonValues)[number];
+
+/** The reason an order sync reports when the floor "orders placed from" held the order back (#4776). */
+export const ORDER_PLACED_BEFORE_SYNC_START_REASON: JobOutcomeReason =
+  'order_placed_before_sync_start';
 
 /**
  * Sync Job Handler Result

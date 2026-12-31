@@ -14,6 +14,7 @@ import type {
   IOrderIngestionService,
   IOrderRefundObservationService,
 } from '@openlinker/core/orders';
+import { OrderPlacedBeforeSyncStartError } from '@openlinker/core/orders';
 import { MarketplaceOrderSyncHandler } from './marketplace-order-sync.handler';
 
 describe('MarketplaceOrderSyncHandler', () => {
@@ -49,6 +50,24 @@ describe('MarketplaceOrderSyncHandler', () => {
 
     await expect(handler.execute(job)).resolves.toEqual({ outcome: 'ok' });
     expect(discoverReturnsForOrder).toHaveBeenCalledWith('conn-1', 'ext-1');
+  });
+
+  it('should report an order the floor held back as ok with its reason, and observe nothing (#4776)', async () => {
+    syncOrderFromSource.mockRejectedValue(
+      new OrderPlacedBeforeSyncStartError(
+        'conn-1',
+        'ext-1',
+        '2026-12-30T22:00:00Z',
+        new Date('2026-12-31T09:00:00Z')
+      )
+    );
+
+    await expect(handler.execute(job)).resolves.toEqual({
+      outcome: 'ok',
+      outcomeReason: 'order_placed_before_sync_start',
+    });
+    expect(observeSourceRefunds).not.toHaveBeenCalled();
+    expect(discoverReturnsForOrder).not.toHaveBeenCalled();
   });
 
   it('should observe refunds after a successful ingestion', async () => {

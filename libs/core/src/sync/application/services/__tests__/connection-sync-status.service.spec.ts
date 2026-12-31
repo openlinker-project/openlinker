@@ -40,6 +40,7 @@ describe('ConnectionSyncStatusService', () => {
     getConnectionBacklogStats = jest.fn().mockResolvedValue(stats());
     getOrderImportStats = jest.fn().mockResolvedValue({
       importedLast24h: 0,
+      skippedBeforeStartLast7d: 0,
       lastPolledAt: null,
       failedLast7d: 0,
       failures: [],
@@ -210,6 +211,7 @@ describe('ConnectionSyncStatusService', () => {
   it('should report the order import figures read from the job rows', async () => {
     const figures = {
       importedLast24h: 40,
+      skippedBeforeStartLast7d: 3,
       lastPolledAt: null,
       failedLast7d: 2,
       failures: [],
@@ -276,6 +278,32 @@ describe('ConnectionSyncStatusService', () => {
       cursors({ 'orders.syncStarted': 'garbage' });
 
       expect((await service.getConnectionSyncStatus(CONNECTION_ID)).orderStart).toBeNull();
+    });
+  });
+
+  describe('the floor "orders placed from" (#4776)', () => {
+    it('should report the stored floor', async () => {
+      getCursor.mockImplementation((_c: string, key: string) =>
+        Promise.resolve(key === 'orders.placedFrom' ? '2026-12-31T09:00:00.000Z' : null)
+      );
+
+      const { ordersPlacedFrom } = await service.getConnectionSyncStatus(CONNECTION_ID);
+
+      expect(ordersPlacedFrom?.toISOString()).toBe('2026-12-31T09:00:00.000Z');
+    });
+
+    it('should report no floor when none is stored, it is unreadable, or the read fails', async () => {
+      expect((await service.getConnectionSyncStatus(CONNECTION_ID)).ordersPlacedFrom).toBeNull();
+
+      getCursor.mockImplementation((_c: string, key: string) =>
+        Promise.resolve(key === 'orders.placedFrom' ? 'garbage' : null)
+      );
+      expect((await service.getConnectionSyncStatus(CONNECTION_ID)).ordersPlacedFrom).toBeNull();
+
+      getCursor.mockRejectedValue(new Error('boom'));
+      const result = await service.getConnectionSyncStatus(CONNECTION_ID);
+      expect(result.ordersPlacedFrom).toBeNull();
+      expect(result.status).not.toBe('unknown');
     });
   });
 });
