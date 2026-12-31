@@ -2,8 +2,9 @@
  * Base Structured Section
  *
  * The Base settings on the edit-connection page: the catalogue the connection
- * reads (shown, not editable), the price group, the language and how variant names
- * are read.
+ * reads (shown, not editable), the price group, the language, the warehouse stock is
+ * read from and how variant names are read. Whether stock is followed is the
+ * `InventoryMaster` capability, set with the connection's capabilities.
  *
  * The pickers are fed by the account's own lists. When Base cannot be read they
  * fall back to typed values, so a wrong one can still be fixed. A stored value
@@ -45,12 +46,14 @@ export function BaselinkerStructuredSection({
   const catalogueMissing = cataloguesQuery.isSuccess && catalogue === undefined;
   const typed = !canWrite || cataloguesQuery.isError || catalogueMissing;
 
+  /** `emptyIsChoice`: `''` is a value the operator may pick again, not only "not set yet". */
   function picker(
-    field: 'baselinkerPriceGroupId' | 'baselinkerLanguage',
+    field: 'baselinkerPriceGroupId' | 'baselinkerLanguage' | 'baselinkerWarehouseId',
     label: string,
     description: string,
     options: readonly Option[],
-    emptyLabel: string
+    emptyLabel: string,
+    emptyIsChoice = false
   ): ReactElement {
     const value = form.watch(field) ?? '';
     const error = form.formState.errors[field]?.message;
@@ -73,7 +76,7 @@ export function BaselinkerStructuredSection({
             aria-busy={cataloguesQuery.isLoading}
             onChange={(event) => syncStructuredToJson(field, event.target.value)}
           >
-            {value === '' ? <option value="">{emptyLabel}</option> : null}
+            {value === '' || emptyIsChoice ? <option value="">{emptyLabel}</option> : null}
             {value !== '' && !options.some((option) => option.value === value) ? (
               <option value={value}>
                 {cataloguesQuery.isLoading ? copy.loading : interpolate(copy.unlisted, { value })}
@@ -148,6 +151,17 @@ export function BaselinkerStructuredSection({
         fields.language.description,
         (catalogue?.languages ?? []).map((code) => ({ value: code, label: languageLabel(code) })),
         copy.defaultLanguage
+      )}
+      {picker(
+        'baselinkerWarehouseId',
+        fields.warehouseId.label,
+        fields.warehouseId.description,
+        (catalogue?.warehouses ?? []).map((warehouse) => ({
+          value: warehouse.id,
+          label: warehouse.name,
+        })),
+        fields.warehouseId.all,
+        true
       )}
 
       {variantField('baselinkerVariantAxes', fields.variantAxes)}

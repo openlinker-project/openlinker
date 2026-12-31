@@ -29,6 +29,7 @@ const CATALOGUE: BaselinkerCatalogueOption = {
   defaultLanguage: 'pl',
   defaultPriceGroupId: '105',
   priceGroups: [{ id: '105', name: 'Default', currency: 'PLN' }],
+  warehouses: [{ id: 'bl_206', name: 'Default', isDefault: true }],
 };
 
 async function refusal(call: Promise<unknown>): Promise<{ status: number; code: unknown }> {

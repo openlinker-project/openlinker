@@ -16,6 +16,11 @@ export interface BaselinkerConnectionConfig {
   readonly variantSeparator?: string | null;
   /** Axis names in the order their values appear in a variant name. Absent: names are not taken apart. */
   readonly variantAxes?: readonly string[] | null;
+  /**
+   * The warehouse stock is read from, as Base names it (`bl_206`). Absent: the sum of
+   * every warehouse of the catalogue. Applies to the stock sync and to the opening stock.
+   */
+  readonly warehouseId?: string | null;
 }
 
 /** The same config once validated. */
@@ -25,4 +30,6 @@ export interface BaselinkerResolvedConfig {
   readonly language: string | null;
   readonly variantSeparator: string;
   readonly variantAxes: readonly string[];
+  /** `null`: the sum of every warehouse of the catalogue. */
+  readonly warehouseId: string | null;
 }

@@ -48,6 +48,22 @@ describe('baselinkerConnectionConfig', () => {
       baselinkerLanguage: 'pl',
       baselinkerVariantAxes: '',
       baselinkerVariantSeparator: ',',
+      baselinkerWarehouseId: '',
+    });
+  });
+
+  it('should save a picked warehouse and clear it with null for the sum of all', () => {
+    const saved = baselinkerConnectionConfig.applyToConfig(STORED, {
+      baselinkerWarehouseId: 'bl_206',
+    });
+
+    expect(saved).toEqual({ ...STORED, warehouseId: 'bl_206' });
+    expect(baselinkerConnectionConfig.readConfigToForm(saved)).toMatchObject({
+      baselinkerWarehouseId: 'bl_206',
+    });
+    expect(baselinkerConnectionConfig.applyToConfig(saved, { baselinkerWarehouseId: '' })).toEqual({
+      ...STORED,
+      warehouseId: null,
     });
   });
 
@@ -99,6 +115,9 @@ describe('baselinkerConnectionConfig', () => {
     ['baselinkerVariantAxes', 'Colour, colour', false],
     ['baselinkerVariantAxes', 'Colour, Size', true],
     ['baselinkerVariantAxes', '', true],
+    ['baselinkerWarehouseId', 'bl_206', true],
+    ['baselinkerWarehouseId', '', true],
+    ['baselinkerWarehouseId', '206', false],
   ])('should judge %s = "%s" as valid: %s', (field, value, valid) => {
     const rule =
       baselinkerConnectionConfig.schemaShape[

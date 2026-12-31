@@ -9,6 +9,7 @@ export type {
   BaselinkerApi,
   BaselinkerCatalogue,
   BaselinkerPriceGroup,
+  BaselinkerWarehouse,
 } from './api/baselinker.api';
 export { createBaselinkerApi } from './api/baselinker.api';
 export { baselinkerQueryKeys } from './api/baselinker.query-keys';

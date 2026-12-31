@@ -4,7 +4,13 @@ import type { ConnectionTestResult } from '@openlinker/core/integrations';
 import { TOKEN, baseConnection, fakeBase } from '../../../__tests__/baselinker-test-data';
 import { BaselinkerConnectionTesterAdapter } from '../baselinker-connection-tester.adapter';
 
-const catalogue = { inventory_id: 307, name: 'Domyślny', languages: ['pl'], price_groups: [105] };
+const catalogue = {
+  inventory_id: 307,
+  name: 'Domyślny',
+  languages: ['pl'],
+  price_groups: [105],
+  warehouses: ['bl_206'],
+};
 
 function run(
   answer: object = { inventories: [catalogue] },
@@ -20,6 +26,12 @@ function run(
 describe('BaselinkerConnectionTesterAdapter', () => {
   it('should pass when the token, catalogue, price group and language are all there', async () => {
     expect(await run()).toMatchObject({ success: true, outcome: 'ok' });
+  });
+
+  it('should pass with a warehouse the catalogue uses', async () => {
+    const config = { inventoryId: 307, priceGroupId: 105, warehouseId: 'bl_206' };
+
+    expect(await run(undefined, baseConnection({ config }))).toMatchObject({ success: true });
   });
 
   it('should name a rejected token clearly and never echo it', async () => {
@@ -45,6 +57,7 @@ describe('BaselinkerConnectionTesterAdapter', () => {
     ['a catalogue that is gone', { inventoryId: 1, priceGroupId: 105 }, 'no catalogue with id 1'],
     ['a price group the catalogue does not use', { inventoryId: 307, priceGroupId: 9 }, 'Price group 9'],
     ['a language it does not have', { inventoryId: 307, priceGroupId: 105, language: 'de' }, 'no language "de"'],
+    ['a warehouse it does not use', { inventoryId: 307, priceGroupId: 105, warehouseId: 'bl_9' }, 'no warehouse "bl_9"'],
     ['an unusable config', {}, 'inventoryId'],
   ])('should report %s as a configuration problem', async (_case, config, text) => {
     const result = await run(undefined, baseConnection({ config }));

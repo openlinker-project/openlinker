@@ -3,13 +3,14 @@
  *
  * Guided wizard for a Base (BaseLinker) catalogue connection. Steps:
  *   1. Account - name and API token
- *   2. Catalogue - catalogue, price group and language, picked by name, and how
- *      variant names are read
+ *   2. Catalogue - catalogue, price group, language and warehouse, picked by name,
+ *      how variant names are read, and whether stock is followed
  *   3. Review & connect
  *
  * Leaving step 1 reads the account's catalogues with the pasted token, so a wrong
  * token is named there, before anything is saved. Picking a catalogue pre-selects
- * its own default price group and language. The connection test runs straight after
+ * its own default price group and language, and the sum of its warehouses. Stock is
+ * followed (`InventoryMaster`) only when the operator ticks it. The connection test runs straight after
  * the create and shows its answer on the created screen.
  *
  * @module plugins/baselinker/components
@@ -61,7 +62,15 @@ const STEP_EVENT_IDS = ['Account', 'Catalogue', 'Review & connect'] as const;
 
 const STEP_FIELDS: ReadonlyArray<ReadonlyArray<Path<BaselinkerSetupFormValues>>> = [
   ['name', 'token'],
-  ['inventoryId', 'priceGroupId', 'language', 'variantAxes', 'variantSeparator'],
+  [
+    'inventoryId',
+    'priceGroupId',
+    'language',
+    'variantAxes',
+    'variantSeparator',
+    'warehouseId',
+    'followStock',
+  ],
   [],
 ];
 
@@ -104,6 +113,7 @@ export function BaselinkerSetupForm(): ReactElement {
   );
   const catalogue = catalogues?.find((option) => option.id === values.inventoryId);
   const priceGroup = catalogue?.priceGroups.find((option) => option.id === values.priceGroupId);
+  const warehouse = catalogue?.warehouses.find((option) => option.id === values.warehouseId);
 
   function selectCatalogue(option: BaselinkerCatalogue | undefined): void {
     const groups = option?.priceGroups ?? [];
@@ -112,6 +122,7 @@ export function BaselinkerSetupForm(): ReactElement {
     form.setValue('inventoryId', option?.id ?? '', { shouldValidate: true });
     form.setValue('priceGroupId', defaultGroup?.id ?? '', { shouldValidate: true });
     form.setValue('language', option?.defaultLanguage ?? option?.languages[0] ?? '');
+    form.setValue('warehouseId', '');
   }
 
   /** Whether the account behind the token has a catalogue to pick from. */
@@ -354,6 +365,38 @@ export function BaselinkerSetupForm(): ReactElement {
             </FormField>
 
             <FormField
+              label={copy.fields.warehouseId.label}
+              name="warehouseId"
+              error={errors.warehouseId?.message}
+              description={copy.fields.warehouseId.description}
+            >
+              <Select {...form.register('warehouseId')} invalid={Boolean(errors.warehouseId)}>
+                <option value="">{copy.fields.warehouseId.all}</option>
+                {(catalogue?.warehouses ?? []).map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+
+            <ul className="capability-list">
+              <li className="capability-list__item">
+                <label htmlFor="baselinker-follow-stock" className="capability-list__label">
+                  <input
+                    id="baselinker-follow-stock"
+                    type="checkbox"
+                    {...form.register('followStock')}
+                  />
+                  <span className="capability-list__name">{copy.fields.followStock.label}</span>
+                </label>
+                <p className="capability-list__help muted-text">
+                  {copy.fields.followStock.description}
+                </p>
+              </li>
+            </ul>
+
+            <FormField
               label={copy.fields.variantAxes.label}
               name="variantAxes"
               error={errors.variantAxes?.message}
@@ -391,9 +434,16 @@ export function BaselinkerSetupForm(): ReactElement {
               <dd>{values.language ? languageLabel(values.language) : '-'}</dd>
               <dt>{copy.fields.variantAxes.label}</dt>
               <dd>{readVariantAxes(values.variantAxes).join(', ') || '-'}</dd>
+              <dt>{copy.fields.warehouseId.label}</dt>
+              <dd>{warehouse?.name ?? copy.fields.warehouseId.all}</dd>
+              <dt>{copy.fields.followStock.label}</dt>
+              <dd>
+                {values.followStock ? copy.fields.followStock.on : copy.fields.followStock.off}
+              </dd>
             </dl>
             <Alert tone="info" title={copy.scope.title}>
-              {copy.scope.body}
+              <p>{copy.scope.body}</p>
+              <p>{values.followStock ? copy.scope.stockFollowed : copy.scope.stockNotFollowed}</p>
             </Alert>
           </>
         ) : null}

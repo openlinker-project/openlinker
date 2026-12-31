@@ -1,8 +1,8 @@
 /**
  * Base (BaseLinker) API namespace
  *
- * The catalogues of a Base account with their price groups and languages, for
- * the pickers of the setup wizard and the connection edit page (#4709). The
+ * The catalogues of a Base account with their price groups, languages and
+ * warehouses, for the pickers of the setup wizard and the connection edit page (#4709). The
  * connection itself is created and edited through the ordinary connections API.
  *
  * @module features/baselinker/api
@@ -15,6 +15,13 @@ export interface BaselinkerPriceGroup {
   currency: string | null;
 }
 
+export interface BaselinkerWarehouse {
+  /** As Base names it, such as `bl_206`. */
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface BaselinkerCatalogue {
   id: string;
   name: string;
@@ -25,6 +32,8 @@ export interface BaselinkerCatalogue {
   defaultPriceGroupId: string | null;
   /** Only the price groups enabled in this catalogue. */
   priceGroups: BaselinkerPriceGroup[];
+  /** The warehouses this catalogue keeps stock in. */
+  warehouses: BaselinkerWarehouse[];
 }
 
 export interface BaselinkerApi {

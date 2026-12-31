@@ -9,8 +9,9 @@
  *   - `BulkProductReader` - a sweep page of 100 products costs one call for the
  *     products and one per 100 variants.
  *   - `ProductTaxRateReader` - Base keys the rate on the product.
- *   - `OpeningStockReader` - the quantity a new shop product opens with (#4710). It is
- *     read when that product is created and never again: this is no stock sync.
+ *   - `OpeningStockReader` - the quantity a new shop product opens with (#4710), from
+ *     the warehouse the connection reads stock from. It is read when that product is
+ *     created and never again; following stock is the opt-in `InventoryMaster`.
  *
  * `ModifiedProductLister` is not implemented: `getInventoryProductsList` has no
  * "changed since" filter, so changes are found by the full sweep.
@@ -43,10 +44,12 @@ import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 
 import { BASELINKER_LIST_PAGE_SIZE } from '../../../baselinker.constants';
+import { BaselinkerConfigException } from '../../../domain/exceptions/baselinker-config.exception';
 import { BaselinkerNetworkError } from '../../../domain/exceptions/baselinker-network.error';
 import { BaselinkerNotMappedException } from '../../../domain/exceptions/baselinker-not-mapped.exception';
 import { BaselinkerNotSupportedException } from '../../../domain/exceptions/baselinker-not-supported.exception';
-import { baselinkerEntries, sumBaselinkerNumbers } from '../../../domain/policies/baselinker-wire.policy';
+import { readBaselinkerUnits } from '../../../domain/policies/baselinker-stock.policy';
+import { baselinkerEntries } from '../../../domain/policies/baselinker-wire.policy';
 import type { BaselinkerProduct } from '../../../domain/types/baselinker-api.types';
 import type { BaselinkerResolvedConfig } from '../../../domain/types/baselinker-config.types';
 import type { BaselinkerHttpClient } from '../../http/baselinker-http-client';
@@ -258,9 +261,11 @@ export class BaselinkerProductMasterAdapter
   }
 
   /**
-   * Stock of every warehouse of the catalogue, less what Base has reserved for orders.
+   * Stock of the connection's warehouse (`warehouseId`, else every warehouse of the
+   * catalogue), less what Base has reserved for orders: the rule the stock sync uses.
    * A variant is a product row of its own; a product without variants answers from its
-   * own row, whose synthetic variant id is no Base id.
+   * own row, whose synthetic variant id is no Base id. A warehouse Base does not list
+   * for the row is a configuration error, never a stock of 0.
    */
   async readOpeningStock(input: ReadOpeningStockInput): Promise<number | null> {
     const externalId = await this.resolveExternalId(input.productId);
@@ -275,10 +280,17 @@ export class BaselinkerProductMasterAdapter
       const variantId = mappings.find((m) => m.connectionId === this.connectionId)?.externalId;
       row = variantId === undefined ? undefined : variants.get(variantId);
     }
-    const stock = sumBaselinkerNumbers(row?.stock);
-    return stock === null
-      ? null
-      : Math.max(0, Math.floor(stock - (sumBaselinkerNumbers(row?.reservations) ?? 0)));
+    const result = readBaselinkerUnits(row?.stock, row?.reservations, this.config.warehouseId);
+    if (result.ok) {
+      return result.units.available;
+    }
+    if (result.reason === 'warehouse-missing') {
+      throw new BaselinkerConfigException(
+        this.connectionId,
+        `warehouse ${String(this.config.warehouseId)} is not in Base catalogue ${this.config.inventoryId}`,
+      );
+    }
+    return null;
   }
 
   /**

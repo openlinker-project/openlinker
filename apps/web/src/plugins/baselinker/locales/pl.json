@@ -17,8 +17,8 @@
   "plugin": {
     "reauthAction": "Wpisz nowy token",
     "setupCard": {
-      "badge": "Tylko produkty",
-      "description": "Odczytuj produkty z katalogu Base (BaseLinker): nazwy, opisy, ceny, warianty i zdjęcia."
+      "badge": "Produkty i stany",
+      "description": "Odczytuj produkty i stany magazynowe z katalogu Base (BaseLinker): nazwy, opisy, ceny, warianty i zdjęcia."
     }
   },
   "schema": {
@@ -27,7 +27,8 @@
     "nameRequired": "Podaj nazwę połączenia",
     "priceGroupRequired": "Wybierz grupę cenową",
     "tokenRequired": "Podaj token API",
-    "variantAxesUnique": "Każda cecha musi mieć inną nazwę"
+    "variantAxesUnique": "Każda cecha musi mieć inną nazwę",
+    "warehouseFormat": "Wybierz magazyn"
   },
   "setupForm": {
     "back": "Wstecz",
@@ -42,6 +43,12 @@
     "createdTitle": "Połączenie utworzone",
     "creating": "Tworzenie...",
     "fields": {
+      "followStock": {
+        "description": "OpenLinker odczytuje z Base stan każdego produktu i wysyła go do kanałów, w których jest włączona aktualizacja stanów. Stany prowadzi Base: OpenLinker nigdy ich tam nie zmienia. Możesz to włączyć później na stronie połączenia.",
+        "label": "Śledź stany z Base",
+        "off": "Nie są śledzone",
+        "on": "Są śledzone"
+      },
       "inventoryId": {
         "description": "OpenLinker odczytuje wszystkie produkty z tego katalogu. Dla innego katalogu dodaj osobne połączenie.",
         "label": "Katalog"
@@ -70,6 +77,11 @@
       "variantSeparator": {
         "description": "Znaki między częściami nazwy wariantu, razem ze spacjami.",
         "label": "Separator w nazwie wariantu"
+      },
+      "warehouseId": {
+        "all": "Wszystkie magazyny, zsumowane",
+        "description": "Z tego magazynu jest odczytywany stan: dla produktu, który OpenLinker dodaje do sklepu, a przy śledzeniu stanów także dla Twoich kanałów. Sztuki zarezerwowane w Base pod zamówienia są odejmowane.",
+        "label": "Stan z"
       }
     },
     "firstSync": {
@@ -84,7 +96,9 @@
     "readError": "Nie udało się odczytać danych z Base",
     "reading": "Odczytywanie z Base...",
     "scope": {
-      "body": "Produkty z wariantami, opisami, cenami, stawkami VAT, kategoriami, cechami i zdjęciami. OpenLinker nie odczytuje z Base stanów magazynowych ani zamówień i niczego tam nie zmienia.",
+      "body": "Produkty z wariantami, opisami, cenami, stawkami VAT, kategoriami, cechami i zdjęciami. OpenLinker nie odczytuje z Base zamówień i niczego tam nie zmienia.",
+      "stockFollowed": "Stan wybranego magazynu jest odczytywany dla każdego produktu i wysyłany do kanałów, w których jest włączona aktualizacja stanów.",
+      "stockNotFollowed": "Stan jest odczytywany tylko raz, gdy OpenLinker dodaje produkt do sklepu.",
       "title": "Co odczytujemy"
     },
     "steps": {
@@ -103,8 +117,8 @@
   },
   "setupPage": {
     "backToOmsSetup": "Wróć do konfiguracji OMS",
-    "chip": "Tylko produkty",
-    "description": "Podaj token API, a potem wybierz katalog i grupę cenową, z których OpenLinker odczytuje produkty.",
+    "chip": "Produkty i stany",
+    "description": "Podaj token API, a potem wybierz katalog, grupę cenową i magazyn, z których OpenLinker odczytuje produkty i stany.",
     "eyebrow": "Integracje",
     "guidedSetup": "Kreator konfiguracji",
     "title": "Połącz z Base"
@@ -117,7 +131,7 @@
     "catalogueDescription": "Aby odczytywać inny katalog, dodaj osobne połączenie. Produkty z katalogu, którego to połączenie przestanie czytać, zostałyby uznane za usunięte.",
     "catalogueMissing": "Base nie pokazuje tego katalogu na koncie zapisanego tokenu. Sprawdź, czy token należy do właściwego konta.",
     "defaultLanguage": "Domyślny język katalogu",
-    "loadFailed": "Nie udało się odczytać list z Base. Możesz samodzielnie wpisać identyfikator grupy cenowej i kod języka.",
+    "loadFailed": "Nie udało się odczytać list z Base. Możesz samodzielnie wpisać identyfikator grupy cenowej, kod języka i identyfikator magazynu (np. bl_206).",
     "loading": "Odczytywanie z Base...",
     "notSet": "Nie ustawiono",
     "title": "Katalog Base",

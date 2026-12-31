@@ -2,11 +2,13 @@
  * Base Connection-Config Contribution
  *
  * The non-render half of the Base settings on the edit page: the price group, the
- * language and how variant names are read. The catalogue id is not editable here, because changing it on a
- * connection with products reports every one of them as deleted.
+ * language, how variant names are read and the warehouse stock is read from. The
+ * catalogue id is not editable here, because changing it on a connection with
+ * products reports every one of them as deleted.
  *
- * An emptied language is written as `null`, not as a deleted key: the host submit
- * merges `{ ...fresh.config, ...input.config }`, so a deleted key would come back.
+ * An emptied language or warehouse is written as `null`, not as a deleted key: the
+ * host submit merges `{ ...fresh.config, ...input.config }`, so a deleted key would
+ * come back.
  *
  * @module plugins/baselinker
  */
@@ -17,6 +19,7 @@ import {
   BASELINKER_DEFAULT_VARIANT_SEPARATOR,
   BASELINKER_ID_PATTERN,
   BASELINKER_LANGUAGE_PATTERN,
+  BASELINKER_WAREHOUSE_ID_PATTERN,
   baselinkerSchemaMessage,
   readVariantAxes,
   variantAxesSchema,
@@ -32,6 +35,8 @@ declare module '../../shared/plugins/plugin.types' {
     baselinkerVariantAxes?: string;
     /** `config.variantSeparator`, spaces included. */
     baselinkerVariantSeparator?: string;
+    /** `config.warehouseId`, `''` for the sum of every warehouse. */
+    baselinkerWarehouseId?: string;
   }
 }
 
@@ -58,6 +63,14 @@ const baselinkerSchemaShape: ConnectionConfigContribution['schemaShape'] = {
     .optional(),
   baselinkerVariantAxes: variantAxesSchema.optional(),
   baselinkerVariantSeparator: z.string().optional(),
+  baselinkerWarehouseId: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || BASELINKER_WAREHOUSE_ID_PATTERN.test(value),
+      baselinkerSchemaMessage('warehouseFormat')
+    )
+    .optional(),
 };
 
 function applyBaselinkerConfig(
@@ -85,6 +98,11 @@ function applyBaselinkerConfig(
   if (variantSeparator !== undefined) {
     next.variantSeparator = variantSeparator === '' ? null : variantSeparator;
   }
+  const warehouse = readOptionalConfigString(patch, 'baselinkerWarehouseId');
+  if (warehouse !== undefined) {
+    const id = warehouse.trim();
+    next.warehouseId = BASELINKER_WAREHOUSE_ID_PATTERN.test(id) ? id : null;
+  }
   return next;
 }
 
@@ -98,6 +116,7 @@ export const baselinkerConnectionConfig: ConnectionConfigContribution = {
       typeof config.variantSeparator === 'string'
         ? config.variantSeparator
         : BASELINKER_DEFAULT_VARIANT_SEPARATOR,
+    baselinkerWarehouseId: typeof config.warehouseId === 'string' ? config.warehouseId : '',
   }),
   applyToConfig: applyBaselinkerConfig,
 };

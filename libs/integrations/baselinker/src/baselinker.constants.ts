@@ -37,3 +37,20 @@ export const BASELINKER_LIST_PAGE_SIZE = 1000;
  * bounds the size of the answer rather than the number of requests.
  */
 export const BASELINKER_DATA_CHUNK_SIZE = 100;
+
+/** Main products on one page of `getInventoryProductsStock` (measured 2026-12-31). */
+export const BASELINKER_STOCK_PAGE_SIZE = 1000;
+
+/**
+ * Pages of `getInventoryProductsStock` one prefetch may read: a million products.
+ * Reaching it fails the prefetch rather than leaving the rest of the catalogue unread
+ * without a word.
+ */
+export const BASELINKER_STOCK_MAX_PAGES = 1000;
+
+/**
+ * How long a page of stock stays in the host cache. The sweep starts several batches
+ * at once, and each would otherwise read the same pages. A single-product read never
+ * uses this cache.
+ */
+export const BASELINKER_STOCK_CACHE_TTL_SECONDS = 60;

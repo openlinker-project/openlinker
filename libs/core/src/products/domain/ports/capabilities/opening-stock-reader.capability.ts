@@ -3,8 +3,9 @@
  *
  * Optional sub-capability of `ProductMasterPort`: the master can say how many units
  * of a variant are for sale right now, for ONE purpose - the quantity a new shop
- * product opens with. It is for a master that is not an `InventoryMaster`, so
- * OpenLinker keeps no stock positions for its products (Base).
+ * product opens with. It is for a master whose stock OpenLinker does not follow,
+ * so it keeps no stock positions for its products (Base, where `InventoryMaster`
+ * is opt-in). With `InventoryMaster` on, the publish reads that instead.
  *
  * It is not a stock sync. Nothing stores the answer, nothing reads it again, and a
  * later change of stock at the master reaches no shop through it.
