@@ -1,5 +1,5 @@
 /**
- * SegmentedControl stories: a single-choice selector, with hints, with a disabled option, and unselected.
+ * SegmentedControl stories: a single-choice selector, with hints, with a disabled option, unselected, and quiet.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -73,7 +73,24 @@ const UnselectedRender = () => {
   );
 };
 
+const QuietRender = () => {
+  const [value, setValue] = useState<'map' | 'list'>('map');
+  return (
+    <SegmentedControl
+      aria-label="View"
+      tone="quiet"
+      value={value}
+      onChange={setValue}
+      options={[
+        { value: 'map', label: 'Map' },
+        { value: 'list', label: 'List' },
+      ]}
+    />
+  );
+};
+
 export const Default: Story = { render: () => <DefaultRender /> };
 export const WithHints: Story = { render: () => <HintsRender /> };
 export const DisabledOption: Story = { render: () => <DisabledRender /> };
 export const Unselected: Story = { render: () => <UnselectedRender /> };
+export const Quiet: Story = { render: () => <QuietRender /> };

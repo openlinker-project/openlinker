@@ -79,8 +79,10 @@ export class ConnectionRepository implements ConnectionPort {
       queryBuilder.andWhere('connection.status <> :archived', { archived: 'archived' });
     }
 
-    if (filters?.firmId) {
-      queryBuilder.andWhere('connection.firmId = :firmId', { firmId: filters.firmId });
+    if (filters?.salesSpaceId) {
+      queryBuilder.andWhere('connection.salesSpaceId = :salesSpaceId', {
+        salesSpaceId: filters.salesSpaceId,
+      });
     }
 
     const entities = await queryBuilder.getMany();
@@ -161,8 +163,8 @@ export class ConnectionRepository implements ConnectionPort {
     if (patch.credentialsRef !== undefined) {
       existing.credentialsRef = patch.credentialsRef;
     }
-    if (patch.firmId !== undefined) {
-      existing.firmId = patch.firmId;
+    if (patch.salesSpaceId !== undefined) {
+      existing.salesSpaceId = patch.salesSpaceId;
     }
     return existing;
   }
@@ -179,7 +181,7 @@ export class ConnectionRepository implements ConnectionPort {
       entity.updatedAt,
       entity.adapterKey,
       entity.enabledCapabilities ?? [],
-      entity.firmId ?? null,
+      entity.salesSpaceId ?? null,
       entity.statusChangedAt ?? null
     );
   }
@@ -199,7 +201,7 @@ export class ConnectionRepository implements ConnectionPort {
       entity.enabledCapabilities = payload.enabledCapabilities;
       entity.createdAt = payload.createdAt;
       entity.updatedAt = payload.updatedAt;
-      entity.firmId = payload.firmId;
+      entity.salesSpaceId = payload.salesSpaceId;
       entity.statusChangedAt = payload.statusChangedAt;
     } else {
       // New entity from ConnectionCreate
@@ -215,7 +217,7 @@ export class ConnectionRepository implements ConnectionPort {
         );
       }
       entity.enabledCapabilities = payload.enabledCapabilities;
-      entity.firmId = payload.firmId ?? null;
+      entity.salesSpaceId = payload.salesSpaceId ?? null;
     }
 
     return entity;

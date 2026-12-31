@@ -19,6 +19,7 @@ import {
   type QueueRelative,
 } from '../lib/bench-queue-deadline';
 import { expediteActionFor } from '../lib/bench-work-presentation';
+import { BenchChannelChip } from './bench-channel-chip';
 import { BenchIcon } from './bench-icons';
 import { BenchThumb } from './bench-thumb';
 import { OrderNumber } from '../../orders';
@@ -47,6 +48,18 @@ export function formatQueueRelative(relative: QueueRelative, copy: QueueCopy['de
         ? interpolate(copy.lateMinutes, { m: relative.minutes })
         : interpolate(copy.lateHours, { h: relative.hours });
   }
+}
+
+/** One short answer to "when": the queue has room for one, the rest is in the row's tooltip. */
+function formatQueueDue(due: QueueDeadline, copy: QueueCopy['deadline']): string {
+  const { relative, tone, at } = due;
+  if (relative.kind === 'late') {
+    if (relative.hours >= 48) return interpolate(copy.agoDays, { d: Math.floor(relative.hours / 24) });
+    return relative.hours === 0
+      ? interpolate(copy.agoMinutes, { m: relative.minutes })
+      : interpolate(copy.agoHours, { h: relative.hours });
+  }
+  return relative.kind === 'in' && tone !== 'soon' ? at : formatQueueRelative(relative, copy);
 }
 
 interface QueueMenuProps {
@@ -252,6 +265,14 @@ export function BenchQueueRow({
           imageUrl={first?.imageUrl ?? null}
           name={first?.name ?? null}
         />
+        {more > 0 ? (
+          <>
+            <b title={plural(more, copy.row.more)} aria-hidden="true">
+              +{more}
+            </b>
+            <span className="sr-only">{plural(more, copy.row.more)}</span>
+          </>
+        ) : null}
         {assignee === null ? null : (
           <i
             className="bench-qr__who"
@@ -265,15 +286,11 @@ export function BenchQueueRow({
       <span className="bench-qr__body">
         <span className="bench-qr__1">
           <b>{goods}</b>
-          {more > 0 ? (
-            <small>
-              {plural(more, copy.row.more)}
-            </small>
-          ) : null}
         </span>
         <span className="bench-qr__2">
           <OrderNumber value={work.orderReference} />
           {work.buyerName === null ? null : <span>{work.buyerName}</span>}
+          <QueueMenu items={menu} label={copy.row.menu} />
         </span>
         <span className="bench-qr__3">
           {muted ? (
@@ -287,15 +304,7 @@ export function BenchQueueRow({
           ) : (
             <>
               {active && openLabel !== null ? <b className="bench-qr__open">{openLabel}</b> : null}
-              <span className={`bench-qrel is-${due.tone}`}>
-                {due.tone === 'late' ? <BenchIcon.Alert size={11} /> : null}
-                {formatQueueRelative(due.relative, copy.deadline)}
-              </span>
-              {work.channel == null ? null : (
-                <span className="bench-qch" data-channel={work.channel.platformType}>
-                  {work.channel.name}
-                </span>
-              )}
+              {work.channel == null ? null : <BenchChannelChip channel={work.channel} />}
               {locked ? (
                 <span className="bench-qflag" title={copy.row.locked}>
                   <BenchIcon.Lock size={12} />
@@ -307,18 +316,18 @@ export function BenchQueueRow({
         </span>
       </span>
       <span className={`bench-qr__due is-${muted ? 'none' : due.tone}`}>
-        {!muted && due.time !== '' ? (
-          <b>
+        {muted ? null : (
+          <b title={due.at === '' ? undefined : `${due.at}, ${formatQueueRelative(due.relative, copy.deadline)}`}>
             {expedited ? (
               <span className="bench-qr__pin" title={copy.row.pin}>
                 <BenchIcon.Bolt size={11} />
               </span>
             ) : null}
-            {due.time}
+            {due.tone === 'late' ? <BenchIcon.Alert size={11} /> : null}
+            {formatQueueDue(due, copy.deadline)}
           </b>
-        ) : null}
+        )}
         {muted ? <small>{cancelled ? copy.hold.cancelledTag : copy.hold.heldTag}</small> : null}
-        <QueueMenu items={menu} label={copy.row.menu} />
       </span>
     </div>
   );

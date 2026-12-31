@@ -112,7 +112,8 @@ const build = (
     deps.locations as never,
     deps.products as never,
     deps.shipments as never,
-    deps.parcelClosureNotifier as unknown as IFulfillmentParcelClosureNotifier
+    deps.parcelClosureNotifier as unknown as IFulfillmentParcelClosureNotifier,
+    { allowedSources: jest.fn().mockResolvedValue(null) } as never
   ),
   ...deps,
 });

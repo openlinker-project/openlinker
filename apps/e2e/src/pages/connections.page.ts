@@ -1,7 +1,7 @@
 /**
  * Connections page objects
  *
- * `ConnectionsListPage` covers the firms on `/connections`;
+ * `ConnectionsListPage` covers the sales spaces on `/connections`;
  * `ConnectionDetailPage` covers `/connections/:id`
  * and its "Trigger sync…" launcher.
  *
@@ -17,12 +17,12 @@ export class ConnectionsListPage {
     await expect(this.page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   }
 
-  /** A link that asks for one connection: the page opens the firm that holds it. */
+  /** A link that asks for one connection: the page opens the sales space that holds it. */
   async gotoAccount(connectionName: string): Promise<void> {
     await this.page.goto(`/connections?search=${encodeURIComponent(connectionName)}`);
   }
 
-  /** Shown while its firm is open, which `gotoAccount` sees to. */
+  /** Shown while its sales space is open, which `gotoAccount` sees to. */
   account(connectionName: string): Locator {
     return this.page.getByRole('main').getByText(connectionName, { exact: true });
   }

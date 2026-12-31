@@ -26,7 +26,7 @@ export type ConnectionCreateInput = Omit<ConnectionCreate, 'credentialsRef'> & {
    * as a one-shot intent cursor, never in `config`.
    */
   orderSyncStart?: OrderSyncStart;
-  /** The item of the firm's setup plan this connection completes (ADR-093). */
+  /** The item of the sales space's setup plan this connection completes (ADR-093). */
   setupItemId?: string;
 };
 

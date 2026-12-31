@@ -93,22 +93,24 @@ export function PrestashopStructuredSection({
         />
       </FormField>
 
-      <FormField
-        label={copy.callbackUrl.label}
-        name="openlinkerCallbackBaseUrl"
-        error={form.formState.errors.openlinkerCallbackBaseUrl?.message}
-        description={copy.callbackUrl.description}
-      >
-        <Input
-          value={form.watch('openlinkerCallbackBaseUrl') ?? ''}
-          onChange={(event) =>
-            syncStructuredToJson('openlinkerCallbackBaseUrl', event.target.value)
-          }
-          placeholder={copy.callbackUrl.placeholder}
-          disabled={!configIsParseable}
-          invalid={Boolean(form.formState.errors.openlinkerCallbackBaseUrl)}
-        />
-      </FormField>
+      <div data-tour="prestashop-module">
+        <FormField
+          label={copy.callbackUrl.label}
+          name="openlinkerCallbackBaseUrl"
+          error={form.formState.errors.openlinkerCallbackBaseUrl?.message}
+          description={copy.callbackUrl.description}
+        >
+          <Input
+            value={form.watch('openlinkerCallbackBaseUrl') ?? ''}
+            onChange={(event) =>
+              syncStructuredToJson('openlinkerCallbackBaseUrl', event.target.value)
+            }
+            placeholder={copy.callbackUrl.placeholder}
+            disabled={!configIsParseable}
+            invalid={Boolean(form.formState.errors.openlinkerCallbackBaseUrl)}
+          />
+        </FormField>
+      </div>
 
       <PrestashopFallbackCarrierField
         connectionId={connection.id}

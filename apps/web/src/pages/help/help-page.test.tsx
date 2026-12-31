@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../test/test-utils';
 import { LastVisitedPathContext } from '../../shared/lib/last-visited-path';
@@ -32,5 +32,13 @@ describe('HelpPage', () => {
     renderHelp('/help', null);
     expect(await screen.findByTestId('help-card-promotions')).toBeInTheDocument();
     expect(screen.queryByTestId('help-group-here')).not.toBeInTheDocument();
+  });
+
+  it('should open the guide to spaces and connections when coming from the connections page', async () => {
+    renderHelp('/help?from=/connections', null);
+    const card = await screen.findByTestId('help-card-sales-spaces');
+    expect(screen.getByTestId('help-group-here')).toContainElement(card);
+    fireEvent.click(within(card).getByRole('button'));
+    expect(await screen.findByRole('dialog', { name: 'How spaces and connections work' })).toBeInTheDocument();
   });
 });

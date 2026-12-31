@@ -239,6 +239,24 @@ describe('Returns Read API Integration', () => {
       expect(response.body.counts.total).toBe(1);
     });
 
+    it('should filter by sales space, counts included', async () => {
+      const [space] = (await harness.getDataSource().query(
+        `INSERT INTO "sales_spaces" ("name", "nameKey") VALUES ('A', 'a') RETURNING "id"`
+      )) as { id: string }[];
+      await harness
+        .getDataSource()
+        .query(`UPDATE "connections" SET "salesSpaceId" = $1 WHERE "id" = $2`, [space.id, connectionA]);
+      await service().upsertFromObservation(connectionA, observation({ externalReturnId: 'R1' }));
+      await service().upsertFromObservation(connectionB, observation({ externalReturnId: 'R2' }));
+
+      const response = await get(`/v1/returns?salesSpaceId=${space.id}`).expect(200);
+
+      expect(response.body.items).toHaveLength(1);
+      expect(response.body.items[0].sourceConnectionId).toBe(connectionA);
+      expect(response.body.total).toBe(1);
+      expect(response.body.counts.total).toBe(1);
+    });
+
     it('should filter by bucket while leaving the counts bucket-less', async () => {
       await service().upsertFromObservation(connectionA, observation({ externalReturnId: 'R1' }));
 

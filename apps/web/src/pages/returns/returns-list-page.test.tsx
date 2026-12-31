@@ -72,11 +72,12 @@ function result(items: ReturnListItem[]): ReturnListResult {
   } as unknown as ReturnListResult;
 }
 
-function setup(items: ReturnListItem[] = [row()], route = '/returns') {
+function setup(items: ReturnListItem[] = [row()], route = '/returns', salesSpaces: unknown[] = []) {
   const list = vi.fn().mockResolvedValue(result(items));
   const confirmRefund = vi.fn().mockResolvedValue({ moneyState: 'refunded' });
   const apiClient = createMockApiClient({
     returns: { list, confirmRefund },
+    salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
     connections: {
       list: vi
         .fn()
@@ -112,6 +113,34 @@ describe('ReturnsListPage', () => {
         expect.anything()
       )
     );
+  });
+
+  it('should ask the server for the space the address names, and drop it from its pill', async () => {
+    const { list } = setup(undefined, '/returns?salesSpaceId=s1&sourceConnectionId=conn_1', [
+      { id: 's1', name: 'Kwiaciarnia', isDefault: false },
+    ]);
+    await waitFor(() =>
+      expect(list.mock.lastCall?.[0]).toMatchObject({ salesSpaceId: 's1', sourceConnectionId: 'conn_1' })
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /Kwiaciarnia/ }));
+    await waitFor(() => {
+      expect(list.mock.lastCall?.[0]).not.toHaveProperty('salesSpaceId');
+      expect(list.mock.lastCall?.[0]).not.toHaveProperty('sourceConnectionId');
+    });
+  });
+
+  it.each([
+    ['one space', '/returns', false],
+    ['one space the address asks for', '/returns?salesSpaceId=s1', true],
+    ['a space that is gone', '/returns?salesSpaceId=gone', true],
+  ])('should offer the space filter with %s: %s -> %s', async (_, route, shown) => {
+    setup(undefined, route, [{ id: 's1', name: 'Kwiaciarnia', isDefault: false }]);
+    await userEvent.click(await screen.findByRole('button', { name: /^Filters|Filters/ }));
+    await screen.findByRole('combobox', { name: COPY.channelLabel });
+    expect(screen.queryByRole('combobox', { name: COPY.salesSpaceLabel }) !== null).toBe(shown);
+    if (route.endsWith('gone')) {
+      expect(screen.getAllByText(COPY.unknownSalesSpace).length).toBeGreaterThan(0);
+    }
   });
 
   it('should send the search to the server', async () => {

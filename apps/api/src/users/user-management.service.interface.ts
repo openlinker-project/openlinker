@@ -85,6 +85,11 @@ export interface IUserManagementService {
    */
   setPackStationLabel(userId: string, packStationLabel: string | null): Promise<void>;
 
+  /** The sales spaces a packer may pack for (#4667); `null` is all, as for everybody who is not a packer. */
+  getPackSalesSpaces(userId: string): Promise<readonly string[] | null>;
+  /** @throws UserNotFoundException */
+  setPackSalesSpaces(userId: string, salesSpaceIds: readonly string[] | null): Promise<void>;
+
   /**
    * Record that this user just did something AT A BENCH (#3424) - scanned a
    * unit, claimed a parcel, closed one, or had one open while the presence

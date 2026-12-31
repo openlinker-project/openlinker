@@ -48,6 +48,12 @@ export interface DropdownMenuAnimatedContentProps
   extends Omit<ComponentPropsWithoutRef<typeof RadixDropdownMenu.Content>, 'forceMount' | 'asChild'> {
   /** Controlled open state of the parent `DropdownMenu`; needed to play the exit. */
   open: boolean;
+  /**
+   * `preventDefault()` keeps the focus where it is. For a menu opened by hover,
+   * which must not take the focus from the page. Radix forwards it to its menu
+   * but leaves it out of the dropdown's own props type.
+   */
+  onOpenAutoFocus?: (event: Event) => void;
 }
 
 /**

@@ -16,7 +16,7 @@ import type { ReactElement, ReactNode } from 'react';
 import {
   ClassifyPaymentPopover,
   ConnectionEntityLabel,
-  useFirmTag,
+  useSalesSpaceTag,
   usePaymentMapSupportQuery,
 } from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -82,7 +82,7 @@ export function OrderDetailHeader({
   const copy = useMessages('orders').orderDetailHeader;
   const paymentLabels: Record<PaymentStatus, string> = copy.payment;
   const format = useFormat();
-  const firm = useFirmTag(order.sourceConnectionId);
+  const salesSpace = useSalesSpaceTag(order.sourceConnectionId);
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
   const paymentKindsCopy = useMessages('connections').paymentKinds;
   const paymentWrite = useWriteAccess('connections:write', useDemoMode());
@@ -144,7 +144,7 @@ export function OrderDetailHeader({
           }, { number: formatOrderNumber(rawNumber) })}
         </h1>
         <span className="order-header__channel">
-          {firm ? (
+          {salesSpace ? (
             <OrderConnectionChip connectionId={order.sourceConnectionId} />
           ) : channelName ? (
             <>
