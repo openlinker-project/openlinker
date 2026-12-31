@@ -253,8 +253,10 @@ A refund record that OpenLinker wrote when it sent the refund stays after a decl
 ### Refunds made in the InPost panel
 
 A refund does not change the order in InPost. The refunds poll reads the newest refunds and starts an order sync
-for each order that OpenLinker has. It needs `OL_REFUND_OBSERVATION_ENABLED=true`, which is off by default. When
-nothing changed, a poll costs one request.
+for each order that OpenLinker has. The manifest declares `refundObservationDefault: 'on'`, so the poll and the
+refund read run on every InPost connection without `OL_REFUND_OBSERVATION_ENABLED`. A connection turns them off
+with `config.refundObservation: false` (the *Refunds* section of the connection page). When nothing changed, a
+poll costs one request.
 
 OpenLinker records a refund under InPost's refund id. A refund that OpenLinker sent is therefore not recorded
 again when it is read back.

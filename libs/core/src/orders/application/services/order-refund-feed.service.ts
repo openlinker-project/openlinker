@@ -12,6 +12,9 @@
  * The position moves only after every order sync was enqueued. The job key names
  * the refund, so a refund that is reported again starts nothing.
  *
+ * The poll runs only where the refund observation is on for the connection
+ * (`isRefundObservationOn`, #4767), the same decision the observation makes.
+ *
  * @module application/services
  * @implements {IOrderRefundFeedService}
  */
@@ -37,7 +40,7 @@ import { Logger } from '@openlinker/shared/logging';
 
 import { isRefundFeedReader } from '../../domain/ports/capabilities/refund-feed-reader.capability';
 import type { OrderSourcePort } from '../../domain/ports/order-source.port';
-import { isRefundObservationEnabled } from '../../domain/types/refund-observation-flag.types';
+import { isRefundObservationOn } from '../../domain/types/refund-observation-flag.types';
 import type { SourceRefundFeedItem } from '../../domain/types/source-refund-feed.types';
 import type {
   IOrderRefundFeedService,
@@ -65,7 +68,14 @@ export class OrderRefundFeedService implements IOrderRefundFeedService {
   ) {}
 
   async pollSourceRefunds(connectionId: string, cursorKey: string): Promise<RefundFeedPollResult> {
-    if (!isRefundObservationEnabled()) {
+    // #4767: the same per-connection decision as the per-order read.
+    const { connection, metadata } = await this.integrations.getAdapter(connectionId);
+    if (
+      !isRefundObservationOn({
+        config: connection.config,
+        declared: metadata.refundObservationDefault,
+      })
+    ) {
       return skipped('observation-off');
     }
     const adapter = await this.integrations.getCapabilityAdapter<OrderSourcePort>(

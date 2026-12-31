@@ -23,7 +23,7 @@ const refund = (id: string, externalOrderId = 'EXT-1'): SourceRefundFeedItem => 
 describe('OrderRefundFeedService', () => {
   const before = process.env[REFUND_OBSERVATION_ENV_VAR];
   let listRefundFeed: jest.Mock;
-  let integrations: { getCapabilityAdapter: jest.Mock };
+  let integrations: { getCapabilityAdapter: jest.Mock; getAdapter: jest.Mock };
   let mapping: { getInternalId: jest.Mock };
   let cursors: { getCursor: jest.Mock; advanceCursor: jest.Mock };
   let queue: { enqueueBulk: jest.Mock };
@@ -33,7 +33,10 @@ describe('OrderRefundFeedService', () => {
   beforeEach(() => {
     process.env[REFUND_OBSERVATION_ENV_VAR] = 'true';
     listRefundFeed = jest.fn().mockResolvedValue({ items: [refund('r-1')], nextCursor: 'after' });
-    integrations = { getCapabilityAdapter: jest.fn().mockResolvedValue({ listRefundFeed }) };
+    integrations = {
+      getCapabilityAdapter: jest.fn().mockResolvedValue({ listRefundFeed }),
+      getAdapter: jest.fn().mockResolvedValue({ connection: { config: {} }, metadata: {} }),
+    };
     mapping = { getInternalId: jest.fn().mockResolvedValue('ol_order_1') };
     cursors = {
       getCursor: jest.fn().mockResolvedValue('before'),
@@ -82,6 +85,29 @@ describe('OrderRefundFeedService', () => {
 
   it('should not ask the source while the refund observation is off', async () => {
     delete process.env[REFUND_OBSERVATION_ENV_VAR];
+    await expect(service.pollSourceRefunds(CONNECTION_ID, CURSOR_KEY)).resolves.toMatchObject({
+      skipped: 'observation-off',
+    });
+    expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+  });
+
+  it('should poll without the env flag when the adapter declares the read on (#4767)', async () => {
+    delete process.env[REFUND_OBSERVATION_ENV_VAR];
+    integrations.getAdapter.mockResolvedValue({
+      connection: { config: {} },
+      metadata: { refundObservationDefault: 'on' },
+    });
+    await expect(service.pollSourceRefunds(CONNECTION_ID, CURSOR_KEY)).resolves.toMatchObject({
+      skipped: null,
+      enqueued: 1,
+    });
+  });
+
+  it('should not ask the source when the connection turned the read off (#4767)', async () => {
+    integrations.getAdapter.mockResolvedValue({
+      connection: { config: { refundObservation: false } },
+      metadata: { refundObservationDefault: 'on' },
+    });
     await expect(service.pollSourceRefunds(CONNECTION_ID, CURSOR_KEY)).resolves.toMatchObject({
       skipped: 'observation-off',
     });
