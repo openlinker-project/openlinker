@@ -2,7 +2,7 @@
 # ($BUILDPLATFORM): the output is plain JavaScript with no native module, so a
 # multi-arch build (#1497) does the slow work once. A runtime dependency with a
 # native module would break the arm64 image: install it on the target platform.
-# The default is for Docker's old builder, which CD uses and which leaves it empty.
+# The default is for builds without buildx, where BUILDPLATFORM is empty.
 FROM --platform=${BUILDPLATFORM:-linux/amd64} node:22.24.0-alpine3.24 AS manifests
 
 # Install pnpm — pinned to match the repo's packageManager field (package.json)

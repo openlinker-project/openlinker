@@ -175,8 +175,8 @@ Each is built for `linux/amd64` and `linux/arm64` and tagged `X.Y.Z`, `X.Y`,
 `latest` and `sha-<short>` (a pre-release gets only its own version and the sha).
 
 **Publishing is off** until the repository variable `PUBLISH_IMAGES` is `true`.
-While it is off, a tag builds and checks the images and publishes nothing. To
-switch it on:
+While it is off, `check-images.yml` builds and checks the images on a tag and
+publishes nothing. To switch it on:
 
 1. Set the variable: `gh variable set PUBLISH_IMAGES --body true`.
 2. Cut a release. GHCR creates both packages as private.
@@ -188,7 +188,8 @@ open **Actions > Publish images > Run workflow** and pick the tag. The switch ab
 applies there too. Do this only for the newest release and only while its images are
 missing: the run moves `latest` and `X.Y` to that tag and replaces its `X.Y.Z`.
 
-The same build and check also runs every Monday on `main`, publishing nothing.
+`check-images.yml` also runs every Monday on `main` and on pull requests that
+change the images, publishing nothing.
 
 The run fails, and nothing is published, when a critical vulnerability with an
 available fix is found. The scan results and the SBOM are attached to the run.

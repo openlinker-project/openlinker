@@ -33,7 +33,6 @@ docker run --rm -v "${PWD}:/w" -w /w alpine:3.24 sh scripts/init-env.sh local
 
 Replace `vX.Y.Z` with the newest version from the
 [Releases page](https://github.com/openlinker-project/openlinker/releases).
-Version 0.26.0 and older do not start on Windows.
 
 The last command creates the settings file `.env`, generates every password and
 prints the one for the `admin` user. Write it down.
@@ -92,6 +91,6 @@ Upgrading and restoring a backup work as in the
 | `error during connect` or `cannot find the file specified` | Docker Desktop is not running. Start it and wait until it says it is running. |
 | `no configuration file provided` | You are in another folder. Run `cd $HOME\openlinker` first. |
 | `ports are not available` or `port is already allocated` | Another program uses the port. Set `WEB_HOST_PORT` or `API_HOST_PORT` in `.env`, and the same port in `WEB_URL` or `API_URL`. |
-| `web` or `backup` keeps restarting, the log says `not found` or `\r` | The files come from version 0.26.0 or older. Clone a newer version into a new folder. |
+| `web` or `backup` keeps restarting, the log says `not found` or `\r` | The scripts have Windows line endings. Clone the newest version into a new folder. |
 | Login shows a network error | Open the panel at exactly the address in `WEB_URL`. |
 | The build stops or the computer freezes | Not enough memory. Close other programs and run `docker compose up -d` again. |

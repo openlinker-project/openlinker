@@ -1,76 +1,27 @@
 name: Publish images
 
-# Builds the `app` and `web` images for a release, scans them and starts them
-# (#1497). Publishing to GHCR and signing is a separate step that stays OFF
-# until the repository variable PUBLISH_IMAGES is `true`; without it a release
-# tag only builds and checks. On a pull request nothing is ever published.
-# Started by hand on a `v*` tag it does what the tag push would have done, with the
-# same switch. Any other run by hand, and the weekly one, only builds and checks.
+# Builds the `app` and `web` images of a release, checks them, publishes them to
+# GHCR and signs them (#1497). OFF until the repository variable PUBLISH_IMAGES
+# is `true`; until then check-images.yml checks a release tag.
 # cd.yml (demo deploys) is independent and does not use these images.
 # How to switch it on, and what to do about a CVE: RELEASING.md § Published images.
+# Do not rename this file: its path is part of the image signature.
 on:
   # For a release whose tag push started nothing (release-please.yml without its
   # token) or whose run was lost. Pick the tag under "Use workflow from".
   workflow_dispatch:
-  # A new CVE in an unchanged image is found here, not on the next release tag.
-  schedule:
-    - cron: '17 5 * * 1'
   push:
     tags: ['v*']
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - Dockerfile
-      - apps/web/Dockerfile
-      - apps/web/nginx.conf
-      - apps/web/check-openlinker-config.sh
-      - package.json
-      - pnpm-lock.yaml
-      - scripts/release-images.sh
-      - .github/workflows/publish-images.yml
 
 concurrency:
   group: publish-images-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  check:
-    name: Build and check (nothing published)
-    # Everything the `publish` job below does not take, except draft pull requests.
-    if: ${{ !github.event.pull_request.draft && !(vars.PUBLISH_IMAGES == 'true' && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Read the version
-        # The tag on a release (it may be a pre-release, 1.2.3-rc.1), the
-        # current package version otherwise.
-        run: |
-          case "$GITHUB_REF" in
-            refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;;
-            *) version="$(node -p "require('./package.json').version")" ;;
-          esac
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0, for arm64
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build, start and scan
-        run: bash scripts/release-images.sh check "$VERSION"
-      - name: Keep the scan results and the SBOM
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: image-reports
-          path: image-reports/
-
   publish:
     name: Build, check, publish and sign
-    if: ${{ vars.PUBLISH_IMAGES == 'true' && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ vars.PUBLISH_IMAGES == 'true' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
