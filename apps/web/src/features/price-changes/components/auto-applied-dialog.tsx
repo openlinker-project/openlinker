@@ -1,10 +1,7 @@
 /**
  * AutoAppliedDialog (#3151, ADR-072 decision 3)
  *
- * "Applied automatically recently" — mirrors
- * `docs/plans/mockups/price-changes-review-queue.html`'s
- * `#dialog-auto-applied`. Reuses the same `.mini-list`/`.mini-row` shape the
- * bulk-accept dialog (#3148) already renders — not a new list component.
+ * The last prices that went out without asking.
  *
  * Deliberately NOT paginated, filterable, or a dedicated page/route — the
  * entire scope of the "Daily digest" mode ADR-072 decision 3 cut. If a real
@@ -18,11 +15,10 @@
  * @module apps/web/src/features/price-changes/components
  */
 import type { ReactElement } from 'react';
-import { AbsentValue, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, TimeDisplay } from '@openlinker/ui';
-import { formatAmount } from '../../../shared/format/format-amount';
+import { AbsentValue, Button, TimeDisplay } from '@openlinker/ui';
+import { PriceSheet } from '../../../shared/ui/price-screen';
 import type { PriceChangeAutoAppliedItem } from '../api/price-changes.types';
-import { initialsFor } from '../lib/initials';
-import { useMessages } from '../../../shared/i18n';
+import { useFormat, useMessages } from '../../../shared/i18n';
 
 export interface AutoAppliedRow {
   item: PriceChangeAutoAppliedItem;
@@ -38,52 +34,38 @@ export interface AutoAppliedDialogProps {
   rows: readonly AutoAppliedRow[];
 }
 
-/**
- * One `initialsFor` in this feature (#3168 round-3 review) — this wrapper adds
- * only the null case, which the shared helper deliberately does not model
- * (an avatar chip for an unnamed row is a display concern, not a naming rule).
- */
-function initialsForOrUnknown(name: string | null): string {
-  return name ? initialsFor(name) : '?';
-}
-
 export function AutoAppliedDialog({ open, onOpenChange, rows }: AutoAppliedDialogProps): ReactElement {
   const copy = useMessages('price-changes').autoAppliedDialog;
+  const format = useFormat();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle>{copy.title}</DialogTitle>
-        <DialogDescription>{copy.description}</DialogDescription>
-        <div className="mini-list" id="dialog-auto-applied-list">
-          {rows.map(({ item, productName, variantLabel, destinationLabel }) => (
-            <div className="mini-row" key={item.id}>
-              <span className="thumb" aria-hidden="true">
-                {initialsForOrUnknown(productName)}
-              </span>
-              <div className="mini-row__text">
-                <div className="mini-row__name">
-                  {productName === null ? <AbsentValue label={copy.productNotFound} /> : productName}
-                  {variantLabel ? (
-                    <span className="mini-row__variant"> — {variantLabel}</span>
-                  ) : null}
-                </div>
-                <div className="mini-row__meta">
-                  {destinationLabel} · <TimeDisplay iso={item.appliedAt} format="relative" />
-                </div>
-              </div>
-              <div className="mini-row__price">
-                {item.oldAmount === null ? null : <s>{formatAmount(item.oldAmount, item.currency)}</s>}
-                {formatAmount(item.newAmount, item.currency)}
-              </div>
-            </div>
-          ))}
-        </div>
-        <DialogFooter>
-          <Button tone="secondary" id="dialog-auto-applied-close" onClick={() => onOpenChange(false)}>
-            {copy.close}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <PriceSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      data-testid="dialog-auto-applied"
+      title={copy.title}
+      footer={
+        <Button tone="secondary" id="dialog-auto-applied-close" onClick={() => onOpenChange(false)}>
+          {copy.close}
+        </Button>
+      }
+    >
+      <ul className="prices-lines" id="dialog-auto-applied-list">
+        {rows.map(({ item, productName, variantLabel, destinationLabel }) => (
+          <li key={item.id}>
+            <span>
+              {productName === null ? <AbsentValue label={copy.productNotFound} /> : productName}
+              {variantLabel ? `, ${variantLabel}` : ''}
+              <small>
+                {destinationLabel}, <TimeDisplay iso={item.appliedAt} format="relative" />
+              </small>
+            </span>
+            <span className="prices-num">
+              {item.oldAmount === null ? null : <s>{format.money(item.oldAmount, item.currency)}</s>}{' '}
+              <strong>{format.money(item.newAmount, item.currency)}</strong>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </PriceSheet>
   );
 }

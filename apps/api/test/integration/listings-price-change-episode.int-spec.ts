@@ -13,6 +13,7 @@ import type { IntegrationTestHarness } from './setup';
 import { getTestHarness, resetTestHarness, teardownTestHarness } from './setup';
 import {
   PRICE_CHANGE_EPISODE_REPOSITORY_TOKEN,
+  PRICE_PUBLISH_CLAIM_WINDOW_MS,
   type PriceChangeEpisodeRepositoryPort,
 } from '@openlinker/core/listings';
 import { PRICE_CHANGE_DERIVED_FILTER_FIXTURES } from '@openlinker/core/listings/testing';
@@ -342,6 +343,24 @@ describe('Price Change Episode Repository Integration', () => {
     expect(byDestination.get(DEST_CONNECTION_ID)).toBe(2);
     expect(byDestination.get(otherDestId)).toBe(1);
     expect(byDestination.has(UNKNOWN_CONNECTION_ID)).toBe(false);
+
+    // A price already on its way out is no longer waiting for a decision (#3152).
+    const waiting = await repository.findOpenAll();
+    const claimed = waiting.find((e) => e.destinationConnectionId === otherDestId);
+    await repository.claimForResolution(claimed!.id, new Date());
+    expect((await repository.countOpenByDestination()).has(otherDestId)).toBe(false);
+    expect((await repository.countOpenBySource(otherDestId)).size).toBe(0);
+    // The list still shows the row, so its total still counts it.
+    expect(await repository.countOpen({ destinationConnectionId: otherDestId })).toBe(1);
+
+    // Once the claim has expired the row waits for a decision again.
+    await repository.releaseClaim(claimed!.id);
+    await repository.claimForResolution(
+      claimed!.id,
+      new Date(Date.now() - PRICE_PUBLISH_CLAIM_WINDOW_MS - 1000)
+    );
+    expect((await repository.countOpenByDestination()).get(otherDestId)).toBe(1);
+    expect((await repository.countOpenBySource(otherDestId)).get(SRC_CONNECTION_ID)).toBe(1);
   });
 
   it('listOpenDestinationConnectionIds() reports distinct destination ids for a source, deduplicated across variants (#3163 review)', async () => {
@@ -745,6 +764,45 @@ describe('Price Change Episode Repository Integration', () => {
     // releaseClaim is idempotent and never throws on an unclaimed/resolved row.
     await expect(repository.releaseClaim(episode.id)).resolves.toBeUndefined();
     await expect(repository.releaseClaim(UNKNOWN_EPISODE_ID)).resolves.toBeUndefined();
+  });
+
+  it('claimForResolution() takes over an expired claim for exactly one caller (#3152)', async () => {
+    const { episode } = await repository.upsertOpen({
+      ...baseInput,
+      sourceOldAmount: 350,
+      sourceNewAmount: 327,
+      computedOldAmount: 427,
+      computedNewAmount: 399,
+    });
+    const firstClaim = new Date('2026-12-01T10:00:00.000Z');
+    const expiry = firstClaim.getTime() + PRICE_PUBLISH_CLAIM_WINDOW_MS;
+    expect(await repository.claimForResolution(episode.id, firstClaim)).toBe('claimed');
+    expect(await repository.claimForResolution(episode.id, new Date(expiry - 1))).toBe('in-flight');
+
+    const outcomes = await Promise.all([
+      repository.claimForResolution(episode.id, new Date(expiry)),
+      repository.claimForResolution(episode.id, new Date(expiry)),
+    ]);
+    expect([...outcomes].sort()).toEqual(['claimed', 'in-flight']);
+    // The stored claim is the new one: the job of the old claim no longer matches it.
+    expect((await repository.findById(episode.id))?.claimedAt).toEqual(new Date(expiry));
+  });
+
+  it('updateBlockReason() re-decides an open episode and leaves a resolved one alone (#3152)', async () => {
+    const { episode } = await repository.upsertOpen({
+      ...baseInput,
+      blockReason: 'destination-currency-unknown',
+      sourceOldAmount: 350,
+      sourceNewAmount: 327,
+      computedOldAmount: 427,
+      computedNewAmount: 399,
+    });
+    await repository.updateBlockReason(episode.id, null);
+    expect((await repository.findById(episode.id))?.blockReason).toBeNull();
+
+    await repository.resolve(episode.id, 'accepted', 'user-1', null, new Date());
+    await repository.updateBlockReason(episode.id, 'currency-mismatch');
+    expect((await repository.findById(episode.id))?.blockReason).toBeNull();
   });
 
   // ADR-077 - `cause` marks the one-off net-to-gross catalogue correction. It

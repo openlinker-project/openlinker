@@ -154,7 +154,8 @@ export interface LabelCardAction {
 
 export interface LabelCardState {
   readonly stage: LabelCardStage;
-  readonly badge: { readonly tone: CardTone; readonly key: LabelCardStage; readonly pulse: boolean };
+  /** The badge of a route stage; `null` when the card shows the parcel's status instead. */
+  readonly badgeTone: CardTone | null;
   /** `null` when the stage has no shipment lifecycle to draw. */
   readonly rail: LabelCardRail | null;
   readonly facts: LabelCardFacts;

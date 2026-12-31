@@ -54,6 +54,7 @@
  *
  * @module libs/core/src/orders/domain/ports
  */
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { OrderHold } from '../entities/order-hold.entity';
 import type {
   PlaceOrderHoldInput,
@@ -67,6 +68,15 @@ export interface OrderHoldRepositoryPort {
    * @throws {OrderAlreadyOnHoldError} the order's slot is already taken.
    */
   placeIfNoneOpen(input: PlaceOrderHoldInput): Promise<OrderHold>;
+
+  /**
+   * Store blocklist hits on the hold that is open right now (#3597). `false`
+   * when none is: it was released since the caller found the slot taken.
+   */
+  attachBlocklistHits(
+    internalOrderId: string,
+    hits: readonly BuyerBlocklistHit[]
+  ): Promise<boolean>;
 
   /**
    * Release an open hold, freeing the order's slot.

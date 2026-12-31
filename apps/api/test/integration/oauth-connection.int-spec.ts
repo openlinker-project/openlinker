@@ -172,7 +172,7 @@ describe('OAuth Connection (integration)', () => {
     expect(blob.clientId).toBe('client-1');
   });
 
-  it('puts the connection in the firm that started the login and closes its plan item (#4672)', async () => {
+  it('puts the connection in the sales space that started the login and closes its plan item (#4672)', async () => {
     const http = harness.getHttp();
     const token = await loginAsAdmin(http, harness.getDataSource());
     const plan = {
@@ -181,10 +181,10 @@ describe('OAuth Connection (integration)', () => {
       marketplaceLabels: false,
     };
     const create = (name: string) =>
-      http.post('/v1/firms').set('Authorization', `Bearer ${token}`).send({ name, setupPlan: plan });
+      http.post('/v1/sales-spaces').set('Authorization', `Bearer ${token}`).send({ name, setupPlan: plan });
     await create('A').expect(201);
-    const { body: firm } = (await create('B').expect(201)) as { body: { id: string } };
-    const state = await connect(token, { firmId: firm.id, setupItemId: 'item-1' });
+    const { body: salesSpace } = (await create('B').expect(201)) as { body: { id: string } };
+    const state = await connect(token, { salesSpaceId: salesSpace.id, setupItemId: 'item-1' });
 
     installFetchStub();
     const { body } = (await http
@@ -192,9 +192,9 @@ describe('OAuth Connection (integration)', () => {
       .query({ code: 'auth-code-1', state })
       .expect(200)) as { body: { connectionId: string } };
 
-    expect((await connectionService().get(body.connectionId)).firmId).toBe(firm.id);
-    const { body: firms } = await http.get('/v1/firms').set('Authorization', `Bearer ${token}`);
-    expect(firms).toEqual([
+    expect((await connectionService().get(body.connectionId)).salesSpaceId).toBe(salesSpace.id);
+    const { body: salesSpaces } = await http.get('/v1/sales-spaces').set('Authorization', `Bearer ${token}`);
+    expect(salesSpaces).toEqual([
       expect.objectContaining({ name: 'A', setupPlan: plan }),
       expect.objectContaining({
         name: 'B',

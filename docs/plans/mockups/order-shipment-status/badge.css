@@ -1,0 +1,54 @@
+/* Hallmark · component: status badge · genre: modern-minimal · theme: OpenLinker design system (locked) · states: default, hover, focus, active, open · contrast: pass · v2.0.0 */
+/* Same soft tint, thin border and dot as today's StatusBadge. One size, sentence case, the UI font. */
+.st, html[data-look='nowe'] :is(.status-badge, .status-card__badge):not(.ms-old *) { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 26px; min-height: 0; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--b, var(--status-disabled-border)); border-radius: var(--radius-control); background: var(--s, var(--status-disabled-soft)); color: var(--f, var(--status-disabled-fg)); font: 500 13px/1 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.st i, html[data-look='nowe'] :is(.status-badge__dot, .status-card__badge i):not(.ms-old *) { flex: none; width: 7px; height: 7px; border-radius: var(--radius-pill); box-sizing: border-box; background: var(--d, var(--status-disabled)); opacity: 1; animation: none; }
+:is(.st--sent, .status-badge--info, .status-card__badge--wait) { --d: var(--status-info); --s: var(--status-info-soft); --b: var(--status-info-border); --f: var(--status-info-fg); }
+:is(.st--done, .status-badge--success, .status-card__badge--ok) { --d: var(--status-success); --s: var(--status-success-soft); --b: var(--status-success-border); --f: var(--status-success-fg); }
+:is(.st--hold, .status-badge--warning, .status-card__badge--warn) { --d: var(--status-warning); --s: var(--status-warning-soft); --b: var(--status-warning-border); --f: var(--status-warning-fg); }
+:is(.st--bad, .status-badge--error, .status-card__badge--err) { --d: var(--status-error); --s: var(--status-error-soft); --b: var(--status-error-border); --f: var(--status-error-fg); }
+.status-badge--review { --d: var(--status-review); --s: var(--status-review-soft); --b: var(--status-review-border); --f: var(--status-review-fg); }
+.status-badge--conflict { --d: var(--status-conflict); --s: var(--status-conflict-soft); --b: var(--status-conflict-border); --f: var(--status-conflict-strong); }
+.st--todo i { background: transparent; border: 1.5px solid currentColor; }
+.st--off { --s: transparent; --f: var(--text-muted); }
+html[data-look='nowe'] .status-badge:not(.ms-old *) > span:last-child { display: inline-block; }
+html[data-look='nowe'] .status-badge:not(.ms-old *) > span:last-child::first-letter { text-transform: uppercase; }
+
+/* A badge that has something to say is a button with a chevron. */
+button.st.st { width: auto; min-width: 0; justify-content: flex-start; }
+button.st { cursor: pointer; transition: border-color 140ms ease-out; }
+button.st svg { flex: none; width: 9px; height: 6px; margin-left: 1px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+button.st:hover, button.st[aria-expanded='true'] { border-color: var(--d, var(--status-disabled)); }
+button.st:hover svg, button.st[aria-expanded='true'] svg { opacity: 1; }
+button.st:active { background: var(--b, var(--status-disabled-border)); }
+button.st:focus-visible { outline: 2px solid transparent; box-shadow: var(--shadow-focus); }
+button.st::before { content: ''; position: absolute; inset: -10px 0; } /* 44px tap height, same look */
+@media (hover: none) { button.st::after { content: none; } } /* the app's own tap halo reaches the neighbours */
+@media (prefers-reduced-motion: reduce) { button.st { transition: none; } }
+
+.popover__content.st-panel { box-sizing: border-box; width: 320px; min-width: 0; padding: 16px; max-height: calc(var(--radix-popover-content-available-height, 100dvh) / var(--ui-zoom, 1)); overflow-y: auto; overscroll-behavior: contain; }
+.st-panel:focus { outline: none; }
+.st-pop { display: grid; gap: 12px; font: 400 13px/1.45 var(--font-sans); color: var(--text-primary); }
+.st-say { display: grid; gap: 4px; }
+.st-say strong { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.st-say p { margin: 0; color: var(--text-secondary); text-wrap: pretty; }
+.st-say q { quotes: none; margin: 4px 0; padding: 8px; border-radius: var(--radius-control); background: var(--bg-surface-muted, var(--status-disabled-soft)); color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.st-go { justify-self: start; }
+@media (hover: none) { .st-go { justify-self: stretch; min-height: 44px; } }
+.st-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.st-facts dt { color: var(--text-muted); }
+.st-facts dd { display: grid; justify-items: start; gap: 2px; margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.st-facts a { color: var(--text-link, var(--accent-primary-soft-strong)); text-decoration: underline; text-underline-offset: 2px; }
+.st-wrap { display: inline-grid; justify-items: start; gap: 4px; min-width: 0; }
+.st-pack { display: grid; font: 400 13px/1.5 var(--font-sans); color: var(--text-secondary); }
+.st-pack strong { font-weight: 500; color: var(--text-primary); }
+html[data-look='nowe'] .orders-row-cta { font: 500 13px/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; }
+.st-extra { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-late { font-size: 13px; color: var(--status-error-fg); }
+
+/* Mockup only: change numbers, matching "Co się zmienia". */
+html[data-look='nowe'][data-marks='on'] :is(tbody tr:first-child td .st, .order-header .st, [data-testid='label-card-panel'] .st, .st-processor)::after { content: var(--pin, '1'); position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: var(--radius-pill); background: var(--accent-primary); color: var(--text-on-primary); font: 600 10.5px/1 var(--font-mono); }
+.st-processor { position: relative; padding-right: 12px; --pin: '5'; }
+tbody .st { --pin: '3'; }
+tbody .shipment-status-cell .st { --pin: '4'; }
+html[data-look='nowe'] tr:not(:first-child) .st-processor::after, html[data-look='nowe'] .side-panel .st-processor::after { content: none !important; }
+html[data-look='nowe'] .shipments-page__severity { overflow-wrap: normal; word-break: normal; hyphens: none; }

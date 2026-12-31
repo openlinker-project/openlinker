@@ -196,7 +196,7 @@ describe('VonHalskySetupForm', () => {
       setup({
         testResult: failure({ outcome: 'misconfigured', status: 403 }),
         embedded: {
-          firmId: 'firm-1',
+          salesSpaceId: 'space-1',
           shared: false,
           setupItemId: 'item-1',
           roles: ['sales'],

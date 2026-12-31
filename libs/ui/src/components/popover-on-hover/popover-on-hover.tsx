@@ -102,7 +102,8 @@ export function PopoverOnHover({
   const bodyId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openRef = useRef(false);
-  const pointerType = useRef<string>('mouse');
+  /** The press a click belongs to; a key press has none. `wasOpen` is from before its own focus opened the panel. */
+  const press = useRef<{ type: string; wasOpen: boolean } | null>(null);
   openRef.current = popover.open;
   const { toggle } = popover;
 
@@ -154,7 +155,7 @@ export function PopoverOnHover({
     'aria-expanded': popover.open,
     'aria-describedby': popover.open ? bodyId : undefined,
     onPointerDown: (event) => {
-      pointerType.current = event.pointerType || 'mouse';
+      press.current = { type: event.pointerType || 'mouse', wasOpen: openRef.current };
     },
     onPointerEnter: (event) => {
       // A touch has no hover; the tap that follows is handled by `onClick`.
@@ -168,8 +169,9 @@ export function PopoverOnHover({
     onFocus: show,
     onBlur: () => later(hide, closeDelayMs),
     onClick: () => {
-      if (openRef.current && pointerType.current === 'mouse') return;
-      if (openRef.current) hide();
+      const { type, wasOpen } = press.current ?? { type: 'key', wasOpen: openRef.current };
+      press.current = null;
+      if (wasOpen && type !== 'mouse') hide();
       else show();
     },
   };

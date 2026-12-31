@@ -19,7 +19,7 @@
  *
  * @module apps/api/src/sales-documents
  */
-import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN, ISalesSpaceScopeService } from '@openlinker/core/sales-spaces';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { codedHttpError } from '../common/errors/coded-http.exception';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -41,22 +41,22 @@ export class SalesDocumentCapabilityGuardService {
     private readonly integrations: IIntegrationsService,
     @Inject(CONNECTION_SERVICE_TOKEN)
     private readonly connections: IConnectionService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   /**
-   * Refuse a rule that names a sales channel and an issuer of different firms
+   * Refuse a rule that names a sales channel and an issuer of different sales spaces
    * (ADR-093). `notIn` names channels the rule is NOT for, so it links nothing.
    */
-  async assertSameFirm(
+  async assertSameSalesSpace(
     conditions: readonly SalesDocumentCondition[],
     issuerConnectionId: string,
   ): Promise<void> {
     for (const condition of conditions) {
       if (condition.field !== 'sourceConnection' || condition.op !== 'in') continue;
       for (const sourceId of condition.values) {
-        await this.firmScope.assertMayWorkTogether(sourceId, issuerConnectionId);
+        await this.salesSpaceScope.assertMayWorkTogether(sourceId, issuerConnectionId);
       }
     }
   }

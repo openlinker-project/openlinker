@@ -28,8 +28,11 @@ import {
   StructuredErrorList,
   type FactRow,
 } from '../../../shared/ui';
+import { WordBadge } from '@openlinker/ui';
 import type { StructuredError } from '../../../shared/types/structured-error.types';
 import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
+import type { DisplayStatus } from '../api/display-status.types';
+import { labelCardKind } from '../lib/label-card-kind';
 import { resolveLabelCardState } from '../lib/label-card-state';
 import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
 import { readTrackingException } from '../lib/tracking-exception';
@@ -67,6 +70,9 @@ export interface LabelCardProps {
    */
   carrierDetail?: string | null;
   failure?: LabelCardFailure | null;
+  /** Panel: the statuses the API decided for the order and for the parcel on the card. */
+  orderStatus?: DisplayStatus | null;
+  parcelStatus?: DisplayStatus | null;
   /** Panel: the delivery address line. */
   addressText?: string | null;
   /** A pickup point's own label, e.g. "Paczkomat": the panel's fact row and the bench's meta line. */
@@ -115,14 +121,6 @@ function carrierOrFallback(
   key: string,
 ): string {
   return name === null ? unnamed : interpolate(named, { [key]: name });
-}
-
-/** The panel badge; a failed parcel the carrier sent back or could not deliver says so (#4517). */
-function panelBadgeLabel(state: LabelCardState, copy: LabelCardCopy, providerCode: string | null | undefined): string {
-  const exception = state.stage === 'failed' ? readTrackingException(providerCode) : null;
-  if (exception === 'returned') return copy.badge.returned;
-  if (exception === 'delivery-problem') return copy.badge.undelivered;
-  return copy.badge[state.badge.key];
 }
 
 /** The panel callout's words for a stage. */
@@ -417,7 +415,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           tone={callout.tone}
           title={
             (() => {
-              const title = panelRefusal?.own === true ? copy.callout.failedTitleOwn : copy.callout.failedTitle;
+              const title = props.parcelStatus?.reason === 'label-in-doubt' ? copy.callout.failedTitleUnsure : panelRefusal?.own === true ? copy.callout.failedTitleOwn : copy.callout.failedTitle;
               return props.failedAtText == null ? title : `${title} · ${props.failedAtText}`;
             })()
           }
@@ -699,15 +697,21 @@ export function LabelCard(props: LabelCardProps): ReactElement {
       </StatusCard>
     );
   }
+  const kind = labelCardKind(state.stage, props.orderStatus, props.parcelStatus);
+  const kinds = messages.displayStatus.kinds;
   return (
     <StatusCard
       variant="panel"
       icon={LABEL_ICON}
       title={copy.title}
       aside={
-        <StatusCardBadge tone={state.badge.tone} pulse={state.badge.pulse}>
-          {panelBadgeLabel(state, copy, props.failure?.providerCode)}
-        </StatusCardBadge>
+        state.badgeTone === null ? (
+          kind === null ? undefined : <WordBadge kind={kind} label={kinds[kind]} />
+        ) : (
+          <StatusCardBadge tone={state.badgeTone}>
+            {(copy.badge as Partial<Record<LabelCardStage, string>>)[state.stage]}
+          </StatusCardBadge>
+        )
       }
       className={props.className}
       data-testid="label-card-panel"

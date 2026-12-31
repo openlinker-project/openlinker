@@ -97,6 +97,13 @@ export class ListProductsQueryDto extends PaginatedReadQueryDto {
   connectionId?: string;
 
   @ApiPropertyOptional({
+    description: 'Sales space filter: products of every shop this sales space owns or uses.',
+  })
+  @IsOptional()
+  @IsUUID()
+  salesSpaceId?: string;
+
+  @ApiPropertyOptional({
     type: Boolean,
     description:
       'Hide products where every variant is deleted at the master (#1599/#2447). A product ' +

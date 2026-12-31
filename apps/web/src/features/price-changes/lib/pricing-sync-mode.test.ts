@@ -4,6 +4,7 @@ import type { ConnectionPricingSyncView } from '../api/pricing-sync.types';
 
 function view(overrides: Partial<ConnectionPricingSyncView> = {}): ConnectionPricingSyncView {
   return {
+    currency: 'PLN',
     default: { mode: 'manual', rule: { type: 'passthrough', percent: 0, rounding: 'none' } },
     sources: [],
     ...overrides,

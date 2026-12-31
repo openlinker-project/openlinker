@@ -8,8 +8,8 @@
  *
  * @module apps/api/src/sales-documents
  */
-import type { IFirmScopeService } from '@openlinker/core/firms';
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import type { ISalesSpaceScopeService } from '@openlinker/core/sales-spaces';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import { BadRequestException } from '@nestjs/common';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
@@ -45,23 +45,23 @@ function buildMetadata(overrides: Partial<AdapterMetadata> = {}): AdapterMetadat
 describe('SalesDocumentCapabilityGuardService', () => {
   let integrations: jest.Mocked<Pick<IIntegrationsService, 'getAdapter'>>;
   let connections: jest.Mocked<Pick<IConnectionService, 'list'>>;
-  let firmScope: IFirmScopeService;
+  let salesSpaceScope: ISalesSpaceScopeService;
   let service: SalesDocumentCapabilityGuardService;
 
   beforeEach(() => {
     integrations = { getAdapter: jest.fn() };
-    firmScope = singleFirmScopeService();
+    salesSpaceScope = singleSalesSpaceScopeService();
     connections = { list: jest.fn().mockResolvedValue([buildConnection({ id: 'conn-1' })]) };
     service = new SalesDocumentCapabilityGuardService(
       integrations as unknown as IIntegrationsService,
       connections as unknown as IConnectionService,
-      firmScope,
+      salesSpaceScope,
     );
   });
 
-  it('should check the firm of every channel a rule names, and not of the ones it leaves out', async () => {
-    const check = jest.spyOn(firmScope, 'assertMayWorkTogether');
-    await service.assertSameFirm(
+  it('should check the sales space of every channel a rule names, and not of the ones it leaves out', async () => {
+    const check = jest.spyOn(salesSpaceScope, 'assertMayWorkTogether');
+    await service.assertSameSalesSpace(
       [
         { field: 'sourceConnection', op: 'in', values: ['a', 'b'] },
         { field: 'sourceConnection', op: 'notIn', values: ['c'] },

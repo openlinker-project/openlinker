@@ -78,6 +78,7 @@ import {
   type CurrencySettingsApi,
 } from '../../features/currency-settings/api/currency-settings.api';
 import { createCursorsApi, type CursorsApi } from '../../features/cursors/api/cursors.api';
+import { createBuyerBlocklistApi, type BuyerBlocklistApi } from '../../features/customers/api/buyer-blocklist.api';
 import { createCustomersApi, type CustomersApi } from '../../features/customers/api/customers.api';
 import {
   createFiscalizationApi,
@@ -147,7 +148,7 @@ import {
   createPosthogSettingsApi,
   type PosthogSettingsApi,
 } from '../../features/posthog-settings/api/posthog-settings.api';
-import { createFirmsApi, type FirmsApi } from '../../features/firms/api/firms.api';
+import { createSalesSpacesApi, type SalesSpacesApi } from '../../features/sales-spaces/api/sales-spaces.api';
 import { createBundlesApi, type BundlesApi } from '../../features/bundles/api/bundles.api';
 import { createGiftsApi, type GiftsApi } from '../../features/gifts/api/gifts.api';
 import { createPromotionsApi, type PromotionsApi } from '../../features/promotions/api/promotions.api';
@@ -285,6 +286,7 @@ export interface CoreApiClient {
   currencySettings: CurrencySettingsApi;
   cursors: CursorsApi;
   customers: CustomersApi;
+  buyerBlocklist: BuyerBlocklistApi;
   fiscalization: FiscalizationApi;
   health: HealthApi;
   inventory: InventoryApi;
@@ -304,7 +306,7 @@ export interface CoreApiClient {
   posthogSettings: PosthogSettingsApi;
   products: ProductsApi;
   bundles: BundlesApi;
-  firms: FirmsApi;
+  salesSpaces: SalesSpacesApi;
   gifts: GiftsApi;
   promotions: PromotionsApi;
   promptTemplates: PromptTemplatesApi;
@@ -560,6 +562,7 @@ export function createApiClient({
     currencySettings: createCurrencySettingsApi(request),
     cursors: createCursorsApi(request),
     customers: createCustomersApi(request),
+    buyerBlocklist: createBuyerBlocklistApi(request),
     fiscalization: createFiscalizationApi(request),
     health: createHealthApi(request),
     inventory: createInventoryApi(request),
@@ -576,7 +579,7 @@ export function createApiClient({
     posthogSettings: createPosthogSettingsApi(request),
     products: createProductsApi(request),
     bundles: createBundlesApi(request),
-    firms: createFirmsApi(request),
+    salesSpaces: createSalesSpacesApi(request),
     gifts: createGiftsApi(request),
     promotions: createPromotionsApi(request),
     promptTemplates: createPromptTemplatesApi(request),

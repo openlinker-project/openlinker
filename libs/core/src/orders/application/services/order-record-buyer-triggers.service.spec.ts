@@ -82,7 +82,7 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
   it('should fire order.shipped when the order is shipped and its tracking number is known', async () => {
     repository.findById.mockResolvedValue(buildRecord(null, null));
 
-    await service.updateFulfillmentState(ORDER_ID, 'dispatched', { trackingKnown: true });
+    await service.updateFulfillmentState(ORDER_ID, 'dispatched', { readyToAnnounce: true });
 
     expect(repository.claimShippedNotification).toHaveBeenCalledWith(ORDER_ID);
     expect(emit).toHaveBeenCalledWith(
@@ -102,7 +102,7 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
   });
 
   it('should wait for the tracking number before announcing a dispatched order', async () => {
-    await service.updateFulfillmentState(ORDER_ID, 'dispatched', { trackingKnown: false });
+    await service.updateFulfillmentState(ORDER_ID, 'dispatched', { readyToAnnounce: false });
 
     expect(repository.claimShippedNotification).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
   it('should announce a delivered order even without a tracking number', async () => {
     repository.findById.mockResolvedValue(buildRecord(null, null));
 
-    await service.updateFulfillmentState(ORDER_ID, 'delivered', { trackingKnown: false });
+    await service.updateFulfillmentState(ORDER_ID, 'delivered', { readyToAnnounce: false });
 
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({ trigger: 'order.shipped' }));
   });
@@ -254,7 +254,7 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
     });
 
     it('should not try to enter delivered for any other state', async () => {
-      await service.updateFulfillmentState(ORDER_ID, 'dispatched', { trackingKnown: false });
+      await service.updateFulfillmentState(ORDER_ID, 'dispatched', { readyToAnnounce: false });
 
       expect(repository.enterDelivered).not.toHaveBeenCalled();
     });

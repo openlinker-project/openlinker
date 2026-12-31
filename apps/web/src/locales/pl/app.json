@@ -6,6 +6,7 @@
   "help": {
     "areas": {
       "analytics": "Analityka",
+      "connections": "Połączenia",
       "orders": "Zamówienia",
       "products": "Produkty",
       "sales": "Sprzedaż",
@@ -68,7 +69,7 @@
     }
   },
   "pages": {
-    "adapters": "Adaptery",
+    "adapters": "Dostępne integracje",
     "advancedSetup": "Konfiguracja zaawansowana",
     "analytics": "Analityka",
     "automationRules": "Reguły automatyzacji",
@@ -78,6 +79,7 @@
     "bundleEdit": "Zestaw",
     "bundleNew": "Nowy zestaw",
     "bundles": "Zestawy",
+    "buyerBlocklist": "Czarna lista kupujących",
     "buyerData": "Dane kupujących",
     "buyerEmail": "E-mail do kupującego",
     "buyerEmails": "E-maile do kupujących",
@@ -117,6 +119,7 @@
     "packBench": "Stanowisko pakowania",
     "packingRules": "Zasady pakowania",
     "paymentKinds": "Rodzaje płatności",
+    "priceChanges": "Zmiany cen",
     "product": "Produkt",
     "products": "Produkty",
     "promotion": "Promocja",
@@ -167,6 +170,7 @@
     "connections": "Połączenia",
     "development": "Rozwój",
     "diagnostics": "Diagnostyka",
+    "listings": "Oferty",
     "orders": "Zamówienia",
     "platform": "Platforma",
     "products": "Produkty",
@@ -182,6 +186,7 @@
     "closeMenu": "Zamknij menu",
     "collapseNav": "Zwiń: {label}",
     "expandNav": "Rozwiń: {label}",
+    "foldMenu": "Zwiń menu",
     "loggedOut": "Wylogowano.",
     "mobileNavigation": "Nawigacja główna (telefon)",
     "navAttention": "{count} do sprawdzenia",
@@ -192,6 +197,8 @@
     "pin": "Przypnij: {label}",
     "pinHint": "Najedź na pozycję i kliknij gwiazdkę, żeby mieć ją tutaj.",
     "pinned": "Przypięte",
+    "sideMenu": "Menu boczne",
+    "unfoldMenu": "Rozwiń menu",
     "unpin": "Odepnij: {label}",
     "viewOnGithub": "Zobacz na GitHubie"
   },

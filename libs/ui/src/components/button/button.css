@@ -171,6 +171,30 @@
 @media (hover: none) and (pointer: coarse) {
 .button--bare.button--bare::after { content: ''; position: absolute; inset: -14px; }
 }
+.button--text {
+  position: relative;
+  display: inline;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  white-space: normal;
+}
+.button--text:hover,
+.button--text:active { background: none; color: inherit; }
+.button--text:active { opacity: 0.7; }
+.button--text:focus-visible { box-shadow: var(--shadow-focus); }
+@media (hover: none) and (pointer: coarse) {
+.button--text { min-width: 0; min-height: 0; }
+.button--text::after { content: ''; position: absolute; inset: -14px; }
+}
 .button__shortcut {
   display: inline-flex;
   align-items: center;

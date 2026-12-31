@@ -9,6 +9,7 @@
     "packStation": "Stanowisko pakowania",
     "requested": "Zgłoszono",
     "role": "Rola",
+    "salesSpaces": "Pakuje dla",
     "status": "Status",
     "username": "Nazwa użytkownika"
   },
@@ -28,6 +29,17 @@
     "deniedTitle": "Zarządzanie użytkownikami jest dostępne dla administratorów",
     "loadFailed": "Nie udało się wczytać użytkowników",
     "retry": "Spróbuj ponownie"
+  },
+  "packSalesSpaces": {
+    "all": "Wszystkie",
+    "allHint": "Także te, które dodasz później.",
+    "none": "Żadna",
+    "saved": "{username} pakuje teraz dla wybranych przestrzeni.",
+    "savedTitle": "Zapisano przestrzenie",
+    "submit": "Zapisz",
+    "submitting": "Zapisywanie…",
+    "taken": "Gdy zabierzesz przestrzeń, paczki, których nikt nie zaczął, wrócą do wolnych. Zaczętą można dokończyć.",
+    "title": "Przestrzenie, dla których pakuje {username}"
   },
   "packStation": {
     "cancel": "Anuluj",

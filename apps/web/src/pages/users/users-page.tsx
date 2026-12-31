@@ -26,6 +26,8 @@ import { useApproveUserMutation } from '../../features/users/hooks/use-approve-u
 import { useRejectUserMutation } from '../../features/users/hooks/use-reject-user-mutation';
 import { useUpdateRoleMutation } from '../../features/users/hooks/use-update-role-mutation';
 import { useDeactivateUserMutation } from '../../features/users/hooks/use-deactivate-user-mutation';
+import { useSalesSpaceNames } from '../../features/sales-spaces';
+import { PackSalesSpaces } from '../../features/users/components/pack-sales-spaces';
 import { PackStationLabelDialog } from '../../features/users/components/pack-station-label-dialog';
 import { useReactivateUserMutation } from '../../features/users/hooks/use-reactivate-user-mutation';
 import { useDeleteUserMutation } from '../../features/users/hooks/use-delete-user-mutation';
@@ -58,6 +60,7 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
   const loginCopy = useMessages('login-page-settings');
   const [pendingRoles, setPendingRoles] = useState<Record<string, UserRole>>({});
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const salesSpaces = useSalesSpaceNames();
   const [labelDialogTarget, setLabelDialogTarget] = useState<UserSummary | null>(null);
   const { showToast } = useToast();
   const copy = useMessages('users');
@@ -284,7 +287,7 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
           <span className="cell-meta">{userRoleLabel(row.role, copy)}</span>
         ) : (
           <Select
-            className="select--sm"
+            className="select--sm users-role-select"
             aria-label={copy.changeRole}
             value={row.role}
             onChange={(e) => void handleUpdateRole(row.id, e.target.value as UserRole)}
@@ -346,6 +349,22 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
         </div>
       ),
     },
+    // With one sales space there is nothing to choose (#4667).
+    ...(salesSpaces.length < 2
+      ? []
+      : [
+          {
+            id: 'salesSpaces',
+            header: copy.columns.salesSpaces,
+            cell: (row: UserSummary) =>
+              // Only a packer can be limited; everybody else sees all of them.
+              row.role === 'packer' ? (
+                <PackSalesSpaces packer={row} />
+              ) : (
+                <span className="text-muted">{copy.packSalesSpaces.all}</span>
+              ),
+          },
+        ]),
     {
       id: 'actions',
       header: copy.columns.actions,
@@ -387,7 +406,7 @@ export function UsersPage({ defaultTab = 'all' }: UsersPageProps): ReactElement 
         );
       },
     },
-  ], [currentUserId, updateRoleMutation.isPending, deactivateMutation.isPending, reactivateMutation.isPending, copy, format]);
+  ], [currentUserId, updateRoleMutation.isPending, deactivateMutation.isPending, reactivateMutation.isPending, copy, format, salesSpaces]);
 
   function renderPagination(page: number, setPage: (next: number) => void, total: number): ReactElement | null {
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));

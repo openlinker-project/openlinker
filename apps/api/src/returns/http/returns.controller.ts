@@ -125,6 +125,7 @@ export class ReturnsController {
     // bucket they are currently looking at.
     const scope: ReturnListFilter = {
       sourceConnectionId: query.sourceConnectionId,
+      salesSpaceId: query.salesSpaceId,
       // #2640 — part of the SCOPE, so all four count reads see it. An order's
       // panel that counted against every order's returns would report numbers
       // describing a scope the operator is not looking at.

@@ -85,6 +85,7 @@ describe('useNavCounts', () => {
       jobsFailed: null,
       listings: null,
       orders: null,
+      priceChanges: null,
       webhooksFailed: null,
     });
   });

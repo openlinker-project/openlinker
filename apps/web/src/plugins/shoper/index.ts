@@ -48,7 +48,6 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
         wizard: shoperSetupRoute,
         code: 'SR',
         place: 'products',
-        counts: 'shops',
         order: 3,
         ordersStartOff: true,
         loginFields: [

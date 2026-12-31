@@ -1,12 +1,12 @@
 /**
  * New Connection Page
  *
- * Step 1 of the connection setup flow: platform picker. Each platform
- * links to its own guided wizard at `/connections/new/{platform}`; an
- * advanced escape-hatch route is also exposed.
+ * A connection is added on the connections page, so this address leads there.
+ * Only the packing setup still gets the platform picker: its Shipping step
+ * needs the way back that the picker and the carrier wizards carry (#3958).
  */
 import type { ReactElement } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { PlatformPicker } from '../../features/connections/components/platform-picker';
 import { useMessages } from '../../shared/i18n';
 import {
@@ -20,14 +20,10 @@ export function NewConnectionPage(): ReactElement {
   const page = copy.newConnectionPage;
   const [searchParams] = useSearchParams();
   const shippingCopy = copy.shipping;
-  // The OMS setup's Shipping step sends operators here to connect a carrier;
-  // the way back is to that step, not to the connections list (#3958).
-  const backTo = isFromOmsSetup(searchParams)
-    ? { to: OMS_SETUP_RETURN_PATH, label: shippingCopy.backToOmsSetup }
-    : { to: '/connections', label: page.backLabel };
+  if (!isFromOmsSetup(searchParams)) return <Navigate to="/connections?add=all" replace />;
   return (
     <PageLayout
-      backTo={backTo}
+      backTo={{ to: OMS_SETUP_RETURN_PATH, label: shippingCopy.backToOmsSetup }}
       eyebrow={copy.setup.eyebrow}
       title={page.title}
       description={page.description}

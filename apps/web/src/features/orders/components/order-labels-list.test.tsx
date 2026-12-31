@@ -99,6 +99,14 @@ describe('OrderLabelsList', () => {
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/not cancelled at the carrier/i);
   });
 
+  it('should name a return label as one (#4661)', () => {
+    const back = shipment({ id: 'ol_shipment_back', direction: 'return', createdAt: '2026-12-10T11:04:00.000Z' });
+
+    renderWithProviders(<OrderLabelsList shipments={[FIRST, back]} canAdd onAdd={vi.fn()} />);
+
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Return label');
+  });
+
   it('should leave out labels that were never bought', () => {
     const failed = shipment({ id: 'ol_shipment_f', status: 'failed', providerShipmentId: null });
     const draft = shipment({ id: 'ol_shipment_d', status: 'draft', providerShipmentId: null });

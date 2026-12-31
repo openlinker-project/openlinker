@@ -64,6 +64,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Subiekt GT](./libs/integrations/subiekt/)** *([guide](./libs/integrations/subiekt/docs/setup-guide.md) · [tutorial](./libs/integrations/subiekt/docs/tutorial.md))* | Invoicing · Catalogue · Stock · Order ingestion · Order creation *(via the Sfera GT bridge, COM automation)* | ✅ Live |
 | **[Subiekt nexo](./libs/integrations/subiekt-nexo/)** *([guide](./libs/integrations/subiekt-nexo/docs/setup-guide.md) · [tutorial](./libs/integrations/subiekt-nexo/docs/tutorial.md))* | Invoicing *(via the Sfera bridge, a separate product from Subiekt GT)* | ✅ Live |
 | **[KSeF](./libs/integrations/ksef/)** *([guide](./libs/integrations/ksef/docs/setup-guide.md) · [tutorial](./libs/integrations/ksef/docs/tutorial.md))* | Invoicing *(Polish national e-invoicing)* | ✅ Live |
+| **[Fakturownia](./libs/integrations/fakturownia/)** *([guide](./libs/integrations/fakturownia/docs/setup-guide.md))* | Invoicing *(invoices and corrections; Fakturownia sends them to KSeF)* | ✅ Live |
 | **[Infakt](./libs/integrations/infakt/)** *([guide](./libs/integrations/infakt/docs/setup-guide.md))* | Invoicing *(accounting SaaS — issues invoices and relays them to KSeF on the seller's behalf)* | ✅ Live |
 | **[eparagony.pl](./libs/integrations/eparagony/)** *([guide](./libs/integrations/eparagony/docs/setup-guide.md))* | Fiscal receipts · Invoicing *(the vendor drives the seller's fiscal printer and relays invoices to KSeF)* | ✅ Live |
 | **[OpenLinker OMS](./libs/oms/)** | Order management *(routing, fulfilment work, pack bench; off until an operator enables it)* | ✅ Live, opt-in |
@@ -90,7 +91,7 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 | **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |
 | **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS · Amazon *(Multi-Channel Fulfillment)* |
 | **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD · DHL Parcel · Furgonetka |
-| **Invoicing** | Issue fiscal documents and, where supported, submit them to a tax authority for clearance *(via `InvoicingPort`)* | Subiekt GT · Subiekt nexo · KSeF · Infakt · eparagony.pl |
+| **Invoicing** | Issue fiscal documents and, where supported, submit them to a tax authority for clearance *(via `InvoicingPort`)* | Subiekt GT · Subiekt nexo · KSeF · Infakt · Fakturownia · eparagony.pl |
 | **Fiscal receipts** | Register a sale as a fiscal receipt through a provider that drives the fiscal device *(via `FiscalizationPort`)* | eparagony.pl |
 | **Content suggestion** | Provider-agnostic AI completions with editable, versioned prompts | AI router *(Anthropic, OpenAI)* |
 | **Auth & ops** | Per-integration connection testers, webhook provisioners, OAuth, retry classifiers, credentials/config validators | All integrations |
@@ -179,7 +180,7 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Buyer checkout note, confirmed at the pack bench | ✅ | Allegro, Erli, WooCommerce, PrestaShop, Shopify; text kept only with PII storage on |
 | Route orders to a location *(OMS)* | ⚠️ | Opt-in OMS module; preview, see [Order management](#order-management-oms) |
 | Pack bench + packing assignment *(OMS)* | ✅ | Opt-in OMS module |
-| Generate invoices / fiscal documents *(+ tax-authority clearance)* | ✅ | `InvoicingPort` — Subiekt GT, Subiekt nexo, KSeF, Infakt, eparagony.pl |
+| Generate invoices / fiscal documents *(+ tax-authority clearance)* | ✅ | `InvoicingPort` — Subiekt GT, Subiekt nexo, KSeF, Infakt, Fakturownia, eparagony.pl |
 | Choose the sales document per channel and country | ✅ | Rules on sales channel, payment method, buyer asking for an invoice, currency and order value, per country; an order check shows which rule decided and why |
 | KSeF invoice as PDF | ✅ | Drawn by OpenLinker once KSeF clears the invoice, with KOD I. No KOD II, so an offline invoice has no PDF until it clears. |
 | Attach the invoice to the marketplace order | ⚠️ | Allegro only, automatic after issue, bulk-issued invoices included; only PDF files are sent. Older invoices are sent only on an admin retry; receipts are never sent. |
@@ -349,7 +350,7 @@ Notes:
 
 - ⚠️ **Shared volumes:** the demo shares the same Compose project (`openlinker`) and data volumes as `pnpm dev:stack:up`. On a machine with an existing local dev stack, running the demo **reuses and can clobber that data** — the two flows are *not* isolated. Stop and, if needed, wipe one before running the other (`pnpm dev:stack:down` / `pnpm demo:down -v`). Requires Docker Compose ≥ 2.24.
 - `VITE_API_BASE_URL` is baked into the UI bundle at image build time (default `http://localhost:3000`); rebuild the `web` image to change it.
-- Demo credentials are intentionally not production-safe — this stack is for local evaluation only.
+- Demo credentials are intentionally not production-safe - this stack is for local evaluation only. To install OpenLinker for real use, follow the [production deployment guide](./docs/production-deployment-guide.md).
 
 ---
 
@@ -398,7 +399,7 @@ The exact versions the Docker images and Compose files are built/tested against:
 
 | Component | Version |
 |---|---|
-| Node.js | 22 (pinned `node:22.23.4-alpine3.24` in `Dockerfile` / `apps/web/Dockerfile`) |
+| Node.js | 22 (pinned `node:22.24.0-alpine3.24` in `Dockerfile` / `apps/web/Dockerfile`) |
 | pnpm | 10 (pinned `pnpm@10.33.4`, matching `package.json`'s `packageManager` field) |
 | Docker Compose | ≥ 2.24 (required by the demo overlay's `!reset`/`!override` merge keys) |
 | PostgreSQL | 17 (`postgres:17-alpine`) |
