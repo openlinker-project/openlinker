@@ -306,7 +306,7 @@ fiscalization capability design.
 | `BundleReader` | State the composition of a product the master sells as a bundle (a PrestaShop pack, a Subiekt komplet), in the master's own identifiers; mapping them to OL variants is core's job (#3932). Guard-only. | `readBundleComposition` | `isBundleReader` |
 | `ProductCreator` | Declare that the master really creates a product sent from OpenLinker (e.g. a bundle made in OL), so a caller can say so before an operator fills a form (#3935). Guard-only. | `createProduct` (the base method, declared real) | `isProductCreator` |
 | `ModifiedProductLister` | The **modified-since rung** of the master capability ladder — enumerate only the external ids whose product record changed after a caller-supplied watermark, instead of the whole catalog. | `listExternalIdsModifiedSince` | `isModifiedProductLister` |
-| `OpeningStockReader` | State the quantity a product may open with in a shop, for a master OpenLinker reads no stock from (ADR-094, #4710). `null` means the master states none; a failed read throws. It is not a stock sync. Guard-only. | `readOpeningStock` | `isOpeningStockReader` |
+| `OpeningStockReader` | State the quantity a product may open with in a shop, for a master whose stock OpenLinker does not follow (ADR-094, #4710; on Base `InventoryMaster` is opt-in). `null` means the master states none; a failed read throws. It is not a stock sync. Guard-only. | `readOpeningStock` | `isOpeningStockReader` |
 | `ProductTaxRateReader` | State the tax rate a product (or variant) carries in the master (ADR-063). MUST answer `unknown` rather than a `'0'` code when the read did not establish the rate; `inherited` says a variant defers to its product. Optional `readsTaxRatePerVariant` says whether the master keys tax per variant (PrestaShop does not). Guard-only, resolved by narrowing the dispatched `ProductMaster` adapter. | `readProductTaxRate`, `readsTaxRatePerVariant?` | `isProductTaxRateReader` |
 
 **Adapter coverage:** `ModifiedProductLister` - WooCommerce (`modified_after` +
@@ -345,8 +345,8 @@ is not on this rung at all. See
 | `BulkInventoryReader` | The bulk-read rung for stock (#2648): prefetch stock for many products in a few requests. A void warm-up; the per-product sync body still runs. Guard-only. | `prefetchInventory` | `isBulkInventoryReader` |
 | `InventoryEventTargetResolver` | Translate a stock webhook keyed by something other than the product (Shopify's `inventory_levels/update` names an inventory item and a location) into the product external id to sync. Runs in the sync job, not at ingress; `null` means nothing to sync. Guard-only. | `resolveEventProductExternalId` | `isInventoryEventTargetResolver` |
 
-**Adapter coverage:** `BulkInventoryReader` - PrestaShop, Shoper, Shopify and
-Amazon. `InventoryEventTargetResolver` - Shopify.
+**Adapter coverage:** `BulkInventoryReader` - PrestaShop, Shoper, Shopify,
+Amazon and Base. `InventoryEventTargetResolver` - Shopify.
 
 ### `FulfillmentExecutorPort` (fulfillment) - 1
 

@@ -2,8 +2,8 @@
  * Base Connection Tester Adapter
  *
  * One call, `getInventories`: it proves the token and answers whether the
- * configured catalogue, price group and language still exist. Never throws; the
- * token is never logged or returned.
+ * configured catalogue, price group, language and warehouse still exist. Never
+ * throws; the token is never logged or returned.
  *
  * @module libs/integrations/baselinker/src/infrastructure/adapters
  * @implements {ConnectionTesterPort}
@@ -111,6 +111,12 @@ function checkCatalogue(
   if (config.language !== null && !languages.includes(config.language)) {
     return misconfigured(
       `The Base catalogue "${catalogue.name}" has no language "${config.language}"`,
+    );
+  }
+  const warehouses = baselinkerEntries(catalogue.warehouses).map(([, id]) => id);
+  if (config.warehouseId !== null && !warehouses.includes(config.warehouseId)) {
+    return misconfigured(
+      `The Base catalogue "${catalogue.name}" has no warehouse "${config.warehouseId}"`,
     );
   }
   return { success: true, status: 200, outcome: 'ok', message: 'OK' };

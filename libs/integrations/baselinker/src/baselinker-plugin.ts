@@ -2,9 +2,9 @@
  * Base (BaseLinker) Plugin Descriptor
  *
  * Framework-neutral `AdapterPlugin` that reads a product catalogue from Base.
- * `ProductMaster` is the only capability: Base is read only, and no stock and no
- * orders are synced. The host's own `master.product.*` tasks drive the sync, so the
- * plugin registers no scheduler task.
+ * `ProductMaster` and the opt-in `InventoryMaster` (stock) are read only; no orders
+ * are synced. The host's own `master.product.*` and `master.inventory.*` tasks drive
+ * the sync, so the plugin registers no scheduler task.
  *
  * @module libs/integrations/baselinker/src
  */
@@ -12,7 +12,11 @@ import type { AdapterMetadata } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { dispatchCapability, type AdapterPlugin, type HostServices } from '@openlinker/plugin-sdk';
 
-import { createBaselinkerProductMaster } from './application/baselinker-adapter.factory';
+import {
+  createBaselinkerInventoryMaster,
+  createBaselinkerProductMaster,
+  type BaselinkerAdapterDeps,
+} from './application/baselinker-adapter.factory';
 import {
   BASELINKER_ADAPTER_KEY,
   BASELINKER_BRAND,
@@ -25,11 +29,17 @@ import { BaselinkerConnectionCredentialsShapeValidatorAdapter } from './infrastr
 import { BaselinkerConnectionTesterAdapter } from './infrastructure/adapters/baselinker-connection-tester.adapter';
 import { BaselinkerRetryClassifierAdapter } from './infrastructure/adapters/baselinker-retry-classifier.adapter';
 
-/** Static manifest (#575); `createBaselinkerPlugin().manifest` is this same reference. */
+/**
+ * Static manifest (#575); `createBaselinkerPlugin().manifest` is this same reference.
+ * `InventoryMaster` is advertised and not enabled by default: a connection follows
+ * Base stock only after the operator turns it on, and existing connections keep the
+ * capabilities they were created with.
+ */
 export const baselinkerAdapterManifest: AdapterMetadata = {
   adapterKey: BASELINKER_ADAPTER_KEY,
   platformType: BASELINKER_PLATFORM_TYPE,
-  supportedCapabilities: ['ProductMaster'],
+  supportedCapabilities: ['ProductMaster', 'InventoryMaster'],
+  defaultEnabledCapabilities: ['ProductMaster'],
   defaultRateLimit: BASELINKER_DEFAULT_RATE_LIMIT,
   displayName: BASELINKER_BRAND,
   version: '1.0.0',
@@ -68,16 +78,17 @@ export function createBaselinkerPlugin(): AdapterPlugin {
       capability: string,
       host: HostServices,
     ): Promise<T> {
+      const deps = (): BaselinkerAdapterDeps => ({
+        identifierMapping: host.identifierMapping,
+        credentialsResolver: host.credentialsResolver,
+        fetchImpl: host.http.forConnection(connection, BASELINKER_DEFAULT_RATE_LIMIT),
+        cache: host.cache,
+      });
       return dispatchCapability<Promise<T>>(
         capability,
         {
-          ProductMaster: () =>
-            createBaselinkerProductMaster(connection, {
-              identifierMapping: host.identifierMapping,
-              credentialsResolver: host.credentialsResolver,
-              fetchImpl: host.http.forConnection(connection, BASELINKER_DEFAULT_RATE_LIMIT),
-              cache: host.cache,
-            }),
+          ProductMaster: () => createBaselinkerProductMaster(connection, deps()),
+          InventoryMaster: () => createBaselinkerInventoryMaster(connection, deps()),
         },
         BASELINKER_BRAND,
       );

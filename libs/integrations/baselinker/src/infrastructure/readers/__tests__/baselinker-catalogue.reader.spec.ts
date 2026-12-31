@@ -21,6 +21,8 @@ const inventories = [
     price_groups: [10, 20],
     default_price_group: 10,
     is_default: true,
+    warehouses: ['bl_5', 'shop_7'],
+    default_warehouse: 'bl_5',
   },
 ];
 const priceGroups = [
@@ -37,6 +39,9 @@ function setup(platformType = 'baselinker'): {
   const base = fakeBase({
     getInventories: { inventories },
     getInventoryPriceGroups: { price_groups: priceGroups },
+    getInventoryWarehouses: {
+      warehouses: [{ warehouse_type: 'bl', warehouse_id: 5, name: 'Magazyn główny', is_default: true }],
+    },
   });
   const forConnection = jest.fn().mockReturnValue(base.fetch);
   const connections = { get: jest.fn().mockResolvedValue(baseConnection({ platformType })) };
@@ -68,8 +73,16 @@ describe('BaselinkerCatalogueReader', () => {
           { id: '10', name: 'Detal', currency: 'PLN' },
           { id: '20', name: 'EUR', currency: 'EUR' },
         ],
+        warehouses: [
+          { id: 'bl_5', name: 'Magazyn główny', isDefault: true },
+          { id: 'shop_7', name: 'shop_7', isDefault: false },
+        ],
       },
-      expect.objectContaining({ id: '2', priceGroups: [{ id: '20', name: 'EUR', currency: 'EUR' }] }),
+      expect.objectContaining({
+        id: '2',
+        priceGroups: [{ id: '20', name: 'EUR', currency: 'EUR' }],
+        warehouses: [],
+      }),
     ]);
   });
 
@@ -84,7 +97,7 @@ describe('BaselinkerCatalogueReader', () => {
     const headers = base.fetch.mock.calls.map(
       ([, init]: [string, { headers: Record<string, string> }]) => init.headers['X-BLToken'],
     );
-    expect(headers).toEqual([TOKEN, TOKEN, TOKEN, TOKEN]);
+    expect(headers).toEqual([TOKEN, TOKEN, TOKEN, TOKEN, TOKEN, TOKEN]);
   });
 
   it('should refuse a connection of another platform', async () => {

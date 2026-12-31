@@ -155,6 +155,30 @@ describe('BaselinkerSetupForm', () => {
     expect(screen.getByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products');
   });
 
+  it('should follow the stock of a picked warehouse only when the operator ticks it', async () => {
+    const { create } = setup();
+
+    fillAccount();
+    await screen.findByLabelText('Catalogue');
+    expect(screen.getByLabelText('Stock from')).toHaveValue('');
+    expect(screen.getByLabelText('Follow stock from Base')).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText('Stock from'), { target: { value: 'bl_207' } });
+    fireEvent.click(screen.getByLabelText('Follow stock from Base'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const createButton = await screen.findByRole('button', { name: 'Create connection' });
+    expect(screen.getByText('Outlet store')).toBeInTheDocument();
+    fireEvent.click(createButton);
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: { inventoryId: 307, priceGroupId: 106, language: 'pl', warehouseId: 'bl_207' },
+          enabledCapabilities: ['ProductMaster', 'InventoryMaster'],
+        })
+      )
+    );
+  });
+
   it('should save the choices named for variant names with their separator', async () => {
     const { create } = setup();
 

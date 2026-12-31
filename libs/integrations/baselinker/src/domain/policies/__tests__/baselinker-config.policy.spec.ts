@@ -10,8 +10,29 @@ describe('parseBaselinkerConfig', () => {
         language: 'pl',
         variantSeparator: ',',
         variantAxes: [],
+        warehouseId: null,
       },
     });
+  });
+
+  it.each([undefined, null, ''])('should read warehouse %p as "every warehouse"', (warehouseId) => {
+    expect(parseBaselinkerConfig({ inventoryId: 1, priceGroupId: 2, warehouseId })).toMatchObject({
+      ok: true,
+      config: { warehouseId: null },
+    });
+  });
+
+  it('should keep a warehouse id as Base writes it', () => {
+    expect(parseBaselinkerConfig({ inventoryId: 1, priceGroupId: 2, warehouseId: ' bl_206 ' })).toMatchObject({
+      ok: true,
+      config: { warehouseId: 'bl_206' },
+    });
+  });
+
+  it.each([206, 'bl206', 'bl_', 'BL_206 x', {}])('should refuse warehouse %p', (warehouseId) => {
+    const result = parseBaselinkerConfig({ inventoryId: 1, priceGroupId: 2, warehouseId });
+
+    expect(result.ok ? [] : result.issues.map((issue) => issue.path)).toEqual(['warehouseId']);
   });
 
   it.each([undefined, null, ''])('should read language %p as "the catalogue default"', (language) => {

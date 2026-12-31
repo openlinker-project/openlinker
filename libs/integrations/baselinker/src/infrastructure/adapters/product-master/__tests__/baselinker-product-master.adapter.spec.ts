@@ -22,6 +22,7 @@ import {
 } from '../../../../__tests__/baselinker-test-data';
 import { createBaselinkerProductMaster } from '../../../../application/baselinker-adapter.factory';
 import { BaselinkerApiError } from '../../../../domain/exceptions/baselinker-api.error';
+import { BaselinkerConfigException } from '../../../../domain/exceptions/baselinker-config.exception';
 import { BaselinkerNotSupportedException } from '../../../../domain/exceptions/baselinker-not-supported.exception';
 import type { BaselinkerProductMasterAdapter } from '../baselinker-product-master.adapter';
 
@@ -281,6 +282,31 @@ describe('BaselinkerProductMasterAdapter', () => {
 
     it('should answer null for a variant Base does not list on the product', async () => {
       expect(await read({}, 'ol_999')).toBeNull();
+    });
+
+    it('should read only the warehouse the connection chose, as the stock sync does', async () => {
+      const catalogue = {
+        ...CATALOGUE,
+        '11': { ...SHIRT_BLACK, stock: { bl_1: 7, bl_2: 5 }, reservations: { bl_2: 1 } },
+      };
+      const adapter = await adapterOver(
+        fakeBase({ ...ANSWERS, getInventoryProductsData: productsData(catalogue) }),
+        { warehouseId: 'bl_2' },
+      );
+
+      expect(await adapter.readOpeningStock({ productId: 'ol_10', variantId: 'ol_11' })).toBe(4);
+    });
+
+    it('should refuse a warehouse the catalogue does not have instead of opening with 0', async () => {
+      const catalogue = { ...CATALOGUE, '11': { ...SHIRT_BLACK, stock: { bl_1: 7 } } };
+      const adapter = await adapterOver(
+        fakeBase({ ...ANSWERS, getInventoryProductsData: productsData(catalogue) }),
+        { warehouseId: 'bl_9' },
+      );
+
+      await expect(adapter.readOpeningStock({ productId: 'ol_10', variantId: 'ol_11' })).rejects.toBeInstanceOf(
+        BaselinkerConfigException,
+      );
     });
   });
 });

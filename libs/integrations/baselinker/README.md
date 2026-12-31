@@ -1,7 +1,7 @@
 # @openlinker/integrations-baselinker
 
 OpenLinker adapter for the product catalogue of [Base](https://base.com) (formerly BaseLinker). It reads
-products. It reads no orders, it does not follow stock, and it writes nothing to Base.
+products, and the stock when the operator turns it on. It reads no orders, and it writes nothing to Base.
 
 The code name is `baselinker` because `base` is too generic to search for. Operators always see **Base**.
 
@@ -9,8 +9,8 @@ The code name is `baselinker` because `base` is too generic to search for. Opera
 |---|---|
 | Adapter key | `baselinker.api.v1` |
 | Platform type | `baselinker` |
-| Capability | `ProductMaster` |
-| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader`, `OpeningStockReader` |
+| Capabilities | `ProductMaster`, `InventoryMaster` (opt-in, not enabled by default) |
+| Guard-only rungs | `BulkProductReader`, `ProductTaxRateReader`, `OpeningStockReader`, `BulkInventoryReader` |
 | Auth | API token in the `X-BLToken` header |
 
 To connect an account, see the [setup guide](./docs/setup-guide.md).
@@ -23,7 +23,8 @@ To connect an account, see the [setup guide](./docs/setup-guide.md).
   "priceGroupId": 105,
   "language": "pl",
   "variantAxes": ["Kolor", "Rozmiar"],
-  "variantSeparator": ","
+  "variantSeparator": ",",
+  "warehouseId": "bl_206"
 }
 ```
 
@@ -38,8 +39,9 @@ To connect an account, see the [setup guide](./docs/setup-guide.md).
 | `language` | Optional two-letter code. Names, descriptions and features are read in it, and fall back to the catalogue's default language when a product has no text in it. |
 | `variantAxes` | Optional list of names. Says what the parts of a variant name are, in order. See [Variant attributes](#variant-attributes). |
 | `variantSeparator` | Optional. The text between the parts of a variant name, spaces included. Default `,`. |
+| `warehouseId` | Optional. The warehouse stock is read from, as Base names it (`bl_206`: the warehouse type, `_` and its number). Absent or `null`: the sum of every warehouse of the catalogue. See [Stock](#stock). |
 
-The setup wizard and the edit page show the catalogues, price groups and languages by name. They read them
+The setup wizard and the edit page show the catalogues, price groups, languages and warehouses by name. They read them
 through `POST /integrations/baselinker/catalogues` (with the pasted token) and
 `GET /integrations/baselinker/connections/:connectionId/catalogues`.
 
@@ -79,15 +81,42 @@ The adapter decides them for the whole product, in this order:
 
 The adapter does not guess: one name that does not fit moves the whole product to the third way.
 
-### Opening stock
+## Stock
 
-A product that OpenLinker publishes to a shop by itself (#4710) opens there with the stock Base has at that moment:
-the sum of all warehouses minus the reservations, never below 0. It is read from the same product call and stored
-nowhere. Later stock changes in Base do not reach OpenLinker, and a sale in the shop does not reach Base.
+Stock is read from the warehouse in `warehouseId`, or from the sum of every warehouse of the catalogue. The units
+Base has reserved for orders are taken off, and the result is never below 0. The same rule serves both uses below,
+so they always agree.
+
+**Opening stock.** A product that OpenLinker publishes to a shop by itself (#4710) opens there with the stock Base
+has at that moment. Without `InventoryMaster` it is read from the same product call and stored nowhere.
+
+**Following stock (`InventoryMaster`).** The capability is advertised and not enabled by default
+(`defaultEnabledCapabilities: ['ProductMaster']`), so a connection follows stock only after the operator turns on
+**Stock levels** in the connection roles, or ticks **Follow stock from Base** in the setup wizard. Existing
+connections keep the capabilities they were created with. Once it is on:
+
+- The inventory sweep (`master.inventory.syncAll`) reads the stock of every product with
+  `getInventoryProductsStock`, 1000 products a call. One position per variant; a product with no variants has one
+  position keyed to its synthetic variant `product:<id>`.
+- A stock change reaches a linked marketplace offer through the ordinary propagation
+  (`inventory.propagateToMarketplaces`). A shop that gets the catalogue receives stock only when stock updates
+  are turned on for that shop connection. Otherwise the shop owns its stock after the first publish.
+- Every position is pooled. To place the stock in an OpenLinker location, set the connection's
+  `stockLocationOverride`.
+- **Nothing is written to Base.** `adjustInventory` refuses with a `BaselinkerNotSupportedException` before any
+  call. Base takes units off for the orders it receives, so during a migration a channel stays connected in Base.
+  What an operator sees:
+  - a manual stock correction is refused with that reason;
+  - with the OMS on, an order routed to this stock shows **Stock for order ... was not lowered in your shop**;
+  - a return restock is blocked, and the operator restocks in Base.
+
+A product missing from Base is reported as deleted (`MasterProductNotFoundError`). A warehouse the catalogue no
+longer has, or a product without any stock number, fails the read instead of reporting 0, because a 0 pauses live
+offers.
 
 ### Not read
 
-- Changes of stock, and warehouse locations. The adapter offers no `InventoryMaster`.
+- Warehouse locations inside a warehouse.
 - Orders, customers and documents.
 - The texts and photos Base keeps per sales channel (`include_channels_media`).
 
@@ -112,6 +141,19 @@ Base publishes little about these, so they were measured on a live catalogue of 
 - **Errors come with HTTP 200** and `status: "ERROR"`. See [Errors](#errors).
 - **There is no "changed since" filter**, so changes are found by the full sweep and there is no delta pass.
 
+Measured on a live catalogue of 1000 products with 1000 variants on 2026-12-31:
+
+- **`getInventoryProductsStock` lists main products only**, 1000 to a page in id order (`filter_sort: 'id ASC'`).
+  A variant is not a row of its own: its stock is in the `variants` map of its product, and the product's own
+  `stock` is the sum of its variants. A full last page is followed by an empty one.
+- **`filter_id` names one main product.** A variant id, and the id of a deleted product, return an empty answer
+  with `SUCCESS`. There is no filter for a list of ids, so a batch is read page by page.
+- **Reservations come only from a catalogue that has them turned on** (`reservations: true` in `getInventories`).
+  `variant_reservations` lists only the variants that have a reservation, and is `[]` when none has one.
+- **Whether `stock` already excludes the reservations was not verified.** The measured catalogue has reservations
+  turned on, but no order had reserved anything. The adapter takes reservations off; if Base already did, it shows
+  fewer units for sale, never more.
+
 ## Requests and the limit
 
 Base allows 100 requests per minute. The adapter sends at most 60 per minute, 4 at a time.
@@ -119,6 +161,11 @@ Base allows 100 requests per minute. The adapter sends at most 60 per minute, 4 
 A read of 1000 products with 1752 variants took **28 requests**: 3 for the product list, 22 for the product data
 (100 ids per call), and 3 for the price groups, categories and manufacturers. Those last three tables are cached
 for 10 minutes.
+
+A batch of the inventory sweep reads stock pages from the first one up to the page that holds its highest product
+id: one request per 1000 products. The pages are kept in the host cache for 60 seconds, so the batches of one sweep
+run share them. A product not found on those pages, and every single-product stock read, costs one request with
+`filter_id`.
 
 The limit belongs to the account, and a connection does not say which account its token belongs to. Two
 connections to one account are therefore paced separately. If you have more than one, lower the request limit on
@@ -134,6 +181,7 @@ or a block (`BaselinkerApiError.isThrottled`) counts as the limit. A blocked acc
 | `ERROR_BAD_TOKEN` | The token is wrong or was replaced. | The job fails without a retry. The connection moves to `needs_reauth` and asks for a new token. |
 | `ERROR_USER_ACCOUNT_BLOCKED` | Base blocked the whole account. | The job fails without a retry, and its error says to unblock the account in the Base panel. The connection stays active. |
 | `ERROR_STORAGE_ID` | The catalogue does not exist on the account. | The job fails without a retry. No product counts as deleted. |
+| (no error) A stock answer without the chosen warehouse | `warehouseId` names a warehouse the catalogue no longer has. | The job fails without a retry. The connection test names the warehouse. |
 | `ERROR_UNKNOWN_METHOD`, `ERROR_EMPTY_PRODUCTS` | Base does not accept this call. | The job fails without a retry. |
 | HTTP 429, or a code or text of a limit | The request limit is exceeded. | The job waits 60 seconds. This does not use up a retry attempt. |
 | HTTP 503 | Base is unavailable. | The job waits 300 seconds. This does not use up a retry attempt. |

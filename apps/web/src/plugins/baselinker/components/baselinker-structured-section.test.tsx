@@ -87,6 +87,20 @@ describe('BaselinkerStructuredSection', () => {
     expect(sync).toHaveBeenCalledWith('baselinkerLanguage', 'en');
   });
 
+  it('should offer the sum of every warehouse beside each warehouse, and sync the pick', async () => {
+    const { sync } = renderSection({
+      config: { inventoryId: 307, priceGroupId: 106, warehouseId: 'bl_207' },
+    });
+
+    await screen.findByRole('option', { name: 'Main warehouse' });
+    const warehouse = screen.getByLabelText('Stock from');
+    expect(warehouse).toHaveValue('bl_207');
+    fireEvent.change(warehouse, { target: { value: '' } });
+
+    expect(sync).toHaveBeenCalledWith('baselinkerWarehouseId', '');
+    expect(screen.getByRole('option', { name: 'All warehouses, added up' })).toBeInTheDocument();
+  });
+
   it('should edit the choices in variant names, and the separator only when there are any', async () => {
     const { sync } = renderSection();
 

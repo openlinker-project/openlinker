@@ -10,6 +10,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type {
   BaselinkerCatalogueOption,
   BaselinkerPriceGroupOption,
+  BaselinkerWarehouseOption,
 } from '@openlinker/integrations-baselinker';
 import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -36,6 +37,17 @@ export class BaselinkerPriceGroupDto implements BaselinkerPriceGroupOption {
   currency!: string | null;
 }
 
+export class BaselinkerWarehouseDto implements BaselinkerWarehouseOption {
+  @ApiProperty({ example: 'bl_206', description: 'As Base names it in a stock map' })
+  id!: string;
+
+  @ApiProperty({ example: 'Default', description: 'The id when Base names no warehouse for it' })
+  name!: string;
+
+  @ApiProperty()
+  isDefault!: boolean;
+}
+
 export class BaselinkerCatalogueDto implements BaselinkerCatalogueOption {
   @ApiProperty({ example: '307' })
   id!: string;
@@ -60,6 +72,12 @@ export class BaselinkerCatalogueDto implements BaselinkerCatalogueOption {
     description: 'Only the price groups enabled in this catalogue',
   })
   priceGroups!: readonly BaselinkerPriceGroupDto[];
+
+  @ApiProperty({
+    type: [BaselinkerWarehouseDto],
+    description: 'The warehouses this catalogue keeps stock in',
+  })
+  warehouses!: readonly BaselinkerWarehouseDto[];
 }
 
 export class BaselinkerCataloguesResponseDto {

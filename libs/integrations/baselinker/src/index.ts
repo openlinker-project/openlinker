@@ -15,6 +15,7 @@ export { BaselinkerApiError } from './domain/exceptions/baselinker-api.error';
 export type {
   BaselinkerCatalogueOption,
   BaselinkerPriceGroupOption,
+  BaselinkerWarehouseOption,
   IBaselinkerCatalogueReader,
 } from './domain/types/baselinker-catalogue.types';
 export type { BaselinkerConnectionConfig } from './domain/types/baselinker-config.types';

@@ -17,8 +17,8 @@
   "plugin": {
     "reauthAction": "Enter a new token",
     "setupCard": {
-      "badge": "Products only",
-      "description": "Read products from a Base (BaseLinker) catalogue: names, descriptions, prices, variants and photos."
+      "badge": "Products and stock",
+      "description": "Read products and stock from a Base (BaseLinker) catalogue: names, descriptions, prices, variants and photos."
     }
   },
   "schema": {
@@ -27,7 +27,8 @@
     "nameRequired": "Connection name is required",
     "priceGroupRequired": "Choose a price group",
     "tokenRequired": "API token is required",
-    "variantAxesUnique": "Each choice needs a different name"
+    "variantAxesUnique": "Each choice needs a different name",
+    "warehouseFormat": "Choose a warehouse"
   },
   "setupForm": {
     "back": "Back",
@@ -42,6 +43,12 @@
     "createdTitle": "Connection created",
     "creating": "Creating...",
     "fields": {
+      "followStock": {
+        "description": "OpenLinker reads the stock of every product from Base and sends it to the channels where stock updates are turned on. Base keeps the stock: OpenLinker never changes it there. You can turn this on later on the connection page.",
+        "label": "Follow stock from Base",
+        "off": "Not followed",
+        "on": "Followed"
+      },
       "inventoryId": {
         "description": "OpenLinker reads every product of this catalogue. For another catalogue, add another connection.",
         "label": "Catalogue"
@@ -70,6 +77,11 @@
       "variantSeparator": {
         "description": "The characters between the parts of a variant name, spaces included.",
         "label": "Separator in the variant name"
+      },
+      "warehouseId": {
+        "all": "All warehouses, added up",
+        "description": "Stock is read from this warehouse: for a product OpenLinker adds to a shop and, when stock is followed, for your channels. Units Base keeps for orders are taken off.",
+        "label": "Stock from"
       }
     },
     "firstSync": {
@@ -84,7 +96,9 @@
     "readError": "Base could not be read",
     "reading": "Reading from Base...",
     "scope": {
-      "body": "Products with their variants, descriptions, prices, VAT rates, categories, features and photos. OpenLinker does not read stock or orders from Base and changes nothing there.",
+      "body": "Products with their variants, descriptions, prices, VAT rates, categories, features and photos. OpenLinker reads no orders from Base and changes nothing there.",
+      "stockFollowed": "Stock of the chosen warehouse is read for every product and sent to the channels where stock updates are turned on.",
+      "stockNotFollowed": "Stock is read only once, when OpenLinker adds a product to a shop.",
       "title": "What is read"
     },
     "steps": {
@@ -103,8 +117,8 @@
   },
   "setupPage": {
     "backToOmsSetup": "Back to OMS setup",
-    "chip": "Products only",
-    "description": "Give an API token, then choose the catalogue and the price group OpenLinker reads products from.",
+    "chip": "Products and stock",
+    "description": "Give an API token, then choose the catalogue, the price group and the warehouse OpenLinker reads products and stock from.",
     "eyebrow": "Integrations",
     "guidedSetup": "Guided setup",
     "title": "Connect Base"
@@ -117,7 +131,7 @@
     "catalogueDescription": "To read another catalogue, add another connection. Products of a catalogue this connection stops reading would count as deleted.",
     "catalogueMissing": "Base does not list this catalogue on the account of the saved token. Check that the token belongs to the right account.",
     "defaultLanguage": "The catalogue's default language",
-    "loadFailed": "The lists could not be read from Base. You can still enter the price group id and the language code yourself.",
+    "loadFailed": "The lists could not be read from Base. You can still enter the price group id, the language code and the warehouse id (such as bl_206) yourself.",
     "loading": "Reading from Base...",
     "notSet": "Not set",
     "title": "Base catalogue",

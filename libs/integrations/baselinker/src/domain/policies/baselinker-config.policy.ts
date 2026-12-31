@@ -19,6 +19,8 @@ export type BaselinkerConfigResult =
   | { readonly ok: false; readonly issues: readonly BaselinkerConfigIssue[] };
 
 const LANGUAGE = /^[a-z]{2}$/i;
+/** A warehouse id as Base writes it in a stock map: its type, `_` and its number. */
+export const BASELINKER_WAREHOUSE_ID = /^[a-z]+_\d+$/;
 const DEFAULT_VARIANT_SEPARATOR = ',';
 
 function positiveInteger(raw: unknown): number | null {
@@ -67,9 +69,22 @@ export function parseBaselinkerConfig(
     issues.push({ path: 'variantAxes', message: 'must be a list of different, non-empty names' });
   }
 
+  const rawWarehouse = config?.warehouseId;
+  let warehouseId: string | null = null;
+  if (rawWarehouse !== undefined && rawWarehouse !== null && rawWarehouse !== '') {
+    if (typeof rawWarehouse === 'string' && BASELINKER_WAREHOUSE_ID.test(rawWarehouse.trim())) {
+      warehouseId = rawWarehouse.trim();
+    } else {
+      issues.push({ path: 'warehouseId', message: 'must be the id of a Base warehouse, such as bl_206' });
+    }
+  }
+
   return inventoryId === null || priceGroupId === null || variantAxes === null || issues.length > 0
     ? { ok: false, issues }
-    : { ok: true, config: { inventoryId, priceGroupId, language, variantSeparator, variantAxes } };
+    : {
+        ok: true,
+        config: { inventoryId, priceGroupId, language, variantSeparator, variantAxes, warehouseId },
+      };
 }
 
 function readAxisNames(raw: unknown): string[] | null {

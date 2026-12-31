@@ -16,6 +16,8 @@ export const BASELINKER_ADAPTER_KEY = 'baselinker.api.v1';
 
 export const BASELINKER_ID_PATTERN = /^[1-9]\d*$/;
 export const BASELINKER_LANGUAGE_PATTERN = /^[a-z]{2}$/i;
+/** A Base warehouse as a stock map names it: its type, `_` and its number (`bl_206`). */
+export const BASELINKER_WAREHOUSE_ID_PATTERN = /^[a-z]+_\d+$/;
 /** What the adapter splits variant names by when the connection does not say. */
 export const BASELINKER_DEFAULT_VARIANT_SEPARATOR = ',';
 
@@ -51,6 +53,15 @@ export const baselinkerSetupSchema = z.object({
   language: z.string(),
   variantAxes: variantAxesSchema,
   variantSeparator: z.string(),
+  /** `''`: the sum of every warehouse of the catalogue. */
+  warehouseId: z
+    .string()
+    .refine(
+      (value) => value === '' || BASELINKER_WAREHOUSE_ID_PATTERN.test(value),
+      baselinkerSchemaMessage('warehouseFormat')
+    ),
+  /** Turns on `InventoryMaster`: OpenLinker follows the stock of this warehouse. */
+  followStock: z.boolean(),
 });
 
 export type BaselinkerSetupFormValues = z.input<typeof baselinkerSetupSchema>;
@@ -64,6 +75,8 @@ export const BASELINKER_SETUP_DEFAULT_VALUES: BaselinkerSetupFormValues = {
   language: '',
   variantAxes: '',
   variantSeparator: BASELINKER_DEFAULT_VARIANT_SEPARATOR,
+  warehouseId: '',
+  followStock: false,
 };
 
 export function toCreateConnectionInput(
@@ -85,7 +98,10 @@ export function toCreateConnectionInput(
             variantSeparator: values.variantSeparator || BASELINKER_DEFAULT_VARIANT_SEPARATOR,
           }
         : {}),
+      ...(values.warehouseId ? { warehouseId: values.warehouseId } : {}),
     },
-    enabledCapabilities: ['ProductMaster'],
+    enabledCapabilities: values.followStock
+      ? ['ProductMaster', 'InventoryMaster']
+      : ['ProductMaster'],
   };
 }

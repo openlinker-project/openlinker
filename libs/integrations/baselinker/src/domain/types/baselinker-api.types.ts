@@ -1,8 +1,8 @@
 /**
  * Base API Types
  *
- * The part of Base's wire format this plugin reads. Stock and reservations are read for
- * one purpose, the quantity a new shop product opens with (#4710). They are not synced.
+ * The part of Base's wire format this plugin reads. Stock and reservations are keyed by
+ * warehouse id (`bl_206`, `shop_2334`: the warehouse type, `_` and its number).
  *
  * Base is written in PHP, so a map that has no entries may arrive as `[]`, and a
  * number may arrive as a string (`"64.90"` beside `59.9` in one answer, seen
@@ -24,6 +24,19 @@ export interface BaselinkerInventory {
   readonly default_language?: string;
   readonly price_groups?: BaselinkerMap<number>;
   readonly default_price_group?: number;
+  readonly is_default?: boolean;
+  /** Ids of the warehouses this catalogue uses, such as `bl_206`. */
+  readonly warehouses?: BaselinkerMap<string>;
+  readonly default_warehouse?: string;
+  /** Whether orders reserve units in this catalogue. */
+  readonly reservations?: boolean;
+}
+
+/** One row of `getInventoryWarehouses`. Its id in a stock map is `<warehouse_type>_<warehouse_id>`. */
+export interface BaselinkerWarehouse {
+  readonly warehouse_type: string;
+  readonly warehouse_id: number;
+  readonly name?: string;
   readonly is_default?: boolean;
 }
 
@@ -84,10 +97,26 @@ export interface BaselinkerProduct {
   readonly images?: BaselinkerMap<string>;
   /** Units by warehouse id. */
   readonly stock?: BaselinkerMap<BaselinkerNumber>;
-  /** Units already promised to orders, by warehouse id. Not taken off `stock`. */
+  /** Units already promised to orders, by warehouse id. */
   readonly reservations?: BaselinkerMap<BaselinkerNumber>;
   /** Present only on a main product that has variants. */
   readonly variants?: BaselinkerMap<BaselinkerVariantEntry>;
+}
+
+/**
+ * One row of `getInventoryProductsStock`: a main product with the stock of its variants.
+ * Variants are not rows of their own. A main product with variants states the sum of
+ * their stock (measured 2026-12-31).
+ */
+export interface BaselinkerStockRow {
+  readonly product_id: number;
+  readonly stock?: BaselinkerMap<BaselinkerNumber>;
+  /** Sent only by a catalogue with reservations turned on. */
+  readonly reservations?: BaselinkerMap<BaselinkerNumber>;
+  /** Units by warehouse id, by variant id. */
+  readonly variants?: BaselinkerMap<BaselinkerMap<BaselinkerNumber>>;
+  /** Reserved units by warehouse id, by variant id. Lists only variants with a reservation. */
+  readonly variant_reservations?: BaselinkerMap<BaselinkerMap<BaselinkerNumber>>;
 }
 
 /**
@@ -98,6 +127,10 @@ export interface BaselinkerMethods {
   getInventories: {
     params: Record<string, never>;
     result: { readonly inventories?: readonly BaselinkerInventory[] };
+  };
+  getInventoryWarehouses: {
+    params: Record<string, never>;
+    result: { readonly warehouses?: readonly BaselinkerWarehouse[] };
   };
   getInventoryPriceGroups: {
     params: Record<string, never>;
@@ -119,6 +152,16 @@ export interface BaselinkerMethods {
       readonly filter_name?: string;
     };
     result: { readonly products?: BaselinkerMap<BaselinkerProductListRow> };
+  };
+  /** 1000 main products per page. `filter_id` names one main product; a variant id finds nothing. */
+  getInventoryProductsStock: {
+    params: {
+      readonly inventory_id: number;
+      readonly page?: number;
+      readonly filter_sort?: string;
+      readonly filter_id?: number;
+    };
+    result: { readonly products?: BaselinkerMap<BaselinkerStockRow> };
   };
   getInventoryProductsData: {
     params: { readonly inventory_id: number; readonly products: readonly number[] };

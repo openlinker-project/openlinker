@@ -1,6 +1,7 @@
 import type { HostServices } from '@openlinker/plugin-sdk';
 
 import { baselinkerAdapterManifest, createBaselinkerPlugin } from '../baselinker-plugin';
+import { BaselinkerInventoryMasterAdapter } from '../infrastructure/adapters/inventory-master/baselinker-inventory-master.adapter';
 import { BaselinkerProductMasterAdapter } from '../infrastructure/adapters/product-master/baselinker-product-master.adapter';
 import { TOKEN, baseConnection } from './baselinker-test-data';
 
@@ -24,12 +25,13 @@ function fakeHost(): HostServices & Record<(typeof REGISTRIES)[number], { regist
 }
 
 describe('Base plugin', () => {
-  it('should offer the product catalogue and nothing else', () => {
+  it('should offer the catalogue, and stock only when the operator turns it on', () => {
     expect(baselinkerAdapterManifest).toMatchObject({
       adapterKey: 'baselinker.api.v1',
       platformType: 'baselinker',
       displayName: 'Base',
-      supportedCapabilities: ['ProductMaster'],
+      supportedCapabilities: ['ProductMaster', 'InventoryMaster'],
+      defaultEnabledCapabilities: ['ProductMaster'],
     });
     expect(baselinkerAdapterManifest.defaultRateLimit?.requestsPerMinute).toBeLessThan(100);
   });
@@ -60,7 +62,7 @@ describe('Base plugin', () => {
     await expect(credentials.validate({ token: ' ' })).rejects.toThrow('token');
   });
 
-  it('should build the product master and refuse any other capability', async () => {
+  it('should build the product and inventory masters and refuse any other capability', async () => {
     const plugin = createBaselinkerPlugin();
     const host = fakeHost();
 
@@ -69,7 +71,10 @@ describe('Base plugin', () => {
     ).resolves.toBeInstanceOf(BaselinkerProductMasterAdapter);
     await expect(
       plugin.createCapabilityAdapter(baseConnection(), 'InventoryMaster', host),
-    ).rejects.toThrow('does not support capability: InventoryMaster');
+    ).resolves.toBeInstanceOf(BaselinkerInventoryMasterAdapter);
+    await expect(
+      plugin.createCapabilityAdapter(baseConnection(), 'OrderSource', host),
+    ).rejects.toThrow('does not support capability: OrderSource');
   });
 
   it('should refuse a connection whose config or token is unusable', async () => {
