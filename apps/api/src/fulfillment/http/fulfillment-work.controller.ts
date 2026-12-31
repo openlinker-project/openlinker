@@ -101,6 +101,7 @@ import { FulfillmentWorkShipmentResponseDto } from './dto/fulfillment-work-shipm
 import { ListFulfillmentWorksQueryDto } from './dto/list-fulfillment-works-query.dto';
 import { UpdateFulfillmentWorkAssignmentDto } from './dto/update-fulfillment-work-assignment.dto';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
+import { PackerSalesSpacesService } from '../../users/packer-sales-spaces.service';
 
 /**
  * The page's human-readable facts, resolved once (#3426).
@@ -156,7 +157,8 @@ export class FulfillmentWorkController {
     @Inject(SHIPMENT_QUERY_SERVICE_TOKEN)
     private readonly shipments: IShipmentQueryService,
     @Inject(FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN)
-    private readonly parcelClosureNotifier: IFulfillmentParcelClosureNotifier
+    private readonly parcelClosureNotifier: IFulfillmentParcelClosureNotifier,
+    private readonly packerSalesSpaces: PackerSalesSpacesService
   ) {}
 
   @Get()
@@ -176,6 +178,11 @@ export class FulfillmentWorkController {
       requestStatus: query.requestStatus,
       locationId: query.locationId,
       orderId: query.orderId,
+      ...(query.salesSpaceId !== undefined && {
+        orderSource: {
+          connectionIds: await this.packerSalesSpaces.sourcesOf([query.salesSpaceId]),
+        },
+      }),
       limit: query.limit,
       offset: query.offset,
     });
@@ -479,6 +486,9 @@ export class FulfillmentWorkController {
     @Body() body: UpdateFulfillmentWorkAssignmentDto
   ): Promise<FulfillmentWorkResponseDto> {
     try {
+      if (typeof body.assignedToUserId === 'string') {
+        await this.assertMayPack(body.assignedToUserId, workId);
+      }
       const work = await this.worklist.updateAssignment({
         workId,
         assignedToUserId: body.assignedToUserId,
@@ -489,6 +499,21 @@ export class FulfillmentWorkController {
     } catch (error) {
       throw this.toHttp(error);
     }
+  }
+
+  /** A parcel handed to a packer who cannot open it would wait for nobody (#4667). */
+  private async assertMayPack(userId: string, workId: string): Promise<void> {
+    const sources = await this.packerSalesSpaces.allowedSources(userId);
+    if (sources === null) return;
+    const { orderId } = await this.worklist.get(workId);
+    const [order] = await this.orders.findByIds([orderId]);
+    if (order !== undefined && sources.includes(order.sourceConnectionId)) return;
+    throw codedHttpError(
+      HttpStatus.CONFLICT,
+      'FULFILLMENT_PACKER_OTHER_SALES_SPACE',
+      'This packer may not pack for the sales space of this order',
+      { workId }
+    );
   }
 
   /**
@@ -624,6 +649,7 @@ export class FulfillmentWorkController {
       // #3426 — the source's own reference. `null`, not the internal id: see
       // `readOrderReferenceOrNull` for why this board declines that fallback.
       orderReference: readOrderReferenceOrNull(order),
+      sourceConnectionId: order?.sourceConnectionId ?? null,
       locationId: view.locationId,
       locationName:
         view.locationId === null ? null : (facts.locationNameById.get(view.locationId) ?? null),

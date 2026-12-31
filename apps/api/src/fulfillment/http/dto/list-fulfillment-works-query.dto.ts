@@ -11,7 +11,17 @@
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  IsUUID,
+} from 'class-validator';
 import {
   FulfillmentRequestStatusValues,
   FulfillmentWorkStatusValues,
@@ -56,6 +66,13 @@ export class ListFulfillmentWorksQueryDto {
   @IsArray()
   @IsIn(FulfillmentRequestStatusValues, { each: true })
   requestStatus?: FulfillmentRequestStatus[];
+
+  @ApiPropertyOptional({
+    description: 'Only the orders of this sales space (#4667): of the connections it owns.',
+  })
+  @IsOptional()
+  @IsUUID()
+  salesSpaceId?: string;
 
   @ApiPropertyOptional({
     description:

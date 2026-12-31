@@ -7,7 +7,7 @@
  *
  * @module apps/api/src/returns/http
  */
-import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN, ISalesSpaceScopeService } from '@openlinker/core/sales-spaces';
 import { Body, Controller, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -62,7 +62,7 @@ export class ReturnLabelController {
     @Inject(RETURNS_SERVICE_TOKEN) private readonly returns: IReturnsService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN) private readonly orderRecords: IOrderRecordService,
     @Inject(RETURN_LABEL_SERVICE_TOKEN) private readonly labels: IReturnLabelService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN) private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN) private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   @Post(':returnId/return-label')
@@ -100,7 +100,7 @@ export class ReturnLabelController {
     });
     if (buyer === null) return refuse('buyer-contact-missing');
 
-    await this.firmScope.assertMayWorkTogether(orderRecord.sourceConnectionId, dto.connectionId);
+    await this.salesSpaceScope.assertMayWorkTogether(orderRecord.sourceConnectionId, dto.connectionId);
     try {
       const shipment = await this.labels.issue({
         orderId: orderRecord.internalOrderId,

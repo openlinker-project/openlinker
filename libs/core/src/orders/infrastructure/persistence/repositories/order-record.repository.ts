@@ -290,8 +290,8 @@ const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."place
 
 @Injectable()
 export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
-  /** Orders of every account of a firm, archived ones too. A read by table name (ADR-036). */
-  private static readonly OF_FIRM_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."firmId" = :firmId)`;
+  /** Orders of every account of a sales space, archived ones too. A read by table name (ADR-036). */
+  private static readonly OF_SALES_SPACE_SQL = `rec."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."salesSpaceId" = :salesSpaceId)`;
 
   /**
    * The "currency mismatch" predicate (#2464/#2713/#2468 review) — a row
@@ -516,7 +516,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   }
 
   /** Uses the two partial indexes on the reason columns. */
-  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-firm', 'chosen-shop-unavailable', 'chosen-shop-other-firm') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-firm'))`;
+  private static readonly AWAITS_SHOP = `rec."cancelledAt" IS NULL AND (rec."destinationRoutingBlockReason" IN ('source-without-sales-space', 'chosen-shop-unavailable', 'chosen-shop-other-sales-space') OR (rec."salesDocumentBlockReason" IS NOT NULL AND rec."salesDocumentUnresolvedReason" = 'source-without-sales-space'))`;
 
   async findAwaitingShop(
     sourceConnectionId: string,
@@ -928,8 +928,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         sourceConnectionId: filters.sourceConnectionId,
       });
     }
-    if (filters.firmId) {
-      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    if (filters.salesSpaceId) {
+      qb.andWhere(OrderRecordRepository.OF_SALES_SPACE_SQL, { salesSpaceId: filters.salesSpaceId });
     }
 
     if (filters.customerId) {
@@ -3569,8 +3569,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     filters: OrderHealthSummaryFilters
   ): void {
     qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
-    if (filters.firmId) {
-      qb.andWhere(OrderRecordRepository.OF_FIRM_SQL, { firmId: filters.firmId });
+    if (filters.salesSpaceId) {
+      qb.andWhere(OrderRecordRepository.OF_SALES_SPACE_SQL, { salesSpaceId: filters.salesSpaceId });
     }
     if (filters.sourceConnectionId) {
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {

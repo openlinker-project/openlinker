@@ -199,7 +199,7 @@ export function BuyerBlocklistPage(): ReactElement {
         description={copy.description}
         headerExtra={entries.length > 0 ? addButton : undefined}
         sections={[
-          { id: 'entries', label: copy.section, title: copy.section, hint: copy.hint, children: renderBody() },
+          { id: 'entries', label: copy.section, title: copy.section, hint: copy.hint, children: <div data-tour="buyer-blocklist">{renderBody()}</div> },
         ]}
       />
       {adding ? (

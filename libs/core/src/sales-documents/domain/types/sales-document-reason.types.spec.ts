@@ -31,8 +31,8 @@ describe('sales-document reason vocabularies (ADR-041 decision 11)', () => {
       'threshold-currency-mismatch',
       'no-connection-declares-document-kind',
       'routed-connection-unavailable',
-      'issuer-of-another-firm',
-      'source-without-firm',
+      'issuer-of-another-sales-space',
+      'source-without-sales-space',
       'country-set-to-hold',
       'account-without-documents',
     ]);

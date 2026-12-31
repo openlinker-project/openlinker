@@ -70,11 +70,11 @@ export interface BenchApi {
   /**
    * Everything routed to this bench's packing connection and accepted there.
    *
-   * Takes no arguments: the scope is a property of the bench rather than of the
-   * request, and the server decides it. The search field filters rows the
-   * browser already holds.
+   * The scope is a property of the bench and the server decides it; a sales space
+   * only narrows it (#4667), and is not read for a packer. The search field
+   * filters rows the browser already holds.
    */
-  listWork: () => Promise<BenchWorkList>;
+  listWork: (salesSpaceId?: string | null) => Promise<BenchWorkList>;
   /**
    * Move one parcel ahead of deadline order, or put it back.
    *
@@ -168,7 +168,7 @@ export interface BenchApi {
     input: BenchLabelReplaceInput
   ) => Promise<BenchLabelReplaceResult>;
   /** Finished boxes with no label on them, here and in dispatch. */
-  listUnlabelledParcels: () => Promise<BenchUnlabelledParcelList>;
+  listUnlabelledParcels: (salesSpaceId?: string | null) => Promise<BenchUnlabelledParcelList>;
 
   // ── #3401 mockup-parity: undo, presence, claim, activity, metrics ──────
 
@@ -199,14 +199,17 @@ export interface BenchApi {
   /** "Claim this parcel" — self-assign the CALLER, never anyone else (#3412). */
   claimParcel: (workId: string) => Promise<BenchClaimResult>;
   /** "Take next task" — server-picked from the same sorted, filtered worklist (#3412). */
-  claimNext: () => Promise<BenchClaimNextResult>;
+  claimNext: (salesSpaceId?: string | null) => Promise<BenchClaimNextResult>;
   /** Recent activity for this parcel, newest first (#3411). */
   listActivity: (workId: string) => Promise<readonly BenchActivityEntry[]>;
   /** Parcels this bench has closed today, newest-closed first (#3413). */
-  listPackedToday: () => Promise<BenchPackedTodayList>;
+  listPackedToday: (salesSpaceId?: string | null) => Promise<BenchPackedTodayList>;
   /** Packed-today count, its trend, and the cross-connection backlog (#3413). */
-  getMetrics: () => Promise<BenchMetrics>;
+  getMetrics: (salesSpaceId?: string | null) => Promise<BenchMetrics>;
 }
+
+const inSalesSpace = (id?: string | null): string =>
+  id ? `?salesSpaceId=${encodeURIComponent(id)}` : '';
 
 interface ApiRequest {
   <T>(path: string, init?: RequestInit): Promise<T>;
@@ -225,8 +228,8 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
         await request<unknown>(`/bench/scan/classify?code=${encodeURIComponent(code)}`)
       );
     },
-    async listWork(): Promise<BenchWorkList> {
-      return parseBenchWorkList(await request<unknown>('/bench/work'));
+    async listWork(salesSpaceId): Promise<BenchWorkList> {
+      return parseBenchWorkList(await request<unknown>(`/bench/work${inSalesSpace(salesSpaceId)}`));
     },
     async setExpedited(workId, action, expectedVersion): Promise<void> {
       await request<unknown>(
@@ -332,8 +335,8 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
         throw error;
       }
     },
-    async listUnlabelledParcels(): Promise<BenchUnlabelledParcelList> {
-      return parseBenchUnlabelledParcelList(await request<unknown>('/bench/unlabelled-parcels'));
+    async listUnlabelledParcels(salesSpaceId): Promise<BenchUnlabelledParcelList> {
+      return parseBenchUnlabelledParcelList(await request<unknown>(`/bench/unlabelled-parcels${inSalesSpace(salesSpaceId)}`));
     },
 
     async confirmSourceChangeTakenOut(workId, workLineId): Promise<BenchSourceChangeTakenOutResult> {
@@ -388,19 +391,22 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
         await request<unknown>(`${work(workId)}/claim`, { method: 'POST' })
       );
     },
-    async claimNext(): Promise<BenchClaimNextResult> {
+    async claimNext(salesSpaceId): Promise<BenchClaimNextResult> {
       return parseBenchClaimNextResult(
-        await request<unknown>('/bench/work/claim-next', { method: 'POST' })
+        await request<unknown>('/bench/work/claim-next', {
+          method: 'POST',
+          ...(salesSpaceId ? { body: JSON.stringify({ salesSpaceId }) } : {}),
+        })
       );
     },
     async listActivity(workId): Promise<readonly BenchActivityEntry[]> {
       return parseBenchActivityEntries(await request<unknown>(`${work(workId)}/activity`));
     },
-    async listPackedToday(): Promise<BenchPackedTodayList> {
-      return parseBenchPackedTodayList(await request<unknown>('/bench/work/packed-today'));
+    async listPackedToday(salesSpaceId): Promise<BenchPackedTodayList> {
+      return parseBenchPackedTodayList(await request<unknown>(`/bench/work/packed-today${inSalesSpace(salesSpaceId)}`));
     },
-    async getMetrics(): Promise<BenchMetrics> {
-      return parseBenchMetrics(await request<unknown>('/bench/metrics'));
+    async getMetrics(salesSpaceId): Promise<BenchMetrics> {
+      return parseBenchMetrics(await request<unknown>(`/bench/metrics${inSalesSpace(salesSpaceId)}`));
     },
   };
 }

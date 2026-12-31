@@ -1,0 +1,544 @@
+/* Sidebar: icon strip, foldable groups, pinned submenus (#4725).
+ *
+ * `AppShell` marks its root with data-sidebar="wide" or "strip"; every layout
+ * rule here hangs on that, so the phone drawer and the copy of the menu on the
+ * sign-in backdrop keep the plain look.
+ */
+
+.shell-fold {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .shell[data-sidebar='strip'] {
+    --shell-box: 56px;
+  }
+
+  /* On the menu's edge, level with the organisation's name in both states. No
+     `top` or `bottom`: it stays at the height the footer gives it, and `fixed`
+     only lets it reach past the box, which clips. */
+  .shell-fold {
+    position: fixed;
+    align-self: start;
+    left: calc(var(--shell-side) - 11px);
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+    margin: -1.5px 0 0;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    box-shadow: none;
+    cursor: pointer;
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .shell-fold::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+  }
+
+  .shell-fold:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .shell-fold:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  /* The arrow points where the edge will go. */
+  .shell[data-sidebar='wide'] .shell-fold svg {
+    rotate: 180deg;
+  }
+
+  /* ── The strip: the same menu, only narrower ─────────────────────────────
+     Every row keeps its height, so every icon keeps its place. */
+  .shell[data-sidebar] .shell-nav__label {
+    position: relative;
+    white-space: nowrap;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__label::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    right: 10px;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav {
+    padding-inline: 8px;
+    scrollbar-width: none;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link {
+    padding-inline: 12px;
+    gap: 0;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link-label,
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__grouphead {
+    opacity: 0;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__chevron,
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__toggle {
+    visibility: hidden;
+    width: 0;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__pin {
+    display: none;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__split {
+    gap: 0;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Only what needs attention stays on the icon; a total is in its menu. */
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link-count {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link-count--alert {
+    top: -1px;
+    right: -5px;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    box-shadow: 0 0 0 2px var(--bg-shell);
+    opacity: 1;
+  }
+
+  /* Where you are, also when the open page is inside the icon's submenu. */
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link--active,
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link--holds {
+    background: var(--bg-surface-muted);
+    box-shadow: none;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link {
+    position: relative;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link--active::before,
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link--holds::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    left: -8px;
+    width: 3px;
+    border-radius: 0 var(--radius-inner) var(--radius-inner) 0;
+    background: var(--accent-primary);
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link--holds .shell-nav__icon {
+    color: var(--accent-primary);
+  }
+
+  .shell[data-sidebar='strip'] .shell-nav__item[data-open] .shell-nav__link {
+    background: var(--bg-surface-muted);
+    color: var(--text-primary);
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-nav__link:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  /* As tall as the two lines it stands for, so the menu above does not grow. */
+  .shell[data-sidebar='strip'] .shell-workspace {
+    box-sizing: border-box;
+    min-height: 74px;
+    padding-inline: 0;
+    align-content: center;
+  }
+
+  /* The demo's footer has a third line, the GitHub link. */
+  .shell[data-sidebar='strip'] .shell-workspace--demo {
+    min-height: 102px;
+  }
+
+  .shell[data-sidebar='strip'] .shell-sidebar .shell-workspace__rail {
+    padding-block: 0;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .shell[data-sidebar='strip'] .shell-workspace__rail .shell-nav__link {
+    display: grid;
+    place-items: center;
+    height: 38px;
+    padding: 0;
+  }
+
+  /* ── A row with a submenu can be pinned: its star stands left of the arrow,
+     in the count's place, as on every other row ──────────────────────────── */
+  .shell[data-sidebar] .shell-nav__split {
+    position: relative;
+  }
+
+  .shell[data-sidebar] .shell-nav__split > .shell-nav__pin {
+    right: 32px;
+  }
+
+  .shell[data-sidebar] .shell-nav__split:hover > .shell-nav__pin,
+  .shell[data-sidebar] .shell-nav__split:focus-within > .shell-nav__pin {
+    opacity: 1;
+  }
+
+  /* ── Foldable groups: the row keeps the height the plain heading had ────── */
+  .shell[data-sidebar] .shell-nav__grouphead {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 12px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    box-shadow: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead::before {
+    content: '';
+    position: absolute;
+    inset: -5px -8px;
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead:hover,
+  .shell[data-sidebar] .shell-nav__grouphead[aria-expanded='false'] {
+    color: var(--text-secondary);
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead[data-holds] {
+    color: var(--accent-primary);
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead .shell-nav__chevron {
+    height: 12px;
+    opacity: 0;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-normal) var(--ease-out);
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead:hover .shell-nav__chevron,
+  .shell[data-sidebar] .shell-nav__grouphead:focus-visible .shell-nav__chevron,
+  .shell[data-sidebar] .shell-nav__grouphead[aria-expanded='false'] .shell-nav__chevron {
+    opacity: 1;
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead .shell-nav__link-count--alert {
+    margin: -4px 0 -4px auto;
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0;
+  }
+
+  .shell[data-sidebar] .shell-nav__grouphead .shell-nav__link-count--alert + .shell-nav__chevron {
+    margin-left: 4px;
+  }
+
+  /* Clipped down the way only: a badge and the current page's bar reach past
+     the row's sides. */
+  .shell[data-sidebar] .shell-nav__groupbody > * {
+    min-height: 0;
+    overflow-x: visible;
+    overflow-y: clip;
+  }
+
+  .shell[data-sidebar] .shell-nav__groupbody > .shell-nav__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell[data-sidebar='strip'] .shell-nav__groupbody > * {
+    overflow: visible;
+  }
+
+  .shell[data-sidebar] .shell-nav__groupbody[inert] {
+    visibility: hidden;
+    transition:
+      grid-template-rows var(--duration-slow) var(--ease-out),
+      visibility 0s var(--duration-slow);
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .shell[data-sidebar] .shell-nav__split:hover > .shell-nav__link .shell-nav__link-count,
+  .shell[data-sidebar] .shell-nav__split:focus-within > .shell-nav__link .shell-nav__link-count {
+    opacity: 0;
+  }
+
+  /* The strip shows no star, so its badge never gives way. */
+  .shell[data-sidebar='strip'] .shell-nav__split > .shell-nav__link .shell-nav__link-count--alert {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 1024px) and (hover: none) {
+  .shell[data-sidebar] .shell-nav__grouphead .shell-nav__chevron {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .shell[data-sidebar] .shell-nav__grouphead .shell-nav__chevron,
+  .shell[data-sidebar] .shell-nav__groupbody[inert] {
+    transition: none;
+  }
+}
+
+/* ── The menus beside the icons ─────────────────────────────────────────────
+   Box, rows, shadow and entrance are the dropdown menu's own; only what a page
+   row needs is added. */
+.rail-menu.dropdown-menu__content {
+  width: 256px;
+  /* Never taller than the room the browser leaves, as the account menu. */
+  max-height: calc(
+    var(--radix-dropdown-menu-content-available-height, 100dvh) / var(--ui-zoom, 1) - 8px
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rail-menu--single.dropdown-menu__content {
+  width: auto;
+  min-width: 0;
+}
+
+.rail-menu .shell-user-chip__view-head {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 12px;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rail-menu__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+}
+
+.rail-menu__line--sub {
+  margin-left: 12px;
+  padding-left: 4px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.rail-menu__row.dropdown-menu__item {
+  box-sizing: border-box;
+  min-height: 32px;
+  text-decoration: none;
+}
+
+.rail-menu__line > .rail-menu__row.dropdown-menu__item {
+  grid-area: 1 / 1 / 2 / 3;
+  padding-right: 40px;
+}
+
+.rail-menu__line--sub > .rail-menu__row.dropdown-menu__item {
+  font-size: 12.5px;
+}
+
+.rail-menu--single .rail-menu__line:not(:has(.rail-menu__pin)) {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+
+.rail-menu--single .rail-menu__line:not(:has(.rail-menu__pin)) > .rail-menu__row {
+  padding-right: var(--space-3);
+}
+
+.rail-menu__row[aria-current='page'] {
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+}
+
+.rail-menu__row .shell-nav__link-count {
+  padding-left: 0;
+}
+
+.rail-menu__row .shell-nav__link-count--alert {
+  margin: 0;
+  padding: 1px 6px;
+}
+
+.rail-menu .rail-menu__head {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+}
+
+.rail-menu__pin {
+  grid-area: 1 / 2;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.rail-menu__pin .shell-nav__icon {
+  color: inherit;
+}
+
+.rail-menu__pin:hover {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.rail-menu__pin[aria-checked='true'] {
+  color: var(--status-warning-fg);
+}
+
+.rail-menu__pin:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ── Fold and unfold (sidebar-fold-motion.ts) ───────────────────────────────
+   The menu travels as pictures; the page underneath is live and widens. */
+html[data-vt='rail'] .shell-sidebar {
+  /* The moving frame draws the box, so the pictures carry no border of their own. */
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  view-transition-name: rail-box;
+}
+
+html[data-vt='rail'] .shell-topbar {
+  view-transition-name: rail-topbar;
+}
+
+html[data-vt='rail'] .shell-fold {
+  view-transition-name: rail-fold;
+}
+
+/* The pictures are taken from the settled layout. */
+html[data-vt='rail'] .shell-sidebar,
+html[data-vt='rail'] .shell-sidebar * {
+  transition: none !important;
+}
+
+html[data-vt='rail']::view-transition {
+  pointer-events: none;
+}
+
+html[data-vt='rail']::view-transition-group(*) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt='rail']::view-transition-group(root),
+html[data-vt='rail']::view-transition-group(rail-topbar),
+html[data-vt='rail']::view-transition-new(root),
+html[data-vt='rail']::view-transition-new(rail-topbar),
+html[data-vt='rail']::view-transition-new(rail-fold) {
+  animation: none;
+}
+
+html[data-vt='rail']::view-transition-old(root),
+html[data-vt='rail']::view-transition-old(rail-topbar),
+html[data-vt='rail']::view-transition-old(rail-fold) {
+  display: none;
+}
+
+html[data-vt='rail']::view-transition-group(rail-box) {
+  overflow: clip;
+  border-radius: var(--radius-surface);
+  background: var(--bg-shell);
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    var(--shadow-sm);
+}
+
+html[data-vt='rail']::view-transition-old(rail-box),
+html[data-vt='rail']::view-transition-new(rail-box) {
+  inline-size: auto;
+  block-size: 100%;
+  mix-blend-mode: normal;
+}
+
+html[data-vt='rail']::view-transition-old(rail-box),
+html[data-vt='rail']::view-transition-old(*):only-child {
+  animation: rail-vt-out 90ms ease-out both;
+}
+
+html[data-vt='rail']::view-transition-new(rail-box),
+html[data-vt='rail']::view-transition-new(*):only-child {
+  animation: rail-vt-in 140ms 40ms ease-out both;
+}
+
+@keyframes rail-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rail-vt-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -300,14 +300,14 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
 
   const summaryScope = useMemo(
     () => ({
-      firmId: filters.firmId,
+      salesSpaceId: filters.salesSpaceId,
       sourceConnectionId: filters.sourceConnectionId,
       createdFrom: filters.createdFrom,
       createdTo: filters.createdTo,
       // #4289: the KPI cards describe the view the rows show, hidden or not.
       hidden: filters.hidden,
     }),
-    [filters.firmId, filters.sourceConnectionId, filters.createdFrom, filters.createdTo, filters.hidden],
+    [filters.salesSpaceId, filters.sourceConnectionId, filters.createdFrom, filters.createdTo, filters.hidden],
   );
 
   return {

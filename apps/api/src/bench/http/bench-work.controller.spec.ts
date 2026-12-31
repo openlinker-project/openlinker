@@ -23,7 +23,7 @@ function view(over: Partial<BenchWorkListView> = {}): BenchWorkListView {
         lineCount: 2,
         isGiftOrder: false,
         assignedToUserId: null,
-        channel: { connectionId: 'c-1', name: 'Main shop', platformType: 'prestashop' },
+        channel: { connectionId: 'c-1', name: 'Main shop', platformType: 'prestashop', salesSpace: null },
         giftUnits: 1,
         // #3415 - the rail leads with what is in the box. Two named lines and
         // one un-resolvable variant, because `null` is a real answer here and
@@ -83,6 +83,14 @@ describe('BenchWorkController (#2416)', () => {
     expect(dto.total).toBe(1);
   });
 
+  it('should pass the sales space on, so the list is narrowed before it is capped (#4667)', async () => {
+    const listBenchWork = jest.fn().mockResolvedValue(view());
+    const controller = new BenchWorkController({ listBenchWork } as unknown as IBenchWorkService);
+    await controller.listBenchWork({ id: 'a-1', username: 'admin', role: 'admin' }, { salesSpaceId: 's-1' });
+
+    expect(listBenchWork).toHaveBeenCalledWith('a-1', expect.any(Boolean), 's-1');
+  });
+
   it('should send an EXPLICIT null reason when routing is ready', async () => {
     // Never an omitted key: `#939` records that an absent optional arrives as
     // `undefined` and drops the surrounding section at the boundary schema.
@@ -121,7 +129,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'p-1', username: 'anna', role: 'packer' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('p-1', false);
+      expect(listBenchWork).toHaveBeenCalledWith('p-1', false, undefined);
     });
 
     it('resolves `supervises: true` for operator', async () => {
@@ -129,7 +137,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'o-1', username: 'olga', role: 'operator' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('o-1', true);
+      expect(listBenchWork).toHaveBeenCalledWith('o-1', true, undefined);
     });
 
     it('resolves `supervises: true` for admin', async () => {
@@ -137,7 +145,7 @@ describe('BenchWorkController (#2416)', () => {
 
       await controller.listBenchWork({ id: 'a-1', username: 'adam', role: 'admin' });
 
-      expect(listBenchWork).toHaveBeenCalledWith('a-1', true);
+      expect(listBenchWork).toHaveBeenCalledWith('a-1', true, undefined);
     });
   });
 });

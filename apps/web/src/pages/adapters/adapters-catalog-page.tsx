@@ -1,65 +1,72 @@
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+/**
+ * Adapters Catalog Page
+ *
+ * `/adapters`: what each integration can do. Who sells is compared in a table;
+ * what only a few do (shipping, documents, packing) is a line with a sentence
+ * and their names. A name opens the rest it can do. Everything comes from the adapters'
+ * own manifests. A phone has no table: every capability is a sentence and names.
+ *
+ * @module pages/adapters
+ */
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useAdaptersQuery } from '../../features/adapters/hooks/use-adapters-query';
 import type { AdapterSummary } from '../../features/adapters/api/adapters.types';
-import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageLayout, StatusBadge } from '@openlinker/ui';
-import type { DataTableColumn } from '@openlinker/ui';
+import {
+  Button,
+  CheckIcon,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageLayout,
+  PopoverOnHover,
+  useMediaQuery,
+} from '@openlinker/ui';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
-import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
+import { PlatformMark } from '../../features/sales-spaces/components/bits';
+import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import { usePlatforms } from '../../shared/plugins';
 
 type PageCopy = ResolvedCopy<Messages['adapters']>['adaptersCatalogPage'];
 
-function buildColumns(copy: PageCopy): DataTableColumn<AdapterSummary>[] {
-  return [
-  {
-    id: 'adapter',
-    header: copy.columns.adapter,
-    cell: (adapter) => (
-      <div className="data-table__stack">
-        <strong>{adapter.displayName ?? adapter.adapterKey}</strong>
-        <span className="mono-text muted-text">{adapter.adapterKey}</span>
-      </div>
-    ),
-    accessor: (adapter) => adapter.displayName ?? adapter.adapterKey,
-    sortable: true,
-  },
-  {
-    id: 'platform',
-    header: copy.columns.platform,
-    cell: (adapter) => adapter.platformType,
-    accessor: (adapter) => adapter.platformType,
-    sortable: true,
-  },
-  {
-    id: 'capabilities',
-    header: copy.columns.capabilities,
-    cell: (adapter) => (
-      <div className="badge-group">
-        {adapter.supportedCapabilities.map((cap) => (
-          <StatusBadge key={cap} tone="info" compact>
-            {cap}
-          </StatusBadge>
-        ))}
-      </div>
-    ),
-    hideBelow: 768,
-  },
-  {
-    id: 'version',
-    header: copy.columns.version,
-    cell: (adapter) => (
-      <span className="mono-text">{adapter.version ?? copy.noVersion}</span>
-    ),
-    hideBelow: 480,
-  },
-  ];
+/** Compared in a table: many integrations do them, in many mixes. */
+const GROUPS = [
+  { id: 'catalogue', capabilities: ['ProductMaster', 'InventoryMaster'] },
+  { id: 'selling', capabilities: ['OfferManager', 'ProductPublisher', 'CategoryProvisioner'] },
+  { id: 'orders', capabilities: ['OrderSource', 'OrderProcessorManager'] },
+] as const;
+/** Few do them, so a sentence and a list of names say more than a column. */
+const SERVICES = [
+  'ShippingProviderManager',
+  'Invoicing',
+  'Fiscalization',
+  'FulfillmentExecutor',
+] as const;
+type Column = (typeof GROUPS)[number]['capabilities'][number];
+type Capability = Column | (typeof SERVICES)[number];
+const COLUMNS: readonly Column[] = GROUPS.flatMap((group): readonly Column[] => group.capabilities);
+const KNOWN: readonly Capability[] = [...COLUMNS, ...SERVICES];
+
+const can = (adapter: AdapterSummary, capability: Capability): boolean =>
+  adapter.supportedCapabilities.includes(capability);
+const extrasOf = (adapter: AdapterSummary): string[] =>
+  adapter.supportedCapabilities.filter((c) => !(KNOWN as readonly string[]).includes(c));
+
+/** Shops first, then who can do more. */
+function byColumns(a: AdapterSummary, b: AdapterSummary): number {
+  const column = (['ProductPublisher', ...COLUMNS] as const).find((c) => can(a, c) !== can(b, c));
+  return column ? Number(can(b, column)) - Number(can(a, column)) : 0;
 }
+
+/** The first column of a group carries the line between the groups. */
+const startOf = (column: Column): string | undefined =>
+  GROUPS.some((group) => group.capabilities[0] === column) ? 'ad-start' : undefined;
 
 export function AdaptersCatalogPage(): ReactElement {
   const query = useAdaptersQuery();
   const copy = useMessages('adapters').adaptersCatalogPage;
   const common = useMessages('ui').common;
-  const columns = useMemo(() => buildColumns(copy), [copy]);
+  const phone = useMediaQuery('(max-width: 767.98px)');
 
   // Fire once per successful load, not on every refetch — demo-mode
   // analytics only (#1789), no-op elsewhere.
@@ -73,39 +80,183 @@ export function AdaptersCatalogPage(): ReactElement {
     }
   }, [query.data]);
 
+  const adapters = [...(query.data ?? [])].sort(byColumns);
   return (
-    <PageLayout
-      eyebrow={copy.eyebrow}
-      title={copy.title}
-      description={copy.description}
-    >
-      {query.isLoading ? (
-        <LoadingState
-          title={copy.loading.title}
-          message={copy.loading.message}
-        />
-      ) : query.error ? (
-        <ErrorState
-          title={copy.error.title}
-          message={describeApiError(query.error, 'adapters')}
-          action={
-            <Button onClick={() => { void query.refetch(); }}>{common.retry}</Button>
-          }
-        />
-      ) : (query.data ?? []).length === 0 ? (
-        // No action: adapters are system-registered at build time; operators cannot add them from the UI.
-        <EmptyState
-          title={copy.empty.title}
-          message={copy.empty.message}
-        />
-      ) : (
-        <DataTable
-          caption={copy.caption}
-          columns={columns}
-          rowKey={(adapter) => adapter.adapterKey}
-          rows={query.data ?? []}
-        />
+    <div className="c-page">
+      <PageLayout title={copy.title} description={copy.description}>
+        {query.isLoading ? (
+          <LoadingState title={copy.loading.title} message={copy.loading.message} />
+        ) : query.error ? (
+          <ErrorState
+            title={copy.error.title}
+            message={describeApiError(query.error, 'adapters')}
+            action={<Button onClick={() => void query.refetch()}>{common.retry}</Button>}
+          />
+        ) : adapters.length === 0 ? (
+          // No action: adapters are system-registered at build time; operators cannot add them from the UI.
+          <EmptyState title={copy.empty.title} message={copy.empty.message} />
+        ) : (
+          <>
+            {!phone && <Matrix adapters={adapters} copy={copy} />}
+            <section className="ad-panel">
+              {!phone && <h3>{copy.sections.services}</h3>}
+              {(phone ? KNOWN : SERVICES).map((capability) => (
+                <WhoCan key={capability} capability={capability} adapters={adapters} copy={copy} />
+              ))}
+            </section>
+          </>
+        )}
+      </PageLayout>
+    </div>
+  );
+}
+
+interface CatalogProps {
+  adapters: readonly AdapterSummary[];
+  copy: PageCopy;
+}
+
+function Matrix({ adapters, copy }: CatalogProps): ReactElement {
+  // Whoever only serves stands below; an integration that does none of it is still named here.
+  const rows = adapters.filter(
+    (adapter) => COLUMNS.some((c) => can(adapter, c)) || !SERVICES.some((c) => can(adapter, c))
+  );
+  return (
+    <section className="ad-panel">
+      <h3>{copy.sections.trade}</h3>
+      <div className="ad-wrap" role="region" aria-label={copy.caption} tabIndex={0}>
+        <table className="ad-table">
+          <caption className="sr-only">{copy.caption}</caption>
+          <thead>
+            <tr>
+              <td rowSpan={2} className="ad-name" />
+              {GROUPS.map((group) => (
+                <th key={group.id} scope="colgroup" colSpan={group.capabilities.length}>
+                  {copy.groups[group.id]}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {COLUMNS.map((column) => (
+                <th key={column} scope="col" className={startOf(column)}>
+                  <ColumnName column={column} copy={copy} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((adapter) => (
+              <tr key={adapter.adapterKey}>
+                <th scope="row" className="ad-name">
+                  <AdapterName adapter={adapter} copy={copy} />
+                </th>
+                {COLUMNS.map((column) => (
+                  <td key={column} className={startOf(column)}>
+                    {can(adapter, column) && <CheckIcon />}
+                    <span className="sr-only">{can(adapter, column) ? copy.yes : copy.no}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** One capability in words, and everybody who has it. */
+function WhoCan({
+  capability,
+  adapters,
+  copy,
+}: CatalogProps & { capability: Capability }): ReactElement | null {
+  const label = useMessages('connections').capabilityLabel[capability];
+  const { what, worksWith } = copy.capabilities[capability];
+  const members = adapters.filter((adapter) => can(adapter, capability));
+  if (members.length === 0) return null;
+  return (
+    <div className="ad-service">
+      <div>
+        <h4>{label}</h4>
+        <p>
+          {what} {worksWith}
+        </p>
+      </div>
+      <ul>
+        {members.map((adapter) => (
+          <li key={adapter.adapterKey}>
+            <AdapterName adapter={adapter} copy={copy} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The name opens what the page has no other place for: the rest it can do, its code and version. */
+function AdapterName({ adapter, copy }: { adapter: AdapterSummary; copy: PageCopy }): ReactElement {
+  const platform = usePlatforms().find((p) => p.platformType === adapter.platformType);
+  const name =
+    platform?.setupCard?.title ??
+    platform?.displayName ??
+    adapter.displayName ??
+    adapter.adapterKey;
+  const words: Record<string, string | undefined> = copy.extras;
+  // A plugin may bring a capability this build has no words for; a code name says nothing to an operator.
+  const extras = extrasOf(adapter).flatMap((extra) => words[extra] ?? []);
+  return (
+    <PopoverOnHover
+      title={name}
+      ariaLabel={interpolate(copy.moreOf, { name })}
+      width={320}
+      align="start"
+      trigger={(props) => (
+        <Button tone="text" className="ad-who" {...props}>
+          <PlatformMark platformType={adapter.platformType} />
+          <span>{name}</span>
+        </Button>
       )}
-    </PageLayout>
+    >
+      <div className="ad-help">
+        {extras.length > 0 && (
+          <>
+            <p>{copy.also}</p>
+            <ul>
+              {extras.map((extra) => (
+                <li key={extra}>{extra}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="ad-code">
+          {adapter.adapterKey}
+          {adapter.version && `, ${interpolate(copy.version, { version: adapter.version })}`}
+        </p>
+      </div>
+    </PopoverOnHover>
+  );
+}
+
+function ColumnName({ column, copy }: { column: Column; copy: PageCopy }): ReactElement {
+  const label = useMessages('connections').capabilityLabel[column];
+  const { what, worksWith } = copy.capabilities[column];
+  return (
+    <PopoverOnHover
+      title={label}
+      ariaLabel={interpolate(copy.explain, { capability: label })}
+      width={300}
+      align="center"
+      trigger={(props) => (
+        <Button tone="text" className="ad-term" {...props}>
+          <span>{label}</span>
+        </Button>
+      )}
+    >
+      <div className="ad-help">
+        <p>{what}</p>
+        <p>{worksWith}</p>
+      </div>
+    </PopoverOnHover>
   );
 }

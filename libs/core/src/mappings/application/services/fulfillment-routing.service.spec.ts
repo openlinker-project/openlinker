@@ -7,8 +7,8 @@
  * and not exercised here.
  */
 
-import { FirmScope } from '@openlinker/core/firms';
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { SalesSpaceScope } from '@openlinker/core/sales-spaces';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
 import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping';
@@ -104,7 +104,7 @@ describe('FulfillmentRoutingService', () => {
       repository,
       integrations,
       connectionPort,
-      singleFirmScopeService(),
+      singleSalesSpaceScopeService(),
     );
   });
 
@@ -271,9 +271,9 @@ describe('FulfillmentRoutingService', () => {
       const account = { id: SOURCE, config: { serviceChoices } } as unknown as Connection;
       connectionPort.list.mockResolvedValue(activeConnections(SOURCE, INPOST, DPD));
       service = new FulfillmentRoutingService(repository, integrations, connectionPort, {
-        ...singleFirmScopeService(),
+        ...singleSalesSpaceScopeService(),
         forConnections: () =>
-          Promise.resolve(new Map([[SOURCE, new FirmScope(account, false, new Set())]])),
+          Promise.resolve(new Map([[SOURCE, new SalesSpaceScope(account, false, new Set())]])),
       });
       return service.resolve({
         sourceConnectionId: SOURCE,

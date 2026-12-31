@@ -963,6 +963,7 @@
   },
   "rmaList": {
     "allChannels": "Wszystkie kanały",
+    "allSalesSpaces": "Wszystkie przestrzenie",
     "bulk": {
       "clear": "Odznacz",
       "confirm": {
@@ -1065,6 +1066,7 @@
     "retry": "Spróbuj ponownie",
     "returnFields": "Produkt, numer, klient i kanał",
     "rules": "Reguły",
+    "salesSpaceLabel": "Przestrzeń",
     "searchLabel": "Szukaj zwrotu",
     "searchPlaceholder": "Numer, klient albo produkt",
     "selectAll": "Zaznacz wszystkie",
@@ -1082,7 +1084,8 @@
       "transit": "W drodze"
     },
     "tabsLabel": "Zwroty według stanu",
-    "title": "Zwroty i reklamacje"
+    "title": "Zwroty i reklamacje",
+    "unknownSalesSpace": "Nieznana przestrzeń"
   },
   "rmaReport": {
     "back": "Zwroty i reklamacje",

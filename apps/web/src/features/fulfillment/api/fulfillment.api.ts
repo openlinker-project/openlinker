@@ -90,6 +90,7 @@ interface ApiRequest {
 export function buildFulfillmentWorksPath(filters: FulfillmentTaskFilters = {}): string {
   const params = new URLSearchParams();
   if (filters.orderId !== undefined) params.set('orderId', filters.orderId);
+  if (filters.salesSpaceId !== undefined) params.set('salesSpaceId', filters.salesSpaceId);
   if (filters.locationId !== undefined) params.set('locationId', filters.locationId);
   // Only ever `true`: `false` and absent mean the same thing to the server,
   // so emitting `active=false` would be a second spelling of "unfiltered".

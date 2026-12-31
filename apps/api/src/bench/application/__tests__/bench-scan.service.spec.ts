@@ -1,12 +1,16 @@
 /**
  * Bench scan service (#4340, ADR-088 D11)
  */
+import type { BenchAccessService } from '../services/bench-access.service';
+import type { IOrderRecordService } from '@openlinker/core/orders';
 import type { IProductsService } from '@openlinker/core/products';
 import type { IShipmentQueryService } from '@openlinker/core/shipping';
 
 import { BenchScanService } from '../services/bench-scan.service';
 
 interface Setup {
+  /** The connections the packer may pack for; left out, all of them. */
+  allowed?: readonly string[];
   shipmentItems?: readonly unknown[];
   variants?: readonly unknown[];
   products?: readonly unknown[];
@@ -22,16 +26,25 @@ function serviceFor(setup: Setup = {}): {
   const list = jest.fn().mockResolvedValue({ items, total: items.length });
   const listVariantRows = jest.fn().mockResolvedValue(setup.variants ?? []);
   const getProductsByIds = jest.fn().mockResolvedValue(setup.products ?? []);
+  const orders = {
+    findInternalIdsByOrderNumber: jest.fn().mockResolvedValue(['o1']),
+    findByIds: jest.fn().mockResolvedValue([{ sourceConnectionId: 'shop-b' }]),
+  } as unknown as IOrderRecordService;
+  const access = {
+    filterFor: jest
+      .fn()
+      .mockResolvedValue(setup.allowed ? { orderSource: { connectionIds: setup.allowed } } : {}),
+  } as unknown as BenchAccessService;
   const shipments = { list } as unknown as IShipmentQueryService;
   const products = { listVariantRows, getProductsByIds } as unknown as IProductsService;
-  return { service: new BenchScanService(shipments, products), list, listVariantRows, getProductsByIds };
+  return { service: new BenchScanService(shipments, products, orders, access), list, listVariantRows, getProductsByIds };
 }
 
 describe('BenchScanService', () => {
   it('should answer waybill when a shipment carries exactly that tracking number', async () => {
     const { service, list, listVariantRows } = serviceFor({ shipmentItems: [{ id: 's1' }] });
 
-    await expect(service.classifyCode(' 602222096600153029618129 ')).resolves.toEqual({
+    await expect(service.classifyCode(' 602222096600153029618129 ', 'u1')).resolves.toEqual({
       kind: 'waybill',
       productName: null,
     });
@@ -51,7 +64,7 @@ describe('BenchScanService', () => {
       products: [{ id: 'p-hdmi', name: 'Kabel HDMI 2 m' }],
     });
 
-    await expect(service.classifyCode('5907700112233')).resolves.toEqual({
+    await expect(service.classifyCode('5907700112233', 'u1')).resolves.toEqual({
       kind: 'product',
       productName: 'Kabel HDMI 2 m',
     });
@@ -69,8 +82,8 @@ describe('BenchScanService', () => {
       products: [{ id: 'p2', name: 'Zasilacz' }],
     });
 
-    await expect(bySku.service.classifyCode('hdmi-2m')).resolves.toMatchObject({ kind: 'product' });
-    await expect(byGtin.service.classifyCode('04012345678901')).resolves.toEqual({
+    await expect(bySku.service.classifyCode('hdmi-2m', 'u1')).resolves.toMatchObject({ kind: 'product' });
+    await expect(byGtin.service.classifyCode('04012345678901', 'u1')).resolves.toEqual({
       kind: 'product',
       productName: 'Zasilacz',
     });
@@ -82,7 +95,7 @@ describe('BenchScanService', () => {
       products: [],
     });
 
-    await expect(service.classifyCode('5907700112233')).resolves.toEqual({
+    await expect(service.classifyCode('5907700112233', 'u1')).resolves.toEqual({
       kind: 'product',
       productName: null,
     });
@@ -93,7 +106,7 @@ describe('BenchScanService', () => {
       variants: [{ productId: 'p1', sku: 'S', ean: '59077001122339', gtin: null }],
     });
 
-    await expect(service.classifyCode('5907700112233')).resolves.toEqual({
+    await expect(service.classifyCode('5907700112233', 'u1')).resolves.toEqual({
       kind: 'unknown',
       productName: null,
     });
@@ -103,7 +116,7 @@ describe('BenchScanService', () => {
   it('should answer unknown when nothing carries the code', async () => {
     const { service } = serviceFor();
 
-    await expect(service.classifyCode('5901234567890')).resolves.toEqual({
+    await expect(service.classifyCode('5901234567890', 'u1')).resolves.toEqual({
       kind: 'unknown',
       productName: null,
     });
@@ -112,9 +125,17 @@ describe('BenchScanService', () => {
   it('should answer unknown without a query when the code is blank or absurdly long', async () => {
     const { service, list, listVariantRows } = serviceFor({ shipmentItems: [{ id: 's1' }] });
 
-    await expect(service.classifyCode('   ')).resolves.toMatchObject({ kind: 'unknown' });
-    await expect(service.classifyCode('9'.repeat(200))).resolves.toMatchObject({ kind: 'unknown' });
+    await expect(service.classifyCode('   ', 'u1')).resolves.toMatchObject({ kind: 'unknown' });
+    await expect(service.classifyCode('9'.repeat(200), 'u1')).resolves.toMatchObject({ kind: 'unknown' });
     expect(list).not.toHaveBeenCalled();
     expect(listVariantRows).not.toHaveBeenCalled();
+  });
+
+  it('should say another sales space for the order number of one, and only to a packer kept out of it (#4667)', async () => {
+    const other = { kind: 'other-sales-space', productName: null };
+
+    await expect(serviceFor({ allowed: ['shop-a'] }).service.classifyCode('1001', 'u1')).resolves.toEqual(other);
+    await expect(serviceFor({ allowed: ['shop-b'] }).service.classifyCode('1001', 'u1')).resolves.not.toEqual(other);
+    await expect(serviceFor().service.classifyCode('1001', 'u1')).resolves.not.toEqual(other);
   });
 });

@@ -45,6 +45,8 @@
 }
 .tour-card {
   position: fixed;
+  /* An open side panel turns off clicks for the whole page; the guide stays usable above it. */
+  pointer-events: auto;
   z-index: 61;
   left: 0;
   right: 0;

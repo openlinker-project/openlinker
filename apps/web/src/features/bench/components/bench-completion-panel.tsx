@@ -72,7 +72,7 @@ import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { printBlob } from '../lib/bench-print';
 import { useBenchSettings } from '../lib/bench-settings';
-import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useBenchQueueQuery } from '../hooks/use-bench-work-query';
 import { BenchThumb } from './bench-thumb';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useToast } from '../../../shared/ui/toast-provider';
@@ -141,7 +141,7 @@ export function BenchCompletionPanel({
     parcel.completedAt === null
   );
   const undoCompletion = useBenchUndoCompletionMutation();
-  const workQuery = useBenchWorkQuery();
+  const workQuery = useBenchQueueQuery();
   // The mock's "next on the list": the first parcel still to pack that this packer may open.
   const nextWork =
     workQuery.data?.works.find(

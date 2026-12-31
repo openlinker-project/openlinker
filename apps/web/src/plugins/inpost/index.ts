@@ -48,7 +48,6 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
         wizard: inpostSetupRoute,
         code: 'IP',
         place: 'shipping',
-        counts: 'accounts',
         order: 1,
         parcelLockers: true,
         loginFields: [
