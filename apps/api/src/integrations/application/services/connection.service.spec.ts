@@ -1877,6 +1877,36 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('document email to buyer setting validation (#4768)', () => {
+      it('should accept true, false and a cleared null on create', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        for (const documentEmailToBuyer of [true, false, null]) {
+          await expect(
+            service.create({ ...payload, config: { ...payload.config, documentEmailToBuyer } })
+          ).resolves.toEqual(mockConnection);
+        }
+      });
+
+      it('should reject a non-boolean setting on create', async () => {
+        await expect(
+          service.create({ ...payload, config: { ...payload.config, documentEmailToBuyer: 'yes' } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should reject a non-boolean setting on update', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', documentEmailToBuyer: 1 },
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     describe('payment-method map config validation (#3774)', () => {
       const withMap = (paymentMethodMap: unknown): typeof payload => ({
         ...payload,

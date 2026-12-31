@@ -859,6 +859,18 @@
     "nameRequired": "Connection name is required",
     "platformTypeRequired": "Platform type is required"
   },
+  "documentEmailSection": {
+    "description": "When this channel cannot take the invoice on its order, OpenLinker can email it to the buyer: the PDF attached, or the link when there is no file.",
+    "heading": "Sales documents the channel cannot hold",
+    "label": "Email the document to the buyer",
+    "once": "Each document is emailed at most once, from this connection's default mailbox. The order's Activity shows each email.",
+    "options": {
+      "auto": "Automatic: on when the channel forwards its order email to the buyer",
+      "off": "Off",
+      "on": "On"
+    },
+    "uploads": "A channel that takes documents on its orders keeps getting them there. This setting does not change that."
+  },
   "dpdSetupForm": {
     "beforeYouStart": {
       "body": "You need your DPDServices REST <strong>login</strong> and <strong>password</strong> plus your <strong>payer FID</strong> (account id). Use the sandbox environment to verify before switching to production.",
@@ -1038,6 +1050,7 @@
     "sections": {
       "advanced": "Advanced",
       "buyerData": "Buyer data",
+      "documentEmail": "Documents by email",
       "fulfilment": "Packing",
       "general": "General",
       "paymentMethods": "Payment kinds",

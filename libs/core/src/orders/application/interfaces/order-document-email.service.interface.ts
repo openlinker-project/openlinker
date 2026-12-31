@@ -26,6 +26,7 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
+import type { InvoiceAttachment } from '@openlinker/core/invoicing';
 import type { DocumentEmailSentVia } from '@openlinker/core/sales-documents';
 import type {
   OrderDocumentEmailLocale,
@@ -49,6 +50,12 @@ export interface SendInvoiceEmailInput {
   /** Honoured only by a provider that sends the message itself. */
   sendCopy?: boolean;
   actorUserId?: string | null;
+  /**
+   * The document as the caller already resolved it (#4768: the automatic send
+   * reads it once, before it claims the attempt). Absent: the service resolves
+   * it. Only OpenLinker's mailer reads it; the provider path sends its own copy.
+   */
+  attachment?: InvoiceAttachment;
 }
 
 export interface SendReceiptEmailInput {

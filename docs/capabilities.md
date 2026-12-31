@@ -164,7 +164,7 @@ implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
 destination still falls back to `Connection.config.currency` (or an
 operator-set value) for the price-change currency-mismatch guard.
 
-### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 23
+### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 24
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -195,6 +195,7 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderMessageTypeSender` | Send one of the message types the channel offers for an order, for a channel that passes no buyer messages (Amazon SP-API Messaging). | `listOrderMessageTypes` · `sendOrderMessageType` | `isOrderMessageTypeSender` |
 | `OrderCustomerNoteWriter` | Read and write the note the buyer sees on the order (WooCommerce customer notes, appended; Shoper public note, replaced). | `getOrderCustomerNotes` · `writeOrderCustomerNote` | `isOrderCustomerNoteWriter` |
 | `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
+| `OrderEmailReachesBuyer` | Marker: mail sent to the email address on the order reaches the buyer. Only for a channel without messages. A source that cannot hold a sales document and declares it gets the document by email by default (#4768, `config.documentEmailToBuyer`). | `orderEmailReachesBuyer` (always `true`) | `isOrderEmailReachesBuyer` |
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
@@ -202,7 +203,9 @@ operator-set value) for the price-change currency-mismatch guard.
 `RefundSourceReader` - Allegro, PrestaShop, Shopify and WooCommerce. Each declares `refundObservationDefault` in its manifest
 (`'off'` for all four), and a connection turns the read on or off with `config.refundObservation` (#4767);
 `scripts/check-refund-observation-declarations.mjs` keeps the declaration and the method in step.
-`OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
+`OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro. Every other source gets an
+issued document by email to the buyer instead when `config.documentEmailToBuyer` is `true`, or when the
+connection made no choice and the source declares `OrderEmailReachesBuyer` (#4768).
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.
 `OrderDeliveryUpdater` - Shopify. `OrderContactRefresher` - Shoper and Shopify.
 `RefundExecutor` - Shopify (opt-in, `config.refundsThroughShopify`) and Amazon

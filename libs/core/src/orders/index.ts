@@ -162,6 +162,7 @@ export type {
   BuyerReturnCommentReader,
   BuyerThreadReader,
   OrderCustomerNoteWriter,
+  OrderEmailReachesBuyer,
   OrderMessageTypeSender,
 } from './domain/ports/capabilities/buyer-messaging.capability';
 export {
@@ -169,6 +170,7 @@ export {
   isBuyerReturnCommentReader,
   isBuyerThreadReader,
   isOrderCustomerNoteWriter,
+  isOrderEmailReachesBuyer,
   isOrderMessageTypeSender,
   readBuyerMessagesPanelName,
 } from './domain/ports/capabilities/buyer-messaging.capability';
@@ -703,6 +705,7 @@ export type {
   InvoiceMarketplaceUploadResult,
 } from './application/interfaces/invoice-marketplace-upload.service.interface';
 export type {
+  InvoiceEmailToBuyerOutcome,
   InvoiceMarketplaceUpload,
   InvoiceMarketplaceUploadFailureCode,
   InvoiceMarketplaceUploadStatus,
@@ -760,6 +763,13 @@ export {
   REFUND_OBSERVATION_ENV_VAR,
   resolveRefundObservationDefault,
 } from './domain/types/refund-observation-flag.types';
+// Sales document by email when the channel cannot hold it (#4768).
+export {
+  DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY,
+  isDocumentEmailToBuyerOn,
+  isPresentButInvalidDocumentEmailToBuyer,
+  readDocumentEmailToBuyerSetting,
+} from './domain/types/document-email-to-buyer.types';
 export type {
   ITaxRateBackfillService,
   TaxRateBackfillPageInput,

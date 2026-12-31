@@ -28,6 +28,7 @@ describe('InvoicingMarketplaceUploadHandler', () => {
     ['uploaded', { kind: 'settled', status: 'uploaded', failureCode: null }],
     ['unsupported', { kind: 'settled', status: 'unsupported', failureCode: null }],
     ['no-file', { kind: 'settled', status: 'no-file', failureCode: null }],
+    ['emailed', { kind: 'settled', status: 'emailed', failureCode: null }],
     ['skipped', { kind: 'skipped', reason: 'already-settled' }],
   ])('should finish ok when the result is %s', async (_label, result) => {
     uploads.upload.mockResolvedValue(result);
@@ -36,6 +37,17 @@ describe('InvoicingMarketplaceUploadHandler', () => {
       outcome: 'ok',
     });
   });
+
+  it.each(['email-failed', 'email-not-sent'])(
+    'should be a terminal business failure, never a retry, when the email to the buyer is %s (#4768)',
+    async (status) => {
+      uploads.upload.mockResolvedValue({ kind: 'settled', status, failureCode: null });
+
+      expect(await handler.execute(job({ schemaVersion: 1, invoiceId: 'inv-1' }))).toEqual({
+        outcome: 'business_failure',
+      });
+    }
+  );
 
   it('should be a terminal business failure when the marketplace rejected the file', async () => {
     uploads.upload.mockResolvedValue({ kind: 'settled', status: 'failed', failureCode: 'rejected' });

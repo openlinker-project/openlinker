@@ -428,7 +428,11 @@ export type InvoiceMarketplaceUploadStatus =
   | 'uploaded'
   | 'failed'
   | 'unsupported'
-  | 'no-file';
+  | 'no-file'
+  | 'emailing'
+  | 'emailed'
+  | 'email-failed'
+  | 'email-not-sent';
 
 export type InvoiceMarketplaceUploadFailureCode =
   | 'rejected'

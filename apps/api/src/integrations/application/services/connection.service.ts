@@ -30,6 +30,8 @@ import {
   ORDER_DESTINATION_CONFIG_KEY,
   REFUND_OBSERVATION_CONFIG_KEY,
   isPresentButInvalidRefundObservation,
+  DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY,
+  isPresentButInvalidDocumentEmailToBuyer,
 } from '@openlinker/core/orders';
 import {
   BadRequestException,
@@ -756,6 +758,16 @@ export class ConnectionService implements IConnectionService {
       `config.${REFUND_OBSERVATION_CONFIG_KEY}`,
       'boolean',
       `config.${REFUND_OBSERVATION_CONFIG_KEY} must be true or false`
+    );
+  }
+
+  /** Refuse a `config.documentEmailToBuyer` that is neither a boolean nor `null` (#4768). */
+  private validateDocumentEmailToBuyerConfig(config: Record<string, unknown>): void {
+    if (!isPresentButInvalidDocumentEmailToBuyer(config)) return;
+    throw connectionConfigInvalid(
+      `config.${DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY}`,
+      'boolean',
+      `config.${DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY} must be true or false`
     );
   }
 
@@ -1853,6 +1865,7 @@ export class ConnectionService implements IConnectionService {
         this.validatePaymentWritebackConfig(config);
         this.validateCatalogueModeConfig(config);
         this.validateRefundObservationConfig(config);
+        this.validateDocumentEmailToBuyerConfig(config);
         this.validateAutoDispatchConfig(config);
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
@@ -2337,6 +2350,7 @@ export class ConnectionService implements IConnectionService {
         this.validatePaymentWritebackConfig(patch.config);
         this.validateCatalogueModeConfig(patch.config);
         this.validateRefundObservationConfig(patch.config);
+        this.validateDocumentEmailToBuyerConfig(patch.config);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);

@@ -23,6 +23,22 @@
  *                   attachable). Not terminal: a document awaiting the
  *                   authority's clearance may gain a PDF once it clears, so a
  *                   retry may find one.
+ *
+ * A channel that cannot hold the document may get it by email to the buyer
+ * instead (#4768, `document-email-to-buyer.types.ts`). That path has its own
+ * states, so the order says how the document reached the buyer:
+ *
+ * - `emailing`       - the email is being sent. Set BEFORE the send and never
+ *                      claimable, so a crash during the send can never cause a
+ *                      second email. A row that stays here is resolved by the
+ *                      order's document email record.
+ * - `emailed`        - the buyer was emailed the document. Terminal.
+ * - `email-failed`   - the send was tried and failed; it may still have reached
+ *                      the buyer, so it is never retried by itself. Terminal:
+ *                      the operator sends it by hand from the order.
+ * - `email-not-sent` - the email was refused before any send (no address, no
+ *                      mailbox, no mailer). Nothing reached the buyer, so a
+ *                      retry may send it once the cause is fixed.
  */
 export const InvoiceMarketplaceUploadStatusValues = [
   'pending',
@@ -30,6 +46,10 @@ export const InvoiceMarketplaceUploadStatusValues = [
   'failed',
   'unsupported',
   'no-file',
+  'emailing',
+  'emailed',
+  'email-failed',
+  'email-not-sent',
 ] as const;
 export type InvoiceMarketplaceUploadStatus = (typeof InvoiceMarketplaceUploadStatusValues)[number];
 
@@ -56,6 +76,7 @@ export interface InvoiceMarketplaceUpload {
   /** Claimed attempts so far, including the one in flight. */
   attempts: number;
   lastFailureCode: InvoiceMarketplaceUploadFailureCode | null;
+  /** When the document reached the buyer: on the marketplace order, or by email. */
   uploadedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -65,6 +86,18 @@ export interface RecordInvoiceMarketplaceUploadOutcome {
   status: Exclude<InvoiceMarketplaceUploadStatus, 'pending'>;
   lastFailureCode?: InvoiceMarketplaceUploadFailureCode | null;
 }
+
+/** How an email attempt that reached the `emailing` state ended. */
+export type InvoiceEmailToBuyerOutcome = 'emailed' | 'email-failed' | 'email-not-sent';
+
+/** States in which the document has reached the buyer or never can: nothing more to do. */
+export const SETTLED_UPLOAD_STATUSES: readonly InvoiceMarketplaceUploadStatus[] = [
+  'uploaded',
+  'unsupported',
+  'emailing',
+  'emailed',
+  'email-failed',
+];
 
 /**
  * States from which a new attempt may be claimed outright. `pending` is NOT one
@@ -76,6 +109,7 @@ export interface RecordInvoiceMarketplaceUploadOutcome {
 export const CLAIMABLE_UPLOAD_STATUSES: readonly InvoiceMarketplaceUploadStatus[] = [
   'failed',
   'no-file',
+  'email-not-sent',
 ];
 
 /**
